@@ -1,0 +1,3473 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_before",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "edit_during",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "confirm_during",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "superseded",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "control",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 1,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 2,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 3,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 4,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 5,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 6,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 7,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 8,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 9,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "a",
+      "mode": "sent",
+      "repeat": 10,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_before",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "edit_during",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "confirm_during",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "ready"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "superseded",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 교사 수정",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "draft"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 교사 수정",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 1,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 2,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 3,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 4,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 5,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 6,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 7,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 8,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 9,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "control",
+      "repeat": 10,
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 늦은 생성",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "status": "needs_check"
+      },
+      "expected": {
+        "items": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "[TEST] 늦은 생성",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ]
+      },
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 1,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 2,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 3,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 4,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 5,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 6,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 7,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 8,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 9,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    },
+    {
+      "design": "legacy",
+      "mode": "sent",
+      "repeat": 10,
+      "regenerate": "INVALID_TRANSITION",
+      "overwrite": false
+    }
+  ],
+  "summary": {
+    "edit_before": {
+      "cases": 20,
+      "overwrites": 0
+    },
+    "edit_during": {
+      "cases": 20,
+      "overwrites": 0
+    },
+    "confirm_during": {
+      "cases": 20,
+      "overwrites": 0
+    },
+    "superseded": {
+      "cases": 20,
+      "overwrites": 0
+    },
+    "control": {
+      "cases": 20,
+      "overwrites": 0
+    },
+    "sent": {
+      "cases": 20,
+      "overwrites": 0
+    }
+  },
+  "limits": "한 아이로 payload 범위만 좁혔고 모델 반환은 고정 문장 대역이에요. 시간 지연 대신 저장 전후 순서를 직접 배치했어요."
+}

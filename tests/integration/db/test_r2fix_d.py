@@ -7,6 +7,8 @@ import anyio
 import pytest
 from sqlalchemy import text
 
+from agents import consultations as analysis
+
 from app.core import consultation_notes as core
 from app.core.schedule import KST
 from app.mock import seed
@@ -157,6 +159,23 @@ def test_analysis_failure_visible_only_to_teacher(db_client, seeded_db, recorded
     item = listed(db_client)[key]
     assert "H2" in item["reason"] and "비공개" not in str(item)
     assert review(db_client, auth(seed.TEACHER), key).status_code == 200
+
+
+def test_revoked_guardian_consent_stops_analysis_before_models(db_client, seeded_db, booked, recorded, monkeypatch):
+    calls = Mock(side_effect=AssertionError("[TEST] 모델 호출"))
+    monkeypatch.setattr(analysis, "transcribe", calls)
+    monkeypatch.setattr(analysis, "summarize", calls)
+    bid, _ = booked
+    with seeded_db.begin() as conn:
+        conn.execute(text("""DELETE FROM user_consents c USING consultation_bookings b, requests r
+            WHERE b.id=:id AND r.id=b.request_id AND c.user_id=r.requester_id AND c.item='ai_processing'"""), dict(id=bid))
+        root = conn.scalar(text("SELECT id FROM agent_dispatch WHERE incident_id=:id"), dict(id=recorded.source_id))
+    entry.run_dispatch(root)
+    assert calls.call_count == 0
+    with seeded_db.connect() as conn:
+        note = conn.execute(text("SELECT status,failure_reason FROM consultation_notes WHERE id=:id"),
+                            dict(id=recorded.source_id)).one()
+    assert note == ("failed", "보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.")
 
 
 def test_uncertain_proposal_waits_for_teacher(db_client, seeded_db, monkeypatch):

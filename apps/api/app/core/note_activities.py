@@ -109,25 +109,44 @@ class SuggestedActivity(BaseModel):
     check_note: str | None = Field(default=None, max_length=200)
 
 
+class SkippedPhoto(BaseModel):
+    photo_id: UUID
+    reason: str
+
+
 class ActivitySuggestions(BaseModel):
-    activities: list[SuggestedActivity] = Field(min_length=1, max_length=6)
+    activities: list[SuggestedActivity] = Field(max_length=6)
     unused_photo_ids: list[UUID]
+    skipped_photos: list[SkippedPhoto] = Field(default_factory=list)
+    skipped_photo_count: int = 0
 
 
-def suggest_access(role, homeroom, is_virtual):
+def suggestion_consent(connection, org_id, classroom_id, photo_ids):
+    from app.modules.photos.class_photos import suggestion_consent as read_consent
+
+    return read_consent(connection, org_id, classroom_id, photo_ids)
+
+
+def suggest_access(role, homeroom):
     if role != "director" and (role != "teacher" or not homeroom):
         raise ApiError(403, "FORBIDDEN_ROLE")
-    if not is_virtual:
-        raise ApiError(403, "PHOTO_AI_VIRTUAL_ONLY", "실제 원 사진은 아직 AI로 보내지 않아요.")
 
 
-def validate_suggest_photos(body, photos, org_id, classroom_id):
+def validate_suggest_photos(body, photos, org_id, classroom_id, faces, can_send):
     allowed = {p["id"] for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
                and p["taken_on"] == body.note_date and p["status"] in ("ready", "published")}
     for photo_id in body.photo_ids:
         if photo_id not in allowed:
             raise ApiError(422, "VALIDATION_FAILED", photo_id=photo_id,
                            problem="그 반·그 날짜의 정리가 끝난 사진을 골라 주세요.")
+    skipped = []
+    for photo_id in body.photo_ids:
+        detected = [f for f in faces if f.get("photo_id") == photo_id]
+        if not can_send(photo_id, detected):
+            problem = ("교사가 사진 속 모든 얼굴을 확인하고 보호자 동의가 있는 사진을 골라 주세요."
+                       if detected else "얼굴을 찾지 못했어요. 사진에 아이가 없음을 확인하거나 다른 사진을 골라 주세요.")
+            skipped.append(SkippedPhoto(photo_id=photo_id, reason=problem))
+    return skipped
 
 
 def photo_jpeg(photo):
@@ -225,11 +244,21 @@ def normalize_suggestions(answer, payload):
         # 확인된 후보에는 안내를 붙이지 않고, 확인 안 된 후보에는 안내가 꼭 있게 해요.
         item.check_note = None if item.confirmed else ((item.check_note or "").strip() or CHECK_NOTE)
         activities.append(item)
+    if not activities:
+        raise ValueError("활동 후보가 없어요.")
     used = {str(p) for item in activities for p in item.photo_ids}
     return ActivitySuggestions(activities=activities, unused_photo_ids=[p for p in payload["photo_ids"] if p not in used])
 
 
-def suggest(body, photos, records, names):
+def suggest(body, photos, records, names, skipped_photos=()):
+    requested_ids = body.photo_ids
+    skipped_ids = {p.photo_id for p in skipped_photos}
+    body = body.model_copy(update={"photo_ids": [p for p in body.photo_ids if p not in skipped_ids]})
+    photos = [p for p in photos if p["id"] not in skipped_ids]
+    if not body.photo_ids:
+        return ActivitySuggestions(activities=[], unused_photo_ids=requested_ids, skipped_photos=skipped_photos,
+                                   skipped_photo_count=len(skipped_photos)), "none"
+
     def masked(value):
         return mask_sensitive(mask_child_names(value, names))
 
@@ -244,6 +273,10 @@ def suggest(body, photos, records, names):
             answer = bounded_openai(payload, photos)
         else:
             raise ValueError("알 수 없는 활동 제안 공급자")
-        return normalize_suggestions(answer, payload), provider
+        result = normalize_suggestions(answer, payload)
+        result.unused_photo_ids = [p for p in requested_ids if p in skipped_ids or p in result.unused_photo_ids]
+        result.skipped_photos = list(skipped_photos)
+        result.skipped_photo_count = len(skipped_photos)
+        return result, provider
     except Exception:  # noqa: BLE001 - 실패 이유·모델 본문은 응답과 로그에 노출하지 않아요
         raise ApiError(503, "AI_UNAVAILABLE", "지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.") from None

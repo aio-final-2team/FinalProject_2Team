@@ -17,6 +17,7 @@ from app.modules.daily_notes import day_close_tools, notes
 from app.modules.orchestration.interfaces import Incident, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.photos import class_photos, ports
+from tests.integration.db.test_class_photos import complete_photo_roster
 
 DAY = date(2026, 11, 30)
 OTHER = seed.demo_id("503")
@@ -44,7 +45,8 @@ def analyze(monkeypatch, teacher, pid, *children):
     monkeypatch.setattr(rules, "detect", lambda _: (200, faces))
     monkeypatch.setattr(rules, "decide", lambda found, *_: [
         dict(face=f, decision="auto", child_id=c, candidates=[]) for f, c in zip(found, children)])
-    class_photos.run(pid)
+    # 처리 순서(반마다 한 장씩)는 test_class_photos.py가 봐요. 여기선 고른 사진 한 장만 정리해요.
+    class_photos._run(pid, transaction)
     photo = next(p for p in class_photos.day(teacher, seed.CLASS_STAR, DAY)["items"] if p["id"] == pid)
     assert photo["status"] == "ready"
     return photo["faces"]
@@ -126,6 +128,7 @@ def test_group_photo_after_class_transfer(teacher, monkeypatch, path):
     design(monkeypatch, path)
     pid = upload(teacher)
     analyze(monkeypatch, teacher, pid, seed.CHILD, OTHER)
+    complete_photo_roster(("db", None))
     class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid])
     parent = users.get_user(seed.PARENT)
     with transaction() as conn:

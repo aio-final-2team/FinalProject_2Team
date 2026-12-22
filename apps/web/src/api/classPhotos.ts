@@ -7,7 +7,7 @@ export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready"
 export type FamilyClassPhoto = { id: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
 export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[] };
 export type SuggestedActivity = Omit<ActivityItem, "sources"> & { sources: Exclude<ActivitySource, "teacher">[] };
-export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[] };
+export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[]; skipped_photos: { photo_id: string; reason: string }[]; skipped_photo_count: number };
 
 /** 담임이 별도로 공개한 반 사진. 서버가 보호자 권한으로 볼 수 있는 사진만 돌려준다. */
 export function useFamilyClassPhotos(enabled = true) {

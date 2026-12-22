@@ -11,6 +11,7 @@ from app.core import note_activities, users
 from app.core.note_activities import ActivityItem, ActivitySuggestions, SuggestedActivity
 from app.core.schedule import KST
 from app.modules.daily_notes import day_close_tools, notes
+from app.modules.photos.class_photos import confirm_no_children
 from app.mock import seed
 from langgraph.checkpoint.memory import MemorySaver
 
@@ -125,6 +126,48 @@ def test_non_homeroom_teacher_gets_permission_failure_without_daily_note_changes
         assert event["action"] == "tool_failed"
 
 
+def test_ai_consent_requires_both_items_from_one_current_guardian(seeded_db):
+    from app.core.constants import CONSENT_VERSION
+    from app.modules.photos.class_photos import ai_consented_children
+
+    args = {"org": seed.ORG, "child": seed.CHILD, "first": seed.PARENT, "second": seed.PARENT_OTHER,
+            "version": CONSENT_VERSION}
+    with seeded_db.begin() as connection:
+        connection.execute(text("""INSERT INTO child_guardians(org_id,child_id,user_id,relation)
+            VALUES (:org,:child,:second,'other')"""), args)
+        connection.execute(text("""UPDATE user_consents SET terms_version='previous'
+            WHERE org_id=:org AND terms_version=:version AND user_id=:first AND item='ai_processing'"""), args)
+        assert seed.CHILD in ai_consented_children(connection, seed.ORG)
+        connection.execute(text("""DELETE FROM user_consents
+            WHERE org_id=:org AND terms_version=:version AND user_id=:second AND item='child_info'"""), args)
+        assert seed.CHILD not in ai_consented_children(connection, seed.ORG)
+
+
+def test_day_close_only_suggests_sendable_ready_photos(seeded_db, monkeypatch):
+    day = datetime.now(KST).date()
+    teacher = users.get_user(seed.TEACHER)
+    toolbox = tool(teacher, day)
+    allowed, unknown = uuid4(), uuid4()
+    with seeded_db.begin() as connection:
+        connection.execute(text("""
+            INSERT INTO class_photos(id,org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256,status)
+            VALUES (:id,:org,:class,:teacher,:day,:path,'image/jpeg',10,:sha,'ready')
+        """), [{"id": key, "org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER,
+                "day": day, "path": f"[TEST]/{key}.jpg", "sha": "a" * 64} for key in (allowed, unknown)])
+        connection.execute(text("""INSERT INTO class_photo_faces(org_id,photo_id,box,det,decision)
+            VALUES (:org,:photo,'[0,0,10,10]',0.99,'unknown')"""), {"org": seed.ORG, "photo": unknown})
+    calls = []
+    monkeypatch.setattr(notes, "suggest_activities", lambda user, classroom, body: calls.append(body.photo_ids) or {})
+    assert toolbox.call("suggest_activities")["error"]["code"] == "INVALID_STATE"
+    assert calls == []
+    confirm_no_children(teacher, allowed, True)
+    assert toolbox.call("suggest_activities")["ok"] and calls == [[allowed]]
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE class_photos SET status='blurry' WHERE id=:id"), {"id": allowed})
+    assert toolbox.call("suggest_activities")["error"]["code"] == "INVALID_STATE"
+    assert calls == [[allowed]]
+
+
 def test_real_toolbox_graph_calls_suggestion_without_openai_then_pauses_and_starts_drafts(seeded_db, monkeypatch):
     teacher = users.get_user(seed.TEACHER)
     note_date = datetime.now(KST).date()
@@ -135,8 +178,10 @@ def test_real_toolbox_graph_calls_suggestion_without_openai_then_pauses_and_star
             VALUES (:id,:org,:class,:teacher,:day,:path,'image/jpeg',10,:sha,'ready')
         """), {"id": photo_id, "org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER,
               "day": note_date, "path": f"[TEST]/{photo_id}.jpg", "sha": "a" * 64})
+    confirm_no_children(teacher, photo_id, True)
 
-    def fake_suggest(body, photos, records, names):
+    def fake_suggest(body, photos, records, names, skipped_photos=()):
+        assert skipped_photos == []
         activity = SuggestedActivity(title="[TEST] 활동", text="[TEST] 가상 활동이에요.",
                                      photo_ids=[photo_id], cover_photo_id=photo_id,
                                      sources=["photo"], confirmed=False)

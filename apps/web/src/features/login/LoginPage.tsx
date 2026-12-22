@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ApiError } from "@/api/client";
 import { kakaoAuthorizeUrl } from "@/api/account";
@@ -41,6 +41,7 @@ function fillDemo(input: HTMLInputElement, fill: boolean, set: () => void) {
 }
 
 export function LoginPage() {
+  const { role, account } = useSession();
   const reduce = useReducedMotion();
   const [phase, setPhase] = useState<"splash" | "login" | "enter">(seenSplash() ? "login" : "splash");
   const [enterRole, setEnterRole] = useState<Role | null>(null);
@@ -48,7 +49,7 @@ export function LoginPage() {
   const ctl = useRef<{ skip: () => void; destroy: () => void } | null>(null);
 
   useEffect(() => {
-    if (phase !== "splash" || !svgRef.current) return;
+    if (role || account || phase !== "splash" || !svgRef.current) return;
     ctl.current = mountLogoMotion(svgRef.current, {
       onDone: () => {
         try {
@@ -60,7 +61,10 @@ export function LoginPage() {
       },
     });
     return () => ctl.current?.destroy();
-  }, [phase, reduce]);
+  }, [account, phase, reduce, role]);
+
+  if (role && phase !== "enter") return <Navigate to={HOME[role]} replace />;
+  if (!role && account) return <Navigate to="/signup/start" replace />;
 
   return (
     <div className={`relative min-h-full overflow-hidden ${BLUE} lg:grid lg:grid-cols-2 lg:bg-none`}>
@@ -111,7 +115,7 @@ function EnterMark({ role }: { role: Role }) {
   const nav = useNavigate();
   const reduce = useReducedMotion();
   useEffect(() => {
-    const t = setTimeout(() => nav(HOME[role]), reduce ? 150 : 900);
+    const t = setTimeout(() => nav(HOME[role], { replace: true }), reduce ? 150 : 900);
     return () => clearTimeout(t);
   }, [nav, role, reduce]);
   return (

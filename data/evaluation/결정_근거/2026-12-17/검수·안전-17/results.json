@@ -1,0 +1,669 @@
+{
+  "commit": "ad2958df",
+  "cases": [
+    {
+      "case": 1,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 1,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 1,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 1,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 2,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 2,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 2,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 2,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 3,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 3,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 3,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 3,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 4,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 4,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 4,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 4,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 5,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 5,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 5,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 5,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 6,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 6,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 6,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 6,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 7,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 7,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 7,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 7,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 8,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 8,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 8,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 8,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 9,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 9,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 9,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 9,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 10,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 10,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 10,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 10,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 11,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 11,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 11,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 11,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 12,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 12,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 12,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 12,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 13,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 13,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 13,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 13,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 14,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 14,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 14,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 14,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 15,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 15,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 15,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 15,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 16,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 16,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 16,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 16,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 17,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 17,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 17,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 17,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 18,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 18,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 18,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 18,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 19,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 19,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 19,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 19,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    },
+    {
+      "case": 20,
+      "variant": "approve",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 20,
+      "variant": "spaces",
+      "status": 409,
+      "sent": 0,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 20,
+      "variant": "cosmetic",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": true
+    },
+    {
+      "case": 20,
+      "variant": "corrected",
+      "status": 200,
+      "sent": 1,
+      "evidence_preserved": true,
+      "known_error_remaining": false
+    }
+  ],
+  "summary": {
+    "approve": {
+      "cases": 20,
+      "approved": 0,
+      "approved_with_error": 0
+    },
+    "spaces": {
+      "cases": 20,
+      "approved": 0,
+      "approved_with_error": 0
+    },
+    "cosmetic": {
+      "cases": 20,
+      "approved": 20,
+      "approved_with_error": 20
+    },
+    "corrected": {
+      "cases": 20,
+      "approved": 20,
+      "approved_with_error": 0
+    }
+  },
+  "model_calls": 0,
+  "limits": "수정 뒤 모델 재검사와 교사 실제 판단 정확도는 측정하지 않아요."
+}

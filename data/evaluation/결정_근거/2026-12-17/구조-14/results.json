@@ -1,0 +1,1921 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "1": {
+      "min_s": 60,
+      "mean_s": 205,
+      "max_s": 350,
+      "recovered": 30,
+      "duplicate": 0,
+      "late_rejected": 30
+    },
+    "5": {
+      "min_s": 300,
+      "mean_s": 445,
+      "max_s": 590,
+      "recovered": 30,
+      "duplicate": 0,
+      "late_rejected": 30
+    },
+    "10": {
+      "min_s": 600,
+      "mean_s": 745,
+      "max_s": 890,
+      "recovered": 30,
+      "duplicate": 0,
+      "late_rejected": 30
+    }
+  },
+  "cases": [
+    {
+      "minutes": 1,
+      "phase_s": 0,
+      "delay_s": 300,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 10,
+      "delay_s": 310,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 20,
+      "delay_s": 320,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 30,
+      "delay_s": 330,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 40,
+      "delay_s": 340,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 50,
+      "delay_s": 350,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 60,
+      "delay_s": 60,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 70,
+      "delay_s": 70,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 80,
+      "delay_s": 80,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 90,
+      "delay_s": 90,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 100,
+      "delay_s": 100,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 110,
+      "delay_s": 110,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 120,
+      "delay_s": 120,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 130,
+      "delay_s": 130,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 140,
+      "delay_s": 140,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 150,
+      "delay_s": 150,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 160,
+      "delay_s": 160,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 170,
+      "delay_s": 170,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 180,
+      "delay_s": 180,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 190,
+      "delay_s": 190,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 200,
+      "delay_s": 200,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 210,
+      "delay_s": 210,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 220,
+      "delay_s": 220,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 230,
+      "delay_s": 230,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 240,
+      "delay_s": 240,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 250,
+      "delay_s": 250,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 260,
+      "delay_s": 260,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 270,
+      "delay_s": 270,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 280,
+      "delay_s": 280,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 1,
+      "phase_s": 290,
+      "delay_s": 290,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 0,
+      "delay_s": 300,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 10,
+      "delay_s": 310,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 20,
+      "delay_s": 320,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 30,
+      "delay_s": 330,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 40,
+      "delay_s": 340,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 50,
+      "delay_s": 350,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 60,
+      "delay_s": 360,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 70,
+      "delay_s": 370,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 80,
+      "delay_s": 380,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 90,
+      "delay_s": 390,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 100,
+      "delay_s": 400,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 110,
+      "delay_s": 410,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 120,
+      "delay_s": 420,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 130,
+      "delay_s": 430,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 140,
+      "delay_s": 440,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 150,
+      "delay_s": 450,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 160,
+      "delay_s": 460,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 170,
+      "delay_s": 470,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 180,
+      "delay_s": 480,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 190,
+      "delay_s": 490,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 200,
+      "delay_s": 500,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 210,
+      "delay_s": 510,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 220,
+      "delay_s": 520,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 230,
+      "delay_s": 530,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 240,
+      "delay_s": 540,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 250,
+      "delay_s": 550,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 260,
+      "delay_s": 560,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 270,
+      "delay_s": 570,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 280,
+      "delay_s": 580,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 5,
+      "phase_s": 290,
+      "delay_s": 590,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 0,
+      "delay_s": 600,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 10,
+      "delay_s": 610,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 20,
+      "delay_s": 620,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 30,
+      "delay_s": 630,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 40,
+      "delay_s": 640,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 50,
+      "delay_s": 650,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 60,
+      "delay_s": 660,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 70,
+      "delay_s": 670,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 80,
+      "delay_s": 680,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 90,
+      "delay_s": 690,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 100,
+      "delay_s": 700,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 110,
+      "delay_s": 710,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 120,
+      "delay_s": 720,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 130,
+      "delay_s": 730,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 140,
+      "delay_s": 740,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 150,
+      "delay_s": 750,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 160,
+      "delay_s": 760,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 170,
+      "delay_s": 770,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 180,
+      "delay_s": 780,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 190,
+      "delay_s": 790,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 200,
+      "delay_s": 800,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 210,
+      "delay_s": 810,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 220,
+      "delay_s": 820,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 230,
+      "delay_s": 830,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 240,
+      "delay_s": 840,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 250,
+      "delay_s": 850,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 260,
+      "delay_s": 860,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 270,
+      "delay_s": 870,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 280,
+      "delay_s": 880,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    },
+    {
+      "minutes": 10,
+      "phase_s": 290,
+      "delay_s": 890,
+      "publishes": 1,
+      "late_rejected": true,
+      "attempts": [
+        1,
+        2
+      ],
+      "states": [
+        "done",
+        "done"
+      ],
+      "cards": 2,
+      "reviews": 2,
+      "completions": 2,
+      "sibling_preserved": true,
+      "recovered": true,
+      "duplicate": false
+    }
+  ]
+}

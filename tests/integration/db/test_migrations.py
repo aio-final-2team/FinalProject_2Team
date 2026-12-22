@@ -533,7 +533,7 @@ def test_seed_twice_keeps_same_rows_and_password_hash(db_engine, alembic_config)
     first = snapshot()
     run_seed()
     assert snapshot() == first
-    assert {table: len(rows) for table, rows in first.items()} == dict(zip(tables, (2, 3, 23, 2, 22, 20, 1, 3, 3, 25, 7, 5, 5), strict=True))
+    assert {table: len(rows) for table, rows in first.items()} == dict(zip(tables, (2, 3, 39, 2, 41, 36, 1, 3, 3, 25, 7, 5, 5), strict=True))
     classrooms = {row["id"]: row for row in first["classrooms"]}
     assert (classrooms[seed.CLASS_STAR]["name"], classrooms[seed.CLASS_STAR]["age_group"]) == ("만 4세 별빛반", 4)
     assert (classrooms[seed.CLASS_SUN]["name"], classrooms[seed.CLASS_SUN]["age_group"]) == ("만 5세 햇님반", 5)
@@ -554,8 +554,8 @@ def test_seed_twice_keeps_same_rows_and_password_hash(db_engine, alembic_config)
         assert (child["display_name"], child["classroom_id"], child["org_id"], child["is_virtual"]) == (
             expected["display_name"], expected["classroom_id"], seed.ORG, True)
     assert sum(row["classroom_id"] == seed.CLASS_STAR for row in children.values()) == 20
-    assert sum(row["classroom_id"] == seed.CLASS_SUN for row in children.values()) == 1
-    assert children.keys().isdisjoint(seed.demo_id(f"55{number:02d}") for number in range(1, 19))
+    assert sum(row["classroom_id"] == seed.CLASS_SUN for row in children.values()) == 20
+    assert {seed.demo_id(f"55{n:02d}") for n in range(1, 20)} <= children.keys()
     assert {(row["classroom_id"], row["user_id"], row["valid_from"], row["valid_to"])
             for row in first["classroom_staff"]} == {
         (row["classroom_id"], row["user_id"], row["valid_from"], row["valid_to"])
@@ -741,9 +741,11 @@ def test_0024_consultation_notes_constraints_and_round_trip(seeded_db, alembic_c
     from app.core import consultation_notes as service, media
     from app.modules.consultations import notes
     from tests.integration.api.test_consultation_reminders import booking, user
+    from app.modules.consents import consents
+    monkeypatch.setattr(backend, "consents", consents)
     monkeypatch.setattr(backend, "consultation_notes", notes)
     bid, _ = booking(SimpleNamespace(engine=seeded_db))
-    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes(), True)
+    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes())
     with seeded_db.begin() as c:
         before = dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one())
         for changes in ("status='confirmed'", "status='other'", "audio_path=NULL"):

@@ -19,7 +19,7 @@ from sqlalchemy import text
 
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
-from app.core import scope
+from app.core import scope, users
 from app.core.config import settings
 from app.core.care import care_view as from_history, sync_request_note
 from app.core.constants import NOTE_REQUEST_TYPES
@@ -420,6 +420,9 @@ def run_daily_note_drafts(input_id):
 
 def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None):
     input_id = entry["id"]
+    if not entry.get("target") and entry["supplies"].strip():
+        prepared, hold = review.supplies_lines(connection, review.user_scope(
+            connection, users.get_user(entry["author_id"]), entry["classroom_id"]), entry["note_date"], entry["supplies"])
     edited = edited_child_ids(connection, input_id)
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
@@ -444,17 +447,23 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
         for request in current["requests"] if current else ():
             if request != known.get(request["request_id"]):
                 row["content"], checks = sync_request_note(row["content"], checks, request)
-        if entry.get("target"):
+        if entry.get("target") or entry["supplies"].strip():
+            if not prepared and not hold and entry["supplies"].strip() not in review.NO_SUPPLIES:
+                prepared, hold = review.supplies_lines(connection, entry.get("target") or review.user_scope(
+                    connection, users.get_user(entry["author_id"]), entry["classroom_id"]), entry["note_date"], entry["supplies"])
+                if not prepared and not hold:
+                    hold = Hold(HoldCode.ANSWER_GAP, "준비물 원문을 다시 확인해 주세요.")
             # 작성기가 준비물 문구를 바꾸거나 추가해도 문서와 대조한 반 공통 줄만 허용한다.
             items = row["content"]["items"]
             items[:] = [line for line in items if line["key"] != "supplies"]
+            checks = [c for c in checks if c["item_key"] != "supplies"]
             if prepared and not hold:
-                items.extend(prepared)
-            else:
-                checks = [c for c in checks if c["item_key"] != "supplies"]
+                position = next((i for i, line in enumerate(items) if line["key"] == "meal"), len(items))
+                items[position:position] = prepared
             if hold:
                 checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
                                    problem=hold.reason, sentence=entry["supplies"], request_id=None))
+        if entry.get("target"):
             data = dict(content=row["content"], open_checks=checks, original=original)
             draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))
             note_id = review.save_note(connection, entry["org_id"], entry["id"], entry["run_token"], draft)

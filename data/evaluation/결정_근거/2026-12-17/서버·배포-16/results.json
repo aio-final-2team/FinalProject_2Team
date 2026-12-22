@@ -1,0 +1,236 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "backend": "mock",
+      "environment": "development",
+      "key_case": "unset",
+      "key_bytes": null,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "mock",
+      "environment": "development",
+      "key_case": "default",
+      "key_bytes": 37,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "mock",
+      "environment": "development",
+      "key_case": "example",
+      "key_bytes": 33,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "mock",
+      "environment": "development",
+      "key_case": "ascii31",
+      "key_bytes": 31,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "mock",
+      "environment": "development",
+      "key_case": "ascii32",
+      "key_bytes": 32,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "mock",
+      "environment": "development",
+      "key_case": "unicode30",
+      "key_bytes": 30,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "mock",
+      "environment": "development",
+      "key_case": "unicode33",
+      "key_bytes": 33,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "db",
+      "environment": "development",
+      "key_case": "unset",
+      "key_bytes": null,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "development",
+      "key_case": "default",
+      "key_bytes": 37,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "development",
+      "key_case": "example",
+      "key_bytes": 33,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "development",
+      "key_case": "ascii31",
+      "key_bytes": 31,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "development",
+      "key_case": "ascii32",
+      "key_bytes": 32,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "db",
+      "environment": "development",
+      "key_case": "unicode30",
+      "key_bytes": 30,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "development",
+      "key_case": "unicode33",
+      "key_bytes": 33,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "mock",
+      "environment": "production",
+      "key_case": "unset",
+      "key_bytes": null,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "mock",
+      "environment": "production",
+      "key_case": "default",
+      "key_bytes": 37,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "mock",
+      "environment": "production",
+      "key_case": "example",
+      "key_bytes": 33,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "mock",
+      "environment": "production",
+      "key_case": "ascii31",
+      "key_bytes": 31,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "mock",
+      "environment": "production",
+      "key_case": "ascii32",
+      "key_bytes": 32,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "mock",
+      "environment": "production",
+      "key_case": "unicode30",
+      "key_bytes": 30,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "mock",
+      "environment": "production",
+      "key_case": "unicode33",
+      "key_bytes": 33,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "db",
+      "environment": "prod",
+      "key_case": "unset",
+      "key_bytes": null,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "prod",
+      "key_case": "default",
+      "key_bytes": 37,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "prod",
+      "key_case": "example",
+      "key_bytes": 33,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "prod",
+      "key_case": "ascii31",
+      "key_bytes": 31,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "prod",
+      "key_case": "ascii32",
+      "key_bytes": 32,
+      "passed": true,
+      "error": null
+    },
+    {
+      "backend": "db",
+      "environment": "prod",
+      "key_case": "unicode30",
+      "key_bytes": 30,
+      "passed": false,
+      "error": "JWT_SECRET"
+    },
+    {
+      "backend": "db",
+      "environment": "prod",
+      "key_case": "unicode33",
+      "key_bytes": 33,
+      "passed": true,
+      "error": null
+    }
+  ],
+  "summary": {
+    "cases": 28,
+    "passed": 13,
+    "rejected": 15
+  },
+  "limits": "설정 로더를 격리 환경 변수로 실행했어요. 운영 서버 시작·포트·DB 연결은 시험하지 않았어요. 배포 mock 문자 허용은 다른 검사와의 분리를 위해 켰어요."
+}

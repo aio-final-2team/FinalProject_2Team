@@ -1,0 +1,44 @@
+[
+  {
+    "source": "Docs/Step4/T55_AI_보안_가드레일_장표.md",
+    "commit": "ad2958df",
+    "sha256": "6b652fa3e4a9409881c34a2843a38d6e325a48ec3655412c5e409a543cbd45dc",
+    "local": "provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md"
+  },
+  {
+    "source": "Docs/Step4/T55_실행증거/README.md",
+    "commit": "ad2958df",
+    "sha256": "0de1b6974855352173d543ec64471ce4666f767962a58c6053776a1ea6ac4417",
+    "local": "provenance/Docs__Step4__T55_실행증거__README.md"
+  },
+  {
+    "source": "https://github.com/aio-final-2team/FinalProject_2Team/pull/521",
+    "author": {
+      "id": "U_kgDOEexCuA",
+      "is_bot": false,
+      "login": "youngmin-0707",
+      "name": "손영민"
+    },
+    "createdAt": "2026-12-14T01:48:42Z",
+    "updatedAt": "2026-12-15T08:53:26Z",
+    "mergedAt": "2026-12-15T08:53:24Z",
+    "retrieved_at": "2026-12-17T11:45:23.101821+00:00",
+    "sha256": "42d9a8701c8a3fe7531fd536e196596e7a97d689c3fbd6346f3f8d5592cf5a80",
+    "local": "provenance/pr521.json"
+  },
+  {
+    "source": "https://github.com/aio-final-2team/FinalProject_2Team/pull/548",
+    "author": {
+      "id": "U_kgDOBcXysA",
+      "is_bot": false,
+      "login": "twlaude",
+      "name": ""
+    },
+    "createdAt": "2026-12-16T07:39:43Z",
+    "updatedAt": "2026-12-17T07:12:49Z",
+    "mergedAt": null,
+    "retrieved_at": "2026-12-17T11:45:24.031329+00:00",
+    "sha256": "d9e5583f55ee9ea531b1fe211888533a22ee001b845f8631987c901bc8226780",
+    "local": "provenance/pr548.json"
+  }
+]

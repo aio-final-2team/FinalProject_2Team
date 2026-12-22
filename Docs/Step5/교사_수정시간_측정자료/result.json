@@ -1,0 +1,73 @@
+{
+  "measured_at": "2026-12-17T17:15:58.362079+09:00",
+  "product_commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "metric_commit": "306b0363efd48f622c59ccac2c266f1916e950a2",
+  "metric_sha256": "814d2f595be492a2e692d71d209c7e664511da5149f6f417f2f8decb00e02ea6",
+  "scope": "가상 별빛반 20명·오늘 1회·고정 작성기·API 자동 조작·모델 호출 0회·사람 작업 시간 아님",
+  "fixture_source_day": "2026-11-20",
+  "human_participants": 0,
+  "model_calls": 0,
+  "rehearsal": {
+    "flagged": {
+      "하늘": [
+        "date_check",
+        "sensitive"
+      ],
+      "지아": [
+        "sensitive",
+        "sensitive"
+      ],
+      "지안": [
+        "other_child"
+      ]
+    },
+    "blocked": {
+      "지아": [
+        "sensitive",
+        "sensitive"
+      ]
+    },
+    "sent_count": 20,
+    "parent_notes": [
+      [
+        "하늘",
+        "sent"
+      ]
+    ],
+    "parent_child_lines": [
+      "기침을 가끔 했지만 열은 없었고 낮잠도 잘 잤어요."
+    ]
+  },
+  "groups": [
+    {
+      "week": "2026-12-14",
+      "feature": "daily_note",
+      "teacher_id": "00000000-0000-4000-8000-000000000201",
+      "classroom_id": "00000000-0000-4000-8000-000000000101",
+      "count": 20,
+      "avg_edit_distance": "10.1500000000000000",
+      "avg_edit_ratio": 0.019296577946768062,
+      "unchanged_rate": "0.95000000000000000000",
+      "median_seconds_draft_to_confirm": 4.9488175000000005,
+      "median_seconds_confirm_to_send": 2.4922475
+    }
+  ],
+  "totals": {
+    "notes": 20,
+    "changed": 1,
+    "unchanged": 19,
+    "edit_events": 1,
+    "confirm_events": 20,
+    "send_events": 20,
+    "native_edit_metrics_events": 0,
+    "ai_chars": 10413,
+    "final_chars": 10420,
+    "edit_distance": 203
+  },
+  "limitations": [
+    "시간 차이는 API 자동 조작·대기·DB 처리의 경과 시간이에요.",
+    "JSON 전체의 키·출처·배열 순서 변경도 수정량에 포함돼요.",
+    "생성 후 자동 반영도 원본과 최종본의 차이에 섞일 수 있어요.",
+    "가상 고정 작성기 결과는 실제 AI 품질·교사 절약 시간·개선 효과를 뜻하지 않아요."
+  ]
+}

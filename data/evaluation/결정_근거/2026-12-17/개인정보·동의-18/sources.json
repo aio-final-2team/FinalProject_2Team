@@ -1,0 +1,8 @@
+{
+  "checked": "2026-12-17",
+  "url": "https://developers.openai.com/api/docs/guides/your-data",
+  "scope": "데이터 공유를 명시적으로 선택하지 않으면 API 자료를 모델 학습이나 개선에 쓰지 않아요.",
+  "limits": "원별 얼굴 분류기와 흐림 확인 제공사에는 이 정책을 적용하지 않았어요.",
+  "base": "ad2958df",
+  "references": "A `Docs/Step5/개인정보처리방침_초안.md:61`, `Docs/Step5/이용약관_초안.md:31-38,60-67` · 12/12 태웅 `6e4bec3be` · A `agents/photos/org_model.py:30–56` · [API 데이터 관리](https://developers.openai.com/api/docs/guides/your-data) (2026-12-17 확인)"
+}

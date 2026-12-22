@@ -1,6 +1,8 @@
 # Docker Compose 2.24.4 이상. 기존 서버의 80/443 앞단은 따로 유지해요.
 services:
   api:
+    cpus: 1.0
+    mem_limit: 2304m
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -23,7 +25,9 @@ services:
   redis:
     restart: unless-stopped
 
-  worker:
+  worker: &server-worker
+    cpus: 2.0
+    mem_limit: 2560m
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -31,6 +35,11 @@ services:
       ALLOW_MOCK_SMS: "true"
       AGENT_DESIGN: ${AGENT_DESIGN:-a}
       DATA_BACKEND: ${DATA_BACKEND:-db}
+
+  worker-media:
+    <<: *server-worker
+    cpus: 2.0
+    mem_limit: 2304m
 
   beat:
     restart: unless-stopped
@@ -48,6 +57,7 @@ services:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?VITE_API_BASE_URL을 설정해 주세요}
         VITE_OPTIONAL_FEATURES: ${OPTIONAL_FEATURES:-true}
         VITE_DEMO_ACCOUNTS: ${VITE_DEMO_ACCOUNTS:-true}
+        VITE_QA_TOOLS: ${QA_TOOLS:-false}
     ports: !override
       - "127.0.0.1:${SERVER_WEB_PORT:-15173}:80"
     depends_on:

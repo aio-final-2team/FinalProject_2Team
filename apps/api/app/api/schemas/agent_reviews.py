@@ -34,6 +34,12 @@ class ReviewTarget(BaseModel):
     consultation_note_id: UUID | None
 
 
+class EventReview(BaseModel):
+    document_id: UUID | None
+    document_title: str
+    conflicts: list[dict]
+
+
 class StaffReview(BaseModel):
     id: UUID
     version: int
@@ -41,6 +47,9 @@ class StaffReview(BaseModel):
     reason: str
     target: ReviewTarget
     allowed_actions: list[ReviewAction]
+    child_name: str | None = None
+    request_preview: str | None = Field(default=None, description="접수 글의 맡은 구간 또는 정정 초안 첫 줄을 가린 뒤 40자로 자른 요지")
+    event_check: EventReview | None = Field(default=None, description="행사 점검 또는 정정 안내의 원 통신문과 충돌 정보")
 
 
 class ReviewList(Page):

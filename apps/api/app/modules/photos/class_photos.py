@@ -1,6 +1,8 @@
 """교사의 정리·확인·승인을 같은 트랜잭션에서 기록하고, 허용된 사진은 원본으로 줘요."""
 
+from contextlib import contextmanager
 import json
+import time
 import logging
 from math import isfinite
 from uuid import UUID
@@ -12,6 +14,7 @@ from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, media, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.users import teachers_of
 from app.modules.feed.feed import record
 from app.modules.orchestration import store
 from app.modules.photos import ports, review
@@ -57,6 +60,24 @@ def faces_of(connection, org_id, ids):
         WHERE org_id=:org AND photo_id=ANY(:ids) ORDER BY id"""), {"org": org_id, "ids": ids}).mappings()]
 
 
+def ai_consented_children(connection, org_id):
+    """같은 보호자가 현재 판의 두 항목에 모두 동의한 아이만 골라요."""
+    from app.core.constants import CONSENT_VERSION
+
+    return set(connection.scalars(text("""
+        SELECT g.child_id FROM child_guardians g
+        JOIN user_consents u ON (u.org_id,u.user_id)=(g.org_id,g.user_id)
+        WHERE g.org_id=:org AND u.terms_version=:version AND u.item IN ('ai_processing','child_info')
+        GROUP BY g.child_id,g.user_id HAVING count(DISTINCT u.item)=2
+    """), {"org": org_id, "version": CONSENT_VERSION}))
+
+
+def suggestion_consent(connection, org_id, classroom_id, photo_ids):
+    faces = connection.execute(text("""SELECT photo_id,child_id,decided_by FROM class_photo_faces
+        WHERE org_id=:org AND photo_id=ANY(:ids)"""), {"org": org_id, "ids": photo_ids}).mappings().all()
+    return faces, photo_send_check(connection, org_id, classroom_id, photo_ids)
+
+
 def create(user, classroom_id, taken_on, uploads):
     check_access(user, classroom_id)
     saved, photos = [], []
@@ -81,7 +102,73 @@ def create(user, classroom_id, taken_on, uploads):
     return [rules.photo_view(p) for p in photos]
 
 
+# 정리하다 실패한 사진은 30분 동안 다른 사진의 차례에서 빼요. 같은 사진이 계속 실패하면 반 순번 맨 앞을 붙잡아
+# 그 원의 다른 사진까지 멈추기 때문이에요. 그 사진 자신의 전달(주기 점검이 5분마다 다시 보냄)에서는 바로 다시 시도해요.
+FAILED_SKIP_SECONDS = 30 * 60
+_failed = {}
+
+
+def _recent_failures(own):
+    now = time.monotonic()
+    for key, at in list(_failed.items()):
+        if now - at > FAILED_SKIP_SECONDS:
+            del _failed[key]
+    return [key for key in _failed if key != str(own)]
+
+
+def _candidates(connection, photo_id):
+    # 끝난 사진도 순번에 넣어요. 대기 중인 사진만 세면 먼저 올린 반이 매번 1번이 돼요.
+    skipped = _recent_failures(photo_id)
+    while True:
+        with connection.begin_nested() as pick:
+            photo = connection.execute(text("""
+                WITH ranked AS (
+                    SELECT id, row_number() OVER (
+                        PARTITION BY classroom_id, taken_on ORDER BY created_at, id
+                    ) AS turn
+                    FROM class_photos
+                    WHERE org_id=(SELECT org_id FROM class_photos WHERE id=:id)
+                )
+                SELECT p.* FROM class_photos p JOIN ranked USING (id)
+                WHERE p.status='processing' AND p.id <> ALL(CAST(:skipped AS uuid[]))
+                ORDER BY ranked.turn, p.created_at, p.id
+                LIMIT 1 FOR UPDATE OF p SKIP LOCKED
+            """), {"id": photo_id, "skipped": skipped}).mappings().one_or_none()
+            # QA 초기화가 검출 도중에도 사진을 지울 수 있게 행 잠금만 먼저 풀어요.
+            pick.rollback()
+        if photo is None:
+            return None
+        # 사진별 잠금은 저장까지 유지해요. 행 잠금을 푼 사이 다른 실행이 끝냈을 수도 있어요.
+        if connection.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+                             {"key": f"photo:{photo['id']}"}):
+            if connection.scalar(text("SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"),
+                                 {"id": photo["id"]}):
+                yield photo
+        skipped.append(str(photo["id"]))  # 실패 목록(문자열)과 섞이면 psycopg가 배열을 못 만들어요
+
+
 def run(photo_id):
+    try:
+        with transaction() as connection:
+            # 선택한 사진의 잠금을 유지한 채 같은 연결에서 각 단계를 실행해요.
+            @contextmanager
+            def step():
+                with connection.begin_nested():
+                    yield connection
+
+            for photo in _candidates(connection, photo_id):
+                selected = photo["id"]
+                _run(selected, step)
+                # 동의 검사로 보류한 사진은 그대로 두고 같은 원의 다음 차례를 찾아요.
+                if str(selected) in _failed or not connection.scalar(text(
+                    "SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"
+                ), {"id": selected}):
+                    return
+    except Exception as error:
+        logging.getLogger(__name__).error("사진 선택 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+
+
+def _run(photo_id, transaction):
     try:
         with transaction() as connection:
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
@@ -126,6 +213,7 @@ def run(photo_id):
                 review.finish(connection, photo, photo["uploaded_by"])
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
+        _failed[str(photo_id)] = time.monotonic()
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
 
 
@@ -221,17 +309,50 @@ def assign(user, photo_id, face_id, child_id):
     return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
 
 
+def confirm_no_children(user, photo_id, confirmed):
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        photo = checked(connection, user, photo_id, teacher=True)
+        rules.check_no_children(photo, faces_of(connection, user.org_id, [photo_id]))
+        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
+
+
+def photo_send_check(connection, org_id, classroom_id, photo_ids):
+    children, face_consented = context(connection, org_id)
+    ai_children = ai_consented_children(connection, org_id)
+    gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
+                                     {"org": org_id}))
+    # 먼저 최신 결정을 고른 뒤 취소 여부를 봐야 이전 확인이 되살아나지 않아요.
+    rows = connection.execute(text("""
+        SELECT DISTINCT ON (detail->>'photo_id') detail->>'photo_id', detail->'no_children', actor_id
+        FROM events WHERE org_id=:org AND action='class_photo_face_decided' AND actor_type='user'
+          AND actor_id IS NOT NULL AND detail ? 'no_children' AND detail->>'photo_id'=ANY(:ids)
+        ORDER BY detail->>'photo_id', id DESC
+    """), {"org": org_id, "ids": [str(key) for key in photo_ids]})
+    empty_by = {key: actor for key, confirmed, actor in rows if confirmed is True}
+    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
+                                  teachers_of(org_id), empty_by)
+
+
 def publish(user, classroom_id, taken_on, photo_ids):
     check_access(user, classroom_id)
     with transaction() as connection:
         lock_org(connection, user.org_id)
         faces = ports.face_metadata(connection, user.org_id, photo_ids)
         _, _, check = ports.consent(connection, user.org_id)
+        photos = []
         for photo_id in photo_ids:
             photo = checked(connection, user, photo_id, teacher=True)
             if photo["classroom_id"] != classroom_id or photo["taken_on"] != taken_on:
                 raise ApiError(404, "NOT_FOUND")
-            if photo["status"] == "processing" or check(photo, faces[photo_id], for_family=True).consent_missing:
+            photos.append(photo)
+        children, face_consented = context(connection, user.org_id)
+        gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
+                                         {"org": user.org_id}))
+        rules.check_publish_faces(photos, faces_of(connection, user.org_id, photo_ids), children,
+                                  face_consented, gallery, teachers_of(user.org_id))
+        for photo in photos:
+            if photo["status"] == "processing" or check(photo, faces[photo["id"]], for_family=True).consent_missing:
                 raise ApiError(409, "INVALID_TRANSITION")
         connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),

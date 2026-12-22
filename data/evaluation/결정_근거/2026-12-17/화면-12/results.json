@@ -1,0 +1,86 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "compiler_version": "5.8.3",
+  "cases": [
+    {
+      "total": 50,
+      "requests": 1,
+      "calls": [
+        {
+          "page": 1,
+          "size": 100
+        }
+      ],
+      "peak_concurrent": 1,
+      "consultations": 8,
+      "returned_consultations": 8,
+      "missing": 0,
+      "last_item_is_consultation": true,
+      "mock_page_delay_ms": 5,
+      "elapsed_ms": 5.84
+    },
+    {
+      "total": 101,
+      "requests": 2,
+      "calls": [
+        {
+          "page": 1,
+          "size": 100
+        },
+        {
+          "page": 2,
+          "size": 100
+        }
+      ],
+      "peak_concurrent": 1,
+      "consultations": 16,
+      "returned_consultations": 16,
+      "missing": 0,
+      "last_item_is_consultation": true,
+      "mock_page_delay_ms": 5,
+      "elapsed_ms": 14.054
+    },
+    {
+      "total": 501,
+      "requests": 6,
+      "calls": [
+        {
+          "page": 1,
+          "size": 100
+        },
+        {
+          "page": 2,
+          "size": 100
+        },
+        {
+          "page": 3,
+          "size": 100
+        },
+        {
+          "page": 4,
+          "size": 100
+        },
+        {
+          "page": 5,
+          "size": 100
+        },
+        {
+          "page": 6,
+          "size": 100
+        }
+      ],
+      "peak_concurrent": 5,
+      "consultations": 73,
+      "returned_consultations": 73,
+      "missing": 0,
+      "last_item_is_consultation": true,
+      "mock_page_delay_ms": 5,
+      "elapsed_ms": 17.033
+    }
+  ],
+  "limitations": [
+    "API는 페이지마다 5ms 기다리는 대역이에요",
+    "고정 목록의 누락과 동시 요청만 확인했어요",
+    "실제 서버 통신·화면 표시 시간은 재지 않았어요"
+  ]
+}

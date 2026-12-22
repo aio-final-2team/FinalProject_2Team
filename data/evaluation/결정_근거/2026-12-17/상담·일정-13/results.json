@@ -1,0 +1,1041 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "policy": "ordered",
+      "pair": 1,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 213.46324000114691
+        },
+        {
+          "status": 200,
+          "ms": 151.41980100088404
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 2,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 124.27051999839023
+        },
+        {
+          "status": 200,
+          "ms": 115.70132999986527
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 3,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 316.4164890004031
+        },
+        {
+          "status": 200,
+          "ms": 173.90062100093928
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 4,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 70.2893089983263
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 120.12175000199932
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 5,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 87.89805400010664
+        },
+        {
+          "status": 200,
+          "ms": 17.29781999893021
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 6,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 55.82151199996588
+        },
+        {
+          "status": 200,
+          "ms": 38.77064900007099
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 7,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 31.829781997657847
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 49.03108699727454
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 8,
+      "collision": "room",
+      "results": [
+        {
+          "status": 200,
+          "ms": 78.32583299750695
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 84.20739899884211
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 9,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 58.25236500095343
+        },
+        {
+          "status": 200,
+          "ms": 19.085101997916354
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 10,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 65.46206900020479
+        },
+        {
+          "status": 200,
+          "ms": 39.642767998884665
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 11,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 16.002211999875726
+        },
+        {
+          "status": 200,
+          "ms": 11.872605002281489
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 12,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 39.08944199793041
+        },
+        {
+          "status": 200,
+          "ms": 32.65936400202918
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 13,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 13.283682998007862
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 26.53714400003082
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 14,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 32.86470799866947
+        },
+        {
+          "status": 200,
+          "ms": 23.046542999509256
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 15,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 47.52464500052156
+        },
+        {
+          "status": 200,
+          "ms": 44.21678700236953
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 16,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 36.26912700201501
+        },
+        {
+          "status": 200,
+          "ms": 17.62306200180319
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 17,
+      "collision": "room",
+      "results": [
+        {
+          "status": 200,
+          "ms": 29.75216100094258
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 36.01659999912954
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 18,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 18.90023599844426
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 30.844757002341794
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 19,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 9.185826002067188
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 16.247950999968452
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 20,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 27.0765709974512
+        },
+        {
+          "status": 200,
+          "ms": 18.8938440005586
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 21,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 29.606314998090966
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 36.37343599984888
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 22,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 20.377613000164274
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 29.613490001793252
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 23,
+      "collision": "room",
+      "results": [
+        {
+          "status": 200,
+          "ms": 23.592892997839954
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 42.61577100260183
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 24,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 21.708037002099445
+        },
+        {
+          "status": 200,
+          "ms": 17.993944999034284
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 25,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 28.037250001943903
+        },
+        {
+          "status": 200,
+          "ms": 13.470384001266211
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 26,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 34.31274300237419
+        },
+        {
+          "status": 200,
+          "ms": 20.97358899845858
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 27,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 47.92303800059017
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 61.83988300108467
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 28,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 41.433154001424555
+        },
+        {
+          "status": 200,
+          "ms": 16.925179999816464
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 29,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 12.676860998908523
+        },
+        {
+          "status": 200,
+          "ms": 8.414624000579352
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "ordered",
+      "pair": 30,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 28.48408399950131
+        },
+        {
+          "status": 200,
+          "ms": 14.916388001438463
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 1,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 12.776176001352724
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 14.24560400118935
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 2,
+      "collision": "room",
+      "results": [
+        {
+          "status": 200,
+          "ms": 11.678991999360733
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 15.885877000982873
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 3,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 18.371042002399918
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 20.107526001083897
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 4,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 17.414382000424666
+        },
+        {
+          "status": 200,
+          "ms": 18.73451500068768
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 5,
+      "collision": "room",
+      "results": [
+        {
+          "status": 200,
+          "ms": 18.71773899983964
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 32.00442899833433
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 6,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 32.438575002743164
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 39.61933300161036
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 7,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 20.295752998208627
+        },
+        {
+          "status": 200,
+          "ms": 20.797377001144923
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 8,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 13.797023999359226
+        },
+        {
+          "status": 200,
+          "ms": 8.83324300230015
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 9,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 21.56386999922688
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 71.63804200172308
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 10,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 60.69205600215355
+        },
+        {
+          "status": 200,
+          "ms": 38.63869899942074
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 11,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 34.618681002029916
+        },
+        {
+          "status": 200,
+          "ms": 19.937847002438502
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 12,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 25.898851999954786
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 27.77821999916341
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 13,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 22.046999998565298
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 30.8386859978782
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 14,
+      "collision": "room",
+      "results": [
+        {
+          "status": 200,
+          "ms": 13.0427990006865
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 57.87548899752437
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 15,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 14.253400000598049
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 24.213022999902023
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 16,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 36.77729400078533
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 37.583805999020115
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 17,
+      "collision": "room",
+      "results": [
+        {
+          "status": 200,
+          "ms": 28.38013200016576
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 51.19157800072571
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 18,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 57.11430099836434
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 83.8316549998126
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 19,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 18.03216700136545
+        },
+        {
+          "status": 200,
+          "ms": 13.497391999408137
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 20,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 41.759027997613885
+        },
+        {
+          "status": 200,
+          "ms": 32.28293199936161
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 21,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 20.230064998031594
+        },
+        {
+          "status": 200,
+          "ms": 16.693194000254152
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 22,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 200,
+          "ms": 9.122767998633208
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 67.7286889986135
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 23,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 173.1074660019658
+        },
+        {
+          "status": 200,
+          "ms": 148.77563399932114
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 24,
+      "collision": "both",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 37.81357900152216
+        },
+        {
+          "status": 200,
+          "ms": 31.24196600037976
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 25,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 50.10591699829092
+        },
+        {
+          "status": 200,
+          "ms": 58.583604000887135
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 26,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 24.17055200203322
+        },
+        {
+          "status": 200,
+          "ms": 15.726257999631343
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 27,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 11.945639002078678
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 19.556320999981835
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 28,
+      "collision": "teacher",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 29.88654000000679
+        },
+        {
+          "status": 200,
+          "ms": 23.783564996847417
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 29,
+      "collision": "room",
+      "results": [
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 17.86380599878612
+        },
+        {
+          "status": 200,
+          "ms": 12.931799999932991
+        }
+      ],
+      "stored": 1
+    },
+    {
+      "policy": "db_only",
+      "pair": 30,
+      "collision": "both",
+      "results": [
+        {
+          "status": 200,
+          "ms": 35.89628599729622
+        },
+        {
+          "status": 409,
+          "code": "SLOT_TAKEN",
+          "ms": 73.73177599947667
+        }
+      ],
+      "stored": 1
+    }
+  ],
+  "summary": {
+    "ordered": {
+      "pairs": 30,
+      "duplicate": 0,
+      "conflicts": 30,
+      "total_ms": 2990.403
+    },
+    "db_only": {
+      "pairs": 30,
+      "duplicate": 0,
+      "conflicts": 30,
+      "total_ms": 2058.1
+    }
+  },
+  "limits": "각 카드만 잠그는 대조 대신 자원 잠금을 생략한 DB 배제 제약 대조예요. 동시 예약은 실제 DB에서 실행했어요."
+}
