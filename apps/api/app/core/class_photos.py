@@ -46,7 +46,8 @@ def validate_image(data):
 
 def detect(data):
     """흐림 점수와 얼굴 찾기. 가장 무거운 일이라 원 잠금 밖에서 먼저 불러요."""
-    return quality.blur_score(data), faces.detect(data)
+    photo = quality.Photo(data)
+    return quality.blur_score(photo), faces.detect(photo)
 
 
 def analyze(photo, data, gallery_rows, children, consented, detected=None):
