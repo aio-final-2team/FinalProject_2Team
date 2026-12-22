@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.42 · 2026-12-16 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.43 · 2026-12-22 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -1447,12 +1447,12 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 | size_bytes | integer NOT NULL, CHECK 1~5242880 | 원본 크기 |
 | sha256 | text NOT NULL, CHECK 소문자 16진수 64자리 | 원본 바이트 해시. 중복 업로드를 금지하는 키는 아님 |
 | blur_score | double precision, NULL 허용 | 라플라시안 분산, 정리 전 null |
-| status | text NOT NULL, 기본 processing, CHECK processing·blurry·ready·published·removed | 정리·공개 상태 |
+| status | text NOT NULL, 기본 processing, CHECK processing·blurry·ready·published·removed·failed | 정리·공개 상태 |
 | published_by | uuid NULL 허용, (published_by,org_id) → users | 공개 승인자 |
 | published_at | timestamptz NULL 허용 | 처음 공개한 시각 |
 | created_at | timestamptz NOT NULL, 기본 now() | 접수 시각 |
 
-인덱스 class_photos_day_idx(org_id,classroom_id,taken_on)로 하루 사진을 찾는다. processing에서 정리가 끝나면 점수 130 미만은 blurry, 나머지는 ready다. 고른 사진은 published로 바꾸고 승인자·시각을 기록한다. 흐린 사진도 선택 공개가 가능하다. removed는 조회에서 제외하되 이번 API에는 삭제 경로가 없다.
+인덱스 class_photos_day_idx(org_id,classroom_id,taken_on)로 하루 사진을 찾는다. processing에서 정리가 끝나면 점수 130 미만은 blurry, 나머지는 ready다. 접수 뒤 24시간이 지나도 processing이면 주기 점검이 failed로 닫는다(0062). 고른 사진은 published로 바꾸고 승인자·시각을 기록한다. 흐린 사진도 선택 공개가 가능하다. removed는 조회에서 제외하되 이번 API에는 삭제 경로가 없다.
 
 ### 검출 얼굴 `class_photo_faces`
 
@@ -1505,7 +1505,7 @@ erDiagram
 
 ### 이력·알림·시드·되돌리기
 
-events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_published·feed_face_decided를 더한다. 기존 events를 쓰며 detail에는 대상 ID·이전/현재 아이·확인 여부·trace_id를 넣고 사진·특징값은 넣지 않는다. notifications.kind에는 photo_face_candidate, subject_type에는 feed_photo를 더한다. 제목은 “혹시 우리 아이인가요?”이고 subject_id는 사진 UUID다. 현재 1등 후보 아이 보호자에게만 저장하며 중복 키는 얼굴·후보·수신자 조합이다.
+events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_published·feed_face_decided를 더한다. 기존 events를 쓰며 detail에는 대상 ID·이전/현재 아이·확인 여부·trace_id를 넣고 사진·특징값은 넣지 않는다. 0062는 `class_photo_failed` 이력 detail에 `photo_ids`·`classroom_id`·`taken_on`·`reason=expired`를 기록한다. notifications.kind에는 photo_face_candidate와 `class_photo_failed`를 더하고, 실패 알림 제목은 “사진을 다시 올려 주세요”다. 실패 알림에는 subject_id를 넣지 않는다. subject_type에는 feed_photo를 더한다. 사진 확인 알림은 제목 “혹시 우리 아이인가요?”이고 subject_id는 사진 UUID다. 현재 1등 후보 아이 보호자에게만 저장하며 중복 키는 얼굴·후보·수신자 조합이다.
 
 가상 데모 원의 21명은 프로필·옆모습 42개 기준 얼굴을 반복 없이 시드한다. 사람별 QA 원은 해당 기관·아이 ID로 나눠 넣는다. 후보 수를 늘리려고 보호자·동의 없는 아이를 넣지 않고, 퇴소한 아이는 다시 시드하지 않는다.
 
@@ -1941,6 +1941,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.40 | 2026-12-14 | 가입 동의를 확인 3·필수 동의 4로 나누고(동네 공개도 필수, 표·마이그레이션 변화 없음), 보호자 동의 확인 문자 이력(`guardian_notice`)과 동네 공개 사진을 동의로 가르는 규칙을 적음. 근거는 [법령 대조](../Step5/개인정보_법령_대조.md) 판정표 10·12번 | 태웅 |
 | v0.41 | 2026-12-14 | T83에서 퇴소 시각과 삭제 이력, 원 삭제 이력 `purged_orgs`(0035)을 더하고, 퇴소 365일 뒤 자동 삭제와 원 이용 종료 때의 수동 삭제를 만들었어요. 승인한 답의 출처 카드는 NULL을 허용해요. 표 57·뷰 2·트리거 2·FK 124·컬럼 521 | 태웅 |
 | v0.42 | 2026-12-16 | 0036 배정·보류와 0037 검토·행사 점검을 추가하고 원 경계·중복 방지·역순 복구를 명시함. 표 61·뷰 2·트리거 2·FK 137·컬럼 582 | 태웅 |
+| v0.43 | 2026-12-22 | 0062 반 사진의 24시간 만료 상태 `failed`, 실패 이력·알림과 되돌리기 규칙을 더함 | 영민 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
