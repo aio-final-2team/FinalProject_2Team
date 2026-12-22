@@ -1,6 +1,7 @@
 """커밋한 작업 ID만 API 백그라운드 또는 Celery로 넘겨요."""
 
 import logging
+from time import time
 
 from app.core.config import settings
 
@@ -34,6 +35,8 @@ def run_api_maintenance():
                 return
             # 이 연결은 잠금만 쥐어요. 단계마다 자기 트랜잭션을 따로 열어서, 한 단계 실패가 다른 단계에 번지지 않아요.
             from app.core.consultation_notes import expire_unconfirmed
+            from app.core import online_judge
+            from app.core.log_policy import purge_expired
             from app.maintenance.purge_withdrawn import purge_due
             from app.modules.photos.class_photos import pending, run
             from app.modules.requests.care_read import sweep_unread_care
@@ -44,6 +47,10 @@ def run_api_maintenance():
                 run(photo_id)
             isolated_step("consultation_drafts", expire_unconfirmed)
             isolated_step("withdrawn_children", purge_due)
+            isolated_step("expired_logs", purge_expired)
+            isolated_step("quality_scoring", online_judge.sweep)
+            from app.modules.memories.records import maintenance
+            maintenance()
     except Exception as error:
         log.error("API 주기 점검 실패 error_type=%s", type(error).__name__)
 
@@ -79,6 +86,12 @@ def publish(job, object_id):
             queue_failed(object_id)
 
 
+def queue_wait(queue, job, sent, attempt=1, redelivered=False):
+    wait = max(0, round(1000 * (time() - sent)))
+    log.info("queue=%s job_kind=%s queue_wait_ms=%d attempt=%d redelivered=%s",
+             queue, job, wait, attempt, redelivered)
+
+
 def dispatch(job, object_id, background_tasks):
     if settings.run_in == "worker" and not (job == "growth_video" and settings.data_backend == "mock"):
         background_tasks.add_task(publish, job, object_id)
@@ -88,9 +101,17 @@ def dispatch(job, object_id, background_tasks):
         from app.modules.requests.runner import run_request
         from app.modules.photos.class_photos import run as run_class_photo
         from app.core.growth_videos import run as run_growth_video
-        background_tasks.add_task({"daily_note": run_daily_note_drafts, "request": run_request,
-                                   "redraft": redraft_request, "class_photo": run_class_photo, "growth_video": run_growth_video,
-                                   "consultation_note": run_consultation_note}[job], object_id)
+        run = {"daily_note": run_daily_note_drafts, "request": run_request, "redraft": redraft_request,
+               "class_photo": run_class_photo, "growth_video": run_growth_video,
+               "consultation_note": run_consultation_note}[job]
+        sent = time()
+
+        def start(key):
+            if job != "daily_note":  # 알림장 대기는 작성 이력에서 센다.
+                queue_wait("api", job, sent)
+            run(key)
+
+        background_tasks.add_task(start, object_id)
 
 
 def run_consultation_note(note_id):

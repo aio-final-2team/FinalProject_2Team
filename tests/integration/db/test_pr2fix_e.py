@@ -164,7 +164,7 @@ def test_proposal_redelivery_during_dispatch_save(seeded_db):
                 sleep(0.01)
 
         delivery = None
-        owners = SimpleNamespace(transaction=seeded_db.begin, requests=intake, store=SimpleNamespace(complete=complete),
+        owners = SimpleNamespace(transaction=seeded_db.begin, requests=intake, store=SimpleNamespace(complete=complete, summarize=store.summarize),
                                  cards=SimpleNamespace(save_card=schedule.save_proposal, save_review=cards.save_review))
         _save(owners, event, claim, RoleResult(item, (draft,)), {})
         cid = delivery.result()

@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import os
 
 import anyio
 from fastapi import BackgroundTasks, FastAPI
@@ -7,7 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.errors import install_error_handlers
-from app.core.request_id import request_id_middleware
+from app.core.request_id import configure_logging, request_id_middleware
+
+configure_logging()
 
 
 async def periodic_maintenance():
@@ -64,6 +67,12 @@ app.add_middleware(
 app.middleware("http")(request_id_middleware)
 install_error_handlers(app)
 app.include_router(api_router)
+if os.getenv("METRICS_ENABLED", "false").lower() == "true":
+    from prometheus_fastapi_instrumentator import Instrumentator
+
+    Instrumentator(should_ignore_untemplated=True, excluded_handlers=["/metrics"]).instrument(app).expose(
+        app, include_in_schema=False
+    )
 
 
 @app.get("/health", tags=["health"])

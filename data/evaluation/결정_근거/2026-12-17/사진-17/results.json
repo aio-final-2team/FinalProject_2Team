@@ -1,0 +1,338 @@
+{
+  "commit": "ad2958df",
+  "photos": [
+    "scenes/group-001.jpg",
+    "scenes/group-002.jpg",
+    "scenes/group-003.jpg",
+    "scenes/group-004.jpg",
+    "scenes/group-005.jpg",
+    "scenes/group-007.jpg",
+    "scenes/group-008.jpg",
+    "scenes/group-009.jpg",
+    "scenes/group-010.jpg",
+    "scenes/group-011.jpg",
+    "scenes/group-012.jpg",
+    "scenes/group-013.jpg",
+    "scenes/group-015.jpg",
+    "scenes/group-016.jpg",
+    "scenes/group-017.jpg",
+    "scenes/group-018.jpg",
+    "scenes/group-019.jpg",
+    "scenes/group-020.jpg",
+    "scenes/small_group-001.jpg",
+    "scenes/small_group-002.jpg",
+    "scenes/small_group-003.jpg",
+    "scenes/small_group-004.jpg",
+    "scenes/small_group-005.jpg",
+    "scenes/small_group-006.jpg"
+  ],
+  "ffmpeg": "n9.0.2-17-g2a571b6068-20260930",
+  "summary": [
+    {
+      "count": 3,
+      "seconds": 2.5,
+      "completed": 3,
+      "elapsed": 10.952445926999644,
+      "bytes": 715278,
+      "duration": 6.52
+    },
+    {
+      "count": 3,
+      "seconds": 4,
+      "completed": 3,
+      "elapsed": 12.185306052999294,
+      "bytes": 849389,
+      "duration": 11.0
+    },
+    {
+      "count": 6,
+      "seconds": 2.5,
+      "completed": 3,
+      "elapsed": 23.662642512001185,
+      "bytes": 1654607,
+      "duration": 12.52
+    },
+    {
+      "count": 6,
+      "seconds": 4,
+      "completed": 3,
+      "elapsed": 32.066307086999586,
+      "bytes": 1783302,
+      "duration": 21.52
+    },
+    {
+      "count": 12,
+      "seconds": 2.5,
+      "completed": 3,
+      "elapsed": 52.878459071998805,
+      "bytes": 3180732,
+      "duration": 24.52
+    },
+    {
+      "count": 12,
+      "seconds": 4,
+      "completed": 3,
+      "elapsed": 68.87528382200071,
+      "bytes": 3400912,
+      "duration": 42.52
+    },
+    {
+      "count": 24,
+      "seconds": 2.5,
+      "completed": 3,
+      "elapsed": 97.64381889099968,
+      "bytes": 6417802,
+      "duration": 48.52
+    },
+    {
+      "count": 24,
+      "seconds": 4,
+      "completed": 2,
+      "elapsed": 126.67093025699978,
+      "bytes": 6796636.0,
+      "duration": 84.52
+    }
+  ],
+  "rows": [
+    {
+      "trial": 1,
+      "count": 3,
+      "seconds": 2.5,
+      "elapsed": 12.098240909999731,
+      "bytes": 715278,
+      "duration": 6.52,
+      "load1": 52.05224609375,
+      "status": "done"
+    },
+    {
+      "trial": 1,
+      "count": 3,
+      "seconds": 4,
+      "elapsed": 14.71085647200016,
+      "bytes": 849389,
+      "duration": 11.0,
+      "load1": 55.27294921875,
+      "status": "done"
+    },
+    {
+      "trial": 1,
+      "count": 6,
+      "seconds": 2.5,
+      "elapsed": 23.662642512001185,
+      "bytes": 1654607,
+      "duration": 12.52,
+      "load1": 53.28564453125,
+      "status": "done"
+    },
+    {
+      "trial": 1,
+      "count": 6,
+      "seconds": 4,
+      "elapsed": 32.09536195199871,
+      "bytes": 1783302,
+      "duration": 21.52,
+      "load1": 54.849609375,
+      "status": "done"
+    },
+    {
+      "trial": 1,
+      "count": 12,
+      "seconds": 2.5,
+      "elapsed": 52.878459071998805,
+      "bytes": 3180732,
+      "duration": 24.52,
+      "load1": 50.14013671875,
+      "status": "done"
+    },
+    {
+      "trial": 1,
+      "count": 12,
+      "seconds": 4,
+      "elapsed": 102.39447441999982,
+      "bytes": 3400912,
+      "duration": 42.52,
+      "load1": 53.25537109375,
+      "status": "done"
+    },
+    {
+      "trial": 1,
+      "count": 24,
+      "seconds": 2.5,
+      "elapsed": 108.3059301659996,
+      "bytes": 6417802,
+      "duration": 48.52,
+      "load1": 56.34130859375,
+      "status": "done"
+    },
+    {
+      "trial": 1,
+      "count": 24,
+      "seconds": 4,
+      "elapsed": 180.36320389499997,
+      "bytes": null,
+      "duration": null,
+      "load1": 51.10546875,
+      "status": "timeout"
+    },
+    {
+      "trial": 2,
+      "count": 6,
+      "seconds": 4,
+      "elapsed": 30.94489536200126,
+      "bytes": 1783302,
+      "duration": 21.52,
+      "load1": 59.11962890625,
+      "status": "done"
+    },
+    {
+      "trial": 2,
+      "count": 12,
+      "seconds": 2.5,
+      "elapsed": 36.21129403799932,
+      "bytes": 3180732,
+      "duration": 24.52,
+      "load1": 54.29150390625,
+      "status": "done"
+    },
+    {
+      "trial": 2,
+      "count": 12,
+      "seconds": 4,
+      "elapsed": 68.87528382200071,
+      "bytes": 3400912,
+      "duration": 42.52,
+      "load1": 46.916015625,
+      "status": "done"
+    },
+    {
+      "trial": 2,
+      "count": 24,
+      "seconds": 2.5,
+      "elapsed": 90.53210225100156,
+      "bytes": 6417802,
+      "duration": 48.52,
+      "load1": 47.28076171875,
+      "status": "done"
+    },
+    {
+      "trial": 2,
+      "count": 24,
+      "seconds": 4,
+      "elapsed": 123.01896789700004,
+      "bytes": 6796636,
+      "duration": 84.52,
+      "load1": 47.02587890625,
+      "status": "done"
+    },
+    {
+      "trial": 2,
+      "count": 3,
+      "seconds": 2.5,
+      "elapsed": 10.952445926999644,
+      "bytes": 715278,
+      "duration": 6.52,
+      "load1": 44.65478515625,
+      "status": "done"
+    },
+    {
+      "trial": 2,
+      "count": 3,
+      "seconds": 4,
+      "elapsed": 12.185306052999294,
+      "bytes": 849389,
+      "duration": 11.0,
+      "load1": 44.6181640625,
+      "status": "done"
+    },
+    {
+      "trial": 2,
+      "count": 6,
+      "seconds": 2.5,
+      "elapsed": 22.406682516999354,
+      "bytes": 1654607,
+      "duration": 12.52,
+      "load1": 40.294921875,
+      "status": "done"
+    },
+    {
+      "trial": 3,
+      "count": 24,
+      "seconds": 2.5,
+      "elapsed": 97.64381889099968,
+      "bytes": 6417802,
+      "duration": 48.52,
+      "load1": 38.27392578125,
+      "status": "done"
+    },
+    {
+      "trial": 3,
+      "count": 24,
+      "seconds": 4,
+      "elapsed": 130.32289261699952,
+      "bytes": 6796636,
+      "duration": 84.52,
+      "load1": 47.607421875,
+      "status": "done"
+    },
+    {
+      "trial": 3,
+      "count": 3,
+      "seconds": 2.5,
+      "elapsed": 8.536097023001275,
+      "bytes": 715278,
+      "duration": 6.52,
+      "load1": 39.9873046875,
+      "status": "done"
+    },
+    {
+      "trial": 3,
+      "count": 3,
+      "seconds": 4,
+      "elapsed": 11.607340479999039,
+      "bytes": 849389,
+      "duration": 11.0,
+      "load1": 40.48583984375,
+      "status": "done"
+    },
+    {
+      "trial": 3,
+      "count": 6,
+      "seconds": 2.5,
+      "elapsed": 24.864729919998354,
+      "bytes": 1654607,
+      "duration": 12.52,
+      "load1": 39.61376953125,
+      "status": "done"
+    },
+    {
+      "trial": 3,
+      "count": 6,
+      "seconds": 4,
+      "elapsed": 32.066307086999586,
+      "bytes": 1783302,
+      "duration": 21.52,
+      "load1": 39.900390625,
+      "status": "done"
+    },
+    {
+      "trial": 3,
+      "count": 12,
+      "seconds": 2.5,
+      "elapsed": 64.35552483299944,
+      "bytes": 3180732,
+      "duration": 24.52,
+      "load1": 37.6748046875,
+      "status": "done"
+    },
+    {
+      "trial": 3,
+      "count": 12,
+      "seconds": 4,
+      "elapsed": 49.07911484499891,
+      "bytes": 3400912,
+      "duration": 42.52,
+      "load1": 38.57177734375,
+      "status": "done"
+    }
+  ]
+}

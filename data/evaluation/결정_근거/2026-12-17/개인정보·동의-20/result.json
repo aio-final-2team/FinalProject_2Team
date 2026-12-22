@@ -1,0 +1,33 @@
+{
+  "before": {
+    "solo": 1,
+    "group_photo": 1,
+    "group_tag": 1,
+    "guardians": 1,
+    "memory_text": 1,
+    "memory_rows": 1,
+    "solo_file": 1,
+    "group_file": 1
+  },
+  "withdrawn": {
+    "solo": 0,
+    "group_photo": 1,
+    "group_tag": 1,
+    "guardians": 0,
+    "memory_text": 0,
+    "memory_rows": 1,
+    "solo_file": 0,
+    "group_file": 1
+  },
+  "restored": {
+    "solo": 0,
+    "group_photo": 1,
+    "group_tag": 1,
+    "guardians": 0,
+    "memory_text": 0,
+    "memory_rows": 1,
+    "solo_file": 1,
+    "group_file": 1
+  },
+  "orphan_candidates": 1
+}

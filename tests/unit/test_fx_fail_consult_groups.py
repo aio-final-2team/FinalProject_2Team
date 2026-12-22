@@ -108,15 +108,15 @@ def test_invalid_time_quote_does_not_hide_a_separate_request(p, bad):
     assert p.schedule.consult_slots.call_count == 2
 
 
-@pytest.mark.parametrize("first,second,quote", [
-    ("내일 16시 이후 상담이요.", "내일 14시 이전에도 신청해요.", None),
-    ("내일 오전 면담해요.", "내일 오후 따로 만나요.", "내일"),
-    ("내일 14시쯤 면담해요.", "내일 16시에도 만나요.", "내일"),
+@pytest.mark.parametrize("first,second,quotes", [
+    ("내일 16시 이후 상담이요.", "내일 14시 이전에도 신청해요.", (None, None)),
+    ("내일 오전 면담해요.", "내일 오후 따로 만나요.", ("내일 오전", "내일 오후")),
+    ("내일 14시쯤 면담해요.", "내일 16시에도 만나요.", ("내일 14시", "내일 16시")),
 ])
-def test_disjoint_times_survive_even_if_the_quoted_day_matches(p, first, second, quote):
+def test_disjoint_times_survive_even_if_the_quoted_day_matches(p, first, second, quotes):
     supervisor = Mock()
     supervisor.json.return_value = dict(items=[dict(work_type="consultation", quote=body, slot_quote=quote)
-                                               for body in (first, second)])
+                                               for body, quote in zip((first, second), quotes, strict=True)])
     run(p, "consultation", f"{first} {second}", supervisor=supervisor)
     assert p.schedule.consult_slots.call_count == 2
 

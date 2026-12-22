@@ -144,7 +144,7 @@ class CardItem(BaseModel):
     child_id: UUID | None
     child_name: str | None
     requester_name: str | None
-    request_type: Literal["inquiry", "consultation", "complaint"] | None
+    request_type: RequestType | None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
     title: str
     urgency: str | None
@@ -397,6 +397,9 @@ class NoteListItem(NoteView):
 
 class NoteList(Page):
     items: list[NoteListItem]
+    missing_fields: dict[UUID, list[Literal["activity", "observation", "care", "photo"]]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value,
+        description="A 마감의 아이별 빈 입력 코드(담임만). 안내이며 발송을 막지 않아요")
     pending_medication_count: int | None = Field(
         default=None, ge=0, description="그날 아직 완료하지 않은 투약 요청 수(교직원만). 알림장 발송은 막지 않아요")
 

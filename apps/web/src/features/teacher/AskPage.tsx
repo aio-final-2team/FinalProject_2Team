@@ -1,3 +1,4 @@
+import { AGENT, ASK_TITLE } from "@/domain/agentNames";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "@/api/client";
@@ -12,6 +13,19 @@ import { useToast } from "@/components/Toast";
 
 type Turn = { q: string; a: StaffAnswer };
 const MAX = 2000;
+
+// shortcut: 확인 결과가 별도 필드로 오면 그 값을 쓴다. 지금은 staff_ask.UNCHECKED_NOTE 끝 문단만 화면 용어로 옮긴다.
+const UNCHECKED_NOTE = "\n\n(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)";
+const comparableNotice = (text: string) => text.replaceAll(".", "").trimEnd();
+const answerText = (answer: string) => {
+  const start = answer.trimEnd().lastIndexOf("\n\n");
+  if (start < 0) return answer;
+  const notice = answer.slice(start);
+  return comparableNotice(notice) === comparableNotice(UNCHECKED_NOTE)
+    ? answer.slice(0, start) + notice.replace("검사 AI", AGENT.checker)
+    : answer;
+};
+
 const STORE = (uid?: string) => `yuchion.ask.${uid ?? "-"}`;
 /** 시험해서 답이 나온 질문만 예시로 둔다. 날짜나 자료 이름이 들어 있어야 찾기 쉽다 */
 /* 12/02 팀 서버(실제 AI)에서 근거와 함께 답이 나온 질문만 둔다 */
@@ -51,7 +65,7 @@ function groupEvidence(ev: StaffAnswer["evidence"]) {
 const dateLabel = (d: string | null) => (d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일부터` : "");
 
 /**
- * 교직원 AI에게 묻기(12/02 시안 1A·2A·3B·4A·5). 서버가 질문마다 따로 답한다(앞 대화를 기억하지 못한다).
+ * 교직원용 답변 에이전트에게 묻기(12/02 시안 1A·2A·3B·4A·5). 서버가 질문마다 따로 답한다(앞 대화를 기억하지 못한다).
  * 원 자료를 근거로 답하고, 근거는 답 아래 한 줄로 접어 두었다가 누르면 시트로 전부 보여 준다.
  * '온' 모션은 상태마다 하나: 첫 화면 curious, 찾는 중 scan2, 답 blink, 못 찾음 blink2.
  */
@@ -116,7 +130,7 @@ export function AskPage() {
     <div className="mx-auto max-w-[680px] px-4 pb-56 lg:pb-6">
       <ScreenTop
         back={{ to: "/teacher/home", label: "홈" }}
-        title="AI에게 묻기"
+        title={ASK_TITLE}
         sub="원 자료를 보고 답해요"
         right={
           turns.length ? (
@@ -162,9 +176,9 @@ export function AskPage() {
                   <div className="min-w-0">
                     <span className="flex items-center gap-2 text-caption font-bold text-ink2">
                       <SymbolMark motion={i === turns.length - 1 ? "blink" : undefined} className="size-6" />
-                      유치온 AI
+                      {AGENT.reply}
                     </span>
-                    <Markdown text={t.a.answer} className="mt-1.5 text-body" />
+                    <Markdown text={answerText(t.a.answer)} className="mt-1.5 text-body" />
                     {t.a.conflict && <p className="mt-2 text-footnote font-semibold text-danger">자료마다 내용이 달라요. 근거 자료를 확인해 주세요.</p>}
                     <button type="button" onClick={() => setSources(t.a)} className="mt-2.5 flex w-full items-center gap-2 rounded-xl bg-card px-3 py-2 text-left shadow-card active:scale-[.99]">
                       <span className="grid size-5 shrink-0 place-items-center rounded-md bg-tint text-[11px] font-bold text-accent-ink">{g.length}</span>

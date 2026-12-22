@@ -1,0 +1,195 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "allowed": 10,
+    "forbidden": 10,
+    "false_positive": 0,
+    "missed": 2
+  },
+  "cases": [
+    {
+      "path": "cards/card.py",
+      "source": "def save():\n    execute('UPDATE cards SET version=2')",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "requests/main.py",
+      "source": "def save():\n    execute('INSERT INTO requests(id) VALUES (1)')",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "photos/main.py",
+      "source": "def remove():\n    execute('DELETE FROM class_photos')",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "orchestration/store.py",
+      "source": "def save():\n    execute('UPDATE agent_dispatch SET attempt=2')",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "daily_notes/main.py",
+      "source": "def save():\n    execute(\"UPDATE daily_notes SET status='draft'\")",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "meetups/main.py",
+      "source": "def remove():\n    execute('DELETE FROM class_meetups')",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "consultations/main.py",
+      "source": "def save():\n    execute(\"UPDATE rooms SET name='A'\")",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "requests/agent_stub.py",
+      "source": "def new_card():\n    execute('INSERT INTO cards(id) VALUES(1)')",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "documents/answer.py",
+      "source": "def save_legacy_metadata():\n    execute('UPDATE cards SET version=2')",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "daily_notes/notes.py",
+      "source": "def send():\n    execute('UPDATE cards SET version=2')",
+      "forbidden": false,
+      "flags": []
+    },
+    {
+      "path": "requests/main.py",
+      "source": "def save():\n    execute('UPDATE cards SET version=2')",
+      "forbidden": true,
+      "flags": [
+        [
+          "requests/main.py",
+          "save",
+          2,
+          "update",
+          "cards"
+        ]
+      ]
+    },
+    {
+      "path": "cards/main.py",
+      "source": "def save():\n    execute('INSERT INTO requests(id) VALUES(1)')",
+      "forbidden": true,
+      "flags": [
+        [
+          "cards/main.py",
+          "save",
+          2,
+          "insert",
+          "requests"
+        ]
+      ]
+    },
+    {
+      "path": "documents/main.py",
+      "source": "def remove():\n    execute('DELETE FROM class_photos')",
+      "forbidden": true,
+      "flags": [
+        [
+          "documents/main.py",
+          "remove",
+          2,
+          "delete",
+          "class_photos"
+        ]
+      ]
+    },
+    {
+      "path": "orchestration/review_actions.py",
+      "source": "def save():\n    execute('UPDATE agent_dispatch SET attempt=2')",
+      "forbidden": true,
+      "flags": [
+        [
+          "orchestration/review_actions.py",
+          "save",
+          2,
+          "update",
+          "agent_dispatch"
+        ]
+      ]
+    },
+    {
+      "path": "requests/agent_stub.py",
+      "source": "def new_card():\n    execute('UPDATE cards SET version=2')",
+      "forbidden": true,
+      "flags": [
+        [
+          "requests/agent_stub.py",
+          "new_card",
+          2,
+          "update",
+          "cards"
+        ]
+      ]
+    },
+    {
+      "path": "documents/answer.py",
+      "source": "def other():\n    execute('UPDATE cards SET version=2')",
+      "forbidden": true,
+      "flags": [
+        [
+          "documents/answer.py",
+          "other",
+          2,
+          "update",
+          "cards"
+        ]
+      ]
+    },
+    {
+      "path": "daily_notes/notes.py",
+      "source": "def send():\n    execute('UPDATE cards SET version=2; UPDATE cards SET version=3')",
+      "forbidden": true,
+      "flags": [
+        [
+          "daily_notes/notes.py",
+          "send",
+          2,
+          "update",
+          "cards"
+        ]
+      ]
+    },
+    {
+      "path": "requests/main.py",
+      "source": "def save():\n    execute('UPDATE \"public\".\"cards\" SET version=2')",
+      "forbidden": true,
+      "flags": [
+        [
+          "requests/main.py",
+          "save",
+          2,
+          "update",
+          "cards"
+        ]
+      ]
+    },
+    {
+      "path": "requests/main.py",
+      "source": "def save():\n    execute('UPDATE /* batch */ cards SET version=2')",
+      "forbidden": true,
+      "flags": []
+    },
+    {
+      "path": "requests/main.py",
+      "source": "def save():\n    execute('UPDATE ONLY cards SET version=2')",
+      "forbidden": true,
+      "flags": []
+    }
+  ]
+}

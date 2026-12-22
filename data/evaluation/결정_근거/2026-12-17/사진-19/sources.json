@@ -1,0 +1,8 @@
+[
+  {
+    "url": "https://ffmpeg.org/ffmpeg-filters.html#scale-1",
+    "checked_on": "2026-12-17",
+    "applies_to": "사진-19",
+    "finding": "비율 유지 축소와 패딩 필터를 설명해요. 이 서비스의 720p·25장·180초가 최선이라는 자료는 아니에요."
+  }
+]

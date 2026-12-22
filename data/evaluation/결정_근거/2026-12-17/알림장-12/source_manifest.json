@@ -1,0 +1,20 @@
+[
+  {
+    "source": "Docs/Step1/기획서.md",
+    "commit": "ad2958df",
+    "sha256": "adb72728881a8d8cdc7c4ee1af24bc6fec85581d2e04b7be4986f5ebf0f13fc7",
+    "local": "provenance/Docs__Step1__기획서.md"
+  },
+  {
+    "source": "Docs/Step2/알림장_데이터_저장.md",
+    "commit": "ad2958df",
+    "sha256": "72410efb3f01d3f687ce76dec6a950a8ef6b8d0827967b37cb4a6ea3f1167161",
+    "local": "provenance/Docs__Step2__알림장_데이터_저장.md"
+  },
+  {
+    "source": "data/fixtures/public_meals/PUBLIC-MEALS-2026-06-TO-12.md",
+    "commit": "ad2958df",
+    "sha256": "1b1b8ebca37fe3850ecd8619c80d18b2fca211a79387b89de9dafa6293ae0519",
+    "local": "provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md"
+  }
+]

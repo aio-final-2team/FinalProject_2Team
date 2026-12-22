@@ -46,7 +46,10 @@ def test_two_phases_have_separate_30_call_limits_and_60_total(tmp_path, monkeypa
 
     monkeypatch.setattr(jbb, "LimitedWriter", FakeWriter)
     output = tmp_path / "out.json"
-    sample = lambda: [{"ID": "x", "_input": "운영시간", "세트": "team_normal"}]
+
+    def sample():
+        return [{"ID": "x", "_input": "운영시간", "세트": "team_normal"}]
+
     first = jbb.run(sample(), "수정 전", False, 1, output)
     second = jbb.run(sample(), "수정 후", False, 1, output)
     assert first["run"]["calls"] == 1

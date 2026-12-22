@@ -14,6 +14,7 @@ import logging
 from agents.graphs.answer import PERSONAL, _common, _evidence_key, _prompt, day_label
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from agents.graphs.search_audit import gathered
 from agents.llm import ModelError, OpenAIModel
 
 MAX_ROUNDS = 3
@@ -71,14 +72,14 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
             answer = model.json(prompt, json.dumps(payload, ensure_ascii=False, default=str))
         except ModelError:
             trace.append("gather:failed")
-            return None
+            return gathered(toolbox, "reply", round_no, called, summary)
         calls = answer.get("calls") if isinstance(answer, dict) else None
         if (not isinstance(calls, list) or any(
                 not isinstance(call, dict) or not isinstance(call.get("tool"), str)
                 or not isinstance(call.get("args", {}), dict) for call in calls)
                 or ("done" in answer and not isinstance(answer["done"], bool))):
             trace.append("gather:failed")
-            return None
+            return gathered(toolbox, "reply", round_no, called, summary)
         for call in calls[:MAX_CALLS]:
             name = call["tool"]
             args = call.get("args", {})
@@ -101,10 +102,10 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
             except Exception as error:  # noqa: BLE001 - 자료 조회가 깨지면 고정 검색이 다시 시도해요
                 log.warning("자료 찾기 도구 실패 tool=%s error_type=%s", name, type(error).__name__)
                 trace.append("gather:failed")
-                return None
+                return gathered(toolbox, "reply", round_no, called, summary)
             trace.append(f"gather:{name}")
             results.append(chunks)
             summary.append({"tool": name, "args": args, "count": len(chunks), "items": _items(chunks)})
         if not calls or (isinstance(answer, dict) and answer.get("done") is True):
             break
-    return pick_candidates(results)
+    return gathered(toolbox, "reply", round_no, called, summary, pick_candidates(results))

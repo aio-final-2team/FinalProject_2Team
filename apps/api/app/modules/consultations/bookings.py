@@ -3,6 +3,7 @@
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from app.modules.consultations import slot_audit
 from app.core.errors import ApiError
 
 
@@ -42,6 +43,7 @@ def book_slot(connection, slot, *, request_id, confirmed_by, card=None):
         """), {"org": slot["org_id"], "request": request_id, "slot": slot["id"],
                "teacher": slot["teacher_id"], "room": slot["room_id"], "period": slot["period"], "user": confirmed_by})
     except DBAPIError as error:
+        slot_audit.conflict("booking", error.orig.sqlstate)
         if error.orig.sqlstate in ("40P01", "23P01") or (
             error.orig.sqlstate == "23505"
             and error.orig.diag.constraint_name == "consultation_bookings_one_per_request"

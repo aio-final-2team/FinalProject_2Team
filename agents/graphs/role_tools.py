@@ -8,6 +8,7 @@ from agents.graphs.role_policy import check_tool
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from app.modules.orchestration import flow_audit
 from app.core.constants import MEDICATION_FIELDS
 from app.modules.documents.tools import CHILD_TOOLS, DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
@@ -19,6 +20,7 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
+# prompt: supervisor-items · version: v0.2 · 2026-12-20 · 상담 희망 조건 전체 인용
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
@@ -52,7 +54,7 @@ consultation은 직접 만나거나 통화할 시간을 잡아 달라는 요청�
 inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 질문이다. 인계할 문의도 care_sources에 포함한다.
 배경까지 한 업무뿐이면 그 글 전체를 인용한다. 독립된 질문은 items에서 나누고 인계 구절에 섞지 않는다.
 같은 상담의 신청·희망 시간·대체 시간 질문은 한 항목에 둔다. 독립 상담은 따로 둔다.
-상담을 요청한 항목은 인계할 때도 slot_quote에 희망 날짜·시간을 연도까지 원문 그대로 인용한다.
+상담 항목의 slot_quote에는 인계할 때도 희망 날짜·시간 구절을 연도까지 원문 그대로 전부 넣는다(배경 이야기의 날짜·시각은 넣지 않는다).
 날짜를 변경하면 새로 원하는 날짜만 인용한다.
 귀가 시각 등 다른 업무의 시각은 제외하고, 상담 희망 시간 없이 배경만 있으면 null로 둔다.
 문의에서 기상청 단기예보가 필요하면 forecast를 쓴다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 {FORECAST_DAYS}일 뒤까지다.
@@ -101,7 +103,8 @@ def stopped(result, stop):
     if not stop:
         return result
     hold = Hold(HoldCode(stop.code), stop.reason, stop.evidence)
-    return replace(result, holds=result.holds + ((hold,) if stop.hold and hold not in result.holds else ()),
+    return replace(result, audit=flow_audit.stopped(result, stop),
+                   holds=result.holds + ((hold,) if stop.hold and hold not in result.holds else ()),
                    reports=result.reports + ((Report(stop.reason),) if stop.escalate and
                                               not any(r.needed == "human" for r in result.reports) else ()),
                    needs_info=result.needs_info + ((stop.needs_info,) if stop.needs_info else ()))
@@ -159,6 +162,12 @@ def _personal_refs(ports, conn, event, name, day):
     return [{"source": source, key: row[key], stamp: str(day)}
             for row in getattr(owner, name)(conn, org, s, day)
             if row.get("source") == source and row.get(stamp) == str(day) and not suspicious_chunk(str(row))]
+
+
+def _response(value, expected):
+    if not isinstance(value, expected):
+        raise RuntimeError("도구 응답 형식 오류")
+    return value
 
 
 class Toolbox:
@@ -270,7 +279,7 @@ class Toolbox:
 
             token = empty_reads.set(tuple(self.empty_reads))
             try:
-                return p.reply.draft_answer(event, item, self.sources)
+                return _response(p.reply.draft_answer(event, item, self.sources), RoleResult)
             finally:
                 empty_reads.reset(token)
         if name == "draft_daily_notes":
@@ -317,7 +326,7 @@ class Toolbox:
             if name == "consult_slots":
                 if not in_slot_window(s.today, day):
                     raise ValueError("상담 범위 밖")
-                rows = p.schedule.consult_slots(*scope, day, event.source_id)
+                rows = _response(p.schedule.consult_slots(*scope, day, event.source_id), list)
                 if args.get("date"):
                     from app.core.schedule import KST
 
@@ -345,7 +354,8 @@ class Toolbox:
             if name in ("child_records", "daily_notes", "care"):
                 if not s.child_id or not -DAYS_BEFORE <= offset <= 0:
                     raise ValueError("아이 또는 날짜 범위 밖")
-                if job == "inquiry":
+                if job == "inquiry" and event.source_kind == "request":
+                    # 보호자 문의의 개인 근거만 접수 판과 대조한다. 교직원 문의는 담임 범위로 직접 조회한다.
                     return _personal_refs(p, conn, event, name, day)
                 owner = p.requests if name == "care" else p.notes
                 return getattr(owner, name)(*scope, day)

@@ -8,13 +8,14 @@ from copy import deepcopy
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.modules.orchestration import flow_audit
 from app.core import scope
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
-from app.modules.cards import commands, ports
+from app.modules.cards import commands, ports, reply_audit
 from app.modules.consultations import commands as schedule
 from app.modules.consultations import preparation
 from app.modules.orchestration import store
@@ -56,9 +57,12 @@ def _lock_items(conn, card, req, decision):
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
     """), dict(org=org, ids=ids)).all()
     releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
-    if any(h.code != releasable.get(decision) for h in holds):
+    if any(h.code != releasable.get(decision)
+           and not (h.code == HoldCode.ANSWER_GAP and decision in ("edit_approve", "escalate", "instruct", "reject")) for h in holds):
         raise ApiError(409, "INVALID_TRANSITION")
-    return [dict(row) for row in links], [h.id for h in holds]
+    # 원장 보고·지시·재초안 요청은 근거를 보완하지 않으므로 H3을 유지해요.
+    return [dict(row) for row in links], [h.id for h in holds
+                                        if h.code == releasable.get(decision) or decision == "edit_approve"]
 
 
 @contextmanager
@@ -336,7 +340,14 @@ def decide(user, card_id, body, background_tasks=None):
                 and content["text"].strip() == str((card["draft"] or {}).get("text") or "").strip())
         ):  # 화면은 글이 있으면 늘 edit_approve로 보내서, 안 고친 글도 여기서 막아야 한다(영민 리뷰 12/04)
             raise ApiError(409, "INVALID_TRANSITION")
+        if choice == "edit_approve" and card["risk_holds"]:
+            if content["text"].strip() == str((card["draft"] or {}).get("text") or "").strip():
+                raise ApiError(409, "INVALID_TRANSITION")
+            for hold in card["risk_holds"]:
+                store.release_hold(connection, user.org_id, hold, user.id)
         approval(connection, card, user, choice, body.reason_code, body.reason_text, body.edited_content)
+        from app.modules.memories.records import reuse_approval
+        reuse_approval(connection, req, card, user, choice, content)
         rule_after_commit = None
         if choice in ("reject", "dismiss"):
             rule_after_commit = remember_rejection(connection, user, card, choice, body.reason_code, body.reason_text)
@@ -350,7 +361,8 @@ def decide(user, card_id, body, background_tasks=None):
         elif choice in ("approve", "edit_approve"):
             card["draft"] = content
             card["status"] = "approved"
-            set_status(connection, req, "approved", action="approved", **actor)
+            set_status(connection, req, "approved", action="approved", **actor,
+                       **(reply_audit.approved(original_card, content) or {}))
             intake.append_message(connection, req["org_id"], req["id"], user.id, content["text"])
             set_status(connection, req, "needs_info" if question else "sent_or_booked", action="sent", **actor)
             touch(connection, card, "done")
@@ -542,7 +554,7 @@ def reclassify(user, card_id, body):
             raise ApiError(409, "INVALID_TRANSITION")
         intake.reclassify_risk(connection, user.org_id, req["id"], req["risk_level"], req["risk_category"])
         for hold in card["risk_holds"]:
-            store.release_hold(connection, user.org_id, hold, user.id)
+            store.release_hold(connection, user.org_id, hold, user.id, reason="risk_reclassified")
         for related in connection.execute(
             text("SELECT id,kind FROM cards WHERE request_id=:id"), {"id": req["id"]}
         ).mappings():
@@ -557,7 +569,9 @@ def reclassify(user, card_id, body):
             SELECT * FROM cards WHERE request_id=:id AND kind='director_report'
               AND status NOT IN ('done','rejected') ORDER BY id
         """), {"id": req["id"]}).mappings()]
+        cleared = {}
         if previous != "urgent" and body.risk_level == "urgent":
+            cleared = reply_audit.clearing(connection, req) or {}
             for reply in connection.execute(text("""
                 UPDATE cards SET draft=jsonb_set(draft,'{text}','""'::jsonb),check_result=NULL
                 WHERE request_id=:id AND kind='reply_draft' AND status NOT IN ('done','rejected')
@@ -596,6 +610,8 @@ def reclassify(user, card_id, body):
             actor_id=user.id,
             reason=body.reason,
             previous_risk_level=previous,
+            **cleared,
+            **flow_audit.reclassified(connection, req),
         )
         if body.risk_level == "urgent":
             if card["links"]:
@@ -641,7 +657,7 @@ def instruct(user, card_id, body):
     with locked(user, card_id, decision="instruct") as (connection, card, req):
         version(connection, card, body.version)
         for hold in card["risk_holds"]:
-            store.release_hold(connection, user.org_id, hold, user.id)
+            store.release_hold(connection, user.org_id, hold, user.id, reason="director_instruction")
         if (
             req is None
             or card["kind"] != "director_report"

@@ -13,12 +13,20 @@ feature("알림장 초안")을 붙인 함수 안의 모델 호출은 LangSmith�
 import contextvars
 import functools
 import json
+import logging
 import os
 import time
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from time import perf_counter
 from typing import Protocol
 
+log = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 30.0
 RETRY_DELAYS = (1.0, 2.0)
+# data/evaluation/photos/2026-12-14_사진_처리_위치_비교.md의 단가표. 배포판을 지정하면 우선한다.
+PRICE_VERSIONS = {"gpt-6-luna": "photos-2026-12-14"}
 
 # LangSmith는 이 값을 처음 추적할 때 한 번 읽고 계속 쓴다(그래프 추적도 같은 값을 쓴다).
 # 그래서 불러올 때 기본값을 넣어 둔다. 환경에 false가 이미 있으면 건드리지 않는다.
@@ -101,6 +109,85 @@ def retryable(error: Exception) -> bool:
     return isinstance(status, int) and (status == 429 or status >= 500)
 
 
+@functools.cache
+def _prompt_headers():
+    """동적으로 들어온 문장에서 판을 추출하지 않고 배포한 파일의 첫 줄만 대조한다."""
+    headers = {}
+    for path in Path(__file__).with_name("prompts").glob("*.md"):
+        with path.open(encoding="utf-8") as prompt:
+            header = prompt.readline().strip()
+        version = header.partition("version:")[2].split()
+        if header.startswith("<!--") and version:
+            headers[header] = version[0]
+    return headers
+
+
+@dataclass
+class _Call:
+    retries: int = 0
+    last_retry_error: str | None = None
+    retry_stats: dict = field(default_factory=dict)
+    response: object = None
+    output: str | None = None
+
+    def chat_text(self, response):
+        self.response = response
+        # 평가 도구가 덮어쓴 _call은 이미 본문만 반환한다.
+        if isinstance(response, str) or response is None:
+            self.output = response
+        else:
+            self.output = response.choices[0].message.content
+        return self.output
+
+    def transcript(self, response):
+        self.response = response
+        self.output = getattr(response, "text", response)
+        return self.output
+
+    def tokens(self):
+        # 메타데이터를 못 읽어도 성공한 모델을 다시 부르지 않는다.
+        try:
+            usage = getattr(self.response, "usage", None)
+            prompt = getattr(usage, "prompt_tokens", None) or getattr(usage, "input_tokens", 0)
+            completion = getattr(usage, "completion_tokens", None) or getattr(usage, "output_tokens", 0)
+            return prompt or 0, completion or 0
+        except Exception as error:
+            log.warning("AI 토큰 확인 실패 error_type=%s", type(error).__name__)
+            return 0, 0
+
+
+@contextmanager
+def model_call(model, role, *, system="", user="", audio=None):
+    """동시 호출끼리 상태를 공유하지 않는다. 전송 재시도와 응답 형식 검사까지 한 행이다."""
+    call = _Call()
+    started = time.monotonic()
+    error_type = None
+    try:
+        yield call
+    except Exception as error:
+        cause = error.__cause__ if isinstance(error, ModelError) else None
+        error_type = type(cause if cause is not None else error).__name__
+        raise
+    finally:
+        try:
+            elapsed = round((time.monotonic() - started) * 1000)
+            from app.core.ai_runs import record
+            from app.core.log_policy import fingerprint
+
+            headers = _prompt_headers()
+            versions = [headers[line] for line in system.splitlines() if line in headers]
+            version = ":".join(versions) or (fingerprint(system)["sha"] if system else None)
+            # 사진은 텍스트 부분만 센다. 받아쓰기에는 글 대신 음성 파일 크기(바이트)를 쓴다.
+            size = os.fstat(audio.fileno()).st_size if audio else len(system) + len(user)
+            prompt, completion = call.tokens()
+            record(model=model, role=role, prompt_version=version, latency_ms=elapsed, retries=call.retries,
+                   retry_stats=call.retry_stats, price_version=os.getenv("LLM_PRICE_VERSION") or PRICE_VERSIONS.get(model),
+                   prompt_tokens=prompt, completion_tokens=completion, input_chars=size, output_text=call.output,
+                   outcome="failed" if error_type else "ok", error_type=error_type or call.last_retry_error)
+        except Exception as error:  # API 패키지가 없는 별도 실행이나 계측 오류도 모델 결과를 덮지 않는다.
+            log.warning("AI 기록 실패 error_type=%s", type(error).__name__)
+
+
 class OpenAIModel:
     """JSON 한 덩어리를 돌려받는 호출."""
 
@@ -111,31 +198,38 @@ class OpenAIModel:
         self.sleep = sleep
         self.retry_delays = retry_delays  # 잠금을 잡은 채 부르는 짧은 호출은 ()로 다시 하지 않아요
 
-    def _call(self, system: str, user: str) -> str:
+    def _call(self, system: str, user: str):
         from openai import OpenAI
 
         client = traced(OpenAI(timeout=self.timeout, max_retries=0), self.role, self.name)
-        response = client.chat.completions.create(
+        return client.chat.completions.create(
             model=self.name,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             response_format={"type": "json_object"},
         )
-        return response.choices[0].message.content
 
     def json(self, system: str, user: str) -> dict:
-        for attempt in range(len(self.retry_delays) + 1):
+        with model_call(self.name, self.role, system=system, user=user) as call:
+            for attempt in range(len(self.retry_delays) + 1):
+                call.retries = attempt
+                try:
+                    text = call.chat_text(self._call(system, user))
+                    break
+                except Exception as error:  # noqa: BLE001 - 종류를 보고 다시 할지 정한다
+                    if attempt < len(self.retry_delays) and retryable(error):
+                        call.last_retry_error = type(error).__name__
+                        start_wait = perf_counter()
+                        self.sleep(self.retry_delays[attempt])
+                        wait_ms = round((perf_counter() - start_wait) * 1000)
+                        stats = call.retry_stats.setdefault(call.last_retry_error, dict(count=0, wait_ms=0))
+                        stats["count"] += 1
+                        stats["wait_ms"] += wait_ms
+                        continue
+                    raise ModelError(type(error).__name__) from error
             try:
-                text = self._call(system, user)
-                break
-            except Exception as error:  # noqa: BLE001 - 종류를 보고 다시 할지 정한다
-                if attempt < len(self.retry_delays) and retryable(error):
-                    self.sleep(self.retry_delays[attempt])
-                    continue
-                raise ModelError(type(error).__name__) from error
-        try:
-            answer = json.loads(text)
-        except (TypeError, ValueError) as error:
-            raise ModelError("JSON이 아닌 답", format=True) from error
-        if not isinstance(answer, dict):  # [], null처럼 문법은 맞아도 객체가 아니면 답 모양 실패로 다시 묻는다
-            raise ModelError("JSON 객체가 아닌 답", format=True)
-        return answer
+                answer = json.loads(text)
+            except (TypeError, ValueError) as error:
+                raise ModelError("JSON이 아닌 답", format=True) from error
+            if not isinstance(answer, dict):
+                raise ModelError("JSON 객체가 아닌 답", format=True)
+            return answer

@@ -15,14 +15,14 @@ from app.mock import seed
 
 def test_purge_foreign_keys(seeded_db):
     expected = {
-        "children": "agent_dispatch agent_reviews bus_run_alerts bus_stop_children child_guardians "
+        "children": "ai_eval_scores ai_runs agent_dispatch agent_reviews bus_run_alerts bus_stop_children child_guardians "
                     "class_photo_faces daily_notes daily_records "
                     "face_gallery feed_photo_children growth_videos invites join_requests memories requests",
         "requests": "agent_dispatch.followup_request_id cards consultation_bookings events notifications "
                     "request_messages requests.previous_request_id",
         "cards": "agent_reviews approvals card_evidence consultation_slots events memories.source_card_id "
                  "notifications saved_answers.source_card_id",
-        "daily_notes": "agent_reviews events requests.source_note_id",
+        "daily_notes": "agent_reviews daily_note_revisions.note_id daily_note_sent_versions.note_id events requests.source_note_id",
         "consultation_bookings": "consultation_notes",
         "consultation_notes": "agent_reviews",
     }
@@ -34,7 +34,7 @@ def test_purge_foreign_keys(seeded_db):
         for child in children.split():
             table, _, field = child.partition(".")
             field = field or fields[parent]
-            action = " ON DELETE CASCADE" if table in ("card_evidence", "consultation_slots") else ""
+            action = " ON DELETE CASCADE" if table in ("card_evidence", "consultation_slots", "daily_note_revisions", "daily_note_sent_versions") else ""
             if table == "agent_reviews" and parent in ("cards", "daily_notes", "consultation_notes"):
                 action = f" ON DELETE SET NULL ({field})"
             keys.append((table, f"FOREIGN KEY ({field}, org_id) REFERENCES {parent}(id, org_id){action}"))
@@ -208,7 +208,8 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
         plan = purge_withdrawn.plan(c, old["child"])
         assert plan["requests"] == plan["memories"] == 2 and plan["notifications"] == 3
         assert {t for t, n in plan.items() if not n} == {
-            "class_photo_faces", "class_photos", "agent_holds", "agent_reviews", "event_checks", "agent_dispatch"}
+            "class_photo_faces", "class_photos", "agent_holds", "agent_reviews", "event_checks", "agent_dispatch",
+            "ai_runs", "ai_eval_scores", "daily_note_sent_versions"}
 
     for child in (keep["child"], seed.CHILD):
         with pytest.raises(SystemExit) as error:
@@ -230,7 +231,7 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
         assert c.execute(text("""SELECT request_id,card_id,daily_note_id FROM events WHERE id=:event"""),
                          keep).one() == (keep["req"], keep["card"], keep["note"])
         assert c.execute(text("SELECT detail FROM events WHERE action='child_records_purged'")).one() == (
-            {"child_id": str(old["child"]), "deleted": plan},)
+            {"child_id": str(old["child"]), "deleted": plan, "due": plan, "remaining": dict.fromkeys(plan, 0)},)
         assert c.execute(text("SELECT answer,source_card_id FROM saved_answers WHERE id=:answer"),
                          old).one() == ("[TEST] 승인", None)
         assert c.scalar(text("SELECT source_card_id FROM saved_answers WHERE id=:answer"), keep) == keep["card"]

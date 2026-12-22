@@ -12,6 +12,7 @@ from app.core.schedule import KST
 from app.mock import seed
 from app.modules.orchestration import entry, review_actions
 from app.modules.photos import class_photos, review
+from tests.integration.db.test_class_photos import complete_photo_roster
 from tests.integration.db.test_pr2fix_b import DAY, analyze, design, teacher as teacher, upload
 from tests.integration.db.test_r2fix_e import recheck, reviews_for
 
@@ -86,6 +87,7 @@ def test_legacy_photo_stays_out_of_reviews_after_switch(teacher, monkeypatch):
     pid = upload(teacher)
     design(monkeypatch, "a")
     analyze(monkeypatch, teacher, pid, seed.CHILD)
+    complete_photo_roster(("db", None))
     assert class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid]) == {"photo_ids": [pid]}
     assert entry.sweep(datetime.now(KST), "api") == 0
     assert reviews_for(teacher, pid) == []
@@ -103,6 +105,8 @@ def test_recheck_keeps_all_photos_selected_for_one_child(teacher, seeded_db, mon
     old, = reviews_for(teacher, first)
     assert "사진 2" in old["reason"]
     recheck(teacher, old)
+    # 재점검할 묶음과 검토 이력을 유지하며 반 전원의 얼굴 동의를 갖춰요.
+    complete_photo_roster(("db", None))
     class_photos.publish(teacher, seed.CLASS_STAR, DAY, [second])
     assert entry.sweep(datetime.now(KST), "api") == 1
     current, = reviews_for(teacher, first)

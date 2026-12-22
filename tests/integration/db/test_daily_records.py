@@ -44,9 +44,11 @@ def test_daily_records_demo_seed_dates_and_replay_preserve_deletion(seeded_db, m
     with seeded_db.begin() as connection:
         seed_daily_records(connection)
         first = connection.execute(text("SELECT * FROM daily_records ORDER BY id")).mappings().all()
-        assert len(first) == 80 and {r["note_date"] for r in first} == {
+        assert len(first) == 160 and {r["note_date"] for r in first} == {
             datetime.now(KST).date(), datetime.now(KST).date()-timedelta(days=1)}
-        assert all(r["classroom_id"] == seed.CLASS_STAR and r["author_id"] == seed.TEACHER for r in first)
+        for classroom, teacher in ((seed.CLASS_STAR, seed.TEACHER), (seed.CLASS_SUN, seed.TEACHER_OTHER)):
+            own = [r for r in first if r["classroom_id"] == classroom]
+            assert len(own) == 80 and all(r["author_id"] == teacher for r in own)
         connection.execute(text("UPDATE daily_records SET deleted_at=now() WHERE id=:id"), {"id": first[0]["id"]})
         class Tomorrow(datetime):
             @classmethod
@@ -55,5 +57,5 @@ def test_daily_records_demo_seed_dates_and_replay_preserve_deletion(seeded_db, m
         monkeypatch.setattr(daily_records, "datetime", Tomorrow)
         seed_daily_records(connection)
         after = connection.execute(text("SELECT * FROM daily_records ORDER BY id")).mappings().all()
-        assert len(after) == 80 and after[0]["deleted_at"]
+        assert len(after) == 160 and after[0]["deleted_at"]
         assert [{**r, "deleted_at": None} for r in after] == first

@@ -1,0 +1,28 @@
+{
+  "commit": "ad2958df",
+  "verification": "saved_raw_evidence_only",
+  "rows": 240,
+  "summary": {
+    "a_mixed": {
+      "missing": 0,
+      "old_approval": 0
+    },
+    "legacy_mixed": {
+      "missing": 60,
+      "old_approval": 0
+    },
+    "a_followup": {
+      "missing": 0,
+      "old_approval": 0
+    },
+    "legacy_followup": {
+      "missing": 60,
+      "old_approval": 60
+    }
+  },
+  "external_model_calls": 0,
+  "source_sha256": {
+    "measure.py": "8e53812f23a97639b5840d36d3f3ebaeea10d6c6d39b8601cd3322364c851faf",
+    "results.json": "12bc1671826e038fec078ae4d233076097a08652d0bef1d37949e4a351183805"
+  }
+}

@@ -7,14 +7,16 @@ from app.core.care import care_view, check_decision, check_parent_change, reques
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.log_policy import visible_events
+from app.modules.daily_notes import audit
 from app.modules.requests import ports
 from app.modules.requests.events import record, set_status
 
 
 def history(connection, req):
-    return connection.execute(text("""
+    return connection.execute(text(f"""
         SELECT action,to_status,detail,created_at FROM events
-        WHERE request_id=:id AND org_id=:org AND card_id IS NULL ORDER BY id
+        WHERE request_id=:id AND org_id=:org AND card_id IS NULL AND {visible_events()} ORDER BY id
     """), {"id": req["id"], "org": req["org_id"]}).mappings().all()
 
 
@@ -64,6 +66,7 @@ def decision(user, request_id, body):
             set_status(connection, req, target, action=action,
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
+                       **audit.completion(req, current, body),
                        **({"reason_text": body.reason_text.strip()} if body.decision == "reject" else {}),
                        **({"result_line": result_line(req["type"], body.result_line)}
                           if body.decision == "complete" else {}))

@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { newKey, useCard, useCardAction } from "@/api/cards";
@@ -21,7 +22,7 @@ import { BackLink } from "./InboxPage";
 /** API 3.7 warnings[] 코드를 교사가 읽는 말로 */
 const DRAFT_WARNING = {
   no_evidence: "답변할 근거 자료를 찾지 못했어요. 직접 답을 써 주세요",
-  check_unavailable: "검사 AI가 이 초안을 검사하지 못했어요. 보내기 전에 직접 읽어 주세요",
+  check_unavailable: `${AGENT.checker}가 이 초안을 확인하지 못했어요. 보내기 전에 직접 읽어 주세요`,
 };
 const WARNING: Record<string, string> = {
   ...DRAFT_WARNING,
@@ -29,6 +30,12 @@ const WARNING: Record<string, string> = {
   law_unchecked: "법령 근거를 확인하지 못했어요. 법적 내용은 직접 확인해 주세요",
   notify_failed: "이 카드의 알림 가운데 보내지 못한 것이 있어요. 받아야 할 분께 직접 알려 주세요",
 };
+
+/** 서버 카드 종류의 작성 담당. 보고처럼 담당을 특정할 수 없는 종류는 이름을 붙이지 않는다. */
+const DRAFT_AGENT = new Map([
+  ["reply_draft", AGENT.reply], ["consult_slots", AGENT.schedule],
+  ["needs_info", AGENT.schedule], ["daily_note", AGENT.note],
+]);
 
 type SheetKind = null | "send" | "reject" | "reject_time" | "hold" | "complete" | "confirm_slot" | "note" | "reclassify";
 
@@ -132,6 +139,10 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
 
   if (isLoading) return <SkeletonRows n={4} />;
   if (isError || !c) return <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" action={{ label: "다시 시도", run: () => refetch() }} />;
+
+  // 상담 needs_info는 서버 public_kind에서 reply_draft로 바뀌므로 기존 요청 유형도 함께 본다.
+  const draftAgent = c.type === "consult" && c.kind === "reply_draft" ? AGENT.schedule : DRAFT_AGENT.get(c.kind ?? "");
+  const draftLabel = draftAgent ? `${draftAgent} 초안` : "초안";
 
   const open = (k: SheetKind) => {
     key.current = newKey();
@@ -259,8 +270,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           ))}
           {c.check && !c.check.passed && c.check.issues?.map((i) => (
             <li key={i} className="flex gap-2">
-              <span className="font-bold text-accent-ink">검사 AI</span>
-              <span>{i}</span>
+              <span className="shrink-0 font-bold text-accent-ink">{AGENT.checker}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{i}</span>
             </li>
           ))}
         </ul>
@@ -272,7 +283,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           <p className="text-[14px]">
             <b>긴급 · {c.urgentReason}</b>
             <br />
-            AI 초안 없이 바로 올라온 카드예요. 원장님께도 함께 알렸어요.
+            초안 없이 바로 올라온 카드예요. 원장님께도 함께 알렸어요.
           </p>
         </div>
       )}
@@ -282,7 +293,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           <p className="text-[14px]">
             <b>{reviewConsult ? "AI 판단 근거" : "분류 확인 필요"}</b>
             <br />
-            {/* 감독 AI가 준 이유 한 줄이 있으면 그 문장, 없으면 예전 기본 문구 */}
+            {/* 슈퍼바이저 에이전트가 준 이유 한 줄이 있으면 그 문장, 없으면 예전 기본 문구 */}
             {reviewConsult ? c.riskReason || "AI 판단이 확실하지 않아 선생님 확인이 필요해요" : (
               <>{c.riskReason ? `${c.riskReason.replace(/[\s.!?]+$/, "")}.` : "교직원 비난인지 확신이 낮아요."} 일반이나 긴급으로 다시 분류해 주세요.</>
             )}
@@ -291,12 +302,12 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {c.kind === "rule_proposal" && c.rule && (
-        <Section title="AI가 제안하는 규칙">
+        <Section title={`${AGENT.memory}가 제안하는 규칙`}>
           <div className="rounded-2xl bg-lav-tint px-4 py-3.5">
             <b className="block text-caption font-bold text-lav">{REASON_LABEL[c.rule.reasonCode] ?? c.rule.reasonCode}</b>
             <p className="mt-1 text-[15px] leading-relaxed">{c.rule.text}</p>
           </div>
-          <p className="px-1 text-sub text-ink2">같은 이유로 세 번 이상 거절해서 AI가 제안해요. 켜면 AI가 비슷한 카드를 만들 때 참고할 수 있어요.</p>
+          <p className="px-1 text-sub text-ink2">같은 이유로 세 번 이상 거절해서 제안한 규칙이에요. 켜면 에이전트가 비슷한 카드를 만들 때 참고할 수 있어요.</p>
         </Section>
       )}
       {c.kind === "rule_proposal" ? null : c.messages && c.messages.length > 1 ? (
@@ -359,20 +370,20 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {c.risk === "normal" && !!c.draft && (
-        <Section title={c.status === "awaiting_review" || c.status === "escalated" ? "AI 초안, 고칠 수 있어요" : "보낸 답"}>
+        <Section title={c.status === "awaiting_review" || c.status === "escalated" ? "초안, 고칠 수 있어요" : "보낸 답"}>
           <div className="grid gap-1.5 rounded-2xl bg-tint px-4 py-3">
             <span className="inline-flex items-center gap-1 text-cap font-bold text-accent-ink">
               <Icon name="ai" className="size-3.5" />
-              AI 초안
+              {draftLabel}
             </span>
             {newer && isOpen && !director && (
               <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
-                새 AI 초안이 도착했어요
+                {draftAgent ? `${draftAgent}가 새 초안을 썼어요` : "새 초안이 도착했어요"}
                 <button type="button" onClick={() => { setDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
               </p>
             )}
             {isOpen && !director && c.status !== "sent_or_booked" ? (
-              <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label="AI 초안 고치기" />
+              <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label={`${draftLabel} 고치기`} />
             ) : (
               <p className="text-[15px] leading-relaxed">{c.draft}</p>
             )}
@@ -589,7 +600,7 @@ function RuleActions({ c }: { c: Card }) {
     decide.mutate(
       { ruleId: c.rule!.id, decision },
       {
-        onSuccess: () => toast({ kind: "ok", title: decision === "activate" ? "규칙을 켰어요" : "제안을 거절했어요", sub: decision === "activate" ? "AI가 참고할 수 있어요" : "같은 이유로 세 번 더 거절하면 다시 제안해요" }),
+        onSuccess: () => toast({ kind: "ok", title: decision === "activate" ? "규칙을 켰어요" : "제안을 거절했어요", sub: decision === "activate" ? "에이전트가 참고할 수 있어요" : "같은 이유로 세 번 더 거절하면 다시 제안해요" }),
         onError: (e) => toast({ kind: "error", title: e instanceof ApiError && e.status === 409 ? "이미 처리한 제안이에요" : "처리하지 못했어요", sub: e instanceof ApiError && e.status === 409 ? undefined : "연결을 확인하고 다시 눌러 주세요" }),
       },
     );

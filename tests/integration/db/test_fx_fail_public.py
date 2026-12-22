@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import text
 
 from app.modules.documents import public_sources, reply_service
-from tests.integration.db.test_a_reply import model, run, start
+from tests.integration.db.test_a_reply import model, run, run_all, start
 from tests.integration.db.test_a_sources import EVENT, TODAY, upload
 from tests.integration.db.test_care_read import Reader
 from tests.integration.db.test_fx_fail_care_inquiry import BODY, intake, lookup, stored
@@ -160,11 +160,16 @@ def test_inquiry_assigned_alongside_consultation(seeded_db, monkeypatch, upstrea
             dict(chunk_id=rain["chunk_id"], quote=WEATHER)])
 
     model(monkeypatch, write)
-    results = run(seeded_db, rid, Reader(dict(items=items, care_sources=calls)))
-    reply, = [r for r in results if r.item.work_type == "inquiry"]
-    assert FakeWeather.calls == 1 and not reply.holds
-    assert any(s.get("forecast_date") == str(TOMORROW) for s in upstream.call_args.args[-1])
-    assert len(reply.cards[0].payload["evidence"]) == 2
+    run_all(seeded_db, rid, Reader(dict(items=items, care_sources=calls)))
     with seeded_db.connect() as conn:
+        # 한 글의 문의 부분은 상담과 따로 실행되고, 부가 답변은 공개 카드 없이 검토 안으로만 남는다.
+        reply, = conn.execute(text("""
+            SELECT r.kind,r.card_id,r.payload,
+                   (SELECT count(*) FROM agent_holds h WHERE h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
+            FROM agent_dispatch d JOIN agent_reviews r ON r.dispatch_id=d.id
+            WHERE d.incident_id=:id AND d.work_type='inquiry'
+        """), dict(id=rid)).all()
+        assert FakeWeather.calls == 1 and reply.kind == "reply_draft" and reply.card_id is None and not reply.holds
+        assert len(reply.payload["evidence_ids"]) == 2 and "비 예보" in reply.payload["text"]
         assert not conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id AND kind='reply_draft'"),
                                dict(id=rid))
