@@ -43,6 +43,11 @@ def notification_title(kind, request_type=None):
     return title
 
 
+def care_report_body(request_type, urgent):
+    name = "투약" if request_type == "medication" else "귀가"
+    return f"{name} 요청에 {'긴급한' if urgent else '원장님이 볼'} 내용이 있어요. {'먼저 ' if urgent else ''}확인해 주세요."
+
+
 def consultation_booking_body(start, end):
     return f"{start.astimezone(KST):%Y-%m-%d %H:%M}~{end.astimezone(KST):%H:%M}"
 

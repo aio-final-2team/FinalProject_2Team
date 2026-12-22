@@ -451,3 +451,32 @@ def test_urgent_care_report_opens_with_urgent_complaint(seeded_db, db_client, sc
         for tab in ("", "&filter=needs_review"):
             assert both.items() <= tabs.pop(tab).items()
         assert not any(both.keys() & rows for rows in tabs.values())
+
+
+@pytest.mark.parametrize("kind,body,name", [("medication", "[TEST] 해열제 3ml 먹여 주세요. 어제 원에서 손을 다쳤어요.", "투약"),
+                                            ("pickup", "[TEST] 아이가 다쳐서 이모가 지금 데리러 가요.", "귀가")])
+def test_director_is_told_once_about_urgent_care(seeded_db, db_client, scenario, kind, body, name):
+    create, _, _, _ = scenario
+
+    def alerts(rid):
+        with seeded_db.connect() as conn:
+            return conn.execute(text("""
+                SELECT kind,recipient_id,title,body,card_id,deliver_after=created_at AS now FROM notifications
+                WHERE request_id=:id ORDER BY recipient_id
+            """), dict(id=rid)).all()
+
+    plain = "[TEST] 점심 뒤에 부탁드려요."
+    quiet = create([(kind, plain)], proposal=[dict(work_type=kind, quote=plain)], urgency="normal")
+    assert [(a.kind, a.recipient_id) for a in alerts(quiet)] == [("care_requested", seed.TEACHER)]
+    rid = create([(kind, body)], proposal=[dict(work_type=kind, quote=body)], urgency="urgent", risk_level="urgent",
+                 risk_category="child_safety")
+    runner.run_request(rid)
+    teacher, director = alerts(rid)
+    assert (teacher.kind, teacher.recipient_id) == ("care_requested", seed.TEACHER)
+    assert (director.kind, director.recipient_id, director.title) == ("director_report", seed.DIRECTOR, "원장 보고 카드")
+    assert director.body == f"{name} 요청에 긴급한 내용이 있어요. 먼저 확인해 주세요." and body not in director.body
+    for user in (seed.TEACHER, seed.DIRECTOR):
+        first = db_client.get(f"{BASE}/cards?size=100", headers=auth(user)).json()["items"][0]
+        assert first["id"] == str(director.card_id) and first["is_urgent"]
+        detail = db_client.get(f"{BASE}/cards/{first['id']}", headers=auth(user))
+        assert body in detail.json()["request"]["body"]
