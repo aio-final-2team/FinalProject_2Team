@@ -10,7 +10,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from agents.photos.audit import preview as preview_only, reread as record_reread
+from agents.photos.audit import count as count_compared, preview as preview_only, reread as record_reread
 from agents.photos.org_model import forget
 from agents.photos.jev import photo_status
 from agents.photos.quality import BLUR_THRESHOLD
@@ -123,6 +123,7 @@ def _recent_failures(own):
 
 def _candidates(connection, photo_id):
     # 끝난 사진도 순번에 넣어요. 대기 중인 사진만 세면 먼저 올린 반이 매번 1번이 돼요.
+    # 순번은 반과 날짜마다 따로라, 기다리는 사진이 없는 반과 날짜는 세지 않아요. 지난 사진이 쌓여도 느려지지 않게요.
     skipped = _recent_failures(photo_id)
     while True:
         with connection.begin_nested() as pick:
@@ -133,6 +134,8 @@ def _candidates(connection, photo_id):
                     ) AS turn
                     FROM class_photos
                     WHERE org_id=(SELECT org_id FROM class_photos WHERE id=:id)
+                      AND (classroom_id, taken_on) IN (SELECT classroom_id, taken_on FROM class_photos
+                          WHERE org_id=(SELECT org_id FROM class_photos WHERE id=:id) AND status='processing')
                 )
                 SELECT p.* FROM class_photos p JOIN ranked USING (id)
                 WHERE p.status='processing' AND p.id <> ALL(CAST(:skipped AS uuid[]))
@@ -191,9 +194,10 @@ def _run(photo_id, transaction):
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
         data = media.path(photo["storage_path"]).read_bytes()
         detected = rules.detect(data)
-        status = _photo_status(photo, data, detected, transaction)
-        if status is None:
+        checked = _photo_status(photo, data, detected, transaction)
+        if checked is None:
             return
+        status, before = checked
         with transaction() as connection:
             org = photo["org_id"]
             lock_org(connection, org)
@@ -208,17 +212,26 @@ def _run(photo_id, transaction):
                     return
             else:
                 children, consented = context(connection, org)
-            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
-                                         {"org": org}).mappings().all()
-            score, faces = rules.analyze(photo, None, gallery, children, consented, detected=detected)
+            gallery, compared = before["gallery"], before["compared"]
+            # 기준 얼굴은 고치지 않고 넣고 지우기만 해서, 번호가 같으면 내용도 같아요. 앞에서 판정한 뒤로 사진·명단·동의·기준 얼굴이
+            # 하나도 안 바뀌었으면 그 판정을 그대로 저장하고, 하나라도 바뀌었으면 지금 것으로 다시 판정해요.
+            ids = connection.scalars(text("SELECT id FROM face_gallery WHERE org_id=:org ORDER BY id"), {"org": org}).all()
+            if (dict(photo), children, consented, ids) == (
+                    before["photo"], before["children"], before["consented"], [row["id"] for row in gallery]):
+                score, faces = before["result"]
+                count_compared(compared)
+            else:
+                gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+                                             {"org": org}).mappings().all()
+                score, faces = rules.analyze(photo, None, gallery, children, consented, detected=detected)
             audit.analyzed(connection, photo, start, gallery, consented, score, faces)
             if active:
                 _validate_analysis(photo, children, consented, score, faces)
-            for face in faces:
+            if faces:
                 connection.execute(text("""INSERT INTO class_photo_faces
                     (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
                     VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
-                """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
+                """), [{**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])} for face in faces])
             # 추가 흐림 판정은 기본 점수로 통과한 사진만 더 걸러요.
             update = text("""UPDATE class_photos SET blur_score=:score,
                 status=CASE WHEN :blurry THEN 'blurry' ELSE :status END WHERE id=:id""")
@@ -258,7 +271,7 @@ def pending():
 def _photo_status(photo, data, detected, transaction):
     photo_id = photo["id"]
     org = photo["org_id"]
-    # 전송 여부만 먼저 판단해요. 원 잠금 안에서는 그동안 바뀐 동의와 갤러리로 다시 판정해요.
+    # 전송 여부를 먼저 판단해요. 원 잠금 안에서는 그동안 동의나 갤러리가 바뀌었는지 보고, 바뀌었으면 다시 판정해요.
     with transaction() as connection:
         if not connection.scalar(text("""SELECT 1 FROM class_photos
             WHERE id=:id AND org_id=:org AND sha256=:sha AND status='processing'"""),
@@ -268,13 +281,14 @@ def _photo_status(photo, data, detected, transaction):
         gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                      {"org": org}).mappings().all()
         ai_children = ai_consented_children(connection, org)
-    with preview_only():
-        _, preview = rules.analyze(photo, None, gallery, children, consented, detected=detected)
+    with preview_only() as compared:
+        result = rules.analyze(photo, None, gallery, children, consented, detected=detected)
+    before = dict(photo=dict(photo), children=children, consented=consented, gallery=gallery, result=result, compared=compared)
     # 업로드 직후라 교사가 확인한 얼굴이나 '아이 없음' 결정은 없어요.
     allowed = rules.photo_send_check(photo["classroom_id"], children, consented, ai_children,
                                      {row["child_id"] for row in gallery}, teachers=(), empty_by={})
     with ai_runs.ai_run("class_photo", "blur", org_id=org, target_type="class_photo", target_id=photo_id):
-        return photo_status(data, detected[0], allow_jev=allowed(photo_id, preview))
+        return photo_status(data, detected[0], allow_jev=allowed(photo_id, result[1])), before
 
 
 def day(user, classroom_id, taken_on):
