@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -17,6 +17,7 @@ type Rec = { child_id: string };
 
 export default function RecordSheet({ preset = [], onClose, start = "rec" }: { preset?: string[]; onClose: () => void; start?: "rec" | "photo" }) {
   const [tab, setTab] = useState(start);
+  const nav = useNavigate();
   const cls = useClassId();
   const { today } = thisWeek();
   const qc = useQueryClient();
@@ -62,17 +63,20 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
   };
   const send = () => {
     const fs = onList.map((x) => x.f);
-    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); } });
+    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); onClose(); nav("/teacher/photos/faces?return=upload"); } });
   };
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
   return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-label="기록 남기기" style={{ maxHeight: shots.length ? "94%" : "88%", overflow: "auto" }}>
+      <div className="sheet" role="dialog" aria-label={tab === "photo" ? "사진 올리기" : "기록 남기기"}style={{ maxHeight: shots.length ? "94%" : "88%", overflow: "auto" }}>
         <span className="grab" />
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <p className="hl dp" style={{ fontSize: 20 }}>기록 남기기</p>
+          <div>
+            <p className="hl dp" style={{ fontSize: 20 }}>{tab === "photo" ? "사진 올리기" : "기록 남기기"}</p>
+            {tab === "photo" && <p className="cap num">1 / 5 · 사진 올리기</p>}
+          </div>
           <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="사진 고르기" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; choose(f); }} />
@@ -83,7 +87,10 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
         </div>
         {tab === "rec" ? (
           <>
-        <p className="cap">여러 명 고를 수 있어요</p>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <p className="cap">기록할 아이를 골라 주세요. 여러 명을 고르면 같은 내용이 각각 저장돼요.</p>
+          <span className="chip blue" role="status" style={{ flex: "none" }}>{pick.length}명 선택</span>
+        </div>
         <div style={{ flex: "none", display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: "8px 4px" }}>
           {list.map((k) => {
             const on = pick.includes(k.id);
@@ -96,9 +103,10 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
             );
           })}
         </div>
-        <textarea className="srch" style={{ flex: "none", minHeight: 80, padding: 12, resize: "vertical", color: "var(--ink)", fontSize: 15 }} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setSaved(0); }} placeholder="예: 탑 무너짐, 다시 쌓자고 함" aria-label="기록" />
-        <p className="cap" role="status" style={saved ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{saved ? `${saved}명 저장했어요` : drafted ? "이미 만든 오늘 알림장에는 들어가지 않아요." : "짧게 적어도 AI가 다듬어요."}</p>
-        <button type="button" className="b1" style={{ flex: "none" }} disabled={!pick.length || !text.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "저장하는 중" : pick.length > 1 ? `${pick.length}명 기록 저장` : "기록 저장"}</button>
+        <label htmlFor="observation-record" className="cap" style={{ fontWeight: 700, color: "var(--ink)" }}>관찰한 일을 적어 주세요</label>
+        <textarea id="observation-record" className="srch" style={{ flex: "none", minHeight: 96, padding: 12, resize: "vertical", color: "var(--ink)", fontSize: 15 }} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setSaved(0); }} placeholder="예: 블록 탑이 무너지자 다시 쌓자고 했어요." aria-label="관찰 기록" />
+        <p className="cap" role="status" style={saved ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{saved ? `${saved}명 저장했어요` : drafted ? "이미 만든 오늘 알림장에는 추가되지 않아요." : "보거나 들은 행동을 중심으로 적어 주세요."}</p>
+        <button type="button" className="b1" style={{ flex: "none" }} disabled={!pick.length || !text.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "저장하는 중" : !pick.length ? "아이를 먼저 골라 주세요" : pick.length > 1 ? `${pick.length}명 기록 저장` : "기록 저장"}</button>
           </>
         ) : (
           <>
@@ -129,7 +137,8 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
                     </button>
                   ))}
                 </div>
-                <p className="cap">보내기 전엔 가정에 보이지 않아요.</p>
+                <p className="cap">올리면 얼굴 확인으로 넘어가요. 보내기 전엔 가정에 보이지 않아요.</p>
+                {upload.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>사진을 올리지 못했어요. 다시 시도해 주세요.</p>}
                 <button type="button" className="b1" style={{ flex: "none", position: "sticky", bottom: 0 }} disabled={!onList.length || upload.isPending} onClick={send}>{upload.isPending ? "올리는 중이에요" : `${onList.length}장 올리기`}</button>
               </>
             )}

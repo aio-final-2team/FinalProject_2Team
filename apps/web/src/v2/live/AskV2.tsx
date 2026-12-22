@@ -219,7 +219,7 @@ export default function AskV2() {
               <OnFace size={48} mood="idle" />
               <p style={{ fontFamily: "var(--disp)", fontSize: 20, fontWeight: 700, lineHeight: 1.35 }}>선생님, 오늘 무엇을 도와드릴까요?</p>
             </div>
-            <p className="fn">지금 확인하면 좋은 업무</p>
+            <p className="fn">바로 확인할 업무</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
               {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ justifyContent: "center", height: 44 }} onClick={() => ask(k.label)}>{k.label}</button>)}
             </div>
@@ -250,7 +250,7 @@ export default function AskV2() {
         </div>
       </main>
       <form ref={composer} className="bbar ask ask-composer" style={{ display: "flex", flexDirection: "column", gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (!busy) ask(text); }}>
-        <p className="fn" style={{ textAlign: "center", margin: 0 }}>질문마다 따로 답해요. 앞 대화는 답변에 반영되지 않아요.</p>
+        <p className="fn" style={{ textAlign: "center", margin: 0 }}>요청을 보낼 때마다 새로 확인해요.</p>
         {quick && (
           <div id="ask-quick" className="in" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" }}>
             {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => ask(k.label)}>{k.label}</button>)}
@@ -260,7 +260,7 @@ export default function AskV2() {
           <button type="button" aria-label={quick ? "빠른 요청 닫기" : "빠른 요청 열기"} aria-expanded={quick} aria-controls="ask-quick" onClick={() => setQuick((v) => !v)} style={{ width: 34, height: 34, borderRadius: 17, display: "grid", placeItems: "center", color: "var(--ink2)", flex: "none" }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ transform: quick ? "rotate(45deg)" : "none", transition: "transform .2s ease-out" }}><path d="M12 5v14" /><path d="M5 12h14" /></svg>
           </button>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="무엇이든 말씀해 주세요" aria-label="질문이나 맡길 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="질문하거나 맡길 일을 적어 주세요" aria-label="질문이나 맡길 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
           <button type="submit" className={`go${text.trim() && !busy ? "" : " off"}`} aria-label="보내기" disabled={busy}><Send /></button>
         </div>
       </form>
