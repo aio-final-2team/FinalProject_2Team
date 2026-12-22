@@ -4,8 +4,10 @@ from pathlib import Path
 import subprocess
 from types import SimpleNamespace
 
+from fastapi.testclient import TestClient
 import pytest
 
+from app import main
 from app.maintenance.rolling import blocking
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +29,7 @@ esac'''}.items():
         (tmp_path / name).chmod(0o755)
     result = subprocess.run(["bash", str(ROOT / "infra/team-server/deploy.sh"), str(env_file)], check=False, capture_output=True, text=True,
                             env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", CALL_LOG=str(log)))
-    calls = [line for line in log.read_text().splitlines() if line.startswith(("stop", "up", "run"))]
+    calls = [line for line in log.read_text().splitlines() if line.startswith(("exec", "stop", "up", "run"))]
     return result.returncode, [line.split(" -c ")[0] for line in calls]
 
 
@@ -35,13 +37,13 @@ def test_apis_are_replaced_one_at_a_time(tmp_path):
     code, calls = deploy(tmp_path)
     assert code == 0 and calls[1:] == [
         "run --rm --no-deps -T --entrypoint python api -m alembic",
-        "stop -t 40 api2", "up -d --no-deps --no-build --wait api2",
-        "stop -t 40 api", "up -d --no-deps --no-build --wait api", "up -d --build"]
+        "exec -T api2 touch /tmp/leaving", "stop -t 40 api2", "up -d --no-deps --no-build --wait api2",
+        "exec -T api touch /tmp/leaving", "stop -t 40 api", "up -d --no-deps --no-build --wait api", "up -d --no-build"]
 
 
 def test_old_api_keeps_answering_when_the_new_one_does_not_start(tmp_path):
     code, calls = deploy(tmp_path, broken="api2")
-    assert code != 0 and "stop -t 40 api" not in calls and "up -d --build" not in calls
+    assert code != 0 and "stop -t 40 api" not in calls and not any("up -d --no-build" == call or "--build" in call for call in calls)
 
 
 def test_old_code_leaves_before_a_change_it_cannot_run_on(tmp_path):
@@ -51,6 +53,15 @@ def test_old_code_leaves_before_a_change_it_cannot_run_on(tmp_path):
 
 def test_one_api_deploys_as_before(tmp_path):
     assert deploy(tmp_path, two=False) == (0, ["up -d --build"])
+
+
+def test_health_tells_the_front_before_leaving_and_forgets_after_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "LEAVING", tmp_path / "leaving")
+    main.LEAVING.touch()
+    with TestClient(main.app) as client:  # 껐다 켜면 다시 받아요
+        assert client.get("/health").status_code == 200
+        main.LEAVING.touch()
+        assert client.get("/health").status_code == 503
 
 
 @pytest.mark.parametrize("marks,blocked", [([], []), ([True], []), ([True, None], ["r1"]), ([None], ["r0"])])
