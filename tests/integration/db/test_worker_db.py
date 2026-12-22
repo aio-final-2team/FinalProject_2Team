@@ -409,3 +409,7 @@ def test_a_rollback_during_claim_redelivered_once(eager_worker, monkeypatch):
     worker.agent_dispatch.delay(str(key)).get()
     check(eager_worker, rid, "a", True)
     assert final_actions(eager_worker) == before
+
+
+def test_fails_on_purpose():
+    assert False, "[TEST] 일부러 실패시켜요"
