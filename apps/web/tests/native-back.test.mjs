@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createMemoryRouter } from 'react-router';
 import { fixture } from './render.mjs';
 
-const { backAction } = await fixture(`export { backAction } from '@/app/native';`, {
+const { backAction, openAfterEntry } = await fixture(`export { backAction, openAfterEntry } from '@/app/native';`, {
   '@capacitor/app': 'export const App = {};',
   '@capacitor/core': 'export const Capacitor = { isNativePlatform: () => false };',
+  '@/app/router': 'export const router = {};',
   '@/app/session': 'export const HOME = { parent: "/parent/home", teacher: "/teacher/home", director: "/director/overview" };',
 });
 
@@ -26,4 +28,23 @@ test('홈과 로그인에서는 기록이 남아 있어도 앱을 내려놓아�
 test('돌아갈 기록이 없으면 앱을 내려놓아요', () => {
   assert.equal(backAction('/parent/requests', { idx: 0 }), 'minimize');
   assert.equal(backAction('/parent/requests', null), 'minimize');
+});
+
+const routes = ['/', '/login', '/auth/kakao/callback'].map((path) => ({ path, element: null }));
+const CALLBACK = '/auth/kakao/callback?code=c1&state=signed.state';
+
+test('꺼져 있던 앱이 콜백으로 켜지면 첫 이동이 끝난 뒤에 콜백을 열어요', async () => {
+  const r = createMemoryRouter(routes);
+  openAfterEntry(r, CALLBACK);
+  assert.equal(r.state.location.pathname, '/');
+  await r.navigate('/login', { replace: true });
+  assert.equal(r.state.location.pathname + r.state.location.search, CALLBACK);
+  await r.navigate(-1);
+  assert.equal(r.state.location.pathname, '/login');
+});
+
+test('켜져 있던 앱은 콜백을 바로 열어요', () => {
+  const r = createMemoryRouter(routes, { initialEntries: ['/login'] });
+  openAfterEntry(r, CALLBACK);
+  assert.equal(r.state.location.pathname, '/auth/kakao/callback');
 });
