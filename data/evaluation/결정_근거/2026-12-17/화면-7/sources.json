@@ -1,0 +1,45 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_date": "2026-12-17",
+  "excerpts": [
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/api/app/modules/cards/card_views.py",
+      "start": 302,
+      "end": 332,
+      "lines": [
+        "def overview(user):",
+        "    with transaction() as connection:",
+        "        _expire_visible(connection, user)",
+        "        row = (",
+        "            connection.execute(text(\"SELECT * FROM director_overview WHERE org_id=:org\"), {\"org\": user.org_id})",
+        "            .mappings()",
+        "            .one_or_none()",
+        "        )",
+        "        result = {",
+        "            k: int(row[k]) if row else 0",
+        "            for k in (\"unassigned\", \"waiting\", \"delayed\", \"done_today\", \"completed_unconfirmed\")",
+        "        }",
+        "        result[\"reassignments\"] = [",
+        "            {\"card_id\": ev[\"card_id\"], **ev[\"detail\"], \"at\": ev[\"created_at\"]}",
+        "            for ev in connection.execute(",
+        "                text(",
+        "                    \"SELECT card_id,detail,created_at FROM events WHERE org_id=:org AND action='reassigned' ORDER BY id\"",
+        "                ),",
+        "                {\"org\": user.org_id},",
+        "            ).mappings()",
+        "        ]",
+        "        result[\"eval\"] = [",
+        "            dict(row)",
+        "            for row in connection.execute(",
+        "                text(\"\"\"",
+        "            SELECT suite,requested_model,returned_model,passed,total,started_at FROM eval_runs ORDER BY started_at DESC,id DESC LIMIT 20",
+        "        \"\"\")",
+        "            ).mappings()",
+        "        ]",
+        "        return result"
+      ],
+      "sha256": "4c0606359e1a3a555988762f433ebb5a0cb4bb6e962a17b58fe9e9dbc090a2e3"
+    }
+  ]
+}

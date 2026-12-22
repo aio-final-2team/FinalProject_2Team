@@ -27,6 +27,12 @@ class Face:
     emb: np.ndarray
 
 
+def fixture_manifest():
+    """기동 시드와 고정값 생성에 쓰는 두 반의 가상 사진 목록이에요."""
+    manifests = [json.loads((FIXTURE_DIR / path).read_text()) for path in ("manifest.json", "sun/manifest.json")]
+    return {key: [row for manifest in manifests for row in manifest[key]] for key in ("children", "photos")}
+
+
 @lru_cache(maxsize=1)
 def fixture_photos():
     return json.loads((FIXTURE_DIR / "face_embeddings.json").read_text())["photos"]

@@ -1,0 +1,13 @@
+{
+  "searched": [
+    "Docs/**/*.md",
+    "Docs/**/*.csv",
+    "data/evaluation/**/*.md",
+    "data/evaluation/**/*.csv"
+  ],
+  "pattern": "재방문|변경 표시 지연|staleTime|30초.*조회",
+  "returncode": 1,
+  "matches": [],
+  "stderr": "",
+  "limit": "본문 문서와 CSV를 확인했어요. 운영 시스템은 읽지 않았어요."
+}

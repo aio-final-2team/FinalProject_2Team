@@ -1,0 +1,1064 @@
+{
+  "commit": "ad2958df",
+  "cases": [
+    {
+      "position": "head",
+      "case": 1,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 1,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 1,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 2,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 2,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 2,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 3,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 3,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 3,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 4,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 4,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 4,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 5,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 5,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 5,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 6,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 6,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 6,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 7,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 7,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 7,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 8,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 8,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 8,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 9,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 9,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 9,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 10,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "head",
+      "case": 10,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "head",
+      "case": 10,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 1,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 1,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 1,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 2,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 2,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 2,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 3,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 3,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 3,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 4,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 4,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 4,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 5,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 5,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 5,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 6,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 6,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 6,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 7,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 7,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 7,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 8,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 8,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 8,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 9,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 9,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 9,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 10,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 10,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "middle",
+      "case": 10,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 1,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 1,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 1,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 2,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 2,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 2,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 3,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 3,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 3,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 4,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 4,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 4,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 5,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 5,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 5,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 6,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 6,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 6,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 7,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 7,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 7,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 8,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 8,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 8,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 9,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 9,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 9,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 10,
+      "policy": "tail",
+      "chars": 100,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 10,
+      "policy": "head",
+      "chars": 100,
+      "clue_retained": false,
+      "answer_included": false,
+      "chunk_ids": [
+        2
+      ]
+    },
+    {
+      "position": "tail",
+      "case": 10,
+      "policy": "all",
+      "chars": 426,
+      "clue_retained": true,
+      "answer_included": true,
+      "chunk_ids": [
+        2,
+        1
+      ]
+    }
+  ],
+  "summary": {
+    "head": {
+      "head": 10,
+      "middle": 0,
+      "tail": 0
+    },
+    "tail": {
+      "head": 0,
+      "middle": 0,
+      "tail": 10
+    },
+    "all": {
+      "head": 10,
+      "middle": 10,
+      "tail": 10
+    }
+  },
+  "model_calls": 0,
+  "limits": "단서를 앞·가운데·뒤에 고르게 둔 가상 문장과 낱말 검색이에요. 전체 글 대조는 도구 100자 제한을 우회한 오프라인 기준이며 운영 적용안이 아니에요."
+}

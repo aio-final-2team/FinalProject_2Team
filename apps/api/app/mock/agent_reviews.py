@@ -53,6 +53,9 @@ def consultation_correction(req, event):
 def _current(row):
     if row["source_kind"] == "request":
         req = store.get_request(UUID(row["source_id"]))
+        child = store.state().children.get(req.child_id) if req else None
+        row["child_name"] = child.display_name if child else None
+        row["request_preview"] = policy.request_preview(req.body, row.get("evidence_start"), row.get("evidence_end")) if req else None
         row["stale"] = (not req or req.org_id != row["org_id"] or req.classroom_id != row["classroom_id"]
                         or req.status in ("completed", "rejected")
                         or any(m.sender_role == "parent" and m.id > row["input_version"] for m in store.messages_of(req.id)))

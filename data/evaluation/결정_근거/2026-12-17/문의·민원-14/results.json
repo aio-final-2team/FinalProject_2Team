@@ -1,0 +1,47 @@
+{
+  "commit": "ad2958df",
+  "strength": "측정(가상 분포)",
+  "dates": [
+    {
+      "delta": -1,
+      "allowed": false
+    },
+    {
+      "delta": 0,
+      "allowed": true
+    },
+    {
+      "delta": 3,
+      "allowed": true
+    },
+    {
+      "delta": 4,
+      "allowed": false
+    }
+  ],
+  "cases": [
+    {
+      "quote_length": 100,
+      "kept": 10,
+      "total": 30
+    },
+    {
+      "quote_length": 200,
+      "kept": 20,
+      "total": 30
+    },
+    {
+      "quote_length": 400,
+      "kept": 30,
+      "total": 30
+    }
+  ],
+  "timeout_arguments": [
+    10
+  ],
+  "error": {
+    "code": "UPSTREAM_UNAVAILABLE",
+    "transport": "TimeoutError"
+  },
+  "external_calls": 0
+}

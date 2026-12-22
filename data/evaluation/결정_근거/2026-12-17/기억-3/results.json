@@ -1,0 +1,1237 @@
+{
+  "commit": "ad2958df",
+  "totals": {
+    "7": {
+      "discarded": 36,
+      "before_confirmation": 31,
+      "tie": 4,
+      "never": 5,
+      "pending": 4,
+      "confirmed": 10
+    },
+    "14": {
+      "discarded": 15,
+      "before_confirmation": 12,
+      "tie": 3,
+      "never": 3,
+      "pending": 14,
+      "confirmed": 21
+    },
+    "30": {
+      "discarded": 3,
+      "before_confirmation": 2,
+      "tie": 1,
+      "never": 1,
+      "pending": 21,
+      "confirmed": 26
+    }
+  },
+  "cases": {
+    "7": [
+      {
+        "id": 1,
+        "age": 3,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 2,
+        "age": 3,
+        "delay": 7,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 3,
+        "age": 3,
+        "delay": 13,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 4,
+        "age": 3,
+        "delay": 21,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 5,
+        "age": 3,
+        "delay": 35,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 6,
+        "age": 7,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 7,
+        "age": 7,
+        "delay": 10,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 8,
+        "age": 7,
+        "delay": 14,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 9,
+        "age": 7,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 10,
+        "age": 7,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 11,
+        "age": 10,
+        "delay": 7,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": true
+      },
+      {
+        "id": 12,
+        "age": 10,
+        "delay": 13,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 13,
+        "age": 10,
+        "delay": 21,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 14,
+        "age": 10,
+        "delay": 35,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 15,
+        "age": 10,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 16,
+        "age": 13,
+        "delay": 10,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 17,
+        "age": 13,
+        "delay": 14,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 18,
+        "age": 13,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 19,
+        "age": 13,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 20,
+        "age": 13,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 21,
+        "age": 14,
+        "delay": 13,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 22,
+        "age": 14,
+        "delay": 21,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 23,
+        "age": 14,
+        "delay": 35,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 24,
+        "age": 14,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 25,
+        "age": 14,
+        "delay": 7,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": true
+      },
+      {
+        "id": 26,
+        "age": 18,
+        "delay": 14,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 27,
+        "age": 18,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 28,
+        "age": 18,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 29,
+        "age": 18,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 30,
+        "age": 18,
+        "delay": 10,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 31,
+        "age": 24,
+        "delay": 21,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 32,
+        "age": 24,
+        "delay": 35,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 33,
+        "age": 24,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 34,
+        "age": 24,
+        "delay": 7,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": true
+      },
+      {
+        "id": 35,
+        "age": 24,
+        "delay": 13,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 36,
+        "age": 29,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 37,
+        "age": 29,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 38,
+        "age": 29,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 39,
+        "age": 29,
+        "delay": 10,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 40,
+        "age": 29,
+        "delay": 14,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 41,
+        "age": 30,
+        "delay": 35,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 42,
+        "age": 30,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 43,
+        "age": 30,
+        "delay": 7,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": true
+      },
+      {
+        "id": 44,
+        "age": 30,
+        "delay": 13,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 45,
+        "age": 30,
+        "delay": 21,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 46,
+        "age": 40,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 47,
+        "age": 40,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 48,
+        "age": 40,
+        "delay": 10,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 49,
+        "age": 40,
+        "delay": 14,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 50,
+        "age": 40,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      }
+    ],
+    "14": [
+      {
+        "id": 1,
+        "age": 3,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 2,
+        "age": 3,
+        "delay": 7,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 3,
+        "age": 3,
+        "delay": 13,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 4,
+        "age": 3,
+        "delay": 21,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 5,
+        "age": 3,
+        "delay": 35,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 6,
+        "age": 7,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 7,
+        "age": 7,
+        "delay": 10,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 8,
+        "age": 7,
+        "delay": 14,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 9,
+        "age": 7,
+        "delay": 30,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 10,
+        "age": 7,
+        "delay": null,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 11,
+        "age": 10,
+        "delay": 7,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 12,
+        "age": 10,
+        "delay": 13,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 13,
+        "age": 10,
+        "delay": 21,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 14,
+        "age": 10,
+        "delay": 35,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 15,
+        "age": 10,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 16,
+        "age": 13,
+        "delay": 10,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 17,
+        "age": 13,
+        "delay": 14,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 18,
+        "age": 13,
+        "delay": 30,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 19,
+        "age": 13,
+        "delay": null,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 20,
+        "age": 13,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 21,
+        "age": 14,
+        "delay": 13,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 22,
+        "age": 14,
+        "delay": 21,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 23,
+        "age": 14,
+        "delay": 35,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 24,
+        "age": 14,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 25,
+        "age": 14,
+        "delay": 7,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 26,
+        "age": 18,
+        "delay": 14,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": true
+      },
+      {
+        "id": 27,
+        "age": 18,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 28,
+        "age": 18,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 29,
+        "age": 18,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 30,
+        "age": 18,
+        "delay": 10,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 31,
+        "age": 24,
+        "delay": 21,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 32,
+        "age": 24,
+        "delay": 35,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 33,
+        "age": 24,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 34,
+        "age": 24,
+        "delay": 7,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 35,
+        "age": 24,
+        "delay": 13,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 36,
+        "age": 29,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 37,
+        "age": 29,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 38,
+        "age": 29,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 39,
+        "age": 29,
+        "delay": 10,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 40,
+        "age": 29,
+        "delay": 14,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": true
+      },
+      {
+        "id": 41,
+        "age": 30,
+        "delay": 35,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 42,
+        "age": 30,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 43,
+        "age": 30,
+        "delay": 7,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 44,
+        "age": 30,
+        "delay": 13,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 45,
+        "age": 30,
+        "delay": 21,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 46,
+        "age": 40,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 47,
+        "age": 40,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 48,
+        "age": 40,
+        "delay": 10,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 49,
+        "age": 40,
+        "delay": 14,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": true
+      },
+      {
+        "id": 50,
+        "age": 40,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      }
+    ],
+    "30": [
+      {
+        "id": 1,
+        "age": 3,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 2,
+        "age": 3,
+        "delay": 7,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 3,
+        "age": 3,
+        "delay": 13,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 4,
+        "age": 3,
+        "delay": 21,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 5,
+        "age": 3,
+        "delay": 35,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 6,
+        "age": 7,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 7,
+        "age": 7,
+        "delay": 10,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 8,
+        "age": 7,
+        "delay": 14,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 9,
+        "age": 7,
+        "delay": 30,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 10,
+        "age": 7,
+        "delay": null,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 11,
+        "age": 10,
+        "delay": 7,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 12,
+        "age": 10,
+        "delay": 13,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 13,
+        "age": 10,
+        "delay": 21,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 14,
+        "age": 10,
+        "delay": 35,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 15,
+        "age": 10,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 16,
+        "age": 13,
+        "delay": 10,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 17,
+        "age": 13,
+        "delay": 14,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 18,
+        "age": 13,
+        "delay": 30,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 19,
+        "age": 13,
+        "delay": null,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 20,
+        "age": 13,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 21,
+        "age": 14,
+        "delay": 13,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 22,
+        "age": 14,
+        "delay": 21,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 23,
+        "age": 14,
+        "delay": 35,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 24,
+        "age": 14,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 25,
+        "age": 14,
+        "delay": 7,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 26,
+        "age": 18,
+        "delay": 14,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 27,
+        "age": 18,
+        "delay": 30,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 28,
+        "age": 18,
+        "delay": null,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 29,
+        "age": 18,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 30,
+        "age": 18,
+        "delay": 10,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 31,
+        "age": 24,
+        "delay": 21,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 32,
+        "age": 24,
+        "delay": 35,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 33,
+        "age": 24,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 34,
+        "age": 24,
+        "delay": 7,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 35,
+        "age": 24,
+        "delay": 13,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 36,
+        "age": 29,
+        "delay": 30,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 37,
+        "age": 29,
+        "delay": null,
+        "state": "pending",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 38,
+        "age": 29,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 39,
+        "age": 29,
+        "delay": 10,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 40,
+        "age": 29,
+        "delay": 14,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 41,
+        "age": 30,
+        "delay": 35,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": false
+      },
+      {
+        "id": 42,
+        "age": 30,
+        "delay": 2,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 43,
+        "age": 30,
+        "delay": 7,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 44,
+        "age": 30,
+        "delay": 13,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 45,
+        "age": 30,
+        "delay": 21,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 46,
+        "age": 40,
+        "delay": null,
+        "state": "discarded",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 47,
+        "age": 40,
+        "delay": 6,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 48,
+        "age": 40,
+        "delay": 10,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 49,
+        "age": 40,
+        "delay": 14,
+        "state": "confirmed",
+        "before_confirmation": false,
+        "tie": false
+      },
+      {
+        "id": 50,
+        "age": 40,
+        "delay": 30,
+        "state": "discarded",
+        "before_confirmation": true,
+        "tie": true
+      }
+    ]
+  }
+}
