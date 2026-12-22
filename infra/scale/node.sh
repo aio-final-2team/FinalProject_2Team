@@ -22,7 +22,12 @@ start() {
     fi
     "${compose[@]}" up -d --no-build
 }
-[[ ${1:-} == stop ]] && { cd "$app" && exec "${compose[@]}" stop -t 60; exit; }
+stop() {
+    # 앞단이 이 서버를 뺄 때까지 기다렸다가 꺼요. 바쁜 도중에 배포해도 요청이 실패하지 않아요.
+    "${compose[@]}" exec -T api touch /tmp/leaving && sleep 10
+    "${compose[@]}" stop -t 60
+}
+[[ ${1:-} == stop ]] && { cd "$app" && stop; exit; }
 
 log "켜짐 (부팅하고 $(cut -d. -f1 /proc/uptime)초)"
 up='' seen=$SECONDS
@@ -33,7 +38,7 @@ while :; do
         if [[ $up != 1 ]]; then if start; then up=1; log "api·worker를 띄웠어요"; else log "아직 못 띄웠어요. 다시 해 볼게요"; fi; fi
     elif [[ $up != 0 && -d $app ]] && (( SECONDS - seen < 30 )); then
         log "배포나 복원 중이라 하던 일을 마치고 멈춰요"
-        (cd "$app" && "${compose[@]}" stop -t 60) && up=0
+        (cd "$app" && stop) && up=0
     fi
     if (( SECONDS - seen >= 600 )); then log "기본 서버가 10분째 안 보여 꺼요"; systemctl poweroff; exit; fi
     sleep 5
