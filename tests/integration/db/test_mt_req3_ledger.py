@@ -136,9 +136,11 @@ def test_bus_final_stop_no_positions(seeded_db, monkeypatch, caplog):
 @pytest.mark.parametrize("failure", [ExclusionViolation, DeadlockDetected])
 def test_booking_constraint_only(seeded_db, caplog, failure):
     conn = Mock()
-    conn.scalar.side_effect = [False, False, IntegrityError("", {}, failure(PRIVATE))]
+    # 지난 시각·담임 일정·겹친 예약 확인을 지나 마지막 저장에서만 제약에 걸려요.
+    conn.scalar.side_effect = [False, False, False, IntegrityError("", {}, failure(PRIVATE))]
+    start = datetime.now(KST)
     slot = dict(teacher_id=seed.TEACHER, room_id=uuid4(), id=1, org_id=ORG,
-                period=SimpleNamespace(lower=datetime.now(KST)))
+                period=SimpleNamespace(lower=start, upper=start + timedelta(minutes=30)))
     with pytest.raises(ApiError):
         bookings.book_slot(conn, slot, request_id=uuid4(), confirmed_by=seed.TEACHER)
     assert ("operation=booking constraint_code=23P01 conflict_count=1" in caplog.text) == (failure == ExclusionViolation)
