@@ -257,7 +257,7 @@ def test_staff_event_failure_does_not_hide_answer(seeded_db, monkeypatch, caplog
                           CHECK (detail->>'tool' IS DISTINCT FROM 'staff_ask') NOT VALID"""))
     try:
         assert staff_ask.ask(user, PRIVATE)["answer"] == PRIVATE
-        assert "IntegrityError" in caplog.text and PRIVATE not in caplog.text
+        assert "CheckViolation" in caplog.text and PRIVATE not in caplog.text
     finally:
         with seeded_db.begin() as conn:
             conn.execute(text("ALTER TABLE events DROP CONSTRAINT test_record_failure"))

@@ -7,12 +7,19 @@ env_file=${1:?사용법: $0 <환경 파일> [NODE]} kind=${2:-GPU} state=${STATE
 value() { sed -n "s/^$1=//p" "$env_file" | tail -1; }
 IFS=, read -ra ids <<< "$(value "${kind}_INSTANCE_ID")" # 쉼표로 여러 대를 적을 수 있어요
 start_at=$(value "${kind}_START_AT") stop_after=$(value "${kind}_STOP_AFTER") daily=$(value "${kind}_DAILY_MINUTES")
-project=$(value COMPOSE_PROJECT_NAME) redis=$(value COMPOSE_PROJECT_NAME)-redis-1
+keep='' project=$(value COMPOSE_PROJECT_NAME) redis=$(value COMPOSE_PROJECT_NAME)-redis-1
 if [[ $kind == NODE ]]; then
     share=${NODE_SHARE_DIR:-/srv/yuchion-node}
     : "${start_at:=70}" "${stop_after:=600}" "${daily:=240}"
     stop_below=$(value NODE_STOP_BELOW) queue_at=$(value NODE_QUEUE_AT)
     : "${stop_below:=30}" "${queue_at:=20}"
+    # 늘 켜 둘 요일(월요일이 1)과 한국 시각이에요. 예: 1-5 08:30-18:30
+    keep=$(value NODE_KEEP_ON | tr -d '"')
+    if [[ -n $keep ]] && ! [[ $keep =~ ^([1-7])-([1-7])\ ([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])$ &&
+        ${BASH_REMATCH[1]} -le ${BASH_REMATCH[2]} && ${BASH_REMATCH[3]}${BASH_REMATCH[4]} < ${BASH_REMATCH[5]}${BASH_REMATCH[6]} ]]; then
+        echo "NODE_KEEP_ON은 '1-5 08:30-18:30'처럼 적어 주세요(월요일이 1). 지금 값: $keep" >&2
+        exit 1
+    fi
 else
     share=${GPU_SHARE_DIR:-/srv/yuchion-gpu}
     : "${start_at:=100}" "${stop_after:=180}" "${daily:=240}"
@@ -62,31 +69,42 @@ load() { # n에 지금 부하를 적어요. GPU는 밀린 사진 수, NODE는 CP
     if [[ $asks$notes =~ ^[0-9]+$ ]] && (( asks + notes >= queue_at )); then n=100; fi
 }
 
+# 켜 둘 시간인지 봐요. 그 시각에 이미 받고 있게 시작은 5분 앞당겨요.
+kept() {
+    [[ -n $keep ]] || return
+    local day now soon
+    soon=$(date -d '5 minutes' +%H:%M)
+    read -r day now <<< "$(date '+%u %H:%M')"
+    [[ $day -ge ${keep:0:1} && $day -le ${keep:2:1} && ! $soon < ${keep:4:5} && $now < ${keep:10:5} ]]
+}
+
 # 다시 시작했을 때 GPU 서버가 켜져 있을 수도 있어서 한 대는 켜진 셈 치고 시작해요.
 on=1 again=0 quiet=$SECONDS tick=$SECONDS
-log "$kind 시작: ${start_at}마다 한 대씩(최대 ${#ids[@]}대), ${stop_below} 아래로 ${stop_after}초 잠잠하면 끄고, 하루 ${daily}분까지"
+log "$kind 시작: ${start_at}마다 한 대씩(최대 ${#ids[@]}대), ${stop_below} 아래로 ${stop_after}초 잠잠하면 끄고, 하루 ${daily}분까지${keep:+, ${keep}에는 켜 둬요}"
 while sleep 5; do
     load
     [[ $n =~ ^[0-9]+$ ]] || { log "밀린 일을 못 읽었어요: ${n:0:120}"; continue; }
-    # 오늘 켜 둔 시간(대수 × 초). 계속 실패하는 사진이나 고장 난 GPU 때문에 하루 종일 켜 두지 않게 막아요.
+    kept && hold=1 || hold=0
+    # 오늘 켜 둔 시간(대수 × 초). 계속 실패하는 사진이나 고장 난 GPU 때문에 하루 종일 켜 두지 않게 막아요. 켜 두기로 한 시간은 세지 않아요.
     file=$state/$(date +%F)
     used=$(cat "$file" 2>/dev/null || echo 0)
-    (( on )) && used=$((used + on * (SECONDS - tick))) && echo "$used" > "$file"
+    (( on && ! hold )) && used=$((used + on * (SECONDS - tick))) && echo "$used" > "$file"
     tick=$SECONDS
-    busy=$((n > stop_below))
+    busy=$((hold || n > stop_below))
     # 새 이미지를 만드는 동안(share.sh)에는 할 일이 없어도 끄지 않아요. 25분이 지나면 그만 기다려요.
     [[ -n $(find "$share/building" -mmin -25 2>/dev/null) ]] && busy=1
     (( busy )) && quiet=$SECONDS
     want=$((n / start_at < ${#ids[@]} ? n / start_at : ${#ids[@]}))
+    (( hold && ! want )) && want=1
     if [[ ! -e $share/ready ]]; then
         want=0 # 배포·복원 중에는 켜지 않아요
         [[ $kind == NODE ]] && on=1 quiet=$SECONDS # 배포가 끝나면 새 판을 만들려고 켜 두니, 한가해지면 꺼야 해요
     fi
-    if (( on && used >= daily * 60 )) || (( on && ! busy && SECONDS - quiet >= stop_after )); then
+    if (( on && ! hold && used >= daily * 60 )) || (( on && ! busy && SECONDS - quiet >= stop_after )); then
         (( used < daily * 60 )) || log "오늘 켤 수 있는 ${daily}분을 다 썼어요. 내일까지 기본 서버가 정리해요"
         on=0
         for id in "${ids[@]}"; do switch stop "$id" || on=1; done
-    elif (( want && used < daily * 60 && (want > on || SECONDS >= again) )); then
+    elif (( want && (hold || used < daily * 60) && (want > on || SECONDS >= again) )); then
         # 밀려 있는 동안 1분마다 다시 보내요. 도중에 죽은 GPU 서버도 이때 다시 켜져요.
         ok=0 again=$((SECONDS + 60))
         for id in "${ids[@]:0:want}"; do switch start "$id" && ok=$((ok + 1)) || again=$((SECONDS + 10)); done
