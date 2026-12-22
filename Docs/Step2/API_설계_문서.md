@@ -3270,7 +3270,7 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 | 대상 | 기준 | 넘으면 |
 | --- | --- | --- |
 | API 응답(조회·결정·접수) | 10초 | 503 `UPSTREAM_UNAVAILABLE` 또는 500. AI 처리는 202로 떼어 내므로 이 시간에 들지 않음 |
-| 모델 호출 1번 | 30초 | 재시도 대상(6.2) |
+| 모델 호출 1번 | 30초([2주 치 호출 시간](../../data/evaluation/결정_근거/2026-12-22/모델_호출_시간/README.md)) | 재시도 대상(6.2) |
 | 도구 호출 1번 | 30초(외부 법령·기상 API는 그 안에서 10초) | `TOOL_TIMEOUT`(`retryable` 참) |
 | 요청 하나의 AI 처리 전체(2~5단계) | 3분 | 처리를 멈추고 초안 없는 카드로 사람에게 넘김. 넘긴 이유(`ai_timeout`)는 이력 `events.detail.handoff_reason`에 남김 |
 | SSE 연결 | 처리 끝(`done`·`error`) 또는 5분 | 서버가 연결을 닫음. 화면은 상세를 다시 불러와 상태를 맞춤 |
