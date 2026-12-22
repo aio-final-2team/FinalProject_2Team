@@ -312,9 +312,9 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 | 서비스 | 큐와 담당 작업 | 동시 처리 기본값 |
 | --- | --- | --- |
 | worker | `default` 문의·발송·주기 점검, `notes` 알림장 초안 | `WORKER_CONCURRENCY=4` |
-| worker-media | `media` 반 사진·성장 영상 | `MEDIA_WORKER_CONCURRENCY=1` |
+| worker-media | `media` 반 사진, `video` 성장 영상. 두 줄에서 번갈아 하나씩 꺼내요 | `MEDIA_WORKER_CONCURRENCY=1` |
 
-새 API와 점검 작업은 사진·영상을 `media`로 보내요. worker-media가 없으면 이 작업이 대기해요. 전환 전 기존 `default`에 남은 사진·영상을 마치고, 이전 판으로 되돌릴 때는 신규 접수와 Beat를 멈춘 뒤 `media` 대기분과 실행 중인 작업이 끝날 때까지 새 워커를 유지해요. API 단독 모드에서는 큐를 쓰지 않아요.
+새 API와 점검 작업은 사진을 `media`로, 성장 영상을 `video`로 보내요. worker-media가 없으면 이 작업이 대기해요. 올릴 때 `media`에 남아 있던 영상도 새 worker-media가 이어서 꺼내요. 이전 판의 worker-media는 `video`를 보지 않아요. 전환 전 기존 `default`에 남은 사진·영상을 마치고, 이전 판으로 되돌릴 때는 신규 접수와 Beat를 멈춘 뒤 `media`·`video` 대기분과 실행 중인 작업이 끝날 때까지 새 워커를 유지해요. API 단독 모드에서는 큐를 쓰지 않아요.
 
 사진 엔진이 사진을 받으면 서버 안의 모델로 얼굴을 찾아요. 배포 설정에서는 기본으로 켜져 있어요.
 `INSTALL_PHOTO_AI=1`·`PHOTO_AI_BACKEND=insightface`가 기본이며, api·worker·worker-media는 같은 이미지와 환경을 써요.
@@ -557,4 +557,5 @@ npx cap sync ios
 | 2026-12-03 | 태웅 | 7-1에 새 판이 DB를 먼저 올려놓고 꺼졌을 때의 순서(앞으로 가기 / DB 내리고 `:prev` / 백업 복원)를 더했어요(#433). CI가 빌드한 이미지로 서버를 켜 보는 검사도 같이 넣었어요. |
 | 2026-12-09 | 태웅 | LangSmith 추적을 계정 여러 곳에 함께 쌓는 `LANGSMITH_RUNS_ENDPOINTS`를 Compose 공통 전달·환경값 표·5-5에 더했어요. |
 | 2026-12-22 | 태웅 | 4장 표에 서버 코어·메모리에 맞추는 값(작업 동시 수, 얼굴 찾기 동시 수·스레드, 영상·검색 모델 스레드, DB 연결 수, 컨테이너 CPU·메모리 한도)을 더했어요. 비워 두면 전과 같아요. |
+| 2026-12-22 | 태웅 | 5-6에 성장 영상 줄 `video`와 되돌릴 때 비울 줄을 적었어요. |
 | 2026-12-23 | 태웅 | 5-8에 사진이 몰릴 때만 GPU 서버를 켜고 끄는 법, 붙이기·떼기, 롤백 전에 할 일을 더했어요. `GPU_LINK_IP`를 비우면 전과 같아요. |

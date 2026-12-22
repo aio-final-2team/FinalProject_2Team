@@ -148,7 +148,7 @@ services:
 
   worker-media:
     <<: *worker
-    command: ["-A", "app.worker:celery_app", "worker", "-n", "media@%h", "-Q", "media", "--pool=threads", "--concurrency=${MEDIA_WORKER_CONCURRENCY:-1}", "--loglevel=INFO"]
+    command: ["-A", "app.worker:celery_app", "worker", "-n", "media@%h", "-Q", "media,video", "--pool=threads", "--concurrency=${MEDIA_WORKER_CONCURRENCY:-1}", "--loglevel=INFO"]
     healthcheck:
       <<: *worker-health
       test: ["CMD-SHELL", "celery -A app.worker:celery_app inspect ping -d media@$$HOSTNAME --timeout=5"]
