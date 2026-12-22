@@ -60,6 +60,8 @@ services:
       DAILY_NOTE_WRITER: ${DAILY_NOTE_WRITER:-app.modules.daily_notes.stub_writer:write}
       DAILY_NOTE_WRITER_TIMEOUT: ${DAILY_NOTE_WRITER_TIMEOUT:-300}
       PHOTO_ACTIVITY_PROVIDER: ${PHOTO_ACTIVITY_PROVIDER:-mock}
+      # 키가 있으면 모든 원에서 라플라시안을 통과한 반 사진만 Jev로 다시 봐요. 국외 전송은 AI 처리 확인과 처리방침 4절(#517)에 적혀 있어요.
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
       CONSULTATION_ANALYZER: ${CONSULTATION_ANALYZER:-stub}
       LLM_MODEL_TRANSCRIBE: ${LLM_MODEL_TRANSCRIBE:-gpt-4o-mini-transcribe}
       NOTE_DRAFT_CONCURRENCY: ${NOTE_DRAFT_CONCURRENCY:-5}
@@ -156,7 +158,9 @@ services:
     pull_policy: never
     restart: unless-stopped
     profiles: [worker]
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      TYPESAFE_API_KEY: ""
     entrypoint: ["celery"]
     command: ["-A", "app.worker:celery_app", "beat", "--schedule=/tmp/yuchion-celerybeat", "--loglevel=INFO"]
     depends_on:
