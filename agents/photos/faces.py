@@ -22,6 +22,8 @@ _MODEL_LOCK = Lock()
 _INFER_SLOTS = Semaphore(max(1, int(os.getenv("PHOTO_INFER_CONCURRENCY", "1"))))
 # 사진 한 장에 쓸 스레드 수예요. 0이면 onnxruntime 기본(물리 코어 수)인데, 이 값은 컨테이너 cpus 한도를 몰라요.
 _INFER_THREADS = max(0, int(os.getenv("PHOTO_INFER_THREADS", "0")))
+# 얼굴 모델을 돌릴 곳이에요. GPU 서버의 일꾼(infra/gpu-worker)만 cuda로 둬요.
+_PROVIDER = {"cpu": "CPUExecutionProvider", "cuda": "CUDAExecutionProvider"}[os.getenv("PHOTO_INFER_DEVICE") or "cpu"]
 
 
 @dataclass
@@ -59,14 +61,22 @@ def _load_model(model_dir):
     model = FaceAnalysis(name=audit.MODEL, root=model_dir, allowed_modules=["detection", "recognition"],
                          providers=["CPUExecutionProvider"])
     model.prepare(ctx_id=-1, det_size=audit.SIZE)
-    if _INFER_THREADS:
+    cuda = _PROVIDER == "CUDAExecutionProvider"
+    if _INFER_THREADS or cuda:
         # insightface 0.7.3은 sess_options를 알리지 않고 버려요. 스레드 수를 정한 세션으로 바꿔 끼워야 실제로 적용돼요.
         from onnxruntime import InferenceSession, SessionOptions
 
         options = SessionOptions()
         options.intra_op_num_threads = _INFER_THREADS
-        for part in model.models.values():
-            part.session = InferenceSession(part.model_file, options, providers=["CPUExecutionProvider"])
+        for name, part in model.models.items():
+            part.session = InferenceSession(part.model_file, options, providers=[_PROVIDER])
+            # onnxruntime은 GPU를 못 쓰면 알리지 않고 CPU로 돌아요. 느린 채로 GPU 서버 값만 나가지 않게 멈춰요.
+            if cuda and _PROVIDER not in part.session.get_providers():
+                raise RuntimeError("GPU로 얼굴 모델을 열지 못했어요.")
+            if cuda:
+                # GPU는 처음 한 번 돌릴 때 준비가 길어요. 빈 그림으로 미리 돌려서 첫 사진들이 기다리지 않게 해요.
+                size = audit.SIZE if name == "detection" else (112, 112)
+                part.session.run(None, {part.session.get_inputs()[0].name: np.zeros((1, 3, *size), "float32")})
     return model
 
 
@@ -86,7 +96,11 @@ def detect(image_bytes):
         raise ValueError("PHOTO_AI_BACKEND는 fixture·insightface·off 중 하나여야 해요.")
     # 폰 사진은 픽셀은 누운 채 '세워서 보여 줘' 표시만 달고 와요. 화면(브라우저)이 보는 방향 그대로 세워서 찾아야
     # 누운 얼굴을 놓치지 않고, 상자 좌표도 화면 좌표와 같아져요.
-    image = np.asarray(ImageOps.exif_transpose(Image.open(BytesIO(image_bytes))).convert("RGB"))[:, :, ::-1].copy()
+    image = np.asarray(ImageOps.exif_transpose(Image.open(BytesIO(image_bytes))).convert("RGB"))
+    import cv2  # 얼굴 모델과 함께 설치돼요. fixture·off는 cv2 없이 돌아요.
+
+    cv2.setNumThreads(1)  # 그냥 두면 큰 사진은 보이는 코어 전부로 나눠 돌려 스레드 설정을 넘어요. 프로세스 전체에 걸려요.
+    image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
     model = _model(os.getenv("PHOTO_MODEL_DIR", "/opt/insightface"))
     with _INFER_SLOTS:
         found = model.get(image)

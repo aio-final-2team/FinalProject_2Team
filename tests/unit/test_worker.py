@@ -77,13 +77,31 @@ def test_beat_intervals():
 
 def test_media_notes_and_default_queues():
     router = worker.celery_app.amqp.Router()
-    for task, queue in (("yuchion.class_photo", "media"), ("yuchion.growth_video", "media"),
+    for task, queue in (("yuchion.class_photo", "media"), ("yuchion.growth_video", "video"),
                         ("yuchion.request_redraft", "default"), ("yuchion.consultation_note", "default"),
                         ("yuchion.daily_note_drafts", "notes"), ("yuchion.request_agent", "default"),
                         ("yuchion.sweep", "default"), ("yuchion.deliver_notifications", "default"),
                         ("yuchion.consultation_reminders", "default"), ("yuchion.expire_requests", "default"),
                         ("yuchion.bus_auto_end", "default")):
         assert router.route({}, task)["queue"].name == queue
+
+
+def test_one_media_worker_takes_turns_between_photos_and_videos():
+    from kombu.utils.scheduling import cycle_by_name
+
+    turns = cycle_by_name(worker.celery_app.conf.broker_transport_options["queue_order_strategy"])(["media", "video"])
+    # 두 줄에 일이 남아 있는 동안 한쪽이 자리를 다 차지하지 않는다.
+    assert [turns.rotate(turns.consume(2)[0]) for _ in range(6)] == ["media", "video"] * 3
+
+
+def test_compose_workers_take_every_routed_queue():
+    import yaml
+
+    compose = yaml.safe_load((Path(__file__).resolve().parents[2] / "compose.yaml").read_text())
+    commands = [compose["services"][name]["command"] for name in ("worker", "worker-media")]
+    taken = [queue for command in commands for queue in command[command.index("-Q") + 1].split(",")]
+    conf = worker.celery_app.conf
+    assert sorted(taken) == sorted({conf.task_default_queue, *(r["queue"] for r in conf.task_routes.values())})
 
 
 @pytest.mark.parametrize("backend,run_in,warns", [("db", "worker", False), ("db", "api", True),
@@ -138,7 +156,8 @@ def test_worker_compose_shares_api_configuration_and_initializes_database_once()
     media = services["worker-media"]
     assert media["volumes"] == services["worker"]["volumes"]
     command = media["command"]
-    assert command[command.index("-Q")+1] == "media"
+    assert command[command.index("-Q")+1] == "media,video"
+    assert media["stop_grace_period"] in ("60s", "1m0s")
     assert command[command.index("-n")+1] == "media@%h"
     assert "--pool=threads" in command
     assert "--concurrency=" + os.getenv("MEDIA_WORKER_CONCURRENCY", "1") in command

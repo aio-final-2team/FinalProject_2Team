@@ -6,7 +6,7 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 import pytest
 
 from agents.photos import decide, faces, org_model, quality
@@ -117,6 +117,40 @@ def test_insightface_sees_phone_photo_upright(tmp_path, monkeypatch):
     finally:
         faces._load_model.cache_clear()
     assert seen["shape"][:2] == (60, 40)
+
+
+@pytest.mark.parametrize("kind", ["phone", "gray", "transparent"])
+def test_insightface_gets_same_pixels_in_reversed_colour_order(monkeypatch, kind):
+    # 색 순서만 뒤집혀야 해요. 한 픽셀이라도 다르면 얼굴 벡터와 판정 선이 달라져요.
+    import cv2
+
+    pixels = np.random.default_rng(7).integers(0, 256, (300, 400, 4), np.uint8)
+    output, exif = BytesIO(), Image.Exif()
+    if kind == "phone":
+        exif[274] = 6
+        Image.fromarray(pixels[:, :, :3]).save(output, "JPEG", exif=exif.tobytes())
+    else:
+        Image.fromarray(pixels[:, :, 0] if kind == "gray" else pixels).save(output, "PNG")
+    seen = []
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=lambda image: seen.append(image) or []))
+    before = cv2.getNumThreads()
+    try:
+        cv2.setNumThreads(4)
+        assert faces.detect(output.getvalue()) == []
+        assert cv2.getNumThreads() == 1  # 색 순서를 바꾸는 일이 다른 코어로 번지지 않아요.
+    finally:
+        cv2.setNumThreads(before)
+    upright = ImageOps.exif_transpose(Image.open(BytesIO(output.getvalue()))).convert("RGB")
+    assert seen[0].shape == ((400, 300, 3) if kind == "phone" else (300, 400, 3))
+    assert np.array_equal(seen[0], np.asarray(upright)[:, :, ::-1])
+
+
+@pytest.mark.parametrize("backend", ["fixture", "off"])
+def test_other_backends_run_without_opencv(monkeypatch, backend):
+    monkeypatch.setitem(sys.modules, "cv2", None)
+    monkeypatch.setenv("PHOTO_AI_BACKEND", backend)
+    assert faces.detect(image_bytes(Image.new("RGB", (16, 16)))) == []
 
 
 def test_org_cache_is_separate_and_relearns_after_gallery_changes():
