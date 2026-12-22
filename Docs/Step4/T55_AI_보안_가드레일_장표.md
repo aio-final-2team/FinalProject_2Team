@@ -64,11 +64,11 @@ STEP 4 ② · T55 · 장표 원본
 | 모델 호출 시간 | ✅ 기본 30초, SDK 재시도 0회. 앱 재시도는 별도 | `agents/llm.py:18-19,100-119`; `agents/consultations.py:29` |
 | 반복 상한 | ✅ 자료 찾기 최대 3라운드, 답변 재작성 최대 2회 | `agents/graphs/gather.py:19,61`; `agents/graphs/answer.py:22,333-346` |
 | 외부 프로그램 | 🟡 영상 생성 ffmpeg는 서버 코드가 호출하고 180초 제한 | `apps/api/app/core/growth_videos.py:107-122` |
-| 컨테이너 CPU·메모리 | 🟡 #553 머지·재배포 예정: api **1코어·2,304MiB**, worker **2코어·2,560MiB**, worker-media **2코어·2,304MiB**(합 7,168MiB). 기준 develop `3bb2032f`·12/16 17:04 KST, 문의 16/16 검토 대기. 한도 시험 스택에서 문의 16/16·사진 20장·영상 1건 완료, 재시작·OOM·한도 도달·스왑 각 0. **【A 뒤 갱신】** | [#553 결과 한눈에](https://github.com/aio-final-2team/FinalProject_2Team/pull/553); [#553 api 한도](https://github.com/aio-final-2team/FinalProject_2Team/blob/728ceba7cb7fca98e4a45560a7ce8123b7626c4c/infra/team-server/compose.server.yaml#L3-L5)·[worker·worker-media 한도](https://github.com/aio-final-2team/FinalProject_2Team/blob/728ceba7cb7fca98e4a45560a7ce8123b7626c4c/infra/team-server/compose.server.yaml#L27-L40); `Docs/Step4/T55_실행증거/자원/README.md:1,5-17,40-56` (#553 머지 예정) |
+| 컨테이너 CPU·메모리 | ✅ 팀 서버에 적용: api **2코어·3072MiB**, worker **3코어·4096MiB**, worker-media **4코어·4096MiB**(c7i.2xlarge, 16GiB). 문의 16건·사진 120장을 시켰을 때 최고 메모리는 api 1010·worker 1173·worker-media 1679MiB. 옛 서버의 한도 시험(12/16)은 아래 기록에 그대로 둠 | `infra/team-server/compose.server.yaml`; `Docs/Step4/T55_실행증거/자원/server_c7i/README.md`; 옛 서버 기록 `Docs/Step4/T55_실행증거/자원/README.md:1,5-17,40-56` |
 | 읽기 전용 파일시스템·권한 축소 | ❌ 미구현. 📐 팀 서버 설정의 api·worker·worker-media에 `read_only: true`와 비루트 사용자, 필요한 임시 쓰기 경로에만 `tmpfs`를 설계. 현재 쓰기 경로·권한을 점검하고 회귀 시험해야 해 아직 적용하지 않음 | `infra/team-server/compose.server.yaml` (#553에도 해당 설정 없음) |
 | 외부 네트워크 제한 | ❌ 미구현. 📐 팀 서버 api·worker의 외부 연결을 방화벽/네트워크 정책에서 필요한 서비스만 허용하도록 설계. 허용 대상·DNS·시험 대역을 확정하고 연결 시험해야 해 아직 적용하지 않음 | `infra/team-server/compose.server.yaml` (#553에도 egress 정책 없음) |
 
-- 진행 AI(#504, develop 반영)는 도구 이름만 고르고 실행은 도구함이 한다. 한 번 실행에서 최대 20단계까지만 전진한다(`agents/graphs/day_close.py:12,223`, `apps/api/app/modules/daily_notes/day_close_tools.py`). MCP 서버(#498, develop 반영)는 로컬 시험과 #548 QA 서버 시험으로 실행 경계를 확인했다. CPU·메모리 제한은 #553 머지와 팀 서버 재배포 뒤에 적용된다.
+- 진행 AI(#504, develop 반영)는 도구 이름만 고르고 실행은 도구함이 한다. 한 번 실행에서 최대 20단계까지만 전진한다(`agents/graphs/day_close.py:12,223`, `apps/api/app/modules/daily_notes/day_close_tools.py`). MCP 서버(#498, develop 반영)는 로컬 시험과 #548 QA 서버 시험으로 실행 경계를 확인했다. CPU·메모리 제한은 #553(12/22 머지)으로 팀 서버에 적용됐다.
 
 ---
 
@@ -182,6 +182,6 @@ DB 시험 로그는 한 번 실행의 두 단계예요. 임시 DB 단계 23건�
 |---|---|
 | ✅ #548 QA 서버 SEC-00~08 요청·응답·trace·이력, SEC-04 별도 전송 대역 4건(머지됨) | 🟡 A 거절 답·JBB 20/20·과차단 0/10 재측정 완료. E5는 이번 재시험 범위 밖 |
 | ✅ #548 QA 서버 MCP 21건 역할·거부·JWT 재검사(머지됨) | 🟡 실제 타 기관 자료 조회, 교사 수정 뒤 발송 경로는 이번 표본 밖 |
-| ✅ #553 한도 시험 스택 문의 16/16·사진 20장·영상 1건, OOM 0(머지 예정) | 🟡 A 적용 뒤 팀 서버 재측정: 【A 뒤 갱신】. ❌ 읽기 전용 파일시스템·외부 egress 제한 미구현 |
+| ✅ #553 한도 시험 스택 문의 16/16·사진 20장·영상 1건, OOM 0(12/22 머지) | ✅ A 적용 뒤 팀 서버(c7i.2xlarge) 재측정, 12/22 3회: 회마다 사진 20장·120장, 영상 1건, 알림장 20명, 문의 16/16을 모두 끝냄, 실패 0. 메모리 최고는 api 1010·worker 1173·worker-media 1679MiB로 한도(3072·4096·4096MiB) 안([측정 기록](T55_실행증거/자원/server_c7i/README.md)). ❌ 읽기 전용 파일시스템·외부 egress 제한 미구현 |
 
-- 이번 문서는 로컬 자동화 시험과 #548의 QA 팀 서버 시험·전송 대역 시험을 구분한다. #548은 머지됐고 #553은 머지 예정이며, 12/21 JBB A 재시험에서만 실제 모델을 40회 호출했고 팀 서버는 호출하지 않았다.
+- 이번 문서는 로컬 자동화 시험과 #548의 QA 팀 서버 시험·전송 대역 시험을 구분한다. #548과 #553은 머지됐다. 12/21 JBB A 재시험은 실제 모델을 40회 호출했고 팀 서버는 호출하지 않았다. 12/22 자원 재측정은 팀 서버에서 실제 모델로 했다.
