@@ -18,8 +18,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 RUNS = HERE / "runs"
 LABELS = ("old", "new-same", "new-p1", "new-p2", "new-p3", "new-p4", "new-final", "new-mixed", "new-big",
-          # 밤에 4장과 6·8·12장을 비교한 것. -r은 사진만, -mixed는 사진과 문의, -all은 다 겹친 부하, -cold는 worker를 막 다시 켠 첫 회예요.
-          "new-p4-re", "new-p8", "new-p12", "new-p4-re-r", "new-p8-r", "new-p4-re-mixed", "new-p8-mixed", "new-p4-re-big", "new-p8-big",
+          # 밤에 4장과 6·8·12·16장을 비교한 것. -r은 사진만, -mixed는 사진과 문의, -all은 다 겹친 부하, -cold는 worker를 막 다시 켠 첫 회예요.
+          "new-p4-re", "new-p8", "new-p12", "new-p16", "new-p4-re-r", "new-p8-r", "new-p4-re-mixed", "new-p8-mixed", "new-p4-re-big", "new-p8-big",
           "new-p4-re2-r", "new-p6-r", "new-p4-re2-mixed", "new-p6-mixed", "new-p4-re2-mixed-cold", "new-p6-mixed-cold",
           "new-p4-re2-big", "new-p6-big", "new-p4-re2-asks", "new-p4-all", "new-p6-all", "new-p4-all-cold", "new-p6-all-cold")
 BOX = "\u2b1c"
