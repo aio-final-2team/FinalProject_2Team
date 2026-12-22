@@ -87,17 +87,25 @@ def supplies_check(user, note_id):
 
 
 def batch_view(connection, input_id, org_id):
-    entry = connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org"),
-                               {"id": input_id, "org": org_id}).mappings().one_or_none()
-    if entry is None:
-        return None
-    children = connection.execute(text("""
-        SELECT c.id AS child_id,c.display_name,n.id AS note_id,coalesce(n.status,'missing') AS status
-        FROM children c LEFT JOIN daily_notes n
-          ON (n.child_id,n.org_id,n.input_id)=(c.id,c.org_id,:id)
-        WHERE c.org_id=:org AND c.classroom_id=:class ORDER BY c.display_name,c.id
-    """), {"id": input_id, "org": entry["org_id"], "class": entry["classroom_id"]}).mappings()
-    return {"input_id": input_id, "draft_status": entry["draft_status"], "children": [dict(c) for c in children]}
+    return batch_views(connection, [input_id], org_id).get(input_id)
+
+
+def batch_views(connection, input_ids, org_id):
+    """알림장 묶음마다 초안 상태와 반 아이들. 받은함은 묶음이 여럿이라 한 번에 읽어요."""
+    values = {"ids": sorted({str(i) for i in input_ids}), "org": org_id}
+    views = {entry["id"]: {"input_id": entry["id"], "draft_status": entry["draft_status"], "children": []}
+             for entry in connection.execute(text("""
+                 SELECT id,draft_status FROM daily_note_inputs WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))
+             """), values).mappings()}
+    if views:
+        for row in connection.execute(text("""
+            SELECT i.id,c.id AS child_id,c.display_name,n.id AS note_id,coalesce(n.status,'missing') AS status
+            FROM daily_note_inputs i JOIN children c ON (c.org_id,c.classroom_id)=(i.org_id,i.classroom_id)
+            LEFT JOIN daily_notes n ON (n.child_id,n.org_id,n.input_id)=(c.id,c.org_id,i.id)
+            WHERE i.org_id=:org AND i.id=ANY(CAST(:ids AS uuid[])) ORDER BY c.display_name,c.id
+        """), values).mappings():
+            views[row["id"]]["children"].append({k: row[k] for k in ("child_id", "display_name", "note_id", "status")})
+    return views
 
 
 def _sync_request(connection, note, req, change="received"):

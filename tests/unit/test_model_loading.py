@@ -76,3 +76,50 @@ def test_failed_model_load_can_retry(loader, monkeypatch):
     monkeypatch.setattr(loader.model, "__init__", original_init)
     assert loader.load() is loader.load()
     assert len(loader.calls) == 1
+
+
+def _counting_model(monkeypatch):
+    batches = []
+
+    def encode(texts, normalize_embeddings):
+        batches.append(list(texts))
+        sleep(0.05)
+        if "고장" in texts:
+            raise RuntimeError("[TEST] encode failed")
+        return [[float(len(text)), float(ord(text[0]))] for text in texts]
+
+    monkeypatch.setattr(embedding, "enabled", lambda: True)
+    monkeypatch.setattr(embedding, "_model", lambda: SimpleNamespace(encode=encode))
+    return batches
+
+
+def _together(calls):
+    start = Barrier(len(calls))
+
+    def run(texts):
+        start.wait(timeout=5)
+        return embedding.embed(texts)
+
+    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        return list(pool.map(run, calls))
+
+
+def test_searches_at_the_same_time_share_one_batch(monkeypatch):
+    batches = _counting_model(monkeypatch)
+    calls = [["가" * n, "나" * n] for n in range(1, 9)]
+    assert _together(calls) == [[[n, float(ord("가"))], [n, float(ord("나"))]] for n in range(1, 9)]  # 각자 자기 글의 벡터만 받아요
+    assert len(batches) <= 3 and sum(map(len, batches)) == 16
+
+
+def test_failed_batch_is_empty_and_next_search_works(monkeypatch):
+    _counting_model(monkeypatch)
+    assert embedding.embed(["고장"]) == []
+    assert embedding.embed(["가나"]) == [[2.0, float(ord("가"))]]
+
+
+def test_large_document_does_not_hold_searches(monkeypatch):
+    batches = _counting_model(monkeypatch)
+    large = ["다"] * (embedding.BATCH + 1)
+    with embedding._ENCODE_LOCK:  # 검색 묶음이 계산 중이어도 자료 조각은 따로 가요
+        assert len(embedding.embed(large)) == len(large)
+    assert batches == [large]
