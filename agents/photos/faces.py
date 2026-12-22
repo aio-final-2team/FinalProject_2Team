@@ -92,7 +92,11 @@ def detect(image_bytes):
         raise ValueError("PHOTO_AI_BACKEND는 fixture·insightface·off 중 하나여야 해요.")
     # 폰 사진은 픽셀은 누운 채 '세워서 보여 줘' 표시만 달고 와요. 화면(브라우저)이 보는 방향 그대로 세워서 찾아야
     # 누운 얼굴을 놓치지 않고, 상자 좌표도 화면 좌표와 같아져요.
-    image = np.asarray(ImageOps.exif_transpose(Image.open(BytesIO(image_bytes))).convert("RGB"))[:, :, ::-1].copy()
+    image = np.asarray(ImageOps.exif_transpose(Image.open(BytesIO(image_bytes))).convert("RGB"))
+    import cv2  # 얼굴 모델과 함께 설치돼요. fixture·off는 cv2 없이 돌아요.
+
+    cv2.setNumThreads(1)  # 그냥 두면 큰 사진은 보이는 코어 전부로 나눠 돌려 스레드 설정을 넘어요. 프로세스 전체에 걸려요.
+    image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
     model = _model(os.getenv("PHOTO_MODEL_DIR", "/opt/insightface"))
     with _INFER_SLOTS:
         found = model.get(image)
