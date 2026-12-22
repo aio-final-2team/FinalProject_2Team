@@ -1,6 +1,7 @@
 """마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
 
 import json
+import re
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from uuid import UUID
@@ -116,6 +117,8 @@ def supplies_check(conn, scope, day, supplies):
 # 준비물 문장에 흔히 붙는 부탁 말·흔한 명사는 같은 행사인지 가르는 데 쓰지 않아요.
 SUPPLY_COMMON = frozenset({"주세", "보내", "가져", "가져와", "챙겨", "챙겨와", "준비", "준비해", "넣어", "입혀", "신겨",
                            "부탁", "이름", "행사", "활동", "준비물", "오늘", "내일"})
+# 한 줄에 "12/18(금) 재롱잔치를 합니다. 흰 양말을 챙깁니다."처럼 여러 문장이 있으면 날짜가 든 문장만 행사 문장이에요.
+SENTENCE_END = re.compile(r"(?<=[가-힣)])[.!?]\s+")
 
 
 def teacher_supplies_check(day, supplies, lookup):
@@ -130,7 +133,8 @@ def teacher_supplies_check(day, supplies, lookup):
             continue
         rows = lookup(query)
         checks = [event_check([dict(row, content=part)], " ".join(shared), day)
-                  for row in rows for part in row["content"].splitlines()
+                  for row in rows for text_line in row["content"].splitlines()
+                  for part in SENTENCE_END.split(text_line)
                   if (shared := [word for word in documents.query_terms(query)
                                  if word not in SUPPLY_COMMON and word in part])]
         facts = {key: [fact for check in checks for fact in check[key]] for key in ("facts", "conflicts")}
