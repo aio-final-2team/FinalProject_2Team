@@ -3,7 +3,14 @@ import { api } from "./client";
 
 /** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 보안 검사에서 걸려 검색·답변에서 빠지는 조각 */
 export type Chunk = { index: number; location: string | null; content: string; suspicious: boolean };
-export type Doc = { id: string; title: string; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; chunks?: Chunk[] };
+export type DocConflict = {
+  label?: string;
+  kind?: string;
+  value?: string;
+  other_document_title?: string;
+  other_value?: string;
+};
+export type Doc = { id: string; title: string; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; chunks?: Chunk[]; conflicts?: DocConflict[] };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
@@ -28,6 +35,11 @@ export function useUploadDocument() {
       f.set("effective_from", v.effective_from);
       return api<{ document: Doc }>("/api/v1/documents", { method: "POST", body: f }).then((r) => r.document);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
+    onSuccess: (document) => {
+      void qc.invalidateQueries({ queryKey: ["documents"] });
+      if (document.status === "active" && document.ingest_status === "succeeded") {
+        void qc.invalidateQueries({ queryKey: ["calendar"] });
+      }
+    },
   });
 }
