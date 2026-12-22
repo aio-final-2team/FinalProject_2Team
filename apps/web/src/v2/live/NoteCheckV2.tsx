@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { loadInputId, notesQueryOptions } from "@/api/notes";
@@ -27,7 +27,8 @@ export default function NoteCheckV2() {
   const { today } = thisWeek();
   const saving = useRef(false);
   const [pending, setPending] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
+  const location = useLocation();
+  const [pick, setPick] = useState<string | null>(() => (location.state as { noteId?: string } | null)?.noteId ?? null);
   const [edit, setEdit] = useState<string[] | null>(null);
   const [err, setErr] = useState("");
   const [undo, setUndo] = useState<Record<string, true>>({});

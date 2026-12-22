@@ -59,6 +59,7 @@ const PhotosV2 = lazy(() => import("@/v2/live/PhotosV2"));
 const FeedV2 = lazy(() => import("@/v2/live/FeedV2"));
 const ChildV2 = lazy(() => import("@/v2/live/ChildV2"));
 const NoteCheckV2 = lazy(() => import("@/v2/live/NoteCheckV2"));
+const NoteRouteResolver = lazy(() => import("@/v2/live/NoteRouteResolver"));
 const NotesFlowV2 = lazy(() => import("@/v2/live/NotesFlowV2"));
 const SentV2 = lazy(() => import("@/v2/live/NotesFlowV2").then((m) => ({ default: m.SentV2 })));
 const BusyV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.BusyV2 })));
@@ -143,7 +144,8 @@ export const router = createBrowserRouter([
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "reviews", element: <Navigate to="/teacher/inbox?tab=ai" replace /> }, /* 12/21 검토함은 받은함 'AI 요청' 탭으로(팀 화면은 old/reviews) */
       { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
-      { path: "notes/:noteId", element: <NoteDetail /> },
+      { path: "notes/:noteId", element: <NoteRouteResolver /> },
+      { path: "old/notes/:noteId", element: <NoteDetail /> },
       { path: "soon/:key", element: <SoonPage /> },
       { path: "class", element: <V2Frame><MealsV2 /></V2Frame> },
       { path: "old/class", element: <ClassPage /> },
