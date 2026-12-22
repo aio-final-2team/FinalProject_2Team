@@ -13,6 +13,20 @@ case $mode in
 pause)
     rm -f "$share/ready" "$node/ready"
     sleep 20 # worker.sh가 10초마다 표시를 보고 일꾼을 멈춰요. 하던 사진을 마칠 시간까지 더했어요
+    node_ip=$(value NODE_IP) db=$(value COMPOSE_PROJECT_NAME)-db-1
+    if [[ -n "$node_ip" ]]; then
+        # 추가 서버는 하던 문의를 마치고(최대 60초) 빠져요. 옛 코드가 새 DB에 쓰지 않게 DB 연결이 0이 된 것을 보고 넘어가요.
+        for (( i = 0; ; i++ )); do
+            left=$(docker exec "$db" sh -c 'psql -XqAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$0"' \
+                "SELECT count(*) FROM pg_stat_activity WHERE client_addr = '$node_ip'" 2>/dev/null) || break # DB가 없으면 첫 배포예요
+            [[ "$left" == 0 ]] && break
+            if (( i == 20 )); then
+                echo "추가 서버가 100초 넘게 DB를 잡고 있어 배포를 멈춰요. 그 서버를 끄고 다시 배포해 주세요." >&2
+                exit 1
+            fi
+            sleep 4
+        done
+    fi
     ;;
 publish)
     old=$(deps "$share/app") new=$(mktemp -d "$share/new.XXXX")
