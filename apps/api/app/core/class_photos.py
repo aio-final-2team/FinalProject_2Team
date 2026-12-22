@@ -115,7 +115,7 @@ def day_view(photos, face_rows):
 
 
 def check_no_children(photo, face_rows):
-    if photo["status"] == "processing" or face_rows:
+    if photo["status"] in ("processing", "failed") or face_rows:
         raise ApiError(409, "INVALID_TRANSITION", problem="정리가 끝나고 얼굴을 찾지 못한 사진만 확인할 수 있어요.")
 
 

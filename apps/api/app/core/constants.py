@@ -13,6 +13,7 @@ SIGNUP_JOIN_MAX_FAILURES = 10
 SIGNUP_JOIN_WINDOW_SECONDS = 3600
 
 NOTIFICATION_TITLES = {
+    "class_photo_failed": "사진을 다시 올려 주세요",
     "join_requested": "보호자 연결 요청이 왔어요",
     "bus_arriving": "우리 정류장에 버스가 5분 안에 도착해요",
     "class_meetup_fixed": "반 모임이 확정됐어요", "class_meetup_cancelled": "반 모임이 취소됐어요",

@@ -16,6 +16,7 @@ from app.core import class_photos as rules, config, media, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.users import teachers_of
+from app.modules.notifications import notifications
 from app.modules.feed.feed import record
 from app.modules.orchestration import store
 from app.modules.photos import ports, review
@@ -106,6 +107,7 @@ def create(user, classroom_id, taken_on, uploads):
 # 정리하다 실패한 사진은 30분 동안 다른 사진의 차례에서 빼요. 같은 사진이 계속 실패하면 반 순번 맨 앞을 붙잡아
 # 그 원의 다른 사진까지 멈추기 때문이에요. 그 사진 자신의 전달(주기 점검이 5분마다 다시 보냄)에서는 바로 다시 시도해요.
 FAILED_SKIP_SECONDS = 30 * 60
+EXPIRE_AFTER = "1 day"
 _failed = {}
 
 
@@ -229,10 +231,10 @@ def pending():
     """주기 점검이 다시 보낼 사진. 방금 올린 사진은 첫 전달이 맡고(5분), 하루 넘게 실패한 사진은 더 보내지 않아요."""
     limit = 100
     query = text("""SELECT id,org_id,classroom_id,uploaded_by FROM class_photos WHERE status='processing'
-            AND created_at < now() - interval '5 minutes' AND created_at > now() - interval '1 day'
+            AND created_at < now() - interval '5 minutes' AND created_at > now() - CAST(:expire_after AS interval)
             ORDER BY created_at""").execution_options(yield_per=limit)
     checks, ids = {}, []
-    with transaction() as connection, connection.execute(query) as rows:
+    with transaction() as connection, connection.execute(query, {"expire_after": EXPIRE_AFTER}) as rows:
         for photo in rows.mappings():
             # shortcut: 배정 일괄 조회가 생기면 사진별 시작 경로 확인을 대체한다.
             if _active(connection, photo["id"]):
@@ -245,6 +247,73 @@ def pending():
             if len(ids) == limit:
                 break
     return ids
+
+
+def expire_failed():
+    """하루 넘게 정리되지 않은 사진을 실패로 닫고 반별로 한 번씩 알려요."""
+    query = text("""SELECT id,org_id,classroom_id,uploaded_by,taken_on FROM class_photos
+        WHERE status='processing' AND created_at <= now()-CAST(:expire_after AS interval)
+        ORDER BY created_at,id""")
+    checks, candidates = {}, []
+    with transaction() as connection:
+        for photo in connection.execute(query, {"expire_after": EXPIRE_AFTER}).mappings():
+            if _active(connection, photo["id"]):
+                org = photo["org_id"]
+                if org not in checks:
+                    _, _, checks[org] = ports.consent(connection, org)
+                if not checks[org](photo).ai_allowed:
+                    continue
+            candidates.append(dict(photo))
+            if len(candidates) >= 100:
+                break
+    changed = []
+    by_org = {}
+    for photo in candidates:
+        by_org.setdefault(photo["org_id"], []).append(photo)
+    for org_id, photos in by_org.items():
+        done = []
+        try:
+            with transaction() as connection:
+                lock_org(connection, org_id)
+                groups = {}
+                for candidate in photos:
+                    key = f"photo:{candidate['id']}"
+                    if not connection.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"), {"key": key}):
+                        continue
+                    photo = connection.execute(text("""SELECT * FROM class_photos WHERE id=:id AND org_id=:org
+                        AND status='processing' FOR UPDATE SKIP LOCKED"""),
+                        {"id": candidate["id"], "org": org_id}).mappings().one_or_none()
+                    if photo is None:
+                        continue
+                    photo = dict(photo)
+                    connection.execute(text("UPDATE class_photos SET status='failed' WHERE id=:id"), {"id": photo["id"]})
+                    done.append(photo["id"])
+                    groups.setdefault((photo["classroom_id"], photo["taken_on"]), []).append(photo)
+                    if _active(connection, photo["id"]):
+                        try:
+                            with connection.begin_nested():
+                                review.finish(connection, photo, photo["uploaded_by"])
+                        except Exception as error:
+                            logging.getLogger(__name__).error(
+                                "만료 사진 검토 실패 photo_id=%s error_type=%s", photo["id"], type(error).__name__)
+                for (classroom_id, taken_on), group in groups.items():
+                    event = connection.execute(text("""INSERT INTO events(org_id,actor_type,actor_id,action,detail)
+                        VALUES (:org,'system',NULL,'class_photo_failed',CAST(:detail AS jsonb)) RETURNING *"""),
+                        {"org": org_id, "detail": json.dumps({"photo_ids": [str(p["id"]) for p in group],
+                         "classroom_id": str(classroom_id), "taken_on": taken_on.isoformat(), "reason": "expired"})}).mappings().one()
+                    recipients = rules.classroom_teacher_ids(classroom_id, teachers_of(org_id))
+                    if not recipients:
+                        director = connection.scalar(text("SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"), {"org": org_id})
+                        recipients = {director} if director else set()
+                    body = f"{taken_on.month}월 {taken_on.day}일 사진 {len(group)}장을 정리하지 못했어요. 사진을 다시 올려 주세요."
+                    for recipient in recipients:
+                        notifications.enqueue(connection, dict(event, card_id=None), None, recipient, "class_photo_failed", body)
+            changed.extend(done)
+            for photo_id in done:
+                _failed.pop(str(photo_id), None)
+        except Exception as error:
+            logging.getLogger(__name__).error("사진 만료 실패 org_id=%s error_type=%s", org_id, type(error).__name__)
+    return changed
 
 
 def _photo_status(photo, data, detected, transaction):
@@ -380,7 +449,7 @@ def publish(user, classroom_id, taken_on, photo_ids):
         rules.check_publish_faces(photos, faces_of(connection, user.org_id, photo_ids), children,
                                   face_consented, gallery, teachers_of(user.org_id))
         for photo in photos:
-            if photo["status"] == "processing" or check(photo, faces[photo["id"]], for_family=True).consent_missing:
+            if photo["status"] in ("processing", "failed") or check(photo, faces[photo["id"]], for_family=True).consent_missing:
                 raise ApiError(409, "INVALID_TRANSITION")
         connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
@@ -420,7 +489,7 @@ def file(user, photo_id):
                 {"org": user.org_id, "user": user.id, "staff": user.role != "parent",
                  "class": photo["classroom_id"], "day": photo["taken_on"],
                  "cover": json.dumps([{"cover_photo_id": str(photo_id)}])})
-            if not input_id or (user.role == "parent" and photo["status"] == "processing"
+            if not input_id or (user.role == "parent" and photo["status"] in ("processing", "failed")
                                 and store.started_design(connection, "daily_note", input_id) == "a"):
                 raise ApiError(404, "NOT_FOUND")
         return photo

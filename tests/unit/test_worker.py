@@ -190,11 +190,12 @@ def test_sweep_step_failure_does_not_skip_later_recovery(monkeypatch, caplog):
     from app.core import consultation_notes
     from app.modules.memories import memories
     expired = []
+    monkeypatch.setattr(class_photos, "expire_failed", lambda: expired.append("photo"))
     monkeypatch.setattr(consultation_notes, "expire_unconfirmed", lambda: expired.append("consultation"))
     monkeypatch.setattr(memories, "expire_care_candidates", lambda: expired.append("care"))
     published = []
     monkeypatch.setattr(job_module, "publish", lambda kind, object_id: published.append((kind, object_id)))
     assert worker.sweep.apply().get() == 2
     assert published == [("daily_note", note_id), ("class_photo", photo_id)]
-    assert expired == ["consultation", "care"]
+    assert expired == ["photo", "consultation", "care"]
     assert "unread_care" in caplog.text and "RuntimeError" in caplog.text and "private memo" not in caplog.text

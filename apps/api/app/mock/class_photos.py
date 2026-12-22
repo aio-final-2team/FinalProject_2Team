@@ -149,7 +149,7 @@ def publish(user, classroom_id, taken_on, photo_ids):
         for photo in photos:
             if photo["classroom_id"] != classroom_id or photo["taken_on"] != taken_on:
                 raise ApiError(404, "NOT_FOUND")
-            if photo["status"] == "processing":
+            if photo["status"] in ("processing", "failed"):
                 raise ApiError(409, "INVALID_TRANSITION")
         children, face_consented = context(user.org_id)
         gallery = {g["child_id"] for g in store.state().face_gallery.values() if g["org_id"] == user.org_id}

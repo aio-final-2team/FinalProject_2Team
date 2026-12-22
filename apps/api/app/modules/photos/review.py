@@ -18,6 +18,8 @@ from app.modules.orchestration.scope import build_scope
 
 
 def _line(number, photo):
+    if photo["status"] == "failed":
+        return f"사진 {number} — 정리하지 못했어요. 다시 올려 주세요"
     if photo["status"] == "processing":
         return f"사진 {number} — 처리 중"
     reasons = []

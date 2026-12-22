@@ -300,7 +300,7 @@ class NotificationView(BaseModel):
                   "slot_hold_expired", "hold_resumed", "consultation_ending", "consultation_delayed", "care_requested", "care_confirmed",
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
                   "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
-                  "join_requested"]
+                  "join_requested", "class_photo_failed"]
     title: str
     body: str | None
     request_id: UUID | None

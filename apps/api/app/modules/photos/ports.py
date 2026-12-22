@@ -167,7 +167,7 @@ def face_metadata(conn, org_id, ids):
 
 def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     """알림장 입력에 연결된 표지 후보. 호출자는 validate_covers 또는 note_photos로 반·날짜를 대조한다.
-    처리 중 사진은 동의를 아직 못 봐서 processing=False(A)면 뺀다. legacy는 예전처럼 넣는다."""
+    처리 중 사진과 정리에 실패한 사진은 동의를 아직 못 봐서 processing=False(A)면 뺀다. legacy는 예전처럼 넣는다."""
     if not photo_ids:
         return []
     sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by FROM class_photos
@@ -178,7 +178,7 @@ def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     faces = face_metadata(conn, org_id, [p["id"] for p in photos])
     _, _, check = consent(conn, org_id)
     return [{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}
-            for p in photos if (processing if p["status"] == "processing"
+            for p in photos if (processing if p["status"] in ("processing", "failed")
                                 else not check(p, faces[p["id"]], for_family=True).consent_missing)]
 
 
@@ -202,7 +202,7 @@ def child_photos(conn: Connection, org_id: UUID, scope: Scope, day: date) -> lis
         raise PermissionError("아이를 지정해 주세요.")
     return [dict(id=p["id"], status=p["status"], confirmed=p["confirmed"])
             for p in _results(conn, org_id, scope, day=day)
-            if p["status"] != "processing" and not p["consent_missing"] and p["ai_allowed"]]
+            if p["status"] not in ("processing", "failed") and not p["consent_missing"] and p["ai_allowed"]]
 
 
 def day_status(conn: Connection, org_id: UUID, scope: Scope, day: date) -> dict:
