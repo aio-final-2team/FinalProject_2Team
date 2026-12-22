@@ -107,7 +107,8 @@ export default function HomeV2() {
               </section>
             )}
 
-            {SHOW_OPTIONAL_FEATURES && bus.data && <BusCard b={bus.data} />}
+            {/* 하원 버스는 운행 중일 때만(12/22 성주). 운행 전에는 칸을 띄우지 않는다 */}
+            {SHOW_OPTIONAL_FEATURES && busOn && <BusCard b={busOn} />}
 
             {photosToday.length > 0 && (
               <>
@@ -160,7 +161,7 @@ function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: Request
   return (
     <section className="card tile">
       <span className="tile-h"><span className="ric" aria-hidden="true">{type === "pickup" ? Ic.tPickup : Ic.tMed}</span><b>{type === "pickup" ? "하원" : "투약"}</b></span>
-      {reqs.length ? reqs.map((r) => <CareLine key={r.id} type={type} r={r} />) : <p className="tile-none">오늘 요청 없음</p>}
+      {reqs.length ? <div className="tile-lines">{reqs.map((r) => <CareLine key={r.id} type={type} r={r} />)}</div> : <p className="tile-none">오늘 요청 없음</p>}
     </section>
   );
 }
@@ -172,7 +173,7 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
   const sub = [type === "pickup" ? t(care?.pickup_time) : t(care?.medication_time), type === "pickup" && care?.pickup_name ? care?.pickup_relation : null].filter(Boolean).join(" · ");
   const done = r.status === "completed";
   return (
-    <Link className="tile-line" to={`/parent/requests/${r.id}`}>
+    <Link className={`tile-line${!done && r.next_action ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
       <b>{main || r.title || `${TYPE_LABEL[r.type]} 요청`}</b>
       {sub && <span>{sub}</span>}
       <em className={done ? "done" : r.next_action ? "act" : ""}>{term(r.next_action ?? r.status_label)}</em>
@@ -180,7 +181,7 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
   );
 }
 
-/** 하원 버스: 운행 전에도 자리를 지킨다(팀 홈 12/03 버스 B) */
+/** 하원 버스: 운행 중일 때만 띄운다 */
 function BusCard({ b }: { b: NonNullable<ReturnType<typeof useBus>["data"]> }) {
   const st = !b.running ? "운행 전" : b.status === "arrived" ? "도착" : b.status === "stale" ? "위치 확인 중" : "운행 중";
   return (

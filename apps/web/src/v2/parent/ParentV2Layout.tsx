@@ -1,5 +1,6 @@
 /* 학부모 v2 틀. 캔버스 '학부모 · 첫 화면은 우리 아이 하나'(P1~P13)의 5칸 탭 그대로. 12/22 */
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { useSession } from "@/app/session";
 import { Suspense, useEffect, type ReactNode } from "react";
 import { MainLogo } from "@/components/Brand";
 import { nameI } from "@/domain/notes";
@@ -31,13 +32,19 @@ export const Ic = {
   tComplaint: <svg {...S(18)}><path d="M6 21V4M6 4h11l-2 4 2 4H6" /></svg>,
   tMed: <svg {...S(18)}><rect x="3.5" y="9" width="17" height="6" rx="3" transform="rotate(-45 12 12)" /><path d="m9.5 9.5 5 5" /></svg>,
   tPickup: <svg {...S(18)}><circle cx="12" cy="6" r="2.5" /><path d="M8 21l2-7 2 2 2 5M10 14l-2-3 4-2 3 3 3 1" /></svg>,
+  out: <svg {...S(18)}><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 17l-5-5 5-5M5 12h11" /></svg>,
+  person: <svg {...S(18)}><circle cx="12" cy="8" r="4" /><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" /></svg>,
+  spark: <svg {...S(18)}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" /></svg>,
+  shield: <svg {...S(18)}><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z" /><path d="m9 12 2 2 4-4" /></svg>,
+  news: <svg {...S(18)}><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h5" /></svg>,
+  photo: <svg {...S(18)}><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="m21 16-5-5-8 8" /></svg>,
   lock: <svg {...S(16)}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
 };
 
 const TABS = [
   { to: "/parent/home", label: "홈", icon: Ic.home, on: ["/parent/home", "/parent/notes", "/parent/notifications"] },
   { to: "/parent/feed", label: "피드", icon: Ic.feed, on: ["/parent/feed", "/parent/album"] },
-  { to: "/parent/buddy", label: "유치온 친구", icon: null, on: ["/parent/buddy"] },
+  { to: "/parent/buddy", label: "묻고 전하기", icon: null, on: ["/parent/buddy"] },
   { to: "/parent/requests", label: "요청", icon: Ic.req, on: ["/parent/requests"] },
   { to: "/parent/all", label: "전체", icon: Ic.all, on: ["/parent/all", "/parent/memory", "/parent/consultations", "/parent/bus"] },
 ];
@@ -47,6 +54,8 @@ export function ParentV2Layout() {
   /* 요청 탭 숫자: 요청 탭에 보이는 것(상담·문의·민원)만. 투약·귀가는 홈에서 본다 */
   const actNow = useTodayRequests().actNow.filter((r) => r.type !== "medication" && r.type !== "pickup");
   const { child } = useChild();
+  const { signOut } = useSession();
+  const nav = useNavigate();
   const isOn = (t: (typeof TABS)[number]) => t.on.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const buddy = TABS[2];
   /* 떠 있는 밝게·어둡게 버튼은 이 틀에서 숨긴다(아래 탭을 가린다) */
@@ -70,8 +79,9 @@ export function ParentV2Layout() {
           })}
         </nav>
         <Link to={buddy.to} className={`side-buddy${isOn(buddy) ? " on" : ""}`} aria-current={isOn(buddy) ? "page" : undefined}>
-          <img src={BUDDY} alt="" /><span><b>유치온 친구</b><small>궁금한 걸 말해 보세요</small></span>
+          <img src={BUDDY} alt="" /><span><b>묻고 전하기</b><small>알림장을 묻거나 선생님께 전할 말을 남겨요</small></span>
         </Link>
+        <button type="button" className="side-out" onClick={() => { signOut(); nav("/login"); }}>{Ic.out}로그아웃</button>
       </aside>
       <Suspense fallback={<main className="body"><div className="skel" /></main>}>
         <Outlet />
@@ -80,10 +90,11 @@ export function ParentV2Layout() {
         {TABS.map((t) => {
           const on = isOn(t);
           return (
-            <Link key={t.to} to={t.to} className={`tab${t.icon ? "" : " ctr"}${on ? " on" : ""}`} aria-current={on ? "page" : undefined}>
+            <Link key={t.to} to={t.to} className={`tab${t.icon ? "" : " ctr"}${on ? " on" : ""}`} aria-current={on ? "page" : undefined} aria-label={t.icon ? undefined : t.label}>
               {t.icon ?? <img src={BUDDY} alt="" />}
               {t.label === "요청" && actNow.length > 0 && <span className="nb" aria-label={`할 일 ${actNow.length}건`}>{actNow.length}</span>}
-              {t.label}
+              {/* 가운데 캐릭터는 모바일에서 글자 없이 캐릭터만(12/22 성주). 이름은 aria-label로 읽힌다. 웹은 왼쪽 메뉴 카드에 글로 보인다 */}
+              {t.icon ? t.label : null}
             </Link>
           );
         })}

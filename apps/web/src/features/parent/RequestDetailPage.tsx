@@ -61,7 +61,7 @@ type Entry = { who: "me" | "buddy"; text: ReactNode; error?: boolean };
  * - 서버는 이런 안내 말을 대화에 넣지 않는다(서버 말 = 보호자·선생님 글, AI 범위 밖 안내). 버디 말은 상태를 보고 정한 문구다.
  * embedded: 유치온 친구 안에서 보낸 직후 이어 붙일 때(머리 제목·상태바 없음, 아래에 '다른 내용 새로 말하기').
  */
-export function RequestThread({ requestId, embedded, onNew }: { requestId?: string; embedded?: boolean; onNew?: () => void }) {
+export function RequestThread({ requestId, embedded, onNew, back }: { requestId?: string; embedded?: boolean; onNew?: () => void; back?: { to: string; label: string } }) {
   const q = useRequest(requestId, true);
   const confirm = useConfirmRequest(requestId ?? "");
   const post = usePostMessage(requestId ?? "");
@@ -124,7 +124,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
 
   return (
     <div className={embedded ? "" : "mx-auto max-w-[680px] px-4 pb-[220px] lg:pb-44"}>
-      {!embedded && <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
+      {!embedded && <ScreenTop audience="parent" back={back ?? { to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
       <QueryState queries={[q]} skeleton={3} errorTitle="이 요청을 불러오지 못했어요">
       {r && d && (
         <>

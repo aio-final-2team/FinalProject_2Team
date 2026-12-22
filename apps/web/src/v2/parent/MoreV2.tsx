@@ -2,6 +2,7 @@
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useSession } from "@/app/session";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -9,10 +10,12 @@ import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 
-type Row = { to: string; t: string; d?: string };
+type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
 export function AllV2() {
+  const { user } = useSession();
   const { child } = useChild();
+  const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name;
   const { consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id);
   const [q, setQ] = useState("");
@@ -21,19 +24,19 @@ export function AllV2() {
   const groups = useMemo(() => {
     const g: { name: string; rows: Row[] }[] = [
       { name, rows: [
-        { to: "/parent/consultations", t: "상담", d: booking ? `오늘 ${hm(booking.booking.period.start)} 예약 있음` : undefined },
-        { to: "/parent/all/care-history", t: "투약·귀가 기록", d: "지난 요청과 처리 결과" },
-        ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", t: "등하원 버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
-        { to: "/parent/child", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
+        { to: "/parent/consultations", ic: "tConsult", t: "상담", d: booking ? `오늘 ${hm(booking.booking.period.start)} 예약 있음` : undefined },
+        { to: "/parent/all/care-history", ic: "tMed", t: "투약·귀가 기록", d: "지난 요청과 처리 결과" },
+        ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "등하원 버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
+        { to: "/parent/child", ic: "photo", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
-        { to: "/parent/schedule", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "가정통신문에서 나온 날짜" },
-        { to: "/parent/feed?tab=org", t: "원 소식", d: "원에서 올린 소식" },
+        { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "가정통신문에서 나온 날짜" },
+        { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
       ] },
       { name: "설정", rows: [
-        { to: "/parent/memory", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
-        { to: "/consents", t: "보호자 동의 내역" },
-        { to: "/account", t: "내 정보", d: "계정 정보와 로그아웃" },
+        { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
+        { to: "/consents", ic: "shield", t: "보호자 동의 내역" },
+        { to: "/parent/all/me", ic: "person", t: "내 정보", d: "계정 관리 · 로그아웃" },
       ] },
     ];
     const k = q.trim();
@@ -43,16 +46,16 @@ export function AllV2() {
   return (
     <>
       <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-        <h1 className="ttl">전체</h1>
+        <div><h1 className="ttl">전체</h1>{child && <p className="sub">{[`${name} 보호자`, room].filter(Boolean).join(" · ")}</p>}</div>
         <label className="search" role="search">{Ic.search}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기능 이름으로 찾기 (예: 일정, 동의)" aria-label="기능 찾기" style={{ flex: 1, border: 0, outline: 0, background: "transparent", font: "inherit", color: "var(--ink)", minWidth: 0 }} /></label>
       </header>
       <main className="body">
         {groups.map((g) => (
           <section key={g.name} className="grp">
             <p className="sec">{g.name}</p>
-            <div className="card" style={{ padding: "4px 16px", gap: 0 }}>
+            <div className="card flush">
               <div className="list">
-                {g.rows.map((r) => <Link key={r.to} className="li" to={r.to}><div className="grow"><p className="t">{r.t}</p>{r.d && <p className="d">{r.d}</p>}</div><span className="go" aria-hidden="true">›</span></Link>)}
+                {g.rows.map((r) => <Link key={r.to} className="li" to={r.to}><span className={`ibx${r.tone ? ` ${r.tone}` : ""}`} aria-hidden="true">{Ic[r.ic]}</span><div className="grow"><p className="t">{r.t}</p>{r.d && <p className="d">{r.d}</p>}</div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>)}
               </div>
             </div>
           </section>
@@ -145,6 +148,36 @@ export function ScheduleV2() {
             ))}
           </div>
         )}
+      </main>
+    </>
+  );
+}
+
+/** 내 정보: 선생님 '알림 설정 · 내 정보'(MeV2)와 같은 구성. 알림 받는 시간 API는 교직원 전용이라 학부모에는 없다 */
+export function MeV2() {
+  const { user, signOut } = useSession();
+  const nav = useNavigate();
+  const { child, kids } = useChild();
+  const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name;
+  const who = child ? `${nameI(child.display_name)} 보호자` : "보호자";
+  return (
+    <>
+      <BackTop to="/parent/all" label="전체" title="내 정보" />
+      <main className="body">
+        <section className="card" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Av name={user?.display_name ?? who} />
+          <div style={{ minWidth: 0 }}>
+            <h3>{user?.display_name ?? who}</h3>
+            <p className="small" style={{ margin: 0 }}>{[user?.display_name && user.display_name !== who ? who : "보호자", room, kids.length > 1 ? `아이 ${kids.length}명` : null].filter(Boolean).join(" · ")}</p>
+          </div>
+        </section>
+        <div className="card flush">
+          <div className="list">
+            <Link className="li" to="/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+            <Link className="li" to="/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+          </div>
+        </div>
+        <button type="button" className="btn ghost" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
       </main>
     </>
   );

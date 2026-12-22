@@ -54,6 +54,7 @@ const AskV2 = lazy(() => import("@/v2/live/AskV2"));
 const ParentV2Layout = lazy(() => import("@/v2/parent/ParentV2Layout").then((m) => ({ default: m.ParentV2Layout })));
 const HomeP2 = lazy(() => import("@/v2/parent/HomeV2"));
 const AllP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AllV2 })));
+const MeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.MeV2 })));
 const CareHistoryP2 = lazy(() => import("@/v2/parent/CareHistoryV2"));
 const ScheduleP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.ScheduleV2 })));
 const AlertsP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AlertsV2 })));
@@ -229,6 +230,7 @@ export const router = createBrowserRouter([
       { path: "notes/:date", element: <NoteP2 /> },
       { path: "all", element: <AllP2 /> },
       { path: "all/care-history", element: <CareHistoryP2 /> },
+      { path: "all/me", element: <MeP2 /> },
       { path: "schedule", element: <ScheduleP2 /> },
       { path: "buddy", element: <BuddyP2 /> },
       { path: "old/home", element: <ParentHome /> },

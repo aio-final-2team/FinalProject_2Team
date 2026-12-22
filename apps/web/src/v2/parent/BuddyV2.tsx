@@ -5,10 +5,11 @@
    - 선생님께 보낼 요청은 확인 카드로 보여 주고, 보호자가 누른 뒤 접수한다. 접수 응답이 온 뒤에만 '선생님께 전했어요'.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
-import { TYPE_LABEL, useCreateRequest, type CareInput, type RequestType } from "@/api/requests";
+import { RequestThread } from "@/features/parent/RequestDetailPage";
+import { TYPE_LABEL, useCreateRequest, usePickupGuardians, type CareInput, type RequestType } from "@/api/requests";
 import { kstDate } from "@/api/staff";
 import { itemLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
@@ -27,6 +28,15 @@ const ASK: Record<Kind, string> = {
 const CARE: Partial<Record<Kind, { key: keyof CareInput; label: string; ph: string }[]>> = {
   medication: [{ key: "medication_name", label: "약", ph: "예: 감기 시럽" }, { key: "medication_dose", label: "양", ph: "약 봉투에 적힌 대로" }, { key: "medication_time", label: "시간", ph: "예: 점심 먹은 뒤" }],
   pickup: [{ key: "pickup_name", label: "오는 분", ph: "예: 김미영" }, { key: "pickup_relation", label: "관계", ph: "예: 할머니" }, { key: "pickup_time", label: "시간", ph: "예: 16:30" }],
+};
+/** 받침이 있으면 '으로'(상담·민원·투약), 없으면 '로'(문의·귀가) */
+const ro = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
+/* 자주 쓰는 값은 눌러서 넣는다(12/22 성주 C안). 약의 양은 약 봉투대로 적어야 해서 칩이 없다.
+   오는 분은 등록된 인계자를 먼저 보여 주고(고르면 pickup_guardian_id), 관계는 흔한 말만 */
+const QUICK: Partial<Record<keyof CareInput, string[]>> = {
+  medication_time: ["점심 먹은 뒤", "간식 먹은 뒤", "낮잠 자기 전"],
+  pickup_relation: ["엄마", "아빠", "할머니", "할아버지", "이모"],
+  pickup_time: ["15:30", "16:00", "16:30", "17:00"],
 };
 /* 알림장에서 찾아 답할 질문과, 그때 볼 항목 */
 const LOOKUP: { re: RegExp; keys: string[] }[] = [
@@ -71,6 +81,7 @@ export default function BuddyV2() {
   const [used, setUsed] = useState<string[]>([]);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
+  const [thread, setThread] = useState<string | null>(null);
   const id = useRef(1);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -79,7 +90,9 @@ export default function BuddyV2() {
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, typing]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); };
+  const switchKid = (k: string) => { if (k === child?.id) return; pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); };
+  /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
+  const restart = () => { setThread(null); setTurns([]); setUsed([]); setKind(null); setText(""); };
 
   const add = (ts: Omit<Turn, "id">[]) => setTurns((x) => [...x.filter((t) => !t.draft), ...ts.map((t) => ({ ...t, id: id.current++ }))]);
   const later = (ts: Omit<Turn, "id">[]) => { setTyping(true); window.setTimeout(() => { setTyping(false); add(ts); }, 480); };
@@ -92,7 +105,11 @@ export default function BuddyV2() {
     const hit = LOOKUP.find((l) => l.re.test(q));
     const want = intent(q);
     const out: Omit<Turn, "id">[] = [];
-    if (hit) out.push({ them: <Grounded note={note} date={date} keys={hit.keys} name={name} loading={notes.isPending} failed={notes.isError} quiet={!!want} onAsk={() => offer("inquiry", q)} /> });
+    /* 알림장에 답이 있는지 미리 본다. 없으면 '선생님께 묻기'를 한 번 더 누르지 않게 바로 확인 카드를 띄운다(12/22 A안) */
+    const answerable = !!hit && !!note && hit.keys.some((k) => note.content.items.some((i) => i.key === k && i.value?.trim()));
+    const direct = !!hit && !want && !notes.isPending && !answerable;
+    if (hit) out.push({ them: <Grounded note={note} date={date} keys={hit.keys} name={name} loading={notes.isPending} failed={notes.isError} quiet={!!want || direct} onAsk={() => offer("inquiry", q)} /> });
+    if (direct) out.push({ draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
     if (want) {
       if (/^(선생님과 )?상담하고 싶어$|^약을 보내려고 해요$|^하원 때 다른 분이 가요$/.test(q)) { setKind(want); out.push({ them: ASK[want] }); }
       else out.push({ them: OFFER[want] }, { draft: { kind: want, body: q } });
@@ -109,7 +126,7 @@ export default function BuddyV2() {
   return (
     <>
       <header className="top">
-        <div><h1 className="ttl">유치온 친구</h1><p className="sub">알림장을 찾아 주고, 선생님께 전해 줘요</p></div>
+        <div><h1 className="ttl">묻고 전하기</h1><p className="sub">알림장을 묻거나 선생님께 전할 말을 남겨요</p></div>
       </header>
       <main className="body chat" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화" style={{ paddingBottom: "calc(230px + env(safe-area-inset-bottom))" }}>
         <Them>
@@ -122,12 +139,14 @@ export default function BuddyV2() {
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
           <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} note={note} childId={child?.id} childName={child?.display_name}
-            onFix={(b) => { setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }} />
+            onFix={(b) => { setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
+            onSent={(rid, said) => { setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
         ) : (
           <Them key={t.id} appear><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div></Them>
         ))}
         {typing && <Them><span className="bubble them dots" aria-label="입력 중"><i /><i /><i /></span></Them>}
-        {showChips && (
+        {thread && <div className="teamfit thread"><RequestThread requestId={thread} embedded onNew={restart} /></div>}
+        {showChips && !thread && (
           <div className="chips sugg" role="group" aria-label={turns.length ? "이어서 물어보기" : "자주 묻는 말"}>
             {suggest.map((q) => <button key={q} type="button" className="chip" onClick={() => tap(q)}>{q}</button>)}
           </div>
@@ -135,7 +154,7 @@ export default function BuddyV2() {
         <div ref={end} />
       </main>
 
-      <div className="dock">
+      {!thread && <div className="dock">
         <div className="between" style={{ fontSize: 12.5, color: "var(--ink3)" }}>
           <span>{child ? <b style={{ color: "var(--ink2)" }}>{child.display_name}</b> : "아이"} · {md(date)}{kind ? ` · ${kind === "reply" ? "답장" : TYPE_LABEL[kind]}` : ""}</span>
           {kids.length > 1 && (
@@ -150,7 +169,7 @@ export default function BuddyV2() {
           </label>
           <button type="submit" className="btn primary" style={{ width: 44, padding: 0 }} disabled={!text.trim()} aria-label="보내기">{Ic.up}</button>
         </form>
-      </div>
+      </div>}
     </>
   );
 }
@@ -186,13 +205,18 @@ function Grounded({ note, date, keys, name, loading, failed, quiet, onAsk }: { n
 }
 
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, note, childId, childName, onFix }: { kind: Kind; body: string; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void }) {
-  const nav = useNavigate();
+function Draft({ kind: first, body: firstBody, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
   const [body, setBody] = useState(firstBody);
-  const [care, setCare] = useState<CareInput>({});
+  /* 보호자가 한 말에 관계가 있으면 미리 채운다("할머니가 데리러 가요" → 관계 할머니). 고칠 수 있다 */
+  const [care, setCare] = useState<CareInput>(() => {
+    const rel = first === "pickup" ? ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => firstBody.includes(w)) : undefined;
+    return rel ? { pickup_relation: rel } : {};
+  });
+  const [pickKind, setPickKind] = useState(false);
+  const guardians = usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? [];
   const [err, setErr] = useState("");
   const busy = create.isPending || reply.isPending;
   const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
@@ -201,11 +225,11 @@ function Draft({ kind: first, body: firstBody, note, childId, childName, onFix }
     setErr("");
     if (kind === "reply") {
       if (!note) return setErr("답장할 알림장을 찾지 못했어요.");
-      return reply.mutate(body.trim(), { onSuccess: (r) => nav(`/parent/requests/${r.request_id}`, { state: { sent: true } }), onError: fail });
+      return reply.mutate(body.trim(), { onSuccess: (r) => onSent(r.request_id), onError: fail });
     }
     if (!childId) return setErr("아이 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     const fields = Object.fromEntries(Object.entries(care).filter(([, v]) => String(v ?? "").trim()).map(([k, v]) => [k, String(v).trim()]));
-    create.mutate({ type: kind, body: body.trim(), child_id: childId, ...fields }, { onSuccess: (r) => nav(`/parent/requests/${r.request.id}`, { state: { sent: true } }), onError: fail });
+    create.mutate({ type: kind, body: body.trim(), child_id: childId, ...fields }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
   };
 
   return (
@@ -215,15 +239,30 @@ function Draft({ kind: first, body: firstBody, note, childId, childName, onFix }
         <dt>아이</dt><dd>{childName ?? "—"}</dd>
         <dt>종류</dt>
         <dd>
-          {kind === "reply" ? "알림장 답장" : (
-            <select value={kind} onChange={(e) => { const k = e.target.value as RequestType; setKind(k); }} aria-label="요청 종류" style={{ font: "inherit", fontWeight: 600, border: "1px solid var(--line)", borderRadius: 10, padding: "2px 8px", background: "var(--surface)", color: "var(--ink)" }}>
-              {KINDS.map((k) => <option key={k} value={k}>{TYPE_LABEL[k]}</option>)}
-            </select>
+          {kind === "reply" ? "알림장 답장" : pickKind ? (
+            <span className="kinds" role="group" aria-label="요청 종류">
+              {KINDS.map((k) => <button key={k} type="button" className={`chip${k === kind ? " on" : ""}`} aria-pressed={k === kind} onClick={() => { setKind(k as RequestType); setPickKind(false); }}>{TYPE_LABEL[k]}</button>)}
+            </span>
+          ) : (
+            <span className="kindline">{TYPE_LABEL[kind]}{ro(TYPE_LABEL[kind] ?? "")} 보내요<button type="button" className="lnk" onClick={() => setPickKind(true)}>바꾸기</button></span>
           )}
         </dd>
-        {CARE[kind]?.map((f) => (
-          <Fragment key={f.key}><dt>{f.label}</dt><dd><input value={care[f.key] ?? ""} onChange={(e) => setCare((c) => ({ ...c, [f.key]: e.target.value }))} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} /></dd></Fragment>
-        ))}
+        {CARE[kind]?.map((f) => {
+          const quick = f.key === "pickup_name" ? guardians.map((g) => g.display_name) : QUICK[f.key] ?? [];
+          return (
+            <Fragment key={f.key}><dt>{f.label}</dt><dd>
+              <input value={care[f.key] ?? ""} onChange={(e) => setCare((c) => ({ ...c, [f.key]: e.target.value, ...(f.key === "pickup_name" ? { pickup_guardian_id: undefined } : {}) }))} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
+              {quick.length > 0 && (
+                <span className="qchips" role="group" aria-label={`${f.label} 고르기`}>
+                  {quick.map((v) => { const on = care[f.key] === v; return (
+                    <button key={v} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on}
+                      onClick={() => setCare((c) => ({ ...c, [f.key]: on ? "" : v, ...(f.key === "pickup_name" ? { pickup_guardian_id: on ? undefined : guardians.find((g) => g.display_name === v)?.id } : {}) }))}>{v}</button>
+                  ); })}
+                </span>
+              )}
+            </dd></Fragment>
+          );
+        })}
         <dt>보낼 말</dt>
         <dd><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} maxLength={1000} aria-label="선생님께 보낼 말" style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", resize: "vertical", padding: "2px 0" }} /></dd>
       </dl>
@@ -231,7 +270,7 @@ function Draft({ kind: first, body: firstBody, note, childId, childName, onFix }
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row">
         <button type="button" className="btn ghost" style={{ flex: 1 }} disabled={busy} onClick={() => onFix(body)}>고치기</button>
-        <button type="button" className="btn primary" style={{ flex: 1 }} disabled={busy || !body.trim()} onClick={send}>{busy ? "보내는 중" : "선생님께 보내기"}</button>
+        <button type="button" className="btn primary" style={{ flex: 2, whiteSpace: "nowrap" }} disabled={busy || !body.trim()} onClick={send}>{busy ? "보내는 중" : "선생님께 보내기"}</button>
       </div>
     </section>
   );

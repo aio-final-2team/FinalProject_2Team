@@ -446,6 +446,8 @@ html.pv2-on [data-theme-toggle]{display:none}
   .pv2 .side-nb{min-width:20px;height:20px;border-radius:10px;background:var(--now);color:#fff;font-size:11.5px;display:grid;place-items:center;padding:0 6px;font-family:var(--text)}
   .pv2 .side-buddy{margin-top:auto;display:flex;align-items:center;gap:10px;padding:14px;border-radius:18px;background:rgba(47,91,234,.08);text-decoration:none;color:var(--ink)}
   .pv2 .side-buddy.on{background:rgba(47,91,234,.16);box-shadow:inset 0 0 0 1.5px rgba(47,91,234,.35)}
+  .pv2 .side-out{display:flex;align-items:center;gap:10px;height:40px;margin-top:8px;padding:0 14px;border:0;background:none;border-radius:12px;font:inherit;font-size:13.5px;color:var(--ink3);cursor:pointer}
+  .pv2 .side-out:hover{background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink2)}
   .pv2 .side-buddy img{width:40px;height:40px;flex:none}
   .pv2 .side-buddy span{display:flex;flex-direction:column;min-width:0}
   .pv2 .side-buddy b{font-family:var(--display);font-size:15px}
@@ -495,3 +497,58 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .bus-foot b{color:var(--ink);flex:none}
 @media (min-width:1024px){.pv2 .hero{padding:24px 32px 30px}.pv2 .hero h1{font-size:30px}}
 .pv2 .tiles.n1{grid-template-columns:1fr}
+
+/* 12/22 선생님 v2(v2.css)와 같은 값으로 맞춤: 카드·목록 줄·아이콘 칸·구역 제목·밑줄 탭·아래 탭 */
+.pv2{--shadow:0 1px 2px rgba(11,31,58,.04),0 6px 18px rgba(11,31,58,.05);--fill:#F1F4FA;--sep:rgba(11,31,58,.09)}
+:root[data-theme="dark"] .pv2{--fill:rgba(238,242,250,.08);--sep:rgba(238,242,250,.12)}
+.pv2 .card{border-radius:18px;padding:14px}
+.pv2 .card.flush{padding:0 14px;gap:0}
+.pv2 .top .ttl{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-.01em}
+.pv2 .sec,.pv2 .body>.sec,.pv2 .grp>.sec{font-size:18px;line-height:24px}
+.pv2 .list{display:flex;flex-direction:column}
+.pv2 .li{min-height:56px;padding:8px 0;border-bottom:0;border-top:.5px solid var(--sep)}
+.pv2 .li:first-child{border-top:none}
+.pv2 .li .t{font-family:var(--text);font-size:16px;font-weight:600;line-height:1.35}
+.pv2 .li .d{font-size:13px;color:var(--ink2)}
+.pv2 .ibx{width:32px;height:32px;border-radius:9px;background:var(--fill);color:var(--ink);display:grid;place-items:center;flex:none}
+.pv2 .ibx.blue{background:rgba(47,91,234,.11);color:var(--now-ink)}
+.pv2 .chv{display:inline-flex;color:var(--ink3)}
+.pv2 .rrow+.rrow::before{border-top:.5px solid var(--sep)}
+.pv2 .rmain b{font-size:16px;font-weight:600}
+.pv2 .ric{width:32px;height:32px;border-radius:9px;background:var(--fill)}
+.pv2 .under{display:flex;gap:18px;border-bottom:.5px solid var(--sep);padding:0 4px}
+.pv2 .under button{height:40px;display:flex;align-items:center;font:inherit;font-size:15px;font-weight:600;color:var(--ink2);position:relative;background:none;border:0;padding:0;cursor:pointer}
+.pv2 .under button.on{color:var(--ink)}
+.pv2 .under button.on::after{content:"";position:absolute;left:0;right:0;bottom:-.5px;height:2px;background:var(--ink);border-radius:2px}
+.pv2 .tabs{height:84px;padding:7px 2px 0;background:rgba(255,255,255,.84);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-top:.5px solid rgba(11,31,58,.12)}
+:root[data-theme="dark"] .pv2 .tabs{background:rgba(22,30,49,.86)}
+.pv2 .tab,.pv2 .tabs.t5 .tab{font-family:var(--text);font-size:11.5px;font-weight:600;color:var(--ink2);justify-content:flex-start;gap:3px}
+.pv2 .tab.on{color:var(--now)}
+
+/* 12/22 홈 투약·하원 칸: 선생님 '오늘 케어'(.care) 칸과 같은 모양. 한 건 = 회색 작은 칸, 확인 필요는 파란 테두리 */
+.pv2 .card.tile{gap:8px}
+.pv2 .tile-line{background:var(--fill);border-radius:12px;padding:8px 10px;min-height:56px;justify-content:center;gap:1px}
+.pv2 .tile-line+.tile-line{border-top:0;margin-top:0}
+.pv2 .tile-line b{font-family:var(--text);font-size:16px;font-weight:700;line-height:22px}
+.pv2 .tile-line span{font-size:12px;font-weight:600;line-height:16px}
+.pv2 .tile-line em{margin-top:2px;font-family:var(--text);font-size:12px;font-weight:700}
+.pv2 .tile-line.act{background:rgba(47,91,234,.11);box-shadow:inset 0 0 0 1.5px var(--now)}
+.pv2 .tiles.n1 .card.tile .tile-lines{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.pv2 .tile-lines{display:flex;flex-direction:column;gap:8px}
+
+/* 12/22 요청 대화(팀 RequestThread)를 v2 틀에 앉힘: 아래 입력창은 v2 아래 탭(84px) 위, 웹은 왼쪽 메뉴(248px) 옆 */
+.pv2 .thread [data-bottom-bar]{bottom:calc(84px + env(safe-area-inset-bottom))}
+.pv2 .thread.detail{padding-top:env(safe-area-inset-top)}
+.pv2 .thread:not(.detail){margin-top:2px}
+.pv2 .thread:not(.detail)>div{padding:0}
+@media (min-width:1024px){
+  .pv2 .thread [data-bottom-bar]{left:248px;bottom:0}
+}
+
+/* 12/22 확인 카드 쉽게: 종류는 한 줄+바꾸기, 자주 쓰는 값은 칩 */
+.pv2 .kindline{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.pv2 .lnk{border:0;background:none;padding:0 2px;font:inherit;font-size:13px;font-weight:700;color:var(--now-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.pv2 .kinds,.pv2 .qchips{display:flex;flex-wrap:wrap;gap:6px}
+.pv2 .qchips{margin-top:8px}
+.pv2 .kinds .chip,.pv2 .qchips .chip{height:32px;padding:0 12px;font-size:13px}
+
