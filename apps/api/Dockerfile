@@ -52,4 +52,5 @@ COPY apps/api/entrypoint.sh ./apps/api/entrypoint.sh
 
 EXPOSE 8000
 ENTRYPOINT ["bash", "/app/apps/api/entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 앞단(Caddy)은 논 연결을 2분 들고 있다가 다시 써요. API가 먼저 끊으면 그 순간의 요청이 실패해서 더 오래 들고 있어요.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "130"]

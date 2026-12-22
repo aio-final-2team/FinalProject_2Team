@@ -23,9 +23,10 @@ def get_engine():
     """프로세스마다 엔진 하나. mock 모드에서는 만들거나 접속하지 않는다."""
     # hide_parameters: SQL 오류 글에 저장하려던 값(글 내용·전화번호)이 찍혀 로그로 가지 않게 해요.
     # 한 작업이 연결을 쥔 채 하나를 더 빌리기도 해요. 동시에 도는 작업을 늘리면 풀도 함께 키워요(최대 = 이 값 + 10).
+    # prepare_threshold: 조회 계획을 연결에 외워 두면, 켜 둔 채 표에 열을 더했을 때 그 연결의 다음 조회가 500으로 실패해요.
     return create_engine(database_url(), pool_pre_ping=True, hide_parameters=True,
                          pool_size=max(1, int(os.getenv("DB_POOL_SIZE", "5"))),
-                         connect_args={"options": "-c timezone=Asia/Seoul"})
+                         connect_args={"options": "-c timezone=Asia/Seoul", "prepare_threshold": None})
 
 
 @contextmanager
