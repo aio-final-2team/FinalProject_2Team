@@ -90,3 +90,70 @@ def test_backup_refuses_when_data_lives_outside(tmp_path):
     result = subprocess.run(["bash", str(ROOT / "infra/backup/backup.sh"), str(env_file)], capture_output=True, text=True,
                             env=dict(os.environ, BACKUP_DIR=str(tmp_path / "backups")), check=False)
     assert result.returncode == 1 and "서버 밖" in result.stderr and not (tmp_path / "backups").exists()
+
+
+def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
+    repo, node, share = (tmp_path / name for name in ("repo", "node", "share"))
+    for path in (node, share):
+        path.mkdir()
+    for name in ("compose.yaml", "infra/team-server/compose.server.yaml", "infra/gpu-worker/share.sh", "apps/api/Dockerfile"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / name, repo / name)
+    for name in ("agents", "tools", "data", "db"):
+        (repo / name).mkdir()
+        (repo / name / "a.txt").write_text("a")
+    env_file = tmp_path / "server.env"
+    env_file.write_text("COMPOSE_PROJECT_NAME=test\nPOSTGRES_PASSWORD=pw\nDATABASE_URL=postgresql://u:${POSTGRES_PASSWORD}@db:5432/y\n"
+                        "JWT_SECRET=same-on-both\nSCALE_OUT=\nCOMPOSE_PROFILES=worker\nGPU_LINK_IP=10.0.0.1\nNODE_IP=10.0.0.5\n"
+                        "NODE_INSTANCE_ID=i-node\nNODE_START_AT=70\n")
+    (tmp_path / "docker").write_text("""#!/bin/bash
+[[ $1 == volume ]] && echo /var/lib/media || echo '{"services":{"worker-media":{"environment":{}}}}'
+""")
+    (tmp_path / "aws").write_text(f'#!/bin/bash\necho "$2 $4" >> {tmp_path}/calls; echo 1\n')
+    for name in ("docker", "aws"):
+        (tmp_path / name).chmod(0o755)
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", GPU_SHARE_DIR=str(share), NODE_SHARE_DIR=str(node))
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "t"]):
+        subprocess.run([*git, *args], check=True)
+    subprocess.run(["bash", str(repo / "infra/gpu-worker/share.sh"), "publish", str(env_file)], env=env, check=True)
+    made = node / "app/infra/team-server/.env.server"
+    values = dict(line.split("=", 1) for line in made.read_text().splitlines())
+    assert made.stat().st_mode & 0o077 == 0 and (node / "ready").exists()
+    assert values["DATABASE_URL"] == "postgresql://u:${POSTGRES_PASSWORD}@10.0.0.1:5432/y"
+    assert values["CELERY_BROKER_URL"] == "redis://10.0.0.1:6379/0" and values["JWT_SECRET"] == "same-on-both"
+    assert (values["MEDIA_NFS_HOST"], values["MEDIA_NFS_PATH"]) == ("10.0.0.1", "/var/lib/media")
+    assert values["SCALE_OUT"] == "db redis media node" and values["COMPOSE_PROFILES"] == "api,worker"
+    assert not {"GPU_LINK_IP", "NODE_INSTANCE_ID", "NODE_START_AT"} & set(values)
+    # 배포 때마다 한 번 켜서 새 판의 이미지를 미리 만들어 둬요.
+    assert "start-instances i-node" in (tmp_path / "calls").read_text()
+
+
+@pytest.mark.parametrize("cpu,queue,expected", [
+    ([90] * 14, 0, ["start"]),                   # 1분 평균이 기준을 넘으면 켜요
+    ([90] * 6 + [10] * 10, 0, []),               # 잠깐 튄 것으로는 켜지 않아요
+    ([10] * 3, 20, ["start"]),                   # CPU가 낮아도 문의·알림장이 밀리면 켜요
+    ([90] * 14 + [50] * 14, 0, ["start"]),       # 켜는 기준과 끄는 기준 사이에서는 그대로 둬요
+    ([90] * 14 + [10] * 14, 0, ["start", "stop"]),
+])
+def test_node_switch_follows_one_minute_cpu_and_waiting_work(tmp_path, cpu, queue, expected):
+    busy = idle = 0
+    for number, percent in enumerate(cpu, 1):
+        busy, idle = busy + percent, idle + 100 - percent
+        (tmp_path / f"stat{number}").write_text(f"cpu {busy} 0 0 {idle} 0 0 0 0 0 0\n")
+    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; [ -e "$T/stat$n" ] && cp "$T/stat$n" "$T/stat"',
+                       "docker": f'[[ ${{!#}} == default ]] && echo {queue} || echo 0',
+                       "aws": 'echo "${2%-instances}" >> "$T/calls"; echo stopped pending'}.items():
+        (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    (tmp_path / "ready").touch()
+    (tmp_path / "calls").touch()
+    env_file = tmp_path / "server.env"
+    # 시계를 줄이려고 '잠잠한 지 0초'면 끄게 해요. 끄기를 보지 않는 줄에서는 큰 값을 써요.
+    env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nNODE_INSTANCE_ID=i-1\nNODE_STOP_AFTER={0 if 'stop' in expected else 999}\n")
+    subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(env_file), "NODE"], timeout=60, check=False, capture_output=True,
+                   env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), PROC_STAT=str(tmp_path / "stat"),
+                            NODE_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path)))
+    calls = (tmp_path / "calls").read_text().split()
+    assert calls[-len(expected):] == expected if expected else not calls
+    assert calls.count("start") <= 1
