@@ -1,0 +1,342 @@
+{
+  "commit": "ad2958df",
+  "totals": {
+    "today_n": 35,
+    "week_n": 65,
+    "today_miss": 25,
+    "week_miss": 10,
+    "other_denied": 30
+  },
+  "cases": [
+    {
+      "case": 1,
+      "day": "2026-12-14",
+      "age_days": 0,
+      "rank": 2,
+      "today_n": 2,
+      "week_n": 2,
+      "today_miss": 0,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 2,
+      "day": "2026-12-14",
+      "age_days": 1,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 3,
+      "day": "2026-12-14",
+      "age_days": 3,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 4,
+      "day": "2026-12-14",
+      "age_days": 6,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 5,
+      "day": "2026-12-14",
+      "age_days": 7,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 1,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 6,
+      "day": "2026-12-14",
+      "age_days": 2,
+      "rank": 4,
+      "today_n": 1,
+      "week_n": 4,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 7,
+      "day": "2026-12-15",
+      "age_days": 0,
+      "rank": 2,
+      "today_n": 2,
+      "week_n": 2,
+      "today_miss": 0,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 8,
+      "day": "2026-12-15",
+      "age_days": 1,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 9,
+      "day": "2026-12-15",
+      "age_days": 3,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 10,
+      "day": "2026-12-15",
+      "age_days": 6,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 11,
+      "day": "2026-12-15",
+      "age_days": 7,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 1,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 12,
+      "day": "2026-12-15",
+      "age_days": 2,
+      "rank": 4,
+      "today_n": 1,
+      "week_n": 4,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 13,
+      "day": "2026-12-16",
+      "age_days": 0,
+      "rank": 2,
+      "today_n": 2,
+      "week_n": 2,
+      "today_miss": 0,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 14,
+      "day": "2026-12-16",
+      "age_days": 1,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 15,
+      "day": "2026-12-16",
+      "age_days": 3,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 16,
+      "day": "2026-12-16",
+      "age_days": 6,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 17,
+      "day": "2026-12-16",
+      "age_days": 7,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 1,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 18,
+      "day": "2026-12-16",
+      "age_days": 2,
+      "rank": 4,
+      "today_n": 1,
+      "week_n": 4,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 19,
+      "day": "2026-12-17",
+      "age_days": 0,
+      "rank": 2,
+      "today_n": 2,
+      "week_n": 2,
+      "today_miss": 0,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 20,
+      "day": "2026-12-17",
+      "age_days": 1,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 21,
+      "day": "2026-12-17",
+      "age_days": 3,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 22,
+      "day": "2026-12-17",
+      "age_days": 6,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 23,
+      "day": "2026-12-17",
+      "age_days": 7,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 1,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 24,
+      "day": "2026-12-17",
+      "age_days": 2,
+      "rank": 4,
+      "today_n": 1,
+      "week_n": 4,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 25,
+      "day": "2026-12-18",
+      "age_days": 0,
+      "rank": 2,
+      "today_n": 2,
+      "week_n": 2,
+      "today_miss": 0,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 26,
+      "day": "2026-12-18",
+      "age_days": 1,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 27,
+      "day": "2026-12-18",
+      "age_days": 3,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 28,
+      "day": "2026-12-18",
+      "age_days": 6,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 2,
+      "today_miss": 1,
+      "week_miss": 0,
+      "other_denied": true
+    },
+    {
+      "case": 29,
+      "day": "2026-12-18",
+      "age_days": 7,
+      "rank": 1,
+      "today_n": 1,
+      "week_n": 1,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    },
+    {
+      "case": 30,
+      "day": "2026-12-18",
+      "age_days": 2,
+      "rank": 4,
+      "today_n": 1,
+      "week_n": 4,
+      "today_miss": 1,
+      "week_miss": 1,
+      "other_denied": true
+    }
+  ]
+}

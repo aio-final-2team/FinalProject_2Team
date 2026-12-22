@@ -14,6 +14,7 @@ from app.api.schemas.consultation_notes import ConsultationContent
 from app.core import access_log, config, consultation_notes, users
 from app.core.db import transaction
 from app.core.schedule import KST
+from app.modules.consents import consents
 from app.modules.consultations import commands, notes, ports
 from app.modules.consultations.notes import save_summary as save_summary
 from app.modules.daily_notes import ports as records
@@ -188,7 +189,13 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
             return summary_review(incident, item)
         if not _same_target(conn, org, booking, scope):
             raise PermissionError("녹취 대상이 달라요")
+        # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
+        problem = consultation_notes.consent_problem(notes.booking_guardian(conn, org, booking),
+                                                     lambda user: consents._get(conn, user)["complete"])
     if note["status"] == "pending":
+        if problem:
+            notes.finish(key, status="failed", ai_original=None, content=None, failure_reason=problem)
+            raise PermissionError(problem)
         try:
             note.update(org_id=org, child_id=scope.child_id, trace_id=incident.trace_id)
             draft = consultation_notes.analyze(note, check_injection=True)

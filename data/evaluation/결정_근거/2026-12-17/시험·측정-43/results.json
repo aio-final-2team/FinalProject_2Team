@@ -1,0 +1,14 @@
+{
+  "basis_commit": "ad2958df",
+  "decision_author": "영민",
+  "decision_pr": 521,
+  "decision_url": "https://github.com/aio-final-2team/FinalProject_2Team/pull/521",
+  "merged_at": "2026-12-15T08:53:24Z",
+  "decision": "sameSEC01to08 identifiers in test and response rules; addSEC00 benign inputs per required guide",
+  "separate_server_record_pr": 548,
+  "separate_server_pr_merged": false,
+  "cannot_compute": [
+    "normal questions20 and documents20 overblocking/evidence-retention rates"
+  ],
+  "checked_local_normal_evidence": "normal chunk preserved in existing local test log; one server normal question described by openPR548"
+}

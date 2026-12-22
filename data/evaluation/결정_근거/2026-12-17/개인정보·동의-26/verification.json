@@ -1,0 +1,10 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_at": "2026-12-17",
+  "strength": "측정(실제 경로)",
+  "execution": "shared isolated test database",
+  "backend": "mock",
+  "model_network_calls": 0,
+  "source": "A `apps/api/app/core/note_activities.py:117-121` · A `apps/api/app/core/consultation_notes.py:38-58` · A `apps/api/app/api/routes/consultation_notes.py:16-29`",
+  "limitations": "가상 저장소 모드에서 현재 판의 요청 교사 AI 처리 동의 행 하나를 제거한 시험이에요. 동의 철회 화면이나 실제 철회 API를 실행한 결과는 아니에요. 사진 제공 함수는 대역으로, 음성은 비동기 작업 등록만 대역으로 세었어요. 실제 외부 호출은 0회이며 음성이 외부로 전송됐다는 뜻은 아니에요. 실제 원·미등록 음성·열린 변경안의 최신 판은 실행하지 않았어요."
+}

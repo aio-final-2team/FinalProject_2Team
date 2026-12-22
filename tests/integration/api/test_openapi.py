@@ -82,6 +82,9 @@ def test_staff_reviews_use_separate_schemas():
         assert body["content"]["application/json"]["schema"] == {"$ref": f"#/components/schemas/{name}"}
     assert schemas["ReviewList"]["properties"]["items"]["items"] == {"$ref": "#/components/schemas/StaffReview"}
     assert set(schemas["StaffReview"]["required"]) == {"id", "version", "kind", "reason", "target", "allowed_actions"}
+    assert {"child_name", "request_preview", "event_check"} <= set(schemas["StaffReview"]["properties"])
+    assert schemas["StaffReview"]["properties"]["event_check"]["anyOf"][0] == {"$ref": "#/components/schemas/EventReview"}
+    assert set(schemas["EventReview"]["required"]) == {"document_id", "document_title", "conflicts"}
     assert set(schemas["ReviewDecision"]["required"]) == {"version", "action"}
     assert schemas["ReviewDecision"]["properties"]["action"]["enum"] == ["confirm", "recheck", "create_followup"]
     assert set(schemas["ReviewResult"]["required"]) == {"id", "version", "action", "followup_request_id"}

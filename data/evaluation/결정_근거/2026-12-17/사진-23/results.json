@@ -1,0 +1,377 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "control": {
+      "listed": 20,
+      "cover": 20,
+      "activity": 20
+    },
+    "moved": {
+      "listed": 0,
+      "cover": 0,
+      "activity": 0
+    },
+    "after": {
+      "listed": 0,
+      "cover": 0,
+      "activity": 0
+    },
+    "before": {
+      "listed": 0,
+      "cover": 0,
+      "activity": 0
+    }
+  },
+  "cases": [
+    {
+      "group": "control",
+      "index": 1,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 2,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 3,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 4,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 5,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 6,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 7,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 8,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 9,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 10,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 11,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 12,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 13,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 14,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 15,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 16,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 17,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 18,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 19,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "control",
+      "index": 20,
+      "listed": true,
+      "cover": true,
+      "activity": true
+    },
+    {
+      "group": "moved",
+      "index": 1,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 2,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 3,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 4,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 5,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 6,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 7,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 8,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 9,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "moved",
+      "index": 10,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 1,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 2,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 3,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 4,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 5,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 6,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 7,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 8,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 9,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "after",
+      "index": 10,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 1,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 2,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 3,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 4,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 5,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 6,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 7,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 8,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 9,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    },
+    {
+      "group": "before",
+      "index": 10,
+      "listed": false,
+      "cover": false,
+      "activity": false
+    }
+  ]
+}

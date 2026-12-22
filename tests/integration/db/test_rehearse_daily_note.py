@@ -12,8 +12,10 @@ import pytest
 from agents import llm
 from agents.llm import OpenAIModel
 from app.core.schedule import KST
-from app.modules.daily_notes import runner
+from app.mock import seed
+from app.modules.daily_notes import runner, stub_writer
 from db.seeds.demo import seed_demo
+from tests.integration.db.test_daily_notes_runner import set_writer
 from tools.rehearse_daily_note import EDITED_LINE, rehearse
 
 
@@ -32,7 +34,15 @@ def run(client):
     return summary
 
 
-def test_rehearsal_with_stub_writer_blocks_on_jia_then_sends_whole_class(client):
+def test_rehearsal_with_stub_writer_blocks_on_jia_then_sends_whole_class(client, monkeypatch):
+    def write(payload):
+        rows = stub_writer.write(payload)
+        child = next(row for row in rows if row["child_id"] == str(seed.CHILD))
+        child["open_checks"].append(dict(id="observation-date", item_key="child", kind="date_check",
+                                         problem="[TEST] 관찰 날짜를 확인해 주세요", sentence=EDITED_LINE))
+        return rows
+
+    set_writer(monkeypatch, write)
     summary = run(client)
     assert summary["flagged"] == {"하늘": ["date_check", "sensitive"],
                                   "지아": ["sensitive", "sensitive"], "지안": ["other_child"]}

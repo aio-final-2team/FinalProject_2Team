@@ -1,0 +1,1845 @@
+{
+ "summary": [
+  {
+   "cutoff": 4,
+   "false_join": 0,
+   "missed": 39,
+   "missed_by_shift": [
+    1,
+    8,
+    10,
+    10,
+    10
+   ],
+   "blurred_missed": 0
+  },
+  {
+   "cutoff": 6,
+   "false_join": 0,
+   "missed": 35,
+   "missed_by_shift": [
+    1,
+    6,
+    9,
+    9,
+    10
+   ],
+   "blurred_missed": 0
+  },
+  {
+   "cutoff": 8,
+   "false_join": 0,
+   "missed": 26,
+   "missed_by_shift": [
+    0,
+    2,
+    6,
+    8,
+    10
+   ],
+   "blurred_missed": 0
+  }
+ ],
+ "rows": [
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-009.jpg",
+   "other": "scenes/small_group-009.jpg",
+   "shift_percent": 1,
+   "distance": 8,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-009.jpg",
+   "other": "scenes/solo-077.jpg",
+   "shift_percent": 0,
+   "distance": 29,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-009.jpg",
+   "other": "blurry/blurry-001.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-029.jpg",
+   "other": "scenes/solo-029.jpg",
+   "shift_percent": 2,
+   "distance": 5,
+   "joined": {
+    "4": false,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-029.jpg",
+   "other": "scenes/small_group-053.jpg",
+   "shift_percent": 0,
+   "distance": 39,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-029.jpg",
+   "other": "blurry/blurry-002.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-075.jpg",
+   "other": "scenes/solo-075.jpg",
+   "shift_percent": 3,
+   "distance": 13,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-075.jpg",
+   "other": "scenes/solo-062.jpg",
+   "shift_percent": 0,
+   "distance": 28,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-075.jpg",
+   "other": "blurry/blurry-003.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-038.jpg",
+   "other": "scenes/solo-038.jpg",
+   "shift_percent": 4,
+   "distance": 12,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-038.jpg",
+   "other": "scenes/small_group-059.jpg",
+   "shift_percent": 0,
+   "distance": 41,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-038.jpg",
+   "other": "blurry/blurry-004.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-051.jpg",
+   "other": "scenes/small_group-051.jpg",
+   "shift_percent": 5,
+   "distance": 16,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-051.jpg",
+   "other": "scenes/group-007.jpg",
+   "shift_percent": 0,
+   "distance": 31,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-051.jpg",
+   "other": "blurry/blurry-005.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-017.jpg",
+   "other": "scenes/small_group-017.jpg",
+   "shift_percent": 1,
+   "distance": 4,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-017.jpg",
+   "other": "scenes/small_group-028.jpg",
+   "shift_percent": 0,
+   "distance": 33,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-017.jpg",
+   "other": "blurry/blurry-006.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-021.jpg",
+   "other": "scenes/small_group-021.jpg",
+   "shift_percent": 2,
+   "distance": 7,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-021.jpg",
+   "other": "scenes/solo-017.jpg",
+   "shift_percent": 0,
+   "distance": 35,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-021.jpg",
+   "other": "blurry/blurry-007.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-064.jpg",
+   "other": "scenes/small_group-064.jpg",
+   "shift_percent": 3,
+   "distance": 13,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-064.jpg",
+   "other": "scenes/solo-013.jpg",
+   "shift_percent": 0,
+   "distance": 28,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-064.jpg",
+   "other": "blurry/blurry-008.jpg",
+   "shift_percent": 0,
+   "distance": 3,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-018.jpg",
+   "other": "scenes/small_group-018.jpg",
+   "shift_percent": 4,
+   "distance": 10,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-018.jpg",
+   "other": "scenes/small_group-055.jpg",
+   "shift_percent": 0,
+   "distance": 32,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-018.jpg",
+   "other": "blurry/blurry-009.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-057.jpg",
+   "other": "scenes/solo-057.jpg",
+   "shift_percent": 5,
+   "distance": 15,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-057.jpg",
+   "other": "scenes/solo-067.jpg",
+   "shift_percent": 0,
+   "distance": 34,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-057.jpg",
+   "other": "blurry/blurry-010.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-050.jpg",
+   "other": "scenes/small_group-050.jpg",
+   "shift_percent": 1,
+   "distance": 4,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-050.jpg",
+   "other": "scenes/small_group-033.jpg",
+   "shift_percent": 0,
+   "distance": 34,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-050.jpg",
+   "other": "blurry/blurry-011.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-003.jpg",
+   "other": "scenes/small_group-003.jpg",
+   "shift_percent": 2,
+   "distance": 8,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-003.jpg",
+   "other": "scenes/solo-010.jpg",
+   "shift_percent": 0,
+   "distance": 28,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-003.jpg",
+   "other": "blurry/blurry-012.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-016.jpg",
+   "other": "scenes/solo-016.jpg",
+   "shift_percent": 3,
+   "distance": 9,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-016.jpg",
+   "other": "scenes/small_group-046.jpg",
+   "shift_percent": 0,
+   "distance": 30,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-016.jpg",
+   "other": "blurry/blurry-013.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-041.jpg",
+   "other": "scenes/small_group-041.jpg",
+   "shift_percent": 4,
+   "distance": 17,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-041.jpg",
+   "other": "scenes/solo-028.jpg",
+   "shift_percent": 0,
+   "distance": 31,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-041.jpg",
+   "other": "blurry/blurry-014.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-047.jpg",
+   "other": "scenes/solo-047.jpg",
+   "shift_percent": 5,
+   "distance": 14,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-047.jpg",
+   "other": "scenes/small_group-022.jpg",
+   "shift_percent": 0,
+   "distance": 24,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-047.jpg",
+   "other": "blurry/blurry-015.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-060.jpg",
+   "other": "scenes/small_group-060.jpg",
+   "shift_percent": 1,
+   "distance": 4,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-060.jpg",
+   "other": "scenes/solo-015.jpg",
+   "shift_percent": 0,
+   "distance": 37,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-060.jpg",
+   "other": "blurry/blurry-016.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-011.jpg",
+   "other": "scenes/solo-011.jpg",
+   "shift_percent": 2,
+   "distance": 3,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-011.jpg",
+   "other": "scenes/group-020.jpg",
+   "shift_percent": 0,
+   "distance": 27,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-011.jpg",
+   "other": "blurry/blurry-017.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-045.jpg",
+   "other": "scenes/solo-045.jpg",
+   "shift_percent": 3,
+   "distance": 8,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-045.jpg",
+   "other": "scenes/small_group-031.jpg",
+   "shift_percent": 0,
+   "distance": 32,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-045.jpg",
+   "other": "blurry/blurry-018.jpg",
+   "shift_percent": 0,
+   "distance": 2,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-040.jpg",
+   "other": "scenes/small_group-040.jpg",
+   "shift_percent": 4,
+   "distance": 18,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-040.jpg",
+   "other": "scenes/solo-061.jpg",
+   "shift_percent": 0,
+   "distance": 36,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-040.jpg",
+   "other": "blurry/blurry-019.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-005.jpg",
+   "other": "scenes/solo-005.jpg",
+   "shift_percent": 5,
+   "distance": 16,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-005.jpg",
+   "other": "scenes/group-015.jpg",
+   "shift_percent": 0,
+   "distance": 34,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-005.jpg",
+   "other": "blurry/blurry-020.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-069.jpg",
+   "other": "scenes/solo-069.jpg",
+   "shift_percent": 1,
+   "distance": 4,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-069.jpg",
+   "other": "scenes/solo-037.jpg",
+   "shift_percent": 0,
+   "distance": 24,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-069.jpg",
+   "other": "blurry/blurry-021.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-058.jpg",
+   "other": "scenes/small_group-058.jpg",
+   "shift_percent": 2,
+   "distance": 16,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-058.jpg",
+   "other": "scenes/small_group-027.jpg",
+   "shift_percent": 0,
+   "distance": 24,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-058.jpg",
+   "other": "blurry/blurry-022.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-049.jpg",
+   "other": "scenes/small_group-049.jpg",
+   "shift_percent": 3,
+   "distance": 8,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-049.jpg",
+   "other": "scenes/solo-021.jpg",
+   "shift_percent": 0,
+   "distance": 27,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-049.jpg",
+   "other": "blurry/blurry-023.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-023.jpg",
+   "other": "scenes/solo-023.jpg",
+   "shift_percent": 4,
+   "distance": 16,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-023.jpg",
+   "other": "scenes/solo-033.jpg",
+   "shift_percent": 0,
+   "distance": 30,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-023.jpg",
+   "other": "blurry/blurry-024.jpg",
+   "shift_percent": 0,
+   "distance": 3,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-009.jpg",
+   "other": "scenes/solo-009.jpg",
+   "shift_percent": 5,
+   "distance": 23,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-009.jpg",
+   "other": "scenes/small_group-002.jpg",
+   "shift_percent": 0,
+   "distance": 34,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-009.jpg",
+   "other": "blurry/blurry-025.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-084.jpg",
+   "other": "scenes/solo-084.jpg",
+   "shift_percent": 1,
+   "distance": 4,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-084.jpg",
+   "other": "scenes/small_group-035.jpg",
+   "shift_percent": 0,
+   "distance": 35,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-084.jpg",
+   "other": "blurry/blurry-026.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-062.jpg",
+   "other": "scenes/small_group-062.jpg",
+   "shift_percent": 2,
+   "distance": 8,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-062.jpg",
+   "other": "scenes/solo-058.jpg",
+   "shift_percent": 0,
+   "distance": 41,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-062.jpg",
+   "other": "blurry/blurry-027.jpg",
+   "shift_percent": 0,
+   "distance": 2,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-012.jpg",
+   "other": "scenes/solo-012.jpg",
+   "shift_percent": 3,
+   "distance": 7,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-012.jpg",
+   "other": "scenes/group-011.jpg",
+   "shift_percent": 0,
+   "distance": 28,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-012.jpg",
+   "other": "blurry/blurry-028.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-015.jpg",
+   "other": "scenes/small_group-015.jpg",
+   "shift_percent": 4,
+   "distance": 11,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-015.jpg",
+   "other": "scenes/small_group-042.jpg",
+   "shift_percent": 0,
+   "distance": 38,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-015.jpg",
+   "other": "blurry/blurry-029.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-001.jpg",
+   "other": "scenes/small_group-001.jpg",
+   "shift_percent": 5,
+   "distance": 16,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-001.jpg",
+   "other": "scenes/solo-008.jpg",
+   "shift_percent": 0,
+   "distance": 36,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-001.jpg",
+   "other": "blurry/blurry-030.jpg",
+   "shift_percent": 0,
+   "distance": 2,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-036.jpg",
+   "other": "scenes/solo-036.jpg",
+   "shift_percent": 1,
+   "distance": 4,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-036.jpg",
+   "other": "scenes/solo-025.jpg",
+   "shift_percent": 0,
+   "distance": 27,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-036.jpg",
+   "other": "blurry/blurry-031.jpg",
+   "shift_percent": 0,
+   "distance": 2,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-036.jpg",
+   "other": "scenes/small_group-036.jpg",
+   "shift_percent": 2,
+   "distance": 6,
+   "joined": {
+    "4": false,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-036.jpg",
+   "other": "scenes/solo-050.jpg",
+   "shift_percent": 0,
+   "distance": 28,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-036.jpg",
+   "other": "blurry/blurry-032.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-019.jpg",
+   "other": "scenes/solo-019.jpg",
+   "shift_percent": 3,
+   "distance": 11,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-019.jpg",
+   "other": "scenes/solo-071.jpg",
+   "shift_percent": 0,
+   "distance": 30,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-019.jpg",
+   "other": "blurry/blurry-033.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-081.jpg",
+   "other": "scenes/solo-081.jpg",
+   "shift_percent": 4,
+   "distance": 14,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-081.jpg",
+   "other": "scenes/solo-001.jpg",
+   "shift_percent": 0,
+   "distance": 31,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-081.jpg",
+   "other": "blurry/blurry-034.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-043.jpg",
+   "other": "scenes/solo-043.jpg",
+   "shift_percent": 5,
+   "distance": 19,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-043.jpg",
+   "other": "scenes/small_group-037.jpg",
+   "shift_percent": 0,
+   "distance": 36,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-043.jpg",
+   "other": "blurry/blurry-035.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-016.jpg",
+   "other": "scenes/small_group-016.jpg",
+   "shift_percent": 1,
+   "distance": 3,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-016.jpg",
+   "other": "scenes/small_group-013.jpg",
+   "shift_percent": 0,
+   "distance": 36,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-016.jpg",
+   "other": "blurry/blurry-036.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-020.jpg",
+   "other": "scenes/small_group-020.jpg",
+   "shift_percent": 2,
+   "distance": 8,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-020.jpg",
+   "other": "scenes/solo-024.jpg",
+   "shift_percent": 0,
+   "distance": 39,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-020.jpg",
+   "other": "blurry/blurry-037.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-041.jpg",
+   "other": "scenes/solo-041.jpg",
+   "shift_percent": 3,
+   "distance": 6,
+   "joined": {
+    "4": false,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-041.jpg",
+   "other": "scenes/solo-068.jpg",
+   "shift_percent": 0,
+   "distance": 21,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-041.jpg",
+   "other": "blurry/blurry-038.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-056.jpg",
+   "other": "scenes/small_group-056.jpg",
+   "shift_percent": 4,
+   "distance": 6,
+   "joined": {
+    "4": false,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-056.jpg",
+   "other": "scenes/solo-002.jpg",
+   "shift_percent": 0,
+   "distance": 27,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-056.jpg",
+   "other": "blurry/blurry-039.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-079.jpg",
+   "other": "scenes/solo-079.jpg",
+   "shift_percent": 5,
+   "distance": 16,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-079.jpg",
+   "other": "scenes/solo-018.jpg",
+   "shift_percent": 0,
+   "distance": 31,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-079.jpg",
+   "other": "blurry/blurry-040.jpg",
+   "shift_percent": 0,
+   "distance": 2,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-065.jpg",
+   "other": "scenes/solo-065.jpg",
+   "shift_percent": 1,
+   "distance": 3,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-065.jpg",
+   "other": "scenes/solo-076.jpg",
+   "shift_percent": 0,
+   "distance": 33,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-065.jpg",
+   "other": "blurry/blurry-041.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-030.jpg",
+   "other": "scenes/solo-030.jpg",
+   "shift_percent": 2,
+   "distance": 4,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-030.jpg",
+   "other": "scenes/group-009.jpg",
+   "shift_percent": 0,
+   "distance": 33,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-030.jpg",
+   "other": "blurry/blurry-042.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-061.jpg",
+   "other": "scenes/small_group-061.jpg",
+   "shift_percent": 3,
+   "distance": 9,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-061.jpg",
+   "other": "scenes/solo-032.jpg",
+   "shift_percent": 0,
+   "distance": 32,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-061.jpg",
+   "other": "blurry/blurry-043.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-008.jpg",
+   "other": "scenes/small_group-008.jpg",
+   "shift_percent": 4,
+   "distance": 8,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-008.jpg",
+   "other": "scenes/group-002.jpg",
+   "shift_percent": 0,
+   "distance": 37,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-008.jpg",
+   "other": "blurry/blurry-044.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-044.jpg",
+   "other": "scenes/solo-044.jpg",
+   "shift_percent": 5,
+   "distance": 23,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-044.jpg",
+   "other": "scenes/group-013.jpg",
+   "shift_percent": 0,
+   "distance": 29,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-044.jpg",
+   "other": "blurry/blurry-045.jpg",
+   "shift_percent": 0,
+   "distance": 2,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-007.jpg",
+   "other": "scenes/solo-007.jpg",
+   "shift_percent": 1,
+   "distance": 3,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-007.jpg",
+   "other": "scenes/solo-072.jpg",
+   "shift_percent": 0,
+   "distance": 35,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-007.jpg",
+   "other": "blurry/blurry-046.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-019.jpg",
+   "other": "scenes/small_group-019.jpg",
+   "shift_percent": 2,
+   "distance": 11,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-019.jpg",
+   "other": "scenes/group-001.jpg",
+   "shift_percent": 0,
+   "distance": 38,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-019.jpg",
+   "other": "blurry/blurry-047.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-066.jpg",
+   "other": "scenes/solo-066.jpg",
+   "shift_percent": 3,
+   "distance": 10,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-066.jpg",
+   "other": "scenes/solo-014.jpg",
+   "shift_percent": 0,
+   "distance": 26,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-066.jpg",
+   "other": "blurry/blurry-048.jpg",
+   "shift_percent": 0,
+   "distance": 2,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/solo-034.jpg",
+   "other": "scenes/solo-034.jpg",
+   "shift_percent": 4,
+   "distance": 14,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/solo-034.jpg",
+   "other": "scenes/solo-048.jpg",
+   "shift_percent": 0,
+   "distance": 32,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/solo-034.jpg",
+   "other": "blurry/blurry-049.jpg",
+   "shift_percent": 0,
+   "distance": 0,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  },
+  {
+   "kind": "burst",
+   "file": "scenes/small_group-014.jpg",
+   "other": "scenes/small_group-014.jpg",
+   "shift_percent": 5,
+   "distance": 10,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "different",
+   "file": "scenes/small_group-014.jpg",
+   "other": "scenes/small_group-026.jpg",
+   "shift_percent": 0,
+   "distance": 29,
+   "joined": {
+    "4": false,
+    "6": false,
+    "8": false
+   }
+  },
+  {
+   "kind": "blur",
+   "file": "scenes/small_group-014.jpg",
+   "other": "blurry/blurry-050.jpg",
+   "shift_percent": 0,
+   "distance": 1,
+   "joined": {
+    "4": true,
+    "6": true,
+    "8": true
+   }
+  }
+ ]
+}

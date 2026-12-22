@@ -1,0 +1,1529 @@
+{
+  "commit": "ad2958df",
+  "strength": "측정(가상 분포)",
+  "cases": [
+    {
+      "image": 0,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        5,
+        30,
+        15
+      ],
+      "expected": [
+        10,
+        5,
+        30,
+        15
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 0,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        5,
+        90,
+        15
+      ],
+      "expected": [
+        70,
+        5,
+        90,
+        15
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 0,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        45,
+        90,
+        55
+      ],
+      "expected": [
+        70,
+        45,
+        90,
+        55
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 0,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        45,
+        30,
+        55
+      ],
+      "expected": [
+        10,
+        45,
+        30,
+        55
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 0,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        5,
+        10,
+        15,
+        30
+      ],
+      "expected": [
+        5,
+        10,
+        15,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 0,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        45,
+        10,
+        55,
+        30
+      ],
+      "expected": [
+        45,
+        10,
+        55,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 0,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        45,
+        70,
+        55,
+        90
+      ],
+      "expected": [
+        45,
+        70,
+        55,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 0,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        5,
+        70,
+        15,
+        90
+      ],
+      "expected": [
+        5,
+        70,
+        15,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 1,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        6,
+        30,
+        16
+      ],
+      "expected": [
+        10,
+        6,
+        30,
+        16
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 1,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        6,
+        90,
+        16
+      ],
+      "expected": [
+        70,
+        6,
+        90,
+        16
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 1,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        44,
+        90,
+        54
+      ],
+      "expected": [
+        70,
+        44,
+        90,
+        54
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 1,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        44,
+        30,
+        54
+      ],
+      "expected": [
+        10,
+        44,
+        30,
+        54
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 1,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        6,
+        10,
+        16,
+        30
+      ],
+      "expected": [
+        6,
+        10,
+        16,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 1,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        44,
+        10,
+        54,
+        30
+      ],
+      "expected": [
+        44,
+        10,
+        54,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 1,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        44,
+        70,
+        54,
+        90
+      ],
+      "expected": [
+        44,
+        70,
+        54,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 1,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        6,
+        70,
+        16,
+        90
+      ],
+      "expected": [
+        6,
+        70,
+        16,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 2,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        7,
+        30,
+        17
+      ],
+      "expected": [
+        10,
+        7,
+        30,
+        17
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 2,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        7,
+        90,
+        17
+      ],
+      "expected": [
+        70,
+        7,
+        90,
+        17
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 2,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        43,
+        90,
+        53
+      ],
+      "expected": [
+        70,
+        43,
+        90,
+        53
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 2,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        43,
+        30,
+        53
+      ],
+      "expected": [
+        10,
+        43,
+        30,
+        53
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 2,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        7,
+        10,
+        17,
+        30
+      ],
+      "expected": [
+        7,
+        10,
+        17,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 2,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        43,
+        10,
+        53,
+        30
+      ],
+      "expected": [
+        43,
+        10,
+        53,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 2,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        43,
+        70,
+        53,
+        90
+      ],
+      "expected": [
+        43,
+        70,
+        53,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 2,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        7,
+        70,
+        17,
+        90
+      ],
+      "expected": [
+        7,
+        70,
+        17,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 3,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        8,
+        30,
+        18
+      ],
+      "expected": [
+        10,
+        8,
+        30,
+        18
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 3,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        8,
+        90,
+        18
+      ],
+      "expected": [
+        70,
+        8,
+        90,
+        18
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 3,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        42,
+        90,
+        52
+      ],
+      "expected": [
+        70,
+        42,
+        90,
+        52
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 3,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        42,
+        30,
+        52
+      ],
+      "expected": [
+        10,
+        42,
+        30,
+        52
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 3,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        8,
+        10,
+        18,
+        30
+      ],
+      "expected": [
+        8,
+        10,
+        18,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 3,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        42,
+        10,
+        52,
+        30
+      ],
+      "expected": [
+        42,
+        10,
+        52,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 3,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        42,
+        70,
+        52,
+        90
+      ],
+      "expected": [
+        42,
+        70,
+        52,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 3,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        8,
+        70,
+        18,
+        90
+      ],
+      "expected": [
+        8,
+        70,
+        18,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 4,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        9,
+        30,
+        19
+      ],
+      "expected": [
+        10,
+        9,
+        30,
+        19
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 4,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        9,
+        90,
+        19
+      ],
+      "expected": [
+        70,
+        9,
+        90,
+        19
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 4,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        41,
+        90,
+        51
+      ],
+      "expected": [
+        70,
+        41,
+        90,
+        51
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 4,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        41,
+        30,
+        51
+      ],
+      "expected": [
+        10,
+        41,
+        30,
+        51
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 4,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        9,
+        10,
+        19,
+        30
+      ],
+      "expected": [
+        9,
+        10,
+        19,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 4,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        41,
+        10,
+        51,
+        30
+      ],
+      "expected": [
+        41,
+        10,
+        51,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 4,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        41,
+        70,
+        51,
+        90
+      ],
+      "expected": [
+        41,
+        70,
+        51,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 4,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        9,
+        70,
+        19,
+        90
+      ],
+      "expected": [
+        9,
+        70,
+        19,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 5,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        10,
+        30,
+        20
+      ],
+      "expected": [
+        10,
+        10,
+        30,
+        20
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 5,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        10,
+        90,
+        20
+      ],
+      "expected": [
+        70,
+        10,
+        90,
+        20
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 5,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        40,
+        90,
+        50
+      ],
+      "expected": [
+        70,
+        40,
+        90,
+        50
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 5,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        40,
+        30,
+        50
+      ],
+      "expected": [
+        10,
+        40,
+        30,
+        50
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 5,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        10,
+        10,
+        20,
+        30
+      ],
+      "expected": [
+        10,
+        10,
+        20,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 5,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        40,
+        10,
+        50,
+        30
+      ],
+      "expected": [
+        40,
+        10,
+        50,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 5,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        40,
+        70,
+        50,
+        90
+      ],
+      "expected": [
+        40,
+        70,
+        50,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 5,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        10,
+        70,
+        20,
+        90
+      ],
+      "expected": [
+        10,
+        70,
+        20,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 6,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        11,
+        30,
+        21
+      ],
+      "expected": [
+        10,
+        11,
+        30,
+        21
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 6,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        11,
+        90,
+        21
+      ],
+      "expected": [
+        70,
+        11,
+        90,
+        21
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 6,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        39,
+        90,
+        49
+      ],
+      "expected": [
+        70,
+        39,
+        90,
+        49
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 6,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        39,
+        30,
+        49
+      ],
+      "expected": [
+        10,
+        39,
+        30,
+        49
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 6,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        11,
+        10,
+        21,
+        30
+      ],
+      "expected": [
+        11,
+        10,
+        21,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 6,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        39,
+        10,
+        49,
+        30
+      ],
+      "expected": [
+        39,
+        10,
+        49,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 6,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        39,
+        70,
+        49,
+        90
+      ],
+      "expected": [
+        39,
+        70,
+        49,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 6,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        11,
+        70,
+        21,
+        90
+      ],
+      "expected": [
+        11,
+        70,
+        21,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 7,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        12,
+        30,
+        22
+      ],
+      "expected": [
+        10,
+        12,
+        30,
+        22
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 7,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        12,
+        90,
+        22
+      ],
+      "expected": [
+        70,
+        12,
+        90,
+        22
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 7,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        38,
+        90,
+        48
+      ],
+      "expected": [
+        70,
+        38,
+        90,
+        48
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 7,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        38,
+        30,
+        48
+      ],
+      "expected": [
+        10,
+        38,
+        30,
+        48
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 7,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        12,
+        10,
+        22,
+        30
+      ],
+      "expected": [
+        12,
+        10,
+        22,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 7,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        38,
+        10,
+        48,
+        30
+      ],
+      "expected": [
+        38,
+        10,
+        48,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 7,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        38,
+        70,
+        48,
+        90
+      ],
+      "expected": [
+        38,
+        70,
+        48,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 7,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        12,
+        70,
+        22,
+        90
+      ],
+      "expected": [
+        12,
+        70,
+        22,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 8,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        13,
+        30,
+        23
+      ],
+      "expected": [
+        10,
+        13,
+        30,
+        23
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 8,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        13,
+        90,
+        23
+      ],
+      "expected": [
+        70,
+        13,
+        90,
+        23
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 8,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        37,
+        90,
+        47
+      ],
+      "expected": [
+        70,
+        37,
+        90,
+        47
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 8,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        37,
+        30,
+        47
+      ],
+      "expected": [
+        10,
+        37,
+        30,
+        47
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 8,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        13,
+        10,
+        23,
+        30
+      ],
+      "expected": [
+        13,
+        10,
+        23,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 8,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        37,
+        10,
+        47,
+        30
+      ],
+      "expected": [
+        37,
+        10,
+        47,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 8,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        37,
+        70,
+        47,
+        90
+      ],
+      "expected": [
+        37,
+        70,
+        47,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 8,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        13,
+        70,
+        23,
+        90
+      ],
+      "expected": [
+        13,
+        70,
+        23,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 9,
+      "orientation": 1,
+      "count": 1,
+      "box": [
+        10,
+        14,
+        30,
+        24
+      ],
+      "expected": [
+        10,
+        14,
+        30,
+        24
+      ],
+      "matches": true,
+      "without_transpose_matches": true
+    },
+    {
+      "image": 9,
+      "orientation": 2,
+      "count": 1,
+      "box": [
+        70,
+        14,
+        90,
+        24
+      ],
+      "expected": [
+        70,
+        14,
+        90,
+        24
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 9,
+      "orientation": 3,
+      "count": 1,
+      "box": [
+        70,
+        36,
+        90,
+        46
+      ],
+      "expected": [
+        70,
+        36,
+        90,
+        46
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 9,
+      "orientation": 4,
+      "count": 1,
+      "box": [
+        10,
+        36,
+        30,
+        46
+      ],
+      "expected": [
+        10,
+        36,
+        30,
+        46
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 9,
+      "orientation": 5,
+      "count": 1,
+      "box": [
+        14,
+        10,
+        24,
+        30
+      ],
+      "expected": [
+        14,
+        10,
+        24,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 9,
+      "orientation": 6,
+      "count": 1,
+      "box": [
+        36,
+        10,
+        46,
+        30
+      ],
+      "expected": [
+        36,
+        10,
+        46,
+        30
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 9,
+      "orientation": 7,
+      "count": 1,
+      "box": [
+        36,
+        70,
+        46,
+        90
+      ],
+      "expected": [
+        36,
+        70,
+        46,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    },
+    {
+      "image": 9,
+      "orientation": 8,
+      "count": 1,
+      "box": [
+        14,
+        70,
+        24,
+        90
+      ],
+      "expected": [
+        14,
+        70,
+        24,
+        90
+      ],
+      "matches": true,
+      "without_transpose_matches": false
+    }
+  ],
+  "correct": 80,
+  "without_transpose_correct": 10,
+  "detector": "red rectangle; no face model"
+}

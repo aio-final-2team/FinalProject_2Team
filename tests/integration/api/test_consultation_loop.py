@@ -16,7 +16,7 @@ def test_slow_recording_does_not_block_health(monkeypatch, teacher):
     booking_id = uuid4()
     started = threading.Event()
 
-    def slow_upload(user, _booking_id, _data, _virtual):
+    def slow_upload(user, _booking_id, _data):
         started.set()
         time.sleep(0.35)
         return {
@@ -47,7 +47,6 @@ def test_slow_recording_does_not_block_health(monkeypatch, teacher):
                 f"/api/v1/consultations/{booking_id}/recordings",
                 headers=teacher,
                 files={"file": ("virtual.wav", b"virtual", "audio/wav")},
-                data={"virtual": "true"},
             ))
             result = await upload
             await asyncio.to_thread(thread.join, 2)

@@ -193,10 +193,9 @@ def activity_photos(conn, user, scope, photo_ids, record=None):
     from app.modules.photos.class_photos import checked
 
     rows = photo_results(conn, user.org_id, scope, tuple(photo_ids))
-    by_id = {r["id"]: checked(conn, user, r["id"]) for r in rows
-             if config.settings.agent_design == "legacy" or (r["ai_allowed"] and not r["consent_missing"])}
+    by_id = {r["id"]: checked(conn, user, r["id"]) for r in rows}
     if record:
-        record(rows, set(by_id))
+        record(rows)
     return [by_id[key] for key in photo_ids if key in by_id]
 
 

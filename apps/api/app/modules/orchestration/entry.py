@@ -801,6 +801,8 @@ def _run_events(conn, event, claim, row):
     from app.modules.notifications.notifications import enqueue
 
     org, scope = event.org_id, event.scope
+    # 담임 알림에는 문서 번호 대신 원장이 올린 문서 이름을 보여요.
+    title = (ingest._row(conn, org, event.source_id) or {}).get("title") or "이름 없는 문서"
     calendar = [CalendarEvent(k, v) for k, v in ingest.event_check_calendar(conn, org, scope, event.source_id).items()]
     owners = replace(owner_ports(), transaction=lambda: nullcontext(conn))
     items = tuple(WorkItem(2 * i + 1, "event_check") for i in range(len(calendar))) if row["seq"] is None else (_item(row),)
@@ -825,7 +827,7 @@ def _run_events(conn, event, claim, row):
             result = stopped(RoleResult(item), holds.Stop("H3", review_payload(name, data)["summary"]))
             if teacher := commands.homeroom_teacher(conn, row, lock=True):
                 notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
-                enqueue(conn, notice, None, teacher, "needs_info", f"행사 날짜를 확인해 주세요. 문서 {event.source_id}",
+                enqueue(conn, notice, None, teacher, "needs_info", f"행사 날짜를 확인해 주세요. 문서 ‘{title}’",
                         dedupe_key=f"event_check:{event.incident_id}:{teacher}")
         else:
             result, = run_worker(owners, event, [(item, "", {})], data, None)
@@ -838,7 +840,7 @@ def _run_events(conn, event, claim, row):
             if teacher := commands.homeroom_teacher(conn, row, lock=True):
                 notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
                 enqueue(conn, notice, None, teacher, "needs_info",
-                        f"{review_payload(name, data)['summary']} 확인해 주세요. 문서 {event.source_id}",
+                        f"{review_payload(name, data)['summary']} 확인해 주세요. 문서 ‘{title}’",
                         dedupe_key=f"event_check:{event.incident_id}:{teacher}:{item.seq}")
         if any(r.needed == "correction" for r in result.reports):
             follow = WorkItem(item.seq + 1, "correction")

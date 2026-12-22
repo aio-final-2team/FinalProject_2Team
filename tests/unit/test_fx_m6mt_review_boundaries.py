@@ -12,7 +12,7 @@ from app.modules.orchestration import review_actions
 def test_primary_care_closes_without_closing_secondary_work(work_type, status):
     row = dict(source_kind="request", classroom_id="room", child_id="child", work_type=work_type,
                version=1, stale=False)
-    req = dict(type="pickup", status=status, classroom_id="room", child_id="child")
+    req = dict(type="pickup", body="[TEST] 요청", status=status, classroom_id="room", child_id="child")
     result = review_actions._prepare(row, [], req)
     assert result["stale"] is (work_type in (None, "pickup"))
     assert result["version"] == 1 and not result["confirmed"]
@@ -23,7 +23,7 @@ def test_primary_care_closes_without_closing_secondary_work(work_type, status):
 def test_roster_change_invalidates_every_review(changed, work_type):
     row = dict(source_kind="request", classroom_id="room", child_id="child", work_type=work_type,
                version=1, stale=False)
-    req = dict(type="pickup", status="received", classroom_id="room", child_id="child")
+    req = dict(type="pickup", body="[TEST] 요청", status="received", classroom_id="room", child_id="child")
     req[changed] = "changed"
     assert review_actions._prepare(row, [], req)["stale"]
 
@@ -31,7 +31,7 @@ def test_roster_change_invalidates_every_review(changed, work_type):
 def test_new_input_stays_stale_and_missing_source_stays_stale():
     row = dict(source_kind="request", classroom_id="room", child_id="child", work_type="consultation",
                version=1, stale=True)
-    req = dict(type="complaint", status="completed", classroom_id="room", child_id="child")
+    req = dict(type="complaint", body="[TEST] 요청", status="completed", classroom_id="room", child_id="child")
     assert review_actions._prepare(row.copy(), [], req)["stale"]
     row["stale"] = False
     assert review_actions._prepare(row, [], None)["stale"]

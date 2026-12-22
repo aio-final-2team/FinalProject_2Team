@@ -72,7 +72,7 @@ def test_0010_on_existing_demo_children_fills_every_photo_scope_with_family(db_e
     with db_engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0010"
         scopes = dict(connection.execute(text("SELECT id, photo_scope FROM children")).all())
-    assert len(existing) == 21 and set(scopes) == existing
+    assert len(existing) == 40 and set(scopes) == existing
     assert set(scopes.values()) == {"family"}
 
 

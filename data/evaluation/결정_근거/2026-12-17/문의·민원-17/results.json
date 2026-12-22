@@ -1,0 +1,574 @@
+{
+  "commit": "ad2958df",
+  "strength": "측정(가상 분포)",
+  "cases": [
+    {
+      "group": "notice",
+      "index": 0,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 1,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 2,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 3,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 4,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 5,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 6,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 7,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 8,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 9,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 10,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 11,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 12,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 13,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 14,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 15,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 16,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 17,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 18,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "notice",
+      "index": 19,
+      "intent": "ask",
+      "missed": false,
+      "extra": true,
+      "alternative_missed": false,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 0,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 1,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 2,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 3,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 4,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 5,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 6,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 7,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 8,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 9,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 10,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 11,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 12,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 13,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 14,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 15,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 16,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 17,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 18,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "ask",
+      "index": 19,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 0,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 1,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 2,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 3,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 4,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 5,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 6,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 7,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 8,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 9,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 10,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 11,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 12,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 13,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 14,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 15,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 16,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 17,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 18,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    },
+    {
+      "group": "mixed",
+      "index": 19,
+      "intent": "ask",
+      "missed": false,
+      "extra": false,
+      "alternative_missed": true,
+      "alternative_extra": false
+    }
+  ],
+  "summary": {
+    "notice": {
+      "missed": 0,
+      "extra": 20,
+      "alternative_missed": 0,
+      "alternative_extra": 0
+    },
+    "ask": {
+      "missed": 0,
+      "extra": 0,
+      "alternative_missed": 20,
+      "alternative_extra": 0
+    },
+    "mixed": {
+      "missed": 0,
+      "extra": 0,
+      "alternative_missed": 20,
+      "alternative_extra": 0
+    }
+  },
+  "valid_but_wrong_mixed": "notice",
+  "non_inquiry": {
+    "consultation": "ask",
+    "complaint": "ask",
+    "medication": "ask",
+    "pickup": "ask"
+  },
+  "model_calls": 0
+}

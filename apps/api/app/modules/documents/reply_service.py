@@ -219,7 +219,10 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         dialogue_input(req, body)
         names = ports.other_child_names(conn, req)
         req.update(body=body, type=job)
-        candidates = _candidates(conn, scope, dict(req, body=supervisor.mask_request_names(body, names)), sources)
+        masked = dict(req, body=supervisor.mask_request_names(body, names))
+        # 담당이 모은 근거가 없으면 legacy처럼 자료 찾는 AI가 검색어(날짜 포함)를 정한다. 모델은 트랜잭션 밖에서 부른다.
+        gather_first = not sources and writing.gather_on()
+        candidates = None if gather_first else _candidates(conn, scope, masked, sources)
 
     from agents.guardrails.sensitive import mask_nested
 
@@ -228,6 +231,17 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
     def model(role):
         return observed_model(supervisor.RequestModel(_Model(role), names, protected=(who.get("child"),)),
                               role="checker" if role == "CHECKER" else "writer")
+
+    if gather_first:
+        from agents.graphs.gather import gather
+
+        # 못 모으면(None·빈 목록) 아래에서 질문 원문 고정 검색으로 간다. 모은 조각은 등록 자료에서 다시 읽는다.
+        with audit.incident_run(incident, "gather"):
+            found = gather(masked["body"], tools.RequestToolbox(masked),
+                           supervisor.RequestModel(OpenAIModel("GATHER"), names, protected=(who.get("child"),)),
+                           today=answer.asked_on(req), who=who)
+        with transaction() as conn:
+            candidates = _candidates(conn, scope, masked, found or [])
 
     with audit.incident_run(incident, "writer"):
         result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),

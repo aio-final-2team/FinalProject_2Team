@@ -1,0 +1,67 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_date": "2026-12-17",
+  "excerpts": [
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/features/records/store.ts",
+      "start": 37,
+      "end": 40,
+      "lines": [
+        "  const addM = useMutation({",
+        "    mutationFn: (v: { childId: string; text: string }) => api(`/api/v1/classrooms/${cid}/records`, { method: \"POST\", body: JSON.stringify({ child_id: v.childId, body: v.text.slice(0, 500), note_date: date }) }),",
+        "    onSuccess: done,",
+        "    onError: () => failed(\"기록을 저장하지 못했어요\"),"
+      ],
+      "sha256": "7b2180d5cd518f43397172f7a742d4c96fde74881067aa29d8cae1c83014870a"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/features/records/store.ts",
+      "start": 66,
+      "end": 72,
+      "lines": [
+        "  /** 아이별 기록을 한 줄 메모로 합친다 (child_memos 1~500자) */",
+        "  const memoOf = (childId: string) =>",
+        "    (records[childId] ?? [])",
+        "      .map((r) => r.text)",
+        "      .join(\", \")",
+        "      .slice(0, 500);",
+        "  return { records, add, addMany, edit, remove, memoOf, query: q, saving: addM.isPending };"
+      ],
+      "sha256": "7b2180d5cd518f43397172f7a742d4c96fde74881067aa29d8cae1c83014870a"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/features/records/RecordSheet.tsx",
+      "start": 105,
+      "end": 114,
+      "lines": [
+        "      <label className=\"grid gap-1.5\">",
+        "        {editing === null && <span className=\"text-footnote font-semibold\">한 줄 기록</span>}",
+        "        <input",
+        "          value={text}",
+        "          onChange={(e) => setText(e.target.value)}",
+        "         ",
+        "          onKeyDown={(e) => e.key === \"Enter\" && save()}",
+        "          placeholder=\"예: 블록으로 탑을 높이 쌓음\"",
+        "          maxLength={200}",
+        "          className=\"h-12 rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]\""
+      ],
+      "sha256": "e5400c81e690a0afa73e19be5dc4ab8c17c7803b1164071eb5dcbdaf788496a5"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/api/app/api/schemas/daily_records.py",
+      "start": 14,
+      "end": 17,
+      "lines": [
+        "    model_config = ConfigDict(extra=\"forbid\")",
+        "    child_id: UUID",
+        "    body: str = Field(min_length=1, max_length=500)",
+        "    note_date: date = Field(default_factory=lambda: datetime.now(KST).date())"
+      ],
+      "sha256": "47cfea0e39ce4d2704b02df6549d9d49534c5c7feb8b0a9fcad485d5e1810304"
+    }
+  ]
+}
