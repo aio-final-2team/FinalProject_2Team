@@ -29,11 +29,11 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   const items =
     role === "teacher"
       ? [
-          { to: `${base}/home`, icon: "home", label: "홈", count: 0, also: [`${base}/care`, `${base}/child`, `${base}/records`, `${base}/photos`, `${base}/notifications`, `${base}/soon`] },
+          { to: `${base}/home`, icon: "home", label: "홈", count: 0, also: [`${base}/care`, `${base}/child`, `${base}/records`, `${base}/notifications`, `${base}/soon`] },
           { to: `${base}/notes`, icon: "document", label: "알림장", count: noteLeft },
           { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review + aiCheck },
           /* 12/18 성주: 선생님은 '내 정보' 자리에 전체(캔버스 v2). 내 정보·로그아웃은 전체 안에서 */
-          { to: `${base}/all`, icon: "grid", label: "전체", count: 0, also: [`${base}/calendar`, `${base}/busy`, `${base}/class-consents`, `${base}/join-requests`, `${base}/me`, `${base}/notify-settings`, `${base}/class`, `${base}/feed`, `${base}/memory`] },
+          { to: `${base}/all`, icon: "grid", label: "전체", count: 0, also: [`${base}/calendar`, `${base}/busy`, `${base}/class-consents`, `${base}/join-requests`, `${base}/me`, `${base}/notify-settings`, `${base}/class`, `${base}/feed`, `${base}/memory`, `${base}/photos`] },
         ]
       : [
           { to: `${base}/overview`, icon: "home", label: "현황", count: 0, also: [`${base}/care`, `${base}/notifications`] },

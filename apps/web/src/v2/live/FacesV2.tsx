@@ -22,7 +22,7 @@ function FacePhoto({ src, box }: { src?: string; box?: number[] }) {
   return (
     <div style={{ position: "relative", width: "fit-content", maxWidth: "100%", margin: "0 auto", overflow: "hidden", borderRadius: 14 }}>
       <img src={src} alt="확인할 사진" onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} style={{ display: "block", maxWidth: "100%", maxHeight: 300, borderRadius: 14 }} />
-      {show && <span aria-hidden style={{ position: "absolute", left: `${(x1 / size[0]) * 100}%`, top: `${(y1 / size[1]) * 100}%`, width: `${((x2 - x1) / size[0]) * 100}%`, height: `${((y2 - y1) / size[1]) * 100}%`, borderRadius: 10, border: "3px solid var(--blue)", boxShadow: "0 0 0 2px #fff, 0 0 0 9999px rgba(11,31,58,.28)" }} />}
+      {show && <span aria-hidden style={{ position: "absolute", left: `${(x1 / size[0]) * 100}%`, top: `${(y1 / size[1]) * 100}%`, width: `${((x2 - x1) / size[0]) * 100}%`, height: `${((y2 - y1) / size[1]) * 100}%`, borderRadius: 8, border: "3px solid var(--blue)", boxShadow: "0 0 0 9999px rgba(11,31,58,.32)" }} />}
     </div>
   );
 }
@@ -71,19 +71,23 @@ export default function FacesV2() {
         {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--fill2)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue)", transition: "width .3s" }} /></div>}
         {cur ? (
           <>
-            <AiLine who="사진 AI">표시한 얼굴이 누구인지 골라 주세요. 선택한 뒤 확인을 눌러야 이름이 저장돼요.</AiLine>
+            <AiLine who="사진 AI">표시한 얼굴이 누구인지 골라 주세요. 고른 뒤 확정하기를 눌러야 이름이 저장돼요.</AiLine>
             <section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
               <div style={{ padding: "16px 16px 0" }}><FacePhoto key={cur.id} src={img.data} box={cur.box} /></div>
               <p style={{ padding: "12px 16px 0", fontSize: 16, fontWeight: 700 }}>이 얼굴은 누구인가요?</p>
-              <div className="list" style={{ padding: "4px 16px" }}>
-                {cur.candidates.map((c) => (
-                  <button key={c.child_id} type="button" className="li" disabled={saving} aria-pressed={selected === c.child_id} style={{ width: "100%", textAlign: "left", borderRadius: 12, outline: selected === c.child_id ? "2px solid var(--blue)" : "none", outlineOffset: -2 }} onClick={() => setSelected(c.child_id)}>
-                    <Face name={kid(c.child_id)?.display_name ?? "?"} photo={kid(c.child_id)?.profile_photo} size={40} />
-                    <div className="f1"><p className="t">{kid(c.child_id)?.display_name}</p><p className="m num">등록된 얼굴과 {c.percent}% 비슷해요</p></div>
-                    <span className="btn sm" style={{ height: 34 }}>{selected === c.child_id ? "선택됨" : "선택"}</span>
-                  </button>
-                ))}
-                {!cur.candidates.length && <p className="cap" style={{ padding: "14px 0" }}>자동으로 찾은 후보가 없어요. 반 아이 중에서 골라 주세요.</p>}
+              <div role="radiogroup" aria-label="후보 아이" style={{ display: "grid", gap: 8, padding: "10px 16px 16px" }}>
+                {cur.candidates.map((c) => {
+                  const on = selected === c.child_id;
+                  return (
+                    <button key={c.child_id} type="button" role="radio" aria-checked={on} disabled={saving} onClick={() => setSelected(c.child_id)}
+                      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: 14, background: on ? "var(--tint)" : "var(--fill)", boxShadow: on ? "inset 0 0 0 2px var(--blue)" : "none" }}>
+                      <Face name={kid(c.child_id)?.display_name ?? "?"} photo={kid(c.child_id)?.profile_photo} size={40} />
+                      <div className="f1" style={{ minWidth: 0 }}><p className="t">{kid(c.child_id)?.display_name}</p><p className="m num">등록된 얼굴과 {c.percent}% 비슷해요</p></div>
+                      <span aria-hidden style={{ flex: "none", width: 24, height: 24, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue)" : "var(--card)", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)" }}>{on && <Check />}</span>
+                    </button>
+                  );
+                })}
+                {!cur.candidates.length && <p className="cap" style={{ padding: "4px 0" }}>자동으로 찾은 후보가 없어요. 반 아이 중에서 골라 주세요.</p>}
               </div>
             </section>
             {other ? (
@@ -106,7 +110,7 @@ export default function FacesV2() {
             )}
             {saveError && <p className="why" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{saveError}</p>}
             <button type="button" className="b1" disabled={!selected || saving} onClick={() => selected && assign(selected === "not-class" ? null : selected)}>
-              {saving ? "확인 내용을 저장하는 중이에요" : selected === "not-class" ? "반 아이가 아니라고 확인" : selected ? `${kid(selected)?.display_name ?? "이 아이"}로 확인` : "아이를 고른 뒤 확인해 주세요"}
+              {saving ? "확정하는 중이에요" : selected === "not-class" ? "반 아이가 아닌 것으로 확정하기" : selected ? "이 아이로 확정하기" : "아이를 골라 주세요"}
             </button>
           </>
         ) : (
