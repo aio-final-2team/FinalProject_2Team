@@ -12760,6 +12760,7 @@ components:
           - photo_face_candidate
           - feed_comment
           - join_requested
+          - consultation_cancelled
           title: Kind
         title:
           type: string

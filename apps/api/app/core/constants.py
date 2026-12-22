@@ -54,11 +54,9 @@ def consultation_booking_body(start, end, mode):
     return f"{start.astimezone(KST):%Y-%m-%d %H:%M}~{end.astimezone(KST):%H:%M} · {label} 상담"
 
 
-def consultation_cancel_body(start, end, reason, rescheduled, to_parent):
-    body = f"{consultation_booking_body(start, end)} 상담이 취소됐어요. 이유: {reason}"
-    if not rescheduled:
-        return body
-    return body + (" 같은 대화에서 시간을 다시 골라 주세요." if to_parent else " 보호자가 시간을 다시 고르는 중이에요.")
+def consultation_cancel_body(start, end, mode, reason, rescheduled, to_parent):
+    again = "같은 대화에서 시간을 다시 골라 주세요. " if to_parent else "보호자가 시간을 다시 고르는 중이에요. "
+    return f"{consultation_booking_body(start, end, mode)}이 취소됐어요. {again if rescheduled else ''}이유: {reason}"
 
 
 REJECTION_REASON_LABELS = {

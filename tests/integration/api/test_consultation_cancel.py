@@ -92,6 +92,9 @@ def test_teacher_cancel_shows_label_history_and_one_notice(client, parent, teach
     assert kinds(consultation_backend, rid, since) == [("consultation_cancelled", str(seed.PARENT))]
     sent = [n for n in notices(consultation_backend, rid) if n["kind"] == "consultation_cancelled"][0]
     assert str(sent["request_id"]) == rid and REASON in sent["body"] and sent["title"] == "상담이 취소됐어요"
+    assert sent["body"].endswith(f"대면 상담이 취소됐어요. 이유: {REASON}")
+    opened = client.get(f"{BASE}/notifications?size=100", headers=parent)  # 취소 알림이 있어도 알림 목록이 열려요
+    assert opened.status_code == 200 and sent["id"] in {n["id"] for n in opened.json()["items"]}
     booked = [n["status"] for n in notices(consultation_backend, rid) if n["kind"] == "consultation_booked"]
     assert booked == ["held"]
     err(cancel(client, teacher, bid), 409, "INVALID_TRANSITION")
@@ -206,7 +209,7 @@ def test_reschedule_reopens_card_then_confirms_again_and_cancels_twice(client, p
     assert listed(client, teacher, rid)["status"] == "needs_info"
     assert kinds(consultation_backend, rid, since) == [("consultation_cancelled", str(seed.PARENT))]
     sent = [n for n in notices(consultation_backend, rid) if n["kind"] == "consultation_cancelled"][0]
-    assert REASON in sent["body"] and sent["body"].endswith("같은 대화에서 시간을 다시 골라 주세요.")
+    assert sent["body"].endswith(f"같은 대화에서 시간을 다시 골라 주세요. 이유: {REASON}")
     version = detail(client, teacher, cid)["card"]["version"]
     assert choose(client, parent, rid, fresh[:1]).status_code == 200
     again = book(client, teacher, cid, fresh[0], version=version)
@@ -219,7 +222,7 @@ def test_reschedule_reopens_card_then_confirms_again_and_cancels_twice(client, p
     history = view(client, teacher, rid)["consultation"]["cancellations"]
     assert [(h["cancelled_by"], h["rescheduled"]) for h in history] == [("teacher", True), ("parent", True)]
     (to_teacher,) = [n for n in notices(consultation_backend, rid) if n["id"] > since and n["kind"] == "consultation_cancelled"]
-    assert str(to_teacher["recipient_id"]) == str(seed.TEACHER) and to_teacher["body"].endswith("보호자가 시간을 다시 고르는 중이에요.")
+    assert str(to_teacher["recipient_id"]) == str(seed.TEACHER) and "보호자가 시간을 다시 고르는 중이에요. 이유: 가" in to_teacher["body"]
     assert listed(client, parent, rid)["status_label"] == "시간을 골라 주세요"
 
 
