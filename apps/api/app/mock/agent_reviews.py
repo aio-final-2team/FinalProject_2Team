@@ -59,6 +59,10 @@ def _current(row):
         row["stale"] = (not req or req.org_id != row["org_id"] or req.classroom_id != row["classroom_id"]
                         or req.status in ("completed", "rejected")
                         or any(m.sender_role == "parent" and m.id > row["input_version"] for m in store.messages_of(req.id)))
+    if row["source_kind"] == "event_check":
+        doc = store.state().documents.get(UUID(row["source_id"]))
+        row["document_id"] = doc.id if doc and doc.org_id == row["org_id"] else None
+        row["document_title"] = doc.title if doc and doc.org_id == row["org_id"] else ""
     return row
 
 

@@ -89,12 +89,13 @@ def view(user, row):
         reason = " / ".join(f"{code} · {h['reason']}" for code, h in row["holds"].items())
         reason = reason or payload.get("reason") or payload.get("text") or payload.get("summary") or "확인이 필요해요"
     event = None
-    if row["work_type"] == "event_check" and row["kind"] == "director_report":
+    if (row["work_type"] == "event_check" and row["kind"] == "director_report") or row["work_type"] == "correction":
         event = dict(document_id=row.get("document_id"), document_title=mask_sensitive(row.get("document_title") or ""),
                      conflicts=mask_nested(row.get("conflicts") or payload.get("conflicts") or []))
     return dict(id=row["id"], version=row["version"], kind=row["kind"], reason=mask_sensitive(reason),
                 child_name=mask_sensitive(row["child_name"]) if row.get("child_name") else None,
-                request_preview=row.get("request_preview"), event_check=event,
+                request_preview=(request_preview(payload.get("text") or "") if row["work_type"] == "correction"
+                                 else row.get("request_preview")), event_check=event,
                 target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row))
 
 

@@ -13840,10 +13840,12 @@ components:
           - type: string
           - type: 'null'
           title: Request Preview
+          description: 접수 글의 맡은 구간 또는 정정 초안 첫 줄을 가린 뒤 40자로 자른 요지
         event_check:
           anyOf:
           - $ref: '#/components/schemas/EventReview'
           - type: 'null'
+          description: 행사 점검 또는 정정 안내의 원 통신문과 충돌 정보
       type: object
       required:
       - id
