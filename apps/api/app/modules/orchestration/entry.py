@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from agents.compare import holds
-from agents.graphs.dispatch import _save, dispatch
+from agents.graphs.dispatch import _review_pending, _save, dispatch
 from agents.graphs.role_tools import SourceClassifier, stopped
 from agents.graphs.role_worker import consultation_items, run_worker
 from agents.guardrails import refusal
@@ -25,6 +25,7 @@ from app.core.memory_context import dialogue_window
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
+from app.modules.notifications.notifications import followup_event as _followup_event
 from app.modules.memories.records import draft_run
 from app.modules.consultations.event_checks import CalendarEvent, review_payload
 from app.modules.orchestration import flow_audit, store
@@ -37,6 +38,13 @@ from app.modules.requests.ports import latest_parent_version
 log = logging.getLogger(__name__)
 INTERVAL = timedelta(minutes=5)
 SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
+# AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items가 by_hand에 적는다.
+BY_HAND = {
+    "urgent": "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요.",
+    "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
+    "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
+}
+NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
 
 
 class _Ports:
@@ -162,33 +170,14 @@ def _unassigned_followup(conn, org, key, source, reviews):
                 return row["card_id"]
 
 
-def _followup_event(conn, req, source, *, retry=False):
-    # 보통 분류 중 쌓인 글은 접수를 다시 연 이력으로 묶는다. 안내로 수신이 끝났으면 그 뒤 글이 기준이다.
-    event = conn.execute(text("""
-        SELECT e.id,e.created_at,e.action,e.to_status,m.id AS added_id,m.created_at AS added_at
-        FROM events m JOIN events e ON e.org_id=m.org_id AND e.request_id=m.request_id AND e.id<=m.id
-        WHERE m.org_id=:org AND m.request_id=:rid AND m.action='message_added' AND m.detail->>'message_id'=:mid
-          AND e.to_status <> 'classified'
-        ORDER BY e.id DESC LIMIT 1
-    """), dict(org=req["org_id"], rid=req["id"], mid=str(source["input_version"]))).mappings().first()
-    if not event:
-        return
-    if event["action"] == "message_added" and event["to_status"] == "received":
-        return event
-    # 검토 중의 일반 추가 글은 접수 때 바로 알린다. 그때 수신자가 없었던 경우에만 복구한다.
-    if ((event["action"] == "classified" and event["to_status"] == "awaiting_review")
-            or (retry and event["to_status"] in ("awaiting_review", "needs_info"))):
-        return dict(id=event["added_id"], created_at=event["added_at"])
-
-
-def _notify_followup(conn, req, key, reviews):
+def _notify_followup(conn, req, key, reviews, *, retry=False):
     from app.modules.notifications.notifications import enqueue
 
     if req["type"] in CARE_REQUEST_TYPES:
         return
     org = req["org_id"]
     source = reviews[0] if reviews else store.get_dispatch(conn, org, key)
-    if not (event := _followup_event(conn, req, source)):
+    if not (event := _followup_event(conn, req, source, retry=retry)):
         return
     for review in reviews:
         if not review["card_id"] or review["status"] in ("done", "rejected"):
@@ -216,7 +205,7 @@ def _scope_notice(conn, req, result, notices):
             SELECT 1 FROM events WHERE org_id=:org AND request_id=:rid AND action='checked'
               AND detail->>'scope_notice_kind'=:kind LIMIT 1
         """), dict(org=req["org_id"], rid=req["id"], kind=kind)):
-            return
+            return kind
         body = (notices or {}).get(kind, OUT_OF_SCOPE_MESSAGES[kind])
         mid = commands.append_scope_notice(conn, req["org_id"], req["id"], body)
         record(conn, req, "checked", actor_type="agent", agent_name="supervisor",
@@ -231,7 +220,18 @@ def _advance(conn, req, claim, result, notices=None):
     notice = _scope_notice(conn, req, result, notices)
     if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation":
         # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
-        cards.save_card(conn, org, key, CardDraft("consult_slots", "manual", {}))
+        draft = CardDraft("consult_slots", "manual", {})
+        # 접수 잠금 안에서 같은 입력의 H7 확인 카드를 공유하고 항목별 검토 연결은 남긴다.
+        confirmation = conn.scalar(text("""
+            SELECT r.card_id FROM agent_reviews r JOIN agent_dispatch d
+              ON (r.org_id,r.incident_id,r.input_version)=(d.org_id,d.incident_id,d.input_version)
+            WHERE d.org_id=:org AND d.id=:key AND r.kind='consult_slots' AND r.purpose='manual'
+              AND r.card_id IS NOT NULL ORDER BY r.seq,r.id LIMIT 1
+        """), dict(org=org, key=key))
+        if confirmation:
+            cards.save_review(conn, org, key, draft, card_id=confirmation)
+        else:
+            cards.save_card(conn, org, key, draft)
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, key, reviews)
     if req["status"] == "escalated" or result.item.work_type != req["type"]:
@@ -343,9 +343,12 @@ class _Run:
                 system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
             system += """
 items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
-선택 유형을 유지하고 명시된 다른 업무도 각각 분리한다. 면담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은
+work_type은 보호자가 고른 유형이 아니라 글 내용으로 정한다. 뜻이 분명하지 않으면 고른 유형을 쓴다.
+pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다. medication은 원에서 약을 먹여 달라는 부탁이다.
+약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. 면담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은
 consultation 항목으로 따로 나누고 함께 있는 문의는 inquiry로 남긴다.
 inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
+답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
         with audit.incident_run(self.event, "supervisor"):
@@ -430,7 +433,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
                 flags = {k: fields[k] for k in ("risk_level", "urgency", "intent", "out_of_scope_kind",
-                                                "repeat", "care_spans") if k in fields}
+                                                "repeat", "care_spans", "by_hand") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
                 record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags,
@@ -464,6 +467,11 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             conn._completed_item = (req, claim, result, self.notices)
         finish = store.fail if result.item in self.timeouts else store.complete
         finish(conn, org, claim, result)
+        if (self.event.request_type == result.item.work_type == "inquiry" and req["intent"] == "notice"
+                and result == RoleResult(result.item) and not conn.scalar(text(
+                    "SELECT 1 FROM cards WHERE org_id=:org AND request_id=:rid LIMIT 1"), dict(org=org, rid=req["id"]))):
+            # 알림만 전한 글은 답장 카드를 만들지 않는다. 담임이 놓치지 않게 검토함에 확인 항목만 남긴다.
+            cards.save_review(conn, org, claim.dispatch_id, CardDraft("reply_draft", "notice", {"text": NOTICE}))
 
     def execute(self, row):
         event = self.event
@@ -488,7 +496,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 if pieces:
                     pieces, slot_preferences = self.group_consultations(pieces, proposal)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
-                self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal)
+                self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
                 self.prepare_notices(whole, proposal)
                 if pieces:
                     return self.split(whole, pieces, planner, slot_preferences)
@@ -509,7 +517,18 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             part = masked[slice(*item.evidence_span)] if item.evidence_span else masked
             if item.work_type == "consultation" and part != self.body:
                 self.ports = replace(self.ports, schedule=owner_ports(consult_body=part).schedule)
-            result, = run_worker(self.ports, event, [(item, part, fields)], dict(self.inputs, claims={item: self.root}), None)
+            if reason := BY_HAND.get(fields.get("by_hand")):
+                if item.work_type in ("inquiry", "complaint"):
+                    result = _manual(item, reason)
+                elif event.request_type == item.work_type:
+                    # 상담 접수의 공개 카드는 보호자에게 갈 글이라 문안을 비워 둔다.
+                    draft, = _manual(replace(item, work_type="inquiry"), reason).cards
+                    result = RoleResult(item, (replace(draft, kind="needs_info"),))
+                else:
+                    result = RoleResult(item, needs_info=(reason,))
+            else:
+                result, = run_worker(self.ports, event, [(item, part, fields)],
+                                     dict(self.inputs, claims={item: self.root}), None)
             if "care_spans" in fields and result.needs_info:
                 facts = " ".join(part[a:b] for a, b in fields["care_spans"])
                 label = "귀가 인계자와 시각" if item.work_type == "pickup" else "투약명과 용량"
@@ -519,7 +538,9 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             result = flow_audit.checked(result, self.ports.final_check)
         if fields.get("repeat"):
             result = replace(result, reports=(*result.reports, Report("반복 민원")))
-        _save(self.ports, event, self.root, stopped(result, stop), self.inputs)
+        result = stopped(result, stop)
+        _save(self.ports, event, self.root, result, self.inputs)
+        _review_pending(self.ports, event, self.root, result)
 
     def flags(self, conn, req, row, item):
         part = self.body[slice(*item.evidence_span)] if item.evidence_span else self.body
@@ -531,7 +552,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         """), dict(rid=req["id"], key=str(row["id"])))
         fields = supervisor.validate_proposal(item.work_type, part, {})
         fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
-        if req["urgency"] == "urgent":
+        if req["urgency"] == "urgent" and fields.get("by_hand") != "urgent":
             fields["urgency"] = "urgent"
         return fields, part
 
@@ -801,6 +822,8 @@ def _run_events(conn, event, claim, row):
     from app.modules.notifications.notifications import enqueue
 
     org, scope = event.org_id, event.scope
+    # 담임 알림에는 문서 번호 대신 원장이 올린 문서 이름을 보여요.
+    title = (ingest._row(conn, org, event.source_id) or {}).get("title") or "이름 없는 문서"
     calendar = [CalendarEvent(k, v) for k, v in ingest.event_check_calendar(conn, org, scope, event.source_id).items()]
     owners = replace(owner_ports(), transaction=lambda: nullcontext(conn))
     items = tuple(WorkItem(2 * i + 1, "event_check") for i in range(len(calendar))) if row["seq"] is None else (_item(row),)
@@ -825,7 +848,7 @@ def _run_events(conn, event, claim, row):
             result = stopped(RoleResult(item), holds.Stop("H3", review_payload(name, data)["summary"]))
             if teacher := commands.homeroom_teacher(conn, row, lock=True):
                 notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
-                enqueue(conn, notice, None, teacher, "needs_info", f"행사 날짜를 확인해 주세요. 문서 {event.source_id}",
+                enqueue(conn, notice, None, teacher, "needs_info", f"행사 날짜를 확인해 주세요. 문서 ‘{title}’",
                         dedupe_key=f"event_check:{event.incident_id}:{teacher}")
         else:
             result, = run_worker(owners, event, [(item, "", {})], data, None)
@@ -838,7 +861,7 @@ def _run_events(conn, event, claim, row):
             if teacher := commands.homeroom_teacher(conn, row, lock=True):
                 notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
                 enqueue(conn, notice, None, teacher, "needs_info",
-                        f"{review_payload(name, data)['summary']} 확인해 주세요. 문서 {event.source_id}",
+                        f"{review_payload(name, data)['summary']} 확인해 주세요. 문서 ‘{title}’",
                         dedupe_key=f"event_check:{event.incident_id}:{teacher}:{item.seq}")
         if any(r.needed == "correction" for r in result.reports):
             follow = WorkItem(item.seq + 1, "correction")
@@ -874,7 +897,7 @@ def _retry_report(row):
             reviews = cards.reviews(conn, row.org_id, row.dispatch_id)
             if _automatic_report(item, reviews):
                 report = next(r for r in reviews if r["id"] == review_id)
-                _notify_followup(conn, req, row.dispatch_id, [report])
+                _notify_followup(conn, req, row.dispatch_id, [report], retry=True)
 
 
 def _retry_followup(row):

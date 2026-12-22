@@ -29,13 +29,16 @@ def test_bad_shape_does_not_create_work(invalid):
     assert not requests.mixed_items("complaint", "[TEST] 확인 부탁드립니다", {"items": invalid})[1]
 
 
-def test_keep_selected_type_and_reject_partial_or_reordered_quotes():
+def test_keep_selected_type_and_reject_unknown_or_reordered_quotes():
     body = "[TEST] 준비물은요? 내일 면담할까요?"
     a = dict(work_type="inquiry", quote="[TEST] 준비물은요?")
     b = dict(work_type="consultation", quote="내일 면담할까요?")
-    for items in ([b, a], [a, a], [a, dict(b, quote="면담할까요?")], [a, dict(b, quote="내일")]):
+    for items in ([b, a], [a, a], [a, dict(b, quote="모레 면담할까요?")]):
         assert not requests.mixed_items("inquiry", body, dict(items=items))[1]
-    assert not requests.mixed_items("complaint", body, dict(items=[a, b]))[1]
+    # 고른 종류가 글에 없어도 접수는 그대로 두고, 답장은 고른 종류의 카드 한 장에만 맡긴다.
+    _, pieces = requests.mixed_items("complaint", body, dict(items=[a, b]))
+    assert [(job, body[x:y], f.get("by_hand")) for job, (x, y), f in pieces] == [
+        ("inquiry", a["quote"], "answered"), ("consultation", b["quote"], None), ("complaint", a["quote"], None)]
     assert not requests.mixed_items("inquiry", body, dict(items=[a, b], out_of_scope_kind="payment"))[1]
 
 
@@ -44,7 +47,37 @@ def test_harm_overrides_split_and_low_risk():
     plan = dict(risk_level="normal", items=[dict(work_type="pickup", quote="[TEST] 다쳤어요"),
                                             dict(work_type="consultation", quote="면담도 원해요")])
     whole, items = requests.mixed_items("pickup", body, plan)
-    assert whole["urgency"] == "urgent" and not items
+    assert whole["urgency"] == "urgent"
+    # 긴급 보고는 글 전체로 먼저 나가고 면담 요청은 따로 남는다.
+    assert [(job, body[a:b]) for job, (a, b), _ in items] == [("pickup", body), ("consultation", "면담도 원해요")]
+    assert items[0][2]["urgency"] == "urgent" and items[1][2]["by_hand"] == "urgent"
+    plan["items"][1]["out_of_scope_kind"] = "other_teacher"
+    assert requests.mixed_items("pickup", body, plan)[1] == []
+
+
+@pytest.mark.parametrize("kind", ["inquiry", "complaint", "consultation", "medication"])
+def test_only_other_job_keeps_chosen_type_and_adds_the_job(kind):
+    body = "[TEST] 오늘은 이모가 4시에 가요."
+    plan = dict(intent="notice", items=[dict(work_type="pickup", quote=body, pickup_relation="이모", pickup_time="4시")])
+    whole, pieces = requests.mixed_items(kind, body, plan)
+    assert [(job, span) for job, span, _ in pieces] == [("pickup", (0, len(body))), (kind, (0, len(body)))]
+    assert whole["intent"] == "ask"
+    assert pieces[1][2].get("by_hand") == (None if kind == "medication" else "mismatch")
+    plan["items"][0]["risk_level"] = "urgent"
+    whole, pieces = requests.mixed_items(kind, body, plan)
+    assert whole["urgency"] == "urgent" and not pieces
+
+
+def test_words_left_out_of_quotes_stay_with_the_next_job():
+    hello, question, joint, ride, thanks = "[TEST] 안녕하세요.", "모자 챙기나요?", "참,", "이모가 4시에 가요.", "감사합니다."
+    body = supervisor.Dialogue([{"body": "이전 교사 답장"},
+                                {"body": f"{hello} {question}\n{joint} {ride} {thanks}"}])
+    plan = dict(items=[dict(work_type="inquiry", quote=question),
+                       dict(work_type="pickup", quote=ride, pickup_relation="이모", pickup_time="4시")])
+    _, pieces = requests.mixed_items("inquiry", body, plan)
+    texts = [body[a:b] for _, (a, b), _ in pieces]
+    assert texts == [f"{hello} {question}", f"{joint} {ride} {thanks}"]
+    assert [texts[1][a:b] for a, b in pieces[1][2]["care_spans"]] == ["이모", "4시"]
 
 
 def test_medication_keeps_only_complete_quoted_fields():

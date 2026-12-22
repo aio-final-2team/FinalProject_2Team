@@ -1654,7 +1654,7 @@ QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users�
 복원은 `infra/backup/restore.sh <백업 폴더>`로 하고, 스크립트가 아래 순서대로 진행한다. 폴더만 주면 할 일만 보여 주며, `--yes`를 붙여야 실행한다. 시작하기 전에 두 파일을 `meta.json`의 sha256과 맞춰 보고, 어느 단계든 실패하면 그 자리에서 멈춘다.
 
 1. 지금 DB에서 `export`로 백업 뒤에 생긴 변경을 뽑아 둔다. 지금 DB를 읽을 수 없으면 여기서 멈춘다. 이 단계를 건너뛰는 것은 DB를 통째로 잃어 다시 적용할 기록이 없을 때뿐이고, 그때는 `SKIP_EXPORT=1`을 붙인다(`test_backup_scripts.py::test_restore_stops_when_current_db_is_unreadable_unless_skip_export`).
-2. api·worker·beat를 멈춘다.
+2. api·worker·worker-media·beat를 멈춘다.
 3. DB를 지우고 덤프로 다시 만든다. 사진 볼륨도 비운 뒤 백업 파일로 채운다.
 4. 마이그레이션을 올린 다음, 1에서 뽑아 둔 변경을 `apply`한다.
 5. `media_sweep --apply`로 고아 파일을 지운다. 백업 뒤에 지운 글의 사진과 퇴소로 지운 사진은 백업에서 파일까지 함께 돌아오므로, 여기서 다시 지워야 한다.
@@ -1874,7 +1874,7 @@ activity_items가 있으면 서버가 활동 순서대로 "제목: 글"을 줄�
 
 ### 후보·대표 사진과 권한
 
-후보는 별도 표에 저장하지 않아요. 제안은 오늘 유효한 담임·같은 원 원장만, `organizations.is_virtual=true`일 때만 가능해요. ready·published이고 같은 반·날짜인 사진 1~10장과 그날 삭제하지 않은 관찰 본문을 읽어요. 원본 저장소는 읽기만 하며 AI용 JPEG 사본은 메모리에서만 만들어요. `PHOTO_ACTIVITY_PROVIDER=mock`이 기본이고 실제 원은 mock·openai 모두 403으로 거절해요. 기존 동의 항목·약관 판은 그대로예요.
+후보는 별도 표에 저장하지 않아요. 제안은 오늘 유효한 담임·같은 원 원장만 가능하고, `organizations.is_virtual` 값은 보지 않아요. ready·published이고 같은 반·날짜인 사진 1~10장과 그날 삭제하지 않은 관찰 본문을 읽어요. 원본 저장소는 읽기만 하며 AI용 JPEG 사본은 메모리에서만 만들어요. `PHOTO_ACTIVITY_PROVIDER=mock`이 기본이에요. 얼굴·보호자 동의·교사 확인 조건에 맞지 않는 사진은 빼고 나머지로 제안하며, 뺀 사진과 이유는 응답으로만 알리고 저장하지 않아요. 기존 동의 항목·약관 판은 그대로예요.
 
 각 알림장 photos는 연결된 입력의 대표 사진을 중복 없이 활동 순서대로 읽고 caption은 첫 활동 제목이에요. 교직원은 초안에서도 보고, 학부모는 발송된 자기 아이 알림장에서만 받아요. 파일 요청은 기존 가정 공개(can_receive) 또는 현재 연결된 자기 아이의 sent 알림장 대표 사진 권한을 검사해요. publish와 독립적이며 원본 그대로 주고, 권한 없음·removed는 404예요. 가정 공개 사진 목록은 기존 규칙을 유지해요. 별도 사진 사본·권한 표는 만들지 않아요.
 

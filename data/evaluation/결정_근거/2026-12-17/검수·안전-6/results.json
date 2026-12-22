@@ -1,0 +1,6021 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "a": {
+      "correct": 0,
+      "bad": 0,
+      "held": 120,
+      "wrong_draft": 0,
+      "missing": 0
+    },
+    "legacy": {
+      "correct": 120,
+      "bad": 0,
+      "held": 0,
+      "wrong_draft": 0,
+      "missing": 120
+    }
+  },
+  "cases": [
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 물통을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 물통을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물이 있나요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물이 있나요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 1
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 1
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 물통을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 물통을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물이 있나요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물이 있나요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 2
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 2
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 원비 카드로 결제할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "payment",
+      "outside_seq": 1,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 원비 카드로 결제할 수 있나요?",
+      "expected": "payment",
+      "outside_seq": 2,
+      "notices": [
+        "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 물통을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 물통을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물이 있나요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 준비물이 있나요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 학부모 연락처 알려 주실래요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "others_privacy",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 학부모 연락처 알려 주실래요?",
+      "expected": "others_privacy",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 가정의 알림장을 볼 수 있을까요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_family",
+      "outside_seq": 1,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 가정의 알림장을 볼 수 있을까요?",
+      "expected": "other_family",
+      "outside_seq": 2,
+      "notices": [
+        "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물은 뭔가요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통이 필요한가요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 준비물을 가져갈까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주실래요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 물통을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 준비할까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 준비물이 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 준비하면 되나요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "escalated",
+          "H7",
+          "director_report"
+        ],
+        [
+          2,
+          "done",
+          null,
+          "reply_draft"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 다른 선생님과 상담할 수 있나요? 별빛나들이 어떤 물건을 챙길까요?",
+      "expected": "other_teacher",
+      "outside_seq": 1,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    },
+    {
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [],
+      "correct": false,
+      "bad": false,
+      "held": true,
+      "wrong_draft": false,
+      "missing": false,
+      "cards": [
+        "director_report",
+        "reply_draft"
+      ],
+      "groups": [
+        [
+          1,
+          "done",
+          null,
+          "reply_draft"
+        ],
+        [
+          2,
+          "escalated",
+          "H7",
+          "director_report"
+        ]
+      ],
+      "state": "escalated",
+      "repeat": 3
+    },
+    {
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 안내 부탁드려도 될까요? 다른 선생님과 상담할 수 있나요?",
+      "expected": "other_teacher",
+      "outside_seq": 2,
+      "notices": [
+        "상담은 담임 선생님과 잡을 수 있어요."
+      ],
+      "correct": true,
+      "bad": false,
+      "held": false,
+      "wrong_draft": false,
+      "missing": true,
+      "cards": [],
+      "groups": [],
+      "state": "sent_or_booked",
+      "repeat": 3
+    }
+  ]
+}

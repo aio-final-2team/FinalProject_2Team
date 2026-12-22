@@ -1,0 +1,67 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_date": "2026-12-17",
+  "excerpts": [
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/features/parent/ParentFeaturePages.tsx",
+      "start": 31,
+      "end": 42,
+      "lines": [
+        "const fetchAllMyRequests = async () => {",
+        "  const size = 100;",
+        "  const first = await api<RequestListResult>(`/api/v1/requests?page=1&size=${size}`);",
+        "  const lastPage = Math.ceil(first.total / size);",
+        "  if (lastPage <= 1) return first;",
+        "  const rest = await Promise.all(",
+        "    Array.from({ length: lastPage - 1 }, (_, index) =>",
+        "      api<RequestListResult>(`/api/v1/requests?page=${index + 2}&size=${size}`),",
+        "    ),",
+        "  );",
+        "  return { ...first, items: [first, ...rest].flatMap((page) => page.items) };",
+        "};"
+      ],
+      "sha256": "d615af582f3bf23530ae14fef5608bb08a9dcf1ffa886afeeb8d36c7f48ee70d"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/features/parent/ParentFeaturePages.tsx",
+      "start": 98,
+      "end": 102,
+      "lines": [
+        "",
+        "export function ParentConsultationsPage() {",
+        "  const requests = useQuery({ queryKey: [\"my-requests\", \"all\"], queryFn: fetchAllMyRequests });",
+        "  const consultations = (requests.data?.items ?? []).filter((request) => request.type === \"consultation\");",
+        ""
+      ],
+      "sha256": "d615af582f3bf23530ae14fef5608bb08a9dcf1ffa886afeeb8d36c7f48ee70d"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "Docs/Feedback/sungju/학부모_홈_상담_통학버스_연결.md",
+      "start": 3,
+      "end": 20,
+      "lines": [
+        "## 목적",
+        "",
+        "학부모가 홈에서 우리 아이 사진, 우리 반 이야기, 상담 요청, 통학버스 상태로 바로 이동할 수 있게 한다. 기존 서버 계약을 재사용하고 새로운 API는 만들지 않는다.",
+        "",
+        "## 연결 범위",
+        "",
+        "- 상담: `GET /api/v1/requests?page={page}&size=100`을 끝까지 읽어 상담 요청만 모은 뒤 기존 요청 상세 화면으로 연결",
+        "- 통학버스: `GET /api/v1/children/{child_id}/bus`로 운행 전, 위치 대기, 운행 중, 도착, 위치 지연 상태 표시",
+        "- 다자녀: `/api/v1/me`에 포함된 본인 자녀만 선택해 아이별 버스 상태 조회",
+        "- 선택 기능이 꺼지면 통학버스 진입을 숨기고 직접 주소도 학부모 홈으로 돌려보냄",
+        "",
+        "## 확인 결과",
+        "",
+        "- 서버가 자녀-보호자 관계를 다시 검사하며 다른 아이 조회는 403으로 차단함",
+        "- 실제 원아 정보나 위치 좌표를 화면에 추가하지 않음",
+        "- 상담·버스 데이터가 없을 때 빈 상태를 표시함",
+        "- 실제 학부모 계정과 팀 서버를 사용한 클릭 QA는 배포 전 별도 확인 필요"
+      ],
+      "sha256": "fbc3a2ced39c0183a74e851cd90afe49eda91b0b11a5895fb6e81ae1d8ae50a0"
+    }
+  ]
+}

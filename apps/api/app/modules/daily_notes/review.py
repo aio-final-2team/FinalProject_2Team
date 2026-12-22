@@ -1,6 +1,7 @@
 """마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
 
 import json
+import re
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from uuid import UUID, uuid5
@@ -121,7 +122,25 @@ def menu(conn, scope, day):
 
 
 def supplies_check(conn, scope, day, supplies):
-    """날짜 표현을 뺀 안내 원문과 행사 날짜가 같은 줄에 있는지 확인한다."""
+    def lookup(query):
+        rows = [r for r in documents._chunks(conn, scope.org_id, scope, ["notice", "schedule"])
+                if (doc := documents.document_row(conn, scope.org_id, r["document_id"]))
+                and doc["visibility"] in ("parents", "all")]
+        ranked = documents.rank_chunks(rows, query, day, len(rows))
+        selected = {r["chunk_id"] for r in ranked if r["score"] == ranked[0]["score"]}
+        return [dict(r, id=r["chunk_id"]) for r in rows if r["chunk_id"] in selected]
+    return teacher_supplies_check(day, supplies, lookup)
+
+
+# 준비물 문장에 흔히 붙는 부탁 말·흔한 명사는 같은 행사인지 가르는 데 쓰지 않아요.
+SUPPLY_COMMON = frozenset({"주세", "보내", "가져", "가져와", "챙겨", "챙겨와", "준비", "준비해", "넣어", "입혀", "신겨",
+                           "부탁", "이름", "행사", "활동", "준비물", "오늘", "내일"})
+# 한 줄에 "12/18(금) 재롱잔치를 합니다. 흰 양말을 챙깁니다."처럼 여러 문장이 있으면 날짜가 든 문장만 행사 문장이에요.
+SENTENCE_END = re.compile(r"(?<=[가-힣)])[.!?]\s+")
+
+
+def teacher_supplies_check(day, supplies, lookup):
+    """교사 원문을 보존하고 대조할 문서와 날짜가 부딪힐 때만 확인해요."""
     if supplies.strip() in NO_SUPPLIES:
         return None
     for line in supplies.splitlines():
@@ -129,17 +148,21 @@ def supplies_check(conn, scope, day, supplies):
             continue
         query = dates.RELATIVE.sub("", DATE.sub("", line)).strip()
         if not query or len(query) > MAX_QUERY:
-            return Hold(HoldCode.ANSWER_GAP, "준비물 원문을 확인해 주세요.")
-        rows = documents.calendar(conn, scope.org_id, scope, "daily_note", query)
-        rows = [r for r in rows if query in r["content"] and (doc := documents.document_row(conn, scope.org_id, r["document_id"]))
-                and doc["visibility"] in ("parents", "all")]
-        facts = event_check(rows, query, day)
+            continue
+        rows = lookup(query)
+        checks = [event_check([dict(row, content=part)], " ".join(shared), day)
+                  for row in rows for text_line in row["content"].splitlines()
+                  for part in SENTENCE_END.split(text_line)
+                  if (shared := [word for word in documents.query_terms(query)
+                                 if word not in SUPPLY_COMMON and word in part])]
+        facts = {key: [fact for check in checks for fact in check[key]] for key in ("facts", "conflicts")}
         given = event_check([dict(id=0, source="daily_note", note_date=day, content=line)], query, day)
         expected = {f["date"] for f in given["facts"]}
-        actual = {f["date"] for f in facts["facts"] if query in f["line"]}
+        actual = {f["date"] for f in facts["facts"]}
         if not actual and not facts["conflicts"]:
-            return Hold(HoldCode.ANSWER_GAP, "준비물 원문과 행사 날짜를 확인해 주세요.")
-        if facts["conflicts"] or given["conflicts"] or len(actual) != 1 or (expected and actual != expected):
+            continue
+        # 날짜를 쓴 문장은 같은 행사 줄 중 그 날짜가 있으면 맞아요. 날짜가 없으면 행사 날짜가 하나여야 해요.
+        if facts["conflicts"] or given["conflicts"] or (not expected & actual if expected else len(actual) != 1):
             return Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
                         tuple(r["id"] for r in rows))
     return None
@@ -147,41 +170,49 @@ def supplies_check(conn, scope, day, supplies):
 
 def supplies_lines(conn, scope, day, supplies, *, lock=False):
     """빈 입력은 다음 등원일의 확정 안내 원문으로 채우고 저장 때도 같은 조회를 쓴다."""
+    if supplies.strip() in NO_SUPPLIES and supplies.strip():
+        return [], None
     if supplies.strip():
         hold = supplies_check(conn, scope, day, supplies)
-        return ([] if hold or supplies.strip() in NO_SUPPLIES else [dict(
+        return ([] if hold else [dict(
             key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]), hold
+    following = next_attendance(day)
+    return notice_supplies(documents.note_materials(conn, scope.org_id, scope, following, lock=lock), following)
+
+
+def next_attendance(day):
     following = day + timedelta(days=1)
     while not working_day(following):
         following += timedelta(days=1)
+    return following
+
+
+def notice_supplies(materials, following):
     grouped = {}
-    materials = documents.note_materials(conn, scope.org_id, scope, following, lock=lock)
     sources = [dict(row, id=row["chunk_id"]) for row in materials]
     for row in materials:
         if row["source"] == "notice":
             grouped.setdefault(row["document_id"], []).append(row)
     lines = []
     for key, chunks in grouped.items():
-        checked = [(row, [event_check([dict(row, id=row["chunk_id"])], line, following)
-                          for line in row["content"].splitlines() if DATE.search(line) and not line.startswith("#")])
-                   for row in chunks]
-        days = {f["date"] for _, checks in checked for check in checks for f in check["facts"]}
-        if str(following) not in days:
-            continue
-        selected = [row for row, checks in checked if len(days) == 1 or any(
-            f["date"] == str(following) for check in checks for f in check["facts"])]
-        conflicts = [check for row, checks in checked if row in selected for check in checks if check["conflicts"]]
-        for row in selected:
+        selected, active = [], False
+        for row in chunks:
             for line in row["content"].splitlines():
-                if DATE.search(line) and (query := DATE.sub("", line).strip()):
-                    facts = event_check(sources, query, following)
-                    conflicts.extend(facts["conflicts"])
-        if conflicts:
-            return [], Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
-                            tuple(row["chunk_id"] for row in selected))
-        # 여러 행사가 든 문서는 해당 날짜의 절만, 한 행사 문서는 날짜 없는 준비 안내 절도 보존한다.
-        lines.append(dict(key="supplies", label="준비물", value="\n\n".join(r["content"] for r in selected),
-                          source=dict(type="document", document_id=str(key), document_title=chunks[0]["document_title"])))
+                if not line.strip() or line.lstrip().startswith("#") or line.strip() == row["document_title"]:
+                    continue
+                facts = event_check([dict(row, id=row["chunk_id"])], line, following)
+                if facts["facts"] or facts["conflicts"]:
+                    active = any(f["date"] == str(following) for f in facts["facts"])
+                    if active:
+                        checked = event_check(sources, DATE.sub("", line).strip(), following)
+                        if checked["conflicts"]:
+                            return [], Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
+                                            tuple(r["chunk_id"] for r in chunks))
+                if active:
+                    selected.append(line.strip())
+        if selected:
+            lines.append(dict(key="supplies", label="준비물", value="\n".join(selected),
+                              source=dict(type="document", document_id=str(key), document_title=chunks[0]["document_title"])))
     return lines, None
 
 

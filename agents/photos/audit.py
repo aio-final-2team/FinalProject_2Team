@@ -3,6 +3,8 @@
 import logging
 import os
 from collections import Counter
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import wraps
 from itertools import combinations
 from time import monotonic
@@ -10,6 +12,7 @@ from time import monotonic
 log = logging.getLogger(__name__)
 MODEL = "buffalo_l"
 SIZE = (640, 640)
+_preview = ContextVar("photo_preview", default=False)
 
 
 def detection(detect):
@@ -25,8 +28,18 @@ def detection(detect):
     return timed
 
 
+@contextmanager
+def preview():
+    """저장하지 않는 미리 판정은 건수에 넣지 않아 사진 한 장이 두 번 세지지 않게 한다."""
+    token = _preview.set(True)
+    try:
+        yield
+    finally:
+        _preview.reset(token)
+
+
 def compare(probabilities, candidates, *, recalculated=False):
-    if candidates:
+    if candidates and not _preview.get():
         log.info("recalculated=%s compared_count=1 top1_mismatch_count=%d", recalculated,
                  max(probabilities, key=probabilities.get) != candidates[0][0])
 

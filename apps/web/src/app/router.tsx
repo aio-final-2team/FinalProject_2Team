@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate } from "react-router";
+import { HOME, useSession } from "@/app/session";
 import { Guard } from "@/features/common/Guard";
 import { RoleLayout } from "@/layouts/RoleLayout";
 import { ClassConsentsPage } from "@/features/consent/ClassConsentsPage";
@@ -47,9 +48,14 @@ import { SignupFlow } from "@/features/account/SignupFlow";
 import { StartPage } from "@/features/account/StartPage";
 import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
 
+function RootEntry() {
+  const { role, account } = useSession();
+  return <Navigate to={role ? HOME[role] : account ? "/signup/start" : "/login"} replace />;
+}
+
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
-  { path: "/", element: <Navigate to="/login" replace /> },
+  { path: "/", element: <RootEntry /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
   /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */
   { path: "/signup", element: <SignupFlow />, errorElement: <RouteError /> },

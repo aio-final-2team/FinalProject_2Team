@@ -43,7 +43,7 @@ python -m alembic -c apps/api/alembic.ini upgrade head
 PYTHONPATH=apps/api python -m db.seeds.demo
 ```
 
-시드는 모의 API와 같은 UUID·로그인 ID·`demo1234`를 씁니다. 가상 원 1개, 2026학년도 반 2개, 계정 21개, 아이 21명(만 4세 별빛반 20명·만 5세 햇님반 1명), 보호자 연결 19개, 담임 배정 2개, 상담실 1개예요. 반·교사 표시 이름은 develop의 모의 시드와 같아요. 별빛반의 새 아이 18명은 PR #262 `roster_c4.json`의 이름·순서로 `C4-NN` → `demo_id("54NN")`을 써요. PR #269 `guardian_requests.json`의 요청 20개는 접수 시각·본문을 그대로 옮겨요. 요청이 있는 16명에게 `demo_id("44NN")`·`parent-c4-NN` 보호자를 연결해요. 관계는 원본 값을 쓰되, C4-15만 GR-04의 mother·GR-16의 father가 달라 먼저 나온 mother를 유지해요. 전체 요청은 기존 두 개를 합쳐 22개이고 자료·조각은 각각 3개예요. 비밀번호는 argon2id 해시로 저장합니다. `ON CONFLICT DO NOTHING`이라 다시 실행해도 기존 행·해시·토큰 판·요청 접수 시각을 덮어쓰지 않습니다. 카드는 채우지 않아요.
+시드는 모의 API와 같은 UUID·로그인 ID·`demo1234`를 씁니다. 가상 원 1개, 2026학년도 반 2개, 계정 38개, 아이 40명(만 4세 별빛반 20명·만 5세 햇님반 20명), 보호자 연결 35개, 담임 배정 2개, 상담실 1개예요. 반·교사 표시 이름은 develop의 모의 시드와 같아요. 별빛반의 새 아이 18명은 PR #262 `roster_c4.json`의 이름·순서로 `C4-NN` → `demo_id("54NN")`을 써요. PR #269 `guardian_requests.json`의 요청 20개는 접수 시각·본문을 그대로 옮겨요. 요청이 있는 16명에게 `demo_id("44NN")`·`parent-c4-NN` 보호자를 연결해요. 관계는 원본 값을 쓰되, C4-15만 GR-04의 mother·GR-16의 father가 달라 먼저 나온 mother를 유지해요. 햇님반은 바다와 `sun/manifest.json`의 H5-01~19(`demo_id("55NN")`)예요. H5-07·13·18을 뺀 새 아이 16명에게 `demo_id("45NN")`·`parent-c5-NN` 보호자를 연결해요. 기초 요청은 기존 두 개를 합쳐 22개이고 자료·조각은 각각 3개예요. 비밀번호는 argon2id 해시로 저장합니다. `ON CONFLICT DO NOTHING`이라 다시 실행해도 기존 행·해시·토큰 판·요청 접수 시각을 덮어쓰지 않습니다. 카드는 채우지 않아요.
 
 Compose의 DB 모드는 엔트리포인트가 설정 검사 → `alembic upgrade head` → 시드 → uvicorn을 실행해요. 이미지에 Alembic 설정·마이그레이션·시드를 함께 넣어요. mock 모드는 DB 초기화를 건너뛰어요. DB 로그인·권한·알림장은 연결됐고, 나머지 진행표는 `apps/api/README.md`를 봐요. 초기화는 API 프로세스 하나에서만 실행해요.
 

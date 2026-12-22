@@ -25,6 +25,7 @@ import { useNextMeal } from "@/api/meals";
 import { useClassPhotos } from "@/api/classPhotos";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { PhotosCard } from "./compose/PhotosCard";
+import { useConfirmedCover } from "./compose/useConfirmedCover";
 import { StepCard } from "./compose/ui";
 import { NoteSteps } from "./NoteSteps";
 import { NoteDelivery } from "./NoteDelivery";
@@ -109,8 +110,8 @@ function Frame({ title = "알림장", sub, step, stage, back = false, head, chil
   );
 }
 
-/** 시연 계정이 켜진 빌드(QA·시연 서버)에서만 보인다. 최종 제출본(VITE_DEMO_ACCOUNTS=false)에서는 나오지 않는다 */
-const QA_TOOLS = import.meta.env.VITE_DEMO_ACCOUNTS !== "false";
+/** 서버 QA 도구(QA_TOOLS)가 켜진 빌드에서만 보인다. 서버 값이 웹 빌드의 VITE_QA_TOOLS로 같이 들어간다 */
+const QA_TOOLS = import.meta.env.VITE_QA_TOOLS === "true" || import.meta.env.VITE_QA_TOOLS === "1";
 
 /** QA 전용: 오늘 알림장을 모두 지우고 처음부터 다시 시험한다(API 71). 서버의 QA 도구가 꺼져 있으면 쓸 수 없다고 알려 준다 */
 function QaReset() {
@@ -172,7 +173,9 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const [supplies, setSupplies] = useState(saved.supplies);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   /* 대표 사진은 맨 처음 오늘 모인 사진에서 1장 고른다(12/04 성주). 서버는 같은 반·같은 날 사진이면 받는다(validate_covers) */
-  const [cover, setCover] = useState<string | null>(() => saved.coverPhotoId ?? saved.activityItems?.find((i) => i.cover_photo_id)?.cover_photo_id ?? null);
+  const [savedCover, setCover] = useState<string | null>(() => saved.coverPhotoId ?? saved.activityItems?.find((i) => i.cover_photo_id)?.cover_photo_id ?? null);
+  const { day } = useClassPhotos(cid, date);
+  const cover = useConfirmedCover(savedCover, day.data?.review, setCover) ?? null;
   /* 12/04 시안 흐름: 1 오늘 모인 자료 → 2 포토 에이전트 후보·대표 사진 → 3 확정·나눠 쓰기 */
   const [stage, setStageRaw] = useState<"gather" | "pick" | "confirm">(saved.activityItems?.length ? "confirm" : "gather");
   /* 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 들어온다 */
@@ -183,12 +186,15 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: items, coverPhotoId: cover }); }, [cid, date, manual, supplies, items, cover]);
   const [err, setErr] = useState("");
   const navigate = useNavigate();
-  const { day } = useClassPhotos(cid, date);
   const dayCount = (day.data?.items ?? []).filter((p) => p.status !== "removed").length;
   const dayUsable = (day.data?.items ?? []).filter((p) => p.status === "ready" || p.status === "published").length;
   const dayBlurry = (day.data?.items ?? []).filter((p) => p.status === "blurry").length;
+  /* 대표는 필수(12/04 성주)지만, 고를 수 있는 사진이 모두 얼굴 확인을 기다리면 대표 없이 초안을 이어 간다(12/21 성주) */
+  const dayCoverable = (day.data?.items ?? []).filter((p) => (p.status === "ready" || p.status === "published") && !day.data?.review.some((r) => r.photo_id === p.id)).length;
   const suggest = useSuggestActivities(cid, date, manual);
   const cands = suggest.data?.activities ?? [];
+  const skipped = suggest.data?.skipped_photos ?? [];
+  const skipNotice = skipped.length ? `${suggest.data!.skipped_photo_count}장은 동의·교사 확인이 필요해서 ${cands.length ? "빼고 찾았어요." : "활동 찾기에 쓰지 못했어요."} ${[...new Set(skipped.map(p => p.reason))].join(" ")}` : "";
   const families = kids.data?.length ?? 0;
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length);
   const care = useCareRequests(cid).data ?? [];
@@ -238,6 +244,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       : "오늘 한 활동을 골라 주세요. 문장은 필요할 때만 고칠 수 있어요.";
     return (
       <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: AGENT.photo, text: <>오늘 활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub, on: "blink" }}>
+        {skipNotice && <p role="status" className="text-footnote text-ink2">{skipNotice}</p>}
         <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setSelection(v); setStage("confirm"); }} />
       </Frame>
     );
@@ -291,6 +298,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
     );
 
   const noPhotos = usable.length === 0;
+  const needCover = !noPhotos && !cover && dayCoverable > 0;
   /* 포토 에이전트가 실패했거나 후보가 없으면 선생님이 적은 한 줄로 이어 간다(12/04 결정 4: AI 제안이 실패해도 직접 써서 진행) */
   const suggestFailed = suggest.isError || (!!suggest.data && !cands.length);
   const failure = suggestionFailure(suggest.error);
@@ -300,7 +308,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       suggest.isPending ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "오늘 활동 글을\n준비하고 있어요", on: "scan2",
           /* 12/08: 무엇을 넣고 무엇이 나오는지 + 대표 사진과 활동 찾기 사진의 차이 */
           sub: `정리된 사진 ${usable.length}장과 선생님 기록을 바탕으로, 활동 글 후보를 만들어요.` }
-      : suggestFailed ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "활동을 찾지 못했어요", sub: failure.message, on: null }
+      : suggestFailed ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "활동을 찾지 못했어요", sub: skipNotice || failure.message, on: null }
       : noPhotos ? { back: () => navigate("/teacher/home"), text: "오늘 반에서 한 활동을\n적어 주세요", sub: "모든 아이 초안의 첫 문장이 돼요." }
       /* 12/08 성주: 포토 에이전트 줄은 큰 요청 바로 밑에 */
       : { back: () => navigate("/teacher/home"), text: <>오늘 사진 <Hl>{dayCount}장</Hl> 중{"\n"}알림장에 쓸 대표 사진을 골라 주세요</>,
@@ -355,19 +363,19 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         </section>
       )}
       {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
-      <Dock reason={noPhotos && !manual.trim() ? "활동을 적어 주세요" : !noPhotos && !cover ? "대표 사진 1장을 골라 주세요" : undefined}>
+      <Dock reason={noPhotos && !manual.trim() ? "활동을 적어 주세요" : needCover ? "대표 사진 1장을 골라 주세요" : undefined}>
         {noPhotos ? (
           <PrimaryButton disabled={!manual.trim()} onClick={() => setStage("confirm")}>다음</PrimaryButton>
         ) : suggestFailed ? (
           <>
-            {failure.canRetry && <PrimaryButton disabled={!cover} onClick={find} loading={suggest.isPending}>다시 찾기</PrimaryButton>}
-            <SubButton tone="tint" className="h-12 w-full" disabled={!cover} onClick={() => { if (manual.trim()) setStage("confirm"); else { setErr("오늘 반 활동을 한 줄 이상 적어 주세요. 모든 아이 초안의 첫 문장이 돼요."); document.getElementById("note-activities")?.focus(); } }}>활동 글 직접 적고 계속</SubButton>
+            {failure.canRetry && <PrimaryButton disabled={needCover} onClick={find} loading={suggest.isPending}>다시 찾기</PrimaryButton>}
+            <SubButton tone="tint" className="h-12 w-full" disabled={needCover} onClick={() => { if (manual.trim()) setStage("confirm"); else { setErr("오늘 반 활동을 한 줄 이상 적어 주세요. 모든 아이 초안의 첫 문장이 돼요."); document.getElementById("note-activities")?.focus(); } }}>활동 글 직접 적고 계속</SubButton>
             {failure.canRetry && <Link to="/teacher/photos?return=notes" className="mx-auto inline-flex min-h-11 items-center text-footnote font-semibold text-accent-ink active:opacity-70">활동 사진에 사진 더 넣기</Link>}
           </>
         ) : (
           <>
             {/* 버튼 위 안내는 한 줄만: 잠겼으면 잠긴 이유(Dock reason), 풀렸으면 넘김 문장(12/07 통일) */}
-            <PrimaryButton disabled={!cover} onClick={fresh ? () => setStage("pick") : find} loading={suggest.isPending}>{fresh ? "활동 후보 다시 보기" : cands.length ? "바뀐 내용으로 후보 다시 찾기" : "사진 속 활동 찾기"}</PrimaryButton>
+            <PrimaryButton disabled={needCover} onClick={fresh ? () => setStage("pick") : find} loading={suggest.isPending}>{fresh ? "활동 후보 다시 보기" : cands.length ? "바뀐 내용으로 후보 다시 찾기" : "사진 속 활동 찾기"}</PrimaryButton>
           </>
         )}
       </Dock>

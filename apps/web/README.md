@@ -32,6 +32,7 @@ npm run build      # 타입 검사 + 빌드
 | --- | --- |
 | `VITE_API_BASE_URL` | 화면이 부르는 백엔드 주소. 비우면 같은 주소의 `/api/v1` |
 | `VITE_DEMO_ACCOUNTS` | `false`면 로그인 화면의 시연 계정 버튼을 숨긴다 |
+| `VITE_QA_TOOLS` | `true`면 알림장 화면에 'QA 다시 시험하기' 버튼이 보인다. 서버 `QA_TOOLS`와 같은 값을 쓴다 |
 | `API_PROXY_TARGET` | 개발 서버가 `/api/v1`을 넘길 곳. 비우면 로컬 FastAPI. 화면 번들에는 안 들어간다 |
 
 ## 기술

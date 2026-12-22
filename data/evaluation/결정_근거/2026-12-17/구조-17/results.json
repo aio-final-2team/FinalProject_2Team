@@ -1,0 +1,1119 @@
+{
+  "commit": "ad2958df",
+  "cases": [
+    {
+      "delays": [
+        40,
+        40
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 80.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        40,
+        40
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 80.0,
+          "deadline": 220.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        40,
+        100
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 140.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        40,
+        100
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 140.0,
+          "deadline": 220.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        40,
+        160
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        40,
+        160
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 200.0,
+          "deadline": 220.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        40,
+        180
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        40,
+        180
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 220.0,
+          "deadline": 220.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        40,
+        200
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        40,
+        200
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 40.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 220.0,
+          "deadline": 220.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        100,
+        40
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 140.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        100,
+        40
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 140.0,
+          "deadline": 280.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        100,
+        100
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        100,
+        100
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 200.0,
+          "deadline": 280.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        100,
+        160
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        100,
+        160
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 260.0,
+          "deadline": 280.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        100,
+        180
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        100,
+        180
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 280.0,
+          "deadline": 280.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        100,
+        200
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        100,
+        200
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 100.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 280.0,
+          "deadline": 280.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        160,
+        40
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        160,
+        40
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 200.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        160,
+        100
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        160,
+        100
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 260.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        160,
+        160
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        160,
+        160
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        160,
+        180
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        160,
+        180
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        160,
+        200
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        160,
+        200
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 160.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        180,
+        40
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        180,
+        40
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 220.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        180,
+        100
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        180,
+        100
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 280.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 0
+    },
+    {
+      "delays": [
+        180,
+        160
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        180,
+        160
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        180,
+        180
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        180,
+        180
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        180,
+        200
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        180,
+        200
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": false,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        200,
+        40
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 2
+    },
+    {
+      "delays": [
+        200,
+        40
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 220.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        200,
+        100
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 2
+    },
+    {
+      "delays": [
+        200,
+        100
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": false,
+          "elapsed": 280.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 1
+    },
+    {
+      "delays": [
+        200,
+        160
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 2
+    },
+    {
+      "delays": [
+        200,
+        160
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 2
+    },
+    {
+      "delays": [
+        200,
+        180
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 2
+    },
+    {
+      "delays": [
+        200,
+        180
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 2
+    },
+    {
+      "delays": [
+        200,
+        200
+      ],
+      "policy": "shared",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        }
+      ],
+      "handoffs": 2
+    },
+    {
+      "delays": [
+        200,
+        200
+      ],
+      "policy": "current",
+      "items": [
+        {
+          "seq": 1,
+          "handoff": true,
+          "elapsed": 180.0,
+          "deadline": 180.0
+        },
+        {
+          "seq": 2,
+          "handoff": true,
+          "elapsed": 295.0,
+          "deadline": 295.0
+        }
+      ],
+      "handoffs": 2
+    }
+  ],
+  "summary": {
+    "shared": {
+      "pairs": 25,
+      "handoffs": 27,
+      "second_handoffs": 22
+    },
+    "current": {
+      "pairs": 25,
+      "handoffs": 16,
+      "second_handoffs": 11
+    }
+  },
+  "model_calls": 0,
+  "limits": "가상 시계와 반환 지연 대역을 사용했어요. 실제 모델 지연과 중단 뒤 작업 종료는 측정하지 않아요."
+}
