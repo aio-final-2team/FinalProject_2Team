@@ -226,7 +226,7 @@ def test_urgent_secondary_blocks_all_workers(seeded_db, scenario):
     rows = results(seeded_db, create(X15, proposal=proposal))
     assert [(r.work_type, r.status, r.kind) for r in rows] == [
         ("pickup", "escalated", "director_report"), ("inquiry", "done", "reply_draft"),
-        ("consultation", "escalated", "director_report")]
+        ("consultation", "done", "needs_info")]
     assert (rows[0].evidence_start, rows[0].evidence_end) == (0, len(" ".join(s for _, s in X15)))
     assert not questions
 
@@ -389,3 +389,44 @@ def test_notice_without_card_stays_in_teacher_reviews(seeded_db, db_client, scen
                           json=dict(version=review["version"], action="confirm"))
     assert done.status_code == 200, done.text
     assert not staff_rows(db_client, "staff/reviews", rid)
+
+
+HURT = ("어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요.", "상담도 하고 싶어요.")
+
+
+@pytest.fixture
+def hurt(scenario):
+    """실제 모델처럼 함께 적은 상담까지 긴급으로 매긴다."""
+    urgent = dict(urgency="urgent", risk_level="urgent", risk_category="child_safety")
+    parts = list(zip(("complaint", "consultation"), HURT))
+    proposal = [dict(p, **urgent) for p in items(parts)]
+    return lambda: scenario[0](parts, proposal=proposal, topic_key="peer_conflict", **urgent)
+
+
+def test_consultation_in_urgent_complaint_is_on_teacher_list(db_client, hurt):
+    review, = staff_rows(db_client, "staff/reviews", hurt())
+    assert review["target"]["work_type"] == "consultation" and review["request_preview"] == HURT[1]
+    assert "create_followup" in review["allowed_actions"]
+
+
+@pytest.mark.parametrize("before", [0, 2], ids=["first", "repeated"])
+def test_director_gets_one_report_for_urgent_complaint(seeded_db, db_client, hurt, before):
+    for _ in range(before):
+        hurt()
+    rid = hurt()
+    with seeded_db.connect() as conn:
+        req = commands.get_request(conn, seed.ORG, rid)
+        cards = conn.execute(text("SELECT id,kind,draft FROM cards WHERE request_id=:id"), dict(id=rid)).all()
+        alerts = conn.execute(text("""
+            SELECT kind,recipient_id FROM notifications WHERE request_id=:id ORDER BY recipient_id
+        """), dict(id=rid)).all()
+    card, = cards
+    # 반복 민원이 겹쳐도 긴급이라는 사실과 원문은 그 한 장에 남는다.
+    assert card.kind == "director_report" and "긴급" in card.draft["summary"]
+    assert ("반복 민원" in card.draft["summary"]) == bool(before)
+    assert (req["status"], req["risk_level"], req["risk_category"]) == ("escalated", "urgent", "child_safety")
+    assert alerts == [("urgent_complaint", seed.TEACHER), ("urgent_complaint", seed.DIRECTOR)]
+    listed = db_client.get(f"{BASE}/cards?size=100", headers=auth(seed.DIRECTOR)).json()["items"]
+    assert [c["id"] for c in listed if c["id"] == str(card.id)] == [str(card.id)]
+    detail = db_client.get(f"{BASE}/cards/{card.id}", headers=auth(seed.DIRECTOR))
+    assert detail.status_code == 200 and all(part in detail.text for part in HURT)
