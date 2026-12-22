@@ -480,19 +480,17 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 | 기본 서버 | 5432 · 6379 · 2049 | 추가 서버의 보안그룹 |
 | 추가 서버 | 18000 | 기본 서버의 보안그룹 |
 
-기본 서버의 IAM 역할에는 [`policy.json`](gpu-worker/policy.json)의 `Resource`에 추가 서버를 한 줄 더해요. 켜고 끄는 권한만 있으면 돼요. 기본 서버에 AWS CLI가 없으면 깔고, 인스턴스 메타데이터의 홉 제한은 1로 둬서 컨테이너가 이 권한을 못 쓰게 해요.
+기본 서버 준비(메타데이터 홉 1, NFS 서버, AWS CLI, `ip_nonlocal_bind`)는 5-8의 붙이기와 같아요. 이미 했다면 건너뛰어요. IAM 역할에는 [`policy.json`](gpu-worker/policy.json)의 `Resource`에 추가 서버를 한 줄 더해요. 켜고 끄는 권한만 있으면 돼요.
 
 **② 기본 서버에서 내보내기.** `.env.server`에 `GPU_LINK_IP`(기본 서버의 사설 주소), `NODE_IP`(추가 서버의 사설 주소), `NODE_INSTANCE_ID`, `DB_MAX_CONNECTIONS=200`을 적어요. `GPU_LINK_IP`는 GPU 서버를 안 쓰더라도 적어요. DB·Redis를 이 주소로 열어요.
 
 ```bash
 cd "$CHECKOUT_DIR"; NODE_IP=$(sed -n 's/^NODE_IP=//p' infra/team-server/.env.server)
-sudo apt-get install -y nfs-kernel-server
-# 다시 켜질 때 사설 주소보다 Docker가 먼저 떠도 DB·Redis 포트가 열리게 해요.
-echo net.ipv4.ip_nonlocal_bind=1 | sudo tee /etc/sysctl.d/60-yuchion-node.conf && sudo sysctl -q --system
-sudo mkdir -p /etc/exports.d /srv/yuchion-gpu /srv/yuchion-node && sudo chown "$USER" /srv/yuchion-gpu /srv/yuchion-node
+: "${NODE_IP:?추가 서버의 사설 주소를 넣어 주세요}"   # 비어 있으면 폴더가 아무에게나 열리니 멈춰요
+sudo install -d -o ubuntu /srv/yuchion-gpu /srv/yuchion-node && sudo mkdir -p /etc/exports.d
 media=$(sudo docker volume inspect -f '{{.Mountpoint}}' yuchion-server_media_data)
 printf '%s\n' "/srv/yuchion-node $NODE_IP(ro,sync,no_subtree_check,no_root_squash)" \
-  "$media $NODE_IP(rw,sync,no_subtree_check,no_root_squash,insecure)" | sudo tee /etc/exports.d/yuchion-node.exports
+  "${media:?} $NODE_IP(rw,sync,no_subtree_check,no_root_squash,insecure)" | sudo tee /etc/exports.d/yuchion-node.exports
 sudo exportfs -ra   # insecure는 1024번보다 큰 포트로 붙는 것을 받는다는 뜻이에요. 들어올 수 있는 곳은 추가 서버 한 대 그대로예요
 infra/team-server/deploy.sh   # DB·Redis 컨테이너가 새로 만들어져서 잠깐 끊겨요
 ```
@@ -529,7 +527,7 @@ sudo systemctl enable --now yuchion-node-switch
 4. `.env.server`의 `NODE_IP`·`NODE_INSTANCE_ID`를 비우고 배포해요. GPU 서버도 안 쓰면 `GPU_LINK_IP`도 비워요.
 5. `/etc/exports.d/yuchion-node.exports`를 지우고 `sudo exportfs -ra`, 보안그룹의 세 포트도 닫아요.
 
-**롤백·복원 전에는 1번과 3번부터 해요.** 그래야 추가 서버가 옛 판으로 DB에 쓰지 않아요. 끝난 뒤 배포를 한 번 하고 스위치를 다시 켜요.
+**롤백·복원 전에는 추가 서버부터 멈춰요.** GPU 서버와 같은 명령이에요(5-8). `infra/gpu-worker/share.sh pause`를 실행하면 추가 서버도 하던 일을 마치고 빠지고, 스위치가 다시 켜지도 않아요.
 
 **AWS Auto Scaling과 비교.** 지금은 추가 서버가 한 대라 켜고 끄는 스크립트 하나로 충분하고, 꺼 둔 동안에는 디스크 값만 들어요. 추가 서버가 세 대를 넘거나 기본 서버까지 여러 대로 두게 되면 5-9처럼 저장소를 밖으로 빼고 Auto Scaling과 로드밸런서로 옮겨요.
 

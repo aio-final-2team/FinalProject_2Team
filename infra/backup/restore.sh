@@ -70,8 +70,8 @@ reapply_changes() {
     if [[ -n "$reapply" ]]; then "${maint[@]}" app.maintenance.after_restore apply - < "$reapply"; fi
 }
 
-if (( yes )) && [[ -e ${GPU_SHARE_DIR:-/srv/yuchion-gpu}/ready ]]; then
-    echo "GPU 서버의 일꾼이 복원 중에 DB에 쓸 수 있어 멈춰요. infra/gpu-worker/share.sh pause를 먼저 실행하고, 복원이 끝나면 publish로 되살려요." >&2
+if (( yes )) && [[ -e ${GPU_SHARE_DIR:-/srv/yuchion-gpu}/ready || -e ${NODE_SHARE_DIR:-/srv/yuchion-node}/ready ]]; then
+    echo "GPU 서버나 추가 서버의 일꾼이 복원 중에 DB에 쓸 수 있어 멈춰요. infra/gpu-worker/share.sh pause를 먼저 실행하고, 복원이 끝나면 publish로 되살려요." >&2
     exit 1
 fi
 echo "백업 $backup (시각 $since) → 프로젝트 $project"
