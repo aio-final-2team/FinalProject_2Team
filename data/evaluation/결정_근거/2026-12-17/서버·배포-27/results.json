@@ -1,0 +1,386 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "cases": [
+    {
+      "active_directors": 0,
+      "kind": "consultation",
+      "repeat": 0,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "consultation",
+      "repeat": 1,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "consultation",
+      "repeat": 2,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "consultation",
+      "repeat": 3,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "consultation",
+      "repeat": 4,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "medication",
+      "repeat": 0,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "medication",
+      "repeat": 1,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "medication",
+      "repeat": 2,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "medication",
+      "repeat": 3,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "medication",
+      "repeat": 4,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "pickup",
+      "repeat": 0,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "pickup",
+      "repeat": 1,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "pickup",
+      "repeat": 2,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "pickup",
+      "repeat": 3,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 0,
+      "kind": "pickup",
+      "repeat": 4,
+      "recipients": [],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "consultation",
+      "repeat": 0,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "consultation",
+      "repeat": 1,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "consultation",
+      "repeat": 2,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "consultation",
+      "repeat": 3,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "consultation",
+      "repeat": 4,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "medication",
+      "repeat": 0,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "medication",
+      "repeat": 1,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "medication",
+      "repeat": 2,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "medication",
+      "repeat": 3,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "medication",
+      "repeat": 4,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "pickup",
+      "repeat": 0,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "pickup",
+      "repeat": 1,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "pickup",
+      "repeat": 2,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "pickup",
+      "repeat": 3,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 1,
+      "kind": "pickup",
+      "repeat": 4,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "consultation",
+      "repeat": 0,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "consultation",
+      "repeat": 1,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "consultation",
+      "repeat": 2,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "consultation",
+      "repeat": 3,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "consultation",
+      "repeat": 4,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "medication",
+      "repeat": 0,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "medication",
+      "repeat": 1,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "medication",
+      "repeat": 2,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "medication",
+      "repeat": 3,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "medication",
+      "repeat": 4,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "pickup",
+      "repeat": 0,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "pickup",
+      "repeat": 1,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "pickup",
+      "repeat": 2,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "pickup",
+      "repeat": 3,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    },
+    {
+      "active_directors": 2,
+      "kind": "pickup",
+      "repeat": 4,
+      "recipients": [
+        "00000000-0000-4000-8000-000000000301"
+      ],
+      "duplicate_notification_count": 0
+    }
+  ],
+  "total": 45,
+  "with_director": 30,
+  "without_director": 15,
+  "recipients_when_available": 30,
+  "duplicates": 0,
+  "human_response_time_measured": false
+}

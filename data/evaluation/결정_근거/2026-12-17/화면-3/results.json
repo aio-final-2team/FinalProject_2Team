@@ -1,0 +1,1501 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "interval": 0.25,
+      "client": 1,
+      "reads": 9,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 29,
+      "latencies": [
+        0.13,
+        0.010000000000000009,
+        0.14000000000000012,
+        0.020000000000000018
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 0.75,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.5,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 2,
+      "reads": 10,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 32,
+      "latencies": [
+        0.12,
+        0.0,
+        0.13000000000000012,
+        0.010000000000000009
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 0.75,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.5,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.25,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 3,
+      "reads": 10,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 32,
+      "latencies": [
+        0.10999999999999999,
+        0.24,
+        0.1200000000000001,
+        0.0
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.5,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.25,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 4,
+      "reads": 10,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 32,
+      "latencies": [
+        0.09999999999999998,
+        0.22999999999999998,
+        0.1100000000000001,
+        0.24
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.25,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 5,
+      "reads": 10,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 32,
+      "latencies": [
+        0.09000000000000002,
+        0.21999999999999997,
+        0.10000000000000009,
+        0.22999999999999998
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.25,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 6,
+      "reads": 10,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 32,
+      "latencies": [
+        0.08000000000000002,
+        0.20999999999999996,
+        0.09000000000000008,
+        0.21999999999999997
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.25,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 7,
+      "reads": 10,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 32,
+      "latencies": [
+        0.07,
+        0.19999999999999996,
+        0.08000000000000007,
+        0.20999999999999996
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.25,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 8,
+      "reads": 10,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 32,
+      "latencies": [
+        0.06,
+        0.18999999999999995,
+        0.07000000000000006,
+        0.19999999999999996
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.25,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 9,
+      "reads": 10,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 32,
+      "latencies": [
+        0.04999999999999999,
+        0.18000000000000005,
+        0.06000000000000005,
+        0.18999999999999995
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.25,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 10,
+      "reads": 11,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 35,
+      "latencies": [
+        0.040000000000000036,
+        0.17000000000000004,
+        0.050000000000000044,
+        0.17999999999999994
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.5,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 11,
+      "reads": 11,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 35,
+      "latencies": [
+        0.030000000000000027,
+        0.16000000000000003,
+        0.040000000000000036,
+        0.16999999999999993
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.5,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 12,
+      "reads": 11,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 35,
+      "latencies": [
+        0.020000000000000018,
+        0.15000000000000002,
+        0.030000000000000027,
+        0.15999999999999992
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.5,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 13,
+      "reads": 11,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 35,
+      "latencies": [
+        0.010000000000000009,
+        0.14,
+        0.020000000000000018,
+        0.1499999999999999
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.5,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 14,
+      "reads": 11,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 35,
+      "latencies": [
+        0.0,
+        0.13,
+        0.010000000000000231,
+        0.14000000000000012
+      ],
+      "emitted": [
+        {
+          "at": 0.5,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.5,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 15,
+      "reads": 11,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 35,
+      "latencies": [
+        0.24,
+        0.12,
+        0.0,
+        0.1299999999999999
+      ],
+      "emitted": [
+        {
+          "at": 0.75,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.25,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.5,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 16,
+      "reads": 11,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 35,
+      "latencies": [
+        0.22999999999999998,
+        0.10999999999999999,
+        0.2400000000000002,
+        0.1200000000000001
+      ],
+      "emitted": [
+        {
+          "at": 0.75,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.5,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.5,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 17,
+      "reads": 11,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 35,
+      "latencies": [
+        0.21999999999999997,
+        0.09999999999999998,
+        0.2300000000000002,
+        0.1100000000000001
+      ],
+      "emitted": [
+        {
+          "at": 0.75,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.5,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.5,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 18,
+      "reads": 12,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 38,
+      "latencies": [
+        0.20999999999999996,
+        0.08999999999999997,
+        0.2200000000000002,
+        0.10000000000000009
+      ],
+      "emitted": [
+        {
+          "at": 0.75,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.5,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.75,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 19,
+      "reads": 12,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 38,
+      "latencies": [
+        0.19999999999999996,
+        0.08000000000000007,
+        0.2100000000000002,
+        0.09000000000000008
+      ],
+      "emitted": [
+        {
+          "at": 0.75,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.5,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.75,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 0.25,
+      "client": 20,
+      "reads": 12,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 38,
+      "latencies": [
+        0.18999999999999995,
+        0.07000000000000006,
+        0.20000000000000018,
+        0.08000000000000007
+      ],
+      "emitted": [
+        {
+          "at": 0.75,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 1.5,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 1.75,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.75,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 1,
+      "reads": 3,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 11,
+      "latencies": [
+        0.63,
+        0.26,
+        0.8900000000000001,
+        0.52
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 2,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.62,
+        0.25,
+        0.8800000000000001,
+        0.51
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 3,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.61,
+        0.24,
+        0.8700000000000001,
+        0.5
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 4,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.6,
+        0.22999999999999998,
+        0.8600000000000001,
+        0.49
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 5,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.5900000000000001,
+        0.21999999999999997,
+        0.8500000000000001,
+        0.48
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 6,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.5800000000000001,
+        0.20999999999999996,
+        0.8400000000000001,
+        0.47
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 7,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.5700000000000001,
+        0.19999999999999996,
+        0.8300000000000001,
+        0.45999999999999996
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 8,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.56,
+        0.18999999999999995,
+        0.8200000000000001,
+        0.44999999999999996
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 9,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.55,
+        0.18000000000000005,
+        0.81,
+        0.43999999999999995
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 10,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.54,
+        0.17000000000000004,
+        0.8,
+        0.42999999999999994
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 11,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.53,
+        0.16000000000000003,
+        0.79,
+        0.41999999999999993
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 12,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.52,
+        0.15000000000000002,
+        0.78,
+        0.4099999999999999
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 13,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.51,
+        0.14,
+        0.77,
+        0.3999999999999999
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 14,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.5,
+        0.13,
+        0.7600000000000002,
+        0.3900000000000001
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 15,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.49,
+        0.12,
+        0.75,
+        0.3799999999999999
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 16,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.48,
+        0.10999999999999999,
+        0.7400000000000002,
+        0.3700000000000001
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 17,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.47,
+        0.09999999999999998,
+        0.7300000000000002,
+        0.3600000000000001
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 18,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.45999999999999996,
+        0.08999999999999997,
+        0.7200000000000002,
+        0.3500000000000001
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 19,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.44999999999999996,
+        0.08000000000000007,
+        0.7100000000000002,
+        0.3400000000000001
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    },
+    {
+      "interval": 1.0,
+      "client": 20,
+      "reads": 4,
+      "event_sql_per_read": 1,
+      "estimated_scope_sql_per_read": 2,
+      "estimated_initial_scope_sql": 2,
+      "queries": 14,
+      "latencies": [
+        0.43999999999999995,
+        0.07000000000000006,
+        0.7000000000000002,
+        0.33000000000000007
+      ],
+      "emitted": [
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"classifying\", \"at\": \"[TEST] 0\"}\n\n"
+        },
+        {
+          "at": 1.0,
+          "wire": "event: stage\ndata: {\"stage\": \"searching\", \"at\": \"[TEST] 1\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"drafting\", \"at\": \"[TEST] 2\"}\n\n"
+        },
+        {
+          "at": 2.0,
+          "wire": "event: stage\ndata: {\"stage\": \"checking\", \"at\": \"[TEST] 3\"}\n\n"
+        },
+        {
+          "at": 3.0,
+          "wire": "event: done\ndata: {\"request_status\": \"done\"}\n\n"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "0.25": {
+      "connections": 20,
+      "queries": 679,
+      "mean_delay": 0.12375000000000003,
+      "max_delay": 0.2400000000000002
+    },
+    "1.0": {
+      "connections": 20,
+      "queries": 277,
+      "mean_delay": 0.4800000000000001,
+      "max_delay": 0.8900000000000001
+    }
+  },
+  "limits": "도착 시각·가상 시계·DB 반환을 지정했어요. 아이가 있는 보호자 요청의 범위 조회 2문장과 이벤트 조회 1문장으로 총 SQL 수를 계산했으며 실제 DB SQL 계측은 아니에요. 20연결을 순서대로 실행했고 실제 동시 접속 부하·DB 처리시간은 재지 않았어요."
+}

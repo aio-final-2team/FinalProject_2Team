@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { useLiveStream } from "./stream";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InboxFilter, RequestIntent, RequestType, Status } from "@/domain/status";
@@ -19,7 +20,7 @@ export type CardItem = {
   due_at: string | null; is_delayed: boolean; hold_until: string | null;
   /** 요청이 있는 카드에서만 온다. 서버가 아직 안 주면 없다 */
   child_name?: string | null; requester_name?: string | null;
-  /** 감독 AI가 정한 요청 의도(알림 notice·부탁 ask). 투약·귀가는 늘 ask, 값이 없으면 표시 안 함 */
+  /** 슈퍼바이저 에이전트가 정한 요청 의도(알림 notice·부탁 ask). 투약·귀가는 늘 ask, 값이 없으면 표시 안 함 */
   intent?: RequestIntent | null;
 };
 type CardList = {
@@ -75,16 +76,18 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
 });
 
 const formatPeriod = (period: Period) => new Date(period.start).toLocaleString("ko-KR", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
-const AGENT_NAME: Record<string, string> = { supervisor: "감독", document: "자료", checker: "검사", memory: "기억" };
+/** 답장 초안 이력은 document로, 코드가 만든 상담 후보는 code로 온다. */
+const AGENT_NAME = new Map(Object.entries({ ...AGENT, document: AGENT.reply, code: "시스템" }));
 /** 학부모가 하는 동작. 서버는 행위자 종류를 user로만 주어서, 동작으로 학부모와 교직원을 가른다 */
 const PARENT_ACTIONS = new Set(["created", "message_added", "cancelled", "care_updated", "parent_confirmed", "slots_chosen"]);
 const actorName = (actor: string, agent: string | null, action: string) =>
-  agent ? `${AGENT_NAME[agent] ?? ""} AI`.trim() : actor === "user" ? (PARENT_ACTIONS.has(action) ? "학부모" : "교직원") : actor === "agent" ? "AI" : "시스템";
+  agent || actor === "agent" ? AGENT_NAME.get(agent ?? "") ?? "에이전트"
+    : actor === "user" ? (PARENT_ACTIONS.has(action) ? "학부모" : "교직원") : "시스템";
 /** 처리 이력의 action 코드를 교직원이 읽는 말로 바꾼다. 모르는 코드는 내부 용어를 그대로 보이지 않는다 */
 const ACTION_LABEL: Record<string, string> = { created: "접수", classified: "분류", assigned: "담당 배정", drafted: "초안 작성", checked: "검사", approved: "승인", sent: "보내기", rejected: "거절", dismissed: "거절", held: "보류", resumed: "재개", escalated: "원장 보고", completed: "처리 완료", risk_reclassified: "위험 분류 변경", message_added: "글 추가", cancelled: "취소", care_updated: "입력 수정" };
 const actionLabel = (a: string) => ACTION_LABEL[a] ?? "처리 기록";
 
-/** 판단 필요 카드에는 감독 AI가 쓴 이유 한 줄(card.draft.risk_reason)이 올 수 있다. 없으면 화면이 기본 문구를 쓴다 */
+/** 판단 필요 카드에는 슈퍼바이저 에이전트가 쓴 이유 한 줄(card.draft.risk_reason)이 올 수 있다. 없으면 화면이 기본 문구를 쓴다 */
 export type CardWithReason = Card & { riskReason?: string; hasDispatch: boolean; riskReleased: boolean };
 
 // 검토 목록에서 빠진 것만으로 해제를 판단하지 않는다. 요청 이력에서 같은 H6 보류의 해제를 확인한다.
@@ -134,13 +137,14 @@ export const useCards = (filter: InboxFilter, type: TypeFilter = "all") => {
     queryKey: ["cards", "list", filter, type, role],
     queryFn: async (): Promise<CardsResult> => {
       const apiFilter = UI_TO_API_FILTER[filter];
-      /* 교사는 원장 보고 카드를 처리하지 못한다(API 403). 같은 요청의 답장 카드와 겹쳐 두 줄로 보이므로 목록에서 뺀다.
-         빼고 나면 서버가 준 종류별 숫자가 맞지 않아서, 교사는 종류 없이 받아 온 뒤 화면에서 나누고 숫자도 다시 센다 */
+      /* 교사는 원장 보고 카드도 읽는다. 문의·규칙 제안 분류에 맞춰 종류별 숫자를 다시 센다 */
       const result = await api<CardList>(`/api/v1/cards?filter=${apiFilter}&size=100${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
       const counts = Object.fromEntries(Object.entries(result.counts).map(([key, value]) => [API_TO_UI_FILTER[key as ApiInboxFilter], value])) as Record<InboxFilter, number>;
       const typeCounts = { all: 0, complaint: 0, consultation: 0, inquiry: 0, rule: 0, ...((result as { type_counts?: Partial<Record<TypeFilter, number>> }).type_counts ?? {}) };
       if (!teacher) return { items: result.items.map((item) => cardFromItem(item, filter)), counts, typeCounts };
-      const own = result.items.filter((item) => item.kind !== "director_report");
+      // 같은 목록에 답장 등 다른 카드가 없는 요청만 원장 보고로 보여 중복을 막는다.
+      const teacherItems = (items: CardItem[]) => items.filter((item) => item.kind !== "director_report" || !item.request_id || !items.some((other) => other.kind !== "director_report" && other.request_id === item.request_id));
+      const own = teacherItems(result.items);
       /* 규칙 제안 카드는 학부모 문의가 아니라서 문의·상담·민원 숫자에 넣지 않고 따로 센다 */
       const isRule = (item: CardItem) => item.kind === "rule_proposal";
       /* 화면은 민원·상담이 아닌 요청을 모두 문의로 보여 주므로(requestType) 숫자도 같은 기준으로 센다 */
@@ -148,11 +152,11 @@ export const useCards = (filter: InboxFilter, type: TypeFilter = "all") => {
       const byType = (t: Exclude<TypeFilter, "all" | "rule">) => own.filter((item) => !isRule(item) && typeOf(item) === (t === "consultation" ? "consult" : t)).length;
       const recount = { all: own.length, complaint: byType("complaint"), consultation: byType("consultation"), inquiry: byType("inquiry"), rule: own.filter(isRule).length };
       const shown = type === "all" ? own : type === "rule" ? own.filter(isRule) : own.filter((item) => !isRule(item) && typeOf(item) === (type === "consultation" ? "consult" : type));
-      /* 서버가 주는 상태별 숫자는 원장 보고 카드를 포함한다. 교사 목록과 맞도록 다른 상태도 같은 기준으로 다시 센다 */
+      /* 다른 상태도 표시한 카드 수로 센다 */
       const others = await Promise.all(
         ALL_FILTERS.filter((f) => f !== filter).map((f) =>
           api<CardList>(`/api/v1/cards?filter=${UI_TO_API_FILTER[f]}&size=100`)
-            .then((r) => [f, r.items.filter((item) => item.kind !== "director_report").length] as const)
+            .then((r) => [f, teacherItems(r.items).length] as const)
             .catch(() => [f, counts[f]] as const),
         ),
       );

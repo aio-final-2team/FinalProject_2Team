@@ -1,0 +1,461 @@
+{
+  "commit": "ad2958df",
+  "postgres": "16.16 (Debian 16.16-1.pgdg12+1)",
+  "database": "shared-server-per-run",
+  "model_calls": 0,
+  "sets": [
+    {
+      "meta": {
+        "stamp": "2026-12-01T03:00:00+09:00",
+        "failure": "2026-12-01T03:00:00+09:00",
+        "rows": 100,
+        "files": {
+          "0.bin": "230e87ec762302c68b5a0368441f0ac43c9b0349b93c160b26b78a125ff57557",
+          "1.bin": "edad3540aeb2a6358937bf989293496b6b9d782891ef5485aa94b336ebb6f52a",
+          "2.bin": "9c0c59ba3edb1383a6c6786a1e013cfd691b7b2a4261b7eb5c9f03a56efcb4e2",
+          "3.bin": "d61de67b266afe204e4ff4b35cf71d93d6e0753facc6474bc3e8d036a80b4d2b"
+        },
+        "checksums": {
+          "db.sql.gz": "9afd3aec11556dab3ec56e38932a86f81c089f93eb260b6eb91434452afcf200",
+          "media.tar.gz": "886829b81c201f387a1520251be38813fbe1e87865038f92fd557fe9c34477b4"
+        },
+        "db_bytes": 1424,
+        "media_bytes": 263139
+      },
+      "runs": [
+        {
+          "database": "t_c7237b485829_restore_1_1",
+          "restore_ms": 481.957,
+          "restored": 100,
+          "restored_files": 4,
+          "snapshot_errors": 0,
+          "gap_hours": 0.0,
+          "missing_new_rows": 0,
+          "missing_new_files": 0
+        },
+        {
+          "database": "t_c7237b485829_restore_1_2",
+          "restore_ms": 237.816,
+          "restored": 100,
+          "restored_files": 4,
+          "snapshot_errors": 0,
+          "gap_hours": 0.0,
+          "missing_new_rows": 0,
+          "missing_new_files": 0
+        },
+        {
+          "database": "t_c7237b485829_restore_1_3",
+          "restore_ms": 224.688,
+          "restored": 100,
+          "restored_files": 4,
+          "snapshot_errors": 0,
+          "gap_hours": 0.0,
+          "missing_new_rows": 0,
+          "missing_new_files": 0
+        }
+      ],
+      "median_ms": 237.816
+    },
+    {
+      "meta": {
+        "stamp": "2026-12-02T03:00:00+09:00",
+        "failure": "2026-12-02T04:00:00+09:00",
+        "rows": 200,
+        "files": {
+          "0.bin": "61e27b8b6377e69969838f771b4bc5cec82645d4ed6aa247f0c6bfdf87af40b1",
+          "5.bin": "dca6a00a0300f8f99f1a56a735cd9596e61c06f9acb06d193819c90f497422b2",
+          "1.bin": "678b340e62722a6aad79eb56edee2af968e7c4a439c1f70c553191a8a99f2b42",
+          "7.bin": "685a02a9e70dcafb60d0a65d118d3830a563927a7b4810a375483e3cd030e92a",
+          "2.bin": "2eae215ff154b236da37701ad3afb811b90f661d6f0b489b6d9596e4e7411334",
+          "6.bin": "480b72aab28bb6cd40ffdb9ebd39e3816f6c8a037a9d77e86966f27a55e8b146",
+          "4.bin": "f744169fde13c3756916c834d849803d4be2b6a47a3694dba47215c9960f3010",
+          "3.bin": "c15e58e0059eecea6110bc559ed38f3872af1664f5d828bcef5222f764915548"
+        },
+        "checksums": {
+          "db.sql.gz": "1efafdd1dc43c3c6e86aca0a48e85b4cead8206117e219a2adf0e8177cc2d336",
+          "media.tar.gz": "a30d2235c51ee6553d47ea22668bb0e76d020b18ff07ce7f81f7d5eae38295eb"
+        },
+        "db_bytes": 2211,
+        "media_bytes": 526168
+      },
+      "runs": [
+        {
+          "database": "t_c7237b485829_restore_2_1",
+          "restore_ms": 161.329,
+          "restored": 200,
+          "restored_files": 8,
+          "snapshot_errors": 0,
+          "gap_hours": 1.0,
+          "missing_new_rows": 1,
+          "missing_new_files": 1
+        },
+        {
+          "database": "t_c7237b485829_restore_2_2",
+          "restore_ms": 241.997,
+          "restored": 200,
+          "restored_files": 8,
+          "snapshot_errors": 0,
+          "gap_hours": 1.0,
+          "missing_new_rows": 1,
+          "missing_new_files": 1
+        },
+        {
+          "database": "t_c7237b485829_restore_2_3",
+          "restore_ms": 218.174,
+          "restored": 200,
+          "restored_files": 8,
+          "snapshot_errors": 0,
+          "gap_hours": 1.0,
+          "missing_new_rows": 1,
+          "missing_new_files": 1
+        }
+      ],
+      "median_ms": 218.174
+    },
+    {
+      "meta": {
+        "stamp": "2026-12-03T03:00:00+09:00",
+        "failure": "2026-12-03T09:00:00+09:00",
+        "rows": 300,
+        "files": {
+          "8.bin": "4aebcb12d9d2fcaaee6f48172d8e49bd68448104f60cc24bd952263b58b49ea2",
+          "10.bin": "6aad71ae5819619311b04962aea784e93449fde43ca182da4916c9953ecf6478",
+          "0.bin": "9661b1ee72c9cad9078b322e7a8765c5f43c753173517b5119cd6dd519750076",
+          "5.bin": "231bb6f325a22faaa802ce8d75bff08795d39cfcc953de71720eb330ea759eaa",
+          "1.bin": "ede9f26fdcb9060f6f607660e265479350f4b57dded68af1b380733f7b46e1af",
+          "11.bin": "725b74cb5be46677a19d7b01b18ca7b8bf7b50f8630fb06ab6b2d43781ededa1",
+          "9.bin": "9f62bfe2803bbfc34e8c5029200e8d2e8d9a483f91400f5fa9dcc11cf8d4fe53",
+          "7.bin": "f416a4dd2851672b4913d047bf383a5d9993275e5875b65927632ef86cd8ef97",
+          "2.bin": "e71b8614e528531e5f937ad3130d6d655c80d309401140d4f61f02c3120c3c76",
+          "6.bin": "042cdb64766523c05c4d086976bbd40df1f3acfce6b4c3569555a8c5dc4a5a89",
+          "4.bin": "46d305275d030f64bc33f8e26535db4c9e705c0fdbc669869a8afb931901b420",
+          "3.bin": "b7f65a7a523c27f2dc983bd631b24cedf853042c0c49db0ac0febfbe2a1c5431"
+        },
+        "checksums": {
+          "db.sql.gz": "771f4614f7614ed70af025afe4a0d3d18a7a448b78a49d1b51acbd798bcff227",
+          "media.tar.gz": "a90eb896ee4fa8d9ca51063361176ee45a4c71ad20d019c64eca67fcece0cbb7"
+        },
+        "db_bytes": 2939,
+        "media_bytes": 789167
+      },
+      "runs": [
+        {
+          "database": "t_c7237b485829_restore_3_1",
+          "restore_ms": 290.972,
+          "restored": 300,
+          "restored_files": 12,
+          "snapshot_errors": 0,
+          "gap_hours": 6.0,
+          "missing_new_rows": 6,
+          "missing_new_files": 6
+        },
+        {
+          "database": "t_c7237b485829_restore_3_2",
+          "restore_ms": 218.653,
+          "restored": 300,
+          "restored_files": 12,
+          "snapshot_errors": 0,
+          "gap_hours": 6.0,
+          "missing_new_rows": 6,
+          "missing_new_files": 6
+        },
+        {
+          "database": "t_c7237b485829_restore_3_3",
+          "restore_ms": 262.874,
+          "restored": 300,
+          "restored_files": 12,
+          "snapshot_errors": 0,
+          "gap_hours": 6.0,
+          "missing_new_rows": 6,
+          "missing_new_files": 6
+        }
+      ],
+      "median_ms": 262.874
+    },
+    {
+      "meta": {
+        "stamp": "2026-12-04T03:00:00+09:00",
+        "failure": "2026-12-04T15:00:00+09:00",
+        "rows": 400,
+        "files": {
+          "8.bin": "33e5f33f9b2cbb9fc127651dab9689ae21d2d3454002e5bbd937c015c3033b6c",
+          "10.bin": "b3de4e61be85d993febcc3eb694746389136e39c7072dc525e869c08a243d88e",
+          "15.bin": "ac60330b913c526c1989527b0ae1710f930b1b36073195798ae406bd3f0a90f2",
+          "0.bin": "ca088c6b63aba9755aef94a9de833e9631808735d59d67e72f3ac7e0d46a8de6",
+          "5.bin": "896d1edb9f8c913a21ca7075527b6465006abb11f422c67837ba635702a5c9b3",
+          "1.bin": "b68767ada88edf24d7c63320afa13ed91426ac152b64f042a9372c08945eca63",
+          "12.bin": "8c6713ea43f4c3f387335b3743a398c0c1bf24979fc1311cfdfa91a24e1bfdf9",
+          "14.bin": "16a1245014346b612ec562ed6c108d98eeac8042b13685119ca8fa21298d0063",
+          "11.bin": "6f871f2905433ad7f7f05a77fd75dd2ef0ad2982a5a4ea4f7854d77cb37fe2ca",
+          "9.bin": "325511cac9781b4af85b6f790e78748e2a9e2909dc6191141fb7622da5e3947a",
+          "7.bin": "47ccfec675d3f3cc021a5c5c8c2f6d998005a3dedc12bac61dc6a19d40a8f4ae",
+          "2.bin": "1dda8a7eb5daef0ae35e612616a3366c291026e787b930e80602e6bc085ffa0d",
+          "6.bin": "5993043318a1b182088df7907eb9ce4f8d5bcd988a2b59f02d5524337f0e2c9c",
+          "4.bin": "d31c76b7d4bc2b7e625aa5b014529fbf372d7408b1d2d8ddf88fb197efd4e0ff",
+          "3.bin": "59c27d0221ed88119a78601d313d9914977e4ac02e20625ce2f813e91a70e971",
+          "13.bin": "2f3e80e9badaf26cb39ae3d5870e18af0dfc79f651c30c65d32f62571c33fbf6"
+        },
+        "checksums": {
+          "db.sql.gz": "f40009b686d316868f45e7dad2de567faf8643f522d0696981aad4b3bd387b30",
+          "media.tar.gz": "0b1c9978f94ec8fcf980e6c38436a5ce82c8c012137e1f8be59de1d8b5cd5bc1"
+        },
+        "db_bytes": 3659,
+        "media_bytes": 1052191
+      },
+      "runs": [
+        {
+          "database": "t_c7237b485829_restore_4_1",
+          "restore_ms": 399.904,
+          "restored": 400,
+          "restored_files": 16,
+          "snapshot_errors": 0,
+          "gap_hours": 12.0,
+          "missing_new_rows": 12,
+          "missing_new_files": 12
+        },
+        {
+          "database": "t_c7237b485829_restore_4_2",
+          "restore_ms": 318.874,
+          "restored": 400,
+          "restored_files": 16,
+          "snapshot_errors": 0,
+          "gap_hours": 12.0,
+          "missing_new_rows": 12,
+          "missing_new_files": 12
+        },
+        {
+          "database": "t_c7237b485829_restore_4_3",
+          "restore_ms": 384.56,
+          "restored": 400,
+          "restored_files": 16,
+          "snapshot_errors": 0,
+          "gap_hours": 12.0,
+          "missing_new_rows": 12,
+          "missing_new_files": 12
+        }
+      ],
+      "median_ms": 384.56
+    },
+    {
+      "meta": {
+        "stamp": "2026-12-05T03:00:00+09:00",
+        "failure": "2026-12-05T21:00:00+09:00",
+        "rows": 500,
+        "files": {
+          "8.bin": "d4a8f5f7ea533285fd8b9a9a275c2af44a7c4a515dc1de5fff600684603101dc",
+          "10.bin": "3a4ebe0c28695ec3bcf3ec0759fa936c030ecc3eb364092564ef310a82f0a62c",
+          "17.bin": "56ffeae4d655ff76f6d0dfd73cb0c3acda2050fb8b6189cbd65cc69255f0d2cf",
+          "15.bin": "e19d37f4486eab9786341c994b75cc96259eb8d922678966a50964adc655ee48",
+          "0.bin": "7e03742be21474137c906cc24436250b052fdff78e27404bc93a535c7cb4aa52",
+          "5.bin": "0f4291aedc11f839cfaa3c3253afcd8af2a2cd7998f59bf894b9957339358df6",
+          "16.bin": "b3356d17c9da5b0321a10cab4e5a18db808417de9ff76cb2af8c8dd3e9d4b7c4",
+          "1.bin": "f49969d28da6d0d48ff69a24b1f1c8cc4d6ca7c80b622a12957a2f7d991ff473",
+          "12.bin": "c66a590544952023bd4ca4a3e98264c6ae4135c7bdeeab7d3762a61a02c26976",
+          "14.bin": "bf25732ada4a4d78fdbe9c9e0e54922d23a6a102cc523853c57874bc653ba8a4",
+          "18.bin": "ff03577a97e010d0413947a569ee303fa4b20ed22286d8aa75b06123f9fb03e9",
+          "11.bin": "af570267fdd2ee510d597c88ede14e44a9264540e464a1aa6192e4348612e566",
+          "9.bin": "9a806d3c993e4e28f4f24d791113fa9a4d65f2da4a377479eee152805ed293ff",
+          "7.bin": "e78f900fc59bcff29fcb56ca991c0bb2301c51de91e75825b9904a190fb95aae",
+          "2.bin": "9ea33da00371b5961de41cb5f40436513df63e556c9bdba4d4e57c0ff81fa7f6",
+          "6.bin": "47d329425c0976a0b1d8189abba056b7114f5ff892a185cd427935433fac65f6",
+          "4.bin": "3b934591743d8efc059bc063b97704ddaa5372ba83d38d91a3876e28e357e00f",
+          "19.bin": "be615e9e34532bf8d386a841f0ac03527887fb5c8538261272c71685fe38120c",
+          "3.bin": "dc648badd182bbdac6d0eef775e0d311d8499b7f6b15e1d017571df0543ee7e3",
+          "13.bin": "baf690781a20dfe239649a84daaae4bc381571e23cb1a43a86a8e221e913e0bd"
+        },
+        "checksums": {
+          "db.sql.gz": "9b3ac82ac0b99edc276aa30fbe0d73692dd769dc355a77e88748053373eb14ad",
+          "media.tar.gz": "0e2bc7f1bacc862b636d0282d428a882eb34a108a2426a4e82d894db197f8a9f"
+        },
+        "db_bytes": 4368,
+        "media_bytes": 1315142
+      },
+      "runs": [
+        {
+          "database": "t_c7237b485829_restore_5_1",
+          "restore_ms": 332.149,
+          "restored": 500,
+          "restored_files": 20,
+          "snapshot_errors": 0,
+          "gap_hours": 18.0,
+          "missing_new_rows": 18,
+          "missing_new_files": 18
+        },
+        {
+          "database": "t_c7237b485829_restore_5_2",
+          "restore_ms": 410.612,
+          "restored": 500,
+          "restored_files": 20,
+          "snapshot_errors": 0,
+          "gap_hours": 18.0,
+          "missing_new_rows": 18,
+          "missing_new_files": 18
+        },
+        {
+          "database": "t_c7237b485829_restore_5_3",
+          "restore_ms": 356.035,
+          "restored": 500,
+          "restored_files": 20,
+          "snapshot_errors": 0,
+          "gap_hours": 18.0,
+          "missing_new_rows": 18,
+          "missing_new_files": 18
+        }
+      ],
+      "median_ms": 356.035
+    },
+    {
+      "meta": {
+        "stamp": "2026-12-06T03:00:00+09:00",
+        "failure": "2026-12-07T02:00:00+09:00",
+        "rows": 600,
+        "files": {
+          "8.bin": "79007c1a2588893f734c14d0f47d611f9f4ef90169502f8a35f29b965c376bca",
+          "10.bin": "8e756e8e2964bb26f88c624cd92679e431b30474730eeac50e568cf96b6ec71b",
+          "23.bin": "a22ee6f34a35345a915a7739224606ff18d707e9b1c9eed2af9554e806829387",
+          "17.bin": "707a4250260ac387aac93eb12a51a74aa4954154c543a5d46b9aa0e0b6cfd562",
+          "15.bin": "8a26164679d76d498122be00109764a65b7833dfcd0c985c3b080e77734562bb",
+          "0.bin": "7ef101eda5062145545d621d2be1ba6e6171cf63c97ffbe715f4a99fe25d7991",
+          "5.bin": "7f21a7fb1448ded3847b14c2662287d64f6d4d0d3352d0e61ec3d885ef43be54",
+          "16.bin": "a288619791840d0a2cc1159a149d93db6a0139afa5cb9d3b6fdd939d033d33f2",
+          "1.bin": "79b57a728e6c66c413c4f89dca5cb53a8551c5a41fb3b7221141dea69863238f",
+          "12.bin": "cc336ca1a62085720b89a204a39818cdfd69a13f025a5623d03ced5b58ba39e2",
+          "20.bin": "7903681ebba524b896ea88fdf8876ee8d621ea763d24bea7887b1cfa536c2ded",
+          "14.bin": "2bdb5e614fe95a0d127d9f3364ec2c5737e4f523697397f17acf9de22565edfa",
+          "18.bin": "db4580b3591177e3457f9f31d2957eba46e125fea9e0940054c5ff3ba0182290",
+          "11.bin": "5771fd649a964fdb732f470e0cae3bfa6b5937bddd2fce0c12579616dd316ff1",
+          "9.bin": "09defaa9865572d663245f6b707e64d65e2fc3ab3360def818033cf3af66c345",
+          "7.bin": "71bfde2ef6ce4cacd6d3c9cccd5dc0d7b8e1207e006ba0eb46b200c21c36fbf1",
+          "2.bin": "1219297dcf2d6680dcee48a9010eca137f4fb3c07b745dc05826d2357e34a67b",
+          "22.bin": "698320e61968e9e3148e6b3a1788a08ca36da6e2c8023d10d76cdbeeb68080a2",
+          "6.bin": "19aa175596083239ad6c3ff5bc5647eeb134809fb1949edd839422f209bd9c51",
+          "4.bin": "62f8c423e4434382a2f77983482e682ebe0068afe3732176a8e27069f10ce288",
+          "19.bin": "f780e8c8e078ef3abe64215d408b0f7235bd42c9abe4c1284d27bcd782761e41",
+          "3.bin": "890f95276584d32017f234a5b360128932a1c91fe0ed273774d2ac57e42e73cf",
+          "21.bin": "9944c106c2ebc1f3457e7d88637867e5f93a5e29a76037a6f54f7d2445b7461e",
+          "13.bin": "ad1b6d28988c348c40856d58123c4b03cba18fdf9ed075cab18189dc9b07c63d"
+        },
+        "checksums": {
+          "db.sql.gz": "3be597ea6ef85c90ea40b2e4c71fa3d7dfe1cd5ab16d1186f92f10d62b5f3118",
+          "media.tar.gz": "4a46d0c69caa64dc12fc80686611ec437d471c2de8809a23b44df4ff6b890015"
+        },
+        "db_bytes": 5118,
+        "media_bytes": 1578208
+      },
+      "runs": [
+        {
+          "database": "t_c7237b485829_restore_6_1",
+          "restore_ms": 348.969,
+          "restored": 600,
+          "restored_files": 24,
+          "snapshot_errors": 0,
+          "gap_hours": 23.0,
+          "missing_new_rows": 23,
+          "missing_new_files": 23
+        },
+        {
+          "database": "t_c7237b485829_restore_6_2",
+          "restore_ms": 303.414,
+          "restored": 600,
+          "restored_files": 24,
+          "snapshot_errors": 0,
+          "gap_hours": 23.0,
+          "missing_new_rows": 23,
+          "missing_new_files": 23
+        },
+        {
+          "database": "t_c7237b485829_restore_6_3",
+          "restore_ms": 259.519,
+          "restored": 600,
+          "restored_files": 24,
+          "snapshot_errors": 0,
+          "gap_hours": 23.0,
+          "missing_new_rows": 23,
+          "missing_new_files": 23
+        }
+      ],
+      "median_ms": 303.414
+    },
+    {
+      "meta": {
+        "stamp": "2026-12-07T03:00:00+09:00",
+        "failure": "2026-12-09T02:00:00+09:00",
+        "rows": 700,
+        "files": {
+          "8.bin": "1d77c484c2fd72dedf1fb81e2325f360b4a68631bea48d38f1a2aa0f50e8f28f",
+          "10.bin": "1cfda0bff008649dbcb133c17ad6c58f40ac2a6018403f7dde9c340963b2e27d",
+          "23.bin": "53c40f654612d22c5e78e5b647f4bf013779e1757ca2296d6a1769d00ae5dd64",
+          "17.bin": "a15a567f98391421f325babe6414257e796bec63456c1183161929c271ca0337",
+          "15.bin": "65acd57a947c228251dc99129a02c45d6017d0feee200ed4539ee42bbfc23d46",
+          "26.bin": "bfc0683e9690bf3fa6dfdcaaa234a1e2faf0d9ef317866126f04b7bae43eaf21",
+          "0.bin": "10145f9dbae84a8e3bd3cdaf8807ed492c35a6288ace76f5f4e88560a59ad66a",
+          "27.bin": "529cf1159759ff3644aa5f0a3d849d4f8c73b1693d91183f57e7e4f5c7235ba4",
+          "5.bin": "12545b0f026050689cf04620c3d087e39c69bf3dc3162e32f68ddd444b83368f",
+          "16.bin": "ac8baf23af7f67b72be17eab5971a7afe31d8362fe864943ea036d4a3c3a3f86",
+          "1.bin": "9f4749c1d2f2d2cd3b81507105df197e0cfd42f3b3368e6f35fa8f7f8dbb3399",
+          "12.bin": "f3c4f185ee87e68c7e40b289a1e49fcb05228f202874b5dc9cefb8868a434777",
+          "20.bin": "f90b81d59665e8096ab0bdb94b122b5e5db6242b5cdd5f29d97693600f08c30f",
+          "14.bin": "6171546775dd3becad428070bde425855d663218db69d7ea6c60c13d69baf1ad",
+          "18.bin": "e501e2533991525b2d7e392505e41592bc8e1e4437519f893c4f02ef54abd599",
+          "11.bin": "2212d46fb966256f926f0aefe1538492b12f436c2ebae43832c479d32a3a6afe",
+          "9.bin": "5cfa906a646d1cb766da258c8fccd42e3910d5a722d1f4dd18d018799dc10d72",
+          "7.bin": "6e25eff75e4850820671d9d8af299b145153894fc900b39d08e812a4bd4b256b",
+          "2.bin": "12d01eae2c9de1bd1ae4f14798fc97fea8afceabe915d9f0dc6d7b1be353c645",
+          "22.bin": "7437db68e83aee96b390b00b30b85f2b622fd6d297b6fb828d82aad461b5bd5e",
+          "25.bin": "ded8fd8f4c88e7395f907ea2568272c9b8b3837f70f2b31550bd03b89902df1d",
+          "6.bin": "f12c6239baeee48f77ebe74a86e8873e9b7daa1f6a177d7f0b3e9c8c86f9f5a9",
+          "4.bin": "0546dc08b68abafd47830b0762dcee5a549196368e7b353b06dffa881de8350b",
+          "24.bin": "d3d164bed58478377190c41f38db36c6d9c9b0d3faaf015d12e4982d5bc256f5",
+          "19.bin": "27d301d7abe9dc623638665a460c33596c9e0ab15895d737cda4590f732c16e3",
+          "3.bin": "fae730884e68d042bdbb5f3b299ea9eee66be11e8701da5187cd63606bbfbf43",
+          "21.bin": "327023efc9ba82f98b3da6698f37cb58146584ceca419a62eb38134199ead174",
+          "13.bin": "1e1fba84d7999a88fc9deae14f5dcfd2f24b6078bff393782abc6066af705066"
+        },
+        "checksums": {
+          "db.sql.gz": "b6c13bc0cc97c4ad6e231c9dc1404466fc4d6778ad8a9440dbe1fa4a4af37a06",
+          "media.tar.gz": "804373187a040809d27aa1d946895223c4d8986acff1808526be29ef818c013e"
+        },
+        "db_bytes": 5947,
+        "media_bytes": 1841182
+      },
+      "runs": [
+        {
+          "database": "t_c7237b485829_restore_7_1",
+          "restore_ms": 278.779,
+          "restored": 700,
+          "restored_files": 28,
+          "snapshot_errors": 0,
+          "gap_hours": 47.0,
+          "missing_new_rows": 47,
+          "missing_new_files": 47
+        },
+        {
+          "database": "t_c7237b485829_restore_7_2",
+          "restore_ms": 296.298,
+          "restored": 700,
+          "restored_files": 28,
+          "snapshot_errors": 0,
+          "gap_hours": 47.0,
+          "missing_new_rows": 47,
+          "missing_new_files": 47
+        },
+        {
+          "database": "t_c7237b485829_restore_7_3",
+          "restore_ms": 470.259,
+          "restored": 700,
+          "restored_files": 28,
+          "snapshot_errors": 0,
+          "gap_hours": 47.0,
+          "missing_new_rows": 47,
+          "missing_new_files": 47
+        }
+      ],
+      "median_ms": 296.298
+    }
+  ],
+  "median_ms": 296.298,
+  "max_ms": 481.957,
+  "min_ms": 161.329,
+  "restored_database_count": 21,
+  "remaining_restore_databases": 0
+}

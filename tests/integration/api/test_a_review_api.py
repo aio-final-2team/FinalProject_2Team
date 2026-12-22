@@ -94,7 +94,7 @@ def test_filter_before_page(client, teacher):
     for page, rid in enumerate((second, first), 1):
         data = client.get(URL, headers=teacher, params=dict(kind="needs_info", size=1, page=page)).json()
         assert data["total"] == 2 and data["items"][0]["id"] == str(rid)
-        assert set(data["items"][0]) == {"id", "version", "kind", "reason", "target", "allowed_actions"}
+        assert set(data["items"][0]) == {"id", "version", "kind", "reason", "target", "allowed_actions", "child_name", "request_preview", "event_check"}
     assert client.get(URL, headers=teacher, params=dict(classroom_id=str(seed.CLASS_SUN))).json()["total"] == 0
 
 
@@ -220,3 +220,12 @@ def test_mock_scope_notice_only_once_and_plain_notice_never_sends(client, direct
     monkeypatch.setattr(store, "_mock_proposal", lambda req: {"intent": "notice"})
     plain, _ = store.create_request(parent, body="[TEST] 단순 전달", client_request_id=str(uuid4()), **args)
     assert plain.status == "awaiting_review" and not store.cards_of(plain.id) and len(store.messages_of(plain.id)) == 1
+
+
+def test_request_title_context_in_both_backends(client, teacher, mode):
+    source = request_source(mode)
+    prepare("consultation", "consult_slots", source=source)
+    item, = client.get(URL, headers=teacher).json()["items"]
+    assert item["child_name"] == store.state().children[seed.CHILD].display_name
+    assert item["request_preview"] == "[TEST] 상담도 해주세요"
+    assert item["event_check"] is None

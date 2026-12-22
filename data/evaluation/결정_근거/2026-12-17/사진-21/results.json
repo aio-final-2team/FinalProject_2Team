@@ -1,0 +1,22 @@
+{
+  "commit": "ad2958df",
+  "strength": "측정(가상 분포)",
+  "cases": [
+    {
+      "inference_slots": 1,
+      "photos": 20,
+      "seconds": 0.286,
+      "peak": 1
+    },
+    {
+      "inference_slots": 2,
+      "photos": 20,
+      "seconds": 0.1626,
+      "peak": 2
+    }
+  ],
+  "org_lock_acquired_while_detector_waiting": true,
+  "org_lock_ms": 1.424,
+  "ai_backend": "10ms response stub; no real inference",
+  "lock_path": "shared pre-inference path, legacy post-processing branch"
+}

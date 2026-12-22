@@ -1,0 +1,52 @@
+{
+  "364": {
+    "purged": 0,
+    "remain": {
+      "solo": {
+        "rows": 5,
+        "files": 5
+      },
+      "group": {
+        "rows": 5,
+        "files": 5
+      },
+      "retag": {
+        "rows": 5,
+        "files": 5
+      },
+      "note": {
+        "rows": 5,
+        "files": 5
+      },
+      "legacy": {
+        "rows": 5,
+        "files": 5
+      }
+    }
+  },
+  "365": {
+    "purged": 1,
+    "remain": {
+      "solo": {
+        "rows": 0,
+        "files": 0
+      },
+      "group": {
+        "rows": 5,
+        "files": 5
+      },
+      "retag": {
+        "rows": 5,
+        "files": 5
+      },
+      "note": {
+        "rows": 5,
+        "files": 5
+      },
+      "legacy": {
+        "rows": 5,
+        "files": 5
+      }
+    }
+  }
+}

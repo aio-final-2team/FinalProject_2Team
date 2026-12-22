@@ -1,0 +1,14 @@
+{
+  "checked": "2026-12-17",
+  "sources": [
+    {
+      "url": "https://developers.openai.com/api/docs/guides/your-data",
+      "final_url": "https://developers.openai.com/api/docs/guides/your-data",
+      "checked": "2026-12-17",
+      "status": 200,
+      "sha256": "5ea160d71c870341987a80df52d0db0abc1c957f52df30eee5cf29238eadff67",
+      "bytes": 464182,
+      "claim": "명시적으로 데이터 공유를 선택하지 않으면 API 입력을 모델 학습·개선에 쓰지 않아요."
+    }
+  ]
+}

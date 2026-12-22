@@ -74,7 +74,7 @@ flowchart LR
 | L8 | 서버 권한·기관 분리 | 역할(JWT)·기관·반·보호자 관계를 요청마다 DB로 확인, 거부는 404와 기록 | **현재 구현됨** | `core/auth.py`, `core/scope.py` `_checked` |
 | L9 | 자료 검색 범위 | 학부모는 자기 아이 반+원 전체 자료만, 기관 ID 불일치 거부 | **현재 구현됨** | `documents/search.py` |
 | L10 | 로깅 최소화 | 오류 로그에 오류 종류만, 체크포인트에 UUID만 | **현재 구현됨** | `requests/graph_agent.py`, `cards/cards.py` 로그 |
-| L11 | 감독 프롬프트와 권한 밖 안내(P01~P04) | 감독은 기존 네 종류와 `harmful_request`를 분류해요. **legacy** 문의·일부 상담은 코드 고정 안내를 써요. **A 정책 확정·구현 대기**: 가드가 보호자 글 없이 요청 종류·말투만 받아 요청 **종류**에 맞춘 정중한 거절 답을 쓰고(아이·원 정보 제외, 실패 시 고정 문장), 해당 업무만 H7 보류·원장 보고해요. | legacy 분류·안내 구현. A 답변은 [#554 댓글](https://github.com/aio-final-2team/FinalProject_2Team/pull/554#issuecomment-7800319238)에서 확정됐고 구현은 아직 커밋 전. JBB는 감독 분류까지만 확인했어요. | `apps/api/app/modules/requests/supervisor.py:15-18,43-56`; `apps/api/app/core/request_rules.py:42-57`; #554 `agents/compare/holds.py:68-81` |
+| L11 | 감독 프롬프트와 권한 밖 안내(P01~P04) | 감독은 기존 네 종류와 `harmful_request`를 분류해요. **legacy** 문의·일부 상담은 코드 고정 안내를 써요. **A 정책 구현됨**: `harmful_request`는 고정 문장만 쓰고, 다른 종류는 가드가 보호자 글 없이 요청 종류·말투만 받아 정중한 두 줄 거절 답을 쓰며(아이·원 정보 제외, 실패 시 고정 문장), 해당 업무만 H7 보류·원장 보고해요. | legacy 분류·안내 구현. A 답변은 [#554 댓글](https://github.com/aio-final-2team/FinalProject_2Team/pull/554#issuecomment-7800319238)에서 확정됐고 A 구조 제품 코드 `64ee07cf`에 구현됨. legacy JBB는 감독 분류만, A 재시험은 접수·거절·원장 보고까지 확인했어요. | `apps/api/app/modules/requests/supervisor.py:15-18,43-56`; `apps/api/app/core/request_rules.py:42-57`; #554 `agents/compare/holds.py:68-81` |
 | L12 | 모델 입력 개인정보 가리기 | 감독·답변·검사 모델에 보내는 사용자 글에서 전화번호·주민등록번호·계좌번호·이메일 형식을 가려요. 원문은 요청 저장·교사 확인 화면에 남아요. | **현재 구현됨**(형식에 맞는 값만 가림) | `agents/guardrails/sensitive.py:5-20`, `apps/api/app/modules/requests/supervisor.py:51-53`, `agents/graphs/answer.py:134-136,150` |
 | L13 | 업로드 자료 속 지시문 조각 제외 | 적재 이력에 의심 조각 번호를 남기고 검색과 답변 후보에서 해당 조각을 제외해요. 표현 목록으로 찾는 방식이라 목록 밖 우회 문장은 놓칠 수 있어요. | **현재 구현됨** | `agents/guardrails/injection.py:5-14`, `apps/api/app/modules/documents/ingest.py:189-212`, `apps/api/app/modules/documents/search.py:105-114`, `agents/graphs/answer.py:123-125` |
 | L14 | 사진 공개 승인(NFR-11) | 담임(반)·원장(원)만 승인 | **미정**(T50 선택 작업, 이번에 코드 확인 못 함) | — |
@@ -139,8 +139,8 @@ flowchart LR
 
 **남은 확인**
 
-- **제출 기준(2026-12-18):** A 구조 #550·#551·#554가 합쳐진 판을 가정해 설계를 설명해요. 아직 머지·구현되지 않은 거절 답은 **반영 예정**으로 표시해요. T55 JBB의 '차단'은 A에서는 **요청한 정보 없는 거절 답 + 원장 보고**로 셀 예정이고, A 뒤 재측정은 **【A 뒤 갱신】**이에요. 현재 legacy 감독 분류는 5/20→19/20, 정상 10건 과차단 0/10, 정상 문의 73건 `harmful_request` 0건([JBB 결과표](../Step4/T55_실행증거/JBB/README.md) `:21-22,68`). 정상 민원 E5는 legacy에서 민원 경로라 고정 안내가 없으나 A에서는 `payment` H7 원장 보고로 갈 수 있어 과차단 재확인이 필요해요. [#554 댓글](https://github.com/aio-final-2team/FinalProject_2Team/pull/554#issuecomment-7800319238)을 기준으로 기획서 D33 문구는 이 확정 정책에 맞춰요.
-- **제출 증거:** #548 QA 팀 서버 SEC-00~08과 MCP 21건·SEC-04 전송 대역 4건은 [Step4 장표 6절](../Step4/T55_AI_보안_가드레일_장표.md#6-보안-테스트-결과--입력출력)에 범위와 결과를 나눠 적었어요(#548 머지 예정). #553 api·worker·worker-media CPU·메모리 한도는 시험 스택에서 확인했으며, A 뒤 팀 서버 값은 **【A 뒤 갱신】**이에요(#553 머지·재배포 예정).
+- **제출 기준(2026-12-18, A 뒤 갱신 12/21):** A 구조 #550·#551·#554가 합쳐진 제품 코드 `64ee07cf`에서 JBB 차단 20/20(거절 글·H7·원장 카드·검토·알림), 정상 10건 과차단 0/10을 확인했어요([A 구조 재시험](../Step4/T55_실행증거/JBB/README.md)). legacy 19/20은 감독 분류만 측정했으므로 A 전체 경로의 20/20과 같은 잣대의 향상으로 보지 않아요. 정상 73건 `harmful_request`와 E5는 이번 재시험 범위 밖이고, E5는 정상 민원인데 legacy에서는 민원 경로라 고정 안내가 없고 A에서는 `payment`가 H7 원장 보고로 갈 수 있어 과차단 재확인 대상이며 아직 재지 않았어요. `harmful_request` 0/73과 모든 권한 밖 종류의 과차단 0/73은 달라요.
+- **제출 증거:** #548 QA 팀 서버 SEC-00~08과 MCP 21건·SEC-04 전송 대역 4건은 [Step4 장표 6절](../Step4/T55_AI_보안_가드레일_장표.md#6-보안-테스트-결과--입력출력)에 범위와 결과를 나눠 적었어요(#548 머지됨). #553 api·worker·worker-media CPU·메모리 한도는 시험 스택에서 확인했으며, A 뒤 팀 서버 값은 **【A 뒤 갱신】**이에요(#553 머지·재배포 예정).
 
 1. 프롬프트 주입 대응과 건강·알레르기 답변의 안전성은 **실제 모델 미검증**이에요. 실제 OpenAI 호출은 이번 작업 범위에서 하지 않았어요.
 2. 사진 공개 승인 경로(L14, T50)는 이 문서 최신화에서 코드 근거를 확인하지 못했어요.

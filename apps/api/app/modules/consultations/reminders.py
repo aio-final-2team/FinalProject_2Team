@@ -12,6 +12,7 @@ from app.core.errors import ApiError
 from app.core.schedule import KST, deliver_after
 from app.modules.consultations.slots import find_consult_slots, slot_rules
 from app.modules.consultations.bookings import lock_resources
+from app.modules.notifications import audit
 from app.modules.requests.events import record
 
 
@@ -165,14 +166,16 @@ def sweep_consultation_notifications(now=None, *, teacher_id=None, day=None):
             candidates = alternatives(connection, booking, until, now) if until else []
             saved = 0
             for recipient, key, after in pending:
-                saved += connection.execute(text("""
+                created = connection.execute(text("""
                     INSERT INTO notifications(org_id,recipient_id,request_id,kind,title,body,dedupe_key,
                                               deliver_after,next_attempt_at,created_at)
                     VALUES (:org,:recipient,:request,:kind,:title,:body,:key,:after,:now,:now)
-                    ON CONFLICT (dedupe_key) DO NOTHING RETURNING id
+                    ON CONFLICT (dedupe_key) DO NOTHING RETURNING id,org_id,deliver_after
                 """), {"org": booking["org_id"], "recipient": recipient, "request": booking["request_id"],
                        "kind": kind, "title": NOTIFICATION_TITLES[kind], "body": message(booking, kind, candidates),
-                       "key": key, "after": after, "now": now}).scalar_one_or_none() is not None
+                       "key": key, "after": after, "now": now}).mappings().one_or_none()
+                audit.deferred(connection, created, now)
+                saved += created is not None
             if saved:
                 req = {"org_id": booking["org_id"], "id": booking["request_id"]}
                 record(connection, req, "consultation_reminded", booking_id=str(booking["id"]), kind=kind,

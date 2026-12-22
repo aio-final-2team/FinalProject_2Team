@@ -13,6 +13,18 @@ from agents.photos import decide, faces, org_model, quality
 from agents.photos.eval_faces import evaluate, evaluate_unknown_faces
 
 
+def test_can_send_to_ai_requires_all_faces_to_be_identified_and_consented():
+    from app.core.class_photos import can_send_to_ai
+
+    faces = [{"child_id": 1}, {"child_id": 2}]
+    roster = dict(classroom_children={1, 2}, gallery_children={1, 2}, face_consented={1, 2})
+    assert not can_send_to_ai([], {1, 2}, **roster)
+    assert can_send_to_ai([], {1, 2}, no_children_confirmed=True, **roster)
+    assert can_send_to_ai(faces, {1, 2}, **roster)
+    assert not can_send_to_ai(faces, {1}, **roster)
+    assert not can_send_to_ai([*faces, {"child_id": None}], {1, 2}, **roster)
+
+
 def image_bytes(image):
     output = BytesIO()
     image.save(output, "PNG")
@@ -129,7 +141,7 @@ def test_decision_probability_and_cosine_boundaries(monkeypatch):
                                                (0.399, 0.25, "ambiguous"),
                                                (0.399, 0.2499, "unknown")):
         model = SimpleNamespace(samples=np.array([[similarity]]),
-                                probabilities=lambda emb: {"a": probability, "b": 0.234, "c": 0.2, "d": 0.1})
+                                probabilities=lambda emb: {"a": probability, "b": 0.234, "c": 0.2, "d": 0.566 - probability})
         monkeypatch.setattr(decide, "get_model", lambda *args: model)
         result = decide.decide([face], "org", {"a": [[similarity]]}, "abcd", "abcd")[0]
         assert result["decision"] == expected
@@ -177,6 +189,26 @@ def test_classroom_and_consent_filter_candidates_without_raising_probability(mon
     assert result["candidates"] == [{"child_id": "eligible", "percent": 10}]
     assert decide.decide(detected, "org", {}, ["eligible"], [])[0]["decision"] == "unknown"
 
+
+
+def test_classroom_share_counts_only_that_classroom_children(monkeypatch):
+    """반이 둘인 원: 다른 반 아이들이 가져간 확률을 빼고 그 반 아이끼리 다시 나눠요."""
+    model = SimpleNamespace(samples=np.ones((1, 1)),
+                            probabilities=lambda emb: {"a": 0.35, "b": 0.1, "x": 0.3, "y": 0.25})
+    monkeypatch.setattr(decide, "get_model", lambda *args: model)
+    result = decide.decide([faces.Face([], 1, np.ones(1))], "org", {"a": [[1.0]], "b": [[1.0]]}, "ab", "abxy")[0]
+    assert result["decision"] == "auto" and result["child_id"] == "a"
+    assert result["candidates"] == [{"child_id": "a", "percent": 78}, {"child_id": "b", "percent": 22}]
+
+
+def test_other_classroom_child_first_is_never_automatic(monkeypatch):
+    """원 전체 1등이 다른 반 아이면(놀러 온 아이) 반 안 확률이 높아도 선생님 확인으로 남겨요."""
+    model = SimpleNamespace(samples=np.ones((1, 1)),
+                            probabilities=lambda emb: {"x": 0.5, "a": 0.45, "b": 0.05})
+    monkeypatch.setattr(decide, "get_model", lambda *args: model)
+    result = decide.decide([faces.Face([], 1, np.ones(1))], "org", {"a": [[1.0]], "b": [[1.0]]}, "ab", "abx")[0]
+    assert result["decision"] == "ambiguous" and result["child_id"] is None
+    assert result["candidates"] == [{"child_id": "a", "percent": 45}, {"child_id": "b", "percent": 5}]
 
 def test_blur_matches_virtual_photo_calibration():
     manifest = json.loads((faces.FIXTURE_DIR / "manifest.json").read_text())

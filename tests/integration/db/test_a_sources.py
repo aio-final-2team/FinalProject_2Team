@@ -1,8 +1,10 @@
 """[TEST] 문서 주인의 실제 조회·저장과 외부 도구 오류, 문서판별 배정 경계를 확인한다."""
 
+import json
 import sys
 from dataclasses import replace
 from datetime import datetime, timedelta
+from hashlib import sha256
 from types import SimpleNamespace
 from urllib.error import URLError
 from uuid import uuid4
@@ -11,6 +13,7 @@ import pytest
 from sqlalchemy import exc, text
 
 from app.core import config, users
+from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.documents import calendar, ingest, ports, public_sources, search, staff_ask
@@ -183,18 +186,20 @@ def test_public_miss_and_save(seeded_db, monkeypatch):
             assert conn.scalar(text("SELECT content FROM document_chunks WHERE id=:id"), dict(id=first)) == source["content"]
 
 
-@pytest.mark.parametrize("design,count", [("a", 1), ("legacy", 0)])
+@pytest.mark.parametrize("design,count", [("a", 2), ("legacy", 0)])
 def test_only_one_activation_per_version(seeded_db, pending, monkeypatch, design, count):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     body = f"- {EVENT}: 12월 23일"
     row, created = upload(body)
     assert created and row["ingest_status"] == "succeeded"
     assert not upload(body)[1]
-    assert upload(f"- {EVENT}: 12월 24일")[0]["status"] == "conflict_pending"
+    clash = upload(f"- {EVENT}: 12월 24일")[0]
+    assert clash["status"] == "conflict_pending"
+    # 판마다 한 번: 활성 판 하나 + 날짜가 어긋나 확인 대기가 된 판 하나(교사 확인으로 이어짐)
     assert len(pending) == count
     if count:
-        job, = pending
-        assert (job.source_kind, job.source_id, job.scope.classroom_id) == ("event_check", row["id"], ROOM)
+        assert sorted((j.source_kind, str(j.source_id), j.scope.classroom_id) for j in pending) == sorted(
+            ("event_check", str(r["id"]), ROOM) for r in (row, clash))
 
 
 def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch):
@@ -206,9 +211,27 @@ def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch
     assert len({i.input_version for i in pending}) == 1
     with seeded_db.begin() as conn:
         before = conn.scalar(text("SELECT count(*) FROM events"))
+        last_id = conn.scalar(text("SELECT coalesce(max(id),0) FROM events"))
+        tables = ("requests", "request_messages", "cards", "card_evidence", "approvals",
+                  "agent_dispatch", "agent_reviews")
+        business = {table: conn.scalars(text(f"SELECT to_jsonb(t) FROM {table} t ORDER BY 1")).all()
+                    for table in tables}
         calendar.listing(user, TODAY, TODAY + timedelta(days=10))
-        assert staff_ask.ask(user, EVENT, Model("DOCUMENT"), Model("CHECKER"))["evidence"]
-        assert conn.scalar(text("SELECT count(*) FROM events")) == before
+        result = staff_ask.ask(user, EVENT, Model("DOCUMENT"), Model("CHECKER"))
+        assert result["evidence"]
+        assert conn.scalar(text("SELECT count(*) FROM events")) == before + 1
+        added = conn.execute(text("SELECT action,detail FROM events WHERE id>:id ORDER BY id"),
+                             dict(id=last_id)).mappings().all()
+        assert [row["action"] for row in added] == ["tool_called"]
+        detail = added[0]["detail"]
+        assert {key: detail[key] for key in ("tool", "chars", "sha")} == {
+            "tool": "staff_ask", "chars": len(EVENT), "sha": sha256(EVENT.encode()).hexdigest()}
+        assert set(detail) == {"tool", "chars", "sha", "evidence_count", "trace_id"}
+        assert detail["evidence_count"] == len(result["evidence"])
+        assert detail["trace_id"] == active_trace_id.get()
+        assert EVENT not in json.dumps(detail, ensure_ascii=False)
+        assert business == {table: conn.scalars(text(f"SELECT to_jsonb(t) FROM {table} t ORDER BY 1")).all()
+                            for table in tables}
         assert len(pending) == 2
 
 

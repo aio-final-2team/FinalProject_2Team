@@ -11,7 +11,7 @@ def _agreed(user):
             if (org, uid, version) == (user.org_id, user.id, CONSENT_VERSION)}
 
 
-def get(user):
+def get(user, connection=None):
     with store._lock:
         return rules.view(user.role, _agreed(user))
 

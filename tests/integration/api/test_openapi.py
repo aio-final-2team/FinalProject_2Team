@@ -15,9 +15,9 @@ def test_contract_matches_application():
     assert yaml.safe_load((ROOT / "contracts/openapi.yaml").read_text()) == app.openapi()
     assert set(app.openapi()["components"]["schemas"]["NoteLine"]["properties"]["key"]["enum"]) == {
         "day", "meal", "medication", "pickup", "supplies", "child", "inquiry"}
-    # 투약·귀가는 별도 교직원 목록이에요. 기존 받은함 응답의 유형 계약은 그대로예요.
+    # 투약·귀가는 별도 교직원 목록이지만, 긴급하면 원장 보고 카드가 받은함에 올라요.
     assert app.openapi()["components"]["schemas"]["CardItem"]["properties"]["request_type"]["anyOf"][0]["enum"] == [
-        "inquiry", "consultation", "complaint"]
+        "inquiry", "consultation", "complaint", "medication", "pickup"]
     for target in ("classrooms/{classroom_id}", "organizations/{org_id}"):
         schema = app.openapi()["paths"][f"/api/v1/{target}/posts"]["post"]["requestBody"]["content"][
             "multipart/form-data"]["schema"]
@@ -82,6 +82,9 @@ def test_staff_reviews_use_separate_schemas():
         assert body["content"]["application/json"]["schema"] == {"$ref": f"#/components/schemas/{name}"}
     assert schemas["ReviewList"]["properties"]["items"]["items"] == {"$ref": "#/components/schemas/StaffReview"}
     assert set(schemas["StaffReview"]["required"]) == {"id", "version", "kind", "reason", "target", "allowed_actions"}
+    assert {"child_name", "request_preview", "event_check"} <= set(schemas["StaffReview"]["properties"])
+    assert schemas["StaffReview"]["properties"]["event_check"]["anyOf"][0] == {"$ref": "#/components/schemas/EventReview"}
+    assert set(schemas["EventReview"]["required"]) == {"document_id", "document_title", "conflicts"}
     assert set(schemas["ReviewDecision"]["required"]) == {"version", "action"}
     assert schemas["ReviewDecision"]["properties"]["action"]["enum"] == ["confirm", "recheck", "create_followup"]
     assert set(schemas["ReviewResult"]["required"]) == {"id", "version", "action", "followup_request_id"}

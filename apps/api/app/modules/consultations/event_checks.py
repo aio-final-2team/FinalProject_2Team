@@ -2,14 +2,16 @@
 
 import json
 from dataclasses import replace
+from typing import NamedTuple
 from uuid import UUID, uuid5
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from agents.compare.design_a.ports import event_check as compare_dates
+from agents.compare.design_a.ports import DATE, event_check as compare_dates
 from agents.guardrails.injection import suspicious_chunk
 from app.core import users
+from app.modules.consultations import audit
 from app.modules.documents import ports
 from app.modules.documents.conflicts import normalize_label
 from app.modules.documents.tools import checked_query
@@ -35,7 +37,7 @@ def _assigned_incident(conn, incident, dispatch):
     doc = ports.document_row(conn, org, incident.source_id)
     if not doc or doc["classroom_ids"] or doc["uploaded_by"] != scope.actor_id:
         return incident
-    uploader = users.get_user(scope.actor_id)
+    uploader = users.get_user(scope.actor_id, conn)
     if not uploader or uploader.role != "teacher" or not uploader.is_active or uploader.org_id != org:
         return incident
     actor = dispatch["teacher_id"] or conn.scalar(text("""
@@ -46,7 +48,7 @@ def _assigned_incident(conn, incident, dispatch):
 
 def _target(conn, org, incident, event_key):
     scope = incident.scope
-    actor = users.get_user(scope.actor_id)
+    actor = users.get_user(scope.actor_id, conn)
     if (org != incident.org_id or incident.request_type or scope.guardian_id or not actor
             or actor.role not in ("teacher", "director") or not isinstance(incident.source_id, UUID)
             or incident.source_kind not in ("event_check", "daily_note")
@@ -57,13 +59,33 @@ def _target(conn, org, incident, event_key):
     return dict(org=org, room=scope.classroom_id, key=_key(event_key), version=incident.input_version)
 
 
-def _open(conn, params):
+def _event_name(key):
+    name, separator, occurrence = key.rpartition(" · ")
+    return name if separator and occurrence.endswith("회") and occurrence[:-1].isdecimal() else key
+
+
+def _open(conn, params, facts, conflicts):
+    # 회차 번호는 앞에 일정이 끼면 바뀐다. 잠금과 미결 식별은 행사명·날짜로 고정한다.
+    name = _event_name(params["key"])
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:name,0))"),
-                 dict(name="event:{org}:{room}:{key}".format(**params)))
-    return conn.execute(text("""
-        SELECT * FROM event_checks WHERE org_id=:org AND classroom_id=:room AND event_key=:key
-          AND has_conflict AND resolved_at IS NULL FOR UPDATE
-    """), params).mappings().one_or_none()
+                 dict(name=f"event:{params['org']}:{params['room']}:{name}"))
+    rows = conn.execute(text("""
+        SELECT * FROM event_checks WHERE org_id=:org AND classroom_id=:room
+          AND (event_key=:name OR starts_with(event_key,:prefix))
+          AND has_conflict AND resolved_at IS NULL ORDER BY source_version,id FOR UPDATE
+    """), dict(params, name=name, prefix=f"{name} · ")).mappings()
+    days = {f["date"] for f in facts}
+    invalid = {c["date_text"] for c in conflicts if c.get("date_text")}
+    for row in rows:
+        if _event_name(row["event_key"]) != name:
+            continue
+        prior_days = {f["date"] for f in row["facts"]}
+        prior_invalid = {c["date_text"] for c in row["conflicts"] if c.get("date_text")}
+        # 회차 표시가 없는 행사는 이름이 곧 식별자라 같은 이름의 새 판이 같은 정정을 이어받는다.
+        if (days & prior_days or invalid & prior_invalid or row["event_key"] == params["key"] == name
+                or (not days and not prior_days and not prior_invalid and row["event_key"] == params["key"])):
+            return row
+    return None
 
 
 def _insert(conn, params, dispatch_id, facts, conflicts):
@@ -71,6 +93,25 @@ def _insert(conn, params, dispatch_id, facts, conflicts):
         INSERT INTO event_checks(org_id, classroom_id, event_key, dispatch_id, facts, conflicts, source_version)
         VALUES (:org,:room,:key,:dispatch,CAST(:facts AS jsonb),CAST(:conflicts AS jsonb),:version) RETURNING id
     """), dict(params, dispatch=dispatch_id, facts=json.dumps(facts), conflicts=json.dumps(conflicts)))
+
+
+class CalendarEvent(NamedTuple):
+    key: str
+    rows: list[dict]
+
+
+def compare_calendar(rows, key, today):
+    result = compare_dates(rows, key, today)
+    # 원문 줄은 저장하지 않는다. 날짜 오류도 회차 이름 대신 같은 날짜 문자열로 잇는다.
+    for conflict in result["conflicts"]:
+        if conflict["kind"] == "invalid_date" and (match := DATE.search(conflict["line"])):
+            conflict["date_text"] = match.group()
+    dates = sorted({f["date"] for f in result["facts"]})
+    # 서로 대응하는 일정과 통신문은 날짜 간격과 관계없이 사람에게 확인한다.
+    if (dates and any(r.get("date_disagreement") for r in rows)
+            and not any(c["kind"] == "date" for c in result["conflicts"])):
+        result["conflicts"].append(dict(kind="date", dates=dates, ids=[f["id"] for f in result["facts"]]))
+    return result
 
 
 def pending_check(conn, org_id, classroom_id, dispatch_id):
@@ -93,10 +134,12 @@ def _held_item(conn, incident):
     """), dict(org=incident.org_id, incident=str(incident.incident_id), version=str(incident.input_version))).first()
 
 
-def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, event_key: str, *,
+def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, event_key: str | CalendarEvent, *,
                  confirmed_by: UUID | None = None, pending_id: UUID | None = None) -> dict:
-    """선점한 분류 행으로 미결 자리를 먼저 확보한다. 감독의 항목 저장 때 실제 배정에 연결한다."""
+    """선점한 분류 행으로 미결 자리를 먼저 확보한다. 문서 배정은 같은 반에서 일괄 조회한 행사별 근거를 쓰고,
+    원장 확인은 원문을 다시 읽는다. 감독의 항목 저장 때 실제 배정에 연결한다."""
     org, scope = incident.org_id, incident.scope
+    calendar = event_key if isinstance(event_key, CalendarEvent) else None
     if confirmed_by is not None and not conn.scalar(text("""
         SELECT id FROM users WHERE id=:actor AND org_id=:org AND role='director' AND is_active FOR SHARE
     """), dict(actor=confirmed_by, org=org)):
@@ -122,25 +165,29 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, even
         raise ValueError("유효한 행사 점검 선점이 필요해요")
     incident = _assigned_incident(conn, incident, root)
     scope = incident.scope
-    params = _target(conn, org, incident, event_key)
+    params = _target(conn, org, incident, calendar.key if calendar else event_key)
     key = params["key"]
-    pending = _open(conn, params)
+    rows = calendar.rows if calendar and confirmed_by is None else ports.calendar(conn, org, scope, "event_check", key)
+    # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
+    result = compare_calendar(rows, key, scope.today)
+    pending = _open(conn, params, **result)
     if pending_id is not None and (not pending or pending["id"] != pending_id):
         if claim is None:
             raise ValueError("재점검할 미결 정정이 달라요")
         confirmed_by = None
+    retry = False
     if pending and confirmed_by is None:
         # 최초 보고 도중 중단된 분류는 항목에 연결되기 전까지 같은 정정을 이어서 처리한다.
         owner = store.get_dispatch(conn, org, pending["dispatch_id"])
         retry = (owner["seq"] is None and owner["incident_id"] == incident.incident_id
                  and pending["source_version"] == incident.input_version)
-        return dict(event_key=key, facts=pending["facts"], conflicts=pending["conflicts"],
-                    correction_pending=not retry)
+        if not calendar:
+            return dict(event_key=key, facts=pending["facts"], conflicts=pending["conflicts"],
+                        correction_pending=not retry)
     if not pending and (prior := _saved(conn, params, dispatch_id)):
         return dict(event_key=key, facts=prior["facts"], conflicts=prior["conflicts"], correction_pending=False)
-    rows = ports.calendar(conn, org, scope, "event_check", key)
-    # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
-    result = compare_dates(rows, key, scope.today)
+    if pending and confirmed_by is None and not result["conflicts"]:
+        result["conflicts"] = pending["conflicts"]
     refs = {r["id"] for r in rows if r["document_id"] == incident.source_id}
     evidence = [*result["facts"], *result["conflicts"]]
     if not evidence or (incident.source_kind == "event_check" and not any(f.get("id") in refs for f in evidence)):
@@ -152,12 +199,22 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, even
                 or any(f.get("id") in refs for f in pending["facts"] + pending["conflicts"])):
             raise ValueError("미결 정정 이후의 새 원문이 필요해요")
         if result["facts"] and not result["conflicts"]:
-            conn.execute(text("UPDATE event_checks SET resolved_at=clock_timestamp() WHERE id=:id"), pending)
+            audit.resolve(conn, pending["id"], confirmed_by)
             pending = None
     if not pending:
         # 원장 확인으로 닫는 행과 새 판의 근거도 한 트랜잭션으로 남긴다.
         _insert(conn, params, dispatch_id, **result)
-    return dict(event_key=key, **result, correction_pending=pending is not None)
+    return dict(event_key=key, **result, correction_pending=pending is not None and not retry)
+
+
+def review_payload(key, data):
+    if not data:
+        return dict(summary=f"{key} 행사 날짜를 확인해 주세요.".strip())
+    facts = data["facts"]
+    dates = ", ".join(dict.fromkeys(f"{f['date']}({f['weekday']})" for f in facts))
+    reason = "날짜·요일 충돌" if data["conflicts"] else "행사 일정"
+    ids = dict.fromkeys(f["id"] for f in facts + data["conflicts"] if "id" in f)
+    return dict(event_key=key, summary=f"{key} {reason} {dates}".strip(), evidence_ids=list(ids))
 
 
 def _saved(conn, params, dispatch_id):
@@ -174,7 +231,7 @@ def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: st
     if item["work_type"] != "event_check" or item["input_version"] != source_version:
         raise PermissionError("행사 점검 배정과 판을 확인해 주세요")
     params = dict(org=org_id, room=item["classroom_id"], key=_key(event_key), version=source_version)
-    pending = _open(conn, params)
+    pending = _open(conn, params, facts, conflicts)
     if pending and not conflicts:
         raise ValueError("정정 중인 행사는 안내할 수 없어요")
     saved = _saved(conn, params, dispatch_id)

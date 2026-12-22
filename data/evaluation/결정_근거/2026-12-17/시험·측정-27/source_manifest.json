@@ -1,0 +1,14 @@
+[
+  {
+    "source": "tools/smoke.sh",
+    "commit": "ad2958df",
+    "sha256": "e9a21f8049d3f44c510e5372346a1cf54e6f075cc5ea5747a4430162f0fede73",
+    "local": "provenance/tools__smoke.sh"
+  },
+  {
+    "source": "infra/DEPLOY.md",
+    "commit": "ad2958df",
+    "sha256": "23c34b918c37c9f0a06b034cee2066e907ca4b41cc64b60ea76d90735b97ca7e",
+    "local": "provenance/infra__DEPLOY.md"
+  }
+]

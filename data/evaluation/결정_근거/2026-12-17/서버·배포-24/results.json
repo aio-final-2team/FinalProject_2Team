@@ -1,0 +1,231 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "cases": [
+    {
+      "failed_stage": "missing_cards",
+      "first_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "second_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "successful_first_stages": 6,
+      "successful_second_stages": 7,
+      "first_call_ms": 66.18680500105256,
+      "next_call_ms": 0.016237998352153227,
+      "published": [
+        "daily_note",
+        "class_photo",
+        "daily_note",
+        "class_photo"
+      ],
+      "log_body_hidden": true
+    },
+    {
+      "failed_stage": "unread_care",
+      "first_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "second_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "successful_first_stages": 6,
+      "successful_second_stages": 7,
+      "first_call_ms": 0.0768470017646905,
+      "next_call_ms": 0.011068997991969809,
+      "published": [
+        "daily_note",
+        "class_photo",
+        "daily_note",
+        "class_photo"
+      ],
+      "log_body_hidden": true
+    },
+    {
+      "failed_stage": "daily_note_drafts",
+      "first_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "second_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "successful_first_stages": 6,
+      "successful_second_stages": 7,
+      "first_call_ms": 0.25881900000968017,
+      "next_call_ms": 0.01602100019226782,
+      "published": [
+        "class_photo",
+        "daily_note",
+        "class_photo"
+      ],
+      "log_body_hidden": true
+    },
+    {
+      "failed_stage": "class_photos",
+      "first_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "second_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "successful_first_stages": 6,
+      "successful_second_stages": 7,
+      "first_call_ms": 0.06632800068473443,
+      "next_call_ms": 0.009014998795464635,
+      "published": [
+        "daily_note",
+        "daily_note",
+        "class_photo"
+      ],
+      "log_body_hidden": true
+    },
+    {
+      "failed_stage": "consultation_drafts",
+      "first_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "second_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "successful_first_stages": 6,
+      "successful_second_stages": 7,
+      "first_call_ms": 0.06351800038828515,
+      "next_call_ms": 0.009061997843673453,
+      "published": [
+        "daily_note",
+        "class_photo",
+        "daily_note",
+        "class_photo"
+      ],
+      "log_body_hidden": true
+    },
+    {
+      "failed_stage": "withdrawn_children",
+      "first_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "second_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "successful_first_stages": 6,
+      "successful_second_stages": 7,
+      "first_call_ms": 0.04871800047112629,
+      "next_call_ms": 0.008704999345354736,
+      "published": [
+        "daily_note",
+        "class_photo",
+        "daily_note",
+        "class_photo"
+      ],
+      "log_body_hidden": true
+    },
+    {
+      "failed_stage": "care_candidates",
+      "first_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "second_calls": [
+        "missing_cards",
+        "unread_care",
+        "daily_note_drafts",
+        "class_photos",
+        "consultation_drafts",
+        "withdrawn_children",
+        "care_candidates"
+      ],
+      "successful_first_stages": 6,
+      "successful_second_stages": 7,
+      "first_call_ms": 0.04610600080923177,
+      "next_call_ms": 0.007902999641373754,
+      "published": [
+        "daily_note",
+        "class_photo",
+        "daily_note",
+        "class_photo"
+      ],
+      "log_body_hidden": true
+    }
+  ],
+  "failed_invocations": 7,
+  "later_stage_skips": 0,
+  "second_invocation_successes": 49,
+  "wall_clock_recovery_measured": false
+}

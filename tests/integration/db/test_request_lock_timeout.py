@@ -87,8 +87,9 @@ def request_snapshot(seeded_db, request_id):
                 SELECT card_id,chunk_id,quote FROM card_evidence
                 WHERE card_id IN (SELECT id FROM cards WHERE request_id=:id) ORDER BY card_id,chunk_id
             """), {"id": request_id}).all(),
-            "events": connection.execute(text("SELECT id,action,detail FROM events WHERE request_id=:id ORDER BY id"),
-                                         {"id": request_id}).all(),
+            "events": connection.execute(text("""
+                SELECT id,action,detail FROM events WHERE request_id=:id AND detail->>'record_only' IS NULL ORDER BY id
+            """), {"id": request_id}).all(),
             "notifications": connection.execute(text("""
                 SELECT id,kind FROM notifications WHERE request_id=:id ORDER BY id
             """), {"id": request_id}).all(),
@@ -236,6 +237,8 @@ def test_timeout_error_raised_by_agent_is_ai_failed(db_client, seeded_db, monkey
 def a_owners(monkeypatch):
     from types import SimpleNamespace
     from app.modules import consultations, daily_notes, documents
+    # 담당 모듈을 대역으로 바꾸기 전에 먼저 불러야 모듈 맨 위의 참조가 진짜 함수를 잡아요.
+    from app.modules.orchestration import staff_instructions  # noqa: F401
     from app.modules.orchestration.interfaces import CardDraft, RoleResult
 
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
@@ -384,6 +387,8 @@ def test_a_retry_exhaustion_hands_off_once_with_parallel_sweeps(seeded_db, a_own
             store.recover_expired(conn, seed.ORG, until)
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda _: entry.sweep(datetime.now(KST), "api"), range(2)))
+    # 겹친 순회에서 잠긴 항목을 건너뛸 수 있어 한 번 더 회수한다.
+    entry.sweep(datetime.now(KST) + entry.INTERVAL + timedelta(seconds=1), "api")
     assert handoff_reasons(seeded_db, rid) == ["card_missing"]
     assert executions == []
     assert len(cards_of(seeded_db, rid)) == 1
@@ -419,6 +424,7 @@ def test_a_event_conflict_registers_correction_once(seeded_db, a_owners):
     doc, _ = upload(f"- {EVENT}: 2026-12-23(금)")
     event_checks.event_inputs = lambda conn, event, claim, key: dict(event_key=key, facts=[], conflicts=[{"id": 1}])
     event_checks.event_check = lambda *args: uuid4()
+    event_checks.schedule_read = lambda conn, org, event, key: dict(facts=[], conflicts=[{"id": 1}])
     for _ in range(2):
         assert entry.run_source("event_check", doc["id"])
     with seeded_db.connect() as conn:
@@ -427,6 +433,7 @@ def test_a_event_conflict_registers_correction_once(seeded_db, a_owners):
 
 
 def test_event_inputs_exception_hands_off_after_second_sweep(seeded_db, a_owners, monkeypatch):
+    from app.modules.documents import ingest
     from app.modules.orchestration import entry
     from tests.integration.db.test_a_sources import EVENT, upload
 
@@ -435,7 +442,7 @@ def test_event_inputs_exception_hands_off_after_second_sweep(seeded_db, a_owners
     def broken(*args):
         raise RuntimeError("injected event inputs failure")
 
-    monkeypatch.setattr(entry, "_event_inputs", broken)
+    monkeypatch.setattr(ingest, "event_check_calendar", broken)
     with pytest.raises(RuntimeError, match="injected event inputs failure"):
         entry.run_source("event_check", doc["id"])
     now = datetime.now(KST)

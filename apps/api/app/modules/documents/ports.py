@@ -145,3 +145,13 @@ def document_row(conn: Connection, org_id: UUID, document_id):
 def other_child_names(conn: Connection, req: dict):
     from .answer import other_child_names as names
     return names(conn, req)
+
+
+def rank_chunks(rows, query, day, limit):
+    """호출자가 범위를 확인한 조각의 검색 순위를 반환한다."""
+    return search.rank(rows, query, day, limit)
+
+
+def query_terms(query):
+    """행사 대조에서도 문서 검색과 같은 낱말 분리를 사용한다."""
+    return search.terms(query)

@@ -6,12 +6,13 @@ from datetime import datetime
 from sqlalchemy import text
 
 from agents.graphs.answer import WRITE_FAILED, card_text
+from app.modules.orchestration import flow_audit
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.core.request_id import active_trace_id
 from app.modules.cards import commands as cards
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft
-from app.modules.requests import commands, supervisor
+from app.modules.requests import audit, commands
 from app.modules.requests.commands import homeroom_teacher as homeroom_teacher
 from app.core.db import transaction
 from app.core.request_rules import direct_notice_kind
@@ -75,7 +76,7 @@ def escalate_request(connection, req, director, *, reason="risk", draft=None):
     if report is None:
         report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60], **(draft or {})})
     set_status(connection, req, "escalated", action="escalated", card=report,
-               actor_type="agent", agent_name="supervisor", reason=reason)
+               actor_type="agent", agent_name="supervisor", reason=reason, **flow_audit.legacy(True))
 
 
 def draft_outside_lock(initial, first, prefetched):
@@ -83,6 +84,8 @@ def draft_outside_lock(initial, first, prefetched):
 
     긴급만 초안을 건너뛴다. 판단 필요는 초안을 미리 써 두고, 재분류 전까지는 승인을 막는다(cards.py).
     """
+    from app.modules.memories.records import dialogue_read
+    dialogue_read(initial, (initial,), initial["body"], len(initial["body"]), "legacy")
     if initial["type"] != "inquiry" or not graph_enabled() or first.get("risk_level") == "urgent":
         return None
     forecast = None
@@ -146,9 +149,8 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             return
     if initial["type"] not in ("inquiry", "consultation", "complaint"):
         return
-    proposal = prepared_fields if prepared_fields is not None else supervisor.classify_scoped(initial, initial["body"], classify_request)
+    first = prepared_fields if prepared_fields is not None else audit.classify(initial, initial["body"], propose=classify_request)
     # 법령·예보 공공 API(법령은 최악 약 20초)는 DB 연결을 잡기 전에 가져와 둔다(T52). 저장만 아래 트랜잭션에서 한다.
-    first = prepared_fields if prepared_fields is not None else validate_proposal(initial["type"], initial["body"], proposal)
     notice = direct_notice_kind(initial["type"], initial["body"], first)
     prefetched = {} if notice else prefetch_public(initial["type"], initial["body"], first["topic_key"],
                                  asked_on(initial) or datetime.now(KST).date(),
@@ -171,9 +173,8 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         has_card = connection.scalar(text("SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id)"), {"id": request_id})
         if has_card and (req["status"] != "needs_info" or req["type"] == "consultation"):
             return
-        fields = (prepared_fields if prepared_fields is not None and req["type"] == initial["type"]
-                  and req["body"] == initial["body"] else validate_proposal(req["type"], req["body"],
-                  proposal if req["type"] == initial["type"] and req["body"] == initial["body"] else {}))
+        fields = (first if req["type"] == initial["type"] and req["body"] == initial["body"]
+                  else validate_proposal(req["type"], req["body"], {}))
         if req["type"] == "complaint" and fields["topic_key"] != "other":
             # 서로 다른 요청의 동시 분류도 앞선 커밋을 포함해 세 번째를 셀 수 있어야 해요.
             # FK가 잡는 반 행 잠금과 충돌하지 않도록 묶음별 트랜잭션 자문 잠금을 써요.
@@ -181,16 +182,18 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                 "key": f"complaint:{req['org_id']}:{req['classroom_id']}:{fields['topic_key']}"})
         teacher = homeroom_teacher(connection, req)
         save_fields(connection, req, fields, teacher)
-        set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor")
-        set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor")
         notice = direct_notice_kind(req["type"], req["body"], fields)
+        set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor",
+                   **audit.classification(fields), **flow_audit.classification(fields, {"risk_level": fields.get("proposed_risk_level")}))
+        set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor",
+                   notice_kind=notice, handed_off=bool(notice and req["type"] == "consultation" and teacher))
         if notice:
             connection.execute(text("""
                 INSERT INTO request_messages (org_id,request_id,sender_type,body)
                 VALUES (:org,:request,'agent',:body)
             """), {"org": req["org_id"], "request": request_id, "body": OUT_OF_SCOPE_MESSAGES[notice]})
             if req["type"] == "inquiry":
-                set_status(connection, req, "sent_or_booked", action="out_of_scope_answered", kind=notice,
+                set_status(connection, req, "sent_or_booked", action="out_of_scope_answered", kind=notice, **flow_audit.legacy(False),
                            actor_type="agent", agent_name="supervisor")
                 return
         high_risk = req["risk_level"] in ("urgent", "uncertain")
@@ -202,7 +205,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         if req["type"] == "consultation":
             card = new_card(connection, req, "consult_slots", teacher, reason)
             propose_slots(connection, req, card, teacher)
-            set_status(connection, req, "needs_info", action="info_requested", card=card,
+            set_status(connection, req, "needs_info", action="info_requested", card=card, **flow_audit.legacy(high_risk or bool(notice and teacher)),
                        actor_type="agent", agent_name="code")
             if high_risk and director:
                 # 상담 시간 고르기·확정은 담임 흐름 그대로 두고, 원장에게 보고 카드와 알림만 더해요.
@@ -245,5 +248,5 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             escalate_request(connection, req, director, reason="risk" if high_risk else "repeat", draft=reason)
         else:
             set_status(connection, req, "awaiting_review", action="checked", card=card,
-                       actor_type="agent", agent_name="checker")
+                       actor_type="agent", agent_name="checker", **flow_audit.legacy(high_risk))
         return card["id"]

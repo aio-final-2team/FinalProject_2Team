@@ -1,0 +1,54 @@
+{
+  "commit": "ad2958df",
+  "status": "못 함",
+  "measured": false,
+  "reason": "동일 참여자가 두 방식으로 자료를 읽고 수정해 발송 준비한 작업 기록이 없고 참여자도 없음",
+  "search": {
+    "paths": [
+      "Docs",
+      "data/evaluation",
+      "tools/eval_compare"
+    ],
+    "pattern": "자료 읽기|발송 준비|수작업|기존 방식|시간 절감",
+    "candidates": [
+      {
+        "path": "Docs/Step2/유치온_T12_화면지도.md",
+        "sha256": "0d2b6553f9c6e005b4de9f08c3ab4459520062806f8990ac6e99f67d63aa3ebe",
+        "matching_lines": [
+          "32:담임이 입력을 제출하면 `POST /api/v1/daily-notes/drafts`로 생성을 요청하고 `draft_status`로 처리 진행을 확인한다. 아이별 알림장 상태는 `draft`(초안), `needs_check`(확인 필요), `ready`(발송 준비), `sent`(발송됨)를 사용한다. 발송 전 담임이 확인을 취소하면 `ready`에서 `draft`로 돌아가고 `returned` 이력이 남는다."
+        ]
+      },
+      {
+        "path": "Docs/Step2/API_설계_문서.md",
+        "sha256": "b5a5e29b6695987bb0f5bf8ad4ea191744fbdab03196245bd0a26e8c5d73f542",
+        "matching_lines": [
+          "1486:| ① 호출 목적 | 담임이 아이별 알림장을 고치고 확인 항목을 해결한 뒤 발송 준비를 마친다(FR-10). |"
+        ]
+      },
+      {
+        "path": "Docs/Step1/이전판/유치온_기획서_1116.md",
+        "sha256": "5b188eeb0a57f67953b5e12d9ce31b72680df1dd8d87921a0b2d8cae9c1445de",
+        "matching_lines": [
+          "24:### 1.1 기존 방식과의 차이"
+        ]
+      },
+      {
+        "path": "Docs/Step1/이전판/유치온_기획서_1117.md",
+        "sha256": "7ea1879268e8c6a2a295879a580262c7788232c19d295fd0bf06bbbfa97fad8c",
+        "matching_lines": [
+          "24:### 1.1 기존 방식과의 차이"
+        ]
+      },
+      {
+        "path": "Docs/Step1/기획서.md",
+        "sha256": "adb72728881a8d8cdc7c4ee1af24bc6fec85581d2e04b7be4986f5ebf0f13fc7",
+        "matching_lines": [
+          "24:### 1.1 기존 방식과의 차이"
+        ]
+      }
+    ]
+  },
+  "available_evidence": "자동 초안 생성·검사 시간은 사람의 전체 작업시간 비교를 대신하지 않음",
+  "owner": "태웅",
+  "next_action": "동일 참여자가 같은 가상 아이 20명의 두 방식 작업을 수행하고 지혜가 오류를 대조해요."
+}
