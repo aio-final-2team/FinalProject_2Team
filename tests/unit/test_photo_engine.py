@@ -146,6 +146,26 @@ def test_insightface_gets_same_pixels_in_reversed_colour_order(monkeypatch, kind
     assert np.array_equal(seen[0], np.asarray(upright)[:, :, ::-1])
 
 
+@pytest.mark.parametrize("orientation", [None, 3, 6, 8])
+def test_blur_and_faces_share_one_decoded_photo(monkeypatch, orientation):
+    # 큰 사진을 두 번 풀지 않되, 흐림 점수와 얼굴 모델이 받는 픽셀은 따로 풀 때와 완전히 같아야 해요.
+    from app.core import class_photos
+
+    exif = Image.Exif()
+    if orientation:
+        exif[274] = orientation
+    pixels, output = np.random.default_rng(3).integers(0, 256, (300, 400, 3), np.uint8), BytesIO()
+    Image.fromarray(pixels).save(output, "JPEG", exif=exif.tobytes())
+    seen, opened, open_image = [], [], Image.open
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=lambda image: seen.append(image) or []))
+    score = quality.blur_score(output.getvalue())
+    faces.detect(output.getvalue())
+    monkeypatch.setattr(Image, "open", lambda source: opened.append(source) or open_image(source))
+    assert class_photos.detect(output.getvalue()) == (score, [])
+    assert len(opened) == 1 and np.array_equal(seen[0], seen[1])
+
+
 @pytest.mark.parametrize("backend", ["fixture", "off"])
 def test_other_backends_run_without_opencv(monkeypatch, backend):
     monkeypatch.setitem(sys.modules, "cv2", None)
