@@ -102,11 +102,13 @@ def test_face_model_stops_when_the_gpu_is_missing(tmp_path, monkeypatch, provide
     folder.mkdir(parents=True)
     for name in ("det_10g.onnx", "w600k_r50.onnx"):
         (folder / name).touch()
-    part, asked = SimpleNamespace(model_file="det.onnx", session="기본"), []
+    part, asked, warmed = SimpleNamespace(model_file="det.onnx", session="기본"), [], []
     analysis, runtime = ModuleType("insightface.app"), ModuleType("onnxruntime")
     analysis.FaceAnalysis = lambda **kwargs: SimpleNamespace(models={"detection": part}, prepare=lambda **kwargs: None)
     runtime.SessionOptions = SimpleNamespace
-    runtime.InferenceSession = lambda path, options, providers: asked.append(providers) or SimpleNamespace(get_providers=lambda: given)
+    runtime.InferenceSession = lambda path, options, providers: asked.append(providers) or SimpleNamespace(
+        get_providers=lambda: given, get_inputs=lambda: [SimpleNamespace(name="input")],
+        run=lambda names, inputs: warmed.append(inputs["input"].shape))
     given = providers
     monkeypatch.setitem(sys.modules, "insightface.app", analysis)
     monkeypatch.setitem(sys.modules, "onnxruntime", runtime)
@@ -121,6 +123,7 @@ def test_face_model_stops_when_the_gpu_is_missing(tmp_path, monkeypatch, provide
     finally:
         faces._load_model.cache_clear()
     assert asked == [["CUDAExecutionProvider"]]
+    assert warmed == ([(1, 3, 640, 640)] if opens else [])  # 첫 사진이 기다리지 않게 미리 한 번 돌려요
 
 
 @pytest.mark.parametrize("device", [None, "cuda"])

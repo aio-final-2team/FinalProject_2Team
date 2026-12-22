@@ -91,7 +91,7 @@ def test_server_compose_limits_and_knobs(override):
     services = json.loads(result.stdout)["services"]
     names = ("api", "worker", "worker-media")
     limits = [(services[name]["cpus"], int(services[name]["mem_limit"]) // 2**20) for name in names]
-    assert limits == ([(1.5, 3072), (3, 4096), (3.5, 5120)] if override else [(1, 2304), (2, 2560), (2, 2304)])
+    assert limits == ([(1.5, 3072), (3, 4096), (3.5, 5120)] if override else [(2, 3072), (3, 4096), (4, 4096)])
     for name in names:
         # OMP_NUM_THREADS는 값이 없으면 컨테이너에 넣지 않아요. 빈 글자를 넣으면 잘못된 값이라는 경고가 나요.
         assert [services[name]["environment"].get(key) for key in KNOBS] == (list("32194") if override else ["1", "0", "1", "5", None])

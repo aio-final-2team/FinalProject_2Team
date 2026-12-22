@@ -1,0 +1,639 @@
+{
+ "tag": "[TEST]",
+ "label": "new-p4-re-r-1",
+ "started": "2026-12-22T21:46:01.801+09:00",
+ "info": {
+  "optional_features": true,
+  "commit": "8b439633497a2ad3dc6d117cdb3e95b06bfd1ad3",
+  "deployed_at": "2026-12-22T21:37:23+09:00",
+  "migration": "0051",
+  "data_backend": "db",
+  "switches": {
+   "daily_note_writer": "graph",
+   "answer_writer": "graph",
+   "request_agent": "app.modules.requests.graph_agent:run_request",
+   "embedding": true,
+   "llm_models": {
+    "default": "gpt-6-luna",
+    "supervisor": "gpt-6-luna",
+    "document": "",
+    "memory": "gpt-6-luna",
+    "checker": "",
+    "code": ""
+   }
+  }
+ },
+ "server": {
+  "config": {
+   "worker": {
+    "cpus": 3.0,
+    "mem_MiB": 4096,
+    "restarts": 0,
+    "started": "2026-12-22T12:45:50.534945028Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "4",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "2",
+     "OMP_NUM_THREADS": "2",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "15"
+    },
+    "concurrency": [
+     "--concurrency=8"
+    ]
+   },
+   "worker-media": {
+    "cpus": 4.0,
+    "mem_MiB": 4096,
+    "restarts": 0,
+    "started": "2026-12-22T12:45:50.539528286Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "4",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "2",
+     "OMP_NUM_THREADS": "2",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "15"
+    },
+    "concurrency": [
+     "--concurrency=4"
+    ]
+   },
+   "beat": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T12:45:50.537931845Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "4",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "2",
+     "OMP_NUM_THREADS": "2",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "15"
+    },
+    "concurrency": []
+   },
+   "api": {
+    "cpus": 2.0,
+    "mem_MiB": 3072,
+    "restarts": 0,
+    "started": "2026-12-22T12:45:33.912769816Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "4",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "2",
+     "OMP_NUM_THREADS": "2",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "15"
+    },
+    "concurrency": []
+   },
+   "web": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T12:37:50.04186729Z",
+    "env": {},
+    "concurrency": []
+   },
+   "redis": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:18:42.738465281Z",
+    "env": {},
+    "concurrency": []
+   },
+   "db": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:18:42.751018227Z",
+    "env": {},
+    "concurrency": []
+   }
+  },
+  "host": {
+   "Model name": "Intel(R) Xeon(R) Platinum 8488C",
+   "CPU(s)": "8",
+   "Core(s) per socket": "4",
+   "Thread(s) per core": "2"
+  }
+ },
+ "skew_s": 0.52,
+ "recent_others": 0,
+ "rounds": [
+  {
+   "n": 1,
+   "started": "2026-12-22T21:46:06.218+09:00",
+   "steps": {
+    "photos20": {
+     "count": 20,
+     "upload_s": 0.76,
+     "done_s": 11.82,
+     "per_photo_s": 0.591,
+     "faces": 91,
+     "blurry": 0,
+     "load": {
+      "samples": 14,
+      "host_cpu_pct": {
+       "mean": 40.8,
+       "max": 54.3
+      },
+      "steal_pct_max": 0.0,
+      "avail_MiB_min": 11937,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker": {
+        "cpu_pct_mean": 6.4,
+        "cpu_pct_max": 65.5,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 59
+       },
+       "worker-media": {
+        "cpu_pct_mean": 271.6,
+        "cpu_pct_max": 397.6,
+        "throttled_s": 0.7,
+        "mem_MiB_max": 1269
+       },
+       "beat": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 44
+       },
+       "api": {
+        "cpu_pct_mean": 7.8,
+        "cpu_pct_max": 30.6,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 821
+       },
+       "web": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 1.8,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 7
+       },
+       "redis": {
+        "cpu_pct_mean": 1.0,
+        "cpu_pct_max": 2.6,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 35.8,
+        "cpu_pct_max": 104.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 350
+       }
+      }
+     },
+     "client_cpu_pct": 52.7
+    },
+    "photos120": {
+     "count": 120,
+     "upload_s": 1.67,
+     "done_s": 52.24,
+     "per_photo_s": 0.435,
+     "faces": 546,
+     "blurry": 0,
+     "inbox": {
+      "n": 105,
+      "p50_ms": 167,
+      "p95_ms": 244,
+      "max_ms": 548,
+      "errors": 0
+     },
+     "load": {
+      "samples": 55,
+      "host_cpu_pct": {
+       "mean": 51.2,
+       "max": 70.1
+      },
+      "steal_pct_max": 0.1,
+      "avail_MiB_min": 11811,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker": {
+        "cpu_pct_mean": 4.8,
+        "cpu_pct_max": 120.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 118
+       },
+       "worker-media": {
+        "cpu_pct_mean": 358.9,
+        "cpu_pct_max": 406.8,
+        "throttled_s": 1.3,
+        "mem_MiB_max": 1358
+       },
+       "beat": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 3.6,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 46
+       },
+       "api": {
+        "cpu_pct_mean": 25.9,
+        "cpu_pct_max": 63.1,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 848
+       },
+       "web": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 2.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 8
+       },
+       "redis": {
+        "cpu_pct_mean": 1.1,
+        "cpu_pct_max": 3.8,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 14.0,
+        "cpu_pct_max": 116.6,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 364
+       }
+      }
+     },
+     "client_cpu_pct": 53.4
+    }
+   },
+   "finished": "2026-12-22T21:47:23.812+09:00",
+   "others": 0,
+   "limits": {
+    "api": {
+     "cpus": 2.0,
+     "mem_MiB": 3072,
+     "concurrency": []
+    },
+    "worker": {
+     "cpus": 3.0,
+     "mem_MiB": 4096,
+     "concurrency": [
+      "--concurrency=8"
+     ]
+    },
+    "worker-media": {
+     "cpus": 4.0,
+     "mem_MiB": 4096,
+     "concurrency": [
+      "--concurrency=4"
+     ]
+    }
+   }
+  },
+  {
+   "n": 2,
+   "started": "2026-12-22T21:50:16.926+09:00",
+   "steps": {
+    "photos20": {
+     "count": 20,
+     "upload_s": 0.74,
+     "done_s": 13.91,
+     "per_photo_s": 0.695,
+     "faces": 91,
+     "blurry": 0,
+     "load": {
+      "samples": 16,
+      "host_cpu_pct": {
+       "mean": 38.9,
+       "max": 63.0
+      },
+      "steal_pct_max": 0.0,
+      "avail_MiB_min": 11938,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker": {
+        "cpu_pct_mean": 6.4,
+        "cpu_pct_max": 75.5,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 58
+       },
+       "worker-media": {
+        "cpu_pct_mean": 249.2,
+        "cpu_pct_max": 398.5,
+        "throttled_s": 0.7,
+        "mem_MiB_max": 1275
+       },
+       "beat": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 44
+       },
+       "api": {
+        "cpu_pct_mean": 7.2,
+        "cpu_pct_max": 29.1,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 821
+       },
+       "web": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 8
+       },
+       "redis": {
+        "cpu_pct_mean": 1.0,
+        "cpu_pct_max": 2.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 43.9,
+        "cpu_pct_max": 107.9,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 370
+       }
+      }
+     },
+     "client_cpu_pct": 40.3
+    },
+    "photos120": {
+     "count": 120,
+     "upload_s": 1.63,
+     "done_s": 57.02,
+     "per_photo_s": 0.475,
+     "faces": 546,
+     "blurry": 0,
+     "inbox": {
+      "n": 114,
+      "p50_ms": 165,
+      "p95_ms": 247,
+      "max_ms": 494,
+      "errors": 0
+     },
+     "load": {
+      "samples": 59,
+      "host_cpu_pct": {
+       "mean": 48.6,
+       "max": 67.6
+      },
+      "steal_pct_max": 0.1,
+      "avail_MiB_min": 11806,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker": {
+        "cpu_pct_mean": 5.7,
+        "cpu_pct_max": 113.6,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 116
+       },
+       "worker-media": {
+        "cpu_pct_mean": 338.7,
+        "cpu_pct_max": 406.1,
+        "throttled_s": 1.4,
+        "mem_MiB_max": 1366
+       },
+       "beat": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 3.6,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 46
+       },
+       "api": {
+        "cpu_pct_mean": 25.5,
+        "cpu_pct_max": 61.6,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 847
+       },
+       "web": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 1.9,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 9
+       },
+       "redis": {
+        "cpu_pct_mean": 1.1,
+        "cpu_pct_max": 3.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 13.5,
+        "cpu_pct_max": 81.2,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 385
+       }
+      }
+     },
+     "client_cpu_pct": 53.0
+    }
+   },
+   "finished": "2026-12-22T21:51:41.378+09:00",
+   "others": 0,
+   "limits": {
+    "api": {
+     "cpus": 2.0,
+     "mem_MiB": 3072,
+     "concurrency": []
+    },
+    "worker": {
+     "cpus": 3.0,
+     "mem_MiB": 4096,
+     "concurrency": [
+      "--concurrency=8"
+     ]
+    },
+    "worker-media": {
+     "cpus": 4.0,
+     "mem_MiB": 4096,
+     "concurrency": [
+      "--concurrency=4"
+     ]
+    }
+   }
+  },
+  {
+   "n": 3,
+   "started": "2026-12-22T21:54:52.047+09:00",
+   "steps": {
+    "photos20": {
+     "count": 20,
+     "upload_s": 0.77,
+     "done_s": 12.87,
+     "per_photo_s": 0.643,
+     "faces": 91,
+     "blurry": 0,
+     "load": {
+      "samples": 15,
+      "host_cpu_pct": {
+       "mean": 35.7,
+       "max": 57.8
+      },
+      "steal_pct_max": 0.1,
+      "avail_MiB_min": 11923,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 0.2,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 47
+       },
+       "worker-media": {
+        "cpu_pct_mean": 267.8,
+        "cpu_pct_max": 401.9,
+        "throttled_s": 2.0,
+        "mem_MiB_max": 1276
+       },
+       "beat": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 44
+       },
+       "api": {
+        "cpu_pct_mean": 8.0,
+        "cpu_pct_max": 36.9,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 827
+       },
+       "web": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 7
+       },
+       "redis": {
+        "cpu_pct_mean": 1.1,
+        "cpu_pct_max": 3.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 4.4,
+        "cpu_pct_max": 9.4,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 364
+       }
+      }
+     },
+     "client_cpu_pct": 67.8
+    },
+    "photos120": {
+     "count": 120,
+     "upload_s": 1.69,
+     "done_s": 54.94,
+     "per_photo_s": 0.458,
+     "faces": 546,
+     "blurry": 0,
+     "inbox": {
+      "n": 110,
+      "p50_ms": 172,
+      "p95_ms": 252,
+      "max_ms": 446,
+      "errors": 0
+     },
+     "load": {
+      "samples": 56,
+      "host_cpu_pct": {
+       "mean": 53.1,
+       "max": 77.8
+      },
+      "steal_pct_max": 0.1,
+      "avail_MiB_min": 11818,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker": {
+        "cpu_pct_mean": 6.5,
+        "cpu_pct_max": 121.3,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 130
+       },
+       "worker-media": {
+        "cpu_pct_mean": 361.1,
+        "cpu_pct_max": 402.3,
+        "throttled_s": 0.9,
+        "mem_MiB_max": 1347
+       },
+       "beat": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 2.9,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 46
+       },
+       "api": {
+        "cpu_pct_mean": 26.2,
+        "cpu_pct_max": 72.3,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 861
+       },
+       "web": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 1.9,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 8
+       },
+       "redis": {
+        "cpu_pct_mean": 1.1,
+        "cpu_pct_max": 3.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 24.8,
+        "cpu_pct_max": 112.9,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 390
+       }
+      }
+     },
+     "client_cpu_pct": 85.4
+    }
+   },
+   "finished": "2026-12-22T21:56:13.200+09:00",
+   "others": 0,
+   "limits": {
+    "api": {
+     "cpus": 2.0,
+     "mem_MiB": 3072,
+     "concurrency": []
+    },
+    "worker": {
+     "cpus": 3.0,
+     "mem_MiB": 4096,
+     "concurrency": [
+      "--concurrency=8"
+     ]
+    },
+    "worker-media": {
+     "cpus": 4.0,
+     "mem_MiB": 4096,
+     "concurrency": [
+      "--concurrency=4"
+     ]
+    }
+   }
+  }
+ ],
+ "photo_MB": [
+  0.13,
+  0.11,
+  0.16,
+  0.17,
+  0.17,
+  0.16,
+  0.2,
+  0.13,
+  0.11,
+  0.14,
+  0.11,
+  0.13,
+  0.13,
+  0.16,
+  0.12,
+  0.1,
+  0.14,
+  0.21,
+  0.28,
+  0.34
+ ],
+ "final_reset": true,
+ "finished": "2026-12-22T21:47:30.524+09:00",
+ "commit_end": "8b439633497a2ad3dc6d117cdb3e95b06bfd1ad3"
+}

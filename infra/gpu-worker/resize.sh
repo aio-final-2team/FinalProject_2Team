@@ -17,15 +17,19 @@ done
 ssh "$target" "set -e; $dir; test -s '$env_name'; cp -p .env.server .env.server.before-resize
     sudo systemctl disable --now yuchion-gpu-switch || true; rm -f /srv/yuchion-gpu/ready"
 aws ec2 stop-instances --instance-ids "$id" ${gpu//,/ } --query 'StoppingInstances[].[InstanceId,CurrentState.Name]' --output text
-aws ec2 wait instance-stopped --instance-ids "$id" ${gpu//,/ }
-ok=
+aws ec2 wait instance-stopped --instance-ids "$id" # GPU 서버는 다 꺼지는 데 8분쯤 걸려서 기다리지 않아요
+ok= tries=0
 for type in "$@"; do
     aws ec2 modify-instance-attribute --instance-id "$id" --instance-type "Value=$type"
     if aws ec2 start-instances --instance-ids "$id" --query 'StartingInstances[0].CurrentState.Name' --output text; then ok=$type; break; fi
     echo "$type 자리가 없어 다음 기종으로 해 봐요" >&2
 done
 [[ -n $ok ]] || { echo "어느 기종도 못 켰어요. 기종을 바꿔 다시 실행해 주세요" >&2; exit 1; }
-aws ec2 wait instance-status-ok --instance-ids "$id"
+aws ec2 wait instance-running --instance-ids "$id"
+until ssh -o ConnectTimeout=5 "$target" true 2>/dev/null; do
+    ((++tries < 60)) || { echo "서버는 켰는데 접속이 안 돼요: $target" >&2; exit 1; }
+    sleep 5
+done
 # shellcheck disable=SC2029
 ssh "$target" "set -e; $dir; cp -p '$env_name' .env.server; cd ~/yuchion
     link=; grep -q '^GPU_LINK_IP=.' infra/team-server/.env.server && link='-f infra/gpu-worker/compose.link.yaml'
