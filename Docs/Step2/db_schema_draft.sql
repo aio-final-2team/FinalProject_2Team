@@ -805,7 +805,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감

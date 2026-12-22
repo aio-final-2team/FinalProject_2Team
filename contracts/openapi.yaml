@@ -1971,6 +1971,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/cancel:
+    post:
+      tags:
+      - 학부모 요청
+      summary: 확정한 상담 취소·다시 잡기
+      operationId: consultation_cancel_api_v1_consultations__booking_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationCancelIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationCancelResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/cards:
     get:
       tags:
@@ -8338,6 +8397,86 @@ components:
       - document_title
       - location
       title: CalendarSource
+    CancellationOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        booking_id:
+          type: string
+          format: uuid
+          title: Booking Id
+        period:
+          $ref: '#/components/schemas/Period'
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+        reason:
+          type: string
+          title: Reason
+        cancelled_by:
+          type: string
+          enum:
+          - teacher
+          - parent
+          title: Cancelled By
+        cancelled_at:
+          type: string
+          format: date-time
+          title: Cancelled At
+        rescheduled:
+          type: boolean
+          title: Rescheduled
+      type: object
+      required:
+      - id
+      - booking_id
+      - period
+      - mode
+      - reason
+      - cancelled_by
+      - cancelled_at
+      - rescheduled
+      title: CancellationOut
+    CancelledBooking:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        status:
+          type: string
+          const: cancelled
+          title: Status
+      type: object
+      required:
+      - id
+      - status
+      title: CancelledBooking
+    CancelledRequest:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        status:
+          type: string
+          enum:
+          - rejected
+          - needs_info
+          title: Status
+        status_label:
+          type: string
+          title: Status Label
+      type: object
+      required:
+      - id
+      - status
+      - status_label
+      title: CancelledRequest
     Candidate:
       properties:
         child_id:
@@ -9536,6 +9675,28 @@ components:
       - complete
       - items
       title: ConsentOut
+    ConsultationCancelIn:
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 5
+          title: Reason
+      type: object
+      required:
+      - reason
+      title: ConsultationCancelIn
+    ConsultationCancelResponse:
+      properties:
+        booking:
+          $ref: '#/components/schemas/CancelledBooking'
+        request:
+          $ref: '#/components/schemas/CancelledRequest'
+      type: object
+      required:
+      - booking
+      - request
+      title: ConsultationCancelResponse
     ConsultationContent:
       properties:
         summary:
@@ -9754,6 +9915,11 @@ components:
           - type: 'null'
           title: Requested Mode
           description: 신청 때 보호자가 고른 방식. 고르지 않았으면 null
+        cancellations:
+          items:
+            $ref: '#/components/schemas/CancellationOut'
+          type: array
+          title: Cancellations
       type: object
       required:
       - slots

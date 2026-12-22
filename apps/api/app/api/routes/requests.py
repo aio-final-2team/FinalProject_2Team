@@ -15,11 +15,11 @@ from app.core.errors import trace_id_of
 from app.core.features import optional_feature
 from app.core.schedule import KST
 from app import backend
-from app.api.schemas.actions import MessageIn, SlotChoicesIn, ConsultationDelayIn
+from app.api.schemas.actions import MessageIn, SlotChoicesIn, ConsultationDelayIn, ConsultationCancelIn
 from app.api.schemas.requests import RequestStatus, RequestType
 from app.api.schemas.requests import ConsultationModeIn, ConsultationModeOut, ConsultationJoinOut
 from app.api.schemas.requests import CareDecisionIn, CareDecisionOut, CareUpdateIn, PickupGuardiansOut
-from app.api.schemas.views import CareRequestList, RequestList, StaffRequestList, MessageResponse, ChoicesResponse, ConfirmResponse, ConsultationDelayResponse
+from app.api.schemas.views import CareRequestList, RequestList, StaffRequestList, MessageResponse, ChoicesResponse, ConfirmResponse, ConsultationCancelResponse, ConsultationDelayResponse
 from fastapi import Query
 from typing import Literal
 
@@ -149,3 +149,10 @@ def consultation_delay(booking_id: UUID, body: ConsultationDelayIn,
     backend.consultation_reminders.sweep_consultation_notifications(
         teacher_id=user.id, day=result["booking"]["period"]["start"].astimezone(KST).date())
     return result
+
+
+@router.post("/consultations/{booking_id}/cancel", response_model=ConsultationCancelResponse,
+             responses=errors(401, 403, 404, 409, 422), summary="확정한 상담 취소·다시 잡기")
+def consultation_cancel(booking_id: UUID, body: ConsultationCancelIn,
+                        user: CurrentUser = Depends(require_roles("teacher", "parent"))):
+    return backend.consultation_cancellation.cancel(user, booking_id, body.reason)

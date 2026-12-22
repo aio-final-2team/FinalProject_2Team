@@ -195,10 +195,22 @@ class ConsultationJoinOut(BaseModel):
     closes_at: datetime
 
 
+class CancellationOut(BaseModel):
+    id: int
+    booking_id: UUID
+    period: Period
+    mode: Literal["in_person", "video"]
+    reason: str
+    cancelled_by: Literal["teacher", "parent"]
+    cancelled_at: datetime
+    rescheduled: bool
+
+
 class ConsultationOut(BaseModel):
     slots: list[SlotOut]
     booking: BookingOut | None = None
     requested_mode: ConsultMode | None = Field(default=None, description="신청 때 보호자가 고른 방식. 고르지 않았으면 null")
+    cancellations: list[CancellationOut] = Field(default_factory=list)
 
 
 class RejectionOut(BaseModel):

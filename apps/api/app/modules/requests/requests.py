@@ -16,7 +16,7 @@ from app.core.consents import require_complete
 from app.core.jobs import dispatch
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as card_commands
-from app.modules.consultations import commands as schedule
+from app.modules.consultations import cancellation, commands as schedule
 from app.modules.requests import care, commands, ports, supervisor
 from app.modules.requests.commands import set_status
 from app.modules.requests.events import record
@@ -388,10 +388,11 @@ def detail(user, request_id):
         label = parent_label if user.role == "parent" else staff_label
         timeline = []
         for event in connection.execute(text("""
-            SELECT to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
+            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
         """), values).mappings():
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                         cancelled_by_parent=event["detail"].get("cancelled_by_parent", False))
+                         cancelled_by_parent=event["detail"].get("cancelled_by_parent", False),
+                         consult_cancelled=event["action"] == "cancelled")
             if not timeline or timeline[-1]["label"] != name:
                 timeline.append({"label": name, "at": event["created_at"]})
         consultation = None
@@ -405,7 +406,8 @@ def detail(user, request_id):
             consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
                                        "room": row["room"], "status": row["status"]} for row in slots],
                             "booking": bookings.confirmed(connection, user.org_id, request_id),
-                            "requested_mode": req["consult_mode"]}
+                            "requested_mode": req["consult_mode"],
+                            "cancellations": cancellation.history(connection, user.org_id, request_id)}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1
@@ -429,7 +431,9 @@ def detail(user, request_id):
         return {"request": {**{key: req[key] for key in (
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at")},
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                                          cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"])),
+                                          cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
+                                          consult_cancelled=req["id"] in cancellation.cancelled(
+                                              connection, user.org_id, [req["id"]])),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
@@ -452,7 +456,9 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         requests = [req for req in requests if status is None or req["status"] == status]
         requests.sort(key=lambda req: (req[sort.lstrip("-")], str(req["id"])), reverse=sort.startswith("-"))
         items = []
-        for req in requests[(page-1)*size:page*size]:
+        shown = requests[(page-1)*size:page*size]
+        cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
+        for req in shown:
             action = None
             if req["status"] == "needs_info":
                 choose = req["type"] == "consultation"
@@ -468,7 +474,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at")},
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
-                                                       if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False),
+                                                       if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
+                                                       consult_cancelled=req["id"] in cancelled),
                           "next_action": action,
                           "hold_until": _hold_until(connection, req)})
         return {"items": items, "total": len(requests), "page": page, "size": size}
@@ -511,13 +518,16 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 requests.append(req)
         requests.sort(key=lambda r: (r[sort.lstrip("-")], str(r["id"])), reverse=sort.startswith("-"))
         items = []
-        for req in requests[(page-1)*size:page*size]:
+        shown = requests[(page-1)*size:page*size]
+        consult_cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
+        for req in shown:
             is_care = req["type"] in CARE_REQUEST_TYPES
             cancelled = care.view(connection, req)["cancelled_by_parent"] if is_care and req["status"] == "rejected" else False
             items.append({**{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
                                                "child_id", "child_name", "requester_name", "answered_by")},
                           "intent": request_intent(req["type"], req["intent"]),
-                          "status_label": staff_label(req["status"], req["type"], cancelled_by_parent=cancelled),
+                          "status_label": staff_label(req["status"], req["type"], cancelled_by_parent=cancelled,
+                                                      consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else
                                           "complete" if req["status"] == "assigned" else None) if is_care else None,
                           "hold_until": _hold_until(connection, req)})

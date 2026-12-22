@@ -53,6 +53,11 @@ def notify_event(ev, req, card):
                     create(ev, guardian_id, "note_corrected", subject_id=note.id,
                            dedupe_key=f"daily_note_corrected:{note.id}:{note.version}:{guardian_id}")
         return
+    if req.type == "consultation" and ev.action == "cancelled":
+        from app.mock import consultation_cancellation
+
+        consultation_cancellation.notify(ev, req)
+        return
     if req.type == "consultation" and (
         (ev.action == "created" and card and card.kind == "consult_slots" and not card.assignee_id)
         or (ev.action == "info_requested" and "preferred_times" in ev.detail)

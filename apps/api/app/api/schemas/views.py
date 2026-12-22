@@ -501,6 +501,22 @@ class DelayedBooking(BaseModel):
     expected_end_at: datetime
 
 
+class CancelledBooking(BaseModel):
+    id: UUID
+    status: Literal["cancelled"]
+
+
+class CancelledRequest(BaseModel):
+    id: UUID
+    status: Literal["rejected", "needs_info"]
+    status_label: str
+
+
+class ConsultationCancelResponse(BaseModel):
+    booking: CancelledBooking
+    request: CancelledRequest
+
+
 class ConsultationDelayResponse(BaseModel):
     booking: DelayedBooking
     affected_bookings: int = Field(ge=0)
