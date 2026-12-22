@@ -102,7 +102,7 @@ def test_failed_photo_cannot_be_published(teacher, seeded_db):
         conn.execute(text("UPDATE class_photos SET status='failed' WHERE id=:id"), dict(id=pid))
     with pytest.raises(ApiError) as error:
         class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid])
-    assert error.value.status_code == 409
+    assert error.value.status == 409
 
 
 def test_batch_review_starts_when_last_photo_expires(teacher, seeded_db, monkeypatch, tmp_path):
@@ -121,13 +121,13 @@ def test_batch_review_starts_when_last_photo_expires(teacher, seeded_db, monkeyp
         conn.execute(text("UPDATE class_photos SET created_at=now()-interval '25 hours' WHERE id=:id"), dict(id=expired))
         before = conn.scalar(text("""SELECT count(*) FROM agent_reviews r JOIN agent_dispatch d
             ON (d.org_id,d.id)=(r.org_id,r.dispatch_id) WHERE d.source_kind='photo' AND d.source_id=ANY(:ids)"""),
-                             dict(ids=ids))
+                             dict(ids=[str(i) for i in ids]))
         assert before == 0
     assert class_photos.expire_failed() == [expired]
     with transaction() as conn:
         assert conn.scalar(text("""SELECT count(*) FROM agent_reviews r JOIN agent_dispatch d
             ON (d.org_id,d.id)=(r.org_id,r.dispatch_id) WHERE d.source_kind='photo' AND d.source_id=ANY(:ids)"""),
-                           dict(ids=ids)) == 1
+                           dict(ids=[str(i) for i in ids])) == 1
 
 
 def test_review_error_still_marks_photo_failed(teacher, seeded_db, monkeypatch, tmp_path):

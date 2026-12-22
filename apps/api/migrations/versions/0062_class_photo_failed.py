@@ -4,10 +4,10 @@ from importlib import import_module
 
 from alembic import op
 
-previous = import_module("apps.api.migrations.versions.0033_note_activities")
+previous = import_module("apps.api.migrations.versions.0035_child_withdrawn_at")
 accounts = import_module("apps.api.migrations.versions.0032_accounts_signup")
 revision = "0062"
-down_revision = "0037"
+down_revision = "0044"
 branch_labels = depends_on = None
 NEW_ACTION = "class_photo_failed"
 NEW_KIND = "class_photo_failed"
