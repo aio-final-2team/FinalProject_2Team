@@ -1,9 +1,9 @@
+import { Capacitor } from "@capacitor/core";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ApiError } from "@/api/client";
-import { kakaoAuthorizeUrl } from "@/api/account";
-import { kakaoIntent } from "@/features/account/kakao";
+import { startKakao } from "@/features/account/kakao";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, HOME, SPLASH_KEY, useSession } from "@/app/session";
 import logoOnBlue from "@/assets/logo/yuchion-main-logo-transparent.svg";
 import { mountLogoMotion } from "@/assets/brand/yuchion-logo-motion.js";
@@ -153,10 +153,8 @@ function LoginForm({ onEnter }: { onEnter: (r: Role) => void }) {
     setBusy(true);
     setErr("");
     try {
-      const redirect = `${window.location.origin}/auth/kakao/callback`;
-      const r = await kakaoAuthorizeUrl(redirect);
-      kakaoIntent.write({ intent: "login", state: r.state, redirect });
-      window.location.href = r.authorize_url;
+      await startKakao("login");
+      if (Capacitor.isNativePlatform()) setBusy(false); /* 앱은 이 화면이 그대로 남아 있다 */
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "카카오를 열지 못했어요. 잠시 뒤 다시 시도해 주세요.");
       setBusy(false);

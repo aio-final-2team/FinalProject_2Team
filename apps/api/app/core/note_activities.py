@@ -60,9 +60,9 @@ def validate_covers(ids, photos, org_id, classroom_id, note_date):
                            problem="그 반·그 날짜의 삭제하지 않은 사진을 골라 주세요.")
 
 
-def note_photos(items, photos, org_id, classroom_id, note_date):
+def note_photos(items, photos, org_id, classroom_id, note_date, child_id):
     allowed = {str(p["id"]): p for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
-               and p["taken_on"] == note_date and p["status"] != "removed"}
+               and p["taken_on"] == note_date and p["status"] != "removed" and child_id not in p["hidden"]}
     result, seen = [], set()
     for item in items:
         key = str(item.get("cover_photo_id"))

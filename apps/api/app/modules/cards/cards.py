@@ -134,6 +134,16 @@ def touch(connection, card, status=None):
         """), dict(org=card["org_id"], id=card["id"], status=status))
 
 
+def reopen(connection, card):
+    """끝난 카드를 승인 이력은 두고 다시 열어요. 배정과 이어진 검토도 같이 열어요."""
+    card["hold_until"] = None
+    touch(connection, card, "pending")
+    connection.execute(text("""
+        UPDATE agent_reviews SET status='pending',version=version+1,updated_at=clock_timestamp()
+        WHERE org_id=:org AND card_id=:id AND status IN ('done','approved')
+    """), dict(org=card["org_id"], id=card["id"]))
+
+
 def approval(connection, card, user, decision, reason_code=None, reason_text=None, edited_content=None):
     connection.execute(
         text("""

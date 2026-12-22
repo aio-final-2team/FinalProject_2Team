@@ -44,20 +44,8 @@ def _started(connection, row, now):
     """), {"org": row["org_id"], "request": row["request_id"], "id": row["id"]})
 
 
-def _reopen(connection, card_id):
-    """끝난 시간 후보 카드를 승인 이력은 두고 다시 열어요. A는 배정 검토 연결도 같이 열어요."""
-    card = connection.execute(text("""
-        UPDATE cards SET status='pending',closed_at=NULL,hold_until=NULL,version=version+1,
-            updated_at=clock_timestamp() WHERE id=:id RETURNING *
-    """), {"id": card_id}).mappings().one()
-    connection.execute(text("""
-        UPDATE agent_reviews SET status='pending',version=version+1,updated_at=clock_timestamp()
-        WHERE card_id=:id AND status IN ('done','approved')
-    """), {"id": card_id})
-    return dict(card)
-
-
 def cancel(user, booking_id, reason, reschedule=False, *, now=None):
+    from app.modules.cards import cards
     from app.modules.orchestration import store
     from app.modules.requests import requests as intake
 
@@ -91,8 +79,7 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
         """), {"org": user.org_id, "card": card_id}).all() if card_id else []
         for key in dispatches:
             store.get_dispatch(connection, user.org_id, key, lock=True)
-        if card_id:
-            connection.execute(text("SELECT id FROM cards WHERE id=:id FOR NO KEY UPDATE"), {"id": card_id})
+        card = cards.commands.get_card(connection, user.org_id, card_id, lock=True) if card_id else None
         lock_resources(connection, [initial])
         row = connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id FOR UPDATE"),
                                  {"id": booking_id}).mappings().one()
@@ -111,10 +98,10 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
         if not reschedule:
             set_status(connection, req, "rejected", action="cancelled", **detail)
         else:
-            card = _reopen(connection, card_id)
+            cards.reopen(connection, card)
             set_status(connection, req, "needs_info", action="cancelled", card=card, **detail)
-            intake.reoffer(connection, req, card, dispatches if is_a else [], is_a=is_a, now=now, preference=preference,
-                           preferred_times=wanted, round_no=1 + connection.scalar(text(
+            candidates = intake.reoffer_candidates(connection, req, card, dispatches, now, preference) if is_a else None
+            intake.reoffer(connection, req, card, candidates, preferred_times=wanted, round_no=1 + connection.scalar(text(
                                "SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"), {"id": card_id}))
         label = parent_label if user.role == "parent" else staff_label
         return {"booking": {"id": booking_id, "status": "cancelled"},
@@ -127,14 +114,14 @@ def notify(connection, event, req):
     """담임이 취소하면 신청 보호자에게, 보호자가 취소하면 담임에게(신청자가 아니면 신청자에게도) 한 번 알려요."""
     detail = event["detail"]
     booking = connection.execute(text("""
-        SELECT teacher_id,lower(period) AS start,upper(period) AS end FROM consultation_bookings
+        SELECT teacher_id,mode,lower(period) AS start,upper(period) AS end FROM consultation_bookings
         WHERE id=CAST(:id AS uuid) AND org_id=:org
     """), {"id": detail["booking_id"], "org": req["org_id"]}).mappings().one()
     recipients = [req["requester_id"]] if detail["cancelled_by"] == "teacher" else [booking["teacher_id"]] + (
         [req["requester_id"]] if event["actor_id"] != req["requester_id"] else [])
     for recipient in recipients:
-        body = consultation_cancel_body(booking["start"], booking["end"], detail["reason_text"], detail["rescheduled"],
-                                        recipient != booking["teacher_id"])
+        body = consultation_cancel_body(booking["start"], booking["end"], booking["mode"], detail["reason_text"],
+                                        detail["rescheduled"], recipient != booking["teacher_id"])
         enqueue(connection, event, req, recipient, "consultation_cancelled", body)
 
 

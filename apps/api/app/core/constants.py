@@ -54,11 +54,9 @@ def consultation_booking_body(start, end, mode):
     return f"{start.astimezone(KST):%Y-%m-%d %H:%M}~{end.astimezone(KST):%H:%M} · {label} 상담"
 
 
-def consultation_cancel_body(start, end, reason, rescheduled, to_parent):
-    body = f"{consultation_booking_body(start, end)} 상담이 취소됐어요. 이유: {reason}"
-    if not rescheduled:
-        return body
-    return body + (" 같은 대화에서 시간을 다시 골라 주세요." if to_parent else " 보호자가 시간을 다시 고르는 중이에요.")
+def consultation_cancel_body(start, end, mode, reason, rescheduled, to_parent):
+    again = "같은 대화에서 시간을 다시 골라 주세요. " if to_parent else "보호자가 시간을 다시 고르는 중이에요. "
+    return f"{consultation_booking_body(start, end, mode)}이 취소됐어요. {again if rescheduled else ''}이유: {reason}"
 
 
 REJECTION_REASON_LABELS = {
@@ -99,8 +97,7 @@ TONE_LIMIT = 12
 TONE_READ_LIMIT = 8
 MEMORY_DIALOGUE_MAX_CHARS = 4000  # API의 글 한 건 2,000자: 최신 약 두 건을 모델에 전달해요.
 ACTIVE_RULE_READ_LIMIT = len(REJECTION_REASON_LABELS)
-CARE_CATEGORY_READ_LIMIT = 2
-CARE_GENERAL_READ_LIMIT = 5
+CARE_GENERAL_READ_LIMIT = 5  # 투약·알레르기·귀가·건강 메모는 안전 정보라 개수로 자르지 않아요.
 MEMORY_REPLACEMENT_READ_LIMIT = 10
 TONE_MAX_LENGTH = 80
 SAVED_ANSWER_MIN_SIMILARITY = 0.80

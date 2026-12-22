@@ -1,4 +1,4 @@
-"""백업 뒤에 지우거나 좁힌 것(지운 글·댓글·기억·관찰 기록, 퇴소, 탈퇴, 원 삭제)을 복원한 DB에 다시 적용한다.
+"""백업 뒤에 지우거나 좁힌 것(지운 글·댓글·기억·관찰 기록, 내린 반 사진, 퇴소, 탈퇴, 원 삭제)을 복원한 DB에 다시 적용한다.
 
 export: 복원하기 전, 지금 DB에서 백업 시각 뒤의 변경을 JSON으로 뽑는다.
 apply: 복원한 DB에 그 JSON을 적용한다. 두 번 돌려도 결과가 같다. 파일은 지우지 않으니 다음에 media_sweep을 돌린다.
@@ -72,6 +72,11 @@ def apply(connection, data):
             count["posts_deleted"] += alive
     run("posts_hidden", "UPDATE feed_posts SET status='hidden' WHERE id=:id AND org_id=:org_id AND status<>'hidden'",
         data["posts_hidden"])
+    # 선생님이 내린 반 사진은 이력에 남은 사진 ID로 다시 내려요.
+    run("class_photos_removed", "UPDATE class_photos SET status='removed' "
+                                "WHERE id=:id AND org_id=:org_id AND status<>'removed'",
+        [{"id": e["detail"]["photo_id"], "org_id": e["org_id"]} for e in data["events"]
+         if e["action"] == "photo_scope_changed" and e["detail"].get("removed")])
     # 퇴소는 같은 작업을 이력 없이 다시 돌린다. 이력은 아래에서 원래 행을 그대로 넣는다.
     count["withdrawn_children"] = 0
     # 예전에 내보낸 JSON도 원래 이력 시각으로 복원해요.

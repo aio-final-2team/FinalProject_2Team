@@ -47,7 +47,7 @@ def summary(cases):
     return dict(miss=sum(row["miss"] for row in cases), mean_chars=round(mean(r["chars"] for r in cases), 1))
 
 
-def test_same_samples_related_first_without_larger_limits(seeded_db):
+def test_same_samples_related_first_without_larger_limits(seeded_db, capsys):
     observations, replacements = [], []
     with seeded_db.connect() as conn:
         for case in range(30):
@@ -68,7 +68,7 @@ def test_same_samples_related_first_without_larger_limits(seeded_db):
                 selected = child["care_notes"]
                 assert conn.scalar(text("SELECT count(*) FROM memories")) == 15 + count
                 assert Counter(n.get("category") for n in selected)[None] == 5
-                assert all(v <= 2 for k, v in Counter(n.get("category") for n in selected).items() if k)
+                assert sum("category" in n for n in selected) == count  # 안전 분류 메모는 하나도 빠지지 않아요.
                 for repeat in (1, 2, 3):
                     capture = Capture()
                     daily_note.write(capture, dict(note_date="2026-12-17", activities=entry["activities"]),
@@ -125,6 +125,8 @@ def test_same_samples_related_first_without_larger_limits(seeded_db):
     assert all(word not in encoded for word in TOPICS + ["챙겨 주세요", "문자로 연락"])
     if output := os.getenv("MT_MEM_RELATED_OUTPUT"):
         Path(output).write_text(encoded)
+    with capsys.disabled():  # 결과 파일 없이도 CI 기록에서 글자 수를 볼 수 있어요.
+        print("\n[TEST] memory_related", json.dumps({k: result[k]["summary"] for k in ("observations", "replacements")}))
     assert result["observations"]["summary"]["miss"] == 0
     assert result["replacements"]["summary"]["miss"] == 0
 

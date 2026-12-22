@@ -84,8 +84,8 @@ def notify(ev, req):
     recipients = [req.requester_id] if ev.detail["cancelled_by"] == "teacher" else [booking.teacher_id] + (
         [req.requester_id] if ev.actor_id != req.requester_id else [])
     for recipient in recipients:
-        body = consultation_cancel_body(booking.period["start"], booking.period["end"], ev.detail["reason_text"],
-                                        ev.detail["rescheduled"], recipient != booking.teacher_id)
+        body = consultation_cancel_body(**booking.period, mode=booking.mode, reason=ev.detail["reason_text"],
+                                        rescheduled=ev.detail["rescheduled"], to_parent=recipient != booking.teacher_id)
         create(ev, recipient, "consultation_cancelled", body)
 
 
