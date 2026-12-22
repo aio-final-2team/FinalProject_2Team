@@ -61,7 +61,7 @@ type Entry = { who: "me" | "buddy"; text: ReactNode; error?: boolean };
  * - 서버는 이런 안내 말을 대화에 넣지 않는다(서버 말 = 보호자·선생님 글, AI 범위 밖 안내). 버디 말은 상태를 보고 정한 문구다.
  * embedded: 유치온 친구 안에서 보낸 직후 이어 붙일 때(머리 제목·상태바 없음, 아래에 '다른 내용 새로 말하기').
  */
-export function RequestThread({ requestId, embedded, onNew, back }: { requestId?: string; embedded?: boolean; onNew?: () => void; back?: { to: string; label: string } }) {
+export function RequestThread({ requestId, embedded, onNew, back, top }: { requestId?: string; embedded?: boolean; onNew?: () => void; back?: { to: string; label: string }; top?: ReactNode }) {
   const q = useRequest(requestId, true);
   const confirm = useConfirmRequest(requestId ?? "");
   const post = usePostMessage(requestId ?? "");
@@ -138,6 +138,7 @@ export function RequestThread({ requestId, embedded, onNew, back }: { requestId?
             ); })}
           </ol>}
 
+          {top}
           {!!d.memory_candidates?.length && <MemoryCandidates items={d.memory_candidates} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}
 
           {/* 대화 항목은 한 목록에 나란히 둔다(버디가 연달아 말하면 마지막에만 캐릭터 — chat.tsx 규칙) */}

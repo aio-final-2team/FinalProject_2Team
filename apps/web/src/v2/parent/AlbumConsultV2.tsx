@@ -83,51 +83,39 @@ export function ConsultV2() {
   const today = useTodayBooking(consult?.id);
   const [more, setMore] = useState(false);
   const list = items.filter((r) => r.type === "consultation" && r.id !== today?.requestId);
-  const open = list.filter((r) => r.status !== "completed" && r.status !== "rejected");
-  const past = list.filter((r) => r.status === "completed" || r.status === "rejected");
+  const done = (r: (typeof list)[number]) => r.status === "completed" || r.status === "rejected" || r.status === "cancelled";
+  const todo = list.filter((r) => !done(r) && !!r.next_action);
+  const booked = list.filter((r) => !done(r) && !r.next_action && r.status === "sent_or_booked");
+  const waiting = list.filter((r) => !done(r) && !r.next_action && r.status !== "sent_or_booked");
+  const past = list.filter(done);
+  const row = (r: (typeof list)[number], to: string, hint: string, strong = false) => (
+    <Link key={r.id} className="li" to={to}>
+      <div className="grow"><p className="d" style={strong ? { color: "var(--now-ink)", fontWeight: 700 } : undefined}>{hint}</p><p className="t">{noMd(r.title ?? "상담")}</p></div>
+      {Ic.chev}
+    </Link>
+  );
   return (
     <>
       <BackTop to="/parent/all" label="전체" title="상담" />
       <main className="body">
         {today && (
-          <section className="now" aria-label="오늘 상담">
-            <p className="when" style={{ margin: 0 }}>오늘 {hm(today.booking.period.start)}{today.booking.room ? ` · ${today.booking.room}` : ""}</p>
-            <h3>{today.title ?? "선생님과 상담"}</h3>
-            <p>{today.left > 0 ? `${today.left}분 남았어요.` : "지금 상담 시간이에요."}</p>
-            <Link className="btn primary" to={`/parent/requests/${today.requestId}`} style={{ alignSelf: "flex-start" }}>{Ic.video}상담 보기</Link>
-          </section>
+          <Link className="ctoday" to={`/parent/consultations/${today.requestId}/room`}>
+            <span className="ctoday-when">오늘 {hm(today.booking.period.start)} ~ {hm(today.booking.period.end)}{today.booking.room ? ` · ${today.booking.room}` : ""}</span>
+            <b>{noMd(today.title ?? "선생님과 상담")}</b>
+            <span>{today.left > 0 ? `${today.left}분 뒤 시작해요` : "지금 상담 시간이에요"}</span>
+            <span className="ctoday-go">들어가기 전에 확인하기</span>
+          </Link>
         )}
         {reqs.isPending ? <div className="skel" /> : (
           <>
-            {today && (
-              <section className="card">
-                <h3>들어가기 전에</h3>
-                <div className="list">
-                  <div className="li"><div className="grow"><p className="t">조용한 곳에서 이어폰을 써 주세요</p></div></div>
-                  <div className="li"><div className="grow"><p className="t">시간이 되면 상담 화면에서 들어갈 수 있어요</p><p className="d">예약한 보호자와 선생님만 들어올 수 있어요</p></div></div>
-                </div>
-              </section>
-            )}
-            {open.length > 0 && (
-              <>
-                <p className="sec">진행 중 {open.length}건</p>
-                <div className="card" style={{ padding: "4px 16px" }}>
-                  <div className="list">
-                    {open.map((r) => (
-                      <Link key={r.id} className="li" to={`/parent/requests/${r.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                        <div className="grow"><p className="t">{noMd(r.title ?? "상담 요청")}</p><p className="d" style={r.next_action ? { color: "var(--now-ink)", fontWeight: 600 } : undefined}>{term(r.next_action ?? r.status_label)} · {when(r.updated_at)}</p></div>
-                        {Ic.chev}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-            {!today && !open.length && <div className="card"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담이 필요하면 유치온 친구에게 말해 주세요. 선생님이 시간을 골라 보내 드려요.</p></div>}
-            {past.length > 0 && (more ? past.map((r) => (
-              <Link key={r.id} className="card" to={`/parent/requests/${r.id}`} style={{ textDecoration: "none", color: "inherit" }}><h3>{r.title ?? "상담"}</h3><p className="small" style={{ margin: 0 }}>{term(r.status_label)} · {when(r.updated_at)}</p></Link>
-            )) : <button type="button" className="fold" onClick={() => setMore(true)}><span>지난 상담 {past.length}건</span>{Ic.chev}</button>)}
-            <Link className="btn ghost wide" to="/parent/buddy?type=consultation">다른 상담 신청</Link>
+            {todo.length > 0 && <><p className="sec">할 일</p><div className="card flush"><div className="list">{todo.map((r) => row(r, `/parent/requests/${r.id}`, term(r.next_action ?? ""), true))}</div></div></>}
+            {booked.length > 0 && <><p className="sec">예정</p><div className="card flush"><div className="list">{booked.map((r) => row(r, `/parent/consultations/${r.id}/room`, term(r.status_label)))}</div></div></>}
+            {waiting.length > 0 && <><p className="sec">선생님 확인 중</p><div className="card flush"><div className="list">{waiting.map((r) => row(r, `/parent/requests/${r.id}`, `${term(r.status_label)} · ${when(r.updated_at)}`))}</div></div></>}
+            {!today && !todo.length && !booked.length && !waiting.length && <div className="card"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담이 필요하면 묻고 전하기에서 말해 주세요. 선생님이 시간을 골라 보내 드려요.</p></div>}
+            {past.length > 0 && (more
+              ? <><p className="sec">지난 상담</p><div className="card flush"><div className="list">{past.map((r) => row(r, `/parent/requests/${r.id}`, `${term(r.status_label)} · ${when(r.updated_at)}`))}</div></div></>
+              : <button type="button" className="fold" onClick={() => setMore(true)}><span>지난 상담 {past.length}건</span>{Ic.chev}</button>)}
+            <p className="cnote">상담 신청은 가운데 묻고 전하기에서 할 수 있어요</p>
           </>
         )}
       </main>

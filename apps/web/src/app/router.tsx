@@ -62,6 +62,7 @@ const BuddyP2 = lazy(() => import("@/v2/parent/BuddyV2"));
 const NoteP2 = lazy(() => import("@/v2/parent/NoteV2"));
 const FeedP2 = lazy(() => import("@/v2/parent/FeedV2"));
 const ChildP2 = lazy(() => import("@/v2/parent/ChildProfileV2"));
+const ConsultRoomP2 = lazy(() => import("@/v2/parent/ConsultRoomV2").then((m) => ({ default: m.ConsultRoomV2 })));
 const ConsultP2 = lazy(() => import("@/v2/parent/AlbumConsultV2").then((m) => ({ default: m.ConsultV2 })));
 const RequestsP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ default: m.RequestsV2 })));
 const RequestP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ default: m.RequestDetailV2 })));
@@ -248,6 +249,7 @@ export const router = createBrowserRouter([
       { path: "requests/:requestId", element: <RequestP2 /> },
       { path: "old/requests/:requestId", element: <RequestDetailPage /> },
       { path: "consultations", element: <ConsultP2 /> },
+      { path: "consultations/:requestId/room", element: <ConsultRoomP2 /> },
       { path: "old/consultations", element: <ParentConsultationsPage /> },
       { path: "bus", element: SHOW_OPTIONAL_FEATURES ? <ParentBusPage /> : <Navigate to="/parent/home" replace /> },
     ],

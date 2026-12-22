@@ -552,3 +552,58 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .qchips{margin-top:8px}
 .pv2 .kinds .chip,.pv2 .qchips .chip{height:32px;padding:0 12px;font-size:13px}
 
+/* 상담·화상 상담 (캔버스 '상담 예약'·'화상 상담' 줄). 노란 칩 없이 남색·파랑·흰색, 빨강은 위험할 때만 */
+.pv2 .ctoday{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:18px;background:var(--now);color:#fff;text-decoration:none;box-shadow:0 8px 20px rgba(47,91,234,.24)}
+.pv2 .ctoday-when{font-size:13.5px;font-weight:700;opacity:.92}
+.pv2 .ctoday b{font-family:var(--display);font-weight:700;font-size:19px;line-height:26px}
+.pv2 .ctoday span{font-size:14px}
+.pv2 .ctoday .ctoday-go{margin-top:6px;height:44px;border-radius:12px;background:#fff;color:var(--now-ink);font-weight:700;font-size:15px;display:grid;place-items:center}
+.pv2 .cnote{margin:4px 8px 0;font-size:13px;color:var(--ink3);text-align:center}
+.pv2 .cstate{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:22px 16px}
+.pv2 .cstate h2{margin:8px 0 0;font-family:var(--display);font-weight:700;font-size:22px;line-height:30px}
+.pv2 .cstate p{margin:0;font-size:15px;color:var(--ink2);line-height:1.55}
+.pv2 .clist{display:flex;flex-direction:column;padding:6px 16px}
+.pv2 .chead{margin:10px 0 2px;font-family:var(--display);font-weight:700;font-size:16px}
+.pv2 .crow{margin:0;padding:11px 0;border-top:.5px solid var(--sep,rgba(11,31,58,.09));display:flex;flex-direction:column}
+.pv2 .crow b{font-size:15.5px;font-weight:600}
+.pv2 .crow span{font-size:13px;color:var(--ink2)}
+.pv2 .csteps{list-style:none;counter-reset:s;margin:0;padding:4px 16px}
+.pv2 .csteps li{counter-increment:s;display:flex;align-items:center;gap:12px;padding:12px 0;font-size:16px}
+.pv2 .csteps li+li{border-top:.5px solid var(--sep,rgba(11,31,58,.09))}
+.pv2 .csteps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:#F1F4FA;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.pv2 .cbar{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.pv2 .cbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
+.pv2 .cbtn.main{background:var(--now);color:#fff;font-family:var(--display);font-size:17px}
+.pv2 .cbtn.main:disabled{opacity:.6}
+.pv2 .cbtn.soft{background:#DCE3FA;color:var(--now-ink)}
+.pv2 .cbtn.link{height:44px;background:none;color:var(--now-ink);font-weight:600;font-size:15px}
+.pv2 .cbtn.off{background:#D5DBE8;color:var(--ink2);font-family:var(--display)}
+.pv2 .cbig{padding:18px 16px}
+.pv2 .cday{margin:0;font-size:14px;font-weight:700;color:var(--now-ink)}
+.pv2 .ctime{margin:2px 0 0;font-family:var(--display);font-weight:700;font-size:30px;line-height:38px}
+.pv2 .ckv{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:.5px solid var(--sep,rgba(11,31,58,.09));font-size:16px}
+.pv2 .ckv span{color:var(--ink2)}
+.pv2 .croom{display:flex;align-items:center;gap:12px;margin:12px 0 0;padding:12px 14px;border-radius:16px;background:#E3EAFD;color:#1E3FAE;text-decoration:none}
+.pv2 .croom span{flex:1;display:flex;flex-direction:column;font-size:13px}
+.pv2 .croom b{font-size:15px}
+.pv2 .ccall{position:fixed;inset:0;z-index:60;background:#141C2B;color:#fff;display:flex;flex-direction:column}
+.pv2 .ccall-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 10px}
+.pv2 .ccall-top div{display:flex;flex-direction:column}
+.pv2 .ccall-top b{font-size:16px}
+.pv2 .ccall-top span{font-size:13px;color:#C9D3E6}
+.pv2 .cleave{height:40px;padding:0 16px;border:0;border-radius:999px;background:#E5484D;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.pv2 .cchip{align-self:center;margin:0 0 8px;height:34px;padding:0 14px;border-radius:999px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;display:inline-flex;align-items:center}
+.pv2 .cframe{flex:1;width:100%;border:0;background:#141C2B}
+.pv2 .copen{padding:10px 16px calc(10px + env(safe-area-inset-bottom));text-align:center;color:#C9D3E6;font-size:13px}
+.pv2 .cbtn.danger{background:#E5484D;color:#fff;font-family:var(--display);font-size:17px}
+.pv2 .clost{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center}
+.pv2 .clost h2{margin:6px 0 0;font-family:var(--display);font-weight:700;font-size:22px}
+.pv2 .clost p{margin:0 0 10px;max-width:320px;color:#C9D3E6;font-size:15px;line-height:1.55}
+.pv2 .clost .cbtn{width:100%;max-width:320px}
+.pv2 .clost .cbtn:disabled{background:#3A4660;color:#AAB6CC;opacity:1}
+.pv2 .csheet-bg{position:fixed;inset:0;z-index:70;background:rgba(8,14,26,.55);display:flex;align-items:flex-end;justify-content:center}
+.pv2 .csheet{width:100%;max-width:480px;background:#fff;color:var(--ink);border-radius:22px 22px 0 0;padding:22px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.pv2 .csheet h2{margin:0;font-family:var(--display);font-weight:700;font-size:20px}
+.pv2 .csheet p{margin:0 0 8px;color:var(--ink2);font-size:15px}
+@media (min-width:900px){.pv2 .csheet-bg{align-items:center}.pv2 .csheet{border-radius:22px;padding-bottom:14px}}
+.pv2 .cbtn.link.clight{color:#C9D3E6}

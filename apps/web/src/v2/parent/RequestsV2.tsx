@@ -77,9 +77,15 @@ export function RequestDetailV2() {
   const { requestId = "" } = useParams();
   const [search] = useSearchParams();
   const fromCareHistory = search.get("from") === "care-history";
-  const r = useRequest(requestId).data?.request;
+  const rd = useRequest(requestId).data;
+  const r = rd?.request;
   const care = !!r && CARE.has(r.type);
   const back = care ? (fromCareHistory ? { to: "/parent/all/care-history", label: "투약·귀가 기록" } : { to: "/parent/home", label: "홈" }) : { to: "/parent/requests", label: "요청" };
-  return <div className="teamfit thread detail"><RequestThread requestId={requestId} back={back} /></div>;
+  const booked = r?.type === "consultation" && !!rd?.consultation?.booking;
+  return (
+    <div className="teamfit thread detail">
+      <RequestThread requestId={requestId} back={back} top={booked ? <Link className="croom" to={`/parent/consultations/${requestId}/room`}>{Ic.video}<span><b>확정된 상담</b>시간·방식 보기, 화상이면 여기서 들어가요</span>{Ic.chev}</Link> : undefined} />
+    </div>
+  );
 }
 
