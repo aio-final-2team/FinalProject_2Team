@@ -20,6 +20,7 @@ from app.core.auth import issue_token
 from app.core.constants import CONSENT_VERSION, MAX_PHOTO_BYTES
 from app.core.db import transaction
 from app.mock import seed, store
+from app.modules.daily_notes import notes
 from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
 from app.modules.photos import ports, review
 from tests.integration.api.helpers import err
@@ -907,48 +908,80 @@ class TestPhotoReview:
                 tools.review_photos(conn, seed.ORG, replace(event, scope=replace(scope, child_id=OTHER)), WorkItem(1, "photo"))
 
 
-@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
-def test_revoked_group_member_blocks_publish_list_and_original(photo_env, monkeypatch):
+def leave(env, how):
+    """하늘이 집만 동의를 철회하거나 퇴소해요."""
+    if how == "revoked" and env[0] == "db":
+        revoke("child_face")
+    elif how == "revoked":
+        del store.state().consents[(seed.ORG, seed.PARENT, "child_face", CONSENT_VERSION)]
+    elif env[0] == "db":
+        from app.maintenance.withdraw_child import withdraw
+        withdraw(seed.CHILD, apply=True)
+    else:
+        backend.class_photos.withdraw(seed.CHILD)
+
+
+@pytest.mark.parametrize("design", ["legacy", "a"])
+@pytest.mark.parametrize("how", ["revoked", "withdrawn"])
+def test_group_photo_stays_in_other_family_album(photo_env, monkeypatch, design, how):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     monkeypatch.setattr(rules.faces, "detect", lambda data: [
         Face([0, 0, 20, 20], .99, VECTORS[0]), Face([30, 0, 50, 20], .99, VECTORS[1])])
-    shared, pending = created(photo_env), created(photo_env)
-    for face in shared["faces"]:
-        assert assign(photo_env, {**shared, "faces": [face]}, face["child_id"]).status_code == 200
-    assert publish(photo_env, [shared["id"]]).status_code == 200
     client = photo_env[1]
-    assert client.get(shared["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
-    revoke("child_face")
-    err(publish(photo_env, [pending["id"]]), 409, "INVALID_TRANSITION")
-    assert listing(photo_env)["items"][1]["status"] != "published"
+    shared, pending = created(photo_env), created(photo_env)
+    for photo in (shared, pending):
+        assert {f["child_id"] for f in photo["faces"]} == {str(seed.CHILD), str(OTHER)}
+        for face in photo["faces"]:
+            assert assign(photo_env, {**photo, "faces": [face]}, face["child_id"]).status_code == 200
+    assert publish(photo_env, [shared["id"]]).status_code == 200
     for actor in (seed.PARENT, seed.PARENT_OTHER):
-        assert client.get(BASE + "/class-photos", headers=auth(actor)).json() == {"items": []}
-        err(client.get(shared["file_url"], headers=auth(actor)), 404, "NOT_FOUND")
-    assert client.get(shared["file_url"], headers=auth()).status_code == 200
+        assert client.get(shared["file_url"], headers=auth(actor)).status_code == 200
+    leave(photo_env, how)
+    # 아직 안 보낸 사진도 남은 아이 집으로 보낼 수 있어요.
+    assert publish(photo_env, [pending["id"]]).status_code == 200
+    original = client.get(shared["file_url"], headers=auth()).content
+    for actor, expected in ((seed.PARENT, set()), (seed.PARENT_OTHER, {shared["id"], pending["id"]})):
+        items = client.get(BASE + "/class-photos", headers=auth(actor)).json()["items"]
+        assert {p["id"] for p in items} == expected
+        for photo in (shared, pending):
+            response = client.get(photo["file_url"], headers=auth(actor))
+            if expected:
+                assert response.status_code == 200 and response.content == original
+            else:
+                err(response, 404, "NOT_FOUND")
 
 
 @pytest.mark.parametrize("photo_env", ["db"], indirect=True)
-def test_revoked_sent_cover_cannot_bypass_file_check(photo_env, monkeypatch):
+def test_sent_cover_hides_only_from_revoked_family(photo_env, monkeypatch):
     photo = created(photo_env)
-    values = dict(org=seed.ORG, room=seed.CLASS_STAR, day=DAY, author=seed.TEACHER, child=OTHER,
-                  items=json.dumps([{"cover_photo_id": photo["id"]}]))
+    values = dict(org=seed.ORG, room=seed.CLASS_STAR, day=DAY, author=seed.TEACHER,
+                  items=json.dumps([{"title": "[TEST] 산책", "cover_photo_id": photo["id"]}]))
     with transaction() as conn:
         values["input"] = conn.scalar(text("""
             INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activity_items)
             VALUES (:org,:room,:day,:author,CAST(:items AS jsonb)) RETURNING id
         """), values)
-        conn.execute(text("""
-            INSERT INTO daily_notes(org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,sent_at)
-            VALUES (:org,:input,:child,:day,'sent',:author,now(),now())
-        """), values)
-        cover, = ports.cover_photos(conn, seed.ORG, [photo["id"]], lock=True)
-        assert cover["id"] == UUID(photo["id"])
-    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
+        for child in (seed.CHILD, OTHER):
+            conn.execute(text("""
+                INSERT INTO daily_notes(org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,sent_at)
+                VALUES (:org,:input,:child,:day,'sent',:author,now(),now())
+            """), dict(values, child=child))
+
+    def covers():
+        with transaction() as conn:
+            rows = [dict(id=c, input_id=values["input"], child_id=c) for c in (seed.CHILD, OTHER)]
+            shown = notes.photos_by_note(conn, seed.ORG, rows)
+        return [len(shown[c]) for c in (seed.CHILD, OTHER)]
+
+    assert covers() == [1, 1]
+    for actor in (seed.PARENT, seed.PARENT_OTHER):
+        assert photo_env[1].get(photo["file_url"], headers=auth(actor)).status_code == 200
     revoke("child_face")
-    with transaction() as conn:
-        assert not ports.cover_photos(conn, seed.ORG, [photo["id"]])
+    assert covers() == [0, 1]
     for enabled in (True, False):
         monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=enabled))
-        err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)), 404, "NOT_FOUND")
+        err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)), 404, "NOT_FOUND")
+        assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
 
 
 def test_mixed_upload_names_broken_file_and_saves_nothing(photo_env):

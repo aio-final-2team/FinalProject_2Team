@@ -379,7 +379,7 @@ def publish(user, classroom_id, taken_on, photo_ids):
     with transaction() as connection:
         lock_org(connection, user.org_id)
         faces = ports.face_metadata(connection, user.org_id, photo_ids)
-        _, _, check = ports.consent(connection, user.org_id)
+        _, hidden = ports.family(connection, user.org_id)
         photos = []
         for photo_id in photo_ids:
             photo = checked(connection, user, photo_id, teacher=True)
@@ -392,7 +392,8 @@ def publish(user, classroom_id, taken_on, photo_ids):
         rules.check_publish_faces(photos, faces_of(connection, user.org_id, photo_ids), children,
                                   face_consented, gallery, teachers_of(user.org_id, connection=connection))
         for photo in photos:
-            if photo["status"] == "processing" or check(photo, faces[photo["id"]], for_family=True).consent_missing:
+            rows = faces[photo["id"]]
+            if photo["status"] == "processing" or rules.nobody_left(rows, hidden(photo, rows)):
                 raise ApiError(409, "INVALID_TRANSITION")
         connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
@@ -407,10 +408,9 @@ def parent_list(user):
             WHERE org_id=:org AND status='published' ORDER BY taken_on DESC,created_at DESC,id"""),
             {"org": user.org_id}).mappings()]
         faces = ports.face_metadata(connection, user.org_id, [p["id"] for p in rows])
-        children, _, check = ports.consent(connection, user.org_id)
+        children, hidden = ports.family(connection, user.org_id)
         return {"items": [rules.photo_view(p, parent=True) for p in rows
-                          if rules.can_receive(user, p, faces[p["id"]], children)
-                          and not check(p, faces[p["id"]], for_family=True).consent_missing]}
+                          if rules.can_receive(user, p, faces[p["id"]], children, hidden(p, faces[p["id"]]))]}
 
 
 def file(user, photo_id):
@@ -418,20 +418,20 @@ def file(user, photo_id):
         photo = checked(connection, user, photo_id)
         access_log.mark(result="denied")
         rows = ports.face_metadata(connection, user.org_id, [photo_id])[photo_id]
-        children, _, check = ports.consent(connection, user.org_id)
-        # 발송한 알림장의 표지로도 철회된 사진을 다시 열 수 없게 먼저 검사한다.
-        if user.role == "parent" and check(photo, rows, for_family=True).consent_missing:
-            raise ApiError(404, "NOT_FOUND")
-        if not config.settings.optional_features or (user.role == "parent" and not rules.can_receive(user, photo, rows, children)):
+        children, hidden_of = ports.family(connection, user.org_id)
+        # 발송한 알림장의 표지로도 동의를 철회한 아이의 집은 다시 열 수 없다. 같이 찍힌 다른 아이의 집은 그대로 연다.
+        hidden = hidden_of(photo, rows) if user.role == "parent" else set()
+        if not config.settings.optional_features or (
+                user.role == "parent" and not rules.can_receive(user, photo, rows, children, hidden)):
             input_id = connection.scalar(text("""
                 SELECT i.id FROM daily_notes n JOIN daily_note_inputs i
                   ON (i.id,i.org_id,i.note_date)=(n.input_id,n.org_id,n.note_date)
                 LEFT JOIN child_guardians g ON (g.child_id,g.org_id)=(n.child_id,n.org_id)
                 WHERE n.org_id=:org AND n.status='sent' AND (:staff OR g.user_id=:user)
-                  AND i.classroom_id=:class AND i.note_date=:day
+                  AND n.child_id<>ALL(CAST(:hidden AS uuid[])) AND i.classroom_id=:class AND i.note_date=:day
                   AND i.activity_items @> CAST(:cover AS jsonb)"""),
                 {"org": user.org_id, "user": user.id, "staff": user.role != "parent",
-                 "class": photo["classroom_id"], "day": photo["taken_on"],
+                 "class": photo["classroom_id"], "day": photo["taken_on"], "hidden": list(hidden),
                  "cover": json.dumps([{"cover_photo_id": str(photo_id)}])})
             if not input_id or (user.role == "parent" and photo["status"] == "processing"
                                 and store.started_design(connection, "daily_note", input_id) == "a"):

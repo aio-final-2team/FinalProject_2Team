@@ -38,6 +38,13 @@ def faces_of(photo_id):
     return sorted((f for f in store.state().class_photo_faces.values() if f["photo_id"] == photo_id), key=lambda f: f["id"])
 
 
+def cover_photos(org_id):
+    """알림장 표지로 쓸 사진에, 보여 주지 않을 아이를 함께 붙여요."""
+    children, consented = context(org_id)
+    return [{**p, "hidden": rules.hidden_children(faces_of(p["id"]), children, consented)}
+            for p in store.state().class_photos.values() if p["org_id"] == org_id]
+
+
 def create(user, classroom_id, taken_on, uploads):
     with store._lock:
         check_access(user, classroom_id)
@@ -155,6 +162,9 @@ def publish(user, classroom_id, taken_on, photo_ids):
         gallery = {g["child_id"] for g in store.state().face_gallery.values() if g["org_id"] == user.org_id}
         rules.check_publish_faces(photos, [f for p in photos for f in faces_of(p["id"])], children,
                                   face_consented, gallery, store.teachers_of(user.org_id))
+        if any(rules.nobody_left(rows, rules.hidden_children(rows, children, face_consented))
+               for rows in (faces_of(p["id"]) for p in photos)):
+            raise ApiError(409, "INVALID_TRANSITION")
         for photo in photos:
             if photo["status"] != "published":
                 photo.update(status="published", published_by=user.id, published_at=store.now())
@@ -164,19 +174,22 @@ def publish(user, classroom_id, taken_on, photo_ids):
 
 def parent_list(user):
     with store._lock:
-        children, _ = context(user.org_id)
+        children, consented = context(user.org_id)
         rows = sorted((p for p in store.state().class_photos.values() if p["org_id"] == user.org_id),
                       key=lambda p: (p["taken_on"], p["created_at"]), reverse=True)
         return {"items": [rules.photo_view(p, parent=True) for p in rows
-                          if rules.can_receive(user, p, faces_of(p["id"]), children)]}
+                          if rules.can_receive(user, p, faces_of(p["id"]), children,
+                                               rules.hidden_children(faces_of(p["id"]), children, consented))]}
 
 
 def file(user, photo_id):
     with store._lock:
         photo = checked(user, photo_id)
-        children, _ = context(user.org_id)
+        children, consented = context(user.org_id)
         rows = faces_of(photo_id)
-        if not config.settings.optional_features or (user.role == "parent" and not rules.can_receive(user, photo, rows, children)):
+        hidden = rules.hidden_children(rows, children, consented) if user.role == "parent" else set()
+        if not config.settings.optional_features or (
+                user.role == "parent" and not rules.can_receive(user, photo, rows, children, hidden)):
             allowed = False
             for note in store.state().notes.values():
                 child = children.get(note.child_id)
@@ -185,8 +198,8 @@ def file(user, photo_id):
                 if user.role == "parent" and (child is None or user.id not in child["guardian_ids"]):
                     continue
                 entry = store.state().note_inputs[note.input_id]
-                if note_activities.note_photos(entry.activity_items, [photo], note.org_id,
-                                               entry.classroom_id, note.note_date):
+                if note_activities.note_photos(entry.activity_items, [{**photo, "hidden": hidden}], note.org_id,
+                                               entry.classroom_id, note.note_date, note.child_id):
                     allowed = True
                     break
             if not allowed:
