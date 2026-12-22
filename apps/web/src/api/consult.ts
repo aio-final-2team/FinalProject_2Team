@@ -75,6 +75,18 @@ export function useEditNote(bookingId?: string) {
   });
 }
 
+/** [제안] 상담 취소·다시 잡기 (12/22 성주: 선생님·보호자 둘 다 취소 가능, 이유 필수).
+ *  서버에 아직 없다 → 태웅님께 POST /consultations/{booking_id}/cancel {reason, reschedule} 요청함. 생기면 길·본문만 맞춘다.
+ *  reschedule=true면 예약을 풀고 시간 고르기로 되돌린다(늦어져 밀린 상담 다시 잡기). */
+export function useConsultCancel(requestId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { bookingId: string; reason: string; reschedule: boolean }) =>
+      api<{ id: string; status: string }>(`/api/v1/consultations/${v.bookingId}/cancel`, { method: "POST", body: JSON.stringify({ reason: v.reason, reschedule: v.reschedule }) }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["request", requestId] }); qc.invalidateQueries({ queryKey: ["consult-requests"] }); },
+  });
+}
+
 export type FaceEnrollment = { child_id: string; display_name: string; status: "none" | "processing" | "ready" | "failed"; updated_at: string | null };
 export function useFaceEnrollments(classId: string) {
   return useQuery({

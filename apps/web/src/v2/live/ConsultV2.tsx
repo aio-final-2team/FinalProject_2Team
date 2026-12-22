@@ -10,7 +10,7 @@ import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useConsultDelay } from "@/api/requests";
 import { useNotifications } from "@/api/notifications";
-import { useConsult, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useUploadRecording, type Booking, type ConsultNote, type Join, type NoteContent } from "@/api/consult";
+import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useUploadRecording, type Booking, type ConsultNote, type Join, type NoteContent } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { AiNote, OnLine, OnState } from "./OnState";
@@ -199,6 +199,7 @@ export function ConsultV2() {
   const now = useNow();
   const [room, setRoom] = useState<Join | null>(null);
   const [left, setLeft] = useState(false);
+  const [cancel, setCancel] = useState<"cancel" | "reschedule" | null>(null);
   const all = useConsults();
   const preferred = usePreferred();
   const back = { back: "상담", to: "/teacher/consults" };
@@ -240,12 +241,14 @@ export function ConsultV2() {
       <Head title={title} sub={sub(`${when(b)} · ${MODE[modeOf(b)]}`)} {...back} />
       <main className="main">
         {left && <OnLine motion="curious">{phase === "after" ? `상담을 마쳤어요. 녹음했다면 올려 주세요. ${NOTE_AGENT}가 기록 초안을 만들어요` : "상담에서 나왔어요. 끝나고 30분까지 다시 들어갈 수 있어요"}</OnLine>}
-        {until && (
+        {until && !cancel && (
           <section className="card" style={{ gap: 8 }}>
             <p className="hl">앞 상담이 {hk(until)}까지 이어져 이 상담과 겹쳐요</p>
-            <p className="fn">보호자에게 대체 시간 안내가 갔어요. 받은함 대화로 보호자와 시간을 다시 정해 주세요.</p>
+            <p className="fn">보호자에게 대체 시간 안내가 갔어요. 시간을 다시 잡아 주세요.</p>
+            <button type="button" className="btn pri" onClick={() => setCancel("reschedule")}>시간 다시 잡기</button>
           </section>
         )}
+        {cancel && <CancelCard b={b} requestId={requestId} mode={cancel} onClose={() => setCancel(null)} />}
         {phase === "after" ? (
           <>
             <RecordFlow bookingId={b.id} />
@@ -263,11 +266,37 @@ export function ConsultV2() {
             {phase === "during" && !video && <DelayCard b={b} requestId={requestId} />}
             {/* 서버는 상담 시작 전까지만 방식을 바꿀 수 있다(consultation_video.check) */}
             {phase === "before" && <ModeSwitch b={b} requestId={requestId} />}
+            {phase === "before" && !cancel && <button type="button" className="txtbtn" onClick={() => setCancel("cancel")} style={{ alignSelf: "center", color: "var(--ink2)", fontSize: 14, fontWeight: 600, textDecoration: "underline", minHeight: 44 }}>상담 취소</button>}
           </>
         )}
         <p className="fn" style={{ textAlign: "center" }}>상담 기록은 담임 선생님만 볼 수 있어요</p>
       </main>
     </>
+  );
+}
+
+/* 상담 취소·다시 잡기(12/22 성주): 이유는 꼭 쓰고 보호자에게 함께 전해진다(민원 방지). 다시 잡기는 예약을 풀고 시간 고르기로 되돌린다.
+   서버 API는 [제안] 상태 → useConsultCancel 참고 */
+function CancelCard({ b, requestId, mode, onClose }: { b: Booking; requestId: string; mode: "cancel" | "reschedule"; onClose: () => void }) {
+  const m = useConsultCancel(requestId);
+  const re = mode === "reschedule";
+  const [reason, setReason] = useState(re ? "앞 상담이 길어져서 시간을 다시 잡으려고 해요." : "");
+  const ok = reason.trim().length >= 5;
+  const err = m.error instanceof ApiError ? m.error : null;
+  return (
+    <section className="card cs-in" style={{ gap: 10 }}>
+      <div><p className="hl">{re ? "시간을 다시 잡을까요?" : "상담을 취소할까요?"}</p>
+        <p className="fn">{re ? "지금 예약을 풀고 보호자가 새 시간을 고르게 해요." : "취소하면 보호자에게 알림이 가요."} 이유는 보호자에게 그대로 전해져요.</p></div>
+      <F label="이유 (꼭 써 주세요)"><textarea className="field" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 아이 일정과 겹쳐서 다른 날로 바꾸려고 해요."
+        style={{ width: "100%", borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.5, background: "transparent", resize: "vertical" }} /></F>
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn f1" onClick={onClose}>그대로 두기</button>
+        <button type="button" className="btn pri" style={{ flex: 2 }} disabled={!ok || m.isPending} onClick={() => m.mutate({ bookingId: b.id, reason: reason.trim(), reschedule: re })}>
+          {m.isPending ? "보내는 중" : re ? "다시 잡기" : "취소하기"}</button>
+      </div>
+      {!ok && reason.length > 0 && <p className="fn">이유를 5자 이상 써 주세요.</p>}
+      {m.isError && <p className="fn" role="alert">{err?.status === 404 || err?.status === 405 ? "아직 취소 기능이 준비 중이에요. 받은함 대화로 보호자와 정해 주세요." : err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐을 수 있어요." : "보내지 못했어요. 잠시 뒤 다시 해 주세요."}</p>}
+    </section>
   );
 }
 
