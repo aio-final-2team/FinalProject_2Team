@@ -12,6 +12,18 @@ from app.core import db
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    """DB 시험이 CI 목록에서 빠지면 조용히 건너뛰지 않고 실패로 알려요."""
+    report = yield
+    if report.skipped and not hasattr(report, "wasxfail"):
+        from tools.ci_tests import missing_from_db_jobs
+
+        if message := missing_from_db_jobs(item.nodeid, str(report.longrepr)):
+            report.outcome, report.longrepr = "failed", message
+    return report
+
+
 @pytest.fixture(scope="session")
 def db_engine():
     value = os.getenv("TEST_DATABASE_URL")

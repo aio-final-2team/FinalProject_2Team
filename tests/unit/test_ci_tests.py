@@ -51,3 +51,15 @@ def test_split_keeps_every_file_and_balances_time():
 ])
 def test_only_unread_documents_skip_database_tests(names, expected):
     assert ci_tests.docs_only(names, '(ROOT / "Docs/Step2/API_설계_문서.md").read_text()') is expected
+
+
+@pytest.mark.parametrize("nodeid,reason,missing", [
+    ("tests/integration/api/test_new.py::test_a[db]", f"Skipped: {ci_tests.NO_DB} DB 시험을 건너뛰어요.", True),
+    ("tests/unit/test_new.py::test_a", f"Skipped: {ci_tests.NO_DB} DB 시험을 건너뛰어요.", True),
+    ("tests/integration/api/test_auth.py::test_a[db]", f"Skipped: {ci_tests.NO_DB} DB 시험을 건너뛰어요.", False),
+    ("tests/integration/db/test_cards.py::test_a", f"Skipped: {ci_tests.NO_DB} DB 시험을 건너뛰어요.", False),
+    ("tests/integration/api/test_new.py::test_a", "Skipped: 다른 이유", False),
+])
+def test_database_test_outside_the_ci_list_is_reported(nodeid, reason, missing):
+    assert bool(ci_tests.missing_from_db_jobs(nodeid, reason)) is missing
+    assert ci_tests.NO_DB in (ROOT / "tests/conftest.py").read_text(encoding="utf-8")
