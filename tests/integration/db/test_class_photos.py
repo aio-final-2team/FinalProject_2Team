@@ -657,6 +657,45 @@ def test_photo_picker_skips_locked_row_and_active_detection(queued_photos, monke
     assert queued_photos == [3, 5, 1]
 
 
+def test_photos_sorted_at_the_same_time_are_detected_once(queued_photos, monkeypatch, caplog):
+    """MEDIA_WORKER_CONCURRENCY를 올려 네 장을 같이 정리해도 같은 사진을 두 번 읽거나 빠뜨리지 않아요."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from app.modules.photos import class_photos
+    detect, together = rules.detect, Barrier(4, timeout=20)
+
+    def overlapping(data):
+        result = detect(data)
+        if len(queued_photos) <= 4:
+            together.wait()  # 네 장이 실제로 동시에 검출 중일 때만 지나가요
+        return result
+
+    monkeypatch.setattr(rules, "detect", overlapping)
+    with ThreadPoolExecutor(4) as pool:
+        # 같은 전달이 두 번씩 와도 결과는 사진마다 한 번이에요
+        list(pool.map(class_photos.run, [UUID(int=i % 6 + 1) for i in range(12)]))
+    assert sorted(queued_photos) == [1, 2, 3, 4, 5, 6]
+    assert class_photos._failed == {} and "실패" not in caplog.text
+    with transaction() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM class_photos WHERE status='ready'")) == 6
+
+
+def test_failure_list_survives_changes_from_other_threads(monkeypatch):
+    from app.modules.photos import class_photos
+
+    class Key(str):
+        def __ne__(self, other):
+            class_photos._failed["later"] = 0  # 목록을 도는 사이 다른 스레드가 실패를 더 적는 상황
+            return str.__ne__(self, other)
+
+        __hash__ = str.__hash__
+
+    now = class_photos.time.monotonic()
+    monkeypatch.setattr(class_photos, "_failed", {"old": now - class_photos.FAILED_SKIP_SECONDS - 1, Key("a"): now, Key("b"): now})
+    assert class_photos._recent_failures("b") == ["a"]
+    assert "old" not in class_photos._failed
+
+
 def test_consent_held_photo_does_not_block_its_org(queued_photos, monkeypatch):
     """동의 검사로 보류한 사진을 유지하며 같은 원의 다음 사진을 정리해요."""
     from app.modules.photos import class_photos
