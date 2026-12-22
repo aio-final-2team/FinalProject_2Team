@@ -107,8 +107,7 @@ def _slot_quotes(items, fragments, today):
             if any(m.start() < edge < m.end() for pattern in (_FULL_KO, _ISO, MONTH_DAY)
                    for m in pattern.finditer(part) for edge in (start, start + len(quote))):
                 return {}
-            # 날짜만 인용해도 같은 항목의 서로 다른 희망 시각은 보존한다.
-            quoted[item] = _preference(part, today) | fields
+            quoted[item] = fields
         else:
             return {}
     return quoted if any(quoted.values()) else {}
@@ -165,7 +164,7 @@ def _slot_args(pref, today, args):
 
 
 def run_worker(ports, incident, assignments, inputs, model):
-    budget = min(24, 8 * len(assignments))
+    budget = 8 if model is None else min(24, 8 * len(assignments))
     steps = iter(range(1, budget + 1))
     # 원문 인용은 로컬에서 검증하고 모델·도구로 내보낼 때만 이름을 가린다.
     names = inputs.get("model_names", ())
@@ -173,6 +172,8 @@ def run_worker(ports, incident, assignments, inputs, model):
     offered = {}
     used = 0
     for item, body, context in assignments:
+        if model is None:
+            steps = iter(range(1, budget + 1))
         body = dialogue_window(body)[1]
         slot_day, covered = None, False
         box = Toolbox(ports, incident, item, inputs)
@@ -186,7 +187,7 @@ def run_worker(ports, incident, assignments, inputs, model):
             from app.modules.documents.tools import MAX_QUERY, allowed_doc_types
 
             kinds = allowed_doc_types(job)
-            if (len(kinds) + 1) * len(assignments) <= budget:
+            if len(kinds) + 1 <= budget:
                 query = " ".join((*related, body)).strip()[-MAX_QUERY:]
                 reads = [("documents", dict(doc_type=kind, query=query)) for kind in kinds]
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}

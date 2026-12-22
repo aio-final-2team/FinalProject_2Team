@@ -82,11 +82,12 @@ async function composeFixture(){
       export const saveCompose=(...args)=>{globalThis.flow.persisted=args[2];}; export const clearCompose=()=>{};`,
     '@/api/notes':`export const useChildren=()=>({data:[{id:'kid',display_name:'아이'}]});
       export const useCreateDraft=()=>({mutate:body=>{globalThis.flow.draft=body;}});
-      export const loadInputId=()=>null,saveInputId=()=>{},useDraftJob=()=>({}),useNotes=()=>({}),usePatchNote=()=>({}),useRegenerate=()=>({}),useResetNotes=()=>({}),useSendNotes=()=>({});`,
+      export const loadInputId=()=>null,saveInputId=()=>{},useDraftJob=()=>({}),useNotePage=()=>({}),useNotes=()=>({}),usePatchNote=()=>({}),useRegenerate=()=>({}),useResetNotes=()=>({}),useSendNotes=()=>({});`,
     '@/features/records/store':'export const useRecords=()=>({records:{kid:[{}]},memoOf:()=>"관찰 기록이에요."});',
     '@/api/care':'export const useCareRequests=()=>({data:[]});',
     '@/api/meals':'export const useNextMeal=()=>({data:null});',
-    '@/features/notes/compose/useSuggest':`export const useSuggestActivities=()=>({isError:!!globalThis.flow.failed,mutate:ids=>{globalThis.flow.suggested=ids;}});`,
+    '@/features/notes/compose/useSuggest':`export const useSuggestActivities=()=>({isError:!!globalThis.flow.failed,mutate:ids=>{globalThis.flow.suggested=ids;}});
+      export {suggestionFailure} from '@/features/notes/compose/useSuggest.ts';`,
     '@/components/Dock':`export const Dock=({children,reason})=><div>{reason}{children}</div>;
       export const BackRow=({children})=><div>{children}</div>;
       export const PrimaryButton=({children,onClick,disabled})=>{globalThis.flow.buttons[children]={onClick,disabled};return <button disabled={disabled}>{children}</button>;}; export const SubButton=PrimaryButton;`,

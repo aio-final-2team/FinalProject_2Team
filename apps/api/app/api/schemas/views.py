@@ -144,7 +144,7 @@ class CardItem(BaseModel):
     child_id: UUID | None
     child_name: str | None
     requester_name: str | None
-    request_type: Literal["inquiry", "consultation", "complaint"] | None
+    request_type: RequestType | None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
     title: str
     urgency: str | None

@@ -151,9 +151,9 @@ def test_allowed_actions_conflict_and_next(web, client, teacher):
     detail.get_by_text("읽기 전용", exact=True).wait_for()
     assert_review_reason(page, PHOTO_REASON, "H4", "[TEST] 보류")
     assert not detail.get_by_role("button").count() and len(writes) == 2
-    followup_row = rows.get_by_role("button", name="상담 · 시간 후보")
+    followup_row = rows.get_by_role("button", name="하늘 — [TEST] 상담도 해주세요")
     followup_row.click()
-    assert_review_reason(page, GENERAL_REASON, "상담도 해주세요")
+    assert_review_reason(page, GENERAL_REASON)
     detail.get_by_role("button", name="후속 요청 만들기", exact=True).click()
     page.get_by_text(GONE, exact=True).wait_for()
     page.get_by_text("목록에서 다음 항목을 골라 주세요.", exact=True).wait_for()

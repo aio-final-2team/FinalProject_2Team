@@ -123,10 +123,21 @@ def care_counts(note, snapshot):
                 pickup_mismatch=mismatch["pickup"])
 
 
-def sent(conn, note, actor, now, snapshot):
+def edit_pair(note, supplies):
+    """시스템이 빼고 되살리거나 통신문에서 채운 준비물 줄은 문구가 그대로면 교사 수정에서 뺀다."""
+    original, content = note["ai_original"], note["content"]
+    before, after = ([i for i in n.get("items", []) if i["key"] == "supplies"] for n in (original, content))
+    words = "\n\n".join(i["value"] for i in after)
+    if not after or words not in (supplies, "\n\n".join(i["value"] for i in before)):
+        return original, content
+    return tuple({**n, "items": [*(i for i in n.get("items", []) if i["key"] != "supplies"), *after]}
+                 for n in (original, content))
+
+
+def sent(conn, note, actor, now, snapshot, supplies):
     record_sent_version(conn, note, now)
     record(conn, dict(note, status="sent"), "daily_note_sent", actor_id=actor, from_status="ready", feature="daily_note",
-           edit=edit_metrics(note["ai_original"], note["content"], drafted_at(conn, note), note["confirmed_at"], now),
+           edit=edit_metrics(*edit_pair(note, supplies), drafted_at(conn, note), note["confirmed_at"], now),
            **care_counts(note, snapshot))
 
 
