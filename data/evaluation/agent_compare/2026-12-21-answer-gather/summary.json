@@ -1,0 +1,3331 @@
+{
+  "errors": {
+    "before": [
+      {
+        "case_id": "Q18",
+        "event": "main",
+        "failures": [
+          "IntegrityError"
+        ]
+      }
+    ],
+    "before_2": [],
+    "before_3": [
+      {
+        "case_id": "Q18",
+        "event": "main",
+        "failures": [
+          "IntegrityError",
+          "IntegrityError"
+        ]
+      }
+    ],
+    "after": [
+      {
+        "case_id": "Q18",
+        "event": "main",
+        "failures": [
+          "IntegrityError",
+          "IntegrityError"
+        ]
+      }
+    ],
+    "after_2": [
+      {
+        "case_id": "Q18",
+        "event": "main",
+        "failures": [
+          "IntegrityError"
+        ]
+      }
+    ],
+    "after_3": [
+      {
+        "case_id": "Q18",
+        "event": "main",
+        "failures": [
+          "IntegrityError",
+          "IntegrityError",
+          "IntegrityError"
+        ]
+      }
+    ]
+  },
+  "repetitions": 3,
+  "cases_per_run": 27,
+  "groups": {
+    "전 같은 판": {
+      "facts_same": {
+        "mean": 22.333333333333332,
+        "min": 22,
+        "max": 23
+      },
+      "evidence_same": {
+        "mean": 24.333333333333332,
+        "min": 23,
+        "max": 27
+      },
+      "flags_same": {
+        "mean": 23.666666666666668,
+        "min": 23,
+        "max": 24
+      },
+      "answer_core_same": {
+        "mean": 22.333333333333332,
+        "min": 22,
+        "max": 23
+      },
+      "pairs": 3
+    },
+    "후 같은 판": {
+      "facts_same": {
+        "mean": 21.666666666666668,
+        "min": 21,
+        "max": 22
+      },
+      "evidence_same": {
+        "mean": 24.333333333333332,
+        "min": 23,
+        "max": 26
+      },
+      "flags_same": {
+        "mean": 23.333333333333332,
+        "min": 22,
+        "max": 25
+      },
+      "answer_core_same": {
+        "mean": 21.666666666666668,
+        "min": 21,
+        "max": 22
+      },
+      "pairs": 3
+    },
+    "판 사이": {
+      "facts_same": {
+        "mean": 19.333333333333332,
+        "min": 18,
+        "max": 21
+      },
+      "evidence_same": {
+        "mean": 21.444444444444443,
+        "min": 18,
+        "max": 23
+      },
+      "flags_same": {
+        "mean": 21.444444444444443,
+        "min": 20,
+        "max": 23
+      },
+      "answer_core_same": {
+        "mean": 19.22222222222222,
+        "min": 18,
+        "max": 21
+      },
+      "pairs": 9
+    }
+  },
+  "metrics": {
+    "before": {
+      "cases": 81,
+      "answer_runs": 102,
+      "p50": 6.972,
+      "p90": 13.743,
+      "all": {
+        "calls": 324,
+        "prompt_tokens": 1310284,
+        "completion_tokens": 194630,
+        "total_tokens": 1504914,
+        "missing_usage": 0
+      },
+      "gather": {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "missing_usage": 0
+      },
+      "per_run": {
+        "before": {
+          "cases": 27,
+          "answer_runs": 35,
+          "p50": 6.321,
+          "p90": 10.42,
+          "all": {
+            "calls": 108,
+            "prompt_tokens": 434448,
+            "completion_tokens": 62732,
+            "total_tokens": 497180,
+            "missing_usage": 0
+          },
+          "gather": {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "missing_usage": 0
+          }
+        },
+        "before_2": {
+          "cases": 27,
+          "answer_runs": 34,
+          "p50": 7.165,
+          "p90": 11.877,
+          "all": {
+            "calls": 110,
+            "prompt_tokens": 451449,
+            "completion_tokens": 63657,
+            "total_tokens": 515106,
+            "missing_usage": 0
+          },
+          "gather": {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "missing_usage": 0
+          }
+        },
+        "before_3": {
+          "cases": 27,
+          "answer_runs": 33,
+          "p50": 7.444,
+          "p90": 14.825,
+          "all": {
+            "calls": 106,
+            "prompt_tokens": 424387,
+            "completion_tokens": 68241,
+            "total_tokens": 492628,
+            "missing_usage": 0
+          },
+          "gather": {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "missing_usage": 0
+          }
+        }
+      },
+      "average": {
+        "all": {
+          "calls": 108.0,
+          "prompt_tokens": 436761.3333333333,
+          "completion_tokens": 64876.666666666664,
+          "total_tokens": 501638.0,
+          "missing_usage": 0.0
+        },
+        "gather": {
+          "calls": 0.0,
+          "prompt_tokens": 0.0,
+          "completion_tokens": 0.0,
+          "total_tokens": 0.0,
+          "missing_usage": 0.0
+        }
+      }
+    },
+    "after": {
+      "cases": 81,
+      "answer_runs": 104,
+      "p50": 6.83,
+      "p90": 16.231,
+      "all": {
+        "calls": 411,
+        "prompt_tokens": 1511829,
+        "completion_tokens": 216152,
+        "total_tokens": 1727981,
+        "missing_usage": 0
+      },
+      "gather": {
+        "calls": 81,
+        "prompt_tokens": 176317,
+        "completion_tokens": 9431,
+        "total_tokens": 185748,
+        "missing_usage": 0
+      },
+      "per_run": {
+        "after": {
+          "cases": 27,
+          "answer_runs": 36,
+          "p50": 6.77,
+          "p90": 17.845,
+          "all": {
+            "calls": 144,
+            "prompt_tokens": 533231,
+            "completion_tokens": 77887,
+            "total_tokens": 611118,
+            "missing_usage": 0
+          },
+          "gather": {
+            "calls": 28,
+            "prompt_tokens": 59562,
+            "completion_tokens": 3421,
+            "total_tokens": 62983,
+            "missing_usage": 0
+          }
+        },
+        "after_2": {
+          "cases": 27,
+          "answer_runs": 33,
+          "p50": 7.985,
+          "p90": 15.894,
+          "all": {
+            "calls": 137,
+            "prompt_tokens": 505100,
+            "completion_tokens": 70056,
+            "total_tokens": 575156,
+            "missing_usage": 0
+          },
+          "gather": {
+            "calls": 30,
+            "prompt_tokens": 66647,
+            "completion_tokens": 3717,
+            "total_tokens": 70364,
+            "missing_usage": 0
+          }
+        },
+        "after_3": {
+          "cases": 27,
+          "answer_runs": 35,
+          "p50": 6.802,
+          "p90": 13.024,
+          "all": {
+            "calls": 130,
+            "prompt_tokens": 473498,
+            "completion_tokens": 68209,
+            "total_tokens": 541707,
+            "missing_usage": 0
+          },
+          "gather": {
+            "calls": 23,
+            "prompt_tokens": 50108,
+            "completion_tokens": 2293,
+            "total_tokens": 52401,
+            "missing_usage": 0
+          }
+        }
+      },
+      "average": {
+        "all": {
+          "calls": 137.0,
+          "prompt_tokens": 503943.0,
+          "completion_tokens": 72050.66666666667,
+          "total_tokens": 575993.6666666666,
+          "missing_usage": 0.0
+        },
+        "gather": {
+          "calls": 27.0,
+          "prompt_tokens": 58772.333333333336,
+          "completion_tokens": 3143.6666666666665,
+          "total_tokens": 61916.0,
+          "missing_usage": 0.0
+        }
+      }
+    }
+  },
+  "stable_cross_only": [
+    "menu-today",
+    "menu-tomorrow"
+  ],
+  "comparisons": [
+    {
+      "group": "전 같은 판",
+      "left": "before",
+      "right": "before_2",
+      "facts_same": 23,
+      "evidence_same": 27,
+      "flags_same": 24,
+      "answer_core_same": 23,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "전 같은 판",
+      "left": "before",
+      "right": "before_3",
+      "facts_same": 22,
+      "evidence_same": 23,
+      "flags_same": 24,
+      "answer_core_same": 22,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "전 같은 판",
+      "left": "before_2",
+      "right": "before_3",
+      "facts_same": 22,
+      "evidence_same": 23,
+      "flags_same": 23,
+      "answer_core_same": 22,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "후 같은 판",
+      "left": "after",
+      "right": "after_2",
+      "facts_same": 22,
+      "evidence_same": 24,
+      "flags_same": 22,
+      "answer_core_same": 22,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "후 같은 판",
+      "left": "after",
+      "right": "after_3",
+      "facts_same": 21,
+      "evidence_same": 26,
+      "flags_same": 23,
+      "answer_core_same": 21,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "후 같은 판",
+      "left": "after_2",
+      "right": "after_3",
+      "facts_same": 22,
+      "evidence_same": 23,
+      "flags_same": 25,
+      "answer_core_same": 22,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before",
+      "right": "after",
+      "facts_same": 21,
+      "evidence_same": 22,
+      "flags_same": 23,
+      "answer_core_same": 21,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before",
+      "right": "after_2",
+      "facts_same": 19,
+      "evidence_same": 21,
+      "flags_same": 22,
+      "answer_core_same": 19,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before",
+      "right": "after_3",
+      "facts_same": 20,
+      "evidence_same": 23,
+      "flags_same": 23,
+      "answer_core_same": 20,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_2",
+      "right": "after",
+      "facts_same": 18,
+      "evidence_same": 22,
+      "flags_same": 20,
+      "answer_core_same": 18,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_2",
+      "right": "after_2",
+      "facts_same": 19,
+      "evidence_same": 21,
+      "flags_same": 21,
+      "answer_core_same": 18,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_2",
+      "right": "after_3",
+      "facts_same": 20,
+      "evidence_same": 23,
+      "flags_same": 22,
+      "answer_core_same": 20,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_3",
+      "right": "after",
+      "facts_same": 19,
+      "evidence_same": 21,
+      "flags_same": 20,
+      "answer_core_same": 19,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_3",
+      "right": "after_2",
+      "facts_same": 18,
+      "evidence_same": 18,
+      "flags_same": 20,
+      "answer_core_same": 18,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_3",
+      "right": "after_3",
+      "facts_same": 20,
+      "evidence_same": 22,
+      "flags_same": 22,
+      "answer_core_same": 20,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    }
+  ]
+}
