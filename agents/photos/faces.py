@@ -10,10 +10,10 @@ from pathlib import Path
 from threading import Lock, Semaphore
 
 import numpy as np
-from PIL import ImageOps
+from PIL import Image, ImageOps
 
 from agents.photos import audit
-from agents.photos.quality import opened
+from agents.photos.quality import Photo
 
 FIXTURE_DIR = Path(__file__).resolve().parents[2] / "data" / "fixtures" / "virtual_photos"
 DET_SCORE = 0.6
@@ -85,6 +85,28 @@ def _model(model_dir):
         return _load_model(model_dir)
 
 
+def real():
+    return os.getenv("PHOTO_AI_BACKEND", "fixture") == "insightface"
+
+
+def decode(photo):
+    """큰 사진은 풀어서 옮겨 담는 데 시간이 가장 많이 들어요. 보통 JPEG는 얼굴 모델이 받는 배열로 한 번에 풀고,
+    흐림 점수에 쓸 그림도 거기서 만들어요. 픽셀 값은 Pillow로 푼 것과 같아요. 다른 사진은 Pillow가 풀어요."""
+    header = photo.image
+    if header.format != "JPEG" or header.mode != "RGB" or not photo.endswith(b"\xff\xd9"):
+        return  # 끝이 잘린 사진은 Pillow가 오류로 알려 줘요
+    import cv2
+
+    cv2.setNumThreads(1)
+    turns = {1: None, 3: cv2.ROTATE_180, 6: cv2.ROTATE_90_CLOCKWISE, 8: cv2.ROTATE_90_COUNTERCLOCKWISE}
+    turn = header.getexif().get(0x0112, 1)
+    pixels = cv2.imdecode(np.frombuffer(photo, np.uint8), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
+    if turn not in turns or pixels is None or pixels.shape != (header.height, header.width, 3):
+        return
+    photo.image = Image.frombuffer("RGB", header.size, pixels, "raw", "BGR", 0, 1)
+    photo.pixels = pixels if turns[turn] is None else cv2.rotate(pixels, turns[turn])
+
+
 @audit.detection
 def detect(image_bytes):
     backend = os.getenv("PHOTO_AI_BACKEND", "fixture")
@@ -94,13 +116,16 @@ def detect(image_bytes):
         return fixture_faces(image_bytes)
     if backend != "insightface":
         raise ValueError("PHOTO_AI_BACKEND는 fixture·insightface·off 중 하나여야 해요.")
-    # 폰 사진은 픽셀은 누운 채 '세워서 보여 줘' 표시만 달고 와요. 화면(브라우저)이 보는 방향 그대로 세워서 찾아야
-    # 누운 얼굴을 놓치지 않고, 상자 좌표도 화면 좌표와 같아져요.
-    image = np.asarray(ImageOps.exif_transpose(opened(image_bytes)).convert("RGB"))
     import cv2  # 얼굴 모델과 함께 설치돼요. fixture·off는 cv2 없이 돌아요.
 
     cv2.setNumThreads(1)  # 그냥 두면 큰 사진은 보이는 코어 전부로 나눠 돌려 스레드 설정을 넘어요. 프로세스 전체에 걸려요.
-    image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+    photo = image_bytes if isinstance(image_bytes, Photo) else Photo(image_bytes)
+    # 폰 사진은 픽셀은 누운 채 '세워서 보여 줘' 표시만 달고 와요. 화면(브라우저)이 보는 방향 그대로 세워서 찾아야
+    # 누운 얼굴을 놓치지 않고, 상자 좌표도 화면 좌표와 같아져요.
+    if photo.pixels is None:
+        decode(photo)
+    image = photo.pixels if photo.pixels is not None else cv2.cvtColor(
+        np.asarray(ImageOps.exif_transpose(photo.image).convert("RGB")), cv2.COLOR_RGB2BGR)
     model = _model(os.getenv("PHOTO_MODEL_DIR", "/opt/insightface"))
     with _INFER_SLOTS:
         found = model.get(image)

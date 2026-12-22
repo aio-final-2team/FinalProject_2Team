@@ -428,6 +428,31 @@ def test_class_photo_queue_uses_ids_and_repeated_job_does_not_duplicate_faces(ph
     assert next(p for p in listing(photo_env)["items"] if p["id"] == pending_id)["status"] != "processing"
 
 
+@pytest.mark.parametrize("changed", [None, "consent", "gallery"])
+def test_class_photo_is_judged_again_only_when_something_changed_meanwhile(photo_env, monkeypatch, changed):
+    if photo_env[0] == "mock":
+        pytest.skip("앞 판정을 다시 쓰는 건 DB 경로뿐이에요.")
+    from app.modules.photos import class_photos
+
+    judged, analyze, status = [], rules.analyze, class_photos.photo_status
+    monkeypatch.setattr(rules, "analyze", lambda *args, **kwargs: judged.append(1) or analyze(*args, **kwargs))
+
+    def meanwhile(*args, **kwargs):
+        # 첫 판정이 끝나고 저장하기 전이에요
+        with transaction() as connection:
+            if changed == "consent":
+                connection.execute(text("""DELETE FROM user_consents WHERE item='child_face' AND user_id IN
+                    (SELECT user_id FROM child_guardians WHERE child_id=:child)"""), {"child": seed.CHILD})
+            if changed == "gallery":
+                connection.execute(text("DELETE FROM face_gallery WHERE child_id=:child"), {"child": seed.CHILD})
+        return status(*args, **kwargs)
+
+    monkeypatch.setattr(class_photos, "photo_status", meanwhile)
+    face, = created(photo_env)["faces"]
+    assert len(judged) == (2 if changed else 1)
+    assert (face["child_id"], face["decision"] == "auto") == ((None, False) if changed else (str(seed.CHILD), True))
+
+
 def test_class_photo_withdraw_erases_gallery_tags_candidates_and_cached_model(photo_env):
     photo = created(photo_env)
     assert assign(photo_env, photo, seed.CHILD).status_code == 200

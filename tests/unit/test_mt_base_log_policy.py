@@ -86,6 +86,7 @@ def test_recording_never_changes_caller_result(monkeypatch, caplog):
         raise ConnectionError(PRIVATE)
 
     monkeypatch.setattr(db, "transaction", fail)
+    monkeypatch.setattr(db, "get_engine", fail)
     for backend in ("mock", "db"):
         monkeypatch.setattr(config, "settings", replace(config.settings, data_backend=backend))
         with pytest.raises(RuntimeError, match="original"):
