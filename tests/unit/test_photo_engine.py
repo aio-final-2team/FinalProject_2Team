@@ -370,20 +370,32 @@ def test_big_photo_is_read_at_half_size_and_boxes_return_to_the_original(monkeyp
         assert max(seen.pop()) == max(size) and face.box == [10, 20, 110, 140]
 
 
-def test_face_found_at_either_size_can_be_read_again(monkeypatch):
+@pytest.mark.parametrize("half_over", [2560, 0])
+def test_face_found_at_either_size_can_be_read_again(monkeypatch, half_over):
     # [TEST] 절반 크기에서만 찾힌 얼굴과 원래 크기에서만 찾힌 얼굴을 둘 다 나중에 아이로 정할 수 있어요.
+    # PHOTO_HALF_OVER를 0으로 되돌린 뒤에도, 절반 크기로 정리해 둔 사진의 얼굴을 정할 수 있어요.
+    pytest.importorskip("cv2")
     from app.core import class_photos
 
-    def face(box, value):
-        return faces.Face(box, .9, np.full(2, value))
+    output = BytesIO()
+    Image.new("RGB", (2800, 1500), (90, 120, 150)).save(output, "JPEG")
+    at = {1400: np.array([10., 10., 60., 60.]), 2800: np.array([900., 900., 1000., 1000.])}
+    seen = []
 
-    half, full = [0, 0, 2, 2], [8, 8, 10, 10]
-    monkeypatch.setattr(faces, "real", lambda: True)
-    monkeypatch.setattr(faces, "decode", lambda photo, half=False: setattr(photo, "times", 2 if half else 1))
-    monkeypatch.setattr(faces, "detect", lambda photo: [face(half, 1.)] if getattr(photo, "times", 1) == 2 else [face(full, 2.)])
-    assert class_photos.face_embedding(b"photo", half) == class_photos.pack(np.full(2, 1.))
-    assert class_photos.face_embedding(b"photo", full) == class_photos.pack(np.full(2, 2.))
-    assert class_photos.face_embedding(b"photo", [20, 20, 22, 22]) is None
+    def get(image):
+        seen.append(image.shape[1])
+        return [SimpleNamespace(bbox=at[image.shape[1]], det_score=0.9, normed_embedding=np.full(512, image.shape[1]))]
+
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "HALF_OVER", half_over)
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=get))
+    first, second = (1400, 2800) if half_over else (2800, 1400)
+    boxes = {1400: [20, 20, 120, 120], 2800: [900, 900, 1000, 1000]}
+    assert class_photos.face_embedding(output.getvalue(), boxes[first]) == class_photos.pack(np.full(512, first))
+    assert seen == [first]  # 바로 찾으면 한 번만 봐요
+    assert class_photos.face_embedding(output.getvalue(), boxes[second]) == class_photos.pack(np.full(512, second))
+    assert class_photos.face_embedding(output.getvalue(), [2000, 100, 2100, 200]) is None
+    assert seen == [first] + [first, second] * 2
 
 
 def test_photos_sorted_together_learn_the_org_model_once(monkeypatch):
