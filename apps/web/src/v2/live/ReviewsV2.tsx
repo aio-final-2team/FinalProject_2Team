@@ -34,8 +34,13 @@ export default function ReviewsV2() {
             const on = open === r.id;
             const go = original("teacher", r);
             const eventLine = r.event_check?.conflicts.map((conflict) => {
-              const values = conflict.dates?.length ? conflict.dates : [conflict.date, conflict.written, conflict.weekday].filter((value): value is string => !!value);
-              return [conflict.kind, ...values].filter(Boolean).join(": ");
+              if (conflict.kind === "weekday" && conflict.date && conflict.written && conflict.weekday) {
+                return `${conflict.date}: 통신문에는 ${conflict.written}요일, 실제는 ${conflict.weekday}요일이에요.`;
+              }
+              if (conflict.kind === "date" && conflict.dates?.length) {
+                return `일정 자료의 날짜가 달라요: ${conflict.dates.join(", ")}`;
+              }
+              return "통신문의 날짜를 확인해 주세요.";
             }).filter(Boolean).join(" · ");
             return (
               <div key={r.id}>
