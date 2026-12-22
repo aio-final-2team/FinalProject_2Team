@@ -67,7 +67,7 @@ def test_tool_failure_leaves_hold(seeded_db, monkeypatch, case, failure):
 
 @pytest.mark.parametrize("name,kind", [("consult_slots", "consultation"), ("draft_answer", "inquiry")])
 @pytest.mark.parametrize("failure", ["exception", "timeout", "none"])
-def test_entry_tool_failure_goes_to_same_review(seeded_db, monkeypatch, name, kind, failure):
+def test_entry_tool_failure_leaves_one_teacher_card(seeded_db, monkeypatch, name, kind, failure):
     from tests.integration.db.test_a_reply import run
 
     call = Mock(side_effect=RuntimeError("[TEST]") if failure == "exception" else
@@ -84,6 +84,10 @@ def test_entry_tool_failure_goes_to_same_review(seeded_db, monkeypatch, name, ki
         source = start(conn, kind, "[TEST] 상담 시간을 알려 주세요." if kind == "consultation" else "[TEST] 안내 부탁해요?")
     result, = run(seeded_db, source)
     assert [h.code for h in result.holds] == ["H2"]
-    rows = review_actions.listing(users.get_user(seed.DIRECTOR), None, None, 1, 20)["items"]
-    assert len(rows) == 1 and "H2" in rows[0]["reason"]
+    assert not review_actions.listing(users.get_user(seed.DIRECTOR), None, None, 1, 20)["items"]
+    with seeded_db.connect() as conn:
+        card, = conn.execute(text("SELECT kind,assignee_id FROM cards WHERE request_id=:id"), dict(id=source)).all()
+        assert card == ("reply_draft", seed.TEACHER)
+        assert conn.scalars(text("SELECT detail->>'handoff_reason' FROM events WHERE request_id=:id AND detail ? 'handoff_reason'"),
+                            dict(id=source)).all() == ["ai_failed"]
     assert call.call_count == (2 if failure == "timeout" else 1)
