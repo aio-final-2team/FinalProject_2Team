@@ -370,6 +370,22 @@ def test_big_photo_is_read_at_half_size_and_boxes_return_to_the_original(monkeyp
         assert max(seen.pop()) == max(size) and face.box == [10, 20, 110, 140]
 
 
+def test_face_found_at_either_size_can_be_read_again(monkeypatch):
+    # [TEST] 절반 크기에서만 찾힌 얼굴과 원래 크기에서만 찾힌 얼굴을 둘 다 나중에 아이로 정할 수 있어요.
+    from app.core import class_photos
+
+    def face(box, value):
+        return faces.Face(box, .9, np.full(2, value))
+
+    half, full = [0, 0, 2, 2], [8, 8, 10, 10]
+    monkeypatch.setattr(faces, "real", lambda: True)
+    monkeypatch.setattr(faces, "decode", lambda photo, half=False: setattr(photo, "times", 2 if half else 1))
+    monkeypatch.setattr(faces, "detect", lambda photo: [face(half, 1.)] if getattr(photo, "times", 1) == 2 else [face(full, 2.)])
+    assert class_photos.face_embedding(b"photo", half) == class_photos.pack(np.full(2, 1.))
+    assert class_photos.face_embedding(b"photo", full) == class_photos.pack(np.full(2, 2.))
+    assert class_photos.face_embedding(b"photo", [20, 20, 22, 22]) is None
+
+
 def test_photos_sorted_together_learn_the_org_model_once(monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from agents.photos import org_model
