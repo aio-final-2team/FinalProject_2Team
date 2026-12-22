@@ -1,0 +1,14 @@
+# 기본 서버의 앞단에서 API 주소 블록을 이 모양으로 바꿔요. API_UPSTREAMS에 서버를 띄어쓰기로 이어 적어요.
+# 예: API_UPSTREAMS="127.0.0.1:18000 10.0.1.12:18000"
+{$API_DOMAIN} {
+	reverse_proxy {$API_UPSTREAMS:127.0.0.1:18000} {
+		lb_policy least_conn
+		# 5초마다 살펴서 답이 없으면 빼고, 다시 답하면 넣어요.
+		health_uri /health
+		health_interval 5s
+		health_timeout 3s
+		# 연결이 안 되면 바로 다른 서버로 보내요. 이미 전달된 저장 요청은 두 번 보내지 않아요.
+		fail_duration 10s
+		lb_try_duration 5s
+	}
+}

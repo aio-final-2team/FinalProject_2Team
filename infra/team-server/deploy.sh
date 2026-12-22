@@ -20,16 +20,19 @@ fi
 git pull --ff-only
 export GIT_SHA=$(git rev-parse HEAD) DEPLOYED_AT=$(date -Iseconds)
 compose=(docker compose --env-file "$env_file" -f compose.yaml -f infra/team-server/compose.server.yaml)
+# DB·Redis·사진 폴더를 밖으로 빼거나 서버를 늘린 곳만(SCALE_OUT) 설정을 더해요(DEPLOY.md 5-9).
+scale=$(sed -n 's/^SCALE_OUT=//p' "$env_file" | tr -d "\"'")
+for part in $scale; do compose+=(-f "infra/scale/$part.yaml"); done
 "${compose[@]}" config --quiet
 # 직접 빌드하는 이미지(api·web)의 지금 판을 :prev로 남겨요. 새 판이 안 뜨면 다시 빌드하지 않고 바로 되돌려요(DEPLOY.md 7-1).
 built=$("${compose[@]}" config --format json | python3 -c '
 import json, sys
 c = json.load(sys.stdin)
 services = c["services"]
-if services["api"]["environment"]["RUN_IN"] == "worker" and "worker-media" not in services:
+if "node" not in sys.argv and services["api"]["environment"]["RUN_IN"] == "worker" and "worker-media" not in services:
     sys.exit("RUN_IN=worker이면 COMPOSE_PROFILES=worker로 worker-media도 함께 띄워 주세요.")
 project = c["name"]
-print("\n".join(sorted({s.get("image") or project + "-" + n for n, s in services.items() if "build" in s})))')
+print("\n".join(sorted({s.get("image") or project + "-" + n for n, s in services.items() if "build" in s})))' $scale)
 while IFS= read -r image; do
     [[ -n "$image" ]] || continue
     if docker image inspect "$image" >/dev/null 2>&1; then
@@ -37,6 +40,8 @@ while IFS= read -r image; do
         echo "직전 이미지를 남겼어요: ${image%:*}:prev"
     fi
 done <<< "$built"
+# 추가 서버가 일꾼만 띄울 때도 이미지는 api에서 만들어요.
+if [[ " $scale " == *" node "* ]]; then "${compose[@]}" build api; fi
 "${compose[@]}" up -d --build
 "${compose[@]}" ps
 echo '기동을 요청했어요. tools/smoke.sh "$API_BASE_URL"로 API 흐름을 확인해 주세요.'
