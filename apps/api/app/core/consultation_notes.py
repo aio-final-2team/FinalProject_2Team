@@ -51,6 +51,8 @@ def upload(user, booking_id, data, _previous_flag=None):
     try:
         with _repo().edit(user, booking_id, for_upload=True) as box:
             require_complete(user)
+            if box["booking_status"] != "confirmed":
+                raise ApiError(409, "INVALID_TRANSITION")  # 끝났거나 취소된 상담에는 새 음성을 받지 않아요.
             problem = consent_problem(box["guardian"] if box["guardian_ai_consent"] else None, complete)
             if problem:
                 raise ApiError(422, "VALIDATION_FAILED", field="booking_id", problem=problem)

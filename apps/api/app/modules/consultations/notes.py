@@ -57,6 +57,7 @@ def edit(user, booking_id, *, for_upload=False):
         original = dict(row) if row else None
         box = {"note": deepcopy(original)}
         if for_upload:
+            box["booking_status"] = booking["status"]
             box["guardian"] = guardian(connection, user.org_id, booking["request_id"])
             box["guardian_ai_consent"] = box["guardian"] is not None
         yield box
