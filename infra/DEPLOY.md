@@ -355,7 +355,27 @@ worker-media는 시작할 때 모델을 한 번 읽어요. 실패하면 경고�
 - **사진 폴더는 기본 서버의 볼륨 그대로예요.** GPU 서버에는 읽기 전용으로 보여 주기만 해서 백업 위치도 그대로예요. 결과 파일을 쓰는 성장 영상은 기본 서버만 만들어요.
 - **늘릴 때**는 GPU 서버를 하나 더 만들고 `GPU_INSTANCE_ID`에 쉼표로 이어 적어요. 밀린 사진이 `GPU_START_AT`의 두 배가 되면 두 번째까지 켜요. `policy.json`의 대상과 아래 `yuchion.exports`에도 한 줄씩 더해요.
 
-**붙이기.** 기본 서버와 같은 서브넷에 `g4dn.xlarge`를 만들어요. 이미지는 `Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)`, 디스크는 gp3 75GB, 스스로 꺼질 때 동작은 `stop`이에요. 보안그룹은 새로 만들고, 기본 서버의 보안그룹에서 5432·6379·2049를 그 보안그룹에만 열어요.
+**붙이기.** 기본 서버의 보안그룹에서 5432·6379·2049를 GPU 서버의 보안그룹(새로 만들어요)에만 열고, 같은 서브넷에 `g4dn.xlarge`를 만들어요. AWS 관리 권한이 있는 컴퓨터에서 실행해요.
+
+```bash
+ami=$(aws ssm get-parameter --query Parameter.Value --output text \
+  --name /aws/service/deeplearning/ami/x86_64/base-oss-nvidia-driver-gpu-ubuntu-24.04/latest/ami-id)
+aws ec2 run-instances --image-id "$ami" --instance-type g4dn.xlarge --key-name "$KEY_NAME" \
+  --subnet-id "$SUBNET_ID" --security-group-ids "$GPU_SECURITY_GROUP" \
+  --instance-initiated-shutdown-behavior stop \
+  --metadata-options HttpTokens=required,HttpPutResponseHopLimit=1 \
+  --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":75,"VolumeType":"gp3","VolumeInitializationRate":300}}]' \
+  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=yuchion-gpu}]' 'ResourceType=volume,Tags=[{Key=Name,Value=yuchion-gpu}]'
+```
+
+**`VolumeInitializationRate`를 빼지 않아요.** 이미지에서 새로 만든 디스크는 처음 읽는 자리마다 AWS 저장소에서 가져와서 아주 느려요. 이 값을 적으면 만들자마자 AWS가 초당 300MiB로 디스크를 미리 채워요. 75GB면 5분쯤이고, 값은 한 번에 약 $0.31이에요(서울, GB당 $0.0041). 얼마나 채웠는지는 `aws ec2 describe-volume-status --volume-ids <디스크 ID>`의 `InitializationStatusDetails`에 나와요.
+
+이미 만든 서버라면 디스크를 한 번 통째로 읽어 두면 돼요. 한 줄로 읽으면 몇 시간이 걸릴 수 있어서 여러 갈래로 나눠 읽어요.
+
+```bash
+sudo apt-get install -y fio
+sudo fio --name=warm --filename="/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")" --readonly --rw=read --bs=1M --iodepth=64 --ioengine=libaio --direct=1
+```
 
 기본 서버에는 `infra/gpu-worker/policy.json`(적어 둔 GPU 서버 켜기·끄기만)을 넣은 IAM 역할을 붙여요. 파일의 `ACCOUNT_ID`와 `GPU_INSTANCE_ID` 두 곳을 실제 값으로 바꿔서 넣어요. **역할을 붙이기 전에 메타데이터 홉 제한을 1로 바꿔요.** 2면 컨테이너 안에서도 역할의 열쇠를 가져갈 수 있어요. 그다음 `.env.server`에 `GPU_LINK_IP`와 `GPU_INSTANCE_ID`를 적고 아래를 실행해요. DB·Redis 컨테이너가 새로 만들어져서 잠깐 끊겨요.
 
@@ -393,6 +413,8 @@ sudo systemctl daemon-reload && sudo systemctl enable --now yuchion-gpu-switch
 ```
 
 사진 폴더를 따로 둔 공유 저장소로 옮겼다면 GPU 서버의 `/etc/yuchion-gpu.env`에 `MEDIA_SOURCE`로 그 경로를 적어요. GPU 서버가 같이 정리할 사진 수는 같은 파일의 `GPU_WORKER_CONCURRENCY`(기본 8)예요.
+
+**첫 켜기 확인.** 일꾼이 뜨면 GPU 서버를 한 번 껐다가 다시 켜 봐요. 켠 뒤 1분 안에 `docker logs yuchion-gpu-worker-media-1`에 `ready`가 새로 찍혀야 해요. 디스크를 안 채운 서버는 처음 켤 때 2분 46초가 걸렸어요. 몰린 사진을 기본 서버가 다 끝낸 뒤에야 GPU 서버가 준비될 수 있어요.
 
 **확인.** 언제 켜고 껐는지는 기본 서버의 `journalctl -u yuchion-gpu-switch`, 일꾼은 GPU 서버의 `journalctl -u yuchion-gpu-worker`에 남아요. `.env.server`에서 `GPU_START_AT` 같은 값을 바꾸면 `sudo systemctl restart yuchion-gpu-switch`로 다시 읽게 해요. `PHOTO_AI_BACKEND`처럼 사진 정리가 읽는 값을 바꿨다면 `infra/gpu-worker/share.sh pause`와 `publish`를 차례로 실행해야 GPU 일꾼에게도 전해져요.
 
@@ -783,4 +805,5 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 5-8에 사진이 몰릴 때만 GPU 서버를 켜고 끄는 법, 붙이기·떼기, 롤백 전에 할 일을 더했어요. `GPU_LINK_IP`를 비우면 전과 같아요. |
 | 2026-12-23 | 태웅 | 5-9에 DB·Redis·사진 폴더를 밖으로 빼고 서버를 늘리는 법과 되돌리는 법을 더했어요. 켜지 않으면 전과 같아요. |
 | 2026-12-23 | 태웅 | 5-10에 바쁠 때만 추가 서버를 켜고 끄는 법, 붙이기·떼기, AWS Auto Scaling과의 비교를 더했어요. `NODE_IP`를 비우면 전과 같아요. |
+| 2026-12-23 | 태웅 | 5-8 붙이기에 GPU 서버를 만드는 명령(디스크를 AWS가 미리 채우게 하는 값)과 첫 켜기 확인을 더했어요. Redis도 DB처럼 끊긴 연결을 빨리 버려요. |
 | 2026-12-23 | 태웅 | 5-11에 API를 둘 띄우고 하나씩 바꿔서 끊기지 않게 배포하는 법을 더했어요. `COMPOSE_PROFILES`에 `api2`가 없으면 전과 같아요. |
