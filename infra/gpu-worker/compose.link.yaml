@@ -1,0 +1,14 @@
+# 기본 서버에서 GPU 서버를 붙일 때만 더해요. 보안그룹에서 GPU 서버만 이 포트에 들어오게 해요.
+services:
+  db:
+    ports: !override
+      - "${GPU_LINK_IP:?GPU_LINK_IP를 설정해 주세요}:5432:5432"
+    # GPU 서버가 갑자기 죽으면 정리하던 사진의 잠금이 끊긴 연결에 남아요. 기본 2시간 대신 90초 안에 알아채고 풀어요.
+    sysctls:
+      net.ipv4.tcp_keepalive_time: 60
+      net.ipv4.tcp_keepalive_intvl: 10
+      net.ipv4.tcp_keepalive_probes: 3
+
+  redis:
+    ports:
+      - "${GPU_LINK_IP}:6379:6379"

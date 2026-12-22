@@ -22,6 +22,8 @@ _MODEL_LOCK = Lock()
 _INFER_SLOTS = Semaphore(max(1, int(os.getenv("PHOTO_INFER_CONCURRENCY", "1"))))
 # 사진 한 장에 쓸 스레드 수예요. 0이면 onnxruntime 기본(물리 코어 수)인데, 이 값은 컨테이너 cpus 한도를 몰라요.
 _INFER_THREADS = max(0, int(os.getenv("PHOTO_INFER_THREADS", "0")))
+# 얼굴 모델을 돌릴 곳이에요. GPU 서버의 일꾼(infra/gpu-worker)만 cuda로 둬요.
+_PROVIDER = {"cpu": "CPUExecutionProvider", "cuda": "CUDAExecutionProvider"}[os.getenv("PHOTO_INFER_DEVICE") or "cpu"]
 
 
 @dataclass
@@ -59,14 +61,18 @@ def _load_model(model_dir):
     model = FaceAnalysis(name=audit.MODEL, root=model_dir, allowed_modules=["detection", "recognition"],
                          providers=["CPUExecutionProvider"])
     model.prepare(ctx_id=-1, det_size=audit.SIZE)
-    if _INFER_THREADS:
+    cuda = _PROVIDER == "CUDAExecutionProvider"
+    if _INFER_THREADS or cuda:
         # insightface 0.7.3은 sess_options를 알리지 않고 버려요. 스레드 수를 정한 세션으로 바꿔 끼워야 실제로 적용돼요.
         from onnxruntime import InferenceSession, SessionOptions
 
         options = SessionOptions()
         options.intra_op_num_threads = _INFER_THREADS
         for part in model.models.values():
-            part.session = InferenceSession(part.model_file, options, providers=["CPUExecutionProvider"])
+            part.session = InferenceSession(part.model_file, options, providers=[_PROVIDER])
+            # onnxruntime은 GPU를 못 쓰면 알리지 않고 CPU로 돌아요. 느린 채로 GPU 서버 값만 나가지 않게 멈춰요.
+            if cuda and _PROVIDER not in part.session.get_providers():
+                raise RuntimeError("GPU로 얼굴 모델을 열지 못했어요.")
     return model
 
 

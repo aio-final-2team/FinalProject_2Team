@@ -1,0 +1,35 @@
+# GPU 서버에서 worker-media만 띄울 때 더해요. worker.sh가 써요.
+# 코드와 환경 파일은 기본 서버의 작업 폴더를 그대로 읽어서 두 서버의 판이 어긋나지 않아요.
+services:
+  worker-media:
+    image: yuchion-api:gpu
+    restart: "no"
+    cpus: 4.0
+    mem_limit: 12g
+    stop_grace_period: 60s
+    # DATABASE_URL·CELERY_BROKER_URL의 db·redis가 기본 서버를 가리켜요.
+    extra_hosts:
+      - "db:${GPU_LINK_IP:?GPU_LINK_IP를 설정해 주세요}"
+      - "redis:${GPU_LINK_IP}"
+    environment:
+      PHOTO_INFER_DEVICE: cuda
+      PHOTO_INFER_CONCURRENCY: ${GPU_WORKER_CONCURRENCY:-8}
+      PHOTO_INFER_THREADS: 1
+      DB_POOL_SIZE: 15
+      LD_LIBRARY_PATH: /usr/local/lib/python3.12/site-packages/nvidia/cudnn/lib:/usr/local/lib/python3.12/site-packages/nvidia/cu13/lib
+    command: ["-A", "app.worker:celery_app", "worker", "-n", "gpu@%h", "-Q", "media", "--pool=threads", "--concurrency=${GPU_WORKER_CONCURRENCY:-8}", "--loglevel=INFO"]
+    healthcheck:
+      disable: true
+    volumes: !override
+      - /mnt/yuchion/media:${MEDIA_DIR:-/media}
+      - ./apps/api/app:/app/app:ro
+      - ./agents:/app/agents:ro
+      - ./tools:/app/tools:ro
+      - ./data:/app/data:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

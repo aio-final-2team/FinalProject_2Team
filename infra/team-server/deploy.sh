@@ -20,6 +20,9 @@ fi
 git pull --ff-only
 export GIT_SHA=$(git rev-parse HEAD) DEPLOYED_AT=$(date -Iseconds)
 compose=(docker compose --env-file "$env_file" -f compose.yaml -f infra/team-server/compose.server.yaml)
+# GPU 서버를 붙인 서버만(GPU_LINK_IP) DB·Redis를 사설 주소로도 열어요(DEPLOY.md 5-8).
+gpu=$(sed -n 's/^GPU_LINK_IP=//p' "$env_file")
+if [[ -n "$gpu" ]]; then compose+=(-f infra/gpu-worker/compose.link.yaml); fi
 "${compose[@]}" config --quiet
 # 직접 빌드하는 이미지(api·web)의 지금 판을 :prev로 남겨요. 새 판이 안 뜨면 다시 빌드하지 않고 바로 되돌려요(DEPLOY.md 7-1).
 built=$("${compose[@]}" config --format json | python3 -c '
@@ -38,5 +41,10 @@ while IFS= read -r image; do
     fi
 done <<< "$built"
 "${compose[@]}" up -d --build
+# 켜져 있던 GPU 서버의 일꾼은 옛 코드를 물고 있어요. 하던 사진을 마치고 끝내게 하면 worker.sh가 새 코드로 다시 띄워요.
+if [[ -n "$gpu" ]]; then
+    "${compose[@]}" exec -T worker python -c 'from app.worker import celery_app; celery_app.control.broadcast("shutdown", pattern="gpu@*", matcher="glob")' ||
+        echo "GPU 일꾼에게 알리지 못했어요. GPU 서버가 켜져 있으면 껐다 켜 주세요." >&2
+fi
 "${compose[@]}" ps
 echo '기동을 요청했어요. tools/smoke.sh "$API_BASE_URL"로 API 흐름을 확인해 주세요.'
