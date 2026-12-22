@@ -217,3 +217,16 @@ def test_sweep_step_failure_does_not_skip_later_recovery(monkeypatch, caplog):
     assert published == [("daily_note", note_id), ("class_photo", photo_id)]
     assert expired == ["consultation", "care"]
     assert "unread_care" in caplog.text and "RuntimeError" in caplog.text and "private memo" not in caplog.text
+
+
+@pytest.mark.parametrize("queue,expected", [("default", [["준비"]]), ("media", [])])
+def test_only_the_inquiry_worker_reads_the_search_model_early(monkeypatch, queue, expected):
+    from types import SimpleNamespace
+    from app.modules.documents import embedding
+    seen, threads = [], []
+    monkeypatch.setattr(worker, "enabled", lambda: True)
+    monkeypatch.setattr(embedding, "embed", seen.append)
+    monkeypatch.setattr(worker, "Thread", lambda target, args, **kw: SimpleNamespace(start=lambda: (threads.append(kw), target(*args))))
+    monkeypatch.setattr(worker.celery_app.amqp.queues, "_consume_from", {queue: None})
+    worker.warm_search_model(SimpleNamespace(app=worker.celery_app))
+    assert seen == expected and all(kw["daemon"] for kw in threads)
