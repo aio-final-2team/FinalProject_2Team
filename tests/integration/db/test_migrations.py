@@ -23,7 +23,7 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0050"
+HEAD_REVISION = "0051"
 # 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열.
 HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 650}
 
@@ -104,11 +104,11 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0047"
         assert dict(catalog(connection)) == HEAD_CATALOG | {"triggers": 2, "columns": 648}
     prior_dump = schema_dump()
-    command.upgrade(alembic_config, "0050")
+    command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
     command.downgrade(alembic_config, "0047")
     assert schema_dump() == prior_dump
-    command.upgrade(alembic_config, "0050")
+    command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
 
     command.downgrade(alembic_config, "base")
