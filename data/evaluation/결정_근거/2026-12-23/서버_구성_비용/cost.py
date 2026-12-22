@@ -11,6 +11,8 @@ gpu_disk, node_disk = gp3 * 75, gp3 * 40
 idle = base * MONTH + gpu_disk + node_disk          # ④ 평소: 둘 다 꺼 둔 달
 BURST_MINUTES = 5                                   # 500장 몰림 한 번에 GPU 서버가 켜져 있는 시간
 
+DEPLOY_MINUTES = 12                                 # 배포 한 번에 추가 서버가 켜져 있는 시간(이미지 만들기 + 한가하면 끄기까지 10분)
+
 
 def on_demand(gpu_hours=0.0, node_hours=0.0):
     """하루에 켜 두는 시간을 받아 ④의 한 달 값을 내요."""
@@ -28,5 +30,6 @@ if __name__ == "__main__":
         print(f"사진 몰림 하루 {n}번: GPU {n * BURST_MINUTES}분, 한 달 {on_demand(n * BURST_MINUTES / 60):.2f}")
     print(f"GPU 하루 1시간 {on_demand(1):.2f}, 상한 4시간 {on_demand(4):.2f}")
     print(f"추가 서버 하루 1시간 {DAYS * node:.2f}, 상한 4시간 {4 * DAYS * node:.2f}")
+    print(f"배포 하루 5번: 추가 서버 {5 * DEPLOY_MINUTES}분, 한 달 {DAYS * 5 * DEPLOY_MINUTES / 60 * node:.2f}")
     print(f"원 10곳(몰림 10번 + 추가 서버 2시간) {on_demand(10 * BURST_MINUTES / 60, 2):.2f}")
     print(f"둘 다 매일 상한 4시간 {on_demand(4, 4):.2f}")
