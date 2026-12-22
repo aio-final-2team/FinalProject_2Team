@@ -48,9 +48,14 @@ def test_photo_activity_transfer_observes_existing_decision(teacher, monkeypatch
     body = note_activities.ActivitySuggestIn(note_date=date.fromisoformat(str(DAY)), photo_ids=[pid], teacher_text=PRIVATE)
     monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "openai")
     monkeypatch.setattr(note_activities, "bounded_openai", lambda payload, photos: note_activities.mock_suggest(payload))
+    # 교사가 아이 없음을 확인하기 전에는 보내지 않은 사진으로, 확인한 뒤에는 보낸 사진으로 남아요.
+    assert notes.suggest_activities(teacher, seed.CLASS_STAR, body).skipped_photo_count == 1
+    sent = [m for m in caplog.messages if "consent_state=" in m]
+    assert len(sent) == 1 and "detection_state=undetected" in sent[0] and "allowed=False blocked=True" in sent[0]
+    class_photos.confirm_no_children(teacher, pid, True)
     assert notes.suggest_activities(teacher, seed.CLASS_STAR, body).activities
-    assert any("detection_state=undetected" in m and "allowed=True" in m and "consent_state=" in m
-               for m in caplog.messages)
+    sent = [m for m in caplog.messages if "consent_state=" in m]
+    assert len(sent) == 2 and "allowed=True blocked=False" in sent[1]
     assert PRIVATE not in caplog.text
 
 
