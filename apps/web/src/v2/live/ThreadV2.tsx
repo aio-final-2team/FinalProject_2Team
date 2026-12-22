@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
-import { AiNote, Who } from "./OnState";
+import { AiNote, OnState, Who } from "./OnState";
 
 /**
  * 받은함 글 한 건(v2). 데이터는 카드 상세 API 그대로(card.draft.text·check_result·evidence·messages·timeline).
@@ -66,7 +66,14 @@ export default function ThreadV2() {
     if (!loaded) return;
     for (const el of [mainRef.current, document.scrollingElement]) if (el) el.scrollTop = el.scrollHeight;
   }, [loaded, cardId]);
-  if (!d) return <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>{q.isError ? "글을 열지 못했어요" : " "}</h1></div></header>;
+  if (!d) return (
+    <>
+      <header className="hd sm"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1> </h1></div></header>
+      {q.isError && <main className="main"><OnState mood="error" title="글을 열지 못했어요" sub="잠시 뒤 다시 열어 주세요. 계속되면 받은함에서 다시 골라 주세요.">
+        <button type="button" className="btn" onClick={() => q.refetch()}>다시 열기</button>
+      </OnState></main>}
+    </>
+  );
   const child = d.request?.child_name ?? "";
   const originalDraft = d.card.draft.text ?? "";
   const draft = edit ?? originalDraft;
