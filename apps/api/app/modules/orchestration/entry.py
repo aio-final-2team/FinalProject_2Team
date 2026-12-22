@@ -40,7 +40,7 @@ SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
 # AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items가 by_hand에 적는다.
 BY_HAND = {
     "urgent": "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요.",
-    "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 검토함에 따로 있어요. 답이 필요하면 직접 적어 주세요.",
+    "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
     "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
 }
 NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
@@ -503,7 +503,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 if pieces:
                     pieces, slot_preferences = self.group_consultations(pieces, proposal)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
-                self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal)
+                self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
                 self.prepare_notices(whole, proposal)
                 if pieces:
                     return self.split(whole, pieces, planner, slot_preferences)

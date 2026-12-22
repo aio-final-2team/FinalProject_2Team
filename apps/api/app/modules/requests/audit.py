@@ -42,12 +42,16 @@ def attributed(kind, fields, proposal):
     return dict(fields, classification_sources=sources, proposed_risk_level=proposal.get("risk_level"))
 
 
-def plan(kind, whole, pieces, proposal):
+def plan(kind, whole, pieces, proposal, body):
     """감독이 이미 검증한 항목에 출처를 붙인다. 0은 접수 전체, 1부터는 실제 배정 순번이다."""
+    masked = supervisor.safe_body(body)
+    parts = proposal.get("items") if isinstance(proposal, dict) else None
+    parts = [p for p in parts if isinstance(p, dict) and isinstance(p.get("quote"), str)] if isinstance(parts, list) else []
     plan = {0: attributed(kind, whole, proposal)}
-    for i, (job, _, fields) in enumerate(pieces, 1):
-        # 여러 항목은 원문 인용 검증을 통과한 경우만 모델의 items와 일대일이다.
-        part = proposal["items"][i - 1] if len(pieces) > 1 and proposal else proposal
+    for i, (job, span, fields) in enumerate(pieces, 1):
+        # 긴급 보고와 고른 종류의 확인 항목은 모델의 items에 없다. 종류와 인용으로 찾고, 없으면 글 전체 분류를 쓴다.
+        part = proposal if len(pieces) == 1 or fields is whole else next(
+            (p for p in parts if p.get("work_type") == job and p["quote"] in masked[slice(*span)]), proposal)
         plan[i] = attributed(job, fields, part)
     return plan
 

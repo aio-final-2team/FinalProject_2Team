@@ -8,6 +8,8 @@ from sqlalchemy import text
 from app.core import config
 from tests.integration.db.test_fx_m6mt_requests import X14, items, scenario as scenario
 
+AI = dict(topic_key="fee", urgency="normal", risk_level="normal", intent="ask")
+
 
 @pytest.mark.parametrize("detail", ["basic", "debug"])
 def test_mixed_classification_preserves_audit(seeded_db, scenario, monkeypatch, detail):
@@ -54,3 +56,45 @@ def test_mixed_repeat_flag_reaches_resumed_item(seeded_db, scenario, monkeypatch
             FROM events e JOIN agent_dispatch d ON e.detail->>'dispatch_id'=d.id::text
             WHERE d.incident_id=:id AND d.work_type='complaint' AND e.action='assigned' AND e.detail ? 'flags'"""), dict(id=rid))
     assert repeated == "true"
+
+
+def recorded(engine, rid):
+    with engine.connect() as conn:
+        rows = conn.execute(text("""SELECT DISTINCT ON (d.seq) d.work_type,a.detail AS assigned,c.detail AS done FROM agent_dispatch d
+            JOIN events a ON a.action='assigned' AND a.detail->>'dispatch_id'=d.id::text
+            JOIN events c ON c.action='checked' AND c.detail->>'dispatch_id'=d.id::text AND c.detail ? 'dispatch_status'
+            WHERE d.incident_id=:id AND d.seq IS NOT NULL ORDER BY d.seq,c.id DESC"""), dict(id=rid)).all()
+        summary = conn.scalar(text("""SELECT detail FROM events WHERE request_id=:id AND detail ? 'started_design'
+            ORDER BY id DESC LIMIT 1"""), dict(id=rid))
+    return rows, summary
+
+
+@pytest.mark.parametrize("chosen", ["complaint", "inquiry"])
+def test_by_hand_items_keep_their_own_source_without_ai_steps(seeded_db, scenario, chosen):
+    """긴급 보고가 앞에 끼거나 고른 종류가 뒤에 붙어도 항목마다 제 분류 출처를 남긴다."""
+    create, calls, questions, _ = scenario
+    ride = ("pickup", "오늘은 삼촌이 4시에 데리러 가요.")
+    first = ("complaint", "[TEST] 어제 친구가 밀어서 무릎을 다쳤는데 연락이 없었어요.") if chosen == "complaint" else (
+        "medication", "[TEST] 점심 뒤에 콧물약 3ml 부탁드려요.")
+    proposal = [dict(items([first])[0]), dict(items([ride])[0], **AI)]
+    rid = create([(chosen, first[1]), ride], proposal=proposal)
+    rows, summary = recorded(seeded_db, rid)
+    assert [r.work_type for r in rows] == (["complaint", "pickup"] if chosen == "complaint" else ["medication", "pickup", "inquiry"])
+    sources = {r.work_type: r.assigned["classification_sources"] for r in rows}
+    assert sources["pickup"]["topic_key"] == "ai"
+    assert all(s["topic_key"] == "fallback" for job, s in sources.items() if job != "pickup" and "topic_key" in s)
+    by_hand = [r for r in rows if r.assigned["flags"].get("by_hand")]
+    assert [r.work_type for r in by_hand] == (["pickup"] if chosen == "complaint" else ["inquiry"])
+    assert all((r.done["steps_used"], r.done["tool_mode"]) == (0, "skipped") for r in by_hand)
+    assert len(calls) == 1 and not questions
+    assert summary["expected_count"] == len(rows) and summary["missing_count"] == 0 and summary["handoff_count"] == 1
+
+
+def test_notice_without_card_is_not_counted_missing(seeded_db, scenario):
+    create, _, questions, _ = scenario
+    body = "[TEST] 내일부터 새 물통을 보내요."
+    rid = create([("inquiry", body)], proposal=[dict(work_type="inquiry", quote=body, intent="notice")], intent="notice")
+    (row,), summary = recorded(seeded_db, rid)
+    assert (row.done["steps_used"], row.done["tool_mode"], row.done["manual"]) == (0, "skipped", False)
+    assert (summary["missing_count"], summary["handoff_count"], summary["completed_count"]) == (0, 0, 1)
+    assert not questions and body not in str((row.assigned, row.done, summary))
