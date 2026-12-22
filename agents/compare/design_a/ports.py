@@ -99,7 +99,8 @@ def event_check(sources, query, today):
             if match:
                 year, month, day, short, long = match.groups()
                 try:
-                    when = date(int(year or today.year), int(month), int(day))
+                    when = (date(int(year), int(month), int(day)) if year else dates.without_year(
+                        int(month), int(day), today, row.get("effective_from"), short or long))
                 except ValueError:
                     conflicts.append(dict(fact, kind="invalid_date"))
                     continue
