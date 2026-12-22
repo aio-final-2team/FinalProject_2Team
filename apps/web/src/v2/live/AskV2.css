@@ -25,6 +25,7 @@
 .v2 .ask .chipb{transition:transform .15s ease-out,background-color .15s ease-out}.v2 .ask .chipb:active{transform:scale(.97)}
 .v2 .ask .go:not(.off){transition:transform .15s ease-out}.v2 .ask .go:not(.off):active{transform:scale(.92)}
 .v2 .ask .inp:focus-within{box-shadow:0 0 0 2px var(--ring)}
+.v2 .ask-composer{bottom:var(--ask-keyboard-offset,0px);padding-bottom:calc(10px + max(env(safe-area-inset-bottom),24px - var(--ask-keyboard-offset,0px)))}
 @media (prefers-reduced-motion:reduce){.v2 .ask *,.v2 .ask *::after{animation:none!important;transition:none!important}}
 .v2 .ask-up{animation:ask-up .34s cubic-bezier(.2,.8,.2,1) both}
 @keyframes ask-up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,21 +36,49 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
   const { day, upload } = useClassPhotos(cls, today);
   const file = useRef<HTMLInputElement>(null);
   const [up, setUp] = useState(0);
-  const choose = (fs: File[]) => { const f = fs.slice(0, 20); if (f.length) upload.mutate(f, { onSuccess: () => setUp((n) => n + f.length) }); };
+  /* 12/22 사진 올리기(캔버스 V2T09Pick 느낌): 폰 선택 창에서 고른 뒤 시트 안에서 큰 미리보기 + 번호 격자로 고르고 [N장 올리기].
+     폰 사진첩을 시트 안에 바로 띄우려면 앱 플러그인이 필요해서, 격자 맨 앞 칸 '+ 더 고르기'로 선택 창을 다시 연다 */
+  const [shots, setShots] = useState<{ f: File; url: string; on: boolean }[]>([]);
+  const [cur, setCur] = useState(0);
+  const onList = shots.filter((x) => x.on);
+  const choose = (fs: File[]) => {
+    if (!fs.length) return;
+    setShots((a) => {
+      const room = Math.max(0, 20 - a.filter((x) => x.on).length);
+      const add = fs.map((f, i) => ({ f, url: URL.createObjectURL(f), on: i < room }));
+      setCur(a.length);
+      return [...a, ...add];
+    });
+    setUp(0);
+  };
+  useEffect(() => { if (start === "photo") file.current?.click(); }, [start]);
+  const tapShot = (i: number) => {
+    setShots((a) => a.map((x, k) => {
+      if (k !== i) return x;
+      if (!x.on) return a.filter((y) => y.on).length < 20 ? { ...x, on: true } : x;
+      return i === cur ? { ...x, on: false } : x;
+    }));
+    setCur(i);
+  };
+  const send = () => {
+    const fs = onList.map((x) => x.f);
+    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); } });
+  };
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
   return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-label="기록 남기기" style={{ maxHeight: "88%", overflow: "auto" }}>
+      <div className="sheet" role="dialog" aria-label="기록 남기기" style={{ maxHeight: shots.length ? "94%" : "88%", overflow: "auto" }}>
         <span className="grab" />
         <div className="row" style={{ justifyContent: "space-between" }}>
           <p className="hl dp" style={{ fontSize: 20 }}>기록 남기기</p>
           <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
+        <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="사진 고르기" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; choose(f); }} />
         <div className="pills" role="tablist" style={{ display: "flex", gap: 8 }}>
           {([["rec", "관찰 기록"], ["photo", "사진 올리기"]] as const).map(([k, t]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className="pill" onClick={() => setTab(k)} style={{ padding: "8px 14px", borderRadius: 999, fontWeight: 700, fontSize: 14, background: tab === k ? "var(--ink)" : "var(--btn2)", color: tab === k ? "var(--card)" : "var(--blue-ink)" }}>{t}</button>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className="pill" onClick={() => { setTab(k); if (k === "photo" && !shots.length) file.current?.click(); }} style={{ padding: "8px 14px", borderRadius: 999, fontWeight: 700, fontSize: 14, background: tab === k ? "var(--ink)" : "var(--btn2)", color: tab === k ? "var(--card)" : "var(--blue-ink)" }}>{t}</button>
           ))}
         </div>
         {tab === "rec" ? (
@@ -74,12 +102,37 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
           </>
         ) : (
           <>
-            <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="사진 고르기" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; choose(f); }} />
-            <button type="button" onClick={() => file.current?.click()} disabled={upload.isPending} style={{ flex: "none", height: 132, borderRadius: 16, border: "2px dashed var(--btn2)", background: "var(--card)", display: "grid", placeItems: "center", color: "var(--blue-ink)", fontWeight: 700, fontSize: 16 }}>
-              {upload.isPending ? "올리는 중이에요" : <span>+ 사진 고르기<br /><span className="cap" style={{ fontWeight: 400 }}>한 번에 20장까지</span></span>}
-            </button>
-            <p className="cap" role="status" style={up ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{up ? `${up}장 올렸어요` : "보내기 전엔 가정에 보이지 않아요."}</p>
-            <Link to="/teacher/photos" className="btn" style={{ flex: "none", height: 48 }} onClick={onClose}>오늘 사진 보기{day.data?.items.length ? ` · ${day.data.items.length}장` : ""}</Link>
+            {shots.length === 0 ? (
+              <>
+                <button type="button" onClick={() => file.current?.click()} style={{ flex: "none", height: 132, borderRadius: 16, border: "2px dashed var(--btn2)", background: "var(--card)", display: "grid", placeItems: "center", color: "var(--blue-ink)", fontWeight: 700, fontSize: 16 }}>
+                  <span>+ 사진 고르기<br /><span className="cap" style={{ fontWeight: 400 }}>한 번에 20장까지</span></span>
+                </button>
+                <p className="cap" role="status" style={up ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{up ? `${up}장 올렸어요` : "보내기 전엔 가정에 보이지 않아요."}</p>
+                <Link to="/teacher/photos" className="btn" style={{ flex: "none", height: 48 }} onClick={onClose}>사진 보기{day.data?.items.length ? ` · ${day.data.items.length}장` : ""}</Link>
+              </>
+            ) : (
+              <>
+                <div style={{ flex: "none", position: "relative", margin: "0 -16px" }}>
+                  <img src={shots[cur]?.url} alt="" style={{ width: "100%", height: 280, objectFit: "cover", display: "block", opacity: shots[cur]?.on ? 1 : 0.45 }} />
+                  <span className="cnt num">{shots[cur]?.on ? `${onList.indexOf(shots[cur]) + 1} / ${onList.length}` : "빠짐"}</span>
+                </div>
+                <div className="row" style={{ justifyContent: "space-between", flex: "none" }}>
+                  <span style={{ fontWeight: 700 }}>고른 사진</span>
+                  <span className="cap num">{onList.length}장 선택 · 최대 20장</span>
+                </div>
+                <div className="g4" style={{ flex: "none", margin: "0 -16px" }}>
+                  <button type="button" className="cell" aria-label="사진 더 고르기" onClick={() => file.current?.click()} style={{ aspectRatio: "1 / 1", background: "var(--fill2)", display: "grid", placeItems: "center", color: "var(--blue-ink)", fontWeight: 700, fontSize: 13 }}>+ 더 고르기</button>
+                  {shots.map((x, i) => (
+                    <button key={x.url} type="button" className="cell" aria-pressed={x.on} aria-label={`사진 ${i + 1}${x.on ? " 고름" : ""}`} onClick={() => tapShot(i)} style={{ outline: i === cur ? "2px solid var(--blue)" : "none", outlineOffset: -2 }}>
+                      <img className="ph" src={x.url} alt="" style={{ opacity: x.on ? 1 : 0.5 }} />
+                      <span className={`sel num${x.on ? " on" : ""}`}>{x.on ? onList.indexOf(x) + 1 : ""}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="cap">보내기 전엔 가정에 보이지 않아요.</p>
+                <button type="button" className="b1" style={{ flex: "none", position: "sticky", bottom: 0 }} disabled={!onList.length || upload.isPending} onClick={send}>{upload.isPending ? "올리는 중이에요" : `${onList.length}장 올리기`}</button>
+              </>
+            )}
           </>
         )}
       </div>

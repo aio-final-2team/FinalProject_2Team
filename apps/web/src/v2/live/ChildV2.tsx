@@ -90,7 +90,7 @@ export default function ChildV2() {
           <div className="sh"><h2>{nm}{/[가-힣]$/.test(nm) && (nm.charCodeAt(nm.length - 1) - 0xac00) % 28 ? "이가" : "가"} 나온 사진 {photos.length}</h2></div>
           {photos.length ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 4 }}>{photos.map((p, i) => <Thumb key={p.id} p={p} onClick={() => setView(i)} />)}</div>
-          ) : <p className="cap">오늘 사진이 없어요</p>}
+          ) : <p className="cap">사진이 아직 없어요</p>}
         </section>
 
         <Link to={noteTo} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

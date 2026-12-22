@@ -1,0 +1,89 @@
+import { useState } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { DOC_TYPE_LABEL, useDocument, type Chunk } from "@/api/documents";
+import { Markdown } from "@/components/Markdown";
+import { dateLabel } from "@/domain/notes";
+import { Back } from "./Icons";
+import { Empty } from "./InboxV2";
+
+/**
+ * 가정통신문 원문(v2, 12/22). 데이터는 GET /documents/{id} 그대로. 팀 화면(features/teacher/DocumentPage)과 같은 뒤로 가기 규칙.
+ * 원문은 카드 하나에 이어서(조각 위치 이름은 소제목), 본문 첫 줄이 제목과 같으면 숨김. 게시 보류면 맨 위에 달라진 날짜.
+ * 보안 검사에 걸린 조각(suspicious)은 접어 두고, 검색·답변에는 쓰지 않는다는 것을 알린다.
+ */
+const conflictValue = (v: string) => v.split("~").map((p) => (/^\d{4}-\d{2}-\d{2}$/.test(p) ? dateLabel(p) : p)).join(" ~ ");
+const md = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
+
+export default function DocumentV2() {
+  const { id } = useParams();
+  const calendarDate = (useLocation().state as { calendarDate?: string } | null)?.calendarDate;
+  const fromNotices = useSearchParams()[0].get("from") === "notices";
+  const q = useDocument(id);
+  const d = q.data;
+  const back = fromNotices ? { to: "/teacher/notices", label: "가정통신문" } : calendarDate || d?.doc_type === "notice"
+    ? { to: calendarDate ? `/teacher/calendar?date=${encodeURIComponent(calendarDate)}` : "/teacher/calendar", label: "원 일정" }
+    : { to: "/teacher/class", label: "식단표" };
+  const held = d?.status === "conflict_pending";
+  const chunks = (d?.chunks ?? []).map((c, i) => (i === 0 && d ? dropTitle(c, d.title) : c)).filter((c) => c.content.trim());
+  return (
+    <>
+      <header className="hd">
+        <div className="f1">
+          <Link to={back.to} className="back"><Back />{back.label}</Link>
+          <h1>{d?.title ?? (q.isError ? "자료를 열지 못했어요" : " ")}</h1>
+          {d && <p className="sub num">{DOC_TYPE_LABEL[d.doc_type] ?? "자료"} · {md(d.effective_from)}부터{d.effective_to ? ` ${md(d.effective_to)}까지` : ""} 적용</p>}
+        </div>
+      </header>
+      <main className="main">
+        {held && (
+          <section className="card" role="alert" style={{ gap: 6 }}>
+            <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>게시 보류 · 다른 자료와 날짜가 달라요</p>
+            {d.conflicts?.map((c, i) => (
+              <p key={i} className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>
+                {c.label && <b style={{ display: "block" }}>{c.label}</b>}
+                {c.value && <span style={{ display: "block" }}>이 자료 · {conflictValue(c.value)}</span>}
+                {c.other_value && <span style={{ display: "block" }}>{c.other_document_title || "기존 자료"} · {conflictValue(c.other_value)}</span>}
+              </p>
+            ))}
+            <p className="cap">고친 파일을 가정통신문에서 다시 올려 주세요.</p>
+          </section>
+        )}
+        {q.isError && <Empty title="자료를 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
+        {d && !chunks.length && <Empty title="본문이 아직 없어요" sub="파일을 읽는 중이면 잠시 뒤 다시 열어 주세요." />}
+        {chunks.length > 0 && (
+          <section className="card" style={{ gap: 14 }}>
+            {chunks.map((c) => <Part key={c.index} c={c} />)}
+          </section>
+        )}
+      </main>
+    </>
+  );
+}
+
+/** 첫 조각이 '## 제목'으로 시작하면 머리 줄을 뺀다(화면 제목과 겹침) */
+function dropTitle(c: Chunk, title: string): Chunk {
+  const [first, ...rest] = c.content.trimStart().split("\n");
+  return first.replace(/^#+\s*/, "").trim() === title.trim() ? { ...c, content: rest.join("\n").trim() } : c;
+}
+
+function Part({ c }: { c: Chunk }) {
+  const [open, setOpen] = useState(!c.suspicious);
+  const showLoc = c.location && c.location !== "본문" && !/^\d+\s*쪽$/.test(c.location) && !c.content.trimStart().startsWith("#");
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      {c.suspicious && (
+        <div style={{ display: "grid", gap: 4, padding: 12, borderRadius: 12, background: "var(--fill2)" }}>
+          <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>확인이 필요한 부분이에요</p>
+          <p className="cap">AI 보안 검사에서 걸러져서 검색과 답변에는 쓰지 않아요.</p>
+          <button type="button" className="btn gray sm" style={{ justifySelf: "start" }} aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "내용 접기" : "내용 보기"}</button>
+        </div>
+      )}
+      {open && (
+        <>
+          {showLoc && <p className="t" style={{ fontWeight: 700 }}>{c.location}</p>}
+          <div className="doc-md" style={{ fontSize: 15, lineHeight: 1.65, color: "var(--ink)" }}><Markdown text={c.content} /></div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -5,11 +5,15 @@ import { api, ApiError } from "./client";
 import type { RequestType } from "./requests";
 
 export type ReviewAction = "confirm" | "recheck" | "create_followup";
+export type ReviewEventConflict = { kind?: string; date?: string; written?: string; weekday?: string; dates?: string[] };
 export type StaffReview = {
   id: string;
   version: number;
   kind: "needs_info" | "daily_note" | "consult_slots" | "director_report" | "consult_summary" | "reply_draft";
   reason: string;
+  child_name?: string | null;
+  request_preview?: string | null;
+  event_check?: { document_id: string | null; document_title: string; conflicts: ReviewEventConflict[] } | null;
   target: {
     work_type: RequestType | "photo" | "daily_note" | "consult_prep" | "consult_summary" | "event_check" | "correction";
     source_kind: string;

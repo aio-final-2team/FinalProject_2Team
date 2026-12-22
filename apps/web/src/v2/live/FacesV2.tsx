@@ -38,7 +38,7 @@ export default function FacesV2() {
   };
   return (
     <>
-      <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>얼굴 확인</h1><p className="sub num">{list.length ? `${list.length}장 중 ${list.length - left.length}장 확인` : "오늘 사진"}</p></div></header>
+      <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>얼굴 확인</h1><p className="sub num">{list.length ? `${list.length}장 중 ${list.length - left.length}장 확인` : "사진"}</p></div></header>
       <main className="main">
         {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--fill2)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue)", transition: "width .3s" }} /></div>}
         {cur && top ? (

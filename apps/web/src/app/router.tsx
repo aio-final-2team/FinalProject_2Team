@@ -47,6 +47,7 @@ import { SignupFlow } from "@/features/account/SignupFlow";
 import { StartPage } from "@/features/account/StartPage";
 import { V2App } from "@/v2/V2App";
 import { V2Frame, V2Screen } from "@/v2/V2Screen";
+import DocumentV2 from "@/v2/live/DocumentV2";
 import CareV2 from "@/v2/live/CareV2";
 import AskV2 from "@/v2/live/AskV2";
 import InboxV2 from "@/v2/live/InboxV2";
@@ -123,7 +124,7 @@ export const router = createBrowserRouter([
       { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
       { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
-      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 오늘 사진(팀 기존 화면은 old/photos) */
+      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "reviews", element: <Navigate to="/teacher/inbox?tab=ai" replace /> }, /* 12/21 검토함은 받은함 'AI 요청' 탭으로(팀 화면은 old/reviews) */
       { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
@@ -131,7 +132,8 @@ export const router = createBrowserRouter([
       { path: "soon/:key", element: <SoonPage /> },
       { path: "class", element: <V2Frame><MealsV2 /></V2Frame> },
       { path: "old/class", element: <ClassPage /> },
-      { path: "class/:id", element: <DocumentPage /> },
+      { path: "class/:id", element: <V2Frame><DocumentV2 /></V2Frame> }, /* 12/22 v2 가정통신문 원문(팀 화면은 old/class/:id) */
+      { path: "old/class/:id", element: <DocumentPage /> },
       { path: "care", element: <V2Frame><CareV2 /></V2Frame> },
       { path: "old/care", element: <CarePage /> },
       { path: "feed", element: <V2Frame><FeedV2 /></V2Frame> }, /* 12/21 v2 반 피드 */

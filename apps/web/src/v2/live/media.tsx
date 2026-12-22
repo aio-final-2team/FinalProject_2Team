@@ -45,9 +45,9 @@ export type Kid = { id: string; display_name: string; profile_photo?: ProfilePho
 /** 담임 반 id(세션). 목데이터도 시드 별빛반 id를 쓴다 */
 export const useClassId = () => useSession().user?.classroom_ids?.[0] ?? "00000000-0000-4000-8000-000000000101";
 /** 우리 반 아이 목록(API: 반 아이들) */
-export function useKids() {
+export function useKids(enabled = true) {
   const cls = useClassId();
-  return useQuery({ queryKey: ["v2-kids", cls], queryFn: () => api<{ items: Kid[] }>(`/api/v1/classrooms/${cls}/children`).then((r) => r.items), staleTime: 5 * 60_000 });
+  return useQuery({ enabled, queryKey: ["v2-kids", cls], queryFn: () => api<{ items: Kid[] }>(`/api/v1/classrooms/${cls}/children`).then((r) => r.items), staleTime: 5 * 60_000 });
 }
 /** 이름 → 사진(캔버스 글에 이름만 있을 때) */
 export function useKidPhotos() {

@@ -33,12 +33,18 @@ export default function ReviewsV2() {
           {rows.map((r) => {
             const on = open === r.id;
             const go = original("teacher", r);
+            const eventLine = r.event_check?.conflicts.map((conflict) => {
+              const values = conflict.dates?.length ? conflict.dates : [conflict.date, conflict.written, conflict.weekday].filter((value): value is string => !!value);
+              return [conflict.kind, ...values].filter(Boolean).join(": ");
+            }).filter(Boolean).join(" · ");
             return (
               <div key={r.id}>
                 <button type="button" className="li" aria-expanded={on} onClick={() => setOpen(on ? undefined : r.id)} style={{ width: "100%", alignItems: "flex-start", paddingBlock: 12, textAlign: "left" }}>
                   <div className="f1" style={{ minWidth: 0 }}>
-                    <p className="t">{title(r, undefined)}</p>
-                    <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4 }}>{reasonText(r.reason)}</p>
+                    <p className="t">{r.child_name ? `${r.child_name} · ` : ""}{title(r, undefined)}</p>
+                    {r.request_preview && <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4 }}>{r.request_preview}</p>}
+                    <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{reasonText(r.reason)}</p>
+                    {r.event_check && <p className="cap" style={{ marginTop: 4 }}>{r.event_check.document_title}{eventLine ? ` · ${eventLine}` : " · 날짜 확인 필요"}</p>}
                   </div>
                   {!r.allowed_actions.length && <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink3)", whiteSpace: "nowrap", marginTop: 3 }}>다른 담당</span>}
                   <span className="chev" style={{ marginTop: 2, transform: on ? "rotate(90deg)" : undefined }}><Chev /></span>

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useReviewList } from "@/api/reviews";
 import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { Back, Chev } from "./Icons";
 import { AiLine, EditField, EvidenceChips, Face, useKidPhotos, type Evidence } from "./media";
 
@@ -41,6 +41,8 @@ export default function ThreadV2() {
   const photoOf = useKidPhotos();
   const [edit, setEdit] = useState<string | null>(null);
   const [sent, setSent] = useState<string>();
+  const [sendError, setSendError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState<number>();
   const fromAi = useSearchParams()[0].get("from") === "ai";
   const back = fromAi ? { to: "/teacher/inbox?tab=ai", label: "AI 요청" } : { to: "/teacher/inbox", label: "받은함" };
@@ -54,12 +56,28 @@ export default function ThreadV2() {
   const picked = slot ?? choices[0]?.slot_id;
   const done = (m: string) => { setSent(m); setTimeout(() => nav(back.to), 1200); };
   const send = async () => {
-    await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: edit !== null ? "edit_approve" : "approve", ...(edit !== null ? { edited_content: { text: edit } } : {}) }) });
-    done("보호자에게 보냈어요");
+    if (busy) return;
+    setBusy(true); setSendError("");
+    try {
+      await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: edit !== null ? "edit_approve" : "approve", ...(edit !== null ? { edited_content: { text: edit } } : {}) }) });
+      done("보호자에게 보냈어요");
+    } catch (error) {
+      setSendError(error instanceof ApiError && error.status === 409
+        ? "글이 바뀌었거나 수정 확인이 필요해요. 최신 내용을 다시 확인해 주세요."
+        : error instanceof Error ? error.message : "보내지 못했어요. 다시 시도해 주세요.");
+    } finally { setBusy(false); }
   };
   const book = async () => {
-    await api(`/api/v1/cards/${cardId}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
-    done("상담 시간을 확정했어요");
+    if (busy || picked === undefined) return;
+    setBusy(true); setSendError("");
+    try {
+      await api(`/api/v1/cards/${cardId}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
+      done("상담 시간을 확정했어요");
+    } catch (error) {
+      setSendError(error instanceof ApiError && error.status === 409
+        ? "상담 시간 후보가 바뀌었어요. 최신 내용을 다시 확인해 주세요."
+        : error instanceof Error ? error.message : "상담 시간을 확정하지 못했어요. 다시 시도해 주세요.");
+    } finally { setBusy(false); }
   };
   return (
     <>
@@ -124,13 +142,14 @@ export default function ThreadV2() {
         </details>
       </main>
       <div className="bbar">
+        {sendError && <p role="alert" className="why" style={{ color: "#B42318", fontWeight: 700 }}>{sendError}</p>}
         {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : choices.length ? (
-          <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked} onClick={book}>이 시간으로 확정</button>
+          <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
         ) : (
           <div className="row" style={{ gap: 8 }}>
-            {edit === null && d.card.draft.text && <button type="button" className="btn gray" style={{ height: 50, flex: 1 }} onClick={() => setEdit(d.card.draft.text ?? "")}>고치기</button>}
-            {edit !== null && <button type="button" className="btn gray" style={{ height: 50, flex: 1 }} onClick={() => setEdit(null)}>취소</button>}
-            <button type="button" className={`b1${draft.trim() ? "" : " off"}`} style={{ flex: 2 }} disabled={!draft.trim()} onClick={send}>{edit !== null ? "고친 대로 보내기" : "이대로 보내기"}</button>
+            {edit === null && d.card.draft.text && <button type="button" className="btn gray" style={{ height: 50, flex: 1 }} disabled={busy} onClick={() => setEdit(d.card.draft.text ?? "")}>고치기</button>}
+            {edit !== null && <button type="button" className="btn gray" style={{ height: 50, flex: 1 }} disabled={busy} onClick={() => setEdit(null)}>취소</button>}
+            <button type="button" className={`b1${draft.trim() ? "" : " off"}`} style={{ flex: 2 }} disabled={!draft.trim() || busy} onClick={send}>{busy ? "보내는 중이에요" : edit !== null ? "고친 대로 보내기" : "이대로 보내기"}</button>
           </div>
         )}
       </div>

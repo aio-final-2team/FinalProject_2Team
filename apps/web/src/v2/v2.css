@@ -300,3 +300,6 @@ html.v2-on [data-theme-toggle]{display:none}
 :root[data-theme="dark"] .v2 .bbar{background:rgba(11,18,32,.86)}
 :root[data-theme="dark"] .v2 .b1.off{background:var(--fill2);color:var(--ink3)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2 .bbar{background:rgba(11,18,32,.86)}:root:not([data-theme="light"]) .v2 .b1.off{background:var(--fill2);color:var(--ink3)}}
+
+/* 12/22 가정통신문 원문: 목록 글머리가 카드 밖으로 나가지 않게 */
+.v2 .doc-md ul, .v2 .doc-md ol { padding-left: 20px; }
