@@ -556,5 +556,5 @@ def test_failed_answer_is_sent_once(seeded_db, db_client, scenario, broken):
     assert (told, status) == ([seed.TEACHER], "sent_or_booked")
     with seeded_db.connect() as conn:
         assert conn.scalars(text("SELECT id::text FROM cards WHERE request_id=:id"), dict(id=rid)).all() == [card["id"]]
-        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id AND sender_role='teacher'"),
-                           dict(id=rid)) == 1
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id AND sender_id=:teacher"),
+                           dict(id=rid, teacher=seed.TEACHER)) == 1
