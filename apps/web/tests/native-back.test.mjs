@@ -5,6 +5,7 @@ import { fixture } from './render.mjs';
 const { backAction } = await fixture(`export { backAction } from '@/app/native';`, {
   '@capacitor/app': 'export const App = {};',
   '@capacitor/core': 'export const Capacitor = { isNativePlatform: () => false };',
+  '@/app/router': 'export const router = {};',
   '@/app/session': 'export const HOME = { parent: "/parent/home", teacher: "/teacher/home", director: "/director/overview" };',
 });
 

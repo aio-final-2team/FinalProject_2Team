@@ -22,6 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- 바깥 브라우저에서 카카오 로그인을 마치면 이 주소로 앱에 돌아온다 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/custom_url_scheme" android:host="auth" android:path="/kakao/callback" />
+            </intent-filter>
+
         </activity>
 
         <provider
