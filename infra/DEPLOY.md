@@ -471,8 +471,8 @@ sudo apt-get install -y nfs-kernel-server
 sudo mkdir -p /etc/exports.d /srv/yuchion-gpu /srv/yuchion-node && sudo chown "$USER" /srv/yuchion-gpu /srv/yuchion-node
 media=$(sudo docker volume inspect -f '{{.Mountpoint}}' yuchion-server_media_data)
 printf '%s\n' "/srv/yuchion-node $NODE_IP(ro,sync,no_subtree_check,no_root_squash)" \
-  "$media $NODE_IP(rw,sync,no_subtree_check,no_root_squash)" | sudo tee /etc/exports.d/yuchion-node.exports
-sudo exportfs -ra
+  "$media $NODE_IP(rw,sync,no_subtree_check,no_root_squash,insecure)" | sudo tee /etc/exports.d/yuchion-node.exports
+sudo exportfs -ra   # insecure는 1024번보다 큰 포트로 붙는 것을 받는다는 뜻이에요. 들어올 수 있는 곳은 추가 서버 한 대 그대로예요
 infra/team-server/deploy.sh   # DB·Redis 컨테이너가 새로 만들어져서 잠깐 끊겨요
 ```
 
