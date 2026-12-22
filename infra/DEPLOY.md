@@ -441,7 +441,7 @@ infra/team-server/deploy.sh                     # 기본 서버와 같은 명령
 
 DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 늘릴 때마다 전체 합이 DB 한도를 넘지 않는지 봐요.
 
-**③ 앞단 목록.** 기본 서버의 Caddy에서 API 주소 블록을 [`infra/scale/Caddyfile`](scale/Caddyfile) 모양으로 바꾸고 `API_UPSTREAMS="127.0.0.1:18000 <추가 서버 사설 주소>:18000"`을 적어요. 추가 서버의 API 포트는 보안그룹에서 기본 서버만 들어오게 해요. 답이 없는 서버는 빼고 보내요.
+**③ 앞단 목록.** 기본 서버의 `/etc/caddy/Caddyfile`에서 API로 보내는 `reverse_proxy` 한 줄을 [`infra/scale/Caddyfile`](scale/Caddyfile)의 `reverse_proxy { … }` 묶음으로 바꾸고, `{$API_UPSTREAMS…}` 자리에 `127.0.0.1:18000 <추가 서버 사설 주소>:18000`을 적어요. 도메인과 화면 주소 쪽은 그대로 둬요. 추가 서버의 API 포트는 보안그룹에서 기본 서버만 들어오게 해요. 답이 없는 서버는 빼고 보내요.
 
 **되돌리기**
 
@@ -508,7 +508,7 @@ sudo systemctl enable --now yuchion-node
 journalctl -fu yuchion-node   # "api·worker를 띄웠어요"가 나오면 준비된 거예요
 ```
 
-**④ 앞단과 스위치.** 기본 서버의 Caddy에서 API 주소 블록을 5-9의 ③처럼 바꾸고, 스위치를 켜요. 추가 서버가 꺼져 있을 때도 주소를 그대로 둬요. 답이 없는 서버는 앞단이 빼고 보내요.
+**④ 앞단과 스위치.** 먼저 `/etc/caddy/Caddyfile`을 복사해 두고 5-9의 ③처럼 바꿔요. 그다음 스위치를 켜요. 추가 서버가 꺼져 있을 때도 주소를 그대로 둬요. 답이 없는 서버는 앞단이 빼고 보내요.
 
 ```bash
 curl -fsS "http://$NODE_IP:18000/health"      # 추가 서버가 답하는지 먼저 봐요
@@ -522,7 +522,7 @@ sudo systemctl enable --now yuchion-node-switch
 **떼기.** 아래 순서로 하면 요청이 끊기지 않아요. 저장소를 옮긴 적이 없어서 자료는 그대로예요.
 
 1. `sudo systemctl disable --now yuchion-node-switch`
-2. Caddy의 API 주소 블록을 예전 한 줄(`reverse_proxy 127.0.0.1:18000`)로 되돌리고 `sudo systemctl reload caddy`
+2. 복사해 둔 Caddyfile로 되돌리고 `sudo systemctl reload caddy`
 3. 추가 서버를 꺼요. 하던 일을 마치고 꺼져요.
 4. `.env.server`의 `NODE_IP`·`NODE_INSTANCE_ID`를 비우고 배포해요. GPU 서버도 안 쓰면 `GPU_LINK_IP`도 비워요.
 5. `/etc/exports.d/yuchion-node.exports`를 지우고 `sudo exportfs -ra`, 보안그룹의 세 포트도 닫아요.
