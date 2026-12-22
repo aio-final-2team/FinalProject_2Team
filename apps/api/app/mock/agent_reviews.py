@@ -3,6 +3,7 @@
 from uuid import UUID, uuid4
 
 from agents.compare.holds import classification
+from app.modules.cards import audit as review_audit
 from app.api.schemas.agent_reviews import ReviewResult
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.errors import ApiError
@@ -107,5 +108,7 @@ def decide(user, review_id, body):
         row["version"] += 1
         result = ReviewResult(id=review_id, version=row["version"], action=body.action,
                               followup_request_id=row["followup_request_id"])
+        store.add_event(None, "checked", actor_type="user", actor_id=user.id, org_id=user.org_id,
+                        review_id=str(review_id), review_action=body.action, **review_audit.reason(body))
         row["decisions"][key] = result
         return result

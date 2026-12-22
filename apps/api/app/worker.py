@@ -5,8 +5,9 @@ import logging
 import os
 
 from celery import Celery
-from celery.signals import worker_init, beat_init
+from celery.signals import before_task_publish, task_prerun, worker_init, beat_init
 
+from app.core import jobs
 from app.core.config import settings
 from app.core.schedule import KST
 
@@ -36,6 +37,22 @@ celery_app.conf.update(
                          "options": {"expires": 55}},
     },
 )
+
+
+@before_task_publish.connect
+def stamp(sender, headers, **kwargs):
+    if sender and sender.startswith("yuchion.") and sender != daily_note_drafts.name:
+        headers["published_at"] = jobs.time()
+
+
+@task_prerun.connect
+def measure_queue(task, **kwargs):
+    req = task.request
+    sent = (req.headers or {}).get("published_at")
+    if task.name.startswith("yuchion.") and isinstance(sent, (int, float)):
+        info = req.delivery_info or {}
+        jobs.queue_wait(info.get("routing_key"), task.name.split(".")[-1], sent,
+                        req.retries + 1, bool(info.get("redelivered")))
 
 
 def enabled():
@@ -118,6 +135,8 @@ def growth_video(video_id):
 def sweep():
     if enabled():
         from app.core.consultation_notes import expire_unconfirmed
+        from app.core import online_judge
+        from app.core.log_policy import purge_expired
         from app.maintenance.purge_withdrawn import purge_due
         from app.core.jobs import isolated_step, publish
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
@@ -133,6 +152,8 @@ def sweep():
             publish("class_photo", photo_id)
         isolated_step("consultation_drafts", expire_unconfirmed)
         isolated_step("withdrawn_children", purge_due)
+        isolated_step("expired_logs", purge_expired)
+        isolated_step("quality_scoring", online_judge.sweep)
         isolated_step("care_candidates", expire_care_candidates)
         return count or 0
     return 0

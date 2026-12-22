@@ -22,7 +22,9 @@ QUESTION = "귀가 변경 신청 방법이 궁금해요."
 class _Run:
     """분류 호출만 쓰는 A 실행 대역이다. 감독 모델 감싸기는 제품의 `_Run.json`을 그대로 쓴다."""
 
-    event = SimpleNamespace(request_type="inquiry")
+    # [TEST] 감독 호출 기록(incident_run)이 읽는 사건 칸도 채운다.
+    event = SimpleNamespace(request_type="inquiry", source_kind="request", source_id=None, org_id=None,
+                            scope=SimpleNamespace(child_id=None), trace_id="[TEST]")
     plan = {}
     json = entry._Run.json
 

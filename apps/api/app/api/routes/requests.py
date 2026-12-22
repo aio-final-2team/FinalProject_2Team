@@ -8,7 +8,8 @@ from app.api.schemas.common import errors
 from app.api.schemas.requests import (RequestAccepted, RequestAcceptedOut,
                                       RequestCreateIn, RequestDetailOut, MemoryCandidateOut)
 from app.core.auth import CurrentUser, current_user, require_roles
-from app.core import config
+from app.core import access_log, config
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.errors import ApiError, trace_id_of
 from app.core.features import optional_feature
 from app.core.schedule import KST
@@ -98,6 +99,9 @@ def create_request(body: RequestCreateIn, request: Request, response: Response, 
             summary="요청 상세·대화·진행 기록 (FR-02, FR-11)")
 def get_request(request_id: UUID, user: CurrentUser = Depends(current_user)) -> RequestDetailOut:
     result = RequestDetailOut.model_validate(backend.request_actions.detail(user, request_id))
+    if result.request.type in RECLASSIFY_TYPES and any(
+            m.sender_role in ("teacher", "director") or m.sender_type == "agent" for m in result.messages):
+        access_log.mark(resource="reply")
     result.memory_candidates = [MemoryCandidateOut.model_validate(row) for row in backend.memories.candidates_for_request(user, request_id)]
     return result
 

@@ -9,6 +9,7 @@ from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
 from app.core.db import transaction
+from app.core.log_policy import visible_events
 from app.core.schedule import KST
 from app.modules.orchestration import store
 from app.modules.requests import ports
@@ -264,8 +265,8 @@ def detail(user, card_id):
         timeline = [
             dict(row)
             for row in connection.execute(
-                text("""SELECT * FROM events
-            WHERE org_id=:org AND (request_id=:request OR card_id=:id) ORDER BY id"""),
+                text(f"""SELECT * FROM events
+            WHERE org_id=:org AND (request_id=:request OR card_id=:id) AND {visible_events()} ORDER BY id"""),
                 {"org": user.org_id, "request": card["request_id"], "id": card_id},
             ).mappings()
         ]

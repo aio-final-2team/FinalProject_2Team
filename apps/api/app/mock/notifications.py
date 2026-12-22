@@ -10,6 +10,7 @@ from app.core.schedule import deliver_after
 from app.core.errors import ApiError
 from app.mock import store, notification_settings
 from app.mock.records import Notification
+from app.mock import note_delivery
 
 
 
@@ -143,6 +144,7 @@ def visible(user):
         for n in items:
             if n.status == "pending":
                 n.status, n.sent_at = "sent", store.now()
+                note_delivery.record(n, "sent")
         return items
 
 

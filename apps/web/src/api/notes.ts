@@ -1,6 +1,6 @@
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ActivityItem, Child, DailyNote, DraftJob, NoteItem } from "@/domain/notes";
+import type { ActivityItem, Child, DailyNote, DraftJob, MissingField, NoteItem } from "@/domain/notes";
 import { api } from "./client";
 
 type Page<T> = { items: T[]; total: number; page: number; size: number };
@@ -17,13 +17,19 @@ export const useChildren = (classroomId?: string) =>
   });
 
 /** API 24: 날짜별 아이 알림장 (담임은 classroom_id 필수) */
+type NotePage = Page<DailyNote> & { missing_fields?: Record<string, MissingField[]> };
+const noteQuery = (classroomId?: string, date?: string) => ({
+  queryKey: ["notes", classroomId, date],
+  queryFn: () => api<NotePage>(`/api/v1/daily-notes?classroom_id=${classroomId}&date=${date}&size=100&sort=created_at`),
+  enabled: !!classroomId && !!date,
+});
+
+export const useNotePage = (classroomId?: string, date?: string) => useQuery(noteQuery(classroomId, date));
 export const useNotes = (classroomId?: string, date?: string) =>
-  useQuery({
-    queryKey: ["notes", classroomId, date],
-    queryFn: () =>
-      api<Page<DailyNote>>(`/api/v1/daily-notes?classroom_id=${classroomId}&date=${date}&size=100&sort=created_at`).then((r) => r.items),
-    enabled: !!classroomId && !!date,
-  });
+  useQuery({ ...noteQuery(classroomId, date), select: (page) => page.items });
+
+const updateNote = (note: DailyNote) => (page?: NotePage) =>
+  page && { ...page, items: page.items.map((n) => n.id === note.id ? { ...n, ...note } : n) };
 
 /** API 22: 초안 만들기(202). child_memos는 v0.4에서 더해진 선택 칸 */
 export function useCreateDraft() {
@@ -49,7 +55,7 @@ export function usePatchNote(classroomId?: string, date?: string) {
     mutationFn: ({ id, body }: { id: string; body: { content?: { items: NoteItem[] }; resolved_checks?: string[]; confirm?: boolean } }) =>
       api<{ note: DailyNote }>(`/api/v1/daily-notes/${id}`, { method: "PATCH", body: JSON.stringify(body) }).then((r) => r.note),
     onSuccess: (note) => {
-      qc.setQueryData<DailyNote[]>(["notes", classroomId, date], (list) => list?.map((n) => (n.id === note.id ? { ...n, ...note } : n)));
+      qc.setQueryData<NotePage>(["notes", classroomId, date], updateNote(note));
     },
   });
 }
@@ -126,7 +132,7 @@ export function useCorrectNote(classroomId?: string, date?: string) {
         body: JSON.stringify({ version, reason_text, content: { items: items.map(({ key, label, value, source }) => ({ key, label, value, source })) } }),
       }).then((r) => r.note),
     onSuccess: (note) => {
-      qc.setQueryData<DailyNote[]>(["notes", classroomId, date], (list) => list?.map((n) => (n.id === note.id ? { ...n, ...note } : n)));
+      qc.setQueryData<NotePage>(["notes", classroomId, date], updateNote(note));
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["notes", classroomId, date] }),
   });

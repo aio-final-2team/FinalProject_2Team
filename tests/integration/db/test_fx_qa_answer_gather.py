@@ -10,6 +10,7 @@ from datetime import timedelta
 from sqlalchemy import text
 
 from agents.llm import OpenAIModel
+from app.core import ai_runs
 from app.modules.documents import reply_service as reply
 from app.modules.orchestration import entry
 from app.modules.orchestration.interfaces import WorkItem
@@ -38,10 +39,11 @@ def test_no_source_inquiry_gathers_tomorrow_menu(seeded_db, monkeypatch, a_mode)
         rid = start(conn, body=QUESTION)
         row = conn.execute(text("SELECT * FROM agent_dispatch WHERE incident_id=:id"), dict(id=rid)).mappings().one()
         event = entry._incident(conn, row)
-    queries = []
+    queries, runs = [], []
 
     def gather(self, system, user):
         assert self.role == "GATHER"
+        runs.append(ai_runs._current.get().meta)
         data = json.loads(user)
         if data["round"] > 1:
             return dict(calls=[], done=True)
@@ -56,4 +58,5 @@ def test_no_source_inquiry_gathers_tomorrow_menu(seeded_db, monkeypatch, a_mode)
     reply.draft_answer(event, WorkItem(1, "inquiry"), [])
     first, *_ = seen
     assert MENU in first
+    assert {(r["feature"], r["role"], str(r["target_id"])) for r in runs} == {("request", "gather", str(rid))}
     assert queries and seeded_db.pool.checkedout() == 0

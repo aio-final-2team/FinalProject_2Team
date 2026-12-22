@@ -4,6 +4,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from app.modules.consultations import slot_audit
 from app.core import consultation_video as rules, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -50,9 +51,12 @@ def change_mode(user, booking_id, mode, *, now=None):
 
 
 def join(user, booking_id, *, now=None):
-    with transaction() as connection:
+    with transaction() as connection, slot_audit.joining() as attempt:
         booking = _booking(connection, user, booking_id, joining=True)
-        result = rules.check(booking, now or datetime.now(KST), joining=True, user=user)
+        now = now or datetime.now(KST)
+        slot_audit.matched(attempt, booking, now)
+        result = rules.check(booking, now, joining=True, user=user)
         record(connection, {"id": booking["request_id"], "org_id": user.org_id}, "consultation_joined",
-               actor_type="user", actor_id=user.id, booking_id=str(booking_id))
+               actor_type="user", actor_id=user.id, booking_id=str(booking_id),
+               **attempt, denied=False, denied_count=0, ticket_issued=True)
         return result

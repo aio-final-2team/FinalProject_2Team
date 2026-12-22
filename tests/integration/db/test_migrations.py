@@ -23,8 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0044"
-HEAD_CATALOG = CATALOG_0038 | {"tables": 62, "foreign_keys": 140, "columns": 588}
+HEAD_REVISION = "0047"
+# 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "foreign_keys": 149, "columns": 648}
 
 
 def catalog(connection):
@@ -62,8 +63,31 @@ def schema_dump():
     result = subprocess.run([*args, "--schema-only", "--no-owner", "--no-privileges"],
                             env=env, text=True, capture_output=True, check=True)
     # 최근 pg_dump의 무작위 psql 보호 키만 제외한다. DDL 본문은 그대로 비교한다.
-    return "\n".join(line for line in result.stdout.splitlines()
+    dump = "\n".join(line for line in result.stdout.splitlines()
                      if not line.startswith(("\\restrict ", "\\unrestrict ")))
+    return requests_column_order(dump)
+
+
+def requests_column_order(dump):
+    # 0040은 위험 칸을 DROP/ADD한다. 복구한 칸의 위치만 정규화하고 타입·제약은 모두 비교한다.
+    head, marker, tail = dump.partition("CREATE TABLE public.requests (\n")
+    if not marker:
+        return dump
+    body, end, rest = tail.partition("\n);\n")
+    lines = body.splitlines()
+    column = next((line for line in lines if line.startswith("    risk_confidence ")), None)
+    if column:
+        lines.remove(column)
+        lines.insert(next(i for i, line in enumerate(lines) if line.startswith("    CONSTRAINT ")), column)
+    return head + marker + "\n".join(lines) + end + rest
+
+
+def request_snapshot(row):
+    # 0040의 빈 위험 칸 교체만 제외한다. 값이 있으면 비교를 생략하지 않고 실패시킨다.
+    row = dict(row)
+    assert row.pop("risk_reason", None) is None
+    assert row.pop("risk_confidence", None) is None
+    return row
 
 
 def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
@@ -244,7 +268,7 @@ def test_requeue_action_upgrade_downgrade_preserves_requests_and_old_events(seed
             INSERT INTO events(org_id,request_id,actor_type,action)
             VALUES (:org,:request,'system','agent_requeued')
         """), {"org": seed.ORG, "request": seed.REQUEST_COUGH})
-        request_before = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+        request_before = request_snapshot(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                                  {"id": seed.REQUEST_COUGH}).mappings().one())
     command.downgrade(alembic_config, "0005")
     # 없어진 칸을 포함하는 SELECT * 준비 구문이 풀 연결에 남지 않게 해요.
@@ -255,7 +279,7 @@ def test_requeue_action_upgrade_downgrade_preserves_requests_and_old_events(seed
     with seeded_db.begin() as connection:
         assert connection.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": original}) == 1
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action='agent_requeued'")) == 0
-        assert dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+        assert request_snapshot(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                        {"id": seed.REQUEST_COUGH}).mappings().one()) == request_before
         with pytest.raises(IntegrityError) as error, connection.begin_nested():
             connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','agent_requeued')"),
@@ -684,13 +708,13 @@ def test_0022_intent_round_trip_keeps_requests_and_checks_values(seeded_db, alem
         with pytest.raises(IntegrityError) as error, connection.begin_nested():
             connection.execute(text("UPDATE requests SET intent='[TEST] 모름' WHERE id=:id"), {"id": seed.REQUEST_COUGH})
         assert error.value.orig.diag.constraint_name == "requests_intent_check"
-        before = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+        before = request_snapshot(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                          {"id": seed.REQUEST_COUGH}).mappings().one())
     command.downgrade(alembic_config, "0021")
     seeded_db.dispose()  # 없어진 칸을 포함하는 SELECT * 준비 구문이 풀 연결에 남지 않게 해요.
     assert before.pop("intent") == "notice"
     with seeded_db.begin() as connection:
-        assert dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+        assert request_snapshot(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                        {"id": seed.REQUEST_COUGH}).mappings().one()) == before
     command.upgrade(alembic_config, "head")
     seeded_db.dispose()
@@ -906,7 +930,7 @@ def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_tim
             connection.execute(text("INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key,subject_type,subject_id) "
                 "VALUES (:org,:user,:kind,'[TEST] 보존',:kind,:subject,:id)"),
                 {"org": seed.ORG, "user": seed.PARENT, "kind": kind, "subject": subject, "id": uuid4()})
-        original = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+        original = request_snapshot(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                            {"id": seed.REQUEST_COUGH}).mappings().one())
         other = meetups.create(user, seed.CLASS_STAR, MeetupIn(title="[TEST] 다른 모임", place="[TEST] 가상 공원",
                                date_from=meetup_day(), date_to=meetup_day(13), duration_minutes=60, preference="weekday_evening"))
@@ -921,7 +945,7 @@ def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_tim
         assert tuple(connection.scalars(text("SELECT action FROM events WHERE id=ANY(:ids) ORDER BY id"),
                                        {"ids": event_ids})) == preserved
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind IN ('feed_comment','photo_face_candidate')")) == 2
-        assert dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+        assert request_snapshot(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                        {"id": seed.REQUEST_COUGH}).mappings().one()) == original
     command.upgrade(alembic_config, "head")
     seeded_db.dispose()

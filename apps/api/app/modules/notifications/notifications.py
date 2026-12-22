@@ -7,6 +7,7 @@ from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
                                 consultation_booking_body, notification_title, rejection_body)
 from app.core.schedule import deliver_after
+from app.modules.notifications import audit
 
 
 
@@ -17,18 +18,19 @@ def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key
                                    {"id": recipient_id, "org": org_id}).mappings().one_or_none()
     if recipient is None:
         return
-    connection.execute(text("""
+    created = connection.execute(text("""
         INSERT INTO notifications (org_id,recipient_id,request_id,card_id,kind,title,body,dedupe_key,deliver_after,
                                    subject_type,subject_id)
         VALUES (:org,:recipient,:request,:card,:kind,:title,:body,:key,:deliver,
                 CASE WHEN CAST(:subject AS uuid) IS NULL THEN NULL ELSE :subject_type END,:subject)
-        ON CONFLICT (dedupe_key) DO NOTHING
+        ON CONFLICT (dedupe_key) DO NOTHING RETURNING id,org_id,deliver_after
     """), {"org": org_id, "recipient": recipient_id, "request": req["id"] if req else None, "card": event["card_id"],
            "kind": kind, "title": notification_title(kind, req.get("type") if req else None), "body": body,
            "key": dedupe_key or f"event:{event['id']}:{recipient_id}", "subject": subject_id, "subject_type": subject_type,
            "deliver": deliver_after(event["created_at"], recipient["role"], req["risk_level"] if req else None,
                                     req["risk_category"] if req else None, request_type=req.get("type") if req else None,
-                                    user_id=recipient_id, connection=connection)})
+                                    user_id=recipient_id, connection=connection)}).mappings().one_or_none()
+    audit.deferred(connection, created, event["created_at"])
 
 
 def missing_followups(connection):
@@ -69,6 +71,8 @@ def enqueue_missing_followup(connection, event, req, card):
 
 
 def notify_event(connection, event, req, card):
+    if event["detail"].get("record_only"):
+        return
     if event["action"] == "reassigned":
         enqueue(connection, event, req, card["assignee_id"], "reassigned")
         return

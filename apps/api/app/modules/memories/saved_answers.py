@@ -12,6 +12,7 @@ from app.core.db import transaction
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import KST
 from app.modules.documents import embedding
+from app.modules.memories.records import answer_search
 
 log = logging.getLogger(__name__)
 
@@ -71,17 +72,19 @@ def remember_answer(user, card, req, content):
 
 def find_saved_answer(req):
     if req["type"] != "inquiry" or not embedding.enabled():
+        answer_search(req, "disabled")
         return None
     try:
         vectors = embedding.embed([masked_question(req)])
         if len(vectors) != 1 or len(vectors[0]) != 1024:
+            answer_search(req, "invalid_vector")
             return None
         with transaction() as connection:
             row = connection.execute(text("""
-                SELECT sa.question,sa.answer,sa.created_at AS approved_at FROM saved_answers sa
+                SELECT sa.question,sa.answer,sa.created_at AS approved_at,
+                    1-(sa.question_embedding <=> CAST(:vector AS vector)) AS similarity FROM saved_answers sa
                 WHERE sa.org_id=:org AND (sa.classroom_id IS NULL OR sa.classroom_id=CAST(:class AS uuid))
                   AND sa.status='active' AND sa.embedding_model=:model AND sa.embedding_version=:version
-                  AND 1-(sa.question_embedding <=> CAST(:vector AS vector))>=:threshold
                   AND EXISTS (SELECT 1 FROM saved_answer_sources s WHERE s.org_id=:org AND s.saved_answer_id=sa.id)
                   AND NOT EXISTS (
                     SELECT 1 FROM saved_answer_sources s JOIN documents d ON (d.id,d.org_id)=(s.document_id,s.org_id)
@@ -94,9 +97,13 @@ def find_saved_answer(req):
                 ORDER BY sa.question_embedding <=> CAST(:vector AS vector),sa.created_at DESC,sa.id LIMIT 1
             """), {"org": req["org_id"], "class": req["classroom_id"], "model": embedding.MODEL,
                    "version": embedding.VERSION, "vector": json.dumps(vectors[0]),
-                   "today": datetime.now(KST).date(), "threshold": SAVED_ANSWER_MIN_SIMILARITY}).mappings().one_or_none()
-        return dict(row) if row else None
+                   "today": datetime.now(KST).date()}).mappings().one_or_none()
+        similarity = row["similarity"] if row else None
+        used = row is not None and similarity >= SAVED_ANSWER_MIN_SIMILARITY
+        answer_search(req, "used" if used else "below_threshold" if row else "no_match", similarity)
+        return {k:v for k,v in row.items() if k != "similarity"} if used else None
     except Exception:
+        answer_search(req, "search_failed")
         log.warning("승인 답 검색 실패. 이번 자료만으로 작성해요.")
         return None
 

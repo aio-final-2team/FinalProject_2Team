@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
@@ -161,7 +162,7 @@ export function PhotoPage() {
         <p role="status" className="mt-1.5 text-callout font-semibold text-ink text-pretty">알림장을 보냈어요. 이제 아이 사진을 그 아이 가정에 보낼 수 있어요.</p>
       ) : (
         /* 12/07 성주: 발표 인트로 '02 · 사진 올리기'와 같은 말 + 알림장·아이 사진 보내기와의 관계 */
-        /* 12/08 성주: 위에는 알림장·아이 사진 보내기와의 관계만 굵게. '사진을 올려 주세요…'는 사진 올리기 탭의 사진 정리 AI 줄로 */
+        /* 12/08 성주: 위에는 알림장·아이 사진 보내기와의 관계만 굵게. '사진을 올려 주세요…'는 사진 올리기 탭의 포토 에이전트 줄로 */
         <p className="mt-1.5 text-callout font-semibold text-ink text-pretty">올린 사진은 알림장을 만들 때 가져와요. 아이 확인은 나중에 아이 사진을 그 아이 가정에 보낼 때 쓰여요.</p>
       )}
 
@@ -175,7 +176,7 @@ export function PhotoPage() {
         <label className="mt-4 block cursor-pointer rounded-2xl border-2 border-dashed border-line bg-card px-4 py-8 text-center text-footnote text-ink2 active:scale-[.99]">
           <Icon name="photo" className="mx-auto mb-1 size-7 text-accent" />
           <b className="block text-callout text-ink">{upload.isPending ? "올리는 중이에요" : "오늘 사진 올리기 · 최대 20장"}</b>
-          올리면 AI가 사진 속 아이를 찾아 나눠 둬요
+          올리면 {AGENT.photo}가 사진 속 아이를 찾아 나눠 둬요
           {fileInput}
         </label>
       ) : (
@@ -196,10 +197,10 @@ export function PhotoPage() {
               </button>
             ))}
           </div>
-          {/* 12/08 성주 4-가: 사진 정리 AI는 탭 바로 아래 한 줄. 올리기·아이 확인 탭에서 같은 줄, 단계마다 문장이 바뀐다 */}
-          {/* 12/08 성주: 사진 정리 AI 줄은 단계마다 분명하게. 올리기 탭 = 올려 달라는 안내, 정리 중 = 살펴보는 중, 아이 확인 탭 = 분류 결과와 확인할 얼굴 / 모두 확인 */}
+          {/* 12/08 성주 4-가: 포토 에이전트는 탭 바로 아래 한 줄. 올리기·아이 확인 탭에서 같은 줄, 단계마다 문장이 바뀐다 */}
+          {/* 12/08 성주: 포토 에이전트 줄은 단계마다 분명하게. 올리기 탭 = 올려 달라는 안내, 정리 중 = 살펴보는 중, 아이 확인 탭 = 분류 결과와 확인할 얼굴 / 모두 확인 */}
           {!selecting && (
-            <AiLine who="사진 정리 AI" tone="page" motion={processing ? "scan2" : "blink"} className="mt-3"
+            <AiLine who={AGENT.photo} tone="page" motion={processing ? "scan2" : "blink"} className="mt-3"
               action={!processing && tab === "faces" && review.length > 0 ? <InlineAction onClick={() => setFaces(true)}>확인 ›</InlineAction> : undefined}>
               {processing ? "흐린 사진과 확인할 아이를 함께 살펴보고 있어요."
                 : items.length > 0 && blurryCount === items.length ? "올린 사진이 모두 흐려요. 다시 올려 주세요."
@@ -308,7 +309,7 @@ export function PhotoPage() {
                           {check ? (
                             <>누구인지 골라 주세요<span className="rounded-md bg-lav-tint px-1.5 text-caption font-bold text-lav">확인 필요</span></>
                           ) : f.child_id ? (
-                            <>{name(f.child_id)}{f.decision === "auto" && <span className="text-footnote font-medium text-ink2">· AI가 정했어요</span>}</>
+                            <>{name(f.child_id)}{f.decision === "auto" && <span className="text-footnote font-medium text-ink2">· {AGENT.photo}가 정했어요</span>}</>
                           ) : (
                             <span className="text-ink2">모르는 얼굴</span>
                           )}

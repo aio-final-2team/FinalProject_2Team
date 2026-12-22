@@ -1,10 +1,11 @@
+import { AGENT } from "@/domain/agentNames";
 import { ScreenTop } from "@/components/ScreenTop";
 import { useMemo, useRef, useState } from "react";
 import { QueryState } from "@/components/QueryState";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
-import { useChildren, useNotes, usePatchNote } from "@/api/notes";
+import { useChildren, useNotePage, usePatchNote } from "@/api/notes";
 import { CorrectSheet } from "./CorrectSheet";
 import { useSession } from "@/app/session";
 import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
@@ -13,20 +14,21 @@ import { useRecords } from "@/features/records/store";
 import { fmtDateTime } from "@/domain/datetime";
 import { careStatusText } from "@/domain/notes";
 import { useCareRequests } from "@/api/care";
-import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type MissingField, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { MissingHint } from "./MissingFields";
 import { NotePhotos } from "./NotePhotos";
 import { SymbolMark } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import { AiName, SourceChips } from "@/components/AiNote";
 
-/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '검사 AI'로 부르지 않는다 */
+/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '체크 에이전트'로 부르지 않는다 */
 const isCare = (c: OpenCheck) => c.item_key === "medication" || c.item_key === "pickup";
 
-/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 자료 AI가 쓴다 */
+/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 알림장 에이전트가 쓴다 */
 function lineSource(it: NoteItem): { source?: string; ai?: string } {
   if (it.source.type === "document") return { source: it.source.document_title ?? "원 자료" };
   if (it.source.type === "request") return { source: "보호자 요청" };
-  if (it.key === "child") return { source: "관찰 기록", ai: "자료 AI" };
+  if (it.key === "child") return { source: "관찰 기록", ai: AGENT.note };
   if (COMMON_KEYS.includes(it.key)) return { source: "반 공통" };
   return { source: "선생님 입력" };
 }
@@ -48,7 +50,7 @@ function CareOriginal({ requestId, label }: { requestId: string; label: string }
 }
 
 /**
- * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 검사 AI가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
+ * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 체크 에이전트가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
  * AI 초안 테두리(디자인 시스템 7.16), 확인하면 ready, 보내기 전까지 되돌릴 수 있다.
  */
 export function NoteDetail() {
@@ -56,10 +58,10 @@ export function NoteDetail() {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
-  const notes = useNotes(cid, date);
+  const notes = useNotePage(cid, date);
   const kids = useChildren(cid);
   const names = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name])), [kids.data]);
-  const note = notes.data?.find((n) => n.id === noteId);
+  const note = notes.data?.items.find((n) => n.id === noteId);
 
   if (notes.isLoading || (notes.isError && notes.data === undefined))
     return (
@@ -76,10 +78,10 @@ export function NoteDetail() {
         </Link>
       </div>
     );
-  return <Detail key={note.id} note={note} notes={notes.data!} name={names[note.child_id] ?? "아이"} names={names} />;
+  return <Detail key={note.id} note={note} notes={notes.data!.items} missing={notes.isError ? undefined : notes.data?.missing_fields?.[note.child_id]} name={names[note.child_id] ?? "아이"} names={names} />;
 }
 
-function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNote[]; name: string; names: Record<string, string> }) {
+function Detail({ note, notes, name, names, missing }: { missing?: MissingField[]; note: DailyNote; notes: DailyNote[]; name: string; names: Record<string, string> }) {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
@@ -279,6 +281,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         title={`${name} 알림장`} sub={<>{user?.display_name} · {dateLabel(note.note_date)} · <span className={`font-bold ${st.cls}`}>{st.label}</span></>} />
       {/* 12/08 성주·시안 35: 넘길수록 바뀌는 '1 / 3' 대신 남은 아이 수를 고정 표현으로 */}
       {remaining > 0 && <p className="mb-3 mt-2 w-fit rounded-md bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">{note.status === "needs_check" || flaggedLeft ? `먼저 확인할 아이 ${remaining}명 남음` : `확인 전 ${remaining}명 남음`}</p>}
+      <MissingHint fields={missing} />
       <div className="mb-4" />
       {undo && (
         <div role="status" className="m-fade mb-4 flex items-center justify-between gap-2 rounded-xl bg-tint px-3.5 py-3 text-callout text-ink">
@@ -290,7 +293,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       {open.length > 0 && (
         <section className="mb-4 grid gap-2">
           <div className="flex items-end justify-between gap-3 px-1">
-            <h2 className="shrink-0 font-display text-[18px] font-bold">{open.every(isCare) ? "선생님 확인" : "검사 AI가 짚은 곳"}</h2>
+            <h2 className="shrink-0 font-display text-[18px] font-bold">{open.every(isCare) ? "선생님 확인" : `${AGENT.checker}가 짚은 곳`}</h2>
             <span className="truncate text-footnote font-semibold text-ink2">{open.length}개 남음{open.length > topChecks.length ? ` · 본문에 ${open.length - topChecks.length}개 표시` : ""}</span>
           </div>
           {topChecks.map((c) => (
@@ -310,7 +313,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       <h2 className="mb-2.5 px-1 font-display text-[18px] font-bold">보호자에게 이렇게 보여요</h2>
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
         <div className="flex flex-wrap items-center gap-2 text-footnote text-ink2">
-          <AiName>자료 AI</AiName>
+          <AiName>{AGENT.note}</AiName>
           <span>아이별 글 초안을 준비했어요</span>
         </div>
         <NotePhotos photos={note.photos} teacher preview />
@@ -318,7 +321,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         {items.map((it, i) => {
           return (
             <div key={i} className={`py-2.5 ${i ? "border-t border-sep" : ""}`}>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-footnote font-semibold text-ink2">{it.key === "child" ? `${name} 이야기` : itemLabel(it)}</span>
                 {careStatusText(it) && <span className="rounded-md bg-tint px-1.5 text-caption font-bold text-accent-ink">{careStatusText(it)}</span>}
                 <span className="ml-auto" />
@@ -360,7 +363,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
                   <p className="mt-0.5 text-body">{marked(noMd(it.value), open.filter((c) => c.item_key === it.key && c.sentence && it.value.includes(c.sentence)).map((c) => noMd(c.sentence!)))}</p>
                   {open.filter((c) => c.item_key === it.key && inline(c)).map((c) => (
                     <div key={c.id} className="relative mt-2 grid gap-2 rounded-xl bg-lav-tint p-3 before:absolute before:-top-1.5 before:left-5 before:size-3 before:rotate-45 before:bg-lav-tint">
-                      {!isCare(c) && <AiName motion="blink2">검사 AI</AiName>}
+                      {!isCare(c) && <AiName motion="blink2">{AGENT.checker}</AiName>}
                       {checkBody(c)}
                     </div>
                   ))}

@@ -87,8 +87,9 @@ def request_snapshot(seeded_db, request_id):
                 SELECT card_id,chunk_id,quote FROM card_evidence
                 WHERE card_id IN (SELECT id FROM cards WHERE request_id=:id) ORDER BY card_id,chunk_id
             """), {"id": request_id}).all(),
-            "events": connection.execute(text("SELECT id,action,detail FROM events WHERE request_id=:id ORDER BY id"),
-                                         {"id": request_id}).all(),
+            "events": connection.execute(text("""
+                SELECT id,action,detail FROM events WHERE request_id=:id AND detail->>'record_only' IS NULL ORDER BY id
+            """), {"id": request_id}).all(),
             "notifications": connection.execute(text("""
                 SELECT id,kind FROM notifications WHERE request_id=:id ORDER BY id
             """), {"id": request_id}).all(),

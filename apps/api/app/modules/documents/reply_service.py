@@ -1,5 +1,7 @@
 """답변 담당. 감독이 조회한 자료와 접수 판을 확인하고 사람이 검토할 초안만 반환한다."""
 
+from app.modules.memories.records import draft_run, dialogue_input, observed_model
+from app.modules.memories.prompt_policy import dialogue as compact_dialogue
 from datetime import date
 
 from sqlalchemy import text
@@ -7,10 +9,12 @@ from sqlalchemy import text
 from agents.compare.holds import answer_gap
 from agents.graphs import answer as writing
 from agents.graphs.gather import pick_candidates
+from agents.graphs.search_audit import selected
 from agents.graphs.role_tools import stopped
 from agents.llm import ModelError, OpenAIModel
 from app.core import users
 from app.core.db import transaction
+from app.core.memory_context import dialogue_window
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
@@ -20,6 +24,7 @@ from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests, redraft, supervisor
+from app.modules.requests import audit
 
 __all__ = ["calendar", "documents", "forecast", "law_article", "save_public_source", "draft_answer"]
 
@@ -67,8 +72,10 @@ def legacy_answer(req, forecast=None):
         return supervisor.RequestModel(writing.OpenAIModel(role), names, protected=(who.get("child"),))
     # 비교판 tools._bind와 같은 명시적 의존성 주입이다. 공유 모듈의 전역은 바꾸지 않는다.
     draft = feature("문의 답변 초안")(bind(unwrap(writing.draft_answer), OpenAIModel=factory))
-    scoped = bind(answer.answer_for_request, writing=SimpleNamespace(
-        draft_answer=draft, gather_on=writing.gather_on, fallback=writing.fallback))
+    # 기록 래퍼 바깥을 복제하면 실제 함수의 검색 모델은 바뀌지 않는다. 본체에 주입한 뒤 같은 기록을 감싼다.
+    # writer·checker가 빠져 본체가 writing.OpenAIModel로 넘어가도 같은 이름 가림 모델을 쓴다.
+    scoped = draft_run("reply", "request")(bind(unwrap(answer.answer_for_request), writing=SimpleNamespace(
+        draft_answer=draft, gather_on=writing.gather_on, fallback=writing.fallback, OpenAIModel=factory)))
     return scoped(req, writer=factory("DOCUMENT"), checker=factory("CHECKER"), forecast=forecast)
 
 
@@ -98,7 +105,7 @@ def request_input(conn, incident):
     if len(rows) > 1:
         req["previous_text"] = next((r["body"] for r in reversed(rows)
                                      if r["sender_role"] in ("teacher", "director")), "")
-    return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id)
+    return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id, _memory_dialogue=rows)
 
 
 def _personal(conn, scope, sources, *, lock=False):
@@ -133,7 +140,7 @@ def _candidates(conn, scope, req, sources):
                     groups.append(notes.daily_notes(conn, org, scope, day))
                 if writing.child_about_question(req["body"]):
                     groups.append(notes.child_records(conn, org, scope, day))
-        return pick_candidates(groups)
+        return selected(conn, req, groups, pick_candidates(groups))
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
@@ -190,6 +197,7 @@ def _correction(incident, item, sources):
     return RoleResult(item, cards=(CardDraft("reply_draft", "correction", payload),))
 
 
+@draft_run("reply", "request")
 def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> RoleResult:
     job, scope = item.work_type, incident.scope
     if job == "correction":
@@ -207,6 +215,8 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             if item.evidence_span[1] > len(body):
                 raise ValueError("질문 범위가 달라요")
             body = body[slice(*item.evidence_span)]
+        body = dialogue_window(compact_dialogue(req, body))[1]
+        dialogue_input(req, body)
         names = ports.other_child_names(conn, req)
         req.update(body=body, type=job)
         masked = dict(req, body=supervisor.mask_request_names(body, names))
@@ -217,21 +227,26 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
     from agents.guardrails.sensitive import mask_nested
 
     who = answer.request_who(req)
+
     def model(role):
-        return supervisor.RequestModel(_Model(role), names, protected=(who.get("child"),))
+        return observed_model(supervisor.RequestModel(_Model(role), names, protected=(who.get("child"),)),
+                              role="checker" if role == "CHECKER" else "writer")
 
     if gather_first:
         from agents.graphs.gather import gather
 
         # 못 모으면(None·빈 목록) 아래에서 질문 원문 고정 검색으로 간다. 모은 조각은 등록 자료에서 다시 읽는다.
-        found = gather(masked["body"], tools.RequestToolbox(masked),
-                       supervisor.RequestModel(OpenAIModel("GATHER"), names, protected=(who.get("child"),)),
-                       today=answer.asked_on(req), who=who)
+        with audit.incident_run(incident, "gather"):
+            found = gather(masked["body"], tools.RequestToolbox(masked),
+                           supervisor.RequestModel(OpenAIModel("GATHER"), names, protected=(who.get("child"),)),
+                           today=answer.asked_on(req), who=who)
         with transaction() as conn:
             candidates = _candidates(conn, scope, masked, found or [])
 
-    result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
-                                  **answer.references(req), today=answer.asked_on(req), who=who, reply_card=True)
+    with audit.incident_run(incident, "writer"):
+        result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
+                                      **answer.references(req, prompt_limits=True), today=answer.asked_on(req),
+                                      who=who, reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
         if (not current_input(conn, current, incident.input_version) or current["intent"] == "notice"
