@@ -195,8 +195,9 @@ def rule_bounds(rules, day, start, end):
 
 
 def find_consult_slots(connection, teacher_id, date, *, org_id, request_id=None, rules=(), now=None, not_before=None,
-                       preference=None, room_id=None, exclude_cards=(), own_card=None, check_holds=True):
-    """그날의 빈 시간 최대 세 개. 같은 시작 시각에는 상담실 하나만 골라요."""
+                       preference=None, room_id=None, exclude_cards=(), own_card=None, check_holds=True, mode=None):
+    """그날의 빈 시간 최대 세 개. 같은 시작 시각에는 상담실 하나만 골라요.
+    화상이면 상담실이 찼는지는 보지 않고, 상담실은 대면 예약과 대면으로 고른 후보만 막아요."""
     now = now or datetime.now(KST)
     if not working_day(date):
         return []
@@ -224,14 +225,16 @@ def find_consult_slots(connection, teacher_id, date, *, org_id, request_id=None,
               AND b.period && tstzrange(t.start,t.start+interval '30 minutes','[)'))
           AND NOT EXISTS (
             SELECT 1 FROM consultation_bookings b WHERE b.org_id=:org AND b.status='confirmed'
-              AND (b.teacher_id=:teacher OR b.room_id=r.id)
+              AND (b.teacher_id=:teacher OR (b.room_id=r.id AND :in_person AND b.mode='in_person'))
               AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)')
                   && tstzrange(t.start,t.start+interval '30 minutes','[)'))
           AND NOT EXISTS (
-            SELECT 1 FROM consultation_slots s WHERE s.org_id=:org AND s.status='chosen_by_parent'
+            SELECT 1 FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
+            JOIN requests q ON (q.id,q.org_id)=(c.request_id,c.org_id)
+            WHERE s.org_id=:org AND s.status='chosen_by_parent'
               AND :check_holds AND s.card_id IS DISTINCT FROM CAST(:own AS uuid)
               AND s.chosen_at>:now-interval '24 hours'
-              AND (s.teacher_id=:teacher OR s.room_id=r.id)
+              AND (s.teacher_id=:teacher OR (s.room_id=r.id AND :in_person AND q.consult_mode IS DISTINCT FROM 'video'))
               AND s.period && tstzrange(t.start,t.start+interval '30 minutes','[)'))
           AND NOT EXISTS (
             SELECT 1 FROM consultation_slots s WHERE s.org_id=:org AND s.card_id=ANY(CAST(:excluded AS uuid[]))
@@ -239,17 +242,17 @@ def find_consult_slots(connection, teacher_id, date, *, org_id, request_id=None,
         ORDER BY t.start,r.id LIMIT :limit
     """), {"start": start, "end": end, "org": org_id, "teacher": teacher_id,
            "excluded": list(exclude_cards), "now": now, "not_before": not_before,
-           "room": room_id, "own": own_card, "check_holds": check_holds,
+           "room": room_id, "own": own_card, "check_holds": check_holds, "in_person": mode != "video",
            "limit": None if preference else 3}).mappings()]
     return sorted(candidates, key=preference_key(preference, now))[:3]
 
 
-def still_available(conn, card, row, rules, *, booking=False):
+def still_available(conn, card, row, rules, *, mode, booking=False):
     start, end = row["start"], row["end"]
     day = start.astimezone(KST).date()
     found = find_consult_slots(conn, card["assignee_id"], day, org_id=card["org_id"],
                                rules=rules, not_before=start, room_id=row["room_id"],
-                               own_card=card["id"], check_holds=not booking)
+                               own_card=card["id"], check_holds=not booking, mode=mode)
     return bool(found and (found[0]["start"], found[0]["end"]) == (start, end))
 
 
@@ -276,7 +279,7 @@ def propose_slots(connection, req, card, teacher, round_no=None, *, preferred_ti
         day = now.date() + timedelta(days=offset)
         candidates.extend(find_consult_slots(connection, teacher, day, org_id=req["org_id"],
                                              request_id=req["id"], rules=rules, now=now,
-                                             preference=preference))
+                                             preference=preference, mode=req.get("consult_mode")))
         if len(candidates) >= count and not preference:
             break
     from app.modules.consultations.commands import _insert

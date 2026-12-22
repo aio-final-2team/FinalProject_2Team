@@ -8,17 +8,18 @@ from app.api.schemas.common import errors
 from app.api.schemas.requests import (RequestAccepted, RequestAcceptedOut,
                                       RequestCreateIn, RequestDetailOut, MemoryCandidateOut)
 from app.core.auth import CurrentUser, current_user, require_roles
-from app.core import access_log, config
+from app.core import access_log
+from app.core.consultation_video import require_available
 from app.core.request_rules import RECLASSIFY_TYPES
-from app.core.errors import ApiError, trace_id_of
+from app.core.errors import trace_id_of
 from app.core.features import optional_feature
 from app.core.schedule import KST
 from app import backend
-from app.api.schemas.actions import MessageIn, SlotChoicesIn, ConsultationDelayIn
+from app.api.schemas.actions import MessageIn, SlotChoicesIn, ConsultationDelayIn, ConsultationCancelIn
 from app.api.schemas.requests import RequestStatus, RequestType
 from app.api.schemas.requests import ConsultationModeIn, ConsultationModeOut, ConsultationJoinOut
 from app.api.schemas.requests import CareDecisionIn, CareDecisionOut, CareUpdateIn, PickupGuardiansOut
-from app.api.schemas.views import CareRequestList, RequestList, StaffRequestList, MessageResponse, ChoicesResponse, ConfirmResponse, ConsultationDelayResponse
+from app.api.schemas.views import CareRequestList, RequestList, StaffRequestList, MessageResponse, ChoicesResponse, ConfirmResponse, ConsultationCancelResponse, ConsultationDelayResponse
 from fastapi import Query
 from typing import Literal
 
@@ -28,8 +29,7 @@ router = APIRouter(tags=["학부모 요청"])
 @router.patch("/consultations/{booking_id}/mode", response_model=ConsultationModeOut,
               responses=errors(401, 403, 404, 409, 422), summary="확정 상담 방식 변경 (FR-18)")
 def consultation_mode(booking_id: UUID, body: ConsultationModeIn, user: CurrentUser = Depends(current_user)):
-    if body.mode == "video" and not config.settings.optional_features:  # 화상 상담(선택 기능)이 꺼지면 대면으로만 바꿔요.
-        raise ApiError(422, "VALIDATION_FAILED", field="mode", problem="지금은 화상 상담을 쓸 수 없어요.")
+    require_available(body.mode)
     return backend.consultation_video.change_mode(user, booking_id, body.mode)
 
 
@@ -87,6 +87,7 @@ def _stream_url(request_id: UUID) -> str:
              summary="요청 만들기, AI 처리 접수 (FR-02, FR-03)")
 def create_request(body: RequestCreateIn, request: Request, response: Response, background_tasks: BackgroundTasks,
                    user: CurrentUser = Depends(require_roles("parent"))) -> RequestAcceptedOut:
+    require_available(body.consult_mode, field="consult_mode")
     req, created = backend.request_actions.create(user, background_tasks=background_tasks,
                                                   trace_id=trace_id_of(request), **body.model_dump())
     if not created:
@@ -148,3 +149,10 @@ def consultation_delay(booking_id: UUID, body: ConsultationDelayIn,
     backend.consultation_reminders.sweep_consultation_notifications(
         teacher_id=user.id, day=result["booking"]["period"]["start"].astimezone(KST).date())
     return result
+
+
+@router.post("/consultations/{booking_id}/cancel", response_model=ConsultationCancelResponse,
+             responses=errors(401, 403, 404, 409, 422), summary="확정한 상담 취소·다시 잡기")
+def consultation_cancel(booking_id: UUID, body: ConsultationCancelIn,
+                        user: CurrentUser = Depends(require_roles("teacher", "parent"))):
+    return backend.consultation_cancellation.cancel(user, booking_id, body.reason, body.reschedule)

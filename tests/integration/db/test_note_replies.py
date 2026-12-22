@@ -19,7 +19,8 @@ def test_note_replies_0019_round_trip_defaults_foreign_key_and_retention(seeded_
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
         assert connection.execute(text("SELECT * FROM requests ORDER BY id")).mappings().all() == [
-            {**{k: v for k, v in r.items() if k != "risk_confidence"}, "source_note_id": None, "intent": None, "risk_reason": None}
+            {**{k: v for k, v in r.items() if k != "risk_confidence"}, "source_note_id": None, "intent": None, "risk_reason": None,
+             "consult_mode": None}
             for r in requests_before]  # 0040이 risk_confidence를 risk_reason으로 바꿔요
         entry = connection.scalar(text("""INSERT INTO daily_note_inputs(org_id,classroom_id,author_id,note_date)
             VALUES (:org,:class,:user,CURRENT_DATE) RETURNING id"""),

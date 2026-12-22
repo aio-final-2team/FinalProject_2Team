@@ -96,7 +96,7 @@ def test_booking_notification_has_own_kind_title_and_local_date_time(client, par
     assert (str(notice["recipient_id"]), str(notice["card_id"]), notice["title"]) == (
         str(seed.PARENT), cid, "상담 예약 확정")
     start, end = (datetime.fromisoformat(slots[0]["period"][key]) for key in ("start", "end"))
-    assert notice["body"] == f"{start:%Y-%m-%d %H:%M}~{end:%H:%M}"
+    assert notice["body"] == f"{start:%Y-%m-%d %H:%M}~{end:%H:%M} · 대면 상담"
     assert not any(n["kind"] == "sent_or_booked" for n in notices(consultation_backend, rid))
     err(book(client, teacher, cid, slots[0]), 409, "ALREADY_DECIDED")
     assert len([n for n in notices(consultation_backend, rid) if n["kind"] == "consultation_booked"]) == 1

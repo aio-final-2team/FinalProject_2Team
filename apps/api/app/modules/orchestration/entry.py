@@ -44,6 +44,7 @@ BY_HAND = {
     "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
     "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
 }
+REVIEW_NAMES = {"inquiry": "문의를", "complaint": "민원을", "consultation": "상담 요청을"}
 NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
 
 
@@ -608,27 +609,72 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     continue
                 item = _item(row)
                 result = RoleResult(item)
-                finish = store.complete
+                finish, shared = store.complete, None
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
                     stop = holds.classification(fields)
                     if (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         result = stopped(result, stop)
                     else:
-                        if req and item.work_type in ("inquiry", "complaint"):
-                            result = _manual(item, HANDOFF_FACTS[reason])
+                        # 다시 보내도 끝내지 못한 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
+                        if req and (item.work_type in ("inquiry", "complaint")
+                                    or item.work_type == "consultation" and reason == "card_missing" and not stop):
+                            result = _to_teacher(item, req["type"], HANDOFF_FACTS[reason])
                         else:
                             result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
                         if reason in ("ai_failed", "ai_timeout"):
                             finish = store.fail
                     record(conn, req or {"org_id": org, "id": None}, "checked", handoff_reason=reason, dispatch_id=str(key))
                 owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=_Ports(store, complete=finish))
+                # 3분 초과는 늦게 온 답을 그 카드에 채우므로 항목마다 카드를 따로 둔다.
+                if reason == "card_missing" and result.cards and (shared := _failed_card(conn, org, key)):
+                    owners = replace(owners, cards=_Ports(cards, save_card=lambda *_: shared))
                 _save(owners, event, claim, result, {})
                 if reason == "ai_timeout":
                     self.remember_late(conn, claim, item)
-                if req:
+                if req and not shared:
                     _advance(conn, req, claim, result)
             self.review_pending(claim)
+            if reason == "card_missing":
+                self.notify_review_only()
+
+    def notify_review_only(self):
+        """공개 카드 없이 검토함에만 남은 끊긴 문의·민원·상담을 담임에게 한 번 알린다.
+
+        함께 끊긴 접수 종류의 항목이 있으면 그 카드 알림 하나로 충분하다. 접수 종류의 항목이 닫힌 뒤, 이번 넘기기에서 나간 알림이 없을 때만 보낸다.
+        """
+        from app.modules.notifications.notifications import enqueue
+
+        event = self.event
+        if event.source_kind != "request":
+            return
+        with transaction() as conn:
+            req, _ = _request(conn, event, lock=True)
+            if not req:
+                return
+            for review in conn.execute(text("""
+                WITH cut AS (
+                    SELECT d.id,d.work_type,max(e.created_at) AS at FROM agent_dispatch d JOIN events e
+                      ON (e.org_id,e.request_id,e.detail->>'dispatch_id')=(d.org_id,d.incident_id,d.id::text)
+                    WHERE d.org_id=:org AND d.incident_id=:rid AND d.input_version=:version AND d.seq IS NOT NULL
+                      AND e.detail->>'handoff_reason'='card_missing' GROUP BY d.id,d.work_type)
+                SELECT r.id,cut.work_type,coalesce(r.assignee_id,(SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active
+                                                    ORDER BY id LIMIT 1)) AS recipient,
+                       greatest((SELECT min(at) FROM cut),cut.at-interval '5 minutes') AS since
+                FROM cut JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(:org,cut.id)
+                WHERE cut.work_type=ANY(:kinds) AND r.kind IN ('needs_info','reply_draft') AND r.card_id IS NULL
+                  AND r.status IN ('pending','unassigned') AND NOT EXISTS (
+                    SELECT FROM agent_dispatch m WHERE m.org_id=:org AND m.incident_id=:rid AND m.input_version=:version
+                      AND m.work_type=:type AND m.seq IS NOT NULL AND m.status='open')
+                ORDER BY r.id
+            """), dict(org=event.org_id, rid=event.incident_id, version=event.input_version, type=event.request_type,
+                      kinds=list(REVIEW_NAMES))).all():
+                if review.recipient and not conn.scalar(text("""
+                    SELECT EXISTS (SELECT FROM notifications WHERE org_id=:org AND request_id=:rid
+                      AND recipient_id=:recipient AND created_at>=:since)
+                """), dict(org=event.org_id, rid=req["id"], recipient=review.recipient, since=review.since)):
+                    enqueue(conn, dict(card_id=None, created_at=datetime.now(KST)), req, review.recipient, "new_card",
+                            f"{REVIEW_NAMES[review.work_type]} 검토함에서 확인해 주세요.", dedupe_key=f"handoff_review:{review.id}:{review.recipient}")
 
 
 def _manual(item, problem):
@@ -661,12 +707,12 @@ def _failed_to_teacher(result, request_type):
 
 
 def _failed_card(conn, org, key):
-    """한 글의 문의 여럿이 함께 실패하면 먼저 만든 빈 답장 카드와 알림을 같이 쓴다."""
+    """한 글의 문의 여럿이 함께 실패하거나 끊기면 먼저 만든 빈 답장 카드와 알림을 같이 쓴다."""
     return conn.scalar(text("""
         SELECT r.card_id FROM agent_dispatch d JOIN agent_dispatch s
           ON (s.org_id,s.incident_id,s.input_version,s.work_type)=(d.org_id,d.incident_id,d.input_version,d.work_type)
         JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(s.org_id,s.id)
-        WHERE d.org_id=:org AND d.id=:key AND s.id<>d.id AND s.status='failed' AND r.card_id IS NOT NULL
+        WHERE d.org_id=:org AND d.id=:key AND s.id<>d.id AND s.status<>'open' AND r.card_id IS NOT NULL
           AND (r.kind,r.purpose,r.status)=('reply_draft','manual','pending') LIMIT 1
     """), dict(org=org, key=key))
 

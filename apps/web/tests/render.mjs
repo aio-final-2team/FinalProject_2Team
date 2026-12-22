@@ -7,7 +7,7 @@ export async function fixture(source, mocks = {}) {
   const result = await build({ stdin: { contents: source, resolveDir: process.cwd(), loader: 'tsx' },
     define: { 'import.meta.env': '{}' }, bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic',
     packages: 'external', external: ['react', 'react/*', 'react-dom/*'], plugins: [{ name: 'fixtures', setup(b) {
-      b.onResolve({ filter: /^react$/ }, ({ path, namespace }) =>
+      b.onResolve({ filter: /^(react|@capacitor\/.+)$/ }, ({ path, namespace }) =>
         namespace !== 'fixture' && path in mocks ? { path, namespace: 'fixture' } : undefined);
       b.onResolve({ filter: /^\./ }, ({ path, importer, namespace }) => {
         if (namespace === 'fixture' || !importer) return;
