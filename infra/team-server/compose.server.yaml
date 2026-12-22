@@ -1,8 +1,8 @@
 # Docker Compose 2.24.4 이상. 기존 서버의 80/443 앞단은 따로 유지해요.
 services:
   api:
-    cpus: 1.0
-    mem_limit: 2304m
+    cpus: ${API_CPUS:-1.0}
+    mem_limit: ${API_MEM_LIMIT:-2304m}
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -26,8 +26,8 @@ services:
     restart: unless-stopped
 
   worker: &server-worker
-    cpus: 2.0
-    mem_limit: 2560m
+    cpus: ${WORKER_CPUS:-2.0}
+    mem_limit: ${WORKER_MEM_LIMIT:-2560m}
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -38,8 +38,8 @@ services:
 
   worker-media:
     <<: *server-worker
-    cpus: 2.0
-    mem_limit: 2304m
+    cpus: ${MEDIA_WORKER_CPUS:-2.0}
+    mem_limit: ${MEDIA_WORKER_MEM_LIMIT:-2304m}
 
   beat:
     restart: unless-stopped

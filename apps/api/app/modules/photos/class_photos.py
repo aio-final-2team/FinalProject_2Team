@@ -111,11 +111,12 @@ _failed = {}
 
 
 def _recent_failures(own):
-    now = time.monotonic()
-    for key, at in list(_failed.items()):
-        if now - at > FAILED_SKIP_SECONDS:
-            del _failed[key]
-    return [key for key in _failed if key != str(own)]
+    # 여러 사진을 동시에 정리하면 다른 스레드가 그사이 목록을 바꿔요. 복사본만 돌고, 이미 지워진 기록은 넘어가요.
+    now, failures = time.monotonic(), _failed.copy()
+    for key in [key for key, at in failures.items() if now - at > FAILED_SKIP_SECONDS]:
+        failures.pop(key)
+        _failed.pop(key, None)
+    return [key for key in failures if key != str(own)]
 
 
 def _candidates(connection, photo_id):

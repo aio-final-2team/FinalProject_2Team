@@ -83,6 +83,11 @@ services:
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       PHOTO_AI_BACKEND: ${PHOTO_AI_BACKEND:-insightface}
       PHOTO_MODEL_DIR: ${PHOTO_MODEL_DIR:-/opt/insightface}
+      PHOTO_INFER_CONCURRENCY: ${PHOTO_INFER_CONCURRENCY:-1}
+      PHOTO_INFER_THREADS: ${PHOTO_INFER_THREADS:-0}
+      GROWTH_VIDEO_THREADS: ${GROWTH_VIDEO_THREADS:-1}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      OMP_NUM_THREADS: # 자료 검색 모델(torch)의 스레드 수. 환경 파일에 없으면 넣지 않아요(torch 기본 = 물리 코어 수).
     volumes:
       - media_data:${MEDIA_DIR:-/media}
       # 자료 검색 모델(bge-m3, 약 4GB)은 처음 쓸 때 받아요. api·worker가 이 칸을 같이 써서 배포마다 다시 받지 않아요.

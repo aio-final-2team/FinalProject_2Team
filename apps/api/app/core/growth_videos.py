@@ -14,6 +14,8 @@ from app.core import media
 from app.core.errors import ApiError
 
 PHOTO_SECONDS, TRANSITION_SECONDS, MAX_PHOTOS = 2.5, 0.5, 12
+# ffmpeg 기본(자동)은 컨테이너 cpus 한도를 몰라 서버 코어를 전부 잡아요. 쓸 스레드 수를 서버에 맞춰 정해요.
+THREADS = str(max(1, int(os.getenv("GROWTH_VIDEO_THREADS", "1"))))
 EXPIRED = "사진이 지워졌거나 볼 수 없게 됐어요. 영상을 다시 만들어 주세요."
 FAILED = "영상을 만들지 못했어요. 다시 만들어 주세요."
 log = logging.getLogger(__name__)
@@ -104,7 +106,7 @@ def queue_failed(video_id):
 
 def encode(paths, output):
     seconds = 1.0 if os.getenv("GROWTH_VIDEO_TEST_SECONDS") == "1" else PHOTO_SECONDS
-    args = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-filter_complex_threads", "1"]
+    args = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-filter_complex_threads", THREADS]
     filters = []
     for index, path in enumerate(paths):
         args += ["-loop", "1", "-t", str(seconds), "-i", str(path)]
@@ -117,7 +119,7 @@ def encode(paths, output):
         last = f"x{index}"
     output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([*args, "-filter_complex", ";".join(filters), "-map", f"[{last}]", "-an", "-c:v", "libx264",
-                    "-threads", "1", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    "-threads", THREADS, "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                     "-t", str(len(paths)*seconds-(len(paths)-1)*TRANSITION_SECONDS), str(output)],
                    capture_output=True, check=True, timeout=180)
 
