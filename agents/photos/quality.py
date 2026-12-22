@@ -1,5 +1,6 @@
 """Pillow로 흐림 점수를 재고 비슷한 사진을 묶어요."""
 
+from functools import cached_property
 from io import BytesIO
 
 import numpy as np
@@ -11,8 +12,20 @@ BLUR_THRESHOLD = 130
 SIMILAR_DISTANCE = 6
 
 
+class Photo(bytes):
+    """한 번 푼 그림을 들고 있는 사진이에요. 흐림 점수와 얼굴 찾기가 같이 써서 큰 사진을 두 번 풀지 않아요."""
+
+    @cached_property
+    def image(self):
+        return Image.open(BytesIO(self))
+
+
+def opened(image_bytes):
+    return image_bytes.image if isinstance(image_bytes, Photo) else Image.open(BytesIO(image_bytes))
+
+
 def blur_score(image_bytes):
-    image = Image.open(BytesIO(image_bytes)).convert("L")
+    image = opened(image_bytes).convert("L")
     image.thumbnail((640, 640))
     edges = image.filter(ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], 1, 128))
     return ImageStat.Stat(edges).var[0]
