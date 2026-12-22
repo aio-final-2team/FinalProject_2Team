@@ -6,7 +6,7 @@
 
 빈칸 모양: 네모 두 개 사이에 `이름:항목`. 값은 쓸 수 있는 세트의 중앙값이고, `최고:`·`최저:`를 앞에 붙이면 세트 중 가장 큰·작은 값이에요.
 `첫:`은 첫 회 값만 써요.
-`배:A/B:항목`은 중앙값끼리, `첫배:A/B:항목`은 첫 회끼리 A÷B예요. `글:`로 시작하는 칸은 사람이 써요. 잰 값이 없으면 채우지 않고 그대로 둬요.
+`배:A/B:항목`은 중앙값끼리, `첫배:A/B:항목`은 첫 회끼리 A÷B예요. `차:A/B:항목`은 A가 B보다 몇 % 크거나 작은지, `시간당:이름`은 120장 걸린 시간에서 계산한 한 시간 처리량이에요. `글:`로 시작하는 칸은 사람이 써요. 잰 값이 없으면 채우지 않고 그대로 둬요.
 """
 import json
 from pathlib import Path
@@ -17,7 +17,11 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 RUNS = HERE / "runs"
-LABELS = ("old", "new-same", "new-p1", "new-p2", "new-p3", "new-p4", "new-final", "new-mixed", "new-big")
+LABELS = ("old", "new-same", "new-p1", "new-p2", "new-p3", "new-p4", "new-final", "new-mixed", "new-big",
+          # 밤에 4장과 6·8·12장을 비교한 것. -r은 사진만, -mixed는 사진과 문의, -all은 다 겹친 부하, -cold는 worker를 막 다시 켠 첫 회예요.
+          "new-p4-re", "new-p8", "new-p12", "new-p4-re-r", "new-p8-r", "new-p4-re-mixed", "new-p8-mixed", "new-p4-re-big", "new-p8-big",
+          "new-p4-re2-r", "new-p6-r", "new-p4-re2-mixed", "new-p6-mixed", "new-p4-re2-mixed-cold", "new-p6-mixed-cold",
+          "new-p4-re2-big", "new-p6-big", "new-p4-re2-asks", "new-p4-all", "new-p6-all", "new-p4-all-cold", "new-p6-all-cold")
 BOX = "\u2b1c"
 BLANK = re.compile(f"{BOX}([^{BOX}\\n]+){BOX}")
 
@@ -97,6 +101,13 @@ def answer(runs, key):
         kind, pair, item = key.split(":")
         a, b = (measure(runs, label, item, first if kind == "첫배" else median) for label in pair.split("/"))
         return f"{a / b:.1f}" if a and b else None
+    if key.startswith("차:"):
+        _, pair, item = key.split(":")
+        a, b = (measure(runs, label, item) for label in pair.split("/"))
+        return f"{(a / b - 1) * 100:+.1f}%" if a and b else None
+    if key.startswith("시간당:"):
+        seconds = measure(runs, key.split(":")[1], "photos120.done_s")
+        return f"{round(120 / seconds * 3600, -1):,.0f}" if seconds else None
     name, _, rest = key.partition(":")
     pick = {"최고": max, "최저": min, "첫": first}.get(name, median)
     value = measure(runs, *(rest if pick is not median else key).split(":"), pick)
@@ -108,14 +119,22 @@ def main(command, *args):
         folder, renames = Path(args[0]), dict(a.split("=") for a in args[1:])
         for label in LABELS:
             source = folder / f"{renames.get(label, label)}.json"
-            if source.exists():
-                run = json.loads(source.read_text())
+            # 다른 설정과 번갈아 재느라 회차마다 파일이 따로면 한 측정으로 묶어요.
+            parts = [source] if source.exists() else sorted(folder.glob(f"{source.stem}-[0-9].json"))
+            if parts:
+                run, *others = (json.loads(part.read_text()) for part in parts)
+                for other in others:
+                    if other["info"]["commit"] != run["info"]["commit"] or other.get("commit_end") != run.get("commit_end"):
+                        raise SystemExit(f"[TEST] {label}: 회차마다 배포 판이 달라 묶을 수 없어요")
+                    run["rounds"] += other["rounds"]
+                if others:
+                    run["rounds"] = [row | {"n": number} for number, row in enumerate(run["rounds"], 1)]
                 run.pop("samples", None)  # 1초 간격 원본은 커서 요약(load)만 남겨요
                 run["info"].pop("qa_orgs", None)
                 for row in run["rounds"]:
                     row["steps"] = slim(row["steps"])
                 (RUNS / f"{label}.json").write_text(json.dumps(run, ensure_ascii=False, indent=1) + "\n")
-                print("[TEST] 옮김", source.name, "→", label)
+                print("[TEST] 옮김", *(part.name for part in parts), "→", label)
         return 0
     runs = {label: json.loads((RUNS / f"{label}.json").read_text()) for label in LABELS if (RUNS / f"{label}.json").exists()}
     names = subprocess.run(["git", "ls-files", "-coz", "--exclude-standard"], capture_output=True, text=True).stdout.split("\0")
