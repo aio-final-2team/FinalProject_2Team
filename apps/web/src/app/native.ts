@@ -14,6 +14,16 @@ export function backAction(path: string, state: { idx?: number; sheet?: string }
   return ROOTS.includes(path) || !state?.idx ? "minimize" : "back";
 }
 
+/** 꺼져 있던 앱이 콜백으로 켜지면 "/"의 첫 이동(로그인·홈)이 콜백 화면을 덮을 수 있다. 첫 이동이 끝난 뒤에 연다 */
+export function openAfterEntry(r: Pick<typeof router, "state" | "subscribe" | "navigate">, path: string) {
+  if (r.state.location.pathname !== "/") return void r.navigate(path);
+  const off = r.subscribe((s) => {
+    if (s.location.pathname === "/") return;
+    off();
+    void r.navigate(path);
+  });
+}
+
 if (Capacitor.isNativePlatform()) {
   void App.addListener("backButton", () => {
     if (backAction(window.location.pathname, window.history.state) === "back") window.history.back();
@@ -22,6 +32,6 @@ if (Capacitor.isNativePlatform()) {
   /* 카카오 로그인을 마친 바깥 브라우저가 앱을 다시 연다. 우리가 시작한 로그인이 아니면 버린다 */
   void App.addListener("appUrlOpen", ({ url }) => {
     const path = callbackPath(url);
-    if (path) void router.navigate(path);
+    if (path) openAfterEntry(router, path);
   });
 }
