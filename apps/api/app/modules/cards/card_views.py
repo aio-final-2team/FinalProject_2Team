@@ -62,7 +62,10 @@ def _visible(connection, user):
         dict(row)
         for row in connection.execute(
             text("""
-        SELECT c.*,i.inbox_filter,r.classroom_id AS request_classroom,n.classroom_id AS note_classroom,
+        SELECT c.*,CASE WHEN i.inbox_filter='in_progress' AND c.kind='director_report'
+                          AND r.type IN ('medication','pickup') THEN 'needs_review'
+                        ELSE i.inbox_filter END AS inbox_filter, -- 돌봄 접수는 보고 뒤에도 상태가 그대로라 뷰가 진행 중으로 본다
+               r.classroom_id AS request_classroom,n.classroom_id AS note_classroom,
                r.child_id,ch.display_name AS child_name,u.display_name AS requester_name,
                coalesce(r.classroom_id,n.classroom_id,owner_class.classroom_id) AS display_classroom
         FROM cards c JOIN staff_inbox i ON i.card_id=c.id

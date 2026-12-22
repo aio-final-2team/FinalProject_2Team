@@ -15,9 +15,9 @@ def test_contract_matches_application():
     assert yaml.safe_load((ROOT / "contracts/openapi.yaml").read_text()) == app.openapi()
     assert set(app.openapi()["components"]["schemas"]["NoteLine"]["properties"]["key"]["enum"]) == {
         "day", "meal", "medication", "pickup", "supplies", "child", "inquiry"}
-    # 투약·귀가는 별도 교직원 목록이에요. 기존 받은함 응답의 유형 계약은 그대로예요.
+    # 투약·귀가는 별도 교직원 목록이지만, 긴급하면 원장 보고 카드가 받은함에 올라요.
     assert app.openapi()["components"]["schemas"]["CardItem"]["properties"]["request_type"]["anyOf"][0]["enum"] == [
-        "inquiry", "consultation", "complaint"]
+        "inquiry", "consultation", "complaint", "medication", "pickup"]
     for target in ("classrooms/{classroom_id}", "organizations/{org_id}"):
         schema = app.openapi()["paths"][f"/api/v1/{target}/posts"]["post"]["requestBody"]["content"][
             "multipart/form-data"]["schema"]
