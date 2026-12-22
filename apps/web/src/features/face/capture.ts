@@ -16,7 +16,14 @@ export function pose(lm: Point[]) {
 export type Frame = { message: string; x: number; y: number; fill: number; target?: Target; shot?: string; box?: ReturnType<typeof pose>["box"] };
 const names = ["오른쪽", "오른쪽 위", "오른쪽 위", "위", "왼쪽 위", "왼쪽 위", "왼쪽", "왼쪽 아래", "왼쪽 아래", "아래", "오른쪽 아래", "오른쪽 아래"];
 export const directionName = (i: number) => names[i];
+/** 후면은 보호자가 폰을 옮겨요. 폰이 오른쪽으로 가면 고개를 오른쪽으로 돌린 것과 같은 칸이 차고, 위아래는 반대예요(폰이 아래로 가면 '위' 칸). */
+export const guideBin = (bin: number, rear: boolean) => rear ? (12 - bin) % 12 : bin;
+/** 게이지(320×320)에서 별·점·고리를 그릴 자리. 후면은 폰을 옮길 방향이라 세로만 뒤집어요. */
+export const ringPoint = (angle: number, radius: number, rear: boolean) => ({ x: 160 + Math.cos(angle) * radius, y: 160 - Math.sin(angle) * radius * (rear ? -1 : 1) });
+export const centerMessage = (rear: boolean) => rear ? "아이 얼굴이 정면으로 보이게 폰을 들어요" : "화면을 똑바로 봐요";
 export class Capture {
+  rear: boolean;
+  constructor(rear = false) { this.rear = rear; }
   centers = 0; slots = new Set<string>();
   base: Point | null = null; frames: Point[] = []; lastShot = 0;
   hold = { key: "", ms: 0, x: 0, y: 0, at: 0 };
@@ -26,10 +33,10 @@ export class Capture {
     if (faces.length !== 1) return wait(faces.length ? "한 사람만 화면에 나오게 해요" : "얼굴이 안 보여요");
     const p = pose(faces[0]), size = p.box.x1 - p.box.x0;
     if (!Number.isFinite(p.yaw + p.pitch)) return wait("얼굴이 안 보여요");
-    if (size * width < 140) return wait("조금 더 가까이 와요");
-    if (size > .85) return wait("조금만 멀리 가요");
+    if (size * width < 140) return wait(this.rear ? "폰을 조금 더 가까이 대요" : "조금 더 가까이 와요");
+    if (size > .85) return wait(this.rear ? "폰을 조금만 멀리 해요" : "조금만 멀리 가요");
     const x = p.yaw - (this.base?.x ?? 0), y = (p.pitch - (this.base?.y ?? 0)) * 2;
-    const frame: Frame = { message: "화면을 똑바로 봐요", x, y, fill: 0, box: p.box };
+    const frame: Frame = { message: centerMessage(this.rear), x, y, fill: 0, box: p.box };
     if (this.centers < 6) {
       const frontal = this.base ? Math.hypot(x, y) < .072 : Math.abs(p.yaw) < .06;
       if (frontal) this.frames.push({ x: p.yaw, y: p.pitch }); else this.frames = [];
@@ -53,9 +60,10 @@ export class Capture {
     if (Math.hypot(x, y) >= .072) empty.sort((a, b) => gap(a) - gap(b) || a.level - b.level);
     frame.target = empty[0];
     if (frame.target) {
-      const { bin, level } = frame.target, name = directionName(bin);
+      const { bin, level } = frame.target, name = directionName(guideBin(bin, this.rear)), more = level && this.slots.has(`${bin}-small`);
       const particle = name.endsWith("쪽") ? "을" : "를", ro = name.endsWith("쪽") ? "으로" : "로";
-      frame.message = level && this.slots.has(`${bin}-small`) ? `${name}${ro} 더 크게 돌려요` : `별을 따라 ${name}${particle} 봐요`;
+      frame.message = this.rear ? `폰을 ${name}${ro} ${more ? "더 많이 " : ""}옮겨요`
+        : more ? `${name}${ro} 더 크게 돌려요` : `별을 따라 ${name}${particle} 봐요`;
     }
     return frame;
   }

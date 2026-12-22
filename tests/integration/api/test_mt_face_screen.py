@@ -49,12 +49,14 @@ def test_parent_capture_and_enrollment(tmp_path):
 BROWSER = r"""
 import assert from 'node:assert/strict';
 const {chromium} = await import(process.argv[2]);
-const args=['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'];
+const args=['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'+(process.argv[5]?'':'=device-count=2')];
 if(process.argv[5]) args.push('--use-file-for-fake-video-capture='+process.argv[5]);
 const browser = await chromium.launch({headless:true, executablePath:'/usr/bin/google-chrome', args});
 try {
  const page = await browser.newPage({viewport:{width:390,height:844}});
  const errors=[]; page.on('pageerror', e=>errors.push(e.message));
+ await page.addInitScript(()=>{const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);window.facing=[];
+  navigator.mediaDevices.getUserMedia=o=>{window.facing.push(o.video.facingMode);return get(o);};});
  const user={id:'parent',role:'parent',display_name:'보호자',org_id:'org',classroom_ids:[],consents_complete:true};
  await page.addInitScript(u=>{sessionStorage.setItem('yuchion.user',JSON.stringify(u));sessionStorage.setItem('yuchion.token','test');},user);
  let state={status:'none',used:0,total:0,updated_at:null}, posts=0, consent=true;
@@ -101,6 +103,27 @@ try {
  for(const width of [390,1280]) {
   await page.setViewportSize({width,height:844});await page.screenshot({path:`${shots}/${width}-directions.png`,fullPage:true});
  }
+ // 후면으로 바꾸면 처음부터 다시 찍고, 영상은 뒤집지 않고, 별은 문구가 말한 쪽에 떠요.
+ const mirrored=()=>page.evaluate(()=>getComputedStyle(document.querySelector('.face-stage video')).transform);
+ const swap=page.getByRole('button',{name:'카메라 바꾸기',exact:true});
+ assert.equal(await mirrored(),'matrix(-1, 0, 0, 1, 0, 0)');
+ await page.setViewportSize({width:390,height:844}); await swap.click();
+ await page.getByText('아이 얼굴이 정면으로 보이게 폰을 들어요',{exact:true}).waitFor();
+ await page.getByText('6 / 30',{exact:true}).waitFor();
+ assert.equal(await mirrored(),'none');
+ for(const [name,x,y,right,up] of [['오른쪽',.1,0,1,0],['왼쪽',-.1,0,-1,0],['위',0,.1,0,1],['아래',0,-.1,0,-1]]) {
+  await page.evaluate(p=>window.testPose=p,[x,y]);
+  await page.getByRole('heading',{name:`폰을 ${name}${name.endsWith('쪽')?'으로':'로'} 옮겨요`,exact:true}).waitFor();
+  const [star,dot]=await page.evaluate(()=>{const t=document.querySelector('.face-rings text'),d=document.querySelector('.face-rings circle[r="6"]');
+   return [[t.getAttribute('x')-160,167-t.getAttribute('y')],[d.getAttribute('cx')-160,160-d.getAttribute('cy')]];});
+  for(const at of [star,dot]) assert.deepEqual(at.map(v=>Math.sign(Math.round(v))+0),[right,up],name);
+  if(name==='위') await page.screenshot({path:`${shots}/390-rear.png`,fullPage:true});
+ }
+ await page.evaluate(()=>window.testPose=[0,0]); await swap.click();
+ await page.getByText('화면을 똑바로 봐요',{exact:true}).waitFor();
+ await page.getByText('6 / 30',{exact:true}).waitFor();
+ assert.equal(await mirrored(),'matrix(-1, 0, 0, 1, 0, 0)');
+ assert.deepEqual(await page.evaluate(()=>window.facing),['user','environment','user']);
  for(let b=0;b<12;b++) for(const mag of [.185,.35]) {
   const a=b*Math.PI/6; await page.evaluate(p=>window.testPose=p,[mag*Math.cos(a),-mag*Math.sin(a)]);
   const count=6+b*2+(mag>.2?2:1);
@@ -125,6 +148,12 @@ try {
  // 실패·권한 거부·카메라 거부와 연결 밖 아이를 확인해요.
  state={status:'failed',used:10,total:30,updated_at:null};await page.reload();
  await page.getByText('얼굴이 잘 안 보인 사진이 많아요. 밝은 곳에서 다시 찍어 주세요',{exact:true}).waitFor();
+ // 카메라가 하나뿐이면 바꾸기 버튼이 없어요.
+ await page.evaluate(()=>{const all=navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+  navigator.mediaDevices.enumerateDevices=async()=>(await all()).filter(d=>d.kind==='videoinput').slice(0,1);});
+ await page.getByRole('button',{name:'다시 등록',exact:true}).click();
+ await page.getByText('6 / 30',{exact:true}).waitFor(); assert.equal(await swap.count(),0);
+ await page.getByRole('button',{name:'취소',exact:true}).click();
  await page.evaluate(()=>navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('test','NotAllowedError')});
  await page.getByRole('button',{name:'다시 등록',exact:true}).click();
  await page.getByText('카메라를 허용해야 등록할 수 있어요',{exact:true}).waitFor();
@@ -134,7 +163,7 @@ try {
  consent=false;await page.goto(origin+'/parent/children/kid/face-enrollment');
  await page.getByRole('link',{name:'자녀 얼굴로 찾기 동의하기'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'시작',exact:true}).count(),0);
- assert.deepEqual(errors,[]);console.log('[TEST] 7 steps, multipart 30 JPEG, poll, delete, permission, consent, 390/1280 passed');
+ assert.deepEqual(errors,[]);console.log('[TEST] 7 steps, multipart 30 JPEG, poll, delete, permission, consent, front/rear switch, one camera, 390/1280 passed');
  }
  if(process.argv[5]) {
   consent=true;state={status:'none',used:0,total:0,updated_at:null};
