@@ -169,6 +169,11 @@ class BookingOut(BaseModel):
     room: str
     period: Period
     mode: Literal["in_person", "video"] = "in_person"
+    expected_end_at: datetime | None = Field(default=None, description="담임이 늦어진다고 알린 이 상담의 예상 종료")
+    expected_start_at: datetime | None = Field(default=None, description=(
+        "앞 상담이 늦어져 이 상담이 늦게 시작할 때 예상 시작. 늦어지지 않으면 null"))
+    recording_started_at: datetime | None = Field(default=None, description=(
+        "녹음 중이면 켠 시각. 녹음을 껐거나 상담이 끝났거나 음성이 올라왔으면 null"))
 
 
 class ConsultationModeIn(BaseModel):

@@ -21,19 +21,26 @@ def notification_key(booking, kind, until, recipient):
     return f"consultation:{booking['id']}:{kind}:{revision}:{recipient}"
 
 
+def expected_start(booking, bookings, now):
+    """담임이 늦어짐을 기록한 앞 상담이 이 예약 시작을 넘기면 그 끝 시각이에요. 알림과 예약 응답이 같이 써요.
+    담임은 방식과 관계없이 겹치고, 상담실은 두 예약이 모두 대면일 때만 겹쳐요."""
+    return max((prior["expected_end_at"] for prior in bookings
+                if prior["status"] == "confirmed" and prior["org_id"] == booking["org_id"]
+                and prior["id"] != booking["id"] and prior["start"] <= now
+                and prior["scheduled_end"] <= booking["start"] and prior["expected_end_at"]
+                and prior["expected_end_at"] > max(now, booking["start"])
+                and (prior["teacher_id"] == booking["teacher_id"]
+                     or (prior["room_id"] == booking["room_id"]
+                         and prior["mode"] == booking["mode"] == "in_person"))), default=None)
+
+
 def alerts(bookings, now):
     for booking in bookings:
         if booking["status"] != "confirmed" or booking["end"] <= now:
             continue
         if booking["start"] <= now and booking["end"] - timedelta(minutes=10) <= now:
             yield booking, ENDING, None
-        until = max((prior["expected_end_at"] for prior in bookings
-                     if prior["status"] == "confirmed" and prior["org_id"] == booking["org_id"]
-                     and prior["id"] != booking["id"] and prior["start"] <= now
-                     and prior["scheduled_end"] <= booking["start"] and prior["expected_end_at"]
-                     and prior["expected_end_at"] > max(now, booking["start"])
-                     and (prior["teacher_id"] == booking["teacher_id"]
-                          or prior["room_id"] == booking["room_id"])), default=None)
+        until = expected_start(booking, bookings, now)
         if until:
             yield booking, DELAYED, until
 

@@ -1,6 +1,7 @@
 """모의 예약도 참여자·시간 창을 검사한 뒤 방 주소를 줘요."""
 
 from app.core import consultation_video as rules
+from app.core.consultation_alerts import expected_start
 from app.core.errors import ApiError
 from app.mock import store
 from app.mock.notifications import create
@@ -40,3 +41,19 @@ def join(user, booking_id, *, now=None):
         result = rules.check(booking.__dict__, now or store.now(), joining=True, user=user)
         store.add_event(req, "consultation_joined", actor_type="user", actor_id=user.id, booking_id=str(booking_id))
         return result
+
+
+def expected_start_at(booking, now=None):
+    state = store.state()
+    rows = [{**b.__dict__, "start": b.period["start"], "scheduled_end": b.period["end"]} for b in state.bookings.values()
+            if state.requests[b.request_id].status == "sent_or_booked"]
+    return expected_start({**booking.__dict__, "start": booking.period["start"]}, rows, now or store.now())
+
+
+def confirmed(request_id):
+    booking = store.confirmed_booking_of(request_id)
+    if booking is None:
+        return None
+    note, now = store.state().consultation_notes.get(booking.id), store.now()
+    return rules.view(booking.__dict__, store.room_name(booking.room_id), expected_start_at(booking, now),
+                      note and note["created_at"], now)

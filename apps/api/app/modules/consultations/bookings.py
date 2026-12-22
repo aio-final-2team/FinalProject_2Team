@@ -1,10 +1,15 @@
 """API의 카드 담당 교사 확인 뒤 호출해요. 최종 충돌 판정은 DB 배제 제약이 맡아요."""
 
+from datetime import datetime
+
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from app.modules.consultations import slot_audit
+from app.core import consultation_video
+from app.core.consultation_alerts import expected_start
 from app.core.errors import ApiError
+from app.core.schedule import KST
 
 
 def lock_resources(connection, slots):
@@ -51,3 +56,32 @@ def book_slot(connection, slot, *, request_id, confirmed_by, card=None):
             # 호출 쪽 savepoint를 되돌린 뒤 승인 없이 재제안·상태·알림을 저장해요.
             raise ApiError(409, "SLOT_TAKEN") from error
         raise
+
+
+def expected_start_at(connection, booking, now=None):
+    """예약 행(consultation_bookings) 하나의 예상 시작. 앞 상담이 늦어지지 않았으면 None이에요.
+    호출자의 트랜잭션에서 읽기만 하고 잠그지 않아요."""
+    start = booking["period"].lower
+    delayed = connection.execute(text("""
+        SELECT b.*,lower(b.period) AS start,upper(b.period) AS scheduled_end
+        FROM consultation_bookings b JOIN requests r ON (r.id,r.org_id)=(b.request_id,b.org_id)
+        WHERE b.org_id=:org AND b.status='confirmed' AND r.status='sent_or_booked' AND b.expected_end_at>:start
+          AND upper(b.period)<=:start AND (b.teacher_id=:teacher OR b.room_id=:room)
+    """), {"org": booking["org_id"], "start": start, "teacher": booking["teacher_id"],
+           "room": booking["room_id"]}).mappings().all()
+    return expected_start({**booking, "start": start}, delayed, now or datetime.now(KST))
+
+
+def confirmed(connection, org_id, request_id):
+    """요청 상세와 확정 응답이 같이 쓰는 확정 예약 모양이에요. 없으면 None이에요."""
+    now = datetime.now(KST)
+    row = connection.execute(text("""
+        SELECT b.*,r.name AS room,n.created_at AS noted_at
+        FROM consultation_bookings b JOIN rooms r ON (r.id,r.org_id)=(b.room_id,b.org_id)
+        LEFT JOIN consultation_notes n ON (n.booking_id,n.org_id)=(b.id,b.org_id)
+        WHERE b.request_id=:request AND b.org_id=:org AND b.status='confirmed'
+    """), {"org": org_id, "request": request_id}).mappings().one_or_none()
+    if row is None:
+        return None
+    booking = dict(row, period={"start": row["period"].lower, "end": row["period"].upper})
+    return consultation_video.view(booking, row["room"], expected_start_at(connection, row, now), row["noted_at"], now)

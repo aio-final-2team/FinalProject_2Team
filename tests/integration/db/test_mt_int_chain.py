@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app.mock import seed
 from db.seeds.demo import seed_demo
 
-CHAIN = ("0037", "0038", "0044", "0039", "0040", "0041", "0046", "0047")
+CHAIN = ("0037", "0038", "0044", "0039", "0040", "0041", "0046", "0047", "0050")
 
 
 def names(values):
@@ -18,9 +18,9 @@ def names(values):
 
 def test_actions_survive_chain_and_round_trip(db_engine, alembic_config):
     scripts = ScriptDirectory.from_config(alembic_config)
-    assert scripts.get_heads() == ["0049"], f"통합 head가 하나여야 함: {scripts.get_heads()}"
+    assert scripts.get_heads() == ["0050"], f"통합 head가 하나여야 함: {scripts.get_heads()}"
     modules = [scripts.get_revision(revision).module for revision in CHAIN]
-    assert [module.down_revision for module in modules[1:]] == list(CHAIN[:-1])
+    assert [module.down_revision for module in modules[1:]] == [*CHAIN[:-2], "0049"]
     action_modules = [module for module in modules if hasattr(module, "ACTIONS")]
     for previous, current in zip(action_modules, action_modules[1:]):
         assert names(current.ACTIONS) == names(previous.ACTIONS) | names(getattr(current, "NEW_ACTIONS", ""))
@@ -67,7 +67,7 @@ def test_actions_survive_chain_and_round_trip(db_engine, alembic_config):
         command.upgrade(alembic_config, "head")
     insert_actions(("drafted", "checked"))
     with db_engine.connect() as conn:
-        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0049"
+        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0050"
         assert conn.scalar(text("""SELECT count(*) FROM information_schema.columns
             WHERE table_schema='public' AND (table_name,column_name) IN
             (('requests','risk_reason'),('consultation_notes','drafted_at'),('event_checks','resolved_by'),

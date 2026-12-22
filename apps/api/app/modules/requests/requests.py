@@ -4,7 +4,7 @@ from typing import get_args
 
 from sqlalchemy import text
 
-from app.modules.consultations import slot_audit
+from app.modules.consultations import bookings, slot_audit
 from app.api.labels import parent_label, staff_label
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
@@ -399,15 +399,9 @@ def detail(user, request_id):
                 JOIN rooms r ON (r.id,r.org_id)=(s.room_id,s.org_id)
                 WHERE c.request_id=:id AND c.org_id=:org AND s.status<>'discarded' ORDER BY s.round,s.rank,s.id
             """), values).mappings().all()
-            booking = connection.execute(text("""
-                SELECT b.id,b.mode,lower(b.period) AS start,upper(b.period) AS end,r.name AS room
-                FROM consultation_bookings b JOIN rooms r ON (r.id,r.org_id)=(b.room_id,b.org_id)
-                WHERE b.request_id=:id AND b.org_id=:org AND b.status='confirmed'
-            """), values).mappings().one_or_none()
-            def period(row):
-                return {"id": row["id"], "period": {"start": row["start"], "end": row["end"]}, "room": row["room"]}
-            consultation = {"slots": [period(row) | {"status": row["status"]} for row in slots],
-                            "booking": period(booking) | {"mode": booking["mode"]} if booking else None}
+            consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
+                                       "room": row["room"], "status": row["status"]} for row in slots],
+                            "booking": bookings.confirmed(connection, user.org_id, request_id)}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1

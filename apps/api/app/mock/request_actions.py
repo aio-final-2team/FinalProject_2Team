@@ -8,9 +8,9 @@ from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
 from app.api.labels import parent_label, staff_label
 from app.api.schemas.common import Period
-from app.api.schemas.requests import (BookingOut, ConsultationOut, MessageOut, RequestDetailOut,
+from app.api.schemas.requests import (ConsultationOut, MessageOut, RequestDetailOut,
                                       RequestView, SlotOut, TimelineItem)
-from app.mock import care, documents, store
+from app.mock import care, consultation_video, documents, store
 
 
 def source_note(req):
@@ -32,12 +32,10 @@ def detail(user, request_id):
                 timeline.append(TimelineItem(label=text, at=e.created_at))
         consultation = None
         if req.type == "consultation":
-            booking = store.confirmed_booking_of(req.id)
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
                 for s in store.slots_of_request(req.id) if s.status != "discarded"
-            ], booking=BookingOut(id=booking.id, room=store.room_name(booking.room_id), period=Period(**booking.period), mode=booking.mode)
-                if booking else None)
+            ], booking=consultation_video.confirmed(req.id))
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
         return RequestDetailOut(
             request=RequestView(id=req.id, type=req.type, title=req.title, status=req.status,

@@ -6,7 +6,7 @@ from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
-from app.mock import store
+from app.mock import consultation_video, store
 from app.mock.records import Approval, Booking
 from app.mock.request_actions import request_state
 
@@ -266,8 +266,7 @@ def book(user, card_id, body, background_tasks=None):
         store.set_request_status(req, "sent_or_booked", action="booked", card=card, actor_type="user", actor_id=user.id)
         touch(card, "done")
         close_reports(req)
-        return {"booking": {"id": booking.id, "room": store.state().rooms[booking.room_id].name,
-                            "period": booking.period}, "request": request_state(req)}
+        return {"booking": consultation_video.confirmed(req.id), "request": request_state(req)}
 
 
 def instruct(user, card_id, body):
