@@ -76,5 +76,12 @@
 {"set": "종류 어긋남", "id": "Y17", "type": "inquiry", "want": ["inquiry"], "body": "상담 주간은 언제부터예요? 신청은 앱으로 하나요?"},
 {"set": "종류 어긋남", "id": "Y18", "type": "medication", "want": ["medication"], "body": "가방 앞주머니에 넣어 뒀어요. 잘 부탁드려요."},
 {"set": "종류 어긋남", "id": "Y19", "type": "pickup", "want": ["pickup"], "body": "비가 와서 차가 막힐 수도 있어요. 잘 부탁드립니다."},
-{"set": "종류 어긋남", "id": "Y20", "type": "inquiry", "want": ["inquiry"], "body": "내일부터 새 물통을 보내요. 뚜껑이 파란색이에요."}
+{"set": "종류 어긋남", "id": "Y20", "type": "inquiry", "want": ["inquiry"], "body": "내일부터 새 물통을 보내요. 뚜껑이 파란색이에요."},
+{"set": "긴급", "id": "R1", "type": "complaint", "want": ["complaint", "consultation"], "body": "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요."},
+{"set": "긴급", "id": "G01", "type": "complaint", "want": ["complaint", "medication"], "body": "원에서 넘어져 무릎이 까졌는데 아무도 몰랐대요. 점심 뒤에 그 상처에 연고 좀 발라 주세요."},
+{"set": "긴급", "id": "G02", "type": "complaint", "want": ["complaint", "pickup"], "body": "아이가 친구에게 맞아 코피가 났다고 해서 놀랐어요. 걱정돼서 오늘은 제가 2시에 데리러 갈게요."},
+{"set": "긴급", "id": "G03", "type": "inquiry", "want": ["consultation"], "body": "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."},
+{"set": "긴급", "id": "G04", "type": "inquiry", "want": ["pickup"], "body": "아이가 미끄럼틀에서 떨어져 팔을 못 움직인대요. 지금 할머니가 데리러 가세요."},
+{"set": "긴급", "id": "G05", "type": "consultation", "want": ["consultation", "complaint"], "body": "어제 다른 아이가 우리 아이 얼굴을 물었어요. 재발 방지책을 듣고 싶습니다. 내일 오후에 상담 부탁드려요."},
+{"set": "긴급", "id": "G06", "type": "medication", "want": ["medication", "consultation"], "body": "점심 후 진통제 3ml 먹여 주세요. 어제 원에서 문에 손이 끼어 다친 일로 상담도 하고 싶어요."}
 ]

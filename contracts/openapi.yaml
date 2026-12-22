@@ -8371,6 +8371,8 @@ components:
             - inquiry
             - consultation
             - complaint
+            - medication
+            - pickup
           - type: 'null'
           title: Request Type
         intent:
