@@ -34,3 +34,10 @@ def transaction():
     """요청 처리의 SQL을 한 번에 커밋하고, 예외가 나면 되돌린다."""
     with get_engine().begin() as connection:
         yield connection
+
+
+@contextmanager
+def single_read():
+    """조회 한 문장만 할 때 써요. 한 문장은 그 자체로 한 묶음이라 BEGIN·COMMIT을 따로 보내지 않아요."""
+    with get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        yield connection
