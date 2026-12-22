@@ -85,6 +85,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const sendTimer = useRef<number>(0);
   const busy = useRef(false); /* 같은 순간 두 번 눌려도 요청은 한 번만 보낸다 */
   const draftKey = `yuchion.cardDraft.${id}`;
+  const answer = useRef<HTMLTextAreaElement>(null);
 
   const base = useRef<string | undefined>(undefined); /* 지금 입력칸이 시작한 서버 초안 */
   const [newer, setNewer] = useState(false);
@@ -151,7 +152,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     setSheet(k);
   };
   /** 실패 처리: 판 충돌·이미 처리됨은 최신 상세를 다시 불러오고, 그 밖의 실패는 다시 시도를 준다 */
-  const fail = (error: unknown, retry: () => void) => {
+  const fail = (error: unknown, retry: () => void, sending = false) => {
     if (reviewConsult) {
       setSheet(null);
       refresh();
@@ -164,8 +165,15 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       toast({ kind: "error", title: error.code === "ALREADY_DECIDED" ? "이미 처리된 카드예요" : "카드가 방금 바뀌었어요", sub: "최신 내용으로 다시 불러왔어요.\n확인하고 다시 처리해 주세요" });
       return;
     }
+    /* 안 고친 초안처럼 서버 규칙으로 막힌 답은 다시 눌러도 막힌다. 다시 시도 대신 고쳐 쓰는 칸으로 보낸다 */
+    if (sending && error instanceof ApiError && error.code === "INVALID_TRANSITION") {
+      refresh();
+      toast({ kind: "error", title: "이대로는 보낼 수 없어요", sub: "확인한 내용으로 고쳐 쓰면 보낼 수 있어요", action: { label: "고쳐 쓰기", run: editNow } });
+      return;
+    }
     toast({ kind: "error", title: "처리하지 못했어요", sub: error instanceof ApiError ? "서버에서 처리하지 못했어요.\n잠시 뒤 다시 눌러 주세요" : "연결을 확인하고 다시 눌러 주세요", action: { label: "다시 시도", run: retry } });
   };
+  const editNow = () => { answer.current?.focus(); answer.current?.scrollIntoView({ block: "center" }); };
   const editDraft = (v: string) => {
     setDraft(v);
     try { if (v === (c.draft ?? "")) localStorage.removeItem(draftKey); else localStorage.setItem(draftKey, JSON.stringify({ base: c.draft ?? "", text: v })); } catch { /* 이번 화면에서만 유지 */ }
@@ -194,7 +202,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     const k = key.current;
     const go = () => {
       flush.current = null;
-      act.mutate({ body, card: c, key: k }, { onSuccess: () => { try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } toast({ kind: "ok", title: "보냈어요", sub: `${c.guardianName}에게` }); }, onError: (e) => fail(e, () => send()), onSettled: () => setPendingSend(false) });
+      act.mutate({ body, card: c, key: k }, { onSuccess: () => { try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } toast({ kind: "ok", title: "보냈어요", sub: `${c.guardianName}에게` }); }, onError: (e) => fail(e, () => send(), true), onSettled: () => setPendingSend(false) });
     };
     flush.current = go;
     sendTimer.current = window.setTimeout(go, 5000);
@@ -383,7 +391,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
               </p>
             )}
             {isOpen && !director && c.status !== "sent_or_booked" ? (
-              <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label={`${draftLabel} 고치기`} />
+              <textarea ref={answer} value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label={`${draftLabel} 고치기`} />
             ) : (
               <p className="text-[15px] leading-relaxed">{c.draft}</p>
             )}
@@ -393,7 +401,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {/* AI 초안이 없으면(긴급·근거 없음·검사 실패·다시 열림 모두) 직접 답 칸을 연다. 예전엔 '근거 없음' 표시가 없으면 답 칸이 안 보여 보내기가 잠긴 채 막혔다 */}
       {(c.risk === "urgent" || !c.draft || reopened) && c.kind !== "rule_proposal" && !c.slots && isOpen && !director && !reviewConsult && (
         <Section title={reopened ? "새 답 쓰기" : "직접 답 쓰기"}>
-          <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} placeholder={reopened ? "보호자의 새 글에 대한 답을 써 주세요" : c.noEvidence ? "자료에서 근거를 찾지 못했어요. 확인한 내용을 직접 써 주세요" : "확인한 내용을 직접 써 주세요"} className="rounded-2xl border-[1.5px] border-transparent bg-card px-4 py-3 text-[15px] outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--tint)]" />
+          <textarea ref={answer} value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} placeholder={reopened ? "보호자의 새 글에 대한 답을 써 주세요" : c.noEvidence ? "자료에서 근거를 찾지 못했어요. 확인한 내용을 직접 써 주세요" : "확인한 내용을 직접 써 주세요"} className="rounded-2xl border-[1.5px] border-transparent bg-card px-4 py-3 text-[15px] outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--tint)]" />
         </Section>
       )}
 
@@ -441,7 +449,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
                   pending={pending ?? []} count={mine.data} refresh={refresh} ready={ready}>
                   <ConsultActions open={open} slot={slot} />
                 </ReviewedConsultation>
-              : <TeacherActions c={c} open={open} draft={draft} slot={slot} pending={pendingSend || act.isPending} run={run} />}
+              : <TeacherActions c={c} open={open} draft={draft} editNow={editNow} slot={slot} pending={pendingSend || act.isPending} run={run} />}
           </div>
         </div>
       )}
@@ -544,7 +552,7 @@ function ConsultActions({ open, slot }: { open: (k: SheetKind) => void; slot: st
   );
 }
 
-function TeacherActions({ c, open, draft, slot, pending, run }: { c: Card; open: (k: SheetKind) => void; draft: string; slot: string; pending: boolean; run: (b: CardAction, ok: { title: string; sub?: string }) => void }) {
+function TeacherActions({ c, open, draft, editNow, slot, pending, run }: { c: Card; open: (k: SheetKind) => void; draft: string; editNow: () => void; slot: string; pending: boolean; run: (b: CardAction, ok: { title: string; sub?: string }) => void }) {
   if (c.kind === "rule_proposal" && c.rule) return <RuleActions c={c} />;
   if (c.status === "on_hold")
     return (
@@ -566,6 +574,8 @@ function TeacherActions({ c, open, draft, slot, pending, run }: { c: Card; open:
   if (c.status === "sent_or_booked" && (c.parentConfirmedAt || c.type === "complaint"))
     return <Button icon="approve" onClick={() => open("complete")}>처리 완료</Button>;
   if (c.type === "consult") return <ConsultActions open={open} slot={slot} />;
+  /* 체크 에이전트가 통과시키지 않은 초안은 고친 글만 나간다(서버 규칙). 막힐 버튼 대신 고쳐 쓰기를 먼저 낸다 */
+  const mustEdit = !!c.draft?.trim() && c.check?.passed === false && draft.trim() === c.draft.trim();
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
@@ -573,9 +583,14 @@ function TeacherActions({ c, open, draft, slot, pending, run }: { c: Card; open:
         <Button variant="gray" size="sm" onClick={() => open("reject")}>거절</Button>
         <Button variant="gray" size="sm" loading={pending} disabled={c.escalated} onClick={() => run({ action: "escalate" }, { title: "원장님께 올렸어요" })}>{c.escalated ? "원장 보고됨" : "원장님께 보고"}</Button>
       </div>
-      <Button loading={pending} onClick={() => open("send")} lockedReason={draft.trim().length < 2 ? "보낼 답을 써 주세요" : undefined}>
+      {mustEdit ? (
+        <>
+          <p className="text-center text-sub text-ink2">검사를 통과하지 못한 초안이라 그대로는 보낼 수 없어요</p>
+          <Button onClick={editNow}>초안 고쳐 쓰기</Button>
+        </>
+      ) : <Button loading={pending} onClick={() => open("send")} lockedReason={draft.trim().length < 2 ? "보낼 답을 써 주세요" : undefined}>
         {c.groupedCount ? `승인하고 ${c.groupedCount}명에게 보내기` : "승인하고 보내기"}
-      </Button>
+      </Button>}
     </>
   );
 }
