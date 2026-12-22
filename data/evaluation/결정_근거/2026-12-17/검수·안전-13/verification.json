@@ -1,0 +1,10 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_at": "2026-12-17",
+  "strength": "측정(가상 분포)",
+  "execution": "local product function",
+  "backend": "none",
+  "model_network_calls": 0,
+  "source": "A `apps/api/app/modules/requests/supervisor.py:19,67-69`",
+  "limitations": "핵심 문구 5개에 앞 문장 반복 수 0·2·4·6·8·10을 적용한 가상 분포예요. 현재 제품 함수를 실행하되 길이 상수만 대역으로 80·160으로 바꿨어요. 문구 전체가 남지 않으면 누락으로 셌어요. 운영 누락률·교사 선호·읽는 시간은 측정하지 않았고 160자가 최적이라는 뜻도 아니에요."
+}

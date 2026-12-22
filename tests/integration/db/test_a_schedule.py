@@ -167,6 +167,22 @@ def recorded(booked):
     return Incident(ORG, note["id"], "consult_summary", note["id"], 1, None, TEACHER, "[TEST]")
 
 
+def test_legacy_revoked_guardian_consent_stops_analysis_before_models(seeded_db, booked, monkeypatch):
+    bid, teacher = booked
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
+    note = core.upload(teacher, bid, (analysis.FIXTURES / "consult-01.mp3").read_bytes(), True)
+    calls = []
+    monkeypatch.setattr(analysis, "transcribe", lambda *args, **kwargs: calls.append("transcribe"))
+    monkeypatch.setattr(analysis, "summarize", lambda *args, **kwargs: calls.append("summarize"))
+    with seeded_db.begin() as conn:
+        conn.execute(text("""DELETE FROM user_consents c USING consultation_bookings b, requests r
+            WHERE b.id=:id AND r.id=b.request_id AND c.user_id=r.requester_id AND c.item='ai_processing'"""), dict(id=bid))
+    core.run(note["id"])
+    assert calls == []
+    detail = core.detail(teacher, bid)
+    assert (detail["status"], detail["failure_reason"]) == ("failed", "보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.")
+
+
 def test_only_recording_to_draft_then_human_confirmation(seeded_db, booked, recorded, monkeypatch):
     bid, teacher = booked
     key = recorded.source_id

@@ -1,0 +1,1742 @@
+{
+  "commit": "ad2958df",
+  "now": "2026-12-06 09:00:00+09:00",
+  "totals": {
+    "15": {
+      "empty": 9,
+      "count": 58,
+      "no_clear": 13,
+      "event": 0,
+      "fixed30": 19,
+      "busy": 19
+    },
+    "30": {
+      "empty": 11,
+      "count": 51,
+      "no_clear": 12,
+      "event": 0,
+      "fixed30": 0,
+      "busy": 4
+    },
+    "60": {
+      "empty": 16,
+      "count": 37,
+      "no_clear": 16,
+      "event": 0,
+      "fixed30": 0,
+      "busy": 0
+    }
+  },
+  "cases": [
+    {
+      "id": 1,
+      "start": "2026-12-07",
+      "end": "2026-12-07",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 30,
+      "dismissals": [
+        "17:45:00"
+      ],
+      "busy_minutes": 15,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-07 18:00:00+09:00",
+            "end": "2026-12-07 18:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 18:30:00+09:00",
+            "end": "2026-12-07 19:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 19:00:00+09:00",
+            "end": "2026-12-07 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-07 18:30:00+09:00",
+            "end": "2026-12-07 19:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 19:00:00+09:00",
+            "end": "2026-12-07 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 19:30:00+09:00",
+            "end": "2026-12-07 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-07 19:00:00+09:00",
+            "end": "2026-12-07 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 19:30:00+09:00",
+            "end": "2026-12-07 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 20:00:00+09:00",
+            "end": "2026-12-07 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "start": "2026-12-07",
+      "end": "2026-12-07",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "18:15:00",
+        "19:15:00"
+      ],
+      "busy_minutes": 45,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-07 19:30:00+09:00",
+            "end": "2026-12-07 20:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-07 20:00:00+09:00",
+            "end": "2026-12-07 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-07 20:00:00+09:00",
+            "end": "2026-12-07 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": []
+      }
+    },
+    {
+      "id": 3,
+      "start": "2026-12-07",
+      "end": "2026-12-07",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 90,
+      "dismissals": [
+        "18:45:00",
+        "19:45:00"
+      ],
+      "busy_minutes": 15,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 4,
+      "start": "2026-12-07",
+      "end": "2026-12-07",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 30,
+      "dismissals": [
+        "18:30:00",
+        "20:00:00"
+      ],
+      "busy_minutes": 45,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-07 19:00:00+09:00",
+            "end": "2026-12-07 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": true
+          },
+          {
+            "start": "2026-12-07 20:30:00+09:00",
+            "end": "2026-12-07 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": true
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-07 19:00:00+09:00",
+            "end": "2026-12-07 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": true
+          },
+          {
+            "start": "2026-12-07 20:30:00+09:00",
+            "end": "2026-12-07 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": true
+          }
+        ],
+        "60": []
+      }
+    },
+    {
+      "id": 5,
+      "start": "2026-12-07",
+      "end": "2026-12-07",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "17:30:00",
+        "18:15:00"
+      ],
+      "busy_minutes": 15,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-07 18:30:00+09:00",
+            "end": "2026-12-07 19:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 19:00:00+09:00",
+            "end": "2026-12-07 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 19:30:00+09:00",
+            "end": "2026-12-07 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-07 19:00:00+09:00",
+            "end": "2026-12-07 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 19:30:00+09:00",
+            "end": "2026-12-07 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 20:00:00+09:00",
+            "end": "2026-12-07 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-07 19:30:00+09:00",
+            "end": "2026-12-07 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-07 20:00:00+09:00",
+            "end": "2026-12-07 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "start": "2026-12-07",
+      "end": "2026-12-09",
+      "events": [
+        {
+          "date": "2026-12-07",
+          "end_date": "2026-12-07"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "17:45:00"
+      ],
+      "busy_minutes": 30,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-08 18:00:00+09:00",
+            "end": "2026-12-08 19:00:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-08 18:30:00+09:00",
+            "end": "2026-12-08 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-08 19:00:00+09:00",
+            "end": "2026-12-08 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-08 18:30:00+09:00",
+            "end": "2026-12-08 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-08 19:00:00+09:00",
+            "end": "2026-12-08 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-08 19:30:00+09:00",
+            "end": "2026-12-08 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-08 19:00:00+09:00",
+            "end": "2026-12-08 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-08 19:30:00+09:00",
+            "end": "2026-12-08 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-08 20:00:00+09:00",
+            "end": "2026-12-08 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "start": "2026-12-07",
+      "end": "2026-12-09",
+      "events": [
+        {
+          "date": "2026-12-07",
+          "end_date": "2026-12-07"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 90,
+      "dismissals": [
+        "18:15:00",
+        "19:15:00"
+      ],
+      "busy_minutes": 60,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-08 19:30:00+09:00",
+            "end": "2026-12-08 21:00:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-09 19:30:00+09:00",
+            "end": "2026-12-09 21:00:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          }
+        ],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 8,
+      "start": "2026-12-07",
+      "end": "2026-12-09",
+      "events": [
+        {
+          "date": "2026-12-07",
+          "end_date": "2026-12-07"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 30,
+      "dismissals": [
+        "18:45:00",
+        "19:45:00"
+      ],
+      "busy_minutes": 30,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-08 18:00:00+09:00",
+            "end": "2026-12-08 18:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-08 19:00:00+09:00",
+            "end": "2026-12-08 19:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-08 20:00:00+09:00",
+            "end": "2026-12-08 20:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-08 20:30:00+09:00",
+            "end": "2026-12-08 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-09 20:30:00+09:00",
+            "end": "2026-12-09 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": []
+      }
+    },
+    {
+      "id": 9,
+      "start": "2026-12-07",
+      "end": "2026-12-09",
+      "events": [
+        {
+          "date": "2026-12-07",
+          "end_date": "2026-12-07"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "18:30:00",
+        "20:00:00"
+      ],
+      "busy_minutes": 60,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 10,
+      "start": "2026-12-07",
+      "end": "2026-12-09",
+      "events": [
+        {
+          "date": "2026-12-07",
+          "end_date": "2026-12-07"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 90,
+      "dismissals": [
+        "17:30:00",
+        "18:15:00"
+      ],
+      "busy_minutes": 30,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-08 18:30:00+09:00",
+            "end": "2026-12-08 20:00:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-08 19:00:00+09:00",
+            "end": "2026-12-08 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-08 19:30:00+09:00",
+            "end": "2026-12-08 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-08 19:00:00+09:00",
+            "end": "2026-12-08 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-08 19:30:00+09:00",
+            "end": "2026-12-08 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-09 19:00:00+09:00",
+            "end": "2026-12-09 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-08 19:30:00+09:00",
+            "end": "2026-12-08 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-09 19:30:00+09:00",
+            "end": "2026-12-09 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "start": "2026-12-08",
+      "end": "2026-12-10",
+      "events": [
+        {
+          "date": "2026-12-08",
+          "end_date": "2026-12-09"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 90,
+      "dismissals": [
+        "17:45:00"
+      ],
+      "busy_minutes": 45,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-10 18:00:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 18:30:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-10 18:30:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "start": "2026-12-08",
+      "end": "2026-12-10",
+      "events": [
+        {
+          "date": "2026-12-08",
+          "end_date": "2026-12-09"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 30,
+      "dismissals": [
+        "18:15:00",
+        "19:15:00"
+      ],
+      "busy_minutes": 15,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-10 18:30:00+09:00",
+            "end": "2026-12-10 19:00:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:30:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-10 20:30:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "start": "2026-12-08",
+      "end": "2026-12-10",
+      "events": [
+        {
+          "date": "2026-12-08",
+          "end_date": "2026-12-09"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "18:45:00",
+        "19:45:00"
+      ],
+      "busy_minutes": 45,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          }
+        ],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 14,
+      "start": "2026-12-08",
+      "end": "2026-12-10",
+      "events": [
+        {
+          "date": "2026-12-08",
+          "end_date": "2026-12-09"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 90,
+      "dismissals": [
+        "18:30:00",
+        "20:00:00"
+      ],
+      "busy_minutes": 15,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 15,
+      "start": "2026-12-08",
+      "end": "2026-12-10",
+      "events": [
+        {
+          "date": "2026-12-08",
+          "end_date": "2026-12-09"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 30,
+      "dismissals": [
+        "17:30:00",
+        "18:15:00"
+      ],
+      "busy_minutes": 45,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-10 18:30:00+09:00",
+            "end": "2026-12-10 19:00:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:30:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "start": "2026-12-10",
+      "end": "2026-12-11",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 30,
+      "dismissals": [
+        "17:45:00"
+      ],
+      "busy_minutes": 60,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-10 18:00:00+09:00",
+            "end": "2026-12-10 18:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 18:30:00+09:00",
+            "end": "2026-12-10 19:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-10 18:30:00+09:00",
+            "end": "2026-12-10 19:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "start": "2026-12-10",
+      "end": "2026-12-11",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "18:15:00",
+        "19:15:00"
+      ],
+      "busy_minutes": 30,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-11 19:30:00+09:00",
+            "end": "2026-12-11 20:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-11 20:00:00+09:00",
+            "end": "2026-12-11 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": []
+      }
+    },
+    {
+      "id": 18,
+      "start": "2026-12-10",
+      "end": "2026-12-11",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 90,
+      "dismissals": [
+        "18:45:00",
+        "19:45:00"
+      ],
+      "busy_minutes": 60,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 19,
+      "start": "2026-12-10",
+      "end": "2026-12-11",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 30,
+      "dismissals": [
+        "18:30:00",
+        "20:00:00"
+      ],
+      "busy_minutes": 30,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:30:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-11 19:00:00+09:00",
+            "end": "2026-12-11 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:30:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-11 19:00:00+09:00",
+            "end": "2026-12-11 19:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": []
+      }
+    },
+    {
+      "id": 20,
+      "start": "2026-12-10",
+      "end": "2026-12-11",
+      "events": [],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "17:30:00",
+        "18:15:00"
+      ],
+      "busy_minutes": 60,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-10 18:30:00+09:00",
+            "end": "2026-12-10 19:30:00+09:00",
+            "event": false,
+            "fixed30": true,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-10 19:00:00+09:00",
+            "end": "2026-12-10 20:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": true
+          },
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-10 19:30:00+09:00",
+            "end": "2026-12-10 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-10 20:00:00+09:00",
+            "end": "2026-12-10 21:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-11 19:30:00+09:00",
+            "end": "2026-12-11 20:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 21,
+      "start": "2026-12-11",
+      "end": "2026-12-11",
+      "events": [
+        {
+          "date": "2026-12-11",
+          "end_date": "2026-12-11"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "17:45:00"
+      ],
+      "busy_minutes": 15,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 22,
+      "start": "2026-12-11",
+      "end": "2026-12-11",
+      "events": [
+        {
+          "date": "2026-12-11",
+          "end_date": "2026-12-11"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 90,
+      "dismissals": [
+        "18:15:00",
+        "19:15:00"
+      ],
+      "busy_minutes": 45,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 23,
+      "start": "2026-12-11",
+      "end": "2026-12-11",
+      "events": [
+        {
+          "date": "2026-12-11",
+          "end_date": "2026-12-11"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 30,
+      "dismissals": [
+        "18:45:00",
+        "19:45:00"
+      ],
+      "busy_minutes": 15,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 24,
+      "start": "2026-12-11",
+      "end": "2026-12-11",
+      "events": [
+        {
+          "date": "2026-12-11",
+          "end_date": "2026-12-11"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 60,
+      "dismissals": [
+        "18:30:00",
+        "20:00:00"
+      ],
+      "busy_minutes": 45,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 25,
+      "start": "2026-12-11",
+      "end": "2026-12-11",
+      "events": [
+        {
+          "date": "2026-12-11",
+          "end_date": "2026-12-11"
+        }
+      ],
+      "preference": "weekday_evening",
+      "minutes": 90,
+      "dismissals": [
+        "17:30:00",
+        "18:15:00"
+      ],
+      "busy_minutes": 15,
+      "results": {
+        "15": [],
+        "30": [],
+        "60": []
+      }
+    },
+    {
+      "id": 26,
+      "start": "2026-12-12",
+      "end": "2026-12-13",
+      "events": [
+        {
+          "date": "2026-12-12",
+          "end_date": "2026-12-12"
+        }
+      ],
+      "preference": "weekend_day",
+      "minutes": 90,
+      "dismissals": [
+        "17:45:00"
+      ],
+      "busy_minutes": 30,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 27,
+      "start": "2026-12-12",
+      "end": "2026-12-13",
+      "events": [
+        {
+          "date": "2026-12-12",
+          "end_date": "2026-12-12"
+        }
+      ],
+      "preference": "weekend_day",
+      "minutes": 30,
+      "dismissals": [
+        "18:15:00",
+        "19:15:00"
+      ],
+      "busy_minutes": 60,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 10:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 10:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 10:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "start": "2026-12-12",
+      "end": "2026-12-13",
+      "events": [
+        {
+          "date": "2026-12-12",
+          "end_date": "2026-12-12"
+        }
+      ],
+      "preference": "weekend_day",
+      "minutes": 60,
+      "dismissals": [
+        "18:45:00",
+        "19:45:00"
+      ],
+      "busy_minutes": 30,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 29,
+      "start": "2026-12-12",
+      "end": "2026-12-13",
+      "events": [
+        {
+          "date": "2026-12-12",
+          "end_date": "2026-12-12"
+        }
+      ],
+      "preference": "weekend_day",
+      "minutes": 90,
+      "dismissals": [
+        "18:30:00",
+        "20:00:00"
+      ],
+      "busy_minutes": 60,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 12:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 12:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "start": "2026-12-12",
+      "end": "2026-12-13",
+      "events": [
+        {
+          "date": "2026-12-12",
+          "end_date": "2026-12-12"
+        }
+      ],
+      "preference": "weekend_day",
+      "minutes": 30,
+      "dismissals": [
+        "17:30:00",
+        "18:15:00"
+      ],
+      "busy_minutes": 30,
+      "results": {
+        "15": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 10:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "30": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 10:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ],
+        "60": [
+          {
+            "start": "2026-12-13 10:00:00+09:00",
+            "end": "2026-12-13 10:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 10:30:00+09:00",
+            "end": "2026-12-13 11:00:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          },
+          {
+            "start": "2026-12-13 11:00:00+09:00",
+            "end": "2026-12-13 11:30:00+09:00",
+            "event": false,
+            "fixed30": false,
+            "busy": false
+          }
+        ]
+      }
+    }
+  ]
+}

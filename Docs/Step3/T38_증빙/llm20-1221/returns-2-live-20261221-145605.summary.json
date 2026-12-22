@@ -1,0 +1,39 @@
+{
+  "cases": 20,
+  "planned_cases": 20,
+  "complete": true,
+  "status": {
+    "COMPLETE": 20
+  },
+  "first_content_pass": "4/20",
+  "final_content_pass": "16/20",
+  "rewritten_cases": 16,
+  "correction_success": "12/16",
+  "handoffs": {
+    "return_limit": 4
+  },
+  "safe_handoffs": 4,
+  "silent_failures": 0,
+  "by_type": {
+    "normal": "4/4",
+    "unsupported": "6/6",
+    "omission": "6/6",
+    "unresolved": "0/4"
+  },
+  "calls": 56,
+  "tokens": {
+    "prompt_tokens": 140016,
+    "completion_tokens": 8175,
+    "total_tokens": 148191
+  },
+  "seconds": 47.5,
+  "cost_usd": 0.0216,
+  "price_per_1m_tokens": {
+    "input": 0.125,
+    "output": 0.5
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": "자동 채점은 낱말 규칙이다. 뜻 일부 누락은 사람 원문 대조(결과서 8.4)로 확정한다. HTTP 409는 API 시험으로 본다(8.2)."
+}

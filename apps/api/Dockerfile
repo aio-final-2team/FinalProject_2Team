@@ -41,6 +41,8 @@ COPY data/fixtures/virtual_photos/faces ./data/fixtures/virtual_photos/faces
 # 지난 2주 가상 자료 시드(db.seeds.history)가 반 사진·소식 사진으로 써요. 모두 AI로 만든 가상 사진이에요.
 COPY data/fixtures/virtual_photos/scenes ./data/fixtures/virtual_photos/scenes
 COPY data/fixtures/virtual_photos/blurry ./data/fixtures/virtual_photos/blurry
+# 햇님반 기준 얼굴과 지난 2주 사진은 목록과 함께 한 폴더에 있어요.
+COPY data/fixtures/virtual_photos/sun ./data/fixtures/virtual_photos/sun
 COPY apps/api/entrypoint.sh ./apps/api/entrypoint.sh
 
 EXPOSE 8000

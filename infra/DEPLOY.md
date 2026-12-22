@@ -74,7 +74,7 @@
 
 발표에서 선택 기능을 끄려면 서버 `.env.server`의 `OPTIONAL_FEATURES`를 `false`로 바꾸고 `infra/team-server/deploy.sh`를 다시 실행해요. 같은 값이 API(선택 기능 404)와 웹 빌드(`VITE_OPTIONAL_FEATURES`, 진입 버튼 숨김)에 함께 들어가서 둘이 어긋나지 않아요. 웹은 빌드할 때 값이 박히므로 api만 다시 올리면 화면은 안 바뀌어요. 다시 켤 때는 `true`로 바꾸고 같은 명령을 실행해요.
 
-시연 계정·QA 버튼은 기본으로 켜져 있어요(`VITE_DEMO_ACCOUNTS=true`). 최종 제출·실제 원에서는 `.env.server`에 `VITE_DEMO_ACCOUNTS=false`를 넣고 배포 스크립트로 웹을 다시 빌드해요.
+로그인 화면의 시연 계정 버튼은 `VITE_DEMO_ACCOUNTS`를 따르고 기본으로 켜져 있어요. 알림장 화면의 'QA 다시 시험하기' 버튼은 서버 `QA_TOOLS`를 따라요. 같은 값이 API(API 71)와 웹 빌드(`VITE_QA_TOOLS`)에 함께 들어가서, `QA_TOOLS=false`면 버튼도 숨어요. 둘 다 웹 빌드에 박히는 값이라 바꾼 뒤에는 배포 스크립트로 웹을 다시 빌드해요. 제출·발표 판은 시연 계정을 켠 채로 두고, 실제 원에서는 `.env.server`에 `VITE_DEMO_ACCOUNTS=false`를 넣고 배포 스크립트로 웹을 다시 빌드해요.
 
 | 이름 | 설명 | 운영 값 기준 | 보관 위치 |
 |---|---|---|---|
@@ -195,7 +195,7 @@ docker compose --env-file infra/team-server/.env.server \
 
 **팀 서버 자동 반영.** `develop`에 PR이 머지되면 자동 배포가 그 커밋을 팀 서버에 `deploy.sh`로 올리고 디스코드 #일반에 결과를 알려요.
 - CI가 실패한 커밋이나 서버 작업 폴더에 손댄 변경이 있으면 올리지 않고 알리기만 해요.
-- 올린 뒤 `/health`·웹 첫 화면·로그인·컨테이너 6개 상태를 3분 안에 확인하고, 실패하면 직전 이미지로 되돌린 뒤 PR 작성자를 불러요.
+- 올린 뒤 `/health`·웹 첫 화면·로그인·컨테이너 7개 상태를 3분 안에 확인하고, 실패하면 직전 이미지로 되돌린 뒤 PR 작성자를 불러요.
 - 문서(`Docs/`·`.md`)만 바뀐 머지는 올리되 알림을 남기지 않아요.
 - 이건 개발·시연용 팀 서버 이야기예요. 기획서 NFR-13의 '자동 운영 배포는 하지 않는다'는 그대로이고, 운영 배포는 `cd.yml` 수동 실행이에요.
 
@@ -206,9 +206,9 @@ DB 모드는 설정 검사 → `alembic upgrade head` → 데모 시드 → API 
 ### 5-3. 주의
 - 루트 `compose.yaml`에 `infra/team-server/compose.server.yaml`을 겹쳐 api·web·db를 실행해요. 서버 설정은 API·웹을 loopback 포트에서만 받고 DB 호스트 포트를 없애요.
 - 기존 80/443 앞단·인증서는 스크립트가 바꾸지 않아요. 앞단이 `/health`·`/api/v1/...`를 그대로 API에 전달하도록 연결해요. 앞단이 별도 컨테이너라면 그 컨테이너의 localhost와 호스트가 다르므로 연결 방식을 먼저 확인해요.
-- API는 한 프로세스·한 컨테이너로 유지해요. 팀 서버는 `COMPOSE_PROFILES=worker`로 worker·redis·beat를 함께 띄우고, `RUN_IN=worker`로 요청 처리와 알림장 초안 작업을 worker에 넘겨요.
+- API는 한 프로세스·한 컨테이너로 유지해요. 팀 서버는 `COMPOSE_PROFILES=worker`로 worker·worker-media·redis·beat를 함께 띄우고, `RUN_IN=worker`로 요청 처리와 알림장 초안 작업을 worker에 넘겨요.
 - `db` 데이터는 `postgres_data` 볼륨에 저장됩니다. `docker compose down -v`는 **DB 데이터를 삭제**하므로 운영에서 사용 금지.
-- 자료 검색 모델(bge-m3, 약 4GB)은 처음 쓸 때 받아서 `hf_cache` 볼륨에 둬요. api·worker가 이 볼륨을 같이 써서 배포 때마다 다시 받지 않아요. 볼륨이 없던 서버는 첫 배포 뒤 한 번만 받아요.
+- 자료 검색 모델(bge-m3, 약 4GB)은 처음 쓸 때 받아서 `hf_cache` 볼륨에 둬요. api·worker·worker-media가 이 볼륨을 같이 써서 배포 때마다 다시 받지 않아요. 볼륨이 없던 서버는 첫 배포 뒤 한 번만 받아요.
 
 ### 5-4. 요청 처리 AI 켜기·끄기
 
@@ -285,18 +285,27 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 임베딩은 이미지에 패키지가 있어야 해요. `.env.server`에 `INSTALL_EMBEDDING=1`과 `EMBEDDING_MODEL=BAAI/bge-m3`를 넣고 api 이미지를 다시 빌드한 뒤, 빈 조각의 벡터를 채워요. 모델은 api와 worker가 각각 한 번씩 메모리에 읽어요(프로세스마다 약 2GB).
 
 ```bash
-"${compose[@]}" build api && "${compose[@]}" up -d --no-deps api worker beat
+"${compose[@]}" build api && "${compose[@]}" up -d --no-deps api worker worker-media beat
 "${compose[@]}" exec -T api python -m db.seeds.embed
 ```
 
 ### 5-6. 서버 안에서 얼굴 찾기
 
+**배포할 때 worker-media를 같이 띄워야 해요.** `DATA_BACKEND=db`·`RUN_IN=worker`·`COMPOSE_PROFILES=worker`를 함께 설정하고 같은 Compose로 전체를 올려요. `deploy.sh`는 워커 모드에 worker-media가 빠지면 빌드 전에 멈춰요. API와 Redis가 준비된 뒤 두 워커가 각각 healthy인지 확인하고 접수를 열어요.
+
+| 서비스 | 큐와 담당 작업 | 동시 처리 기본값 |
+| --- | --- | --- |
+| worker | `default` 문의·발송·주기 점검, `notes` 알림장 초안 | `WORKER_CONCURRENCY=4` |
+| worker-media | `media` 반 사진·성장 영상 | `MEDIA_WORKER_CONCURRENCY=1` |
+
+새 API와 점검 작업은 사진·영상을 `media`로 보내요. worker-media가 없으면 이 작업이 대기해요. 전환 전 기존 `default`에 남은 사진·영상을 마치고, 이전 판으로 되돌릴 때는 신규 접수와 Beat를 멈춘 뒤 `media` 대기분과 실행 중인 작업이 끝날 때까지 새 워커를 유지해요. API 단독 모드에서는 큐를 쓰지 않아요.
+
 사진 엔진이 사진을 받으면 서버 안의 모델로 얼굴을 찾아요. 배포 설정에서는 기본으로 켜져 있어요.
-`INSTALL_PHOTO_AI=1`·`PHOTO_AI_BACKEND=insightface`가 기본이며, api·worker는 같은 이미지와 환경을 써요.
+`INSTALL_PHOTO_AI=1`·`PHOTO_AI_BACKEND=insightface`가 기본이며, api·worker·worker-media는 같은 이미지와 환경을 써요.
 끄려면 `.env.server`에 `INSTALL_PHOTO_AI=0`과 `PHOTO_AI_BACKEND=off`를 같이 넣고 api 이미지를 다시 빌드해요.
 빌드할 때 공식 buffalo_l 묶음에서 `det_10g.onnx`·`w600k_r50.onnx`만 남기며, 두 파일을 쓰기 전에 SHA-256을 확인해요. 다르면 빌드가 실패해요.
 `PHOTO_MODEL_DIR` 아래 `models/buffalo_l/`이 모델 폴더예요. 실행 중 내려받거나 외부로 사진을 보내지 않아요.
-모델은 처음 얼굴을 찾을 때 그 프로세스에만 올라가요. 11/30 실측에서 두 모델을 띄운 프로세스의 최대 메모리는 약 670MB, CPU로 사진 한 장은 약 1초였어요.
+worker-media는 시작할 때 모델을 한 번 읽어요. 실패하면 경고를 남기고 첫 사진에서 다시 시도해요. API는 처음 얼굴을 찾을 때 읽어요. 11/30 실측에서 두 모델을 띄운 프로세스의 최대 메모리는 약 670MB, CPU로 사진 한 장은 약 1초였어요.
 이미지에 사진 AI 패키지 없이 `PHOTO_AI_BACKEND=insightface`를 고르면 첫 사진에서 오류가 나요.
 `PHOTO_AI_BACKEND=off`면 흐림만 보고 얼굴은 찾지 않아요.
 공개 가중치는 비상업 연구용이에요. **실서비스 전 상용 라이선스 또는 다른 모델로 교체(인터페이스 그대로)**해야 해요.
@@ -306,7 +315,7 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 
 이 기능에는 마이그레이션 `0033`이 필요해요. `daily_note_inputs.activity_items`와 `note_activities_suggested` 이력을 더해요. 기본 `PHOTO_ACTIVITY_PROVIDER=mock`은 모델·네트워크 없이 사진 수·메모·관찰 기록으로 같은 후보를 만들어요. 얼굴 찾기(`PHOTO_AI_BACKEND`)와 알림장 작성기(`DAILY_NOTE_WRITER`)는 각각 따로 설정해요.
 
-실제 장면 읽기는 `.env.server`에 `PHOTO_ACTIVITY_PROVIDER=openai`, `OPENAI_API_KEY`, 이미지 입력을 지원하는 `LLM_MODEL_PHOTO`를 넣어요. `LLM_MODEL_PHOTO`를 비우면 `LLM_MODEL_DEFAULT`를 써요. Compose의 공통 환경 묶음으로 api·worker·beat에 전달하며, 값 변경은 서비스를 다시 만들 때 반영돼요. 제안 API 자체는 API 프로세스의 동기 호출이고 큐 작업이 아니에요.
+실제 장면 읽기는 `.env.server`에 `PHOTO_ACTIVITY_PROVIDER=openai`, `OPENAI_API_KEY`, 이미지 입력을 지원하는 `LLM_MODEL_PHOTO`를 넣어요. `LLM_MODEL_PHOTO`를 비우면 `LLM_MODEL_DEFAULT`를 써요. Compose의 공통 환경 묶음으로 api·worker·worker-media·beat에 전달하며, 값 변경은 서비스를 다시 만들 때 반영돼요. 제안 API 자체는 API 프로세스의 동기 호출이고 큐 작업이 아니에요.
 
 모든 원에서 현재 담임·원장만 제안을 받아요. 사진 활동 제안과 상담 녹음 업로드는 AI 처리 확인을 포함한 현재 판의 필수 항목을 검사해요. 국외 전송은 가입 때 받는 AI 처리 확인과 처리방침 4절(#517)에 적혀 있어요. 같은 반·날짜의 ready·published 사진 1~10장만 받고, 원본 저장소를 읽어 긴 변 1024px 이하·메타데이터 없는 JPEG 사본을 메모리에서 만들어요. 선생님 메모·관찰 기록의 아이 이름과 민감한 내용은 기존 가림 함수를 거쳐요. 사진 사본은 새로 저장하지 않아요. 모델은 장면만 읽고 사람 식별·이름·나이·감정 단정을 하지 않도록 지시해요. 얼굴 찾기는 기존 서버 모델이 담당해요.
 

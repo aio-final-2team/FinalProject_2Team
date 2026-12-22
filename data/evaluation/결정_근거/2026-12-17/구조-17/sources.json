@@ -1,0 +1,10 @@
+[
+  {
+    "url": "https://docs.python.org/3.12/library/concurrent.futures.html",
+    "checked": "2026-12-17",
+    "rows": [
+      "구조-17"
+    ],
+    "finding": "Future.result(timeout)는 결과를 기다리는 한도이며 실행 중 함수의 취소 보장은 별도예요. 180초와 295초의 기본값을 정해 주지는 않아요."
+  }
+]

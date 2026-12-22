@@ -1,0 +1,398 @@
+{
+  "missing": {
+    "80": 20,
+    "160": 10
+  },
+  "cases": [
+    {
+      "reason": "사실 확인 필요",
+      "repeats": 0,
+      "start": 1,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "사실 확인 필요",
+      "repeats": 2,
+      "start": 49,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "사실 확인 필요",
+      "repeats": 4,
+      "start": 97,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "사실 확인 필요",
+      "repeats": 6,
+      "start": 145,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "사실 확인 필요",
+      "repeats": 8,
+      "start": 193,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "사실 확인 필요",
+      "repeats": 10,
+      "start": 241,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "인계자 불명확",
+      "repeats": 0,
+      "start": 1,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "인계자 불명확",
+      "repeats": 2,
+      "start": 49,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "인계자 불명확",
+      "repeats": 4,
+      "start": 97,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "인계자 불명확",
+      "repeats": 6,
+      "start": 145,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "인계자 불명확",
+      "repeats": 8,
+      "start": 193,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "인계자 불명확",
+      "repeats": 10,
+      "start": 241,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "보호자 의견 상충",
+      "repeats": 0,
+      "start": 1,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "보호자 의견 상충",
+      "repeats": 2,
+      "start": 49,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "보호자 의견 상충",
+      "repeats": 4,
+      "start": 97,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "보호자 의견 상충",
+      "repeats": 6,
+      "start": 145,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "보호자 의견 상충",
+      "repeats": 8,
+      "start": 193,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "보호자 의견 상충",
+      "repeats": 10,
+      "start": 241,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "발생 시각 불명",
+      "repeats": 0,
+      "start": 1,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "발생 시각 불명",
+      "repeats": 2,
+      "start": 49,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "발생 시각 불명",
+      "repeats": 4,
+      "start": 97,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "발생 시각 불명",
+      "repeats": 6,
+      "start": 145,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "발생 시각 불명",
+      "repeats": 8,
+      "start": 193,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "발생 시각 불명",
+      "repeats": 10,
+      "start": 241,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "기록 대조 필요",
+      "repeats": 0,
+      "start": 1,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "기록 대조 필요",
+      "repeats": 2,
+      "start": 49,
+      "80": {
+        "length": 80,
+        "missing": false
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "기록 대조 필요",
+      "repeats": 4,
+      "start": 97,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "기록 대조 필요",
+      "repeats": 6,
+      "start": 145,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": false
+      }
+    },
+    {
+      "reason": "기록 대조 필요",
+      "repeats": 8,
+      "start": 193,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    },
+    {
+      "reason": "기록 대조 필요",
+      "repeats": 10,
+      "start": 241,
+      "80": {
+        "length": 80,
+        "missing": true
+      },
+      "160": {
+        "length": 160,
+        "missing": true
+      }
+    }
+  ]
+}

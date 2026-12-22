@@ -3,11 +3,8 @@
 from datetime import datetime, timedelta
 from unittest.mock import Mock
 
-import pytest
-
 from app.api.schemas.meetups import MeetupIn
 from app.core import note_activities, users
-from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.daily_notes import notes
@@ -38,9 +35,10 @@ def test_activity_photos_keep_selection_order_and_check_consent(teacher, monkeyp
     revoke(seed.PARENT, "ai_processing")
     for name in ("legacy", "a"):
         design(monkeypatch, name)
-        with pytest.raises(ApiError, match="VALIDATION_FAILED"):
-            notes.suggest_activities(teacher, seed.CLASS_STAR, body)
-    assert suggest.call_count == 2
+        result = notes.suggest_activities(teacher, seed.CLASS_STAR, body)
+        assert result.activities == [] and result.skipped_photo_count == 2
+        assert {p.photo_id for p in result.skipped_photos} == set(body.photo_ids)
+    assert suggest.call_count == 4
 
 
 def test_meetup_avoids_visible_calendar_range(seeded_db, monkeypatch):

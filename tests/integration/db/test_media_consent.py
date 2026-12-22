@@ -111,8 +111,9 @@ def test_saved_photo_before_activity_suggestion(scene, seeded_db, db_client, mon
     response = suggest(db_client, auth(seed.TEACHER), [key])
     print("[TEST] activity", scene.name, scene.size, response.status_code, "provider", provider.call_count)
     if scene.size:
-        assert (response.status_code, provider.call_count) == (422, 0)
-        assert response.json()["error"]["details"]["photo_id"] == key
+        assert (response.status_code, provider.call_count) == (200, 0)
+        assert response.json()["skipped_photos"][0]["photo_id"] == key
+        assert response.json()["activities"] == []
     else:
         assert response.status_code == 200 and provider.call_count == 1
 

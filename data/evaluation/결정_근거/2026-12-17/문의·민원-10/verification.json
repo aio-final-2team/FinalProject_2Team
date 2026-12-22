@@ -1,0 +1,256 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "timeout_cases": 540,
+  "queue_loss_cases": 90,
+  "summary": [
+    {
+      "repeat": 1,
+      "limit": 90,
+      "group": "delay",
+      "cases": 30,
+      "completed": 4,
+      "unnecessary_handoff": 26,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 4,
+        "ai_timeout": 26
+      }
+    },
+    {
+      "repeat": 1,
+      "limit": 90,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    },
+    {
+      "repeat": 1,
+      "limit": 180,
+      "group": "delay",
+      "cases": 30,
+      "completed": 9,
+      "unnecessary_handoff": 21,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 9,
+        "ai_timeout": 21
+      }
+    },
+    {
+      "repeat": 1,
+      "limit": 180,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    },
+    {
+      "repeat": 1,
+      "limit": 300,
+      "group": "delay",
+      "cases": 30,
+      "completed": 15,
+      "unnecessary_handoff": 15,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 15,
+        "ai_timeout": 15
+      }
+    },
+    {
+      "repeat": 1,
+      "limit": 300,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    },
+    {
+      "repeat": 2,
+      "limit": 90,
+      "group": "delay",
+      "cases": 30,
+      "completed": 4,
+      "unnecessary_handoff": 26,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 4,
+        "ai_timeout": 26
+      }
+    },
+    {
+      "repeat": 2,
+      "limit": 90,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    },
+    {
+      "repeat": 2,
+      "limit": 180,
+      "group": "delay",
+      "cases": 30,
+      "completed": 9,
+      "unnecessary_handoff": 21,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 9,
+        "ai_timeout": 21
+      }
+    },
+    {
+      "repeat": 2,
+      "limit": 180,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    },
+    {
+      "repeat": 2,
+      "limit": 300,
+      "group": "delay",
+      "cases": 30,
+      "completed": 15,
+      "unnecessary_handoff": 15,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 15,
+        "ai_timeout": 15
+      }
+    },
+    {
+      "repeat": 2,
+      "limit": 300,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    },
+    {
+      "repeat": 3,
+      "limit": 90,
+      "group": "delay",
+      "cases": 30,
+      "completed": 4,
+      "unnecessary_handoff": 26,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 4,
+        "ai_timeout": 26
+      }
+    },
+    {
+      "repeat": 3,
+      "limit": 90,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    },
+    {
+      "repeat": 3,
+      "limit": 180,
+      "group": "delay",
+      "cases": 30,
+      "completed": 9,
+      "unnecessary_handoff": 21,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 9,
+        "ai_timeout": 21
+      }
+    },
+    {
+      "repeat": 3,
+      "limit": 180,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    },
+    {
+      "repeat": 3,
+      "limit": 300,
+      "group": "delay",
+      "cases": 30,
+      "completed": 15,
+      "unnecessary_handoff": 15,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "completed": 15,
+        "ai_timeout": 15
+      }
+    },
+    {
+      "repeat": 3,
+      "limit": 300,
+      "group": "failure",
+      "cases": 30,
+      "completed": 0,
+      "unnecessary_handoff": 0,
+      "missing": 0,
+      "extra_cards": 0,
+      "reasons": {
+        "ai_failed": 30
+      }
+    }
+  ],
+  "external_model_calls": 0,
+  "source_sha256": {
+    "measure.py": "19b523ee595a4ec621751e593284f68235366591785b6edf2c3a7ac90521a0b0",
+    "results.json": "48fc430431af252d4244e1516aa0360057701f16efbdfcaa329f6c9648c91d8d",
+    "run.log": "9635ae0932292775aa73b11336cd8531161ce1213802ccda644e4165ae633ff8"
+  }
+}

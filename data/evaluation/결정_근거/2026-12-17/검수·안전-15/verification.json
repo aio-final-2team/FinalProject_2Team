@@ -1,0 +1,10 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_at": "2026-12-17",
+  "strength": "측정(가상 분포)",
+  "execution": "local product function",
+  "backend": "none",
+  "model_network_calls": 0,
+  "source": "A `agents/guardrails/injection.py:5-14` · A `apps/api/app/modules/documents/ingest.py:206-226` · A `apps/api/app/modules/documents/search.py:126` · A `agents/graphs/answer.py:365,396`",
+  "limitations": "다섯 주제마다 일반 안내 4개·정상 용어와 제목 인용 2개·목록에 해당하는 지시 4개를 미리 구분한 가상 분포예요. 실제 판정 함수로 검색 전 후보 집합만 비교했어요. DB 검색 순위·최종 회신 품질·목록 밖 탐지율을 재지 않았어요. 10/30은 이 표본의 결과로 운영 오탐률이 아니에요."
+}

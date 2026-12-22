@@ -12,22 +12,34 @@ from app.mock.consultation_video import _booking
 is_mock = True
 
 
+def _consented(state, req, org_id, parent):
+    child = state.children.get(req.child_id)
+    return (parent is not None and parent.role == "parent" and child is not None
+            and parent.org_id == child.org_id == req.org_id == org_id
+            and parent.id in child.guardian_ids
+            and (org_id, parent.id, "ai_processing", CONSENT_VERSION) in state.consents)
+
+
+def guardian_of(note):
+    """분석 직전에 상담을 요청한 보호자가 지금 AI 처리에 동의했으면 그 보호자를 돌려줘요."""
+    with store._lock:
+        state = store.state()
+        req = state.requests[state.bookings[note["booking_id"]].request_id]
+        parent = state.users.get(req.requester_id)
+        return parent if _consented(state, req, note["org_id"], parent) else None
+
+
 @contextmanager
 def edit(user, booking_id, *, for_upload=False):
     with store._lock:
-        _, req = _booking(user, booking_id)
+        booking, req = _booking(user, booking_id)
         state = store.state()
         original = state.consultation_notes.get(booking_id)
         box = {"note": deepcopy(original)}
         if for_upload:
+            box["booking_status"] = booking.status
             parent = state.users.get(req.requester_id)
-            child = state.children.get(req.child_id)
-            box["guardian_ai_consent"] = (
-                parent is not None and parent.role == "parent" and child is not None
-                and parent.org_id == child.org_id == req.org_id == user.org_id
-                and parent.id in child.guardian_ids
-                and (user.org_id, parent.id, "ai_processing", CONSENT_VERSION) in state.consents
-            )
+            box["guardian_ai_consent"] = _consented(state, req, user.org_id, parent)
             box["guardian"] = parent
         yield box
         if box["note"] != original:

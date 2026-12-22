@@ -6542,6 +6542,7 @@ paths:
       tags:
       - 교사 사진 정리
       summary: Upload
+      description: 파일 오류는 details.filename·problem으로 알려요. 하나라도 실패하면 묶음 전체를 저장하지 않아요.
       operationId: upload_api_v1_classrooms__classroom_id__class_photos_post
       security:
       - HTTPBearer: []
@@ -7333,7 +7334,6 @@ components:
             $ref: '#/components/schemas/SuggestedActivity'
           type: array
           maxItems: 6
-          minItems: 1
           title: Activities
         unused_photo_ids:
           items:
@@ -7341,6 +7341,15 @@ components:
             format: uuid
           type: array
           title: Unused Photo Ids
+        skipped_photos:
+          items:
+            $ref: '#/components/schemas/SkippedPhoto'
+          type: array
+          title: Skipped Photos
+        skipped_photo_count:
+          type: integer
+          title: Skipped Photo Count
+          default: 0
       type: object
       required:
       - activities
@@ -9677,6 +9686,29 @@ components:
       - total
       - started_at
       title: EvalView
+    EventReview:
+      properties:
+        document_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Document Id
+        document_title:
+          type: string
+          title: Document Title
+        conflicts:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Conflicts
+      type: object
+      required:
+      - document_id
+      - document_title
+      - conflicts
+      title: EventReview
     EventView:
       properties:
         id:
@@ -13299,6 +13331,20 @@ components:
       - memberships
       - pending_invites
       title: SignupOut
+    SkippedPhoto:
+      properties:
+        photo_id:
+          type: string
+          format: uuid
+          title: Photo Id
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - photo_id
+      - reason
+      title: SkippedPhoto
     SlotChoicesIn:
       properties:
         slot_ids:
@@ -13784,6 +13830,20 @@ components:
             - create_followup
           type: array
           title: Allowed Actions
+        child_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Child Name
+        request_preview:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Preview
+        event_check:
+          anyOf:
+          - $ref: '#/components/schemas/EventReview'
+          - type: 'null'
       type: object
       required:
       - id

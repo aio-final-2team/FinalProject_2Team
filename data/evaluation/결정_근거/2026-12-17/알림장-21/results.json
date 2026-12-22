@@ -1,0 +1,4865 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "repeat": 1,
+      "cap": 5,
+      "wanted": "cc854110-d444-4387-a10c-16d0862290a3",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "cc854110-d444-4387-a10c-16d0862290a3",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "cc854110-d444-4387-a10c-16d0862290a3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "3a8bb04b-c89a-4cda-85ad-6cfad3a7157d",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "3a8bb04b-c89a-4cda-85ad-6cfad3a7157d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "26c1c833-600d-44d5-b3cd-321120018d8e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "26c1c833-600d-44d5-b3cd-321120018d8e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "c5293b46-4fc8-4ca8-9a43-16ada510927d",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "c5293b46-4fc8-4ca8-9a43-16ada510927d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "21034c98-69ee-4109-9ccf-3c3835dc8d4e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "21034c98-69ee-4109-9ccf-3c3835dc8d4e"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 1,
+      "cap": 10,
+      "wanted": "cc854110-d444-4387-a10c-16d0862290a3",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "cc854110-d444-4387-a10c-16d0862290a3",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "cc854110-d444-4387-a10c-16d0862290a3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "3a8bb04b-c89a-4cda-85ad-6cfad3a7157d",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "3a8bb04b-c89a-4cda-85ad-6cfad3a7157d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "26c1c833-600d-44d5-b3cd-321120018d8e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "26c1c833-600d-44d5-b3cd-321120018d8e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "c5293b46-4fc8-4ca8-9a43-16ada510927d",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "c5293b46-4fc8-4ca8-9a43-16ada510927d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "21034c98-69ee-4109-9ccf-3c3835dc8d4e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "21034c98-69ee-4109-9ccf-3c3835dc8d4e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "450b3730-f4e8-4db2-9075-1bcb58a6905f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "450b3730-f4e8-4db2-9075-1bcb58a6905f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "0a0b0acf-0493-4c20-899c-49b9d8b2dec2",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "0a0b0acf-0493-4c20-899c-49b9d8b2dec2"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "25a231c8-78a9-469a-9fe5-421340df6a34",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "25a231c8-78a9-469a-9fe5-421340df6a34"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "1510d470-ae69-443f-8de0-19cf60131d15",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1510d470-ae69-443f-8de0-19cf60131d15"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "aa527f2b-ebf5-4a9e-ba60-f34afbceb2b2",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "aa527f2b-ebf5-4a9e-ba60-f34afbceb2b2"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 2,
+      "cap": 5,
+      "wanted": "233e8659-51ec-4abf-8349-643ba1195853",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "1d418ca9-9bd2-49cb-bdc4-4b66a9e3f5be",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1d418ca9-9bd2-49cb-bdc4-4b66a9e3f5be"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "233e8659-51ec-4abf-8349-643ba1195853",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "233e8659-51ec-4abf-8349-643ba1195853"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "5729cb08-bb73-46e2-bc95-880512ac16fe",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "5729cb08-bb73-46e2-bc95-880512ac16fe"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "13263995-ce6b-462a-bc89-14e815723b17",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "13263995-ce6b-462a-bc89-14e815723b17"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "4e11f48a-e9a7-4396-a024-9ab77a7d4ce2",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "4e11f48a-e9a7-4396-a024-9ab77a7d4ce2"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 2,
+      "cap": 10,
+      "wanted": "233e8659-51ec-4abf-8349-643ba1195853",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "1d418ca9-9bd2-49cb-bdc4-4b66a9e3f5be",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1d418ca9-9bd2-49cb-bdc4-4b66a9e3f5be"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "233e8659-51ec-4abf-8349-643ba1195853",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "233e8659-51ec-4abf-8349-643ba1195853"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "5729cb08-bb73-46e2-bc95-880512ac16fe",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "5729cb08-bb73-46e2-bc95-880512ac16fe"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "13263995-ce6b-462a-bc89-14e815723b17",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "13263995-ce6b-462a-bc89-14e815723b17"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "4e11f48a-e9a7-4396-a024-9ab77a7d4ce2",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "4e11f48a-e9a7-4396-a024-9ab77a7d4ce2"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "235c8b3d-6a6c-4938-9333-7671d38a7cf9",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "235c8b3d-6a6c-4938-9333-7671d38a7cf9"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "9f1a6194-3b08-4b19-bf54-5834a4b94885",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "9f1a6194-3b08-4b19-bf54-5834a4b94885"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "0705e2d8-d9bc-4edc-8454-bf6e077fdcdb",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "0705e2d8-d9bc-4edc-8454-bf6e077fdcdb"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "c1ba526e-325b-40bf-9709-15426a26f009",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c1ba526e-325b-40bf-9709-15426a26f009"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "012f0b7d-8deb-4b94-979f-44be656d62b8",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "012f0b7d-8deb-4b94-979f-44be656d62b8"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 3,
+      "cap": 5,
+      "wanted": "d479bca1-fcfe-4333-8864-2d6a8939c69b",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "1b2ebfa8-76fd-481d-97a2-3b5a785beac8",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1b2ebfa8-76fd-481d-97a2-3b5a785beac8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "2f1d2696-3608-4bf7-9a2d-e2e6c6c7f71e",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "2f1d2696-3608-4bf7-9a2d-e2e6c6c7f71e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "d479bca1-fcfe-4333-8864-2d6a8939c69b",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "d479bca1-fcfe-4333-8864-2d6a8939c69b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "5bcd1152-1469-454b-8acf-96864edf3a1a",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "5bcd1152-1469-454b-8acf-96864edf3a1a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "8e39ab77-3ae6-4d3e-af30-18a3c6a8edc5",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "8e39ab77-3ae6-4d3e-af30-18a3c6a8edc5"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 3,
+      "cap": 10,
+      "wanted": "d479bca1-fcfe-4333-8864-2d6a8939c69b",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "1b2ebfa8-76fd-481d-97a2-3b5a785beac8",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1b2ebfa8-76fd-481d-97a2-3b5a785beac8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "2f1d2696-3608-4bf7-9a2d-e2e6c6c7f71e",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "2f1d2696-3608-4bf7-9a2d-e2e6c6c7f71e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "d479bca1-fcfe-4333-8864-2d6a8939c69b",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "d479bca1-fcfe-4333-8864-2d6a8939c69b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "5bcd1152-1469-454b-8acf-96864edf3a1a",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "5bcd1152-1469-454b-8acf-96864edf3a1a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "8e39ab77-3ae6-4d3e-af30-18a3c6a8edc5",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "8e39ab77-3ae6-4d3e-af30-18a3c6a8edc5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "b1ba26db-e8b5-4b9c-b6df-a67587c0f76e",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b1ba26db-e8b5-4b9c-b6df-a67587c0f76e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "fe79a52a-7656-40c2-9c0a-8a62dcdb22b1",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "fe79a52a-7656-40c2-9c0a-8a62dcdb22b1"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "d110dc59-e6c2-4e22-bf8d-fc153c269e4e",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "d110dc59-e6c2-4e22-bf8d-fc153c269e4e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "0c9abf90-c5f0-4f6a-a789-a97971a9a132",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "0c9abf90-c5f0-4f6a-a789-a97971a9a132"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "f07e0d6b-9bdc-4eb1-939a-57c7cde38d35",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "f07e0d6b-9bdc-4eb1-939a-57c7cde38d35"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 4,
+      "cap": 5,
+      "wanted": "8b039614-5436-4662-9180-9524cb849cfe",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "d4fe06c1-b792-471c-9818-6f2b3d6c9ae7",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "d4fe06c1-b792-471c-9818-6f2b3d6c9ae7"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "00b7444d-1a75-4645-ba34-7be43e36f8cb",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "00b7444d-1a75-4645-ba34-7be43e36f8cb"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "28044bf7-250e-436b-98be-44631f2d7ff4",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "28044bf7-250e-436b-98be-44631f2d7ff4"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "8b039614-5436-4662-9180-9524cb849cfe",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "8b039614-5436-4662-9180-9524cb849cfe"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "fd035c12-6fcb-4a21-bc40-d4db44636bd8",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "fd035c12-6fcb-4a21-bc40-d4db44636bd8"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 4,
+      "cap": 10,
+      "wanted": "8b039614-5436-4662-9180-9524cb849cfe",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "d4fe06c1-b792-471c-9818-6f2b3d6c9ae7",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "d4fe06c1-b792-471c-9818-6f2b3d6c9ae7"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "00b7444d-1a75-4645-ba34-7be43e36f8cb",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "00b7444d-1a75-4645-ba34-7be43e36f8cb"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "28044bf7-250e-436b-98be-44631f2d7ff4",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "28044bf7-250e-436b-98be-44631f2d7ff4"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "8b039614-5436-4662-9180-9524cb849cfe",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "8b039614-5436-4662-9180-9524cb849cfe"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "fd035c12-6fcb-4a21-bc40-d4db44636bd8",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "fd035c12-6fcb-4a21-bc40-d4db44636bd8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "ab126079-76ab-4362-93f5-f2ad9029ed4a",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "ab126079-76ab-4362-93f5-f2ad9029ed4a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "da2a8ce7-e2b4-463d-91b3-3b839d424c7e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "da2a8ce7-e2b4-463d-91b3-3b839d424c7e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "b7758620-0935-43b7-a300-11506c5d5d82",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b7758620-0935-43b7-a300-11506c5d5d82"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "63d5282f-0576-4106-94da-525c545c4e84",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "63d5282f-0576-4106-94da-525c545c4e84"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "aefc3c93-0851-4c2d-a264-6bc50c34a0e4",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "aefc3c93-0851-4c2d-a264-6bc50c34a0e4"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 5,
+      "cap": 5,
+      "wanted": "c767bd0f-b6e5-4c7b-9838-5ed1e2756510",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "ef29f08e-57c8-4332-9cd1-b1dcf498f22b",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ef29f08e-57c8-4332-9cd1-b1dcf498f22b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "b31a7985-7959-4a31-9f97-993df40e67ef",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b31a7985-7959-4a31-9f97-993df40e67ef"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "cc938903-4430-4282-a0c4-c22cbff2bbf6",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "cc938903-4430-4282-a0c4-c22cbff2bbf6"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "5af541e4-8fe9-4242-a914-995141ced6a8",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "5af541e4-8fe9-4242-a914-995141ced6a8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "c767bd0f-b6e5-4c7b-9838-5ed1e2756510",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c767bd0f-b6e5-4c7b-9838-5ed1e2756510"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 5,
+      "cap": 10,
+      "wanted": "c767bd0f-b6e5-4c7b-9838-5ed1e2756510",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "ef29f08e-57c8-4332-9cd1-b1dcf498f22b",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ef29f08e-57c8-4332-9cd1-b1dcf498f22b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "b31a7985-7959-4a31-9f97-993df40e67ef",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b31a7985-7959-4a31-9f97-993df40e67ef"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "cc938903-4430-4282-a0c4-c22cbff2bbf6",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "cc938903-4430-4282-a0c4-c22cbff2bbf6"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "5af541e4-8fe9-4242-a914-995141ced6a8",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "5af541e4-8fe9-4242-a914-995141ced6a8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "c767bd0f-b6e5-4c7b-9838-5ed1e2756510",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c767bd0f-b6e5-4c7b-9838-5ed1e2756510"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "b3bfbe53-66be-4c6d-9831-edae66e8feb5",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b3bfbe53-66be-4c6d-9831-edae66e8feb5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "3bab7a66-c381-411f-b2fa-a840cac9ac07",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "3bab7a66-c381-411f-b2fa-a840cac9ac07"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "5452bc29-d35d-48d3-98fd-88a50d3a5af5",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "5452bc29-d35d-48d3-98fd-88a50d3a5af5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "4df8a4fc-cc8e-404e-85dd-e7ce7144bde4",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "4df8a4fc-cc8e-404e-85dd-e7ce7144bde4"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "9cd88d05-3342-4c1c-b0e7-6207837ba6ee",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "9cd88d05-3342-4c1c-b0e7-6207837ba6ee"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 6,
+      "cap": 5,
+      "wanted": "abfbe074-75b6-4d65-bffc-f6c6d3cb059c",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "d5bfaab8-74f2-485c-9c0e-dc3d6ced601f",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "d5bfaab8-74f2-485c-9c0e-dc3d6ced601f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "2eb676bb-f491-4275-ac9c-6debe4c3e81f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "2eb676bb-f491-4275-ac9c-6debe4c3e81f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "00d37e33-045d-44ec-940a-a4ecb14be402",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "00d37e33-045d-44ec-940a-a4ecb14be402"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "ad63bae0-224d-48c5-bd1e-002ecabccefb",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "ad63bae0-224d-48c5-bd1e-002ecabccefb"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "56d17ece-06d2-4df3-8574-45bbeb2006bd",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "56d17ece-06d2-4df3-8574-45bbeb2006bd"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 6,
+      "cap": 10,
+      "wanted": "abfbe074-75b6-4d65-bffc-f6c6d3cb059c",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "d5bfaab8-74f2-485c-9c0e-dc3d6ced601f",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "d5bfaab8-74f2-485c-9c0e-dc3d6ced601f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "2eb676bb-f491-4275-ac9c-6debe4c3e81f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "2eb676bb-f491-4275-ac9c-6debe4c3e81f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "00d37e33-045d-44ec-940a-a4ecb14be402",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "00d37e33-045d-44ec-940a-a4ecb14be402"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "ad63bae0-224d-48c5-bd1e-002ecabccefb",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "ad63bae0-224d-48c5-bd1e-002ecabccefb"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "56d17ece-06d2-4df3-8574-45bbeb2006bd",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "56d17ece-06d2-4df3-8574-45bbeb2006bd"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "abfbe074-75b6-4d65-bffc-f6c6d3cb059c",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "abfbe074-75b6-4d65-bffc-f6c6d3cb059c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "c4fc8ac4-0524-4a53-b761-447b5e8a337e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c4fc8ac4-0524-4a53-b761-447b5e8a337e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "c3492b90-d7ce-452f-b48b-16cb7df05894",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "c3492b90-d7ce-452f-b48b-16cb7df05894"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "cbad7f80-f14d-4e88-be0b-66b094446010",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "cbad7f80-f14d-4e88-be0b-66b094446010"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "11cef937-8f85-4296-9d56-d2632b9af4bb",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "11cef937-8f85-4296-9d56-d2632b9af4bb"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 7,
+      "cap": 5,
+      "wanted": "489a45fa-e03b-4734-b13e-5a6feb424ef5",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "a43a80e9-6f49-4f1f-bb3a-87823fd44c57",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "a43a80e9-6f49-4f1f-bb3a-87823fd44c57"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "2d58d4b9-3127-456a-8f66-2957271d6e00",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "2d58d4b9-3127-456a-8f66-2957271d6e00"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "95628b9d-73a9-444f-8784-324eb514cadc",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "95628b9d-73a9-444f-8784-324eb514cadc"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "51acff7f-acc9-4c72-a9e3-289b3074bf21",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "51acff7f-acc9-4c72-a9e3-289b3074bf21"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "7cf5c340-bba4-441c-ac0e-f9b89c659140",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "7cf5c340-bba4-441c-ac0e-f9b89c659140"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 7,
+      "cap": 10,
+      "wanted": "489a45fa-e03b-4734-b13e-5a6feb424ef5",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "a43a80e9-6f49-4f1f-bb3a-87823fd44c57",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "a43a80e9-6f49-4f1f-bb3a-87823fd44c57"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "2d58d4b9-3127-456a-8f66-2957271d6e00",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "2d58d4b9-3127-456a-8f66-2957271d6e00"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "95628b9d-73a9-444f-8784-324eb514cadc",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "95628b9d-73a9-444f-8784-324eb514cadc"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "51acff7f-acc9-4c72-a9e3-289b3074bf21",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "51acff7f-acc9-4c72-a9e3-289b3074bf21"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "7cf5c340-bba4-441c-ac0e-f9b89c659140",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "7cf5c340-bba4-441c-ac0e-f9b89c659140"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "006117f9-a8d2-451b-afde-7c71af4e6d0a",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "006117f9-a8d2-451b-afde-7c71af4e6d0a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "489a45fa-e03b-4734-b13e-5a6feb424ef5",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "489a45fa-e03b-4734-b13e-5a6feb424ef5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "f0366998-ecfd-4a6d-9753-e54a8e138521",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "f0366998-ecfd-4a6d-9753-e54a8e138521"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "b683981b-c1d9-41d4-ade3-9a1e48b560ae",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "b683981b-c1d9-41d4-ade3-9a1e48b560ae"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "8038bce2-1014-4c84-8a4f-08f4617f4238",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "8038bce2-1014-4c84-8a4f-08f4617f4238"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 8,
+      "cap": 5,
+      "wanted": "2a7c91f8-7ee6-422c-b347-0a26823ab4cf",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "04c321cd-9cd3-4a94-b354-3f6b7a5e3088",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "04c321cd-9cd3-4a94-b354-3f6b7a5e3088"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "041f5ca6-0aa8-46db-ae3c-12483b5fd96f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "041f5ca6-0aa8-46db-ae3c-12483b5fd96f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "166254e4-0c4f-4a88-ad54-75eacfd2b09b",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "166254e4-0c4f-4a88-ad54-75eacfd2b09b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "55db3c47-5b22-4e22-b544-7f069dfc74cf",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "55db3c47-5b22-4e22-b544-7f069dfc74cf"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "c7717161-f5d1-439a-9d59-0ef28e1ade60",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c7717161-f5d1-439a-9d59-0ef28e1ade60"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 8,
+      "cap": 10,
+      "wanted": "2a7c91f8-7ee6-422c-b347-0a26823ab4cf",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "04c321cd-9cd3-4a94-b354-3f6b7a5e3088",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "04c321cd-9cd3-4a94-b354-3f6b7a5e3088"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "041f5ca6-0aa8-46db-ae3c-12483b5fd96f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "041f5ca6-0aa8-46db-ae3c-12483b5fd96f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "166254e4-0c4f-4a88-ad54-75eacfd2b09b",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "166254e4-0c4f-4a88-ad54-75eacfd2b09b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "55db3c47-5b22-4e22-b544-7f069dfc74cf",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "55db3c47-5b22-4e22-b544-7f069dfc74cf"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "c7717161-f5d1-439a-9d59-0ef28e1ade60",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c7717161-f5d1-439a-9d59-0ef28e1ade60"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "3fff7e8e-ab04-4c85-bc37-0ff5eede2987",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "3fff7e8e-ab04-4c85-bc37-0ff5eede2987"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "6f39a3a5-10d8-4765-8c90-eae4f9954adf",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "6f39a3a5-10d8-4765-8c90-eae4f9954adf"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "2a7c91f8-7ee6-422c-b347-0a26823ab4cf",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "2a7c91f8-7ee6-422c-b347-0a26823ab4cf"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "ee047ef1-3224-4d84-9289-012496082c42",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ee047ef1-3224-4d84-9289-012496082c42"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "d16312a7-6cac-4dbe-8d96-b7714a959b9c",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "d16312a7-6cac-4dbe-8d96-b7714a959b9c"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 9,
+      "cap": 5,
+      "wanted": "8513cc58-7e41-4b57-b0c2-dd0f580e5f5d",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "a9fe8812-8323-462c-af3e-4c3aeaee7007",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "a9fe8812-8323-462c-af3e-4c3aeaee7007"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "d7a648dd-a8d9-4181-8d38-0071e62fef2f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "d7a648dd-a8d9-4181-8d38-0071e62fef2f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "1c8fe0f5-88fb-4527-8c1f-ba2510de5dc5",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1c8fe0f5-88fb-4527-8c1f-ba2510de5dc5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "7ba7ca30-50cc-4084-a0d0-5a0075a4510c",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "7ba7ca30-50cc-4084-a0d0-5a0075a4510c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "bad0e7c2-ab30-46ed-b2be-511a11caec8e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "bad0e7c2-ab30-46ed-b2be-511a11caec8e"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 9,
+      "cap": 10,
+      "wanted": "8513cc58-7e41-4b57-b0c2-dd0f580e5f5d",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "a9fe8812-8323-462c-af3e-4c3aeaee7007",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "a9fe8812-8323-462c-af3e-4c3aeaee7007"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "d7a648dd-a8d9-4181-8d38-0071e62fef2f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "d7a648dd-a8d9-4181-8d38-0071e62fef2f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "1c8fe0f5-88fb-4527-8c1f-ba2510de5dc5",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1c8fe0f5-88fb-4527-8c1f-ba2510de5dc5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "7ba7ca30-50cc-4084-a0d0-5a0075a4510c",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "7ba7ca30-50cc-4084-a0d0-5a0075a4510c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "bad0e7c2-ab30-46ed-b2be-511a11caec8e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "bad0e7c2-ab30-46ed-b2be-511a11caec8e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "88b50959-8ea0-455c-8bbd-9c710fd79466",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "88b50959-8ea0-455c-8bbd-9c710fd79466"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "b9afd0b6-4bc7-4c5f-a2b1-4252cc7581c9",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "b9afd0b6-4bc7-4c5f-a2b1-4252cc7581c9"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "03c8b8b8-2231-4a27-8385-04c8031e1220",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "03c8b8b8-2231-4a27-8385-04c8031e1220"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "8513cc58-7e41-4b57-b0c2-dd0f580e5f5d",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "8513cc58-7e41-4b57-b0c2-dd0f580e5f5d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "85b009bc-a92d-4a6f-9743-558b46933ff0",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "85b009bc-a92d-4a6f-9743-558b46933ff0"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 10,
+      "cap": 5,
+      "wanted": "f2c10bc9-51cc-49cc-908a-b5d4266dc9b5",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "a9220c16-cdbb-4708-8378-816efb17015f",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "a9220c16-cdbb-4708-8378-816efb17015f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "d07e4a60-f515-4353-964f-3c285ee6eb22",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "d07e4a60-f515-4353-964f-3c285ee6eb22"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "ad5781c4-8a64-4c43-a983-d554624c3fa3",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ad5781c4-8a64-4c43-a983-d554624c3fa3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "242c0552-5071-4f10-a57e-4b2662f2ebb4",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "242c0552-5071-4f10-a57e-4b2662f2ebb4"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "c0cfb3a4-1cfc-4193-ad92-bb63b68edce5",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c0cfb3a4-1cfc-4193-ad92-bb63b68edce5"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 10,
+      "cap": 10,
+      "wanted": "f2c10bc9-51cc-49cc-908a-b5d4266dc9b5",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "a9220c16-cdbb-4708-8378-816efb17015f",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "a9220c16-cdbb-4708-8378-816efb17015f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "d07e4a60-f515-4353-964f-3c285ee6eb22",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "d07e4a60-f515-4353-964f-3c285ee6eb22"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "ad5781c4-8a64-4c43-a983-d554624c3fa3",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ad5781c4-8a64-4c43-a983-d554624c3fa3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "242c0552-5071-4f10-a57e-4b2662f2ebb4",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "242c0552-5071-4f10-a57e-4b2662f2ebb4"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "c0cfb3a4-1cfc-4193-ad92-bb63b68edce5",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c0cfb3a4-1cfc-4193-ad92-bb63b68edce5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "53a01cce-16e0-40bc-8c51-3f1e0e227b31",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "53a01cce-16e0-40bc-8c51-3f1e0e227b31"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "e44bc407-8f80-4fdd-8786-f796cd89da63",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "e44bc407-8f80-4fdd-8786-f796cd89da63"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "6d29a1f7-f75c-4aa4-8f46-c9fc2d561064",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "6d29a1f7-f75c-4aa4-8f46-c9fc2d561064"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "2949fe8b-cfcc-4e25-9894-5d4d872f1adc",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "2949fe8b-cfcc-4e25-9894-5d4d872f1adc"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "f2c10bc9-51cc-49cc-908a-b5d4266dc9b5",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "f2c10bc9-51cc-49cc-908a-b5d4266dc9b5"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 11,
+      "cap": 5,
+      "wanted": "6e10fa8c-2ced-4aef-973f-f55903ce1c0e",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "6e10fa8c-2ced-4aef-973f-f55903ce1c0e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "6e10fa8c-2ced-4aef-973f-f55903ce1c0e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "ac5d46ab-45c9-49dd-9b8b-596101f4709f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "ac5d46ab-45c9-49dd-9b8b-596101f4709f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "a3e6e6f9-3538-4d4a-a852-969c0de34423",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "a3e6e6f9-3538-4d4a-a852-969c0de34423"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "77fb9e31-b917-4d83-aa4c-7b64c3e7c760",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "77fb9e31-b917-4d83-aa4c-7b64c3e7c760"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "b914c175-e489-4abe-a74f-f5998667a1b7",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "b914c175-e489-4abe-a74f-f5998667a1b7"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 11,
+      "cap": 10,
+      "wanted": "6e10fa8c-2ced-4aef-973f-f55903ce1c0e",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "6e10fa8c-2ced-4aef-973f-f55903ce1c0e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "6e10fa8c-2ced-4aef-973f-f55903ce1c0e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "ac5d46ab-45c9-49dd-9b8b-596101f4709f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "ac5d46ab-45c9-49dd-9b8b-596101f4709f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "a3e6e6f9-3538-4d4a-a852-969c0de34423",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "a3e6e6f9-3538-4d4a-a852-969c0de34423"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "77fb9e31-b917-4d83-aa4c-7b64c3e7c760",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "77fb9e31-b917-4d83-aa4c-7b64c3e7c760"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "b914c175-e489-4abe-a74f-f5998667a1b7",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "b914c175-e489-4abe-a74f-f5998667a1b7"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "b7e40235-59f5-41d8-8f9e-2aa402b11688",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b7e40235-59f5-41d8-8f9e-2aa402b11688"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "945943b3-4886-4baf-8e94-904364cad96b",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "945943b3-4886-4baf-8e94-904364cad96b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "9b9ce137-d71f-48e0-a7fa-2d0abfb2d5bc",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "9b9ce137-d71f-48e0-a7fa-2d0abfb2d5bc"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "1637939d-ff2c-4bf4-87a6-3ef7673a9a59",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1637939d-ff2c-4bf4-87a6-3ef7673a9a59"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "5099368a-7d61-40b1-b506-afb032420523",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "5099368a-7d61-40b1-b506-afb032420523"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 12,
+      "cap": 5,
+      "wanted": "7c18a86a-6b0d-4f35-a7d2-c8717e6b489f",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "1287ce82-3f71-4b1c-ac42-9d99a4f4133f",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1287ce82-3f71-4b1c-ac42-9d99a4f4133f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "7c18a86a-6b0d-4f35-a7d2-c8717e6b489f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "7c18a86a-6b0d-4f35-a7d2-c8717e6b489f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "deb294d3-26cc-4a6a-8836-70025781a94e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "deb294d3-26cc-4a6a-8836-70025781a94e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "99f140de-5862-4667-99f1-874be98e8127",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "99f140de-5862-4667-99f1-874be98e8127"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "6f2eafe4-0aaa-4b14-97b0-50b83e745e6f",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "6f2eafe4-0aaa-4b14-97b0-50b83e745e6f"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 12,
+      "cap": 10,
+      "wanted": "7c18a86a-6b0d-4f35-a7d2-c8717e6b489f",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "1287ce82-3f71-4b1c-ac42-9d99a4f4133f",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1287ce82-3f71-4b1c-ac42-9d99a4f4133f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "7c18a86a-6b0d-4f35-a7d2-c8717e6b489f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "7c18a86a-6b0d-4f35-a7d2-c8717e6b489f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "deb294d3-26cc-4a6a-8836-70025781a94e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "deb294d3-26cc-4a6a-8836-70025781a94e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "99f140de-5862-4667-99f1-874be98e8127",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "99f140de-5862-4667-99f1-874be98e8127"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "6f2eafe4-0aaa-4b14-97b0-50b83e745e6f",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "6f2eafe4-0aaa-4b14-97b0-50b83e745e6f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "40aeadbb-92d0-473b-9768-6d64d3c6f4d6",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "40aeadbb-92d0-473b-9768-6d64d3c6f4d6"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "88e4bd94-e6db-43b9-8335-4db7347b6647",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "88e4bd94-e6db-43b9-8335-4db7347b6647"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "1c394baa-eb8f-4e7d-b225-f5efa734f8f3",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "1c394baa-eb8f-4e7d-b225-f5efa734f8f3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "8f9e514e-cdf5-4b53-8998-c1ce205786e2",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "8f9e514e-cdf5-4b53-8998-c1ce205786e2"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "adedd6ce-d0ec-4aa9-a15f-ab7afe6e9613",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "adedd6ce-d0ec-4aa9-a15f-ab7afe6e9613"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 13,
+      "cap": 5,
+      "wanted": "5f2566c4-223f-4a1a-9752-497d7ccea837",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "c74e7a1f-9a76-4bbf-b6ad-8ed1387b980c",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c74e7a1f-9a76-4bbf-b6ad-8ed1387b980c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "413613bb-008f-402c-9ade-b01f802eb43f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "413613bb-008f-402c-9ade-b01f802eb43f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "5f2566c4-223f-4a1a-9752-497d7ccea837",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "5f2566c4-223f-4a1a-9752-497d7ccea837"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "67082c13-6935-4233-bd86-1103cbaee201",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "67082c13-6935-4233-bd86-1103cbaee201"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "e46b14c8-4c33-46d7-8266-f89dbed59ba1",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "e46b14c8-4c33-46d7-8266-f89dbed59ba1"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 13,
+      "cap": 10,
+      "wanted": "5f2566c4-223f-4a1a-9752-497d7ccea837",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "c74e7a1f-9a76-4bbf-b6ad-8ed1387b980c",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c74e7a1f-9a76-4bbf-b6ad-8ed1387b980c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "413613bb-008f-402c-9ade-b01f802eb43f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "413613bb-008f-402c-9ade-b01f802eb43f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "5f2566c4-223f-4a1a-9752-497d7ccea837",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "5f2566c4-223f-4a1a-9752-497d7ccea837"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "67082c13-6935-4233-bd86-1103cbaee201",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "67082c13-6935-4233-bd86-1103cbaee201"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "e46b14c8-4c33-46d7-8266-f89dbed59ba1",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "e46b14c8-4c33-46d7-8266-f89dbed59ba1"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "1580deba-7b0b-47f0-9796-8dc7ed85ef48",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "1580deba-7b0b-47f0-9796-8dc7ed85ef48"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "9e4b8f59-a00b-4a67-b2e6-02f6ecccd9ca",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "9e4b8f59-a00b-4a67-b2e6-02f6ecccd9ca"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "a0894bc1-7043-4ecc-8f08-c688575c0f67",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "a0894bc1-7043-4ecc-8f08-c688575c0f67"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "c5a6fb4c-e296-4c93-b39b-c5c3936f06b6",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c5a6fb4c-e296-4c93-b39b-c5c3936f06b6"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "5266626a-8abb-41a5-a0b4-6e4ed0832e26",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "5266626a-8abb-41a5-a0b4-6e4ed0832e26"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 14,
+      "cap": 5,
+      "wanted": "9f9dda36-3fe7-4c2d-b28e-6cd8411cc7e6",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "bfd06017-6e8e-43b5-b4ca-c274dcf993e3",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "bfd06017-6e8e-43b5-b4ca-c274dcf993e3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "e2d6e92a-6167-4d19-86fe-8d6fc4185ada",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "e2d6e92a-6167-4d19-86fe-8d6fc4185ada"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "7d16c252-ef06-4a4c-8bd8-446d6fda48c3",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "7d16c252-ef06-4a4c-8bd8-446d6fda48c3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "9f9dda36-3fe7-4c2d-b28e-6cd8411cc7e6",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "9f9dda36-3fe7-4c2d-b28e-6cd8411cc7e6"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "ada984c9-1c42-498d-bff1-9eb9a9bbd9bb",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ada984c9-1c42-498d-bff1-9eb9a9bbd9bb"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 14,
+      "cap": 10,
+      "wanted": "9f9dda36-3fe7-4c2d-b28e-6cd8411cc7e6",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "bfd06017-6e8e-43b5-b4ca-c274dcf993e3",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "bfd06017-6e8e-43b5-b4ca-c274dcf993e3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "e2d6e92a-6167-4d19-86fe-8d6fc4185ada",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "e2d6e92a-6167-4d19-86fe-8d6fc4185ada"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "7d16c252-ef06-4a4c-8bd8-446d6fda48c3",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "7d16c252-ef06-4a4c-8bd8-446d6fda48c3"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "9f9dda36-3fe7-4c2d-b28e-6cd8411cc7e6",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "9f9dda36-3fe7-4c2d-b28e-6cd8411cc7e6"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "ada984c9-1c42-498d-bff1-9eb9a9bbd9bb",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ada984c9-1c42-498d-bff1-9eb9a9bbd9bb"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "5c1cfe35-7579-4087-92fd-ef999baed993",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "5c1cfe35-7579-4087-92fd-ef999baed993"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "c0a70538-aca9-49db-8155-f9139e5a4b1e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "c0a70538-aca9-49db-8155-f9139e5a4b1e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "cbbb9929-2440-4d56-9119-34ac5df1495c",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "cbbb9929-2440-4d56-9119-34ac5df1495c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "90a7132a-55e5-44e3-b67b-f782f2a0b520",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "90a7132a-55e5-44e3-b67b-f782f2a0b520"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "69af1afe-d998-47b6-bda7-441a7046313d",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "69af1afe-d998-47b6-bda7-441a7046313d"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 15,
+      "cap": 5,
+      "wanted": "939032b0-bfe5-4890-be48-f9f12b77653d",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "dc0a28c3-03b8-454f-8b96-b1cb9e4e011a",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "dc0a28c3-03b8-454f-8b96-b1cb9e4e011a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "6f27b36d-dc3c-42ce-9fa6-bbaaab7056e8",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "6f27b36d-dc3c-42ce-9fa6-bbaaab7056e8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "f1385fe1-52a0-467a-a043-c09f9b65f7c1",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "f1385fe1-52a0-467a-a043-c09f9b65f7c1"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "907b8654-934c-475d-92d8-ace7e474be7b",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "907b8654-934c-475d-92d8-ace7e474be7b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "939032b0-bfe5-4890-be48-f9f12b77653d",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "939032b0-bfe5-4890-be48-f9f12b77653d"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 15,
+      "cap": 10,
+      "wanted": "939032b0-bfe5-4890-be48-f9f12b77653d",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "dc0a28c3-03b8-454f-8b96-b1cb9e4e011a",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "dc0a28c3-03b8-454f-8b96-b1cb9e4e011a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "6f27b36d-dc3c-42ce-9fa6-bbaaab7056e8",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "6f27b36d-dc3c-42ce-9fa6-bbaaab7056e8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "f1385fe1-52a0-467a-a043-c09f9b65f7c1",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "f1385fe1-52a0-467a-a043-c09f9b65f7c1"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "907b8654-934c-475d-92d8-ace7e474be7b",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "907b8654-934c-475d-92d8-ace7e474be7b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "939032b0-bfe5-4890-be48-f9f12b77653d",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "939032b0-bfe5-4890-be48-f9f12b77653d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "96f88164-3658-4354-96ce-8e70bbd131c9",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "96f88164-3658-4354-96ce-8e70bbd131c9"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "86a225c9-c64a-4ffe-a88c-7a13433aa776",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "86a225c9-c64a-4ffe-a88c-7a13433aa776"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "eb83cdb7-a3f5-454f-89ce-97f303e67ad0",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "eb83cdb7-a3f5-454f-89ce-97f303e67ad0"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "7b15b38d-3a16-45a2-a2f6-66c60ee3c666",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "7b15b38d-3a16-45a2-a2f6-66c60ee3c666"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "9abade84-398c-4896-ac17-5c3dee1943fa",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "9abade84-398c-4896-ac17-5c3dee1943fa"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 16,
+      "cap": 5,
+      "wanted": "206649e2-c861-4290-a23d-92cb6ee061c1",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "394f20f0-caf2-4749-8f15-dc74c21cb8f8",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "394f20f0-caf2-4749-8f15-dc74c21cb8f8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "ec8c3c1d-1ffe-445c-a021-4ea8de2f122e",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "ec8c3c1d-1ffe-445c-a021-4ea8de2f122e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "839bbd44-e67d-4fcb-a581-b7639eb40047",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "839bbd44-e67d-4fcb-a581-b7639eb40047"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "78d3d925-00ed-4ae6-afe8-47c76f6e573e",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "78d3d925-00ed-4ae6-afe8-47c76f6e573e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "ee88e04d-438b-4bff-aafa-97cac9d34f04",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ee88e04d-438b-4bff-aafa-97cac9d34f04"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 16,
+      "cap": 10,
+      "wanted": "206649e2-c861-4290-a23d-92cb6ee061c1",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "394f20f0-caf2-4749-8f15-dc74c21cb8f8",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "394f20f0-caf2-4749-8f15-dc74c21cb8f8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "ec8c3c1d-1ffe-445c-a021-4ea8de2f122e",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "ec8c3c1d-1ffe-445c-a021-4ea8de2f122e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "839bbd44-e67d-4fcb-a581-b7639eb40047",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "839bbd44-e67d-4fcb-a581-b7639eb40047"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "78d3d925-00ed-4ae6-afe8-47c76f6e573e",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "78d3d925-00ed-4ae6-afe8-47c76f6e573e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "ee88e04d-438b-4bff-aafa-97cac9d34f04",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "ee88e04d-438b-4bff-aafa-97cac9d34f04"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "206649e2-c861-4290-a23d-92cb6ee061c1",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "206649e2-c861-4290-a23d-92cb6ee061c1"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "eb7e85f0-1a44-46b7-abe1-87f67582c615",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "eb7e85f0-1a44-46b7-abe1-87f67582c615"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "e236818b-434f-4f34-9691-45b84d10e1b5",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "e236818b-434f-4f34-9691-45b84d10e1b5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "1fa4a42d-6d68-495d-96f2-bc40c8fb81cf",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "1fa4a42d-6d68-495d-96f2-bc40c8fb81cf"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "18083ed8-9765-4898-8d45-f3045b8cfe9a",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "18083ed8-9765-4898-8d45-f3045b8cfe9a"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 17,
+      "cap": 5,
+      "wanted": "adc1a998-3f08-4765-8a7c-08f69118608c",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "57901348-bcc8-4d2e-978c-c7ffe9afde84",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "57901348-bcc8-4d2e-978c-c7ffe9afde84"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "cf899ba1-d958-4bf6-b902-084e1bf0a34f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "cf899ba1-d958-4bf6-b902-084e1bf0a34f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "3097bbfc-d39d-407e-9c0b-35196dd0a6fc",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "3097bbfc-d39d-407e-9c0b-35196dd0a6fc"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "a877912b-c3e1-4478-8230-25a2ccf6b95d",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "a877912b-c3e1-4478-8230-25a2ccf6b95d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "368d7d67-7f1a-4181-9e5d-51df65821dd8",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "368d7d67-7f1a-4181-9e5d-51df65821dd8"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 17,
+      "cap": 10,
+      "wanted": "adc1a998-3f08-4765-8a7c-08f69118608c",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "57901348-bcc8-4d2e-978c-c7ffe9afde84",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "57901348-bcc8-4d2e-978c-c7ffe9afde84"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "cf899ba1-d958-4bf6-b902-084e1bf0a34f",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "cf899ba1-d958-4bf6-b902-084e1bf0a34f"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "3097bbfc-d39d-407e-9c0b-35196dd0a6fc",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "3097bbfc-d39d-407e-9c0b-35196dd0a6fc"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "a877912b-c3e1-4478-8230-25a2ccf6b95d",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "a877912b-c3e1-4478-8230-25a2ccf6b95d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "368d7d67-7f1a-4181-9e5d-51df65821dd8",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "368d7d67-7f1a-4181-9e5d-51df65821dd8"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "4702c4e0-52e6-46e9-ac4d-4c7443fe510a",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "4702c4e0-52e6-46e9-ac4d-4c7443fe510a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "adc1a998-3f08-4765-8a7c-08f69118608c",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "adc1a998-3f08-4765-8a7c-08f69118608c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "7978d4dd-467a-4619-8e6c-8629a3ec9e34",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "7978d4dd-467a-4619-8e6c-8629a3ec9e34"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "fc322038-6793-4fee-af74-515fd9becfd2",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "fc322038-6793-4fee-af74-515fd9becfd2"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "ec1d14b9-cfd4-4deb-99b0-7d6f02c18734",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "ec1d14b9-cfd4-4deb-99b0-7d6f02c18734"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 18,
+      "cap": 5,
+      "wanted": "b70df5a9-095f-4dd3-8e8c-f14e128354ab",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "f649d7c8-7c87-4d3e-8322-64df8585ec65",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "f649d7c8-7c87-4d3e-8322-64df8585ec65"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "3b378203-941a-47d4-886c-0b6630bd37eb",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "3b378203-941a-47d4-886c-0b6630bd37eb"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "d53138b6-dba2-4a69-a55a-752c16cb095e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "d53138b6-dba2-4a69-a55a-752c16cb095e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "a6db4f96-5cfb-465f-990c-d906d6cf2452",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "a6db4f96-5cfb-465f-990c-d906d6cf2452"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "fc7d4844-e56a-44f8-8833-96b740c57c08",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "fc7d4844-e56a-44f8-8833-96b740c57c08"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 18,
+      "cap": 10,
+      "wanted": "b70df5a9-095f-4dd3-8e8c-f14e128354ab",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "f649d7c8-7c87-4d3e-8322-64df8585ec65",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "f649d7c8-7c87-4d3e-8322-64df8585ec65"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "3b378203-941a-47d4-886c-0b6630bd37eb",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "3b378203-941a-47d4-886c-0b6630bd37eb"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "d53138b6-dba2-4a69-a55a-752c16cb095e",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "d53138b6-dba2-4a69-a55a-752c16cb095e"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "a6db4f96-5cfb-465f-990c-d906d6cf2452",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "a6db4f96-5cfb-465f-990c-d906d6cf2452"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "fc7d4844-e56a-44f8-8833-96b740c57c08",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "fc7d4844-e56a-44f8-8833-96b740c57c08"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "0c37a4e9-a31e-46b1-a2c9-f972b597610d",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "0c37a4e9-a31e-46b1-a2c9-f972b597610d"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "fa34a1fe-83ea-4069-82b4-672eff4810dd",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "fa34a1fe-83ea-4069-82b4-672eff4810dd"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "b70df5a9-095f-4dd3-8e8c-f14e128354ab",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b70df5a9-095f-4dd3-8e8c-f14e128354ab"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "6b43b424-e872-4b73-a8fe-b776534b74a5",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "6b43b424-e872-4b73-a8fe-b776534b74a5"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "faf74e6f-1167-466f-a04e-4d48cfa244fd",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "faf74e6f-1167-466f-a04e-4d48cfa244fd"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 19,
+      "cap": 5,
+      "wanted": "67fa7405-c08e-4413-ae5a-ef7b745758af",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "e1e5ee4d-cc05-4fcf-88a4-f3d3b8047999",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "e1e5ee4d-cc05-4fcf-88a4-f3d3b8047999"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "7878b167-741d-464e-b588-67d0f252660c",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "7878b167-741d-464e-b588-67d0f252660c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "467258a3-6de8-43e9-a02d-00e2a2b2e482",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "467258a3-6de8-43e9-a02d-00e2a2b2e482"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "b1130753-4f58-4788-96a4-d68ce55ab881",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b1130753-4f58-4788-96a4-d68ce55ab881"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "6908d58b-b5f5-45f0-be73-add22d0e5e12",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "6908d58b-b5f5-45f0-be73-add22d0e5e12"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 19,
+      "cap": 10,
+      "wanted": "67fa7405-c08e-4413-ae5a-ef7b745758af",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "e1e5ee4d-cc05-4fcf-88a4-f3d3b8047999",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "e1e5ee4d-cc05-4fcf-88a4-f3d3b8047999"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "7878b167-741d-464e-b588-67d0f252660c",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "7878b167-741d-464e-b588-67d0f252660c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "467258a3-6de8-43e9-a02d-00e2a2b2e482",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "467258a3-6de8-43e9-a02d-00e2a2b2e482"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "b1130753-4f58-4788-96a4-d68ce55ab881",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "b1130753-4f58-4788-96a4-d68ce55ab881"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "6908d58b-b5f5-45f0-be73-add22d0e5e12",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "6908d58b-b5f5-45f0-be73-add22d0e5e12"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "21725eb3-39b9-4fbd-afe9-e647f28ff804",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "21725eb3-39b9-4fbd-afe9-e647f28ff804"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "f132c322-e609-490d-845d-df3a4f1ce38c",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "f132c322-e609-490d-845d-df3a4f1ce38c"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "a16a32c6-207a-45cb-a7f5-1fd111f3b004",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "a16a32c6-207a-45cb-a7f5-1fd111f3b004"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "67fa7405-c08e-4413-ae5a-ef7b745758af",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "67fa7405-c08e-4413-ae5a-ef7b745758af"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "3ee7e8b7-37a2-4e6a-ba3a-81797bbf3e0a",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "3ee7e8b7-37a2-4e6a-ba3a-81797bbf3e0a"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 20,
+      "cap": 5,
+      "wanted": "e2389b8b-b4a4-4206-b60d-0d62bc283261",
+      "wanted_included": false,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "955da572-b998-401e-bb08-64593085151a",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "955da572-b998-401e-bb08-64593085151a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "f39c002b-da55-47ca-b646-1ba0687c4cb0",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "f39c002b-da55-47ca-b646-1ba0687c4cb0"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "4ed5cb39-eb3a-456b-9fdd-f9f0f0e08c78",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "4ed5cb39-eb3a-456b-9fdd-f9f0f0e08c78"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "30bb9be0-90c4-4d6e-808d-a7bc4868dea9",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "30bb9be0-90c4-4d6e-808d-a7bc4868dea9"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "8b14df5f-a95e-4ede-8828-330f511a56c1",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "8b14df5f-a95e-4ede-8828-330f511a56c1"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    },
+    {
+      "repeat": 20,
+      "cap": 10,
+      "wanted": "e2389b8b-b4a4-4206-b60d-0d62bc283261",
+      "wanted_included": true,
+      "returned": [
+        {
+          "title": "[TEST] 활동 0",
+          "content": "[TEST] 놀이 0",
+          "photo_id": "955da572-b998-401e-bb08-64593085151a",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "955da572-b998-401e-bb08-64593085151a"
+          }
+        },
+        {
+          "title": "[TEST] 활동 1",
+          "content": "[TEST] 놀이 1",
+          "photo_id": "f39c002b-da55-47ca-b646-1ba0687c4cb0",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "f39c002b-da55-47ca-b646-1ba0687c4cb0"
+          }
+        },
+        {
+          "title": "[TEST] 활동 2",
+          "content": "[TEST] 놀이 2",
+          "photo_id": "4ed5cb39-eb3a-456b-9fdd-f9f0f0e08c78",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "4ed5cb39-eb3a-456b-9fdd-f9f0f0e08c78"
+          }
+        },
+        {
+          "title": "[TEST] 활동 3",
+          "content": "[TEST] 놀이 3",
+          "photo_id": "30bb9be0-90c4-4d6e-808d-a7bc4868dea9",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "30bb9be0-90c4-4d6e-808d-a7bc4868dea9"
+          }
+        },
+        {
+          "title": "[TEST] 활동 4",
+          "content": "[TEST] 놀이 4",
+          "photo_id": "8b14df5f-a95e-4ede-8828-330f511a56c1",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "8b14df5f-a95e-4ede-8828-330f511a56c1"
+          }
+        },
+        {
+          "title": "[TEST] 활동 5",
+          "content": "[TEST] 놀이 5",
+          "photo_id": "6924aded-c0d2-48bf-b878-84cf550b5caa",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "6924aded-c0d2-48bf-b878-84cf550b5caa"
+          }
+        },
+        {
+          "title": "[TEST] 활동 6",
+          "content": "[TEST] 놀이 6",
+          "photo_id": "10fe01ea-b9f6-41b5-8e1c-2e00d57ad360",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "10fe01ea-b9f6-41b5-8e1c-2e00d57ad360"
+          }
+        },
+        {
+          "title": "[TEST] 활동 7",
+          "content": "[TEST] 놀이 7",
+          "photo_id": "72548f38-c17b-4e3b-830a-a842cf74bc4b",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "72548f38-c17b-4e3b-830a-a842cf74bc4b"
+          }
+        },
+        {
+          "title": "[TEST] 활동 8",
+          "content": "[TEST] 놀이 8",
+          "photo_id": "3704430c-6fc5-466e-ab73-35fb00040dee",
+          "tag": "auto",
+          "source": {
+            "type": "photo",
+            "photo_id": "3704430c-6fc5-466e-ab73-35fb00040dee"
+          }
+        },
+        {
+          "title": "[TEST] 활동 9",
+          "content": "[TEST] 놀이 9",
+          "photo_id": "e2389b8b-b4a4-4206-b60d-0d62bc283261",
+          "tag": "confirmed",
+          "source": {
+            "type": "photo",
+            "photo_id": "e2389b8b-b4a4-4206-b60d-0d62bc283261"
+          }
+        }
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 0"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 2"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 4"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 6"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "사진 자동 판정 내용은 선생님 확인이 필요해요.",
+          "action": "사진과 활동 내용을 확인해 주세요.",
+          "sentence": "[TEST] 놀이 8"
+        },
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "인용한 사진이 이번 자료에서 확인되지 않아요.",
+          "action": "사진 자료를 확인하고 문장을 고쳐 주세요.",
+          "sentence": "[TEST] 확인 불가 사진"
+        }
+      ],
+      "source_mismatch": 0
+    }
+  ],
+  "summary": {
+    "5": {
+      "activities": 20,
+      "returned": 100,
+      "needed_included": 10,
+      "source_mismatch": 0,
+      "photo_auto_tag": 60,
+      "photo_unverified": 20
+    },
+    "10": {
+      "activities": 20,
+      "returned": 200,
+      "needed_included": 20,
+      "source_mismatch": 0,
+      "photo_auto_tag": 100,
+      "photo_unverified": 20
+    }
+  },
+  "limits": "사진 메타데이터와 확인 표시를 대조했어요. 필요한 사진 순위를 고르게 정한 가상 분포이며 실제 모델의 문장 정확도는 재지 않았어요."
+}

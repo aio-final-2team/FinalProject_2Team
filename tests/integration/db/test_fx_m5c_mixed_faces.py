@@ -91,9 +91,10 @@ def test_activity_waits_until_teacher_identifies_unknown_face(photo_env, full_cl
 
     def blocked():
         response = suggest(photo_env[1], auth(), [key], note_date=DAY)
-        assert response.status_code == 422, response.text
-        assert response.json()["error"]["code"] == "VALIDATION_FAILED"
-        assert response.json()["error"]["details"]["photo_id"] == key
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["activities"] == [] and result["skipped_photo_count"] == 1
+        assert [photo["photo_id"] for photo in result["skipped_photos"]] == [key]
         assert openai.call_count == jev.await_count == 0
 
     blocked()
@@ -112,7 +113,8 @@ def test_activity_waits_until_teacher_identifies_unknown_face(photo_env, full_cl
     assert all(face["decided_by"] == seed.TEACHER for face in faces)
     response = suggest(photo_env[1], auth(), [key], note_date=DAY)
     assert response.status_code == 200, response.text
+    assert response.json()["skipped_photo_count"] == 0
     assert openai.call_count == 1 and jev.await_count == 0
     assert openai.call_args.args[0]["photo_ids"] == [key]
     assert listing(photo_env)["items"][0]["blur_score"] == 150
-    print("[TEST] activity=422/422/422->200 OpenAI=0/0/0->1 Jev=0 teacher=both_identified blur=150")
+    print("[TEST] activity=skipped/skipped/skipped->sent OpenAI=0/0/0->1 Jev=0 teacher=both_identified blur=150")

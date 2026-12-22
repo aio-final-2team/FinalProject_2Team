@@ -1,0 +1,199 @@
+{
+  "commit": "ad2958df",
+  "cases": [
+    {
+      "suffix": "txt",
+      "nominal_mib": 0.5,
+      "upload_bytes": 524295,
+      "cap_mib": 2,
+      "status": "accepted",
+      "extracted_chars": 524295,
+      "peak_python_bytes": 525715
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 0.5,
+      "upload_bytes": 524295,
+      "cap_mib": 5,
+      "status": "accepted",
+      "extracted_chars": 524295,
+      "peak_python_bytes": 525611
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 1.9,
+      "upload_bytes": 1992301,
+      "cap_mib": 2,
+      "status": "accepted",
+      "extracted_chars": 1992301,
+      "peak_python_bytes": 1993593
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 1.9,
+      "upload_bytes": 1992301,
+      "cap_mib": 5,
+      "status": "accepted",
+      "extracted_chars": 1992301,
+      "peak_python_bytes": 1993569
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 2.1,
+      "upload_bytes": 2202015,
+      "cap_mib": 2,
+      "status": "upload_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 2099309
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 2.1,
+      "upload_bytes": 2202015,
+      "cap_mib": 5,
+      "status": "accepted",
+      "extracted_chars": 2202015,
+      "peak_python_bytes": 2203235
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 4.9,
+      "upload_bytes": 5138029,
+      "cap_mib": 2,
+      "status": "upload_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 2098813
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 4.9,
+      "upload_bytes": 5138029,
+      "cap_mib": 5,
+      "status": "accepted",
+      "extracted_chars": 5138029,
+      "peak_python_bytes": 5139177
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 5.1,
+      "upload_bytes": 5347743,
+      "cap_mib": 2,
+      "status": "upload_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 2098741
+    },
+    {
+      "suffix": "txt",
+      "nominal_mib": 5.1,
+      "upload_bytes": 5347743,
+      "cap_mib": 5,
+      "status": "upload_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 5244445
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 0.5,
+      "upload_bytes": 37367,
+      "cap_mib": 2,
+      "status": "accepted",
+      "extracted_chars": 524336,
+      "peak_python_bytes": 2812799
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 0.5,
+      "upload_bytes": 37367,
+      "cap_mib": 5,
+      "status": "accepted",
+      "extracted_chars": 524336,
+      "peak_python_bytes": 2809599
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 1.9,
+      "upload_bytes": 38789,
+      "cap_mib": 2,
+      "status": "expanded_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 11950
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 1.9,
+      "upload_bytes": 38789,
+      "cap_mib": 5,
+      "status": "accepted",
+      "extracted_chars": 1992342,
+      "peak_python_bytes": 7672217
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 2.1,
+      "upload_bytes": 38994,
+      "cap_mib": 2,
+      "status": "expanded_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 11902
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 2.1,
+      "upload_bytes": 38994,
+      "cap_mib": 5,
+      "status": "accepted",
+      "extracted_chars": 2202056,
+      "peak_python_bytes": 7882032
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 4.9,
+      "upload_bytes": 41874,
+      "cap_mib": 2,
+      "status": "expanded_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 11826
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 4.9,
+      "upload_bytes": 41874,
+      "cap_mib": 5,
+      "status": "expanded_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 11802
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 5.1,
+      "upload_bytes": 42077,
+      "cap_mib": 2,
+      "status": "expanded_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 11778
+    },
+    {
+      "suffix": "docx",
+      "nominal_mib": 5.1,
+      "upload_bytes": 42077,
+      "cap_mib": 5,
+      "status": "expanded_rejected",
+      "extracted_chars": 0,
+      "peak_python_bytes": 11754
+    }
+  ],
+  "summary": {
+    "2": {
+      "cases": 10,
+      "rejected": 7,
+      "max_peak_python_bytes": 2812799
+    },
+    "5": {
+      "cases": 10,
+      "rejected": 3,
+      "max_peak_python_bytes": 7882032
+    }
+  },
+  "model_calls": 0,
+  "limits": "Python 추적 메모리이며 실제 원 자료의 분포·프로세스 전체 메모리·DB 적재를 측정하지 않아요. 영문 가상 파일과 저장 경계 대역을 사용했어요."
+}

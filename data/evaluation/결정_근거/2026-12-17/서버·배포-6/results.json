@@ -1,0 +1,2257 @@
+{
+  "commit": "ad2958df",
+  "celery": "5.7.0",
+  "redis": "7.0.15",
+  "task_ms": {
+    "default": 50,
+    "notes": 2000
+  },
+  "summary": {
+    "shared": {
+      "elapsed_median_ms": 8726.997,
+      "default": {
+        "count": 80,
+        "median_ms": 6037.187,
+        "p95_ms": 10405.147,
+        "missing": 0,
+        "duplicates": 0
+      },
+      "notes": {
+        "count": 20,
+        "median_ms": 56.071,
+        "p95_ms": 1946.366,
+        "missing": 0,
+        "duplicates": 0
+      }
+    },
+    "dedicated": {
+      "elapsed_median_ms": 16381.057,
+      "default": {
+        "count": 80,
+        "median_ms": 9680.23,
+        "p95_ms": 17051.355,
+        "missing": 0,
+        "duplicates": 0
+      },
+      "notes": {
+        "count": 20,
+        "median_ms": 1138.759,
+        "p95_ms": 18168.364,
+        "missing": 0,
+        "duplicates": 0
+      }
+    }
+  },
+  "batches": [
+    {
+      "mode": "shared",
+      "repeat": 1,
+      "stats": {
+        "notes": {
+          "median_ms": 44.491,
+          "p95_ms": 70.887,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 4972.649,
+          "p95_ms": 7979.481,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 8358.06
+      },
+      "records": {
+        "shared-1-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5066957926720069
+          ],
+          "ends": [
+            5066959927601809
+          ],
+          "sent": 5066957888368575
+        },
+        "shared-1-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5066957994127722
+          ],
+          "ends": [
+            5066959995580043
+          ],
+          "sent": 5066957957597154
+        },
+        "shared-1-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5066958012893207
+          ],
+          "ends": [
+            5066960013106659
+          ],
+          "sent": 5066957962262376
+        },
+        "shared-1-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5066958038158698
+          ],
+          "ends": [
+            5066960038360670
+          ],
+          "sent": 5066957967271484
+        },
+        "shared-1-default-0": {
+          "queue": "default",
+          "starts": [
+            5066960079027183
+          ],
+          "ends": [
+            5066960129116383
+          ],
+          "sent": 5066958051081536
+        },
+        "shared-1-default-1": {
+          "queue": "default",
+          "starts": [
+            5066960083383611
+          ],
+          "ends": [
+            5066960135651639
+          ],
+          "sent": 5066958092210028
+        },
+        "shared-1-default-2": {
+          "queue": "default",
+          "starts": [
+            5066960094369782
+          ],
+          "ends": [
+            5066960144652521
+          ],
+          "sent": 5066958103606869
+        },
+        "shared-1-default-3": {
+          "queue": "default",
+          "starts": [
+            5066960101400165
+          ],
+          "ends": [
+            5066960164454075
+          ],
+          "sent": 5066958119754757
+        },
+        "shared-1-default-4": {
+          "queue": "default",
+          "starts": [
+            5066962111443303
+          ],
+          "ends": [
+            5066962161540005
+          ],
+          "sent": 5066958126413510
+        },
+        "shared-1-default-5": {
+          "queue": "default",
+          "starts": [
+            5066962115505939
+          ],
+          "ends": [
+            5066962165692731
+          ],
+          "sent": 5066958139857032
+        },
+        "shared-1-default-6": {
+          "queue": "default",
+          "starts": [
+            5066962125446925
+          ],
+          "ends": [
+            5066962176446169
+          ],
+          "sent": 5066958148297836
+        },
+        "shared-1-default-7": {
+          "queue": "default",
+          "starts": [
+            5066962128825255
+          ],
+          "ends": [
+            5066962188530314
+          ],
+          "sent": 5066958155751649
+        },
+        "shared-1-default-8": {
+          "queue": "default",
+          "starts": [
+            5066964130119349
+          ],
+          "ends": [
+            5066964180238482
+          ],
+          "sent": 5066958160111207
+        },
+        "shared-1-default-9": {
+          "queue": "default",
+          "starts": [
+            5066964132342070
+          ],
+          "ends": [
+            5066964184423546
+          ],
+          "sent": 5066958165724072
+        },
+        "shared-1-default-10": {
+          "queue": "default",
+          "starts": [
+            5066964135387700
+          ],
+          "ends": [
+            5066964185821046
+          ],
+          "sent": 5066958168558235
+        },
+        "shared-1-default-11": {
+          "queue": "default",
+          "starts": [
+            5066964136862262
+          ],
+          "ends": [
+            5066964188540023
+          ],
+          "sent": 5066958176594377
+        },
+        "shared-1-default-12": {
+          "queue": "default",
+          "starts": [
+            5066966155064950
+          ],
+          "ends": [
+            5066966205204790
+          ],
+          "sent": 5066958183780586
+        },
+        "shared-1-default-13": {
+          "queue": "default",
+          "starts": [
+            5066966169487218
+          ],
+          "ends": [
+            5066966221819824
+          ],
+          "sent": 5066958192874999
+        },
+        "shared-1-default-14": {
+          "queue": "default",
+          "starts": [
+            5066966178967756
+          ],
+          "ends": [
+            5066966245886705
+          ],
+          "sent": 5066958199486456
+        },
+        "shared-1-default-15": {
+          "queue": "default",
+          "starts": [
+            5066966186254095
+          ],
+          "ends": [
+            5066966246423605
+          ],
+          "sent": 5066958208228906
+        }
+      }
+    },
+    {
+      "mode": "shared",
+      "repeat": 2,
+      "stats": {
+        "notes": {
+          "median_ms": 1942.023,
+          "p95_ms": 1953.217,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 9067.519,
+          "p95_ms": 12171.617,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 14380.859
+      },
+      "records": {
+        "shared-2-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5066968208545751
+          ],
+          "ends": [
+            5066970209299666
+          ],
+          "sent": 5066966255328358
+        },
+        "shared-2-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5066968214804226
+          ],
+          "ends": [
+            5066970215333968
+          ],
+          "sent": 5066966268438394
+        },
+        "shared-2-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5066968221303564
+          ],
+          "ends": [
+            5066970223306482
+          ],
+          "sent": 5066966283624921
+        },
+        "shared-2-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5066968228172217
+          ],
+          "ends": [
+            5066970228283855
+          ],
+          "sent": 5066966295264121
+        },
+        "shared-2-default-0": {
+          "queue": "default",
+          "starts": [
+            5066974266814272
+          ],
+          "ends": [
+            5066974318301249
+          ],
+          "sent": 5066968228803826
+        },
+        "shared-2-default-1": {
+          "queue": "default",
+          "starts": [
+            5066974274763160
+          ],
+          "ends": [
+            5066974325394327
+          ],
+          "sent": 5066968236456018
+        },
+        "shared-2-default-2": {
+          "queue": "default",
+          "starts": [
+            5066974284467279
+          ],
+          "ends": [
+            5066974336604561
+          ],
+          "sent": 5066968243241495
+        },
+        "shared-2-default-3": {
+          "queue": "default",
+          "starts": [
+            5066974293810159
+          ],
+          "ends": [
+            5066974360054481
+          ],
+          "sent": 5066968246058300
+        },
+        "shared-2-default-4": {
+          "queue": "default",
+          "starts": [
+            5066976313586430
+          ],
+          "ends": [
+            5066976364469674
+          ],
+          "sent": 5066968249159196
+        },
+        "shared-2-default-5": {
+          "queue": "default",
+          "starts": [
+            5066976320343127
+          ],
+          "ends": [
+            5066976370698900
+          ],
+          "sent": 5066968256544339
+        },
+        "shared-2-default-6": {
+          "queue": "default",
+          "starts": [
+            5066976324453844
+          ],
+          "ends": [
+            5066976374542551
+          ],
+          "sent": 5066968264969451
+        },
+        "shared-2-default-7": {
+          "queue": "default",
+          "starts": [
+            5066976328216958
+          ],
+          "ends": [
+            5066976378306767
+          ],
+          "sent": 5066968272018449
+        },
+        "shared-2-default-8": {
+          "queue": "default",
+          "starts": [
+            5066978375722109
+          ],
+          "ends": [
+            5066978432164303
+          ],
+          "sent": 5066968290516758
+        },
+        "shared-2-default-9": {
+          "queue": "default",
+          "starts": [
+            5066978386646053
+          ],
+          "ends": [
+            5066978436893623
+          ],
+          "sent": 5066968302775500
+        },
+        "shared-2-default-10": {
+          "queue": "default",
+          "starts": [
+            5066978392359520
+          ],
+          "ends": [
+            5066978458152161
+          ],
+          "sent": 5066968321749081
+        },
+        "shared-2-default-11": {
+          "queue": "default",
+          "starts": [
+            5066978413154380
+          ],
+          "ends": [
+            5066978474578626
+          ],
+          "sent": 5066968338707404
+        },
+        "shared-2-default-12": {
+          "queue": "default",
+          "starts": [
+            5066980434397398
+          ],
+          "ends": [
+            5066980485500543
+          ],
+          "sent": 5066968366697352
+        },
+        "shared-2-default-13": {
+          "queue": "default",
+          "starts": [
+            5066980469856426
+          ],
+          "ends": [
+            5066980534625942
+          ],
+          "sent": 5066968377339445
+        },
+        "shared-2-default-14": {
+          "queue": "default",
+          "starts": [
+            5066980502412185
+          ],
+          "ends": [
+            5066980577498632
+          ],
+          "sent": 5066968392536097
+        },
+        "shared-2-default-15": {
+          "queue": "default",
+          "starts": [
+            5066980582519889
+          ],
+          "ends": [
+            5066980636183908
+          ],
+          "sent": 5066968410903011
+        }
+      }
+    },
+    {
+      "mode": "shared",
+      "repeat": 3,
+      "stats": {
+        "notes": {
+          "median_ms": 157.499,
+          "p95_ms": 187.572,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 4159.834,
+          "p95_ms": 8224.736,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 8726.997
+      },
+      "records": {
+        "shared-3-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5066980792286960
+          ],
+          "ends": [
+            5066982799250908
+          ],
+          "sent": 5066980663273385
+        },
+        "shared-3-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5066980849395244
+          ],
+          "ends": [
+            5066982851105974
+          ],
+          "sent": 5066980716627104
+        },
+        "shared-3-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5066980961690047
+          ],
+          "ends": [
+            5066982965167263
+          ],
+          "sent": 5066980774117806
+        },
+        "shared-3-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5066980979713199
+          ],
+          "ends": [
+            5066982980118812
+          ],
+          "sent": 5066980797482889
+        },
+        "shared-3-default-0": {
+          "queue": "default",
+          "starts": [
+            5066983000369198
+          ],
+          "ends": [
+            5066983050463092
+          ],
+          "sent": 5066980980878988
+        },
+        "shared-3-default-1": {
+          "queue": "default",
+          "starts": [
+            5066983040210960
+          ],
+          "ends": [
+            5066983149280322
+          ],
+          "sent": 5066980988428632
+        },
+        "shared-3-default-2": {
+          "queue": "default",
+          "starts": [
+            5066983065471504
+          ],
+          "ends": [
+            5066983120055419
+          ],
+          "sent": 5066980994509101
+        },
+        "shared-3-default-3": {
+          "queue": "default",
+          "starts": [
+            5066983103438590
+          ],
+          "ends": [
+            5066983163083092
+          ],
+          "sent": 5066981004230509
+        },
+        "shared-3-default-4": {
+          "queue": "default",
+          "starts": [
+            5066983157897439
+          ],
+          "ends": [
+            5066983210876736
+          ],
+          "sent": 5066981012078004
+        },
+        "shared-3-default-5": {
+          "queue": "default",
+          "starts": [
+            5066983181079786
+          ],
+          "ends": [
+            5066983234138948
+          ],
+          "sent": 5066981028527731
+        },
+        "shared-3-default-6": {
+          "queue": "default",
+          "starts": [
+            5066985198117144
+          ],
+          "ends": [
+            5066985251065094
+          ],
+          "sent": 5066981039450111
+        },
+        "shared-3-default-7": {
+          "queue": "default",
+          "starts": [
+            5066985211804265
+          ],
+          "ends": [
+            5066985261922620
+          ],
+          "sent": 5066981046872328
+        },
+        "shared-3-default-8": {
+          "queue": "default",
+          "starts": [
+            5066985221961092
+          ],
+          "ends": [
+            5066985272466475
+          ],
+          "sent": 5066981060961053
+        },
+        "shared-3-default-9": {
+          "queue": "default",
+          "starts": [
+            5066985230985607
+          ],
+          "ends": [
+            5066985282394005
+          ],
+          "sent": 5066981072956799
+        },
+        "shared-3-default-10": {
+          "queue": "default",
+          "starts": [
+            5066987257747910
+          ],
+          "ends": [
+            5066987313374334
+          ],
+          "sent": 5066981075906233
+        },
+        "shared-3-default-11": {
+          "queue": "default",
+          "starts": [
+            5066987285257341
+          ],
+          "ends": [
+            5066987340842852
+          ],
+          "sent": 5066981089111082
+        },
+        "shared-3-default-12": {
+          "queue": "default",
+          "starts": [
+            5066987306059711
+          ],
+          "ends": [
+            5066987367307171
+          ],
+          "sent": 5066981103169536
+        },
+        "shared-3-default-13": {
+          "queue": "default",
+          "starts": [
+            5066987324575037
+          ],
+          "ends": [
+            5066987377077712
+          ],
+          "sent": 5066981107779004
+        },
+        "shared-3-default-14": {
+          "queue": "default",
+          "starts": [
+            5066989338063162
+          ],
+          "ends": [
+            5066989388444010
+          ],
+          "sent": 5066981113327336
+        },
+        "shared-3-default-15": {
+          "queue": "default",
+          "starts": [
+            5066989338347675
+          ],
+          "ends": [
+            5066989390267539
+          ],
+          "sent": 5066981129459319
+        }
+      }
+    },
+    {
+      "mode": "shared",
+      "repeat": 4,
+      "stats": {
+        "notes": {
+          "median_ms": 19.587,
+          "p95_ms": 48.742,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 5936.419,
+          "p95_ms": 8134.551,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 8549.426
+      },
+      "records": {
+        "shared-4-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5066989409249731
+          ],
+          "ends": [
+            5066991411199811
+          ],
+          "sent": 5066989402865733
+        },
+        "shared-4-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5066989426921329
+          ],
+          "ends": [
+            5066991427029789
+          ],
+          "sent": 5066989414484845
+        },
+        "shared-4-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5066989484302760
+          ],
+          "ends": [
+            5066991484397417
+          ],
+          "sent": 5066989435561009
+        },
+        "shared-4-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5066989489829336
+          ],
+          "ends": [
+            5066991502935461
+          ],
+          "sent": 5066989463090844
+        },
+        "shared-4-default-0": {
+          "queue": "default",
+          "starts": [
+            5066991502877690
+          ],
+          "ends": [
+            5066991553247444
+          ],
+          "sent": 5066989495491197
+        },
+        "shared-4-default-1": {
+          "queue": "default",
+          "starts": [
+            5066991511312712
+          ],
+          "ends": [
+            5066991561427971
+          ],
+          "sent": 5066989520881580
+        },
+        "shared-4-default-2": {
+          "queue": "default",
+          "starts": [
+            5066991514371283
+          ],
+          "ends": [
+            5066991565618992
+          ],
+          "sent": 5066989554156705
+        },
+        "shared-4-default-3": {
+          "queue": "default",
+          "starts": [
+            5066993526839201
+          ],
+          "ends": [
+            5066993577373553
+          ],
+          "sent": 5066989571795328
+        },
+        "shared-4-default-4": {
+          "queue": "default",
+          "starts": [
+            5066993536031167
+          ],
+          "ends": [
+            5066993587770324
+          ],
+          "sent": 5066989591697453
+        },
+        "shared-4-default-5": {
+          "queue": "default",
+          "starts": [
+            5066993537796555
+          ],
+          "ends": [
+            5066993591766218
+          ],
+          "sent": 5066989617360456
+        },
+        "shared-4-default-6": {
+          "queue": "default",
+          "starts": [
+            5066993548187933
+          ],
+          "ends": [
+            5066993598559662
+          ],
+          "sent": 5066989636595191
+        },
+        "shared-4-default-7": {
+          "queue": "default",
+          "starts": [
+            5066995585755356
+          ],
+          "ends": [
+            5066995645327072
+          ],
+          "sent": 5066989661811549
+        },
+        "shared-4-default-8": {
+          "queue": "default",
+          "starts": [
+            5066995624493687
+          ],
+          "ends": [
+            5066995674645552
+          ],
+          "sent": 5066989675598933
+        },
+        "shared-4-default-9": {
+          "queue": "default",
+          "starts": [
+            5066995685489720
+          ],
+          "ends": [
+            5066995746630316
+          ],
+          "sent": 5066989692617578
+        },
+        "shared-4-default-10": {
+          "queue": "default",
+          "starts": [
+            5066995723182993
+          ],
+          "ends": [
+            5066995773277894
+          ],
+          "sent": 5066989712421443
+        },
+        "shared-4-default-11": {
+          "queue": "default",
+          "starts": [
+            5066995745442232
+          ],
+          "ends": [
+            5066995795840069
+          ],
+          "sent": 5066989721320096
+        },
+        "shared-4-default-12": {
+          "queue": "default",
+          "starts": [
+            5066995769257587
+          ],
+          "ends": [
+            5066995819363910
+          ],
+          "sent": 5066989732893554
+        },
+        "shared-4-default-13": {
+          "queue": "default",
+          "starts": [
+            5066995770931112
+          ],
+          "ends": [
+            5066995821994226
+          ],
+          "sent": 5066989744706961
+        },
+        "shared-4-default-14": {
+          "queue": "default",
+          "starts": [
+            5066997890021031
+          ],
+          "ends": [
+            5066997940110909
+          ],
+          "sent": 5066989755882892
+        },
+        "shared-4-default-15": {
+          "queue": "default",
+          "starts": [
+            5066997902199849
+          ],
+          "ends": [
+            5066997952288606
+          ],
+          "sent": 5066989767649188
+        }
+      }
+    },
+    {
+      "mode": "shared",
+      "repeat": 5,
+      "stats": {
+        "notes": {
+          "median_ms": 51.291,
+          "p95_ms": 56.862,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 7388.036,
+          "p95_ms": 10405.147,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 10649.463
+      },
+      "records": {
+        "shared-5-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5066998106693051
+          ],
+          "ends": [
+            5067000106870805
+          ],
+          "sent": 5066998051414074
+        },
+        "shared-5-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5066998133471184
+          ],
+          "ends": [
+            5067000133573793
+          ],
+          "sent": 5066998076609131
+        },
+        "shared-5-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5066998142526140
+          ],
+          "ends": [
+            5067000143199097
+          ],
+          "sent": 5066998095624245
+        },
+        "shared-5-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5066998159811511
+          ],
+          "ends": [
+            5067000161285623
+          ],
+          "sent": 5066998112507407
+        },
+        "shared-5-default-0": {
+          "queue": "default",
+          "starts": [
+            5067002217994084
+          ],
+          "ends": [
+            5067002268487641
+          ],
+          "sent": 5066998170806968
+        },
+        "shared-5-default-1": {
+          "queue": "default",
+          "starts": [
+            5067002241185356
+          ],
+          "ends": [
+            5067002292456913
+          ],
+          "sent": 5066998173840557
+        },
+        "shared-5-default-2": {
+          "queue": "default",
+          "starts": [
+            5067002248865662
+          ],
+          "ends": [
+            5067002298920012
+          ],
+          "sent": 5066998180895137
+        },
+        "shared-5-default-3": {
+          "queue": "default",
+          "starts": [
+            5067002252741671
+          ],
+          "ends": [
+            5067002304800206
+          ],
+          "sent": 5066998185343702
+        },
+        "shared-5-default-4": {
+          "queue": "default",
+          "starts": [
+            5067004558974126
+          ],
+          "ends": [
+            5067004609644850
+          ],
+          "sent": 5066998190373893
+        },
+        "shared-5-default-5": {
+          "queue": "default",
+          "starts": [
+            5067004563633919
+          ],
+          "ends": [
+            5067004614827164
+          ],
+          "sent": 5066998193021250
+        },
+        "shared-5-default-6": {
+          "queue": "default",
+          "starts": [
+            5067004577191522
+          ],
+          "ends": [
+            5067004630027708
+          ],
+          "sent": 5066998194759454
+        },
+        "shared-5-default-7": {
+          "queue": "default",
+          "starts": [
+            5067004583263462
+          ],
+          "ends": [
+            5067004633959585
+          ],
+          "sent": 5066998199249177
+        },
+        "shared-5-default-8": {
+          "queue": "default",
+          "starts": [
+            5067006601117857
+          ],
+          "ends": [
+            5067006656947041
+          ],
+          "sent": 5066998206755444
+        },
+        "shared-5-default-9": {
+          "queue": "default",
+          "starts": [
+            5067006609495500
+          ],
+          "ends": [
+            5067006677473425
+          ],
+          "sent": 5066998217437783
+        },
+        "shared-5-default-10": {
+          "queue": "default",
+          "starts": [
+            5067006621185351
+          ],
+          "ends": [
+            5067006673263013
+          ],
+          "sent": 5066998225570677
+        },
+        "shared-5-default-11": {
+          "queue": "default",
+          "starts": [
+            5067006630988779
+          ],
+          "ends": [
+            5067006681039529
+          ],
+          "sent": 5066998234570870
+        },
+        "shared-5-default-12": {
+          "queue": "default",
+          "starts": [
+            5067008642338315
+          ],
+          "ends": [
+            5067008692434246
+          ],
+          "sent": 5066998241589388
+        },
+        "shared-5-default-13": {
+          "queue": "default",
+          "starts": [
+            5067008646926913
+          ],
+          "ends": [
+            5067008699257746
+          ],
+          "sent": 5066998243750717
+        },
+        "shared-5-default-14": {
+          "queue": "default",
+          "starts": [
+            5067008649874121
+          ],
+          "ends": [
+            5067008700057030
+          ],
+          "sent": 5066998244727336
+        },
+        "shared-5-default-15": {
+          "queue": "default",
+          "starts": [
+            5067008650781623
+          ],
+          "ends": [
+            5067008700873448
+          ],
+          "sent": 5066998252036796
+        }
+      }
+    },
+    {
+      "mode": "dedicated",
+      "repeat": 1,
+      "stats": {
+        "notes": {
+          "median_ms": 1066.196,
+          "p95_ms": 2078.324,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 6926.994,
+          "p95_ms": 13954.435,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 14463.267
+      },
+      "records": {
+        "dedicated-1-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5067016819519980
+          ],
+          "ends": [
+            5067018820220980
+          ],
+          "sent": 5067016777764410
+        },
+        "dedicated-1-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5067016871941886
+          ],
+          "ends": [
+            5067018872038390
+          ],
+          "sent": 5067016799843695
+        },
+        "dedicated-1-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5067018904425886
+          ],
+          "ends": [
+            5067020905076927
+          ],
+          "sent": 5067016826102044
+        },
+        "dedicated-1-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5067018934692536
+          ],
+          "ends": [
+            5067020935553971
+          ],
+          "sent": 5067016874398584
+        },
+        "dedicated-1-default-0": {
+          "queue": "default",
+          "starts": [
+            5067016936564487
+          ],
+          "ends": [
+            5067016996560755
+          ],
+          "sent": 5067016908534609
+        },
+        "dedicated-1-default-1": {
+          "queue": "default",
+          "starts": [
+            5067016954836191
+          ],
+          "ends": [
+            5067017013493523
+          ],
+          "sent": 5067016939256297
+        },
+        "dedicated-1-default-2": {
+          "queue": "default",
+          "starts": [
+            5067018996712802
+          ],
+          "ends": [
+            5067019047060339
+          ],
+          "sent": 5067016978987636
+        },
+        "dedicated-1-default-3": {
+          "queue": "default",
+          "starts": [
+            5067019015713409
+          ],
+          "ends": [
+            5067019065812470
+          ],
+          "sent": 5067017026356868
+        },
+        "dedicated-1-default-4": {
+          "queue": "default",
+          "starts": [
+            5067021034743178
+          ],
+          "ends": [
+            5067021086776701
+          ],
+          "sent": 5067017045731826
+        },
+        "dedicated-1-default-5": {
+          "queue": "default",
+          "starts": [
+            5067021042618649
+          ],
+          "ends": [
+            5067021092756796
+          ],
+          "sent": 5067017090892404
+        },
+        "dedicated-1-default-6": {
+          "queue": "default",
+          "starts": [
+            5067023052165501
+          ],
+          "ends": [
+            5067023102251946
+          ],
+          "sent": 5067017121552020
+        },
+        "dedicated-1-default-7": {
+          "queue": "default",
+          "starts": [
+            5067023058039005
+          ],
+          "ends": [
+            5067023108132931
+          ],
+          "sent": 5067017141384612
+        },
+        "dedicated-1-default-8": {
+          "queue": "default",
+          "starts": [
+            5067025081791808
+          ],
+          "ends": [
+            5067025135225443
+          ],
+          "sent": 5067017157080218
+        },
+        "dedicated-1-default-9": {
+          "queue": "default",
+          "starts": [
+            5067025093706020
+          ],
+          "ends": [
+            5067025145550405
+          ],
+          "sent": 5067017170330521
+        },
+        "dedicated-1-default-10": {
+          "queue": "default",
+          "starts": [
+            5067027122286072
+          ],
+          "ends": [
+            5067027173027099
+          ],
+          "sent": 5067017189240914
+        },
+        "dedicated-1-default-11": {
+          "queue": "default",
+          "starts": [
+            5067027133892054
+          ],
+          "ends": [
+            5067027184047910
+          ],
+          "sent": 5067017194087220
+        },
+        "dedicated-1-default-12": {
+          "queue": "default",
+          "starts": [
+            5067029146235504
+          ],
+          "ends": [
+            5067029196854044
+          ],
+          "sent": 5067017204240780
+        },
+        "dedicated-1-default-13": {
+          "queue": "default",
+          "starts": [
+            5067029150213838
+          ],
+          "ends": [
+            5067029201736548
+          ],
+          "sent": 5067017213859286
+        },
+        "dedicated-1-default-14": {
+          "queue": "default",
+          "starts": [
+            5067031177015723
+          ],
+          "ends": [
+            5067031229929770
+          ],
+          "sent": 5067017224602219
+        },
+        "dedicated-1-default-15": {
+          "queue": "default",
+          "starts": [
+            5067031190919947
+          ],
+          "ends": [
+            5067031241026217
+          ],
+          "sent": 5067017236485326
+        }
+      }
+    },
+    {
+      "mode": "dedicated",
+      "repeat": 2,
+      "stats": {
+        "notes": {
+          "median_ms": 1064.055,
+          "p95_ms": 4051.038,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 8919.775,
+          "p95_ms": 16028.393,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 16381.057
+      },
+      "records": {
+        "dedicated-2-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5067031336446827
+          ],
+          "ends": [
+            5067033352152915
+          ],
+          "sent": 5067031267893498
+        },
+        "dedicated-2-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5067031359900467
+          ],
+          "ends": [
+            5067033360017668
+          ],
+          "sent": 5067031321421792
+        },
+        "dedicated-2-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5067033408897427
+          ],
+          "ends": [
+            5067035408994049
+          ],
+          "sent": 5067031349339807
+        },
+        "dedicated-2-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5067035411745980
+          ],
+          "ends": [
+            5067037414094430
+          ],
+          "sent": 5067031360707566
+        },
+        "dedicated-2-default-0": {
+          "queue": "default",
+          "starts": [
+            5067033207728233
+          ],
+          "ends": [
+            5067033311178961
+          ],
+          "sent": 5067031384521827
+        },
+        "dedicated-2-default-1": {
+          "queue": "default",
+          "starts": [
+            5067033214506092
+          ],
+          "ends": [
+            5067033264602803
+          ],
+          "sent": 5067031395458001
+        },
+        "dedicated-2-default-2": {
+          "queue": "default",
+          "starts": [
+            5067035226321118
+          ],
+          "ends": [
+            5067035276973253
+          ],
+          "sent": 5067031401106035
+        },
+        "dedicated-2-default-3": {
+          "queue": "default",
+          "starts": [
+            5067035230549211
+          ],
+          "ends": [
+            5067035280657404
+          ],
+          "sent": 5067031403829937
+        },
+        "dedicated-2-default-4": {
+          "queue": "default",
+          "starts": [
+            5067037286415596
+          ],
+          "ends": [
+            5067037336581044
+          ],
+          "sent": 5067031419696002
+        },
+        "dedicated-2-default-5": {
+          "queue": "default",
+          "starts": [
+            5067037315476269
+          ],
+          "ends": [
+            5067037379119817
+          ],
+          "sent": 5067031436399669
+        },
+        "dedicated-2-default-6": {
+          "queue": "default",
+          "starts": [
+            5067039369044269
+          ],
+          "ends": [
+            5067039419138577
+          ],
+          "sent": 5067031449675789
+        },
+        "dedicated-2-default-7": {
+          "queue": "default",
+          "starts": [
+            5067039375663297
+          ],
+          "ends": [
+            5067039430585285
+          ],
+          "sent": 5067031466440687
+        },
+        "dedicated-2-default-8": {
+          "queue": "default",
+          "starts": [
+            5067041396574686
+          ],
+          "ends": [
+            5067041448683167
+          ],
+          "sent": 5067031476392766
+        },
+        "dedicated-2-default-9": {
+          "queue": "default",
+          "starts": [
+            5067041404702406
+          ],
+          "ends": [
+            5067041456292408
+          ],
+          "sent": 5067031483128418
+        },
+        "dedicated-2-default-10": {
+          "queue": "default",
+          "starts": [
+            5067043434977607
+          ],
+          "ends": [
+            5067043488225163
+          ],
+          "sent": 5067031493356068
+        },
+        "dedicated-2-default-11": {
+          "queue": "default",
+          "starts": [
+            5067043500501100
+          ],
+          "ends": [
+            5067043550630724
+          ],
+          "sent": 5067031510409123
+        },
+        "dedicated-2-default-12": {
+          "queue": "default",
+          "starts": [
+            5067045485887080
+          ],
+          "ends": [
+            5067045535993215
+          ],
+          "sent": 5067031528560941
+        },
+        "dedicated-2-default-13": {
+          "queue": "default",
+          "starts": [
+            5067045508041789
+          ],
+          "ends": [
+            5067045558202102
+          ],
+          "sent": 5067031542645304
+        },
+        "dedicated-2-default-14": {
+          "queue": "default",
+          "starts": [
+            5067047585269941
+          ],
+          "ends": [
+            5067047635769459
+          ],
+          "sent": 5067031556877090
+        },
+        "dedicated-2-default-15": {
+          "queue": "default",
+          "starts": [
+            5067047591814936
+          ],
+          "ends": [
+            5067047648946719
+          ],
+          "sent": 5067031569968878
+        }
+      }
+    },
+    {
+      "mode": "dedicated",
+      "repeat": 3,
+      "stats": {
+        "notes": {
+          "median_ms": 1083.41,
+          "p95_ms": 4103.657,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 8608.403,
+          "p95_ms": 16004.233,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 16830.043
+      },
+      "records": {
+        "dedicated-3-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5067047766069712
+          ],
+          "ends": [
+            5067049766755989
+          ],
+          "sent": 5067047665523070
+        },
+        "dedicated-3-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5067047814546539
+          ],
+          "ends": [
+            5067049821032239
+          ],
+          "sent": 5067047740640008
+        },
+        "dedicated-3-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5067049834169982
+          ],
+          "ends": [
+            5067051834272450
+          ],
+          "sent": 5067047767895499
+        },
+        "dedicated-3-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5067051921148982
+          ],
+          "ends": [
+            5067053921265279
+          ],
+          "sent": 5067047817492248
+        },
+        "dedicated-3-default-0": {
+          "queue": "default",
+          "starts": [
+            5067049621571588
+          ],
+          "ends": [
+            5067049671911579
+          ],
+          "sent": 5067047878112320
+        },
+        "dedicated-3-default-1": {
+          "queue": "default",
+          "starts": [
+            5067049644240917
+          ],
+          "ends": [
+            5067049696852449
+          ],
+          "sent": 5067047938227949
+        },
+        "dedicated-3-default-2": {
+          "queue": "default",
+          "starts": [
+            5067051683799998
+          ],
+          "ends": [
+            5067051747693008
+          ],
+          "sent": 5067047978923467
+        },
+        "dedicated-3-default-3": {
+          "queue": "default",
+          "starts": [
+            5067051717447849
+          ],
+          "ends": [
+            5067051768597219
+          ],
+          "sent": 5067048017178404
+        },
+        "dedicated-3-default-4": {
+          "queue": "default",
+          "starts": [
+            5067053752898643
+          ],
+          "ends": [
+            5067053804699613
+          ],
+          "sent": 5067048067614359
+        },
+        "dedicated-3-default-5": {
+          "queue": "default",
+          "starts": [
+            5067053758230319
+          ],
+          "ends": [
+            5067053811307953
+          ],
+          "sent": 5067048088436092
+        },
+        "dedicated-3-default-6": {
+          "queue": "default",
+          "starts": [
+            5067055773677070
+          ],
+          "ends": [
+            5067055823766522
+          ],
+          "sent": 5067048110627382
+        },
+        "dedicated-3-default-7": {
+          "queue": "default",
+          "starts": [
+            5067055776372333
+          ],
+          "ends": [
+            5067055827255847
+          ],
+          "sent": 5067048130277637
+        },
+        "dedicated-3-default-8": {
+          "queue": "default",
+          "starts": [
+            5067057790123094
+          ],
+          "ends": [
+            5067057840220945
+          ],
+          "sent": 5067048214038782
+        },
+        "dedicated-3-default-9": {
+          "queue": "default",
+          "starts": [
+            5067057792569532
+          ],
+          "ends": [
+            5067057844110969
+          ],
+          "sent": 5067048238814399
+        },
+        "dedicated-3-default-10": {
+          "queue": "default",
+          "starts": [
+            5067060386465223
+          ],
+          "ends": [
+            5067060436713912
+          ],
+          "sent": 5067048256385114
+        },
+        "dedicated-3-default-11": {
+          "queue": "default",
+          "starts": [
+            5067060399554313
+          ],
+          "ends": [
+            5067060449995290
+          ],
+          "sent": 5067048271448971
+        },
+        "dedicated-3-default-12": {
+          "queue": "default",
+          "starts": [
+            5067062427598326
+          ],
+          "ends": [
+            5067062477690230
+          ],
+          "sent": 5067048326061316
+        },
+        "dedicated-3-default-13": {
+          "queue": "default",
+          "starts": [
+            5067062429425296
+          ],
+          "ends": [
+            5067062482167760
+          ],
+          "sent": 5067048369568591
+        },
+        "dedicated-3-default-14": {
+          "queue": "default",
+          "starts": [
+            5067064443809618
+          ],
+          "ends": [
+            5067064493866517
+          ],
+          "sent": 5067048439576148
+        },
+        "dedicated-3-default-15": {
+          "queue": "default",
+          "starts": [
+            5067064445264919
+          ],
+          "ends": [
+            5067064495560936
+          ],
+          "sent": 5067048490116748
+        }
+      }
+    },
+    {
+      "mode": "dedicated",
+      "repeat": 4,
+      "stats": {
+        "notes": {
+          "median_ms": 9100.391,
+          "p95_ms": 20476.974,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 15151.249,
+          "p95_ms": 22311.381,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 37665.8
+      },
+      "records": {
+        "dedicated-4-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5067064529796192
+          ],
+          "ends": [
+            5067082606781822
+          ],
+          "sent": 5067064504835411
+        },
+        "dedicated-4-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5067064543334649
+          ],
+          "ends": [
+            5067082613783624
+          ],
+          "sent": 5067064510916994
+        },
+        "dedicated-4-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5067082692220655
+          ],
+          "ends": [
+            5067084854223144
+          ],
+          "sent": 5067064523856469
+        },
+        "dedicated-4-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5067085014357535
+          ],
+          "ends": [
+            5067087016048281
+          ],
+          "sent": 5067064537383309
+        },
+        "dedicated-4-default-0": {
+          "queue": "default",
+          "starts": [
+            5067082699370322
+          ],
+          "ends": [
+            5067084857438618
+          ],
+          "sent": 5067064551526957
+        },
+        "dedicated-4-default-1": {
+          "queue": "default",
+          "starts": [
+            5067082706524209
+          ],
+          "ends": [
+            5067084862332044
+          ],
+          "sent": 5067064556102463
+        },
+        "dedicated-4-default-2": {
+          "queue": "default",
+          "starts": [
+            5067086869878015
+          ],
+          "ends": [
+            5067086919965332
+          ],
+          "sent": 5067064558718900
+        },
+        "dedicated-4-default-3": {
+          "queue": "default",
+          "starts": [
+            5067086872256548
+          ],
+          "ends": [
+            5067086922925416
+          ],
+          "sent": 5067064560875690
+        },
+        "dedicated-4-default-4": {
+          "queue": "default",
+          "starts": [
+            5067089879370394
+          ],
+          "ends": [
+            5067089935779166
+          ],
+          "sent": 5067082642959452
+        },
+        "dedicated-4-default-5": {
+          "queue": "default",
+          "starts": [
+            5067089892425133
+          ],
+          "ends": [
+            5067089942859429
+          ],
+          "sent": 5067082646953517
+        },
+        "dedicated-4-default-6": {
+          "queue": "default",
+          "starts": [
+            5067091914781612
+          ],
+          "ends": [
+            5067091964899110
+          ],
+          "sent": 5067082650869072
+        },
+        "dedicated-4-default-7": {
+          "queue": "default",
+          "starts": [
+            5067091917626791
+          ],
+          "ends": [
+            5067091967720189
+          ],
+          "sent": 5067082653772893
+        },
+        "dedicated-4-default-8": {
+          "queue": "default",
+          "starts": [
+            5067095826942036
+          ],
+          "ends": [
+            5067095883279856
+          ],
+          "sent": 5067082686802007
+        },
+        "dedicated-4-default-9": {
+          "queue": "default",
+          "starts": [
+            5067095865363721
+          ],
+          "ends": [
+            5067095915505100
+          ],
+          "sent": 5067082694089057
+        },
+        "dedicated-4-default-10": {
+          "queue": "default",
+          "starts": [
+            5067097947338079
+          ],
+          "ends": [
+            5067098010727545
+          ],
+          "sent": 5067082698282365
+        },
+        "dedicated-4-default-11": {
+          "queue": "default",
+          "starts": [
+            5067098005875323
+          ],
+          "ends": [
+            5067098055967329
+          ],
+          "sent": 5067082708271051
+        },
+        "dedicated-4-default-12": {
+          "queue": "default",
+          "starts": [
+            5067100057343139
+          ],
+          "ends": [
+            5067100107538174
+          ],
+          "sent": 5067085003901785
+        },
+        "dedicated-4-default-13": {
+          "queue": "default",
+          "starts": [
+            5067100064609666
+          ],
+          "ends": [
+            5067100116924775
+          ],
+          "sent": 5067085033574966
+        },
+        "dedicated-4-default-14": {
+          "queue": "default",
+          "starts": [
+            5067102107195769
+          ],
+          "ends": [
+            5067102160078120
+          ],
+          "sent": 5067085055840976
+        },
+        "dedicated-4-default-15": {
+          "queue": "default",
+          "starts": [
+            5067102120506767
+          ],
+          "ends": [
+            5067102170631009
+          ],
+          "sent": 5067085077451716
+        }
+      }
+    },
+    {
+      "mode": "dedicated",
+      "repeat": 5,
+      "stats": {
+        "notes": {
+          "median_ms": 1212.484,
+          "p95_ms": 2223.058,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "default": {
+          "median_ms": 8785.694,
+          "p95_ms": 15805.888,
+          "missing": 0,
+          "duplicates": 0
+        },
+        "elapsed_ms": 16232.36
+      },
+      "records": {
+        "dedicated-5-notes-0": {
+          "queue": "notes",
+          "starts": [
+            5067102312526030
+          ],
+          "ends": [
+            5067104312968836
+          ],
+          "sent": 5067102197278044
+        },
+        "dedicated-5-notes-1": {
+          "queue": "notes",
+          "starts": [
+            5067102423655884
+          ],
+          "ends": [
+            5067104424019964
+          ],
+          "sent": 5067102205694667
+        },
+        "dedicated-5-notes-2": {
+          "queue": "notes",
+          "starts": [
+            5067104441387866
+          ],
+          "ends": [
+            5067106441506054
+          ],
+          "sent": 5067102218330051
+        },
+        "dedicated-5-notes-3": {
+          "queue": "notes",
+          "starts": [
+            5067104441718905
+          ],
+          "ends": [
+            5067106441944437
+          ],
+          "sent": 5067102234711447
+        },
+        "dedicated-5-default-0": {
+          "queue": "default",
+          "starts": [
+            5067104138462295
+          ],
+          "ends": [
+            5067104189060396
+          ],
+          "sent": 5067102433071823
+        },
+        "dedicated-5-default-1": {
+          "queue": "default",
+          "starts": [
+            5067104143138533
+          ],
+          "ends": [
+            5067104193250386
+          ],
+          "sent": 5067102435196091
+        },
+        "dedicated-5-default-2": {
+          "queue": "default",
+          "starts": [
+            5067106171603117
+          ],
+          "ends": [
+            5067106222773215
+          ],
+          "sent": 5067102448599997
+        },
+        "dedicated-5-default-3": {
+          "queue": "default",
+          "starts": [
+            5067106187489850
+          ],
+          "ends": [
+            5067106237575270
+          ],
+          "sent": 5067102451951001
+        },
+        "dedicated-5-default-4": {
+          "queue": "default",
+          "starts": [
+            5067108227639767
+          ],
+          "ends": [
+            5067108277718661
+          ],
+          "sent": 5067102467251734
+        },
+        "dedicated-5-default-5": {
+          "queue": "default",
+          "starts": [
+            5067108246266750
+          ],
+          "ends": [
+            5067108300082752
+          ],
+          "sent": 5067102494692709
+        },
+        "dedicated-5-default-6": {
+          "queue": "default",
+          "starts": [
+            5067110259472668
+          ],
+          "ends": [
+            5067110309561925
+          ],
+          "sent": 5067102497465900
+        },
+        "dedicated-5-default-7": {
+          "queue": "default",
+          "starts": [
+            5067110289744707
+          ],
+          "ends": [
+            5067110339951500
+          ],
+          "sent": 5067102502731356
+        },
+        "dedicated-5-default-8": {
+          "queue": "default",
+          "starts": [
+            5067112301340015
+          ],
+          "ends": [
+            5067112353285441
+          ],
+          "sent": 5067102508780507
+        },
+        "dedicated-5-default-9": {
+          "queue": "default",
+          "starts": [
+            5067112303159596
+          ],
+          "ends": [
+            5067112357623155
+          ],
+          "sent": 5067102518783603
+        },
+        "dedicated-5-default-10": {
+          "queue": "default",
+          "starts": [
+            5067114314959197
+          ],
+          "ends": [
+            5067114365211991
+          ],
+          "sent": 5067102529191151
+        },
+        "dedicated-5-default-11": {
+          "queue": "default",
+          "starts": [
+            5067114316681584
+          ],
+          "ends": [
+            5067114366763054
+          ],
+          "sent": 5067102535261972
+        },
+        "dedicated-5-default-12": {
+          "queue": "default",
+          "starts": [
+            5067116337732560
+          ],
+          "ends": [
+            5067116388000701
+          ],
+          "sent": 5067102541446808
+        },
+        "dedicated-5-default-13": {
+          "queue": "default",
+          "starts": [
+            5067116349175472
+          ],
+          "ends": [
+            5067116399282114
+          ],
+          "sent": 5067102549654196
+        },
+        "dedicated-5-default-14": {
+          "queue": "default",
+          "starts": [
+            5067118362258965
+          ],
+          "ends": [
+            5067118412360748
+          ],
+          "sent": 5067102567750137
+        },
+        "dedicated-5-default-15": {
+          "queue": "default",
+          "starts": [
+            5067118379526997
+          ],
+          "ends": [
+            5067118429624493
+          ],
+          "sent": 5067102573639283
+        }
+      }
+    }
+  ]
+}
