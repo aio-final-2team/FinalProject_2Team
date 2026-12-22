@@ -446,7 +446,7 @@ systemctl list-timers yuchion-max-on.timer          # 언제 꺼질지 나와요
 | `media` | 사진 폴더를 여러 서버가 같이 쓰는 NFS로 바꿔요 | `MEDIA_NFS_HOST` |
 | `node` | **추가 서버에만** 적어요. 마이그레이션·시드·주기 작업(beat)·화면은 띄우지 않아요 | `NODE_IP`(그 서버의 사설 주소), `COMPOSE_PROFILES`(`api`, `worker`, `api,worker` 중 하나) |
 
-**① 저장소를 밖으로.** RDS PostgreSQL 16, ElastiCache Redis(클러스터 모드 끔, TLS 켬), EFS를 같은 VPC에 만들고 보안그룹에서 우리 서버만 5432·6379·2049에 들어오게 해요. 옮기는 동안 서비스가 멈춰요.
+**① 저장소를 밖으로.** RDS PostgreSQL 16, ElastiCache Redis(클러스터 모드 끔, TLS 켬), EFS를 같은 VPC에 만들고 보안그룹에서 우리 서버만 5432·6379·2049에 들어오게 해요. 옮기는 동안 서비스가 멈춰요. 사진이 134MB일 때 74초였어요. 잰 값과 한 달 비용은 [저장소를 AWS 관리형으로 옮기면](../Docs/Step4/T55_실행증거/자원/managed/README.md)에 있어요.
 
 ```bash
 cd "$CHECKOUT_DIR"
@@ -496,7 +496,7 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 
 | 언제 | 무엇을 |
 |---|---|
-| 최근 1분 평균 CPU가 `NODE_START_AT`(70%)을 넘거나, 문의·알림장 줄이 `NODE_QUEUE_AT`(20건) 이상 밀릴 때 | 추가 서버를 켜요. 준비가 끝나면 앞단이 5초 안에 알아채고 요청을 나눠 보내요 |
+| 최근 1분 평균 CPU가 `NODE_START_AT`(50%)을 넘거나, 문의·알림장 줄이 `NODE_QUEUE_AT`(20건) 이상 밀릴 때 | 추가 서버를 켜요. 준비가 끝나면 앞단이 5초 안에 알아채고 요청을 나눠 보내요 |
 | CPU가 `NODE_STOP_BELOW`(30%) 아래로 `NODE_STOP_AFTER`(600초) 이어질 때 | 추가 서버를 꺼요. 하던 일을 마친 뒤 꺼져요 |
 | 하루에 켜 둔 시간이 `NODE_DAILY_MINUTES`(240분)를 넘을 때 | 끄고, 다음 날까지 켜지 않아요 |
 | `NODE_KEEP_ON`에 적은 요일과 시간 | 한가해도 켜 둬요. 아래 '정한 시간에는 켜 두기'를 봐요 |
@@ -505,7 +505,7 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 기준을 이렇게 정한 근거와 잰 값은 [서버를 한 대 더 켜면](../Docs/Step4/T55_실행증거/자원/scale_out/README.md)에 있어요. 네 명이 화면을 열어 보는 정도(API CPU 8%)로는 켜지지 않아요.
 
 - **CPU는 두 가지를 보고 큰 쪽을 써요.** 하나는 기본 서버 전체, 하나는 API예요. API는 프로세스가 하나라 서버의 코어가 남아 있어도 한 코어를 다 쓰면 화면이 느려져요. 그래서 API는 한 코어를 100%로 봐요. API를 둘 띄웠으면(5-11) 둘의 평균이에요.
-- **끄는 기준은 켜는 기준의 절반보다 낮게 둬요.** 두 대가 나눠 받으면 한 대가 쓰는 CPU가 절반쯤으로 내려가요. 절반보다 높게 두면 켜자마자 끌 때가 돼서 켜기와 끄기를 되풀이해요.
+- **끄는 기준은 나눠 받은 뒤의 CPU보다 낮게 둬요.** 높게 두면 바쁜데도 꺼졌다가 다시 켜지기를 되풀이해요. API를 둘 띄운 서버는 추가 서버가 셋 중 하나만큼 가져가서 53%가 40%로 내려가요. 그래서 30%면 돼요. API가 하나면 절반쯤으로 내려가니 `NODE_STOP_BELOW=20`으로 낮춰요.
 - **추가 서버가 없어도 서비스는 돌아요.** 못 켜지거나 도중에 죽으면 앞단이 기본 서버로만 보내요. 전원이 갑자기 끊기면 그 서버가 하던 문의와 사진은 잃지 않지만 10분쯤 늦을 수 있어요.
 - **켜진 채로 남지 않아요.** 기본 서버가 10분 동안 안 보이면 추가 서버가 스스로 꺼져요. 켜진 시간의 제한도 따로 둬요. `max-on.sh 16h`를 추가 서버에서 실행해요(5-8). 평일 켜 두는 시간(10시간 20분)과 하루 한도(4시간)를 더한 것보다 길게 잡은 값이에요.
 - **판이 어긋나지 않아요.** 추가 서버는 기본 서버가 배포를 마치고 내보낸 코드와 설정만 써요.
@@ -584,18 +584,25 @@ sudo systemctl enable --now yuchion-node-switch
 
 API를 둘 띄우고 배포할 때 하나씩 바꿔요. 하나가 새 판으로 바뀌는 동안 다른 하나가 답해요. API 프로세스가 둘이라 화면이 몰릴 때 코어도 두 개를 써요. 잰 값은 [API를 둘 띄우고 하나씩 바꾸면](../Docs/Step4/T55_실행증거/자원/rolling_api/README.md)에 있어요.
 
-**켜기.** 앞단부터 바꾸고 배포해요.
+**켜기.** 두 번째 API를 먼저 띄우고, 답하는 것을 본 다음 앞단에 더해요. 이 순서면 켜는 동안에도 끊기지 않아요. `DB_MAX_CONNECTIONS`가 200이 아니면 먼저 적고 배포해 둬요. 그 배포는 DB가 새로 떠서 잠깐 끊겨요.
 
-1. `/etc/caddy/Caddyfile`을 복사해 두고, API로 보내는 곳을 5-9의 ③ 묶음으로 바꿔 주소에 `127.0.0.1:18000 127.0.0.1:18001`을 적어요. 아직 없는 주소는 앞단이 알아서 빼요.
-2. 화면으로 보내는 곳에는 `lb_try_duration 10s`를 더해요. 화면 서버가 새로 뜨는 1~2초 동안 요청이 실패하지 않고 기다려요.
+```bash
+cd "$CHECKOUT_DIR"
+sed -i '/^COMPOSE_PROFILES=/{/api2/!s/$/,api2/}' infra/team-server/.env.server   # worker,api2가 돼요
+GIT_SHA=$(git rev-parse HEAD) DEPLOYED_AT=$(date -Iseconds) infra/team-server/compose.sh up -d --no-deps --no-build --wait api2
+curl -fsS http://127.0.0.1:18001/health
+```
+
+그다음 `/etc/caddy/Caddyfile`을 복사해 두고 두 곳을 바꾼 뒤, `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`로 다시 읽혀요.
+
+- API로 보내는 곳: 5-9의 ③ 묶음으로 바꾸고 주소에 `127.0.0.1:18000 127.0.0.1:18001`을 적어요.
+- 화면으로 보내는 곳: 아래처럼 `lb_try_duration`을 더해요. 화면 서버가 새로 뜨는 1~2초 동안 요청이 실패하지 않고 기다려요.
 
 ```
 reverse_proxy 127.0.0.1:15173 {
 	lb_try_duration 10s
 }
 ```
-
-3. `.env.server`의 `COMPOSE_PROFILES`에 `api2`를 더하고(`worker,api2`), `DB_MAX_CONNECTIONS=200`을 적고 배포해요. `DB_MAX_CONNECTIONS`를 처음 바꾸는 배포는 DB가 새로 떠서 잠깐 끊겨요.
 
 **배포할 때 고르는 법.** `deploy.sh`가 새 이미지로 DB를 보고 스스로 골라요.
 
@@ -626,7 +633,7 @@ done
 
 **메모리와 DB 연결.** API가 하나 더 떠서 메모리를 그만큼 더 쓰고, DB 연결도 최대 `DB_POOL_SIZE` + 10개 늘어요.
 
-**끄기.** `COMPOSE_PROFILES`에서 `api2`를 지우고, 앞단에서 `127.0.0.1:18001`을 뺀 뒤 `docker stop -t 40 yuchion-server-api2-1 && docker rm yuchion-server-api2-1`을 실행해요.
+**끄기.** 켤 때의 반대 순서예요. 앞단에서 `127.0.0.1:18001`을 빼고 다시 읽힌 다음, `COMPOSE_PROFILES`에서 `api2`를 지우고 `docker stop -t 40 yuchion-server-api2-1 && docker rm yuchion-server-api2-1`을 실행해요.
 
 ### 5-12. 기본 서버를 끊지 않고 바꾸기
 
@@ -953,3 +960,4 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 5-10의 추가 서버가 전원이 갑자기 끊겼다 켜질 때, Docker가 먼저 띄운 옛 컨테이너를 바로 끄게 했어요. 따로 적을 환경 값은 없어요. |
 | 2026-12-23 | 태웅 | 7-3에 매일 디스크 스냅샷과 서버 고장 알람을 켜는 법·되살리는 법을, 5-8·5-10에 너무 오래 켜진 서버가 스스로 꺼지게 하는 `infra/aws/max-on.sh`를 더했어요. |
 | 2026-12-23 | 태웅 | 4장 표에 큰 사진을 절반 크기로 푸는 `PHOTO_HALF_OVER`를 더했어요. 0이면 전처럼 원래 크기로 풀어요. |
+| 2026-12-23 | 태웅 | 5-10의 추가 서버를 켜는 기준(`NODE_START_AT`)을 70%에서 50%로 낮췄어요. `.env.server`에 값을 적어 둔 서버는 그 값을 바꿔야 적용돼요. 5-11에 API를 둘로 처음 바꿀 때의 순서를 더했어요. |

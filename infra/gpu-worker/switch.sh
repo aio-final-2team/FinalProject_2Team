@@ -10,7 +10,7 @@ start_at=$(value "${kind}_START_AT") stop_after=$(value "${kind}_STOP_AFTER") da
 keep='' project=$(value COMPOSE_PROJECT_NAME) redis=$(value COMPOSE_PROJECT_NAME)-redis-1
 if [[ $kind == NODE ]]; then
     share=${NODE_SHARE_DIR:-/srv/yuchion-node}
-    : "${start_at:=70}" "${stop_after:=600}" "${daily:=240}"
+    : "${start_at:=50}" "${stop_after:=600}" "${daily:=240}"
     stop_below=$(value NODE_STOP_BELOW) queue_at=$(value NODE_QUEUE_AT)
     : "${stop_below:=30}" "${queue_at:=20}"
     # 늘 켜 둘 요일(월요일이 1)과 한국 시각이에요. 예: 1-5 08:30-18:30
