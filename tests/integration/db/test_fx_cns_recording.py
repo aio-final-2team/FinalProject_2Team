@@ -76,7 +76,7 @@ def test_cleanup_during_recheck(seeded_db, db_client, recorded, failure_report, 
         # 만료 시각 변경과 실제 삭제를 같은 미커밋 트랜잭션에 둬 다른 연결에는 아직 유효하게 보인다.
         age_recording(conn, recorded)
         monkeypatch.setattr(notes, "transaction", lambda: nullcontext(conn))
-        assert len(notes.expire(datetime.now(KST) - notes.KEEP)) == 1
+        assert len(notes.expire(notes.KEEP)) == 1
         during_change(conn, db_client, failure_report, "recheck", version=2)
 
 
@@ -99,7 +99,7 @@ def test_recheck_protects_child_and_recording_until_commit(seeded_db, db_client,
                                dict(id=seed.CHILD)) is None
             monkeypatch.setattr(notes, "transaction", lambda: nullcontext(conn))
             # 정리 기준을 녹취 뒤로 옮겨도 결정 중인 행은 건너뛴다.
-            assert notes.expire(datetime.now(KST)) == []
+            assert notes.expire(timedelta(0)) == []
         assert result.result(timeout=30).status_code == 200
     with seeded_db.connect() as conn:
         assert state(conn, failure_report) == ("open", 2, 1)

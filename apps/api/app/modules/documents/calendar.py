@@ -1,9 +1,36 @@
-"""[제안] 같은 기관에서 볼 수 있는 일정 자료만 읽어요."""
+"""같은 기관의 일정 조회와 자료 활성화 시 교사 알림 갱신."""
+
+from datetime import datetime
 
 from sqlalchemy import text
 
-from app.core.calendar import items
+from app.core.calendar import items, reminders
 from app.core.db import transaction
+from app.core.schedule import KST
+from app.modules.notifications import settings
+
+
+def sync_reminders(connection, org, documents):
+    now = datetime.now(KST)
+    teachers = connection.execute(text("""
+        SELECT u.id, coalesce(json_agg(json_build_object('id',s.classroom_id))
+            FILTER (WHERE s.classroom_id IS NOT NULL),'[]') AS classrooms
+        FROM users u LEFT JOIN classroom_staff s ON (s.user_id,s.org_id)=(u.id,u.org_id)
+          AND (s.valid_from IS NULL OR s.valid_from<=:today) AND (s.valid_to IS NULL OR s.valid_to>=:today)
+        WHERE u.org_id=:org AND u.is_active AND u.role='teacher' GROUP BY u.id
+    """), dict(org=org, today=now.date())).mappings()
+    plan = reminders(documents, teachers, now, connection=connection, lookup=settings.get)
+    # held도 목록에는 보인다. 사라진 예약만 지우고 발송 이력과 그대로인 행의 ID·재시도는 보존한다.
+    connection.execute(text("""
+        DELETE FROM notifications WHERE org_id=:org AND status='pending' AND dedupe_key LIKE 'calendar:%'
+          AND NOT (dedupe_key=ANY(:keys))
+    """), dict(org=org, keys=list(plan)))
+    if plan:
+        connection.execute(text("""
+            INSERT INTO notifications(org_id,recipient_id,kind,title,body,dedupe_key,deliver_after,next_attempt_at)
+            VALUES (:org,:recipient_id,:kind,:title,:body,:dedupe_key,:deliver_after,:deliver_after)
+            ON CONFLICT (dedupe_key) DO NOTHING
+        """), [dict(row, org=org) for row in plan.values()])
 
 
 def listing(user, start, end):

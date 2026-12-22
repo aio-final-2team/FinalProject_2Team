@@ -351,7 +351,8 @@ class Toolbox:
             if name in ("child_records", "daily_notes", "care"):
                 if not s.child_id or not -DAYS_BEFORE <= offset <= 0:
                     raise ValueError("아이 또는 날짜 범위 밖")
-                if job == "inquiry":
+                if job == "inquiry" and event.source_kind == "request":
+                    # 보호자 문의의 개인 근거만 접수 판과 대조한다. 교직원 문의는 담임 범위로 직접 조회한다.
                     return _personal_refs(p, conn, event, name, day)
                 owner = p.requests if name == "care" else p.notes
                 return getattr(owner, name)(*scope, day)

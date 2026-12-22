@@ -102,6 +102,14 @@
 | `DAILY_NOTE_WRITER` | 알림장 초안 함수 | 기본 `app.modules.daily_notes.stub_writer:write`, 그래프는 `graph` | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER_TIMEOUT` | 초안 함수 대기 제한 | 기본 300초 | 서버 `.env.server` |
 | `NOTE_DRAFT_CONCURRENCY` | 아이별 초안 동시 실행 수 | 기본 5, 지원하는 그래프에서 사용 | 서버 `.env.server` |
+| `WORKER_CONCURRENCY`·`MEDIA_WORKER_CONCURRENCY` | 문의·알림장 작업과 사진·영상 작업을 몇 개까지 같이 할지 | 기본 4·1. 사진을 여러 장 같이 정리하려면 `PHOTO_INFER_CONCURRENCY`도 같이 올려요 | 서버 `.env.server` |
+| `PHOTO_INFER_CONCURRENCY` | 얼굴 찾기를 몇 장까지 같이 돌릴지 | 기본 1. 미디어 동시 수보다 크게 잡아도 더 빨라지지 않아요 | 서버 `.env.server` |
+| `PHOTO_INFER_THREADS` | 사진 한 장의 얼굴 찾기에 쓸 스레드 수 | 기본 0(물리 코어 수). 컨테이너 `cpus` 한도를 모르고 잡으니, 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
+| `GROWTH_VIDEO_THREADS` | 성장 영상 하나를 만들 때 쓸 스레드 수 | 기본 1 | 서버 `.env.server` |
+| `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5. 몰릴 때는 10개를 더 빌려서 최대 15개예요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(100)를 넘지 않게 해요 | 서버 `.env.server` |
+| `OMP_NUM_THREADS` | 자료 검색 모델(bge-m3)이 쓸 스레드 수 | 비우면 물리 코어 수. 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
+| `API_CPUS`·`WORKER_CPUS`·`MEDIA_WORKER_CPUS` | 컨테이너별 CPU 한도 | 기본 1.0·2.0·2.0 | 서버 `.env.server` |
+| `API_MEM_LIMIT`·`WORKER_MEM_LIMIT`·`MEDIA_WORKER_MEM_LIMIT` | 컨테이너별 메모리 한도 | 기본 2304m·2560m·2304m. 셋의 합이 서버 메모리에서 DB·화상·OS 몫을 뺀 값을 넘지 않게 해요 | 서버 `.env.server` |
 | `PHOTO_ACTIVITY_PROVIDER` | 사진 기반 활동 글 제안 | 기본 `mock`은 사진 수·메모로 결정적인 후보를 만들며 외부 호출 없음. `openai`는 선택한 사진 사본을 전송. 5-7 | 서버 `.env.server` |
 | `TYPESAFE_API_KEY` | 모든 원의 반 사진 Jev 흐림 판정 | 기본 빈 값은 꺼짐. DB 모드에서 라플라시안을 통과하고 활동 글 제안과 같은 보호자 동의 조건을 만족한 사진만 메타데이터 없는 JPEG로 TypeSafe(미국)에 전송. 국외 전송은 가입 때 받는 AI 처리 확인과 처리방침 4절(#517)에 적혀 있다. `RUN_IN`에 따라 api 또는 worker가 호출하며 실패하면 라플라시안 판정 유지 | 서버 `.env.server` |
 | `LLM_MODEL_PHOTO` | 사진 장면을 읽는 모델 | 기본 빈 값이면 `LLM_MODEL_DEFAULT`, `PHOTO_ACTIVITY_PROVIDER=openai`일 때만 사용 | 서버 `.env.server` |
@@ -498,3 +506,4 @@ npx cap sync ios
 | 2026-12-01 | 태웅 | 알림장 사진 0033·활동 글 제안 제공자와 모델 설정, 가상 원 제한·이름만 추적·대표 사진 파일 권한·30초 실패 처리를 적었어요. |
 | 2026-12-03 | 태웅 | 7-1에 새 판이 DB를 먼저 올려놓고 꺼졌을 때의 순서(앞으로 가기 / DB 내리고 `:prev` / 백업 복원)를 더했어요(#433). CI가 빌드한 이미지로 서버를 켜 보는 검사도 같이 넣었어요. |
 | 2026-12-09 | 태웅 | LangSmith 추적을 계정 여러 곳에 함께 쌓는 `LANGSMITH_RUNS_ENDPOINTS`를 Compose 공통 전달·환경값 표·5-5에 더했어요. |
+| 2026-12-22 | 태웅 | 4장 표에 서버 코어·메모리에 맞추는 값(작업 동시 수, 얼굴 찾기 동시 수·스레드, 영상·검색 모델 스레드, DB 연결 수, 컨테이너 CPU·메모리 한도)을 더했어요. 비워 두면 전과 같아요. |

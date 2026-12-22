@@ -22,7 +22,7 @@ def test_purge_foreign_keys(seeded_db):
                     "request_messages requests.previous_request_id",
         "cards": "agent_reviews approvals card_evidence consultation_slots events memories.source_card_id "
                  "notifications saved_answers.source_card_id",
-        "daily_notes": "agent_reviews events requests.source_note_id",
+        "daily_notes": "agent_reviews daily_note_revisions.note_id events requests.source_note_id",
         "consultation_bookings": "consultation_notes",
         "consultation_notes": "agent_reviews",
     }
@@ -34,7 +34,7 @@ def test_purge_foreign_keys(seeded_db):
         for child in children.split():
             table, _, field = child.partition(".")
             field = field or fields[parent]
-            action = " ON DELETE CASCADE" if table in ("card_evidence", "consultation_slots") else ""
+            action = " ON DELETE CASCADE" if table in ("card_evidence", "consultation_slots", "daily_note_revisions") else ""
             if table == "agent_reviews" and parent in ("cards", "daily_notes", "consultation_notes"):
                 action = f" ON DELETE SET NULL ({field})"
             keys.append((table, f"FOREIGN KEY ({field}, org_id) REFERENCES {parent}(id, org_id){action}"))
