@@ -13,7 +13,7 @@ from app.maintenance.rolling import blocking
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def deploy(tmp_path, *, two=True, ready=True, broken=""):
+def deploy(tmp_path, *, two=True, ready=True, broken="", alive=("api", "api2")):
     log, env_file = tmp_path / "calls", tmp_path / "server.env"
     env_file.write_text("COMPOSE_PROFILES=worker,api2\n")
     for name, body in {"git": "exit 0", "sleep": "exit 0", "docker": f'''
@@ -21,7 +21,7 @@ all="$*"; echo "${{all##*compose.server.yaml }}" >> "$CALL_LOG"
 case "$all" in
 *"config --format json") echo '{{"name":"t","services":{{"api":{{"environment":{{"RUN_IN":"worker"}}}},"worker-media":{{}}}}}}' ;;
 *"config --services") printf 'api\\nworker\\n{"api2" if two else ""}\\n' ;;
-*"ps --status running --services") printf 'api\\napi2\\nworker\\n' ;;
+*"ps --format"*) printf '%s\\n' {" ".join(f'"{name} healthy"' for name in alive)} "worker healthy" ;;
 *app.maintenance.rolling) exit {0 if ready else 1} ;;
 *"--wait {broken or "없음"}") exit 1 ;;
 esac'''}.items():
@@ -44,6 +44,12 @@ def test_apis_are_replaced_one_at_a_time(tmp_path):
 def test_old_api_keeps_answering_when_the_new_one_does_not_start(tmp_path):
     code, calls = deploy(tmp_path, broken="api2")
     assert code != 0 and "stop -t 40 api" not in calls and not any("up -d --no-build" == call or "--build" in call for call in calls)
+
+
+@pytest.mark.parametrize("alive,order", [(["api"], ["api2", "api"]), (["api2"], ["api", "api2"])])
+def test_the_only_answering_api_is_replaced_last(tmp_path, alive, order):
+    code, calls = deploy(tmp_path, alive=alive)
+    assert code == 0 and [call.split()[-1] for call in calls if "--wait" in call] == order
 
 
 def test_old_code_leaves_before_a_change_it_cannot_run_on(tmp_path):

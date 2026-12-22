@@ -37,6 +37,8 @@ def test_link_opens_only_database_and_queue_on_the_private_address():
             if port["host_ip"] != "127.0.0.1"} == {("db", "10.0.0.5", "5432"), ("redis", "10.0.0.5", "6379")}
     changed = {name for name in plain if plain[name] != linked[name]}
     assert changed == {"db", "redis"}
+    # 갑자기 꺼진 서버로 나간 답을 15분씩 다시 보내지 않아요.
+    assert all(linked[name]["sysctls"]["net.ipv4.tcp_retries2"] == "7" for name in changed)
 
 
 def test_gpu_worker_only_reads_what_the_base_server_shares(tmp_path):

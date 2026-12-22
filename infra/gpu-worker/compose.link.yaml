@@ -12,5 +12,8 @@ services:
       net.ipv4.tcp_keepalive_probes: 3
 
   redis:
+    # 죽은 서버로 나간 답을 DB와 같이 90초 안에 포기해요. 안 그러면 그 연결로 사진이 한 장 나가 몇 분 늦고, 배포도 그 연결을 기다려요.
+    sysctls:
+      net.ipv4.tcp_retries2: 7
     ports:
       - "${GPU_LINK_IP}:6379:6379"

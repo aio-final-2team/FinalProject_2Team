@@ -41,20 +41,22 @@ length() { timeout 10 docker exec "$redis" redis-cli --raw LLEN "$1" 2>&1; }
 ticks=()
 load() { # n에 지금 부하를 적어요. GPU는 밀린 사진 수, NODE는 CPU %예요.
     if [[ $kind == GPU ]]; then n=$(length media); return; fi
-    local user nice system idle wait rest asks notes old api old_api at old_at
+    local user nice system idle wait rest asks notes old api=0 old_api at old_at id used count=0
     read -r _ user nice system idle wait rest < "${PROC_STAT:-/proc/stat}"
     read -ra rest <<< "$rest"
-    # API는 프로세스 하나라 코어가 남아도 한 코어를 다 쓰면 화면이 밀려요. 그래서 한 코어를 100%로 따로 봐요.
-    api=$(timeout 10 docker inspect -f '{{.Id}}' "$project-api-1" 2>/dev/null)
-    api=$(sed -n 's/^usage_usec //p' "${CGROUP:-/sys/fs/cgroup/system.slice}/docker-$api.scope/cpu.stat" 2>/dev/null)
-    ticks+=("$((user + nice + system + rest[0] + rest[1] + rest[2])) $((idle + wait)) ${api:-0} $(date +%s%6N)")
+    # API는 프로세스 하나라 코어가 남아도 한 코어를 다 쓰면 화면이 밀려요. 그래서 한 코어를 100%로 따로 봐요. API가 둘이면(DEPLOY.md 5-11) 평균이에요.
+    for id in $(timeout 10 docker inspect -f '{{.Id}}' "$project-api-1" "$project-api2-1" 2>/dev/null); do
+        used=$(sed -n 's/^usage_usec //p' "${CGROUP:-/sys/fs/cgroup/system.slice}/docker-$id.scope/cpu.stat" 2>/dev/null)
+        [[ -n $used ]] && api=$((api + used)) count=$((count + 1))
+    done
+    ticks+=("$((user + nice + system + rest[0] + rest[1] + rest[2])) $((idle + wait)) $api $(date +%s%6N)")
     (( ${#ticks[@]} > 13 )) && ticks=("${ticks[@]:1}") # 5초마다 재서 1분이에요
     read -r busy_now idle_now api at <<< "${ticks[-1]}"; read -r old idle old_api old_at <<< "${ticks[0]}"
     n=0
     if (( ${#ticks[@]} > 12 && busy_now + idle_now > old + idle )); then
         n=$((100 * (busy_now - old) / (busy_now + idle_now - old - idle)))
         # 배포로 API가 새로 뜨면 값이 0부터 다시 올라요. 그 1분은 API를 빼고 봐요.
-        (( old_api && api > old_api && 100 * (api - old_api) / (at - old_at) > n )) && n=$((100 * (api - old_api) / (at - old_at)))
+        (( old_api && api > old_api && 100 * (api - old_api) / (at - old_at) / count > n )) && n=$((100 * (api - old_api) / (at - old_at) / count))
     fi
     asks=$(length default) notes=$(length notes)
     if [[ $asks$notes =~ ^[0-9]+$ ]] && (( asks + notes >= queue_at )); then n=100; fi
