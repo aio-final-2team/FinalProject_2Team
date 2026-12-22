@@ -9,8 +9,9 @@
 `POST /consultations/{booking_id}/join`은 예약 담임 또는 요청 아이의 현재 보호자만 허용해요.
 다른 참여자는 403과 거부 이력을, 다른 원·없는 예약은 404를 받아요.
 접속은 확정된 화상 예약의 시작 10분 전부터 종료 30분 뒤까지 가능하고 양 끝 시각을 포함해요.
+담임이 늦어짐을 알렸으면 예상 종료 30분 뒤까지예요. 입장권 만료와 "녹음 중" 표시도 같은 함수(`consultation_video.closes_at`)를 써요.
 주소를 받은 요청자·시각을 consultation_joined 이력에 남겨요. 제공자 안 실제 입장을 확인하는 것은 아니에요.
-시간은 지연 예상값이 아닌 예약 period 기준이에요. 시간 창 밖·대면·미확정 예약은 409예요.
+시간 창 밖·대면·미확정 예약은 409예요.
 VIDEO_PROVIDER 기본값 mock은 앱 안 모의 주소, jitsi는 `JITSI_URL`의 화상 방 주소를 줘요.
 `JITSI_APP_ID`·`JITSI_APP_SECRET`을 넣으면 그 예약 참여자 전용 입장권이 주소에 붙어서,
 우리 서버 Jitsi(`infra/jitsi/README.md`)는 입장권 없이는 못 들어와요. 대면으로 되돌리면 방 이름을 지우고 다음 전환 때 새로 만들어요.
@@ -20,11 +21,12 @@ VIDEO_PROVIDER 기본값 mock은 앱 안 모의 주소, jitsi는 `JITSI_URL`의 
 ## 상담 음성 기록(T56)
 
 국외 전송은 가입 때 받는 AI 처리 확인과 처리방침 4절(#517)에 적혀 있어요.
-예약 담임 본인만 아래 세 경로를 쓸 수 있어요. 같은 원 보호자·원장·다른 교사는
+예약 담임 본인만 아래 네 경로를 쓸 수 있어요. 같은 원 보호자·원장·다른 교사는
 403과 거부 이력, 다른 원·없는 예약은 404예요. 일반 요청·예약 응답에 기록을 넣지 않아요.
 
 | 경로 | 입력·응답 |
 | --- | --- |
+| `POST /consultations/{booking_id}/recording-status` | `{recording: true/false}`. 200 + `recording_started_at`. 두 참여자의 요청 상세에 "녹음 중"으로 보임 |
 | `POST /consultations/{booking_id}/recordings` | multipart `file`로 mp3·m4a·wav 음성 1개. 202 + pending 기록 |
 | `GET /consultations/{booking_id}/note` | 200 + 현재 기록·분석 상태. 아직 기록이 없으면 404 |
 | `PATCH /consultations/{booking_id}/note` | `{content, confirm:false}`로 draft 편집, confirm=true로 확정. 200 + 기록 |
@@ -102,7 +104,7 @@ health 표시는 화면에서 눈에 띄게 보여 줘야 해요. 학부모·원
 ## 상담 종료·지연 알림(T48)
 
 DB Beat가 1분마다 시작이 하루 이내인 확정 예약을 읽고 실제 알림 대상 예약만 잠가요.
-종료 10분 전부터 종료 직전까지 담임에게 consultation_ending을 남겨요.
+종료 10분 전부터 종료 직전까지 담임과 신청 학부모에게 consultation_ending을 남겨요. 문구는 서로 달라요.
 근무 시간 밖에도 생성·발송·재시도는 바로 해요. 종료 뒤에는 보내지 않아요.
 
 [제안] v0.6 `POST /consultations/{booking_id}/delay`는 그 반의 예약 담임만 써요.
@@ -113,6 +115,8 @@ expected_end_at을 받아 report_delay로 저장하고 알림을 점검해요. m
 
 명시된 지연이 같은 기관·담임 또는 상담실을 쓰는 뒤 예약에 겹치면
 그 예약의 담임·신청 학부모에게 consultation_delayed를 남겨요. 앞 학부모·아이 정보는 알리지 않아요.
+늦어진 상담의 신청 학부모에게도 "상담이 조금 길어져요"를 같은 종류로 한 번 남겨요.
+요청 상세의 expected_start_at은 이 판정(`consultation_alerts.expected_start`)을 그대로 써요.
 예상 종료 이후 14일 안의 빈 시간 세 개를 일정·승인 규칙으로 계산해요.
 빈 시간이 없으면 다른 날짜를 안내해요. 제안은 예약·체크를 저장하지 않아요.
 대체 시간을 받는 예약 변경·취소 경로는 후속 계약이에요.

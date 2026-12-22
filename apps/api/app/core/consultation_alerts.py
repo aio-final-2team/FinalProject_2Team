@@ -2,11 +2,27 @@
 
 from datetime import timezone, timedelta
 
+from app.core.constants import NOTIFICATION_TITLES
 from app.core.schedule import KST
 
 ENDING = "consultation_ending"
 DELAYED = "consultation_delayed"
 KINDS = (ENDING, DELAYED)
+# 지금 상담이 길어진다는 안내. 저장하는 알림 종류는 DELAYED 그대로이고 키·제목·문구만 달라요.
+EXTENDED = "consultation_extended"
+
+
+def stored_kind(kind):
+    return DELAYED if kind == EXTENDED else kind
+
+
+def title(kind):
+    return "상담이 조금 길어져요" if kind == EXTENDED else NOTIFICATION_TITLES[kind]
+
+
+def recipients(booking, kind):
+    parent = [booking["requester_id"]]
+    return parent if kind == EXTENDED else [booking["teacher_id"], *parent]
 
 
 def valid_delay(start, scheduled_end, expected_end, now):
@@ -40,12 +56,19 @@ def alerts(bookings, now):
             continue
         if booking["start"] <= now and booking["end"] - timedelta(minutes=10) <= now:
             yield booking, ENDING, None
+        if booking["start"] <= now and booking["expected_end_at"]:
+            yield booking, EXTENDED, booking["expected_end_at"]
         until = expected_start(booking, bookings, now)
         if until:
             yield booking, DELAYED, until
 
 
-def message(booking, kind, candidates):
+def message(booking, kind, candidates, *, parent=False):
+    if kind == EXTENDED:
+        return f"지금 상담이 예정보다 길어져 {booking['end'].astimezone(KST):%m/%d %H:%M}쯤 끝날 예정이에요."
+    if kind == ENDING and parent:
+        return (f"상담이 {booking['end'].astimezone(KST):%H:%M}에 끝날 예정이에요. "
+                "더 나누고 싶은 이야기가 있으면 지금 선생님께 말씀해 주세요.")
     if kind == ENDING:
         return f"상담 예정 종료 {booking['end']:%m/%d %H:%M}까지 10분 이내예요. 마무리를 준비해 주세요."
     prefix = "앞 상담이 늦어져 예약 시간에 영향이 있어요. "

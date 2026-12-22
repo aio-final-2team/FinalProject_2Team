@@ -7466,6 +7466,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/recording-status:
+    post:
+      tags:
+      - 상담 기록
+      summary: 상담 녹음 시작·멈춤 알림 (FR-18)
+      operationId: recording_status_api_v1_consultations__booking_id__recording_status_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordingStatusIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordingStatusOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/consultations/{booking_id}/note:
     get:
       tags:
@@ -13233,6 +13292,29 @@ components:
       required:
       - request
       title: ReclassifyResponse
+    RecordingStatusIn:
+      properties:
+        recording:
+          type: boolean
+          title: Recording
+          description: 녹음을 시작했으면 true, 멈췄으면 false
+      type: object
+      required:
+      - recording
+      title: RecordingStatusIn
+    RecordingStatusOut:
+      properties:
+        recording_started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Recording Started At
+          description: 녹음 중이면 처음 켠 시각, 아니면 null
+      type: object
+      required:
+      - recording_started_at
+      title: RecordingStatusOut
     RefreshIn:
       properties:
         refresh_token:

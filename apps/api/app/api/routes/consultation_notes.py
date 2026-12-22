@@ -6,7 +6,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from app.api.schemas.common import errors
-from app.api.schemas.consultation_notes import ConsultationNoteEdit, ConsultationNoteOut
+from app.api.schemas.consultation_notes import (ConsultationNoteEdit, ConsultationNoteOut, RecordingStatusIn,
+                                                RecordingStatusOut)
 from app.core import consultation_notes as notes, jobs
 from app.core.access_log import mark
 from app.core.auth import CurrentUser, current_user
@@ -29,6 +30,12 @@ async def recording(booking_id: UUID, background_tasks: BackgroundTasks,
             await audio.close()
     await run_in_threadpool(jobs.dispatch, "consultation_note", result["id"], background_tasks)
     return result
+
+
+@router.post("/consultations/{booking_id}/recording-status", response_model=RecordingStatusOut,
+             responses=errors(401, 403, 404, 409, 422), summary="상담 녹음 시작·멈춤 알림 (FR-18)")
+def recording_status(booking_id: UUID, body: RecordingStatusIn, user: CurrentUser = Depends(current_user)):
+    return notes.set_recording(user, booking_id, body.recording)
 
 
 @router.get("/consultations/{booking_id}/note", response_model=ConsultationNoteOut,
