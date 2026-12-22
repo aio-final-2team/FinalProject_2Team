@@ -16,8 +16,8 @@ from app.modules.consultations.cancellation import is_cancelled
 from app.modules.orchestration import store
 from app.modules.requests import ports
 from app.modules.requests.complaints import repeat_count
-from app.modules.requests.requests import _expire, _hold_until, source_note
-from app.modules.daily_notes.notes import batch_view
+from app.modules.requests.requests import _expire, _expire_due, _hold_until, source_note
+from app.modules.daily_notes.notes import batch_view, batch_views
 
 FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", "done")
 
@@ -94,32 +94,46 @@ def _visible(connection, user):
 
 
 def _expire_visible(connection, user):
-    ids = sorted({row["request_id"] for row in _visible(connection, user) if row["request_id"]})
+    """기한이 지난 요청을 먼저 처리하고, 지금 보이는 카드를 돌려줘요."""
+    cards = _visible(connection, user)
+    ids = sorted({row["request_id"] for row in cards if row["request_id"]})
+    # 만료할 것만 한 번에 골라요. 요청마다 물으면 카드가 쌓일수록 받은함이 느려져요.
+    due = _expire_due(connection, user.org_id, ids)
     for request_id in ids:
-        req = ports.get_request(connection, user.org_id, request_id)
-        _expire(connection, req)
+        if request_id in due:
+            _expire(connection, ports.get_request(connection, user.org_id, request_id))
+    return _visible(connection, user) if due else cards
 
 
-def _item(connection, card):
-    req = ports.get_request(connection, card["org_id"], card["request_id"]) if card["request_id"] else None
-    classroom = (
-        connection.execute(
-            text("SELECT id,name FROM classrooms WHERE id=:id AND org_id=:org"),
-            {"id": card["display_classroom"], "org": card["org_id"]},
-        )
-        .mappings()
-        .one_or_none()
-    )
-    person = (
-        connection.execute(
-            text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org"),
-            {"id": card["assignee_id"], "org": card["org_id"]},
-        )
-        .mappings()
-        .one_or_none()
-    )
+def _related(connection, org_id, cards):
+    """목록의 카드들이 가리키는 행을 표마다 한 번씩만 읽어요."""
+    def rows(query, ids):
+        ids = {str(i) for i in ids if i}
+        return connection.execute(text(query), {"org": org_id, "ids": sorted(ids)}).mappings() if ids else ()
+
+    choices = {c["id"]: 0 for c in cards if c["kind"] == "consult_slots"}
+    choices.update((r["card_id"], r["n"]) for r in rows("""
+        SELECT card_id,count(*) AS n FROM consultation_slots
+        WHERE org_id=:org AND card_id=ANY(CAST(:ids AS uuid[])) AND status='chosen_by_parent' GROUP BY card_id
+    """, choices))
+    return {
+        "requests": {r["id"]: dict(r) for r in rows(
+            "SELECT * FROM requests WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))", [c["request_id"] for c in cards])},
+        "classrooms": {r["id"]: dict(r) for r in rows(
+            "SELECT id,name FROM classrooms WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))",
+            [c["display_classroom"] for c in cards])},
+        "people": {r["id"]: dict(r) for r in rows(
+            "SELECT id,display_name FROM users WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))",
+            [c["assignee_id"] for c in cards])},
+        "choices": choices,
+        "batches": batch_views(connection, {c["subject_id"] for c in cards if c["subject_type"] == "daily_note_batch"}, org_id),
+    }
+
+
+def _item(connection, card, related):
+    req = related["requests"][card["request_id"]] if card["request_id"] else None
     check = card["check_result"]
-    note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
+    note_batch = related["batches"].get(card["subject_id"]) if card["subject_type"] == "daily_note_batch" else None
     return {k: card[k] for k in ("id", "kind", "status", "version", "request_id", "due_at", "hold_until")} | {
         **{k: card[k] for k in ("child_id", "child_name", "requester_name")},
         "status_label": staff_label(req["status"], req["type"], card_kind=card["kind"],
@@ -139,14 +153,9 @@ def _item(connection, card):
         "is_urgent": bool(req and "urgent" in (req["risk_level"], req["type"] in CARE_REQUEST_TYPES and req["urgency"])),
         "repeat_count": repeat_count(connection, req) if req else None,
         "check": {"passed": check["passed"], "issue_count": len(check.get("issues", []))} if check else None,
-        "parent_choice_count": connection.scalar(
-            text("SELECT count(*) FROM consultation_slots WHERE card_id=:id AND status='chosen_by_parent'"),
-            {"id": card["id"]},
-        )
-        if card["kind"] == "consult_slots"
-        else None,
-        "classroom": dict(classroom) if classroom else None,
-        "assignee": dict(person) if person else None,
+        "parent_choice_count": related["choices"].get(card["id"]),
+        "classroom": related["classrooms"].get(card["display_classroom"]),
+        "assignee": related["people"].get(card["assignee_id"]),
         "is_delayed": bool(card["due_at"] and card["due_at"] < datetime.now(KST)),
         "note_batch": note_batch,
     }
@@ -154,12 +163,10 @@ def _item(connection, card):
 
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     with transaction() as connection:
-        _expire_visible(connection, user)
-        candidates = [
-            (_item(connection, card), card["inbox_filter"])
-            for card in _visible(connection, user)
-            if (not kind or card["kind"] == kind) and (not assignee or card["assignee_id"] == user.id)
-        ]
+        cards = [card for card in _expire_visible(connection, user)
+                 if (not kind or card["kind"] == kind) and (not assignee or card["assignee_id"] == user.id)]
+        related = _related(connection, user.org_id, cards)
+        candidates = [(_item(connection, card, related), card["inbox_filter"]) for card in cards]
         candidates = [(row, bucket) for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
         type_selected = (
             [(row, bucket) for row, bucket in candidates if bucket == filter]
