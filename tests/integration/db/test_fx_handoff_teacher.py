@@ -1,5 +1,6 @@
 """[TEST] 다시 보내도 끝내지 못해 사람에게 넘길 때, 문의와 상담은 담임에게 카드 한 장과 알림 한 번으로 간다."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from unittest.mock import patch
 
@@ -104,6 +105,7 @@ def test_consultation_goes_to_teacher(seeded_db):
 def test_question_and_consultation_alert_teacher_once(seeded_db, order):
     rid, keys = registered(seeded_db, "inquiry", VISIT, ASK)
     give_up(*(keys[i] for i in order))
+    give_up(*keys)
     cards, alerts, status = outcome(seeded_db, rid)
     assert [(c.kind, c.assignee_id) for c in cards] == [("reply_draft", seed.TEACHER)]
     assert (alerts, status) == ([("new_card", seed.TEACHER)], "awaiting_review")
@@ -113,6 +115,35 @@ def test_question_and_consultation_alert_teacher_once(seeded_db, order):
             SELECT r.kind,r.assignee_id,r.status FROM agent_reviews r JOIN agent_dispatch d ON d.id=r.dispatch_id
             WHERE r.incident_id=:id AND d.work_type='consultation'
         """), dict(id=rid)).all() == [("needs_info", seed.TEACHER, "pending")]
+
+
+@pytest.mark.parametrize("answered", [False, True], ids=["waiting", "sent"])
+def test_consultation_cut_after_answer_alerts_teacher_once(seeded_db, db_client, evidence, answered):
+    """답장이 먼저 끝나고 상담만 끊기면 검토함에만 남으므로 담임에게 따로 한 번 알린다. 원장에게는 가지 않는다."""
+    rid, (visit, ask) = registered(seeded_db, "inquiry", VISIT, ASK)
+    with patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
+        entry.run_dispatch(ask)
+    if answered:
+        with seeded_db.connect() as conn:
+            card = conn.scalar(text("SELECT id FROM cards WHERE request_id=:id"), dict(id=rid))
+        assert decide(db_client, card).status_code == 200
+
+    def staff_alerts():
+        with seeded_db.connect() as conn:
+            return conn.execute(text("""
+                SELECT kind,recipient_id,body FROM notifications WHERE request_id=:id AND recipient_id<>:parent
+                ORDER BY created_at,id
+            """), dict(id=rid, parent=seed.PARENT)).all()
+
+    first = ("new_card", seed.TEACHER, None)
+    assert staff_alerts() == [first]
+    # 재전송과 순회가 겹쳐 동시에, 그리고 뒤에 또 불러도 한 번만 알린다.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(give_up, [visit, visit]))
+    give_up(visit)
+    with seeded_db.connect() as conn:
+        assert next(r for r in dispatches(conn, rid) if r["id"] == visit)["status"] == "done"
+    assert staff_alerts() == [first, ("new_card", seed.TEACHER, "상담 요청을 검토함에서 확인해 주세요.")]
 
 
 def test_uncertain_consultation_still_reaches_director(seeded_db):
