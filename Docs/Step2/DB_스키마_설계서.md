@@ -4,11 +4,11 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.45 · 2026-12-20 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.47 · 2026-12-22 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 상담 방식 고르기와 녹음 상태는 0050이에요 |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 상담 방식 고르기와 녹음 상태는 0050, 확정 상담 취소 알림은 0051이에요 |
 | 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.21](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0050까지 적용한 유치온 DB의 표 66개, 뷰 2개, 트리거 4개를 설명해요(FK 149개·컬럼 650개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0051까지 적용한 유치온 DB의 표 66개, 뷰 2개, 트리거 4개를 설명해요(FK 149개·컬럼 650개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · [제안] T50 교사 사진과 원별 얼굴 모음 · [제안] T60 동네 공개·성장 영상·반응 · [제안] T59 반 모임·놓친 얘기·통학버스 · [제안] 회원가입(0032) · 알림장 사진 활동(0033) · A 배정과 검토(0036·0037) · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -779,7 +779,7 @@ T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 �
 | `notifications` | `card_id` | `uuid` / NULL 허용, FK (card_id, org_id) → cards | 관련 카드 |
 | `notifications` | `subject_type` | `text` / NULL 허용 | 요청·카드가 아닌 대상 종류 |
 | `notifications` | `subject_id` | `uuid` / NULL 허용 | 그 대상 ID |
-| `notifications` | `kind` | `text` / NOT NULL, 값 23가지 | 기존 17가지 + 추가 글·재배정·상담 확정·알림장 정정·취소·돌봄 반려 6가지(0012, 2.6 글머리) |
+| `notifications` | `kind` | `text` / NOT NULL, 값 24가지 | 기존 17가지 + 추가 글·재배정·상담 확정·알림장 정정·취소·돌봄 반려 6가지(0012, 2.6 글머리) + 확정 상담 취소 1가지(0051) |
 | `notifications` | `title` | `text` / NOT NULL | 제목 |
 | `notifications` | `body` | `text` / NULL 허용 | 내용 |
 | `notifications` | `dedupe_key` | `text` / NOT NULL, UNIQUE | 중복 막는 키(2.6 글머리) |
@@ -860,7 +860,7 @@ T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 �
 
 - `notifications.dedupe_key`: 알림은 처리 이력 한 건에서 생기므로 키를 `event:<events.id>:<받는 사람 ID>`로 만든다. 같은 이력으로 발송을 다시 시도하면 키가 같아서 한 번만 들어간다. 반대로 같은 카드가 다시 보류되는 것처럼 새 이력이 생기면 새 알림이 된다. 상담 종료·지연 알림(T48)은 `consultation:<예약 ID>:<종류>:<받는 사람 ID>`로 만들어, 같은 예약의 같은 안내를 한 번만 남긴다.
 - 발송 시도: 한 알림은 최대 3번까지 보낸다(FR-12, `attempts`). 보내기에 실패하면 60초 뒤, 그다음 실패면 120초 뒤로 `next_attempt_at`을 미뤄 다시 보낸다. 이때 `deliver_after`와 목록에 보이는 시각은 바꾸지 않는다.
-- `notifications.kind`: 다음 23가지만 받는다. `needs_info` · `new_card`(새 카드) · `urgent_complaint`(긴급 요청) · `uncertain_complaint`(판단 필요 요청) · `director_report`(반복 3번째 원장 보고) · `on_hold` · `sent_or_booked` · `parent_confirmed`(학부모가 확인함) · `completed`(민원 완료) · `rejected` · `note_sent`(오늘 알림장) · `slot_hold_expired`(잡아 둔 상담 시간이 풀림 → 담임) · `hold_resumed`(보류 카드가 예정일에 자동 재개 → 담당) · `care_requested`(투약·귀가 요청 접수) · `care_confirmed`(교직원이 투약·귀가 요청을 확인함). 기존 상담 알림 두 가지도 있다. `consultation_ending`은 예정 종료 10분 이내에 담임에게 가는 알림이고, `consultation_delayed`는 앞 상담의 명시된 예상 종료와 겹치는 예약의 담임·학부모에게 대체 시간을 제안하는 알림이다. 자세한 기준은 API 설계 6.6.2에 있다. 두 위험 알림(`urgent_complaint`·`uncertain_complaint`)은 이름에 complaint가 남아 있지만 문의·상담 위험에도 그대로 쓴다. 요청 유형에 따라 달라지는 것은 제목(`title`)뿐이라 '긴급 문의'·'긴급 상담'처럼 붙는다.
+- `notifications.kind`: 다음 24가지만 받는다. `needs_info` · `new_card`(새 카드) · `urgent_complaint`(긴급 요청) · `uncertain_complaint`(판단 필요 요청) · `director_report`(반복 3번째 원장 보고) · `on_hold` · `sent_or_booked` · `parent_confirmed`(학부모가 확인함) · `completed`(민원 완료) · `rejected` · `note_sent`(오늘 알림장) · `slot_hold_expired`(잡아 둔 상담 시간이 풀림 → 담임) · `hold_resumed`(보류 카드가 예정일에 자동 재개 → 담당) · `care_requested`(투약·귀가 요청 접수) · `care_confirmed`(교직원이 투약·귀가 요청을 확인함). 기존 상담 알림 두 가지도 있다. `consultation_ending`은 예정 종료 10분 이내에 담임에게 가는 알림이고, `consultation_delayed`는 앞 상담의 명시된 예상 종료와 겹치는 예약의 담임·학부모에게 대체 시간을 제안하는 알림이다. 자세한 기준은 API 설계 6.6.2에 있다. `consultation_cancelled`(0051)는 확정한 상담을 취소했을 때 상대(담임이 취소하면 신청 보호자, 보호자가 취소하면 담임)에게 한 번 가는 알림이고 본문에 시간과 이유가 들어간다(API 설계 3.69). 두 위험 알림(`urgent_complaint`·`uncertain_complaint`)은 이름에 complaint가 남아 있지만 문의·상담 위험에도 그대로 쓴다. 요청 유형에 따라 달라지는 것은 제목(`title`)뿐이라 '긴급 문의'·'긴급 상담'처럼 붙는다.
 - 0012에서 더한 알림은 `parent_message`(학부모 추가 글) · `reassigned`(재배정받음) · `consultation_booked`(상담 예약 확정) · `note_corrected`(알림장 정정) · `cancelled`(취소) · `care_rejected`(투약·귀가 반려)다. 추가 글은 parent_message로 열린 카드 담당에게, 재배정은 reassigned("요청이 배정됐어요")로 새 담당에게, 상담 확정은 consultation_booked("상담 예약 확정", 본문 한국 날짜·시간)로 학부모에게 알린다. cancelled는 투약·귀가 학부모 취소 때 담당자(없으면 원장), care_rejected는 교직원 반려 때 사유와 함께 학부모에게 보낸다. note_corrected는 알림장 정정(0015·API 3.30)에서 연결한다. 반려 알림 본문은 사유 코드 표시 이름과 reason_text를 함께 쓴다.
 - `subject_type`·`subject_id`: 요청·카드가 아닌 대상을 가리킨다. `note_sent`·`note_corrected` 및 알림장 확인 안내 알림이 아이별 알림장(`daily_note`)을 가리킬 때 쓴다.
 - `deliver_after`: 이 시각이 지나야 보낸다. 근무 시간(평일 09~18시) 밖에 생긴 알림에는 다음 근무 시작 시각을 넣는다. 긴급 민원 가운데 **아이 안전(`risk_category = child_safety`)만** 지금 시각을 넣어 바로 보내고, 나머지 긴급 3가지와 판단 필요 민원은 다음 근무 시간에 보낸다(FR-21). 발송기는 `status = 'pending' AND deliver_after <= now()`인 알림만 꺼낸다(9.1 F3-5).
@@ -1949,13 +1949,14 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.44 | 2026-12-20 | 0039 호출·접근·발송본·평가 기록과 0040 요청·0041 기억·0046 상담 감사, 0047 회수·재초안 이력을 반영해요. 설계 DDL v0.44는 표 66·뷰 2·트리거 2·FK 149·컬럼 648이에요. | 태웅 |
 | v0.45 | 2026-12-20 | 0047 뒤의 보호자 얼굴 등록 0049에서 `face_gallery.source` CHECK에 `enrollment`를 더하고, 등록 상태 조회 인덱스 `events_face_enrollment_idx`와 트리거 2개(`face_enrollment_consent_revoked`: 동의 삭제·변경, `face_enrollment_guardian_unlinked`: 보호자 연결 삭제)를 더해요. 두 트리거는 보호자 등록분만 지워요. 표 66·뷰 2·트리거 4·FK 149·컬럼 648이에요. 교사 갤러리는 유지해요. | 태웅 |
 | v0.46 | 2026-12-22 | 0050에서 상담 신청 방식 `requests.consult_mode`와 녹음 시작 시각 `consultation_bookings.recording_started_at`, 이력 `consultation_recording_changed`를 더하고, 상담실 배제 제약이 대면 예약끼리만 보게 바꿔요. 표 66·뷰 2·트리거 4·FK 149·컬럼 650이에요. | 태웅 |
+| v0.47 | 2026-12-22 | 0051에서 알림 종류 `consultation_cancelled`(확정 상담 취소)를 더해요. 취소 이력은 이미 있는 `cancelled`를 쓰고, 상담 요청이면 이유와 예약 번호를 함께 남겨요. 표 66·뷰 2·트리거 4·FK 149·컬럼 650으로 그대로예요. | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
 | ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 T56까지 반영한 선·관계 표 70개이며, 피드·앨범·급식 사진·성장 영상·반응 FK 16개는 별도다. 0028 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개, T59 절에서 새 FK 17개, 회원가입 절에서 새 FK 11개, A 배정과 검토 절에서 새 FK 13개를 따로 대조함 |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0050 head는 0047의 기록·감사 사슬과 퇴소 시각·`purged_orgs`를 포함해 650컬럼이에요 |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0051 head는 0047의 기록·감사 사슬과 퇴소 시각·`purged_orgs`를 포함해 650컬럼이에요 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |

@@ -12,6 +12,7 @@ from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.log_policy import visible_events
 from app.core.schedule import KST
+from app.modules.consultations.cancellation import is_cancelled
 from app.modules.orchestration import store
 from app.modules.requests import ports
 from app.modules.requests.complaints import repeat_count
@@ -51,7 +52,8 @@ def staff_request(connection, req, card_kind=None):
         **requester_fields(connection, req),
         "intent": request_intent(req["type"], req["intent"]),
         "repeat_count": repeat_count(connection, req),
-        "status_label": staff_label(req["status"], req["type"], card_kind=card_kind),
+        "status_label": staff_label(req["status"], req["type"], card_kind=card_kind,
+                                    consult_cancelled=is_cancelled(connection, req)),
         "hold_until": _hold_until(connection, req),
         "source_note": source_note(connection, req),
     }
@@ -120,7 +122,8 @@ def _item(connection, card):
     note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
     return {k: card[k] for k in ("id", "kind", "status", "version", "request_id", "due_at", "hold_until")} | {
         **{k: card[k] for k in ("child_id", "child_name", "requester_name")},
-        "status_label": staff_label(req["status"], req["type"], card_kind=card["kind"])
+        "status_label": staff_label(req["status"], req["type"], card_kind=card["kind"],
+                                    consult_cancelled=is_cancelled(connection, req))
         if req
         else note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result"))
         if note_batch

@@ -16,7 +16,7 @@ from app.core.consents import require_complete
 from app.core.jobs import dispatch
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as card_commands
-from app.modules.consultations import commands as schedule
+from app.modules.consultations import cancellation, commands as schedule
 from app.modules.requests import care, commands, ports, supervisor
 from app.modules.requests.commands import set_status
 from app.modules.requests.events import record
@@ -255,6 +255,39 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
     return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in ranked), explicit, ranking)
 
 
+def reoffer_candidates(connection, req, card, dispatch_ids, now, preference):
+    """A의 새 후보를 찾고, 희망 시간을 묻는 카드를 만들거나 닫아요. 카드를 잠그니 시간 후보를 잠그기 전에 불러요."""
+    from agents.graphs.role_tools import slot_question
+    from app.modules.cards import commands as cards
+    from app.modules.cards.cards import touch
+    from app.modules.orchestration.interfaces import CardDraft
+
+    if len(dispatch_ids) != 1:
+        raise ApiError(409, "INVALID_TRANSITION")
+    org, key = req["org_id"], dispatch_ids[0]
+    candidates = _slot_candidates(connection, req, card["assignee_id"], now, preference)
+    if question := slot_question(candidates):
+        cards.save_review(connection, org, key, CardDraft("needs_info", "consultation", {"text": question}))
+    else:
+        for review in cards.reviews(connection, org, key):
+            if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
+                old = cards.get_card(connection, org, review["card_id"], lock=True)
+                if old["status"] in ("pending", "in_review", "unassigned"):
+                    touch(connection, old, "rejected")
+    return candidates
+
+
+def reoffer(connection, req, card, candidates, *, preferred_times, round_no):
+    """옛 후보를 버리고 새 후보를 내요. candidates는 A에서 미리 찾은 후보이고, None이면 여기서 찾아요."""
+    from app.modules.consultations import slots as timetable
+
+    org = req["org_id"]
+    if candidates is None:
+        schedule.discard_slots(connection, org, card["id"])
+        return timetable.propose_slots(connection, req, card, card["assignee_id"], round_no, preferred_times=preferred_times)
+    return [dict(id=value, status="proposed") for value in schedule.repropose_slots(connection, org, card["id"], candidates)]
+
+
 def choices(user, request_id, body):
     from datetime import datetime
     from app.core.schedule import KST
@@ -262,6 +295,7 @@ def choices(user, request_id, body):
     from app.modules.consultations.bookings import lock_resources
     from app.modules.orchestration import store
 
+    candidates = None
     with transaction() as connection:
         initial = scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"
@@ -296,26 +330,9 @@ def choices(user, request_id, body):
             SELECT detail->>'preferred_times' FROM events
             WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
         """), dict(id=request_id, card=card["id"]))
-        teacher = card["assignee_id"]
         if repropose and not repeat:
-            from agents.graphs.role_tools import slot_question
-            from app.modules.cards import commands as cards
-            from app.modules.cards.cards import touch
-            from app.modules.orchestration.interfaces import CardDraft
-
             keys = [link.dispatch_id for link in links if link.id == card["id"]]
-            if len(keys) != 1:
-                raise ApiError(409, "INVALID_TRANSITION")
-            key = keys[0]
-            candidates = _slot_candidates(connection, req, teacher, now, preference)
-            if question := slot_question(candidates):
-                cards.save_review(connection, user.org_id, key, CardDraft("needs_info", "consultation", {"text": question}))
-            else:
-                for review in cards.reviews(connection, user.org_id, key):
-                    if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
-                        old = cards.get_card(connection, user.org_id, review["card_id"], lock=True)
-                        if old["status"] in ("pending", "in_review", "unassigned"):
-                            touch(connection, old, "rejected")
+            candidates = reoffer_candidates(connection, req, card, keys, now, preference)
         current_round = connection.scalar(text("SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"),
                                           {"id": card["id"]})
         slots = connection.execute(text("""
@@ -325,13 +342,8 @@ def choices(user, request_id, body):
         if repeat:
             slots = [dict(id=row["id"], status=row["status"]) for row in slots]
         elif body.none_fit:
-            if is_a:
-                ids = schedule.repropose_slots(connection, user.org_id, card["id"], candidates)
-                slots = [dict(id=value, status="proposed") for value in ids]
-            else:
-                schedule.discard_slots(connection, user.org_id, card["id"])
-                slots = timetable.propose_slots(connection, req, card, teacher, current_round + 1,
-                                                 preferred_times=body.preferred_times)
+            slots = reoffer(connection, req, card, candidates, preferred_times=body.preferred_times,
+                            round_no=current_round + 1)
             record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
                    preferred_times=body.preferred_times)
         else:
@@ -388,10 +400,11 @@ def detail(user, request_id):
         label = parent_label if user.role == "parent" else staff_label
         timeline = []
         for event in connection.execute(text("""
-            SELECT to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
+            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
         """), values).mappings():
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                         cancelled_by_parent=event["detail"].get("cancelled_by_parent", False))
+                         cancelled_by_parent=event["detail"].get("cancelled_by_parent", False),
+                         consult_cancelled=event["action"] == "cancelled")
             if not timeline or timeline[-1]["label"] != name:
                 timeline.append({"label": name, "at": event["created_at"]})
         consultation = None
@@ -405,7 +418,8 @@ def detail(user, request_id):
             consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
                                        "room": row["room"], "status": row["status"]} for row in slots],
                             "booking": bookings.confirmed(connection, user.org_id, request_id),
-                            "requested_mode": req["consult_mode"]}
+                            "requested_mode": req["consult_mode"],
+                            "cancellations": cancellation.history(connection, user.org_id, request_id)}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1
@@ -429,7 +443,8 @@ def detail(user, request_id):
         return {"request": {**{key: req[key] for key in (
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at")},
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                                          cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"])),
+                                          cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
+                                          consult_cancelled=cancellation.is_cancelled(connection, req)),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
@@ -452,7 +467,9 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         requests = [req for req in requests if status is None or req["status"] == status]
         requests.sort(key=lambda req: (req[sort.lstrip("-")], str(req["id"])), reverse=sort.startswith("-"))
         items = []
-        for req in requests[(page-1)*size:page*size]:
+        shown = requests[(page-1)*size:page*size]
+        cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
+        for req in shown:
             action = None
             if req["status"] == "needs_info":
                 choose = req["type"] == "consultation"
@@ -468,7 +485,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at")},
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
-                                                       if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False),
+                                                       if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
+                                                       consult_cancelled=req["id"] in cancelled),
                           "next_action": action,
                           "hold_until": _hold_until(connection, req)})
         return {"items": items, "total": len(requests), "page": page, "size": size}
@@ -511,13 +529,16 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 requests.append(req)
         requests.sort(key=lambda r: (r[sort.lstrip("-")], str(r["id"])), reverse=sort.startswith("-"))
         items = []
-        for req in requests[(page-1)*size:page*size]:
+        shown = requests[(page-1)*size:page*size]
+        consult_cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
+        for req in shown:
             is_care = req["type"] in CARE_REQUEST_TYPES
             cancelled = care.view(connection, req)["cancelled_by_parent"] if is_care and req["status"] == "rejected" else False
             items.append({**{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
                                                "child_id", "child_name", "requester_name", "answered_by")},
                           "intent": request_intent(req["type"], req["intent"]),
-                          "status_label": staff_label(req["status"], req["type"], cancelled_by_parent=cancelled),
+                          "status_label": staff_label(req["status"], req["type"], cancelled_by_parent=cancelled,
+                                                      consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else
                                           "complete" if req["status"] == "assigned" else None) if is_care else None,
                           "hold_until": _hold_until(connection, req)})

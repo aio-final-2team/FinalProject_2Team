@@ -109,6 +109,12 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, None, card["assignee_id"], "new_card")
         return
     to, action = event["to_status"], event["action"]
+    if req.get("type") == "consultation" and action == "cancelled":
+        # 상담 취소는 상태 알림(반려·정보 요청)과 겹치지 않게 취소 알림 하나만 보내요.
+        from app.modules.consultations import cancellation
+
+        cancellation.notify(connection, event, req)
+        return
     if req.get("type") == "consultation" and (
         (action == "created" and card and card["kind"] == "consult_slots" and not card["assignee_id"])
         or (action == "info_requested" and "preferred_times" in event["detail"])

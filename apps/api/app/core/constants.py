@@ -30,6 +30,7 @@ NOTIFICATION_TITLES = {
     "care_rejected": "투약·귀가 요청이 반려됐어요", "cancelled": "학부모가 요청을 취소했어요",
     "consultation_booked": "상담 예약 확정", "reassigned": "요청이 배정됐어요",
     "consultation_ending": "상담 종료가 가까워요", "consultation_delayed": "상담 대체 시간을 확인해 주세요",
+    "consultation_cancelled": "상담이 취소됐어요",
 }
 # 위험 알림 kind는 계약이라 이름에 complaint가 남아 있어요. 사람이 보는 제목만 요청 유형에 맞춰요.
 RISK_NOTICE_TYPE_NAMES = {"inquiry": "문의", "consultation": "상담", "complaint": "민원"}
@@ -51,6 +52,11 @@ def care_report_body(request_type, urgent):
 def consultation_booking_body(start, end, mode):
     label = "화상" if mode == "video" else "대면"
     return f"{start.astimezone(KST):%Y-%m-%d %H:%M}~{end.astimezone(KST):%H:%M} · {label} 상담"
+
+
+def consultation_cancel_body(start, end, mode, reason, rescheduled, to_parent):
+    again = "같은 대화에서 시간을 다시 골라 주세요. " if to_parent else "보호자가 시간을 다시 고르는 중이에요. "
+    return f"{consultation_booking_body(start, end, mode)}이 취소됐어요. {again if rescheduled else ''}이유: {reason}"
 
 
 REJECTION_REASON_LABELS = {

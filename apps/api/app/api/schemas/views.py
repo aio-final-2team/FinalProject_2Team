@@ -301,7 +301,7 @@ class NotificationView(BaseModel):
                   "slot_hold_expired", "hold_resumed", "consultation_ending", "consultation_delayed", "care_requested", "care_confirmed",
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
                   "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
-                  "join_requested"]
+                  "join_requested", "consultation_cancelled"]
     title: str
     body: str | None
     request_id: UUID | None
@@ -499,6 +499,22 @@ class DelayedBooking(BaseModel):
     period: Period
     status: Literal["confirmed"]
     expected_end_at: datetime
+
+
+class CancelledBooking(BaseModel):
+    id: UUID
+    status: Literal["cancelled"]
+
+
+class CancelledRequest(BaseModel):
+    id: UUID
+    status: Literal["rejected", "needs_info"]
+    status_label: str
+
+
+class ConsultationCancelResponse(BaseModel):
+    booking: CancelledBooking
+    request: CancelledRequest
 
 
 class ConsultationDelayResponse(BaseModel):

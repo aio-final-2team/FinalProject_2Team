@@ -1,10 +1,10 @@
 """실행 API의 형식 검사. DB 상태는 저장소가 검사한다."""
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from app.api.schemas.base import BaseModel
 
@@ -213,3 +213,8 @@ class NoteCorrectIn(VersionIn):
 
 class ConsultationDelayIn(BaseModel):
     expected_end_at: datetime
+
+
+class ConsultationCancelIn(BaseModel):
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)]
+    reschedule: bool = False
