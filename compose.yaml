@@ -217,6 +217,7 @@ services:
       retries: 10
 
   prometheus:
+    logging: *service-logging
     image: prom/prometheus:v3.17.0
     profiles: [monitoring]
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2d"]
@@ -227,6 +228,7 @@ services:
     depends_on: [api, node-exporter, cadvisor, postgres-exporter, celery-exporter]
 
   grafana:
+    logging: *service-logging
     image: grafana/grafana:13.3.3
     profiles: [monitoring]
     ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
@@ -240,6 +242,7 @@ services:
     depends_on: [prometheus]
 
   node-exporter:
+    logging: *service-logging
     image: prom/node-exporter:v1.13.1
     profiles: [monitoring]
     command: ["--path.rootfs=/host"]
@@ -249,6 +252,7 @@ services:
     cpus: 0.1
 
   cadvisor:
+    logging: *service-logging
     image: ghcr.io/google/cadvisor:v0.61.1
     profiles: [monitoring]
     privileged: true
@@ -261,6 +265,7 @@ services:
     cpus: 0.2
 
   postgres-exporter:
+    logging: *service-logging
     image: prometheuscommunity/postgres-exporter:v0.21.1
     profiles: [monitoring]
     environment:
@@ -274,6 +279,7 @@ services:
         condition: service_healthy
 
   celery-exporter:
+    logging: *service-logging
     image: danihodovic/celery-exporter:0.12.2
     profiles: [monitoring]
     command: ["--broker-url=redis://redis:6379/0"]
