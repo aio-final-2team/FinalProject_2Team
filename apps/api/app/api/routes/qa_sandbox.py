@@ -1,15 +1,17 @@
 """QA 서버의 사람별 원 초기화·요청 이력·배포 정보."""
 
+from html import escape
 import json
 import os
 from pathlib import Path as FilePath
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 
+from agents.consultations import FIXTURES
 from app.api.routes.qa_reset import QAOnlyRoute
 from app.api.schemas.common import errors
 from app.api.schemas.qa_sandbox import SandboxResetOut, TraceOut, QAInfo
@@ -98,10 +100,23 @@ def traces(trace_id: Annotated[str, Path(min_length=1, max_length=128)], user: C
                        and row["org_id"] == user.org_id]}
 
 
+def _consult_audio():
+    return {row["id"] + ".mp3": row["title"] for row in json.loads((FIXTURES / "scripts.json").read_text())}
+
+
+@router.get("/qa/fixtures/consult-audio/{name}", include_in_schema=False)
+def consult_audio(name: str):
+    if name not in _consult_audio() or FilePath(name).name != name or not (FIXTURES / name).is_file():
+        raise ApiError(404, "NOT_FOUND")
+    return FileResponse(FIXTURES / name, media_type="audio/mpeg")
+
+
 @router.get("/qa/console", response_class=HTMLResponse, include_in_schema=False)
 def console():
-    """화면으로 쓰는 QA 도구(로그인·원 되돌리기·알림장 지우기·요청 ID로 찾기). API 목록에는 넣지 않아요."""
-    return HTMLResponse(CONSOLE.read_text(encoding="utf-8"))
+    """QA 도구는 API 목록에 넣지 않아요."""
+    options = "".join(f'<option value="{escape(name)}">{escape(title)}</option>'
+                      for name, title in _consult_audio().items())
+    return HTMLResponse(CONSOLE.read_text(encoding="utf-8").replace("<!-- consult-audio -->", options))
 
 
 @router.get("/qa/info", response_model=QAInfo, responses=errors(404))

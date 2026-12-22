@@ -6733,6 +6733,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/class-photos/{photo_id}/no-children:
+    put:
+      tags:
+      - 교사 사진 정리
+      summary: Confirm No Children
+      description: 얼굴을 찾지 못한 사진에 아이가 없음을 교사가 확인하거나 취소해요.
+      operationId: confirm_no_children_api_v1_class_photos__photo_id__no_children_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoChildrenConfirmation'
+      responses:
+        '204':
+          description: Successful Response
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/classrooms/{classroom_id}/class-photos/publish:
     post:
       tags:
@@ -6836,8 +6892,8 @@ paths:
     post:
       tags:
       - 상담 기록
-      summary: 가상 상담 음성 분석 접수 (FR-18)
-      description: 실제 녹음은 올릴 수 없어요. 가상 고정 음성 1개와 virtual=true 확인이 필요해요.
+      summary: 상담 음성 분석 접수 (FR-18)
+      description: mp3·m4a·wav 음성 1개
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -7278,7 +7334,6 @@ components:
             $ref: '#/components/schemas/SuggestedActivity'
           type: array
           maxItems: 6
-          minItems: 1
           title: Activities
         unused_photo_ids:
           items:
@@ -7286,6 +7341,15 @@ components:
             format: uuid
           type: array
           title: Unused Photo Ids
+        skipped_photos:
+          items:
+            $ref: '#/components/schemas/SkippedPhoto'
+          type: array
+          title: Skipped Photos
+        skipped_photo_count:
+          type: integer
+          title: Skipped Photo Count
+          default: 0
       type: object
       required:
       - activities
@@ -7359,13 +7423,9 @@ components:
           maxItems: 1
           minItems: 1
           title: File
-        virtual:
-          type: boolean
-          title: Virtual
       type: object
       required:
       - file
-      - virtual
       title: Body_recording_api_v1_consultations__booking_id__recordings_post
     Body_upload_document_api_v1_documents_post:
       properties:
@@ -10963,6 +11023,16 @@ components:
       - post
       - notice
       title: NeighborhoodShared
+    NoChildrenConfirmation:
+      properties:
+        confirmed:
+          type: boolean
+          title: Confirmed
+      additionalProperties: false
+      type: object
+      required:
+      - confirmed
+      title: NoChildrenConfirmation
     NoteBatchChild:
       properties:
         child_id:
@@ -13261,6 +13331,20 @@ components:
       - memberships
       - pending_invites
       title: SignupOut
+    SkippedPhoto:
+      properties:
+        photo_id:
+          type: string
+          format: uuid
+          title: Photo Id
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - photo_id
+      - reason
+      title: SkippedPhoto
     SlotChoicesIn:
       properties:
         slot_ids:

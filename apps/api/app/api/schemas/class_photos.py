@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, StrictBool
 
 from app.api.schemas.base import BaseModel
 
@@ -71,6 +71,11 @@ class FaceAssignment(BaseModel):
 class AssignmentResult(FaceAssignment):
     photo_id: UUID
     face_id: UUID
+
+
+class NoChildrenConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: StrictBool
 
 
 class PublishPhotos(BaseModel):
