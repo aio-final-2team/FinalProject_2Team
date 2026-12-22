@@ -54,7 +54,7 @@ def _personal(req, read, days, *, legacy, until=None):
                 return legacy(conn, req, days)
             parent, child = req["requester_id"], req["child_id"]
             room = req.get("classroom_id") or next(
-                (c.classroom_id for c in users.children_of(parent) if c.id == child), None)
+                (c.classroom_id for c in users.children_of(parent, conn) if c.id == child), None)
             if not room:
                 return []
             scope = Scope(req["org_id"], room, parent, until or asked_on(req) or datetime.now(KST).date(),

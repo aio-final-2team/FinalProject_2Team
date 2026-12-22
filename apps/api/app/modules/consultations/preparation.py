@@ -34,7 +34,7 @@ def _scope(conn, org, booking_id, *, booking_only=False):
         # 담임 지시는 예약 대신 감독이 기록한 원래 배정으로 다시 검사한다.
         from app.modules.orchestration.staff_instructions import preparation_scope
         return preparation_scope(conn, org, booking_id)
-    teacher = users.get_user(booking.teacher_id) if booking else None
+    teacher = users.get_user(booking.teacher_id, conn) if booking else None
     if not teacher or teacher.role != "teacher":
         raise PermissionError("담임의 확정 예약이 필요해요")
     req = get_request(conn, org, booking.request_id)
@@ -60,7 +60,7 @@ def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, co
     """A의 사람 예약 버튼에서 같은 트랜잭션에 준비를 등록한다."""
     booking = commands.book_slot(conn, org_id, request_id, slot_id, confirmed_by)
     # 원장 인계로 받은 예약 권한은 원래 반의 비공개 기록 열람권을 포함하지 않는다.
-    if get_request(conn, org_id, request_id)["classroom_id"] in users.classroom_ids_of(confirmed_by):
+    if get_request(conn, org_id, request_id)["classroom_id"] in users.classroom_ids_of(confirmed_by, connection=conn):
         enqueue(conn, org_id, booking)
     return booking
 
