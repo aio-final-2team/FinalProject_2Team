@@ -363,9 +363,11 @@ def test_big_photo_is_read_at_half_size_and_boxes_return_to_the_original(monkeyp
     monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=lambda image: seen.append(image.shape) or found))
     _, [face] = class_photos.detect(output.getvalue())
     assert seen == [seen_shape] and face.box == [10 * times, 20 * times, 110 * times, 140 * times]
-    # 기준 얼굴 등록은 원래 크기 그대로 읽어요
-    [face] = faces.detect(output.getvalue())
-    assert max(seen[1]) == max(size) and face.box == [10, 20, 110, 140]
+    # 기준 얼굴을 등록할 때와 값을 0으로 껐을 때는 원래 크기 그대로 읽어요
+    enrolled = faces.detect(output.getvalue())
+    monkeypatch.setattr(faces, "HALF_OVER", 0)
+    for face in enrolled + class_photos.detect(output.getvalue())[1]:
+        assert max(seen.pop()) == max(size) and face.box == [10, 20, 110, 140]
 
 
 def test_photos_sorted_together_learn_the_org_model_once(monkeypatch):

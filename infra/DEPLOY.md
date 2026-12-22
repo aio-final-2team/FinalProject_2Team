@@ -109,6 +109,7 @@
 | `WORKER_CONCURRENCY`·`MEDIA_WORKER_CONCURRENCY` | 문의·알림장 작업과 사진·영상 작업을 몇 개까지 같이 할지 | 기본 4·1. 사진을 여러 장 같이 정리하려면 `PHOTO_INFER_CONCURRENCY`도 같이 올려요 | 서버 `.env.server` |
 | `PHOTO_INFER_CONCURRENCY` | 얼굴 찾기를 몇 장까지 같이 돌릴지 | 기본 1. 미디어 동시 수보다 크게 잡아도 더 빨라지지 않아요 | 서버 `.env.server` |
 | `PHOTO_INFER_THREADS` | 사진 한 장의 얼굴 찾기에 쓸 스레드 수 | 기본 0(물리 코어 수). 컨테이너 `cpus` 한도를 모르고 잡으니, 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
+| `PHOTO_HALF_OVER` | 긴 변이 이 픽셀보다 큰 사진은 절반 크기로 풀어서 얼굴을 찾아요 | 기본 2560. 0이면 늘 원래 크기로 풀어요. GPU 서버를 붙였다면 바꾼 뒤 5-8의 `pause`·`publish`도 실행해요 | 서버 `.env.server` |
 | `GPU_LINK_IP` | 이 서버의 사설 주소. 적으면 DB·Redis를 이 주소로도 열어 GPU 서버가 붙어요 | 비우면 GPU 서버를 쓰지 않고 지금과 똑같이 돌아요. 5-8 | 서버 `.env.server` |
 | `GPU_INSTANCE_ID` | 켜고 끌 GPU 서버. 여러 대면 쉼표로 이어요 | 기본 빈 값 | 서버 `.env.server` |
 | `GPU_START_AT`·`GPU_STOP_AFTER` | 사진이 몇 장 밀리면 켜고, 잠잠해진 뒤 몇 초 있다 끌지 | 기본 100·180 | 서버 `.env.server` |
@@ -808,3 +809,4 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 5-8 붙이기에 GPU 서버를 만드는 명령(디스크를 AWS가 미리 채우게 하는 값)과 첫 켜기 확인을 더했어요. Redis도 DB처럼 끊긴 연결을 빨리 버려요. |
 | 2026-12-23 | 태웅 | 5-11에 API를 둘 띄우고 하나씩 바꿔서 끊기지 않게 배포하는 법을 더했어요. `COMPOSE_PROFILES`에 `api2`가 없으면 전과 같아요. |
 | 2026-12-23 | 태웅 | 5-8의 GPU 서버가 같이 정리하는 사진 수 기본값을 8장에서 4장으로 바꿨어요. |
+| 2026-12-23 | 태웅 | 4장 표에 큰 사진을 절반 크기로 푸는 `PHOTO_HALF_OVER`를 더했어요. 0이면 전처럼 원래 크기로 풀어요. |

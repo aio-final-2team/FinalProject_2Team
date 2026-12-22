@@ -17,7 +17,9 @@ from agents.photos.quality import Photo
 
 FIXTURE_DIR = Path(__file__).resolve().parents[2] / "data" / "fixtures" / "virtual_photos"
 DET_SCORE = 0.6
-HALF_FROM = 2560  # 긴 변이 이보다 크면 절반 크기로 풀어요. 얼굴 모델은 어차피 640픽셀로 줄여서 봐요.
+# 긴 변이 이보다 큰 사진은 절반 크기로 풀어요. 얼굴 모델은 어차피 640픽셀로 줄여서 봐요. 0이면 늘 원래 크기로 풀어요.
+# 측정: data/evaluation/photos/2026-12-23_절반_크기_풀기/README.md
+HALF_OVER = max(0, int(os.getenv("PHOTO_HALF_OVER", "2560")))
 _MODEL_LOCK = Lock()
 # 한 모델을 코어 수보다 많이 동시에 돌리면 CPU를 서로 뺏어 다 같이 느려져요. 한 번에 돌릴 사진 수를 서버에 맞춰 정해요.
 _INFER_SLOTS = Semaphore(max(1, int(os.getenv("PHOTO_INFER_CONCURRENCY", "1"))))
@@ -102,7 +104,7 @@ def decode(photo, *, half=False):
     cv2.setNumThreads(1)
     turns = {1: None, 3: cv2.ROTATE_180, 6: cv2.ROTATE_90_CLOCKWISE, 8: cv2.ROTATE_90_COUNTERCLOCKWISE}
     turn = header.getexif().get(0x0112, 1)
-    times = 2 if half and max(header.size) > HALF_FROM else 1
+    times = 2 if half and 0 < HALF_OVER < max(header.size) else 1
     pixels = cv2.imdecode(np.frombuffer(photo, np.uint8), cv2.IMREAD_IGNORE_ORIENTATION
                           | (cv2.IMREAD_REDUCED_COLOR_2 if times == 2 else cv2.IMREAD_COLOR))
     width, height = (-(-side // times) for side in header.size)
