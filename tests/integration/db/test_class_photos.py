@@ -33,6 +33,13 @@ VECTORS = np.eye(512)
 DETECT = rules.faces.detect
 
 
+def test_seed_gallery_includes_profile_and_side_for_each_new_sun_child():
+    expected = {seed.demo_id(f"55{n:02d}") for n in range(1, 20)}
+    rows = [(child, source) for child, source, _ in rules.seed_gallery() if child in expected]
+    assert len(rows) == 38
+    assert set(rows) == {(child, source) for child in expected for source in ("profile", "side")}
+
+
 def encoded_photo(kind):
     output = BytesIO()
     with Image.open(BytesIO(PHOTO)) as image:
@@ -383,7 +390,7 @@ def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_
         seed_demo(connection, write_media=False)
         original = connection.scalar(text("SELECT count(*) FROM face_gallery"))
         seed_photos(connection, write_media=False)
-        assert original == 42 == connection.scalar(text("SELECT count(*) FROM face_gallery"))
+        assert original == 80 == connection.scalar(text("SELECT count(*) FROM face_gallery"))
         foreign = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
         for statement, params in (
             ("UPDATE face_gallery SET org_id=:value", {"value": foreign}),
@@ -458,6 +465,124 @@ def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkey
     with transaction() as connection:
         assert connection.scalar(text("SELECT count(*) FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]}) == 0
     assert "사진 정리 실패" not in caplog.text
+
+
+@pytest.fixture
+def queued_photos(seeded_db, monkeypatch, tmp_path):
+    # 같은 접수 시각이라 ID가 순서를 결정해요. 별빛반 이틀과 햇님반 하루를 각 두 장씩 넣어요.
+    rooms = [seed.CLASS_STAR, seed.CLASS_SUN, seed.CLASS_STAR]
+    with seeded_db.begin() as conn:
+        for i in range(6):
+            conn.execute(text("""INSERT INTO class_photos
+                (id,org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256)
+                VALUES (:id,:org,:room,:user,CAST(:day AS date),:path,'image/jpeg',1,:sha)"""),
+                dict(id=UUID(int=i+1), org=seed.ORG, room=rooms[i//2], user=seed.DIRECTOR,
+                     day=DAY if i < 4 else "2026-12-01", path=str(i+1), sha="0"*64))
+            (tmp_path / str(i+1)).write_bytes(bytes([i+1]))
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    # 앞 시험에서 실패한 사진 기록이 남지 않게 비워요
+    from app.modules.photos import class_photos
+    monkeypatch.setattr(class_photos, "_failed", {})
+    seen = []
+
+    def detect(data):
+        seen.append(data[0])
+        return 200, []
+
+    monkeypatch.setattr(rules, "detect", detect)
+    return seen
+
+
+def test_photo_turns_by_room_and_day_and_no_repeat(queued_photos):
+    from app.modules.photos import class_photos
+    with transaction() as conn:
+        other = conn.scalar(text("""INSERT INTO class_photos
+            (org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256,created_at)
+            VALUES (:org,:room,:user,'2026-11-30','other','image/jpeg',1,:sha,now()-interval '1 hour')
+            RETURNING id"""), dict(org=seed.NEIGHBORHOOD_ORG, room=seed.NEIGHBORHOOD_CLASS,
+                                   user=seed.NEIGHBORHOOD_PARENT, sha="0"*64))
+    class_photos.run(uuid4())
+    assert queued_photos == []
+    for i in range(1, 7):
+        class_photos.run(str(UUID(int=i)))
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [1, 3, 5, 2, 4, 6]
+    with transaction() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM class_photos WHERE status='ready'")) == 6
+        assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": other}) == "processing"
+
+
+def test_photo_picker_skips_locked_row_and_active_detection(queued_photos, monkeypatch):
+    from app.modules.photos import class_photos
+    detect = rules.detect
+
+    def during_detection(data):
+        result = detect(data)
+        if data == bytes([3]):
+            # 첫 실행이 행 잠금을 놓고 검출하는 동안 같은 ID를 다른 연결로 또 받아요.
+            class_photos.run(UUID(int=1))
+        return result
+
+    monkeypatch.setattr(rules, "detect", during_detection)
+    with transaction() as other:
+        other.execute(text("SELECT id FROM class_photos WHERE id=:id FOR UPDATE"), {"id": UUID(int=1)})
+        class_photos.run(UUID(int=1))
+        assert queued_photos == [3, 5]
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [3, 5, 1]
+
+
+def test_consent_held_photo_does_not_block_its_org(queued_photos, monkeypatch):
+    """동의 검사로 보류한 사진을 유지하며 같은 원의 다음 사진을 정리해요."""
+    from app.modules.photos import class_photos
+    run_photo = class_photos._run
+    selected = []
+
+    def hold_first(photo_id, transaction):
+        selected.append(photo_id)
+        # 동의 검사에서 저장 없이 돌아오는 상황을 재현해요.
+        if photo_id == UUID(int=1):
+            return
+        run_photo(photo_id, transaction)
+
+    monkeypatch.setattr(class_photos, "_run", hold_first)
+    class_photos.run(UUID(int=1))
+    assert selected == [UUID(int=1), UUID(int=3)]
+    assert queued_photos == [3]
+    assert class_photos._failed == {}
+    with transaction() as conn:
+        photos = conn.execute(text(
+            "SELECT id, org_id, status, blur_score FROM class_photos ORDER BY id"
+        )).mappings().all()
+        assert all(photo["org_id"] == seed.ORG for photo in photos)
+        assert [photo["status"] for photo in photos] == [
+            "processing", "processing", "ready", "processing", "processing", "processing"
+        ]
+        assert photos[0]["blur_score"] is None
+        assert conn.scalar(text("SELECT count(*) FROM class_photo_faces WHERE photo_id=:id"),
+                           {"id": UUID(int=1)}) == 0
+
+
+def test_failing_photo_does_not_block_its_org(queued_photos, monkeypatch):
+    # 맨 앞 순번 사진이 계속 실패해도 같은 원의 다른 사진은 정리돼요.
+    from app.modules.photos import class_photos
+    detect = rules.detect
+
+    def broken_first(data):
+        if data == bytes([1]):
+            raise OSError("broken")
+        return detect(data)
+
+    monkeypatch.setattr(rules, "detect", broken_first)
+    class_photos.run(UUID(int=1))
+    class_photos.run(UUID(int=2))
+    assert queued_photos == [3]
+    with transaction() as conn:
+        assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": UUID(int=1)}) == "processing"
+    # 그 사진 자신의 다시 전달에서는 건너뛰지 않고 바로 다시 정리해요.
+    monkeypatch.setattr(rules, "detect", detect)
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [3, 1]
 
 
 def test_0034_keeps_embeddings_only_for_named_faces(db_engine, alembic_config):
@@ -657,3 +782,16 @@ def test_revoked_sent_cover_cannot_bypass_file_check(photo_env, monkeypatch):
     for enabled in (True, False):
         monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=enabled))
         err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)), 404, "NOT_FOUND")
+
+
+def test_mixed_upload_names_broken_file_and_saves_nothing(photo_env):
+    response = photo_env[1].post(ROOT, params={"taken_on": DAY}, headers=auth(), files=[
+        ("files", ("good.jpg", PHOTO, "image/jpeg")),
+        ("files", ("broken.jpg", b"\xff\xd8\xffbroken", "image/jpeg")),
+    ])
+    err(response, 422, "VALIDATION_FAILED")
+    details = response.json()["error"]["details"]
+    assert details["filename"] == "broken.jpg"
+    assert details["problem"]
+    assert listing(photo_env)["items"] == []
+    assert upload(photo_env).status_code == 201

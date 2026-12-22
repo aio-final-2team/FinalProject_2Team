@@ -1,0 +1,159 @@
+{
+  "summary": {
+    "false": [
+      4,
+      4,
+      1
+    ],
+    "true": [
+      6,
+      3,
+      0
+    ]
+  },
+  "rows": [
+    {
+      "first": "yes",
+      "second": "yes",
+      "moved": false,
+      "names": [
+        "가(봄, 여름)",
+        "나(가을)"
+      ],
+      "count": 2
+    },
+    {
+      "first": "yes",
+      "second": "yes",
+      "moved": true,
+      "names": [
+        "가(봄, 여름)"
+      ],
+      "count": 1
+    },
+    {
+      "first": "yes",
+      "second": "no",
+      "moved": false,
+      "names": [
+        "가(봄, 여름)"
+      ],
+      "count": 1
+    },
+    {
+      "first": "yes",
+      "second": "no",
+      "moved": true,
+      "names": [
+        "가(봄, 여름)"
+      ],
+      "count": 1
+    },
+    {
+      "first": "yes",
+      "second": null,
+      "moved": false,
+      "names": [
+        "가(봄, 여름)"
+      ],
+      "count": 1
+    },
+    {
+      "first": "yes",
+      "second": null,
+      "moved": true,
+      "names": [
+        "가(봄, 여름)"
+      ],
+      "count": 1
+    },
+    {
+      "first": "no",
+      "second": "yes",
+      "moved": false,
+      "names": [
+        "나(가을)"
+      ],
+      "count": 1
+    },
+    {
+      "first": "no",
+      "second": "yes",
+      "moved": true,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": "no",
+      "second": "no",
+      "moved": false,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": "no",
+      "second": "no",
+      "moved": true,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": "no",
+      "second": null,
+      "moved": false,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": "no",
+      "second": null,
+      "moved": true,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": null,
+      "second": "yes",
+      "moved": false,
+      "names": [
+        "나(가을)"
+      ],
+      "count": 1
+    },
+    {
+      "first": null,
+      "second": "yes",
+      "moved": true,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": null,
+      "second": "no",
+      "moved": false,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": null,
+      "second": "no",
+      "moved": true,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": null,
+      "second": null,
+      "moved": false,
+      "names": [],
+      "count": 0
+    },
+    {
+      "first": null,
+      "second": null,
+      "moved": true,
+      "names": [],
+      "count": 0
+    }
+  ]
+}

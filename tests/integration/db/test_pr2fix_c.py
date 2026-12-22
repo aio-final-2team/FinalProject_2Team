@@ -10,6 +10,7 @@ from app.modules.daily_records.records import erase
 from tests.integration.db.test_daily_notes_runner import (
     BASE, batch, design_a as design_a, draft, notes, set_writer, teacher as teacher,
 )
+from tests.integration.db.test_fx_qa24_fixtures import conflicting_supplies_notice
 
 
 def move_child(engine):
@@ -73,6 +74,7 @@ def test_a_send_closes_all_batch_reviews(db_client, teacher, seeded_db, design_a
 
 
 def test_a_send_releases_only_current_supplies_hold(db_client, teacher, seeded_db, design_a):
+    conflicting_supplies_notice(seeded_db)
     key = draft(db_client, teacher, supplies="내일 별빛축제 수건").json()["input_id"]
     regenerate(db_client, teacher, key)
 
@@ -85,11 +87,11 @@ def test_a_send_releases_only_current_supplies_hold(db_client, teacher, seeded_d
             """), dict(key=key)).all()
 
     assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 409
-    previous = (1, "held", "H3", False, None)
-    assert holds() == [previous, (2, "held", "H3", False, None)]
+    previous = (1, "held", "H1", False, None)
+    assert holds() == [previous, (2, "held", "H1", False, None)]
     listed = confirm_and_send(db_client, teacher)
     assert all(any(c["item_key"] == "supplies" for c in n["open_checks"]) for n in listed)
-    assert holds() == [previous, (2, "done", "H3", True, seed.TEACHER)]
+    assert holds() == [previous, (2, "done", "H1", True, seed.TEACHER)]
 
 
 def add_record(engine):

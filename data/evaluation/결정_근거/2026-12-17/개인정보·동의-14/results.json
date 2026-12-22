@@ -1,0 +1,387 @@
+{
+  "version": "2.0.59",
+  "summary": {
+    "length_False": [
+      10,
+      0,
+      10
+    ],
+    "length_True": [
+      0,
+      0,
+      0
+    ],
+    "unique_False": [
+      10,
+      10,
+      10
+    ],
+    "unique_True": [
+      10,
+      10,
+      0
+    ]
+  },
+  "rows": [
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 0,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 1,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 2,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 3,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 4,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 5,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 6,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 7,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 8,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "length",
+      "case": 9,
+      "sqlstate": "22001",
+      "in_message": true,
+      "in_driver": false,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 0,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 1,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 2,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 3,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 4,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 5,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 6,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 7,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 8,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": false,
+      "mode": "unique",
+      "case": 9,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": true
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 0,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 1,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 2,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 3,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 4,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 5,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 6,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 7,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 8,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "length",
+      "case": 9,
+      "sqlstate": "22001",
+      "in_message": false,
+      "in_driver": false,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 0,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 1,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 2,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 3,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 4,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 5,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 6,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 7,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 8,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    },
+    {
+      "hide": true,
+      "mode": "unique",
+      "case": 9,
+      "sqlstate": "23505",
+      "in_message": true,
+      "in_driver": true,
+      "in_parameters": false
+    }
+  ]
+}

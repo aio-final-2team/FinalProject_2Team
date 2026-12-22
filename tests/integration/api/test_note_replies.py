@@ -185,12 +185,12 @@ def test_supplies_check_rejects_missing_or_empty_line(client, teacher, parent, r
         assert response.status_code == 200, response.text
     else:
         err(response, 422, "VALIDATION_FAILED")
-        # 새 저장은 막고, 이전 판에 저장된 빈 준비물 줄도 확인할 수 없어요.
-        if replies_backend == "mock":
-            store.state().notes[UUID(note["id"])].content = {"items": items}
-        else:
-            with transaction() as connection:
-                connection.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
-                                   {"id": note["id"], "content": json.dumps({"items": items})})
+    # 새 정정은 교사 원문을 보존해요. 준비물이 없거나 비었던 이전 저장본을 직접 준비해요.
+    if replies_backend == "mock":
+        store.state().notes[UUID(note["id"])].content = {"items": items}
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
+                               {"id": note["id"], "content": json.dumps({"items": items})})
     err(post(client, parent, note, "supplies-check"), 409, "INVALID_TRANSITION")
     assert next(n for n in note_list(client, teacher).json()["items"] if n["id"] == note["id"])["supplies_checked_at"] is None

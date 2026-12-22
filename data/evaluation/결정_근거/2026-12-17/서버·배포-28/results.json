@@ -1,0 +1,50 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "sources": [
+    {
+      "path": "apps/api/app/worker.py",
+      "sha256": "1ced7d5890b81f6f99ec7cdbf6b4fd9817b8a214f9189074c8b9c3006b27810e",
+      "hits": [
+        {
+          "line": 17,
+          "text": "    worker_prefetch_multiplier=1, task_acks_late=True, task_reject_on_worker_lost=True,"
+        },
+        {
+          "line": 18,
+          "text": "    broker_connection_retry_on_startup=True,"
+        },
+        {
+          "line": 19,
+          "text": "    broker_transport_options={\"socket_connect_timeout\": 2, \"socket_timeout\": 2},"
+        }
+      ]
+    },
+    {
+      "path": "compose.yaml",
+      "sha256": "9b26239369f8dc624c8eff24a0bdc830cb80443bec7f54f7f115f85bc83392a3",
+      "hits": [
+        {
+          "line": 112,
+          "text": "    command: [\"-A\", \"app.worker:celery_app\", \"worker\", \"-Q\", \"default,notes\", \"--pool=threads\", \"--concurrency=${WORKER_CONCURRENCY:-4}\", \"--loglevel=INFO\"]"
+        }
+      ]
+    }
+  ],
+  "public": [
+    {
+      "url": "https://docs.celeryq.dev/en/v5.6.0/userguide/configuration.html",
+      "status": 200,
+      "checked_at": "2026-12-17T11:09:59.569975+00:00",
+      "bytes": 276552,
+      "sha256": "7805032f25cc1b9a6b9093a62d343b1d584cf1f08ae092c8e1c06a52e105d6e8",
+      "terms_found": {
+        "worker_prefetch_multiplier": true,
+        "task_acks_late": true,
+        "task_reject_on_worker_lost": true,
+        "message loops": true
+      }
+    }
+  ],
+  "worker_killed": false,
+  "scope": "공식 기본값과 재전달 의미를 대조해요. 실제 작업자 중단 유실·중복률은 재지 않았어요."
+}

@@ -1,0 +1,47 @@
+{
+  "commit": "ad2958df",
+  "batches": 10,
+  "records": 200,
+  "raw_summary_matches": true,
+  "reused_existing_results": true,
+  "simulated_task_durations_ms": {
+    "default": 50,
+    "notes": 2000
+  },
+  "summary": {
+    "shared": {
+      "elapsed_median_ms": 8726.997,
+      "default": {
+        "count": 80,
+        "median_ms": 6037.187,
+        "p95_ms": 10405.147,
+        "missing": 0,
+        "duplicates": 0
+      },
+      "notes": {
+        "count": 20,
+        "median_ms": 56.071,
+        "p95_ms": 1946.366,
+        "missing": 0,
+        "duplicates": 0
+      }
+    },
+    "dedicated": {
+      "elapsed_median_ms": 16381.057,
+      "default": {
+        "count": 80,
+        "median_ms": 9680.23,
+        "p95_ms": 17051.355,
+        "missing": 0,
+        "duplicates": 0
+      },
+      "notes": {
+        "count": 20,
+        "median_ms": 1138.759,
+        "p95_ms": 18168.364,
+        "missing": 0,
+        "duplicates": 0
+      }
+    }
+  }
+}

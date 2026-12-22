@@ -52,6 +52,7 @@ export function PickCard({ cid, date, cands, cover, initial, onConfirm, onBack }
                   <div className="min-w-0 flex-1">
                     <b className="block text-callout">{c.title}</b>
                     {editing !== i && <p className="mt-0.5 line-clamp-2 text-footnote text-ink text-pretty">{texts[i]}</p>}
+                    {c.check_note && <p className="mt-1 text-footnote text-lav">{c.check_note}</p>}
                     {/* 12/08 성주·시안 22: 근거 칩 없이 문장 바로 아래 '고치기 ›' */}
                     {editing !== i && <button type="button" onClick={(e) => { e.stopPropagation(); setEditing(i); if (!picked) toggle(i); }} className="-mb-2 mt-0.5 inline-flex min-h-9 items-center text-footnote font-semibold text-accent-ink active:opacity-70">고치기 ›</button>}
                   </div>

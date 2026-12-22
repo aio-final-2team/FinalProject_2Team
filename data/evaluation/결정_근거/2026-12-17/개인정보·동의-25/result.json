@@ -1,0 +1,68 @@
+[
+  {
+    "shared": 0,
+    "planned": [
+      4,
+      4
+    ],
+    "deleted": [
+      4,
+      4
+    ],
+    "neighbor": [
+      0,
+      0
+    ],
+    "retained": [
+      0,
+      0
+    ],
+    "exact": true,
+    "correct_paths": true,
+    "correct_accounts": true
+  },
+  {
+    "shared": 2,
+    "planned": [
+      2,
+      2
+    ],
+    "deleted": [
+      2,
+      2
+    ],
+    "neighbor": [
+      2,
+      2
+    ],
+    "retained": [
+      2,
+      2
+    ],
+    "exact": true,
+    "correct_paths": true,
+    "correct_accounts": true
+  },
+  {
+    "shared": 4,
+    "planned": [
+      0,
+      0
+    ],
+    "deleted": [
+      0,
+      0
+    ],
+    "neighbor": [
+      4,
+      4
+    ],
+    "retained": [
+      4,
+      4
+    ],
+    "exact": true,
+    "correct_paths": true,
+    "correct_accounts": true
+  }
+]

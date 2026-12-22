@@ -53,9 +53,10 @@ def test_common_lines_and_empty_memo_skip_models():
     assert note["open_checks"] == [] and writer.calls == checker.calls == 0
 
 
-def test_no_supplies_and_no_menu_lines_are_left_out():
+def test_explicit_no_supplies_has_no_line_or_check():
     [note] = draft_daily_notes(payload([kid("a", "가온")], supplies="없음", menu=None), Script({}), Script(OK))
     assert keys(note) == ["day"]
+    assert note["open_checks"] == []
 
 
 def test_child_line_from_memo():

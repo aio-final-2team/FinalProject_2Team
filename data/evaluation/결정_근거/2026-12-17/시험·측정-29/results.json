@@ -1,0 +1,39 @@
+{
+  "basis_commit": "ad2958df",
+  "decision_author": "영민",
+  "decision_date": "2026-11-18",
+  "decision_commit": "c5f6971e5",
+  "case_count": 17,
+  "topic_counts": {
+    "pickup_bus": 2,
+    "peer_conflict": 3,
+    "health_hygiene": 3,
+    "photo_record": 2,
+    "communication": 2,
+    "belongings": 1,
+    "safety": 1,
+    "teacher": 1,
+    "other": 2
+  },
+  "new_topic_counts": {
+    "pickup_bus": 2,
+    "peer_conflict": 3,
+    "health_hygiene": 3,
+    "photo_record": 2,
+    "communication": 2
+  },
+  "scoring_rule": {
+    "match": "topic_key exact",
+    "also_required": "type == complaint",
+    "not_scored": [
+      "risk_level",
+      "urgency",
+      "summary"
+    ]
+  },
+  "document_threshold": "새 주제 하나라도 2문항 중 1개 이하로 맞히면 주제 설명이나 규칙을 고친다",
+  "cannot_compute": [
+    "accuracy of new10case-per-topic extension",
+    "topic denominator clarification for peer_conflict and health_hygiene each3cases"
+  ]
+}

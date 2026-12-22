@@ -1,0 +1,81 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_date": "2026-12-17",
+  "excerpts": [
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/api/feed.ts",
+      "start": 27,
+      "end": 57,
+      "lines": [
+        "/** 올린 사람이 아이를 직접 표시한다(사진 AI 전). tags는 파일 순서대로 아이 ID 배열 */",
+        "export function useCreatePost(l?: Lane) {",
+        "  const qc = useQueryClient();",
+        "  return useMutation({",
+        "    mutationFn: (v: { body: string; files: File[]; tags: string[][] }) => {",
+        "      const f = new FormData();",
+        "      f.set(\"body\", v.body);",
+        "      v.files.forEach((x) => f.append(\"files\", x));",
+        "      f.set(\"child_ids\", JSON.stringify(v.tags));",
+        "      return api<{ post: Post }>(`${base(l!)}/posts`, { method: \"POST\", body: f });",
+        "    },",
+        "    onSuccess: () => qc.invalidateQueries({ queryKey: [\"feed\"] }),",
+        "  });",
+        "}",
+        "",
+        "export function useDeletePost() {",
+        "  const qc = useQueryClient();",
+        "  return useMutation({ mutationFn: (id: string) => api<void>(`/api/v1/posts/${id}`, { method: \"DELETE\" }), onSuccess: () => qc.invalidateQueries({ queryKey: [\"feed\"] }) });",
+        "}",
+        "",
+        "/** 원장만, 원 칸 글만 숨길 수 있다 */",
+        "export function useHidePost() {",
+        "  const qc = useQueryClient();",
+        "  return useMutation({",
+        "    mutationFn: (id: string) => api<{ post: Post }>(`/api/v1/posts/${id}`, { method: \"PATCH\", body: JSON.stringify({ status: \"hidden\" }) }),",
+        "    onSuccess: () => qc.invalidateQueries({ queryKey: [\"feed\"] }),",
+        "  });",
+        "}",
+        "",
+        "/** 사진 한 장을 토큰 붙여 받아 브라우저 임시 주소로 바꾼다. 한 번 받으면 다시 받지 않는다 */",
+        "export const usePhotoUrl = (fileUrl: string) => useQuery({ queryKey: [\"photo\", fileUrl], queryFn: () => fetchBlobUrl(fileUrl), enabled: !!fileUrl, staleTime: Infinity, gcTime: 10 * 60_000, retry: 1 });"
+      ],
+      "sha256": "e91dd319d236dc27b5c4ed6f86f1c4ed875fc4182c2659ec0f42dbb2ba99483f"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/api/client.ts",
+      "start": 143,
+      "end": 153,
+      "lines": [
+        "/** 사진 파일은 로그인 토큰이 있어야 받을 수 있어 <img src>에 주소만 넣으면 안 보인다. 토큰을 붙여 받은 뒤 임시 주소로 바꾼다 */",
+        "export async function fetchBlobUrl(path: string, retried = false): Promise<string> {",
+        "  const token = getToken();",
+        "  const res = await fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(30_000) });",
+        "  if (res.status === 401 && token) {",
+        "    if (!retried && (await refreshSession())) return fetchBlobUrl(path, true);",
+        "    window.dispatchEvent(new Event(\"yuchion:session-expired\"));",
+        "  }",
+        "  if (!res.ok) throw new ApiError(res.status, \"사진을 불러오지 못했어요.\");",
+        "  return URL.createObjectURL(await res.blob());",
+        "}"
+      ],
+      "sha256": "2790b5fb7c92a57e14baf520b25051948f91bc92bded8fe097f61c5056459f20"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/TanStack/query/v5.76.1/docs/framework/react/guides/important-defaults.md",
+      "checked_date": "2026-12-17",
+      "snapshot": "important-defaults.md",
+      "sha256": "460325851ead406d81fdd6fdf1da0522214b129625b2bbb3658e7b439a1e64a6"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/TanStack/query/v5.76.1/docs/framework/react/reference/useQuery.md",
+      "checked_date": "2026-12-17",
+      "snapshot": "useQuery.md",
+      "sha256": "ed1eef31a7530b4148f0769ebba764f12df1dd872171810303c2b4c571473383"
+    }
+  ],
+  "version": "5.76.1"
+}

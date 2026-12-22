@@ -1,0 +1,170 @@
+{
+  "raw": {
+    "before": {
+      "rows": 27,
+      "sha256": "52fc19bd1ec3bddd8bb03bbe5afd03ab04385c8f3be191e50c57ce856b9c7053"
+    },
+    "before_2": {
+      "rows": 27,
+      "sha256": "7a75645e29f54c3b28a02bfb686e1581c5ab3db79451ea375fd7f0092ee0a0e6"
+    },
+    "before_3": {
+      "rows": 27,
+      "sha256": "2a992cd8d4c9d6efddec5029b13dbf97f92b71c7f98b98bf065d78cfe588fe81"
+    },
+    "after": {
+      "rows": 27,
+      "sha256": "7ae8a761b0c0f9f42ad3500913043a7811cb889c69bece266ad050eaa8573afe"
+    },
+    "after_2": {
+      "rows": 27,
+      "sha256": "e0fedc4cad3573dfa4a16cedff0410165e461533d68720fc071a644d75fedac6"
+    },
+    "after_3": {
+      "rows": 27,
+      "sha256": "1300a589ff955e45f4df5adf1b175322a1f327a6dbd0b7962a5755f27e414d10"
+    }
+  },
+  "models": {
+    "before": [
+      "gpt-6-luna"
+    ],
+    "before_2": [
+      "gpt-6-luna"
+    ],
+    "before_3": [
+      "gpt-6-luna"
+    ],
+    "after": [
+      "gpt-6-luna"
+    ],
+    "after_2": [
+      "gpt-6-luna"
+    ],
+    "after_3": [
+      "gpt-6-luna"
+    ]
+  },
+  "usage": {
+    "before": {
+      "cases": 27,
+      "answer_runs": 35,
+      "p50": 6.321,
+      "p90": 10.42,
+      "all": {
+        "calls": 108,
+        "prompt_tokens": 434448,
+        "completion_tokens": 62732,
+        "total_tokens": 497180,
+        "missing_usage": 0
+      },
+      "gather": {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "missing_usage": 0
+      }
+    },
+    "before_2": {
+      "cases": 27,
+      "answer_runs": 34,
+      "p50": 7.165,
+      "p90": 11.877,
+      "all": {
+        "calls": 110,
+        "prompt_tokens": 451449,
+        "completion_tokens": 63657,
+        "total_tokens": 515106,
+        "missing_usage": 0
+      },
+      "gather": {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "missing_usage": 0
+      }
+    },
+    "before_3": {
+      "cases": 27,
+      "answer_runs": 33,
+      "p50": 7.444,
+      "p90": 14.825,
+      "all": {
+        "calls": 106,
+        "prompt_tokens": 424387,
+        "completion_tokens": 68241,
+        "total_tokens": 492628,
+        "missing_usage": 0
+      },
+      "gather": {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "missing_usage": 0
+      }
+    },
+    "after": {
+      "cases": 27,
+      "answer_runs": 36,
+      "p50": 6.77,
+      "p90": 17.845,
+      "all": {
+        "calls": 144,
+        "prompt_tokens": 533231,
+        "completion_tokens": 77887,
+        "total_tokens": 611118,
+        "missing_usage": 0
+      },
+      "gather": {
+        "calls": 28,
+        "prompt_tokens": 59562,
+        "completion_tokens": 3421,
+        "total_tokens": 62983,
+        "missing_usage": 0
+      }
+    },
+    "after_2": {
+      "cases": 27,
+      "answer_runs": 33,
+      "p50": 7.985,
+      "p90": 15.894,
+      "all": {
+        "calls": 137,
+        "prompt_tokens": 505100,
+        "completion_tokens": 70056,
+        "total_tokens": 575156,
+        "missing_usage": 0
+      },
+      "gather": {
+        "calls": 30,
+        "prompt_tokens": 66647,
+        "completion_tokens": 3717,
+        "total_tokens": 70364,
+        "missing_usage": 0
+      }
+    },
+    "after_3": {
+      "cases": 27,
+      "answer_runs": 35,
+      "p50": 6.802,
+      "p90": 13.024,
+      "all": {
+        "calls": 130,
+        "prompt_tokens": 473498,
+        "completion_tokens": 68209,
+        "total_tokens": 541707,
+        "missing_usage": 0
+      },
+      "gather": {
+        "calls": 23,
+        "prompt_tokens": 50108,
+        "completion_tokens": 2293,
+        "total_tokens": 52401,
+        "missing_usage": 0
+      }
+    }
+  }
+}

@@ -496,10 +496,10 @@ def test_reset_gives_lived_in_org_and_todays_note_flow_still_runs(client, qa_db,
     org, today = qa_id("tw", seed.ORG), store.now().date()
     state = snapshot(org)
     # 지난 알림장은 차 있고 오늘 것은 비어 있어요.
-    assert len(state["daily_notes"]) == 210 and all(n["note_date"] < today for n in state["daily_notes"])
+    assert len(state["daily_notes"]) == 400 and all(n["note_date"] < today for n in state["daily_notes"])
     # 사진 파일은 원마다 따로 있고, 버스 도착 기록의 정류장 ID도 이 원 것으로 바뀌어 있어요.
     demo_paths = {p["storage_path"] for p in snapshot(seed.ORG)["class_photos"]}
-    assert len(state["class_photos"]) >= 24
+    assert len(state["class_photos"]) == 36
     assert all(p["storage_path"] not in demo_paths and media.path(p["storage_path"]).is_file()
                for p in state["class_photos"])
     stops = {str(s["id"]) for s in state["bus_stops"]}

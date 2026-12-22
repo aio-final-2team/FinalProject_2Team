@@ -1,0 +1,190 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "design": "a",
+      "repeat": 1,
+      "tokens": {
+        "before": "142781",
+        "after": "142783"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 2,
+      "tokens": {
+        "before": "142786",
+        "after": "142787"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 3,
+      "tokens": {
+        "before": "142791",
+        "after": "142794"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 4,
+      "tokens": {
+        "before": "142798",
+        "after": "142799"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 5,
+      "tokens": {
+        "before": "142803",
+        "after": "142804"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 6,
+      "tokens": {
+        "before": "142807",
+        "after": "142813"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 7,
+      "tokens": {
+        "before": "142816",
+        "after": "142817"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 8,
+      "tokens": {
+        "before": "142821",
+        "after": "142823"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 9,
+      "tokens": {
+        "before": "142826",
+        "after": "142829"
+      },
+      "stored": 0
+    },
+    {
+      "design": "a",
+      "repeat": 10,
+      "tokens": {
+        "before": "142832",
+        "after": "142833"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 1,
+      "tokens": {
+        "before": "142836",
+        "after": "142838"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 2,
+      "tokens": {
+        "before": "142841",
+        "after": "142842"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 3,
+      "tokens": {
+        "before": "142845",
+        "after": "142847"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 4,
+      "tokens": {
+        "before": "142850",
+        "after": "142851"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 5,
+      "tokens": {
+        "before": "142855",
+        "after": "142857"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 6,
+      "tokens": {
+        "before": "142860",
+        "after": "142862"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 7,
+      "tokens": {
+        "before": "142865",
+        "after": "142866"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 8,
+      "tokens": {
+        "before": "142869",
+        "after": "142870"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 9,
+      "tokens": {
+        "before": "142873",
+        "after": "142874"
+      },
+      "stored": 0
+    },
+    {
+      "design": "legacy",
+      "repeat": 10,
+      "tokens": {
+        "before": "142878",
+        "after": "142879"
+      },
+      "stored": 0
+    }
+  ],
+  "summary": {
+    "cases": 20,
+    "stored": 0
+  }
+}

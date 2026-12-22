@@ -1,0 +1,1613 @@
+{
+  "commit": "ad2958df",
+  "totals": {
+    "first": {
+      "h1": 20,
+      "requests": 20,
+      "cards": 0
+    },
+    "again": {
+      "h1": 20,
+      "requests": 0,
+      "cards": 0
+    },
+    "new_only": {
+      "h1": 20,
+      "requests": 0,
+      "cards": 0
+    },
+    "confirmed": {
+      "h1": 0,
+      "requests": 0,
+      "cards": 20
+    },
+    "latest_wrong": 10,
+    "fixed_latest_wrong": 0,
+    "latest_duplicate": 0,
+    "duplicate": 0,
+    "wrong_card": 0,
+    "supplies_expected": 20
+  },
+  "cases": [
+    {
+      "case": 1,
+      "truth": "2026-12-02",
+      "sources": [
+        "숲체험행사1 2026-12-02(수)",
+        "숲체험행사1 2026-12-03(목)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사1 2026-12-02(수)",
+        "숲체험행사1 2026-12-02(수)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-02",
+          "2026-12-03"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-02",
+          "2026-12-03"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-02",
+          "2026-12-03"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-02",
+          "2026-12-02"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 2,
+      "truth": "2026-12-03",
+      "sources": [
+        "숲체험행사2 2026-12-04(금)",
+        "숲체험행사2 2026-12-03(목)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사2 2026-12-03(목)",
+        "숲체험행사2 2026-12-03(목)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-04",
+          "2026-12-03"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-04",
+          "2026-12-03"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-04",
+          "2026-12-03"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-03",
+          "2026-12-03"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 3,
+      "truth": "2026-12-04",
+      "sources": [
+        "숲체험행사3 2026-12-04(금)",
+        "숲체험행사3 2026-12-05(토)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사3 2026-12-04(금)",
+        "숲체험행사3 2026-12-04(금)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-04",
+          "2026-12-05"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-04",
+          "2026-12-05"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-04",
+          "2026-12-05"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-04",
+          "2026-12-04"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 4,
+      "truth": "2026-12-05",
+      "sources": [
+        "숲체험행사4 2026-12-06(일)",
+        "숲체험행사4 2026-12-05(토)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사4 2026-12-05(토)",
+        "숲체험행사4 2026-12-05(토)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-06",
+          "2026-12-05"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-06",
+          "2026-12-05"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-06",
+          "2026-12-05"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-05",
+          "2026-12-05"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 5,
+      "truth": "2026-12-06",
+      "sources": [
+        "숲체험행사5 2026-12-06(일)",
+        "숲체험행사5 2026-12-07(월)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사5 2026-12-06(일)",
+        "숲체험행사5 2026-12-06(일)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-06",
+          "2026-12-07"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-06",
+          "2026-12-07"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-06",
+          "2026-12-07"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-06",
+          "2026-12-06"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 6,
+      "truth": "2026-12-07",
+      "sources": [
+        "숲체험행사6 2026-12-08(화)",
+        "숲체험행사6 2026-12-07(월)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사6 2026-12-07(월)",
+        "숲체험행사6 2026-12-07(월)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-08",
+          "2026-12-07"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-08",
+          "2026-12-07"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-08",
+          "2026-12-07"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-07",
+          "2026-12-07"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 7,
+      "truth": "2026-12-08",
+      "sources": [
+        "숲체험행사7 2026-12-08(화)",
+        "숲체험행사7 2026-12-09(수)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사7 2026-12-08(화)",
+        "숲체험행사7 2026-12-08(화)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-08",
+          "2026-12-09"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-08",
+          "2026-12-09"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-08",
+          "2026-12-09"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-08",
+          "2026-12-08"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 8,
+      "truth": "2026-12-09",
+      "sources": [
+        "숲체험행사8 2026-12-10(목)",
+        "숲체험행사8 2026-12-09(수)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사8 2026-12-09(수)",
+        "숲체험행사8 2026-12-09(수)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-10",
+          "2026-12-09"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-10",
+          "2026-12-09"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-10",
+          "2026-12-09"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-09",
+          "2026-12-09"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 9,
+      "truth": "2026-12-10",
+      "sources": [
+        "숲체험행사9 2026-12-10(목)",
+        "숲체험행사9 2026-12-11(금)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사9 2026-12-10(목)",
+        "숲체험행사9 2026-12-10(목)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-10",
+          "2026-12-11"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-10",
+          "2026-12-11"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-10",
+          "2026-12-11"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-10",
+          "2026-12-10"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 10,
+      "truth": "2026-12-11",
+      "sources": [
+        "숲체험행사10 2026-12-12(토)",
+        "숲체험행사10 2026-12-11(금)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사10 2026-12-11(금)",
+        "숲체험행사10 2026-12-11(금)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-12",
+          "2026-12-11"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-12",
+          "2026-12-11"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-12",
+          "2026-12-11"
+        ],
+        "conflicts": [
+          "date"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-11",
+          "2026-12-11"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 11,
+      "truth": "2026-12-12",
+      "sources": [
+        "숲체험행사11 2026-12-12(토)",
+        "숲체험행사11 2026-12-12(일)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사11 2026-12-12(토)",
+        "숲체험행사11 2026-12-12(토)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-12",
+          "2026-12-12"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-12",
+          "2026-12-12"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-12",
+          "2026-12-12"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-12",
+          "2026-12-12"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 12,
+      "truth": "2026-12-13",
+      "sources": [
+        "숲체험행사12 2026-12-13(월)",
+        "숲체험행사12 2026-12-13(일)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사12 2026-12-13(일)",
+        "숲체험행사12 2026-12-13(일)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-13",
+          "2026-12-13"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-13",
+          "2026-12-13"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-13",
+          "2026-12-13"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-13",
+          "2026-12-13"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 13,
+      "truth": "2026-12-14",
+      "sources": [
+        "숲체험행사13 2026-12-14(월)",
+        "숲체험행사13 2026-12-14(화)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사13 2026-12-14(월)",
+        "숲체험행사13 2026-12-14(월)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-14",
+          "2026-12-14"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-14",
+          "2026-12-14"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-14",
+          "2026-12-14"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-14",
+          "2026-12-14"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 14,
+      "truth": "2026-12-15",
+      "sources": [
+        "숲체험행사14 2026-12-15(수)",
+        "숲체험행사14 2026-12-15(화)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사14 2026-12-15(화)",
+        "숲체험행사14 2026-12-15(화)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-15",
+          "2026-12-15"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-15",
+          "2026-12-15"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-15",
+          "2026-12-15"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-15",
+          "2026-12-15"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 15,
+      "truth": "2026-12-16",
+      "sources": [
+        "숲체험행사15 2026-12-16(수)",
+        "숲체험행사15 2026-12-16(목)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사15 2026-12-16(수)",
+        "숲체험행사15 2026-12-16(수)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-16",
+          "2026-12-16"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-16",
+          "2026-12-16"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-16",
+          "2026-12-16"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-16",
+          "2026-12-16"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 16,
+      "truth": "2026-12-17",
+      "sources": [
+        "숲체험행사16 2026-12-17(금)",
+        "숲체험행사16 2026-12-17(목)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사16 2026-12-17(목)",
+        "숲체험행사16 2026-12-17(목)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-17",
+          "2026-12-17"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-17",
+          "2026-12-17"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-17",
+          "2026-12-17"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-17",
+          "2026-12-17"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 17,
+      "truth": "2026-12-18",
+      "sources": [
+        "숲체험행사17 2026-12-18(금)",
+        "숲체험행사17 2026-12-18(토)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사17 2026-12-18(금)",
+        "숲체험행사17 2026-12-18(금)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-18",
+          "2026-12-18"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-18",
+          "2026-12-18"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-18",
+          "2026-12-18"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-18",
+          "2026-12-18"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 18,
+      "truth": "2026-12-19",
+      "sources": [
+        "숲체험행사18 2026-12-19(일)",
+        "숲체험행사18 2026-12-19(토)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사18 2026-12-19(토)",
+        "숲체험행사18 2026-12-19(토)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-19",
+          "2026-12-19"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-19",
+          "2026-12-19"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-19",
+          "2026-12-19"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-19",
+          "2026-12-19"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 19,
+      "truth": "2026-12-20",
+      "sources": [
+        "숲체험행사19 2026-12-20(일)",
+        "숲체험행사19 2026-12-20(월)"
+      ],
+      "latest": [
+        {
+          "wrong": 1,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사19 2026-12-20(일)",
+        "숲체험행사19 2026-12-20(일)"
+      ],
+      "latest_wrong": 1,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-20",
+          "2026-12-20"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-20",
+          "2026-12-20"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-20",
+          "2026-12-20"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-20",
+          "2026-12-20"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    },
+    {
+      "case": 20,
+      "truth": "2026-12-21",
+      "sources": [
+        "숲체험행사20 2026-12-21(화)",
+        "숲체험행사20 2026-12-21(월)"
+      ],
+      "latest": [
+        {
+          "wrong": 0,
+          "requests": 0
+        },
+        {
+          "wrong": 0,
+          "requests": 0
+        }
+      ],
+      "fixed": [
+        "숲체험행사20 2026-12-21(월)",
+        "숲체험행사20 2026-12-21(월)"
+      ],
+      "latest_wrong": 0,
+      "fixed_latest_wrong": 0,
+      "first": {
+        "pending": false,
+        "h1": 1,
+        "requests": 1,
+        "cards": 0,
+        "dates": [
+          "2026-12-21",
+          "2026-12-21"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "again": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-21",
+          "2026-12-21"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "new_only": {
+        "pending": true,
+        "h1": 1,
+        "requests": 0,
+        "cards": 0,
+        "dates": [
+          "2026-12-21",
+          "2026-12-21"
+        ],
+        "conflicts": [
+          "weekday"
+        ]
+      },
+      "confirmed": {
+        "pending": false,
+        "h1": 0,
+        "requests": 0,
+        "cards": 1,
+        "dates": [
+          "2026-12-21",
+          "2026-12-21"
+        ],
+        "conflicts": []
+      },
+      "supplies": [
+        "H1",
+        "ok",
+        "H3"
+      ]
+    }
+  ]
+}

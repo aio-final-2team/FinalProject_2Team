@@ -108,11 +108,12 @@ def detail(user, card_id):
         warnings = []
         if any(not e["is_current"] for e in evidence):
             warnings.append("stale_evidence")
-        if (not evidence and not card.draft.get("note_evidence")) or card.draft.get("no_evidence"):
+        has_reply = card.kind == "reply_draft"
+        if has_reply and ((not evidence and not card.draft.get("note_evidence")) or card.draft.get("no_evidence")):
             warnings.append("no_evidence")
         if card.draft.get("law_unchecked"):
             warnings.append("law_unchecked")
-        if card.check_result is None:
+        if has_reply and card.check_result is None:
             warnings.append("check_unavailable")
         if card.draft.get("notify_failed"):
             warnings.append("notify_failed")

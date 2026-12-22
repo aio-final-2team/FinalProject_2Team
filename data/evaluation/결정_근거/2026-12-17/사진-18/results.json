@@ -1,0 +1,50 @@
+{
+  "commit": "ad2958df",
+  "strength": "측정(실제 경로)",
+  "cases": [
+    {
+      "days": 31,
+      "current_accepted": true,
+      "items": 31,
+      "json_bytes": 3235,
+      "ms": [
+        4.684,
+        3.694,
+        3.139,
+        7.496,
+        3.088
+      ],
+      "median_ms": 3.694
+    },
+    {
+      "days": 62,
+      "current_accepted": true,
+      "items": 62,
+      "json_bytes": 6459,
+      "ms": [
+        2.902,
+        4.618,
+        2.342,
+        5.647,
+        3.059
+      ],
+      "median_ms": 3.059
+    },
+    {
+      "days": 93,
+      "current_accepted": false,
+      "items": 93,
+      "json_bytes": 9683,
+      "ms": [
+        2.454,
+        4.987,
+        4.548,
+        2.872,
+        2.69
+      ],
+      "median_ms": 2.872
+    }
+  ],
+  "reversed_rejected": true,
+  "extended_query": "validation bypass only; SQL and serialization unchanged"
+}

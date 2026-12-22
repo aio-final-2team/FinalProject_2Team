@@ -11,6 +11,7 @@ from sqlalchemy import text
 from app import backend
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE
 from app.mock import notes as mock_notes, seed, store
+from tests.integration.api.test_fx_qa24_fixtures import draft_with_check
 from tests.integration.api.helpers import BASE, err, make_notifications_due
 from tests.integration.api.test_resources import draft, note_list
 
@@ -128,7 +129,7 @@ def test_sent_note_correction_notifies_parent_once_and_preserves_send_and_origin
 def test_note_correction_rejects_unsent_status_without_side_effects(client, teacher, note_flow_backend, status):
     from tests.integration.api.test_note_v05 import events
 
-    assert draft(client, teacher, activities="[TEST] 미발송 정정 거부").status_code == 202
+    assert draft_with_check(client, teacher, activities="[TEST] 미발송 정정 거부").status_code == 202
     note = next(n for n in note_list(client, teacher).json()["items"] if n["child_id"] == str(seed.CHILD))
     if status != "needs_check":
         changed = client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher, json={
@@ -595,7 +596,7 @@ def test_return_limit_check_blocks_confirmation_and_send_until_all_resolved(
             target.open_checks.append(dict(check))
 
         monkeypatch.setattr(mock_notes, "_generate", generate)
-    assert draft(client, teacher).status_code == 202
+    assert draft_with_check(client, teacher).status_code == 202
     listed = note_list(client, teacher).json()["items"]
     target = next(n for n in listed if n["child_id"] == str(seed.CHILD))
     assert target["status"] == "needs_check"
@@ -686,7 +687,7 @@ def test_draft_preserves_inputs_requests_sources_and_duplicate(client, teacher, 
 
 
 def test_batch_atomic_patch_and_parent_visibility(client, teacher, parent, parent_other, director, note_backend):
-    assert draft(client, teacher).status_code == 202
+    assert draft_with_check(client, teacher).status_code == 202
     notes = note_list(client, teacher).json()["items"]
     assert client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]}).json()["total"] == 0
     checked = next(n for n in notes if n["open_checks"])

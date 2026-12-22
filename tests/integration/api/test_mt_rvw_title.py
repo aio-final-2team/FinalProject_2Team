@@ -1,10 +1,11 @@
-"""[TEST] 내 상담 제목은 받은함과 같고, 신청 본문 전체와 검토 사유 원문은 숨긴다."""
+"""[TEST] 내 상담 제목은 받은함과 같고, 제목은 가린 첫 줄 40자만 보여주고 둘째 줄과 검토 사유 원문은 숨긴다."""
 
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
 
+from agents.guardrails.sensitive import mask_sensitive
 from app.mock import seed
 from tests.integration.api.test_mt_rvw_inbox import CARD, OTHER, SECOND, result, review, scene as scene
 from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
@@ -20,8 +21,8 @@ def test_consultation_titles_and_missing_card(scene, width):
     missing = str(uuid4())
     reviews.extend([review(), review(SECOND, OTHER), review(str(uuid4()), missing)])
     # 신청에서 만든 카드는 첫 줄을 그대로 제목에 담는다. 목록 순서도 검토 순서와 다르다.
-    raw = "[TEST] 12/18 상담 희망 — 아이의 원 생활과 집에서의 모습을 함께 이야기하고 싶어요.\n[TEST] 본문 두 번째 줄은 검토함에 복사하지 않아요."
-    first_line = raw.split("\n")[0][:40]
+    raw = "[TEST] 010-1234-5678 상담 희망 — 아이의 원 생활과 집에서의 모습을 함께 이야기하고 싶어요.\n[TEST] 본문 두 번째 줄은 검토함에 복사하지 않아요."
+    first_line = mask_sensitive(raw.split("\n")[0])[:40]
     request = dict(card, id=OTHER, child_name="바다", requester_name="바다 아빠",
                    request_id=str(uuid4()), title=first_line, status_label="확인 필요")
     reads = []
@@ -45,6 +46,7 @@ def test_consultation_titles_and_missing_card(scene, width):
         rows.nth(i).click()
         assert detail.get_by_role("heading").text_content() == title
         screen = page.locator("body").inner_text()
+        assert first_line in screen and "010-1234-5678" not in screen
         assert raw not in screen and raw.split("\n")[1] not in screen
         assert "H6" not in screen and "uncertain" not in screen
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -56,7 +58,8 @@ def test_consultation_titles_and_missing_card(scene, width):
     start("teacher", "/teacher/inbox?filter=judge")
     inbox_title = page.locator(f'a[href^="/teacher/inbox/{OTHER}"] b')
     assert inbox_title.text_content() == first_line
-    assert len(first_line) == 40 and not first_line.endswith(("…", "..."))
+    assert first_line == mask_sensitive(raw.split("\n")[0])[:40]
+    assert not first_line.endswith(("…", "..."))
 
 
 def test_previous_assignee_and_failed_refresh_hide_titles(scene):

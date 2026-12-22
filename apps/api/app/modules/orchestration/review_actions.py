@@ -4,7 +4,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from agents.guardrails.sensitive import mask_sensitive
+from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.api.schemas.agent_reviews import ReviewResult, ReviewTarget
 from app.core import scope, users
 from app.core.constants import CARE_REQUEST_TYPES
@@ -88,7 +88,13 @@ def view(user, row):
     else:
         reason = " / ".join(f"{code} · {h['reason']}" for code, h in row["holds"].items())
         reason = reason or payload.get("reason") or payload.get("text") or payload.get("summary") or "확인이 필요해요"
+    event = None
+    if row["work_type"] == "event_check" and row["kind"] == "director_report":
+        event = dict(document_id=row.get("document_id"), document_title=mask_sensitive(row.get("document_title") or ""),
+                     conflicts=mask_nested(row.get("conflicts") or payload.get("conflicts") or []))
     return dict(id=row["id"], version=row["version"], kind=row["kind"], reason=mask_sensitive(reason),
+                child_name=mask_sensitive(row["child_name"]) if row.get("child_name") else None,
+                request_preview=row.get("request_preview"), event_check=event,
                 target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row))
 
 
@@ -112,13 +118,21 @@ def validate(user, row, body):
 
 # 검토안 편집과 사람 결정을 각각 한 판씩 센다. 새 편집판에는 이전 확인을 적용하지 않는다.
 _ROWS = """
-    SELECT r.*, d.source_kind,d.source_id,d.work_type,d.status AS dispatch_status,d.followup_request_id,
+    SELECT r.*, c.display_name AS child_name, doc.id AS document_id, doc.title AS document_title, ec.conflicts,
+           d.evidence_start,d.evidence_end, d.source_kind,d.source_id,d.work_type,d.status AS dispatch_status,d.followup_request_id,
            EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
                    AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version) AS stale,
            (SELECT coalesce(jsonb_object_agg(h.code,jsonb_build_object('id',h.id,'reason',h.reason) ORDER BY h.code),
                             '{}'::jsonb) FROM agent_holds h
             WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
     FROM agent_reviews r JOIN agent_dispatch d ON (r.org_id,r.dispatch_id)=(d.org_id,d.id)
+    LEFT JOIN children c ON (c.org_id,c.id)=(r.org_id,r.child_id)
+    LEFT JOIN documents doc ON doc.org_id=d.org_id AND doc.id::text=d.source_id AND d.source_kind='event_check'
+    LEFT JOIN LATERAL (SELECT conflicts FROM event_checks
+        WHERE org_id=d.org_id AND classroom_id=d.classroom_id AND (dispatch_id=d.id OR id::text IN (
+            SELECT detail->>'shared_check' FROM events WHERE org_id=d.org_id AND action='checked'
+              AND detail->>'dispatch_id'=d.id::text))
+        ORDER BY created_at DESC,id DESC LIMIT 1) ec ON true
     WHERE r.org_id=:org AND (r.kind<>'consult_summary' OR r.consultation_note_id IS NOT NULL)
 """
 
@@ -135,8 +149,15 @@ def _history(conn, user, ids):
     return history
 
 
+def request_preview(body, start=None, end=None):
+    assigned = body[start:end] if start is not None and end is not None else body
+    # 가린 뒤 자른다. 자른 뒤 가리면 잘린 번호 조각이 가림 규칙을 비켜 간다.
+    return mask_sensitive(assigned.split("\n")[0])[:40]
+
+
 def _prepare(row, decisions, req):
     row["request_type"] = req["type"] if req else None
+    row["request_preview"] = request_preview(req["body"], row.get("evidence_start"), row.get("evidence_end")) if req else None
     if row["source_kind"] == "request" and not req:
         row["stale"] = True
     if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]

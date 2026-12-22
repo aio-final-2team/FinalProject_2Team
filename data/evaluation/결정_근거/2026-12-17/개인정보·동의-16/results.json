@@ -1,0 +1,381 @@
+{
+  "summary": {
+    "0": [
+      8,
+      0,
+      2,
+      0
+    ],
+    "10": [
+      5,
+      10,
+      5,
+      0
+    ],
+    "20": [
+      2,
+      10,
+      8,
+      0
+    ]
+  },
+  "rows": [
+    {
+      "margin_min": 0,
+      "case": 1,
+      "offset_min": -21,
+      "ids": [],
+      "already_exported": 0,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 2,
+      "offset_min": -20,
+      "ids": [],
+      "already_exported": 0,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 3,
+      "offset_min": -19,
+      "ids": [],
+      "already_exported": 0,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 4,
+      "offset_min": -11,
+      "ids": [],
+      "already_exported": 0,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 5,
+      "offset_min": -10,
+      "ids": [],
+      "already_exported": 0,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 6,
+      "offset_min": -9,
+      "ids": [],
+      "already_exported": 0,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 7,
+      "offset_min": -1,
+      "ids": [],
+      "already_exported": 0,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 8,
+      "offset_min": 0,
+      "ids": [],
+      "already_exported": 0,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 9,
+      "offset_min": 1,
+      "ids": [
+        1
+      ],
+      "already_exported": 0,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 0,
+      "case": 10,
+      "offset_min": 5,
+      "ids": [
+        1
+      ],
+      "already_exported": 0,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 1,
+      "offset_min": -21,
+      "ids": [
+        2
+      ],
+      "already_exported": 1,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 2,
+      "offset_min": -20,
+      "ids": [
+        2
+      ],
+      "already_exported": 1,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 3,
+      "offset_min": -19,
+      "ids": [
+        2
+      ],
+      "already_exported": 1,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 4,
+      "offset_min": -11,
+      "ids": [
+        2
+      ],
+      "already_exported": 1,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 5,
+      "offset_min": -10,
+      "ids": [
+        2
+      ],
+      "already_exported": 1,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 6,
+      "offset_min": -9,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 7,
+      "offset_min": -1,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 8,
+      "offset_min": 0,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 9,
+      "offset_min": 1,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 10,
+      "case": 10,
+      "offset_min": 5,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 1,
+      "offset_min": -21,
+      "ids": [
+        2
+      ],
+      "already_exported": 1,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 2,
+      "offset_min": -20,
+      "ids": [
+        2
+      ],
+      "already_exported": 1,
+      "applied": 0,
+      "missed": 1,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 3,
+      "offset_min": -19,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 4,
+      "offset_min": -11,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 5,
+      "offset_min": -10,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 6,
+      "offset_min": -9,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 7,
+      "offset_min": -1,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 8,
+      "offset_min": 0,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 9,
+      "offset_min": 1,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    },
+    {
+      "margin_min": 20,
+      "case": 10,
+      "offset_min": 5,
+      "ids": [
+        1,
+        2
+      ],
+      "already_exported": 1,
+      "applied": 1,
+      "missed": 0,
+      "applied_again": 0
+    }
+  ]
+}

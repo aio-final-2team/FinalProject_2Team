@@ -1,0 +1,402 @@
+[
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/app/router.tsx:49-69",
+    "excerpt": "export const router = createBrowserRouter([\n  { path: \"/\", element: <Navigate to=\"/login\" replace /> },\n  { path: \"/login\", element: <LoginPage />, errorElement: <RouteError /> },\n  /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */\n  { path: \"/signup\", element: <SignupFlow />, errorElement: <RouteError /> },\n  { path: \"/signup/start\", element: <StartPage />, errorElement: <RouteError /> },\n  { path: \"/signup/director\", element: <DirectorSignup />, errorElement: <RouteError /> },\n  { path: \"/signup/join\", element: <JoinPage />, errorElement: <RouteError /> },\n  { path: \"/auth/kakao/callback\", element: <KakaoCallback />, errorElement: <RouteError /> },\n  { path: \"/consents/agree\", element: <Guard allow={[\"teacher\", \"director\", \"parent\"]} skipConsent><ConsentAgreePage /></Guard>, errorElement: <RouteError /> },\n  {\n    element: (\n      <Guard allow={[\"teacher\", \"director\", \"parent\"]}>\n        <RoleLayout />\n      </Guard>\n    ),\n    errorElement: <RouteError />,\n    children: [\n      { path: \"/consents\", element: <ConsentsPage /> },\n      { path: \"/account\", element: <AccountPage /> },\n    ],"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/common/Guard.tsx:7-21",
+    "excerpt": "/** 화면에서 한 번 더 막지만, 실제 권한 검사는 서버가 한다 (T04 7.1, AC-06) */\nexport function Guard({ allow, children, skipConsent = false }: { allow: Role[]; children: ReactNode; skipConsent?: boolean }) {\n  const { role, user } = useSession();\n  const nav = useNavigate();\n  const loc = useLocation();\n  if (!role) return <Navigate to=\"/login\" replace />;\n  if (!allow.includes(role))\n    return (\n      <div className=\"grid min-h-full place-items-center\">\n        <StateView kind=\"forbidden\" audience={role === \"parent\" ? \"parent\" : \"staff\"} title=\"이 화면은 볼 수 없어요\" sub=\"내 역할의 화면만 볼 수 있어요\" action={{ label: \"내 첫 화면으로\", run: () => nav(HOME[role]) }} />\n      </div>\n    );\n  /* 필수 동의를 마치지 않았으면 먼저 동의 화면으로 보낸다 (API 53~55) */\n  if (!skipConsent && user?.consents_complete === false) return <Navigate to=\"/consents/agree\" replace state={{ from: `${loc.pathname}${loc.search}` }} />;\n  return <>{children}</>;"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/app/router.tsx:71-104",
+    "excerpt": "  {\n    path: \"/teacher\",\n    errorElement: <RouteError />,\n    element: (\n      <Guard allow={[\"teacher\"]}>\n        <StaffLayout role=\"teacher\" />\n      </Guard>\n    ),\n    children: [\n      { index: true, element: <Navigate to=\"home\" replace /> },\n      { path: \"home\", element: <TeacherHome /> },\n      { path: \"records\", element: <RecordsPage /> },\n      { path: \"notifications\", element: <TeacherNotifications /> },\n      { path: \"notes\", element: <NotebookPage /> },\n      { path: \"photos\", element: SHOW_OPTIONAL_FEATURES ? <PhotoPage /> : <Navigate to=\"/teacher/notes\" replace /> },\n      { path: \"notes/:noteId\", element: <NoteDetail /> },\n      { path: \"soon/:key\", element: <SoonPage /> },\n      { path: \"class\", element: <ClassPage /> },\n      { path: \"class/:id\", element: <DocumentPage /> },\n      { path: \"care\", element: <CarePage /> },\n      { path: \"feed\", element: <FeedScreen role=\"teacher\" /> },\n      { path: \"memory\", element: <MemoryPage /> },\n      { path: \"calendar\", element: <CalendarPage /> },\n      { path: \"busy\", element: <BusyPage /> },\n      { path: \"ask\", element: <AskPage /> },\n      { path: \"notify-settings\", element: <NotifySettingsPage /> },\n      { path: \"class-consents\", element: <ClassConsentsPage role=\"teacher\" /> },\n      { path: \"join-requests\", element: <JoinRequestsPage /> },\n      { path: \"invites\", element: <InvitesPage /> },\n      /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */\n      { path: \"inbox\", element: <InboxPage role=\"teacher\" /> },\n      { path: \"inbox/ai/:requestId\", element: <AiAnsweredPage role=\"teacher\" /> },\n      { path: \"inbox/:cardId\", element: <InboxPage role=\"teacher\" /> },\n    ],"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/layouts/StaffLayout.tsx:29-35",
+    "excerpt": "          { to: `${base}/home`, icon: \"home\", label: \"홈\", count: 0, also: [`${base}/care`, `${base}/class`, `${base}/feed`, `${base}/memory`, `${base}/notifications`, `${base}/soon`] },\n          { to: `${base}/notes`, icon: \"document\", label: \"알림장\", count: noteLeft },\n          { to: `${base}/inbox`, icon: \"inbox\", label: \"받은함\", count: review },\n        ]\n      : [\n          { to: `${base}/overview`, icon: \"home\", label: \"현황\", count: 0, also: [`${base}/care`, `${base}/notifications`] },\n          { to: `${base}/inbox`, icon: \"inbox\", label: \"받은함\", count: review },"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/app/router.tsx:106-129",
+    "excerpt": "  {\n    path: \"/director\",\n    errorElement: <RouteError />,\n    element: (\n      <Guard allow={[\"director\"]}>\n        <StaffLayout role=\"director\" />\n      </Guard>\n    ),\n    children: [\n      { index: true, element: <Navigate to=\"overview\" replace /> },\n      { path: \"overview\", element: <OverviewPage /> },\n      { path: \"care\", element: <CarePage role=\"director\" /> },\n      { path: \"notifications\", element: <TeacherNotifications role=\"director\" /> },\n      { path: \"memory\", element: <MemoryPage role=\"director\" /> },\n      { path: \"feed\", element: <FeedScreen role=\"director\" /> },\n      { path: \"class-consents\", element: <ClassConsentsPage role=\"director\" /> },\n      { path: \"join-requests\", element: <JoinRequestsPage /> },\n      { path: \"invites\", element: <InvitesPage /> },\n      { path: \"setup\", element: <SetupPage /> },\n      { path: \"inbox\", element: <InboxPage role=\"director\" /> },\n      { path: \"inbox/ai/:requestId\", element: <AiAnsweredPage role=\"director\" /> },\n      { path: \"inbox/:cardId\", element: <InboxPage role=\"director\" /> },\n    ],\n  },"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/layouts/StaffLayout.tsx:36-40",
+    "excerpt": "          { to: `${base}/feed`, icon: \"class\", label: \"원 소식\", count: 0 },\n        ];\n  const [me, setMe] = useState(false);\n  const { pathname } = useLocation();\n"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/director/OverviewPage.tsx:23-29",
+    "excerpt": "  const tiles: { label: string; n: number; to: string; alert?: boolean }[] = o\n    ? [\n        { label: \"미배정\", n: o.unassigned, to: \"/director/inbox?filter=unassigned\" },\n        { label: \"대기 중\", n: o.waiting, to: \"/director/inbox?filter=review\" },\n        { label: \"처리 기한 지남\", n: o.delayed, to: \"/director/inbox?filter=review\", alert: o.delayed > 0 },\n        { label: \"오늘 닫은 카드\", n: o.done_today, to: \"/director/inbox?filter=done\" },\n      ]"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/app/router.tsx:130-150",
+    "excerpt": "  {\n    path: \"/parent\",\n    errorElement: <RouteError />,\n    element: (\n      <Guard allow={[\"parent\"]}>\n        <ParentLayout />\n      </Guard>\n    ),\n    children: [\n      { index: true, element: <Navigate to=\"home\" replace /> },\n      { path: \"home\", element: <ParentHome /> },\n      { path: \"notifications\", element: <NotificationsPage /> },\n      { path: \"memory\", element: <MemoryPage role=\"parent\" /> },\n      { path: \"feed\", element: <FeedScreen role=\"parent\" /> },\n      { path: \"album\", element: <Navigate to=\"/parent/feed?tab=mine\" replace /> },\n      { path: \"requests\", element: <RequestsPage /> },\n      { path: \"requests/new\", element: <NewRequestPage /> },\n      { path: \"requests/:requestId\", element: <RequestDetailPage /> },\n      { path: \"consultations\", element: <ParentConsultationsPage /> },\n      { path: \"bus\", element: SHOW_OPTIONAL_FEATURES ? <ParentBusPage /> : <Navigate to=\"/parent/home\" replace /> },\n    ],"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/layouts/ParentLayout.tsx:15-19",
+    "excerpt": "  const items = [\n    { to: \"/parent/home\", icon: \"home\", label: \"홈\", also: [\"/parent/notifications\"] },\n    { to: \"/parent/feed\", icon: \"photo\", label: \"사진\" },\n    { to: \"/parent/requests\", icon: \"inquiry\", label: \"요청\", not: [\"/parent/requests/new\"] },\n  ];"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/parent/ParentFeaturePages.tsx:99-124",
+    "excerpt": "export function ParentConsultationsPage() {\n  const requests = useQuery({ queryKey: [\"my-requests\", \"all\"], queryFn: fetchAllMyRequests });\n  const consultations = (requests.data?.items ?? []).filter((request) => request.type === \"consultation\");\n\n  return (\n    <div className=\"mx-auto max-w-[680px] px-4 pb-28 lg:pb-10\">\n      <ScreenTop audience=\"parent\" back={{ to: \"/parent/home\", label: \"홈\" }} title=\"상담\" sub=\"상담 요청과 예약 상태를 확인해요\" />\n      <Link to=\"/parent/requests/new?type=consultation\" className=\"mb-4 flex min-h-14 items-center justify-center gap-2 rounded-xl bg-brand-fill px-4 text-callout font-semibold text-on-brand active:scale-[.98]\">\n        <Icon name=\"plus\" className=\"size-4\" />상담 요청하기\n      </Link>\n      <QueryState queries={[requests]} skeleton={3} errorTitle=\"상담 목록을 불러오지 못했어요\">\n        {consultations.length === 0 ? (\n          <StateView kind=\"empty\" audience=\"parent\" title=\"진행 중인 상담이 없어요\" sub=\"상담이 필요하면 원하는 내용과 시간을 선생님께 보내 주세요\" />\n        ) : (\n          <ul className=\"overflow-hidden rounded-2xl bg-card shadow-card\">\n            {consultations.map((request) => (\n              <li key={request.id} className=\"[&+&]:border-t [&+&]:border-sep\">\n                <Link to={`/parent/requests/${request.id}`} className=\"flex min-h-[76px] items-center gap-3 px-4 py-3 active:bg-fill\">\n                  <span className=\"grid size-10 shrink-0 place-items-center rounded-xl bg-tint text-accent-ink\"><Icon name=\"consult\" className=\"size-5\" /></span>\n                  <span className=\"min-w-0 flex-1\"><b className=\"block truncate text-callout\">{request.title || `${TYPE_LABEL[request.type]} 요청`}</b><span className=\"mt-0.5 block truncate text-footnote text-ink2\">{request.next_action || term(request.status_label)}</span></span>\n                  <span className=\"shrink-0 rounded-full bg-lav-tint px-2.5 py-1 text-caption font-bold text-lav\">{term(request.status_label)}</span>\n                  <Icon name=\"chevR\" className=\"size-4 shrink-0 text-ink2\" />\n                </Link>\n              </li>\n            ))}\n          </ul>"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/domain/status.ts:64-72",
+    "excerpt": "export const INBOX_FILTERS = [\n  { key: \"review\", label: \"확인 필요\" },\n  { key: \"judge\", label: \"판단 필요\" },\n  { key: \"unassigned\", label: \"미배정\" },\n  { key: \"hold\", label: \"보류\" },\n  { key: \"progress\", label: \"진행 중\" },\n  { key: \"done\", label: \"완료\" },\n] as const;\nexport type InboxFilter = (typeof INBOX_FILTERS)[number][\"key\"];"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/inbox/InboxPage.tsx:92-104",
+    "excerpt": "export function InboxPage({ role }: { role: Exclude<Role, \"parent\"> }) {\n  const { cardId } = useParams();\n  const [params, setParams] = useSearchParams();\n  const filter = (params.get(\"filter\") as InboxFilter) || \"review\";\n  const type = (params.get(\"type\") as TypeFilter) || \"all\";\n  const { data, isLoading, isError, refetch, dataUpdatedAt } = useCards(filter, type);\n  /* 카드 없이 AI가 끝낸 요청은 끝난 일이므로 \"완료\" 필터 아래에 둔다 */\n  const aiAnswered = useAiAnswered(filter === \"done\").data ?? [];\n  const counts = data?.counts ?? Object.fromEntries(INBOX_FILTERS.map((f) => [f.key, 0]));\n  const list = (data?.items ?? [])\n    .sort((a, b) => (filter === \"review\" ? reviewRank(a) - reviewRank(b) : 0) || +new Date(a.createdAt) - +new Date(b.createdAt));\n  const q = `?filter=${filter}${type === \"all\" ? \"\" : `&type=${type}`}`;\n  const TYPES: { key: TypeFilter; label: string }[] = [{ key: \"all\", label: \"전체\" }, { key: \"complaint\", label: \"민원\" }, { key: \"consultation\", label: \"상담\" }, { key: \"inquiry\", label: \"문의\" }, ...(data?.typeCounts.rule || type === \"rule\" ? [{ key: \"rule\" as const, label: \"규칙 제안\" }] : [])];"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/layouts/StaffLayout.tsx:14-16",
+    "excerpt": " * 교사·원장 화면 틀. 웹 우선: 1024px 이상은 왼쪽 메뉴, 그보다 좁으면 아래 탭 바.\n * 원장은 MVP에서 받은함 하나라 아래 탭 바를 숨긴다.\n */"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/layouts/ParentLayout.tsx:21-22",
+    "excerpt": "    <div className=\"min-h-full lg:grid lg:grid-cols-[232px_1fr]\">\n      <aside className=\"sticky top-0 hidden h-dvh flex-col gap-6 border-r border-sep bg-card px-4 py-6 lg:flex\">"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/inbox/InboxPage.tsx:87-90",
+    "excerpt": "/**\n * T-01 · D-01 받은함. 교사와 원장이 같은 화면을 쓴다.\n * 1024px 이상: 왼쪽 목록 + 오른쪽 카드 상세. 좁은 화면: 목록 → 상세로 이동.\n * 고른 필터는 주소(?filter=)에 남아 뒤로 가도 유지된다."
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/config/features.ts:1-2",
+    "excerpt": "/** 개발·일반 화면에서는 선택 기능을 보여 주고, 발표 빌드에서만 false로 가린다. */\nexport const SHOW_OPTIONAL_FEATURES = import.meta.env.VITE_OPTIONAL_FEATURES !== \"false\";"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/app/router.tsx:85-85",
+    "excerpt": "      { path: \"photos\", element: SHOW_OPTIONAL_FEATURES ? <PhotoPage /> : <Navigate to=\"/teacher/notes\" replace /> },"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/teacher/SoonPage.tsx:5-19",
+    "excerpt": "/** 서버 API가 아직 없는 선생님 기능. 화면 틀만 두고 '준비 중'으로 구분한다 (API 문서 v0.8의 '제안' 항목). */\nexport const SOON = {\n  photos: { title: \"사진 정리\", icon: \"ai\", sub: \"알림장에 붙일 사진을 AI가 정리해요\", note: \"사진 정리는 준비 중이에요. 열리면 알려 드릴게요.\" },\n} as const;\nexport type SoonKey = keyof typeof SOON;\n\nexport function SoonPage() {\n  const { key } = useParams();\n  if (!key || !(key in SOON)) return <Navigate to=\"/teacher/home\" replace />;\n  const s = SOON[key as SoonKey];\n  return (\n    <div className=\"mx-auto max-w-[680px] px-4 pb-10\">\n      <ScreenTop back={{ to: \"/teacher/home\", label: \"홈\" }} title={s.title} sub={s.sub} />\n      <div className=\"mt-6 grid place-items-center\">\n        <StateView kind=\"empty\" audience=\"staff\" title=\"준비 중이에요\" sub={s.note} />"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/common/Guard.tsx:7-21",
+    "excerpt": "/** 화면에서 한 번 더 막지만, 실제 권한 검사는 서버가 한다 (T04 7.1, AC-06) */\nexport function Guard({ allow, children, skipConsent = false }: { allow: Role[]; children: ReactNode; skipConsent?: boolean }) {\n  const { role, user } = useSession();\n  const nav = useNavigate();\n  const loc = useLocation();\n  if (!role) return <Navigate to=\"/login\" replace />;\n  if (!allow.includes(role))\n    return (\n      <div className=\"grid min-h-full place-items-center\">\n        <StateView kind=\"forbidden\" audience={role === \"parent\" ? \"parent\" : \"staff\"} title=\"이 화면은 볼 수 없어요\" sub=\"내 역할의 화면만 볼 수 있어요\" action={{ label: \"내 첫 화면으로\", run: () => nav(HOME[role]) }} />\n      </div>\n    );\n  /* 필수 동의를 마치지 않았으면 먼저 동의 화면으로 보낸다 (API 53~55) */\n  if (!skipConsent && user?.consents_complete === false) return <Navigate to=\"/consents/agree\" replace state={{ from: `${loc.pathname}${loc.search}` }} />;\n  return <>{children}</>;"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/layouts/StaffLayout.tsx:29-40",
+    "excerpt": "          { to: `${base}/home`, icon: \"home\", label: \"홈\", count: 0, also: [`${base}/care`, `${base}/class`, `${base}/feed`, `${base}/memory`, `${base}/notifications`, `${base}/soon`] },\n          { to: `${base}/notes`, icon: \"document\", label: \"알림장\", count: noteLeft },\n          { to: `${base}/inbox`, icon: \"inbox\", label: \"받은함\", count: review },\n        ]\n      : [\n          { to: `${base}/overview`, icon: \"home\", label: \"현황\", count: 0, also: [`${base}/care`, `${base}/notifications`] },\n          { to: `${base}/inbox`, icon: \"inbox\", label: \"받은함\", count: review },\n          { to: `${base}/feed`, icon: \"class\", label: \"원 소식\", count: 0 },\n        ];\n  const [me, setMe] = useState(false);\n  const { pathname } = useLocation();\n"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/layouts/ParentLayout.tsx:15-19",
+    "excerpt": "  const items = [\n    { to: \"/parent/home\", icon: \"home\", label: \"홈\", also: [\"/parent/notifications\"] },\n    { to: \"/parent/feed\", icon: \"photo\", label: \"사진\" },\n    { to: \"/parent/requests\", icon: \"inquiry\", label: \"요청\", not: [\"/parent/requests/new\"] },\n  ];"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/inbox/CardDetail.tsx:194-198",
+    "excerpt": "        {c.sourceNote && (\n          <p className=\"text-sub text-ink2\">\n            {dateLabel(c.sourceNote.note_date)} 알림장에 대한 답장\n            {c.sourceNote.note_date === todayKST() && <> · <Link to={`/teacher/notes/${c.sourceNote.note_id}`} className=\"font-semibold text-accent-ink\">알림장 보기</Link></>}\n          </p>"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "Docs/Step2/유치온_T12_화면지도.md:25-28",
+    "excerpt": "- 받은함은 상태 필터 6개와 요청 종류 필터 **전체·민원·상담·문의**를 함께 적용하는 것이 합의된 화면 기준이다. API는 `filter`와 `request_type`을 받고 `counts`는 선택한 종류 안에서, `type_counts`는 선택한 상태 안에서 계산한다. 긴급 건은 ‘확인 필요’ 상단에 배치한다. 현재 웹 받은함은 상태 필터를 연결하고 있으며, 종류 필터 UI·조회 조합은 후속 확인 항목이다.\n- 카드 결정은 카드 ID와 최신 `version`으로 요청한다. `CARD_VERSION_CONFLICT` 또는 `ALREADY_DECIDED`가 오면 상세를 다시 조회하고 현재 상태를 보여 준다. 학부모의 새 요청 제출에는 `client_request_id`를 사용한다.\n- 이미 회신한 민원은 담임이 완료한다. 학부모 미확인 시 `reason_text`를 받는 것이 화면 기준이며 빈 사유는 서버에서 409 `REASON_REQUIRED`로 거절한다. 현재 웹의 완료 버튼은 학부모 확인 뒤에만 나타난다. 미확인 민원에서도 사유 입력 화면으로 진입하도록 웹 작업이 필요하다.\n- **최종 T53 원장 현황**은 받은함과 같은 서버 기한으로 계산한 지연 건수(`delayed`)와 최근 30일 학부모 미확인 완료 건수(`completed_unconfirmed`)를 표시한다. 서버가 집계한 값을 사용한다. 원장 현황 전용 웹 경로는 후속 구현 범위다."
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/features/inbox/InboxPage.tsx:104-104",
+    "excerpt": "  const TYPES: { key: TypeFilter; label: string }[] = [{ key: \"all\", label: \"전체\" }, { key: \"complaint\", label: \"민원\" }, { key: \"consultation\", label: \"상담\" }, { key: \"inquiry\", label: \"문의\" }, ...(data?.typeCounts.rule || type === \"rule\" ? [{ key: \"rule\" as const, label: \"규칙 제안\" }] : [])];"
+  },
+  {
+    "document": "evidence/화면-2/README.md",
+    "source": "apps/web/src/app/router.tsx:116-116",
+    "excerpt": "      { path: \"overview\", element: <OverviewPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:50-50",
+    "excerpt": "  { path: \"/\", element: <Navigate to=\"/login\" replace /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:51-51",
+    "excerpt": "  { path: \"/login\", element: <LoginPage />, errorElement: <RouteError /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:53-53",
+    "excerpt": "  { path: \"/signup\", element: <SignupFlow />, errorElement: <RouteError /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:54-54",
+    "excerpt": "  { path: \"/signup/start\", element: <StartPage />, errorElement: <RouteError /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:55-55",
+    "excerpt": "  { path: \"/signup/director\", element: <DirectorSignup />, errorElement: <RouteError /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:56-56",
+    "excerpt": "  { path: \"/signup/join\", element: <JoinPage />, errorElement: <RouteError /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:57-57",
+    "excerpt": "  { path: \"/auth/kakao/callback\", element: <KakaoCallback />, errorElement: <RouteError /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:58-58",
+    "excerpt": "  { path: \"/consents/agree\", element: <Guard allow={[\"teacher\", \"director\", \"parent\"]} skipConsent><ConsentAgreePage /></Guard>, errorElement: <RouteError /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:67-67",
+    "excerpt": "      { path: \"/consents\", element: <ConsentsPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:68-68",
+    "excerpt": "      { path: \"/account\", element: <AccountPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:81-81",
+    "excerpt": "      { path: \"home\", element: <TeacherHome /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:82-82",
+    "excerpt": "      { path: \"records\", element: <RecordsPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:83-83",
+    "excerpt": "      { path: \"notifications\", element: <TeacherNotifications /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:84-84",
+    "excerpt": "      { path: \"notes\", element: <NotebookPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:85-85",
+    "excerpt": "      { path: \"photos\", element: SHOW_OPTIONAL_FEATURES ? <PhotoPage /> : <Navigate to=\"/teacher/notes\" replace /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:86-86",
+    "excerpt": "      { path: \"notes/:noteId\", element: <NoteDetail /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:87-87",
+    "excerpt": "      { path: \"soon/:key\", element: <SoonPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:88-88",
+    "excerpt": "      { path: \"class\", element: <ClassPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:89-89",
+    "excerpt": "      { path: \"class/:id\", element: <DocumentPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:90-90",
+    "excerpt": "      { path: \"care\", element: <CarePage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:91-91",
+    "excerpt": "      { path: \"feed\", element: <FeedScreen role=\"teacher\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:92-92",
+    "excerpt": "      { path: \"memory\", element: <MemoryPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:93-93",
+    "excerpt": "      { path: \"calendar\", element: <CalendarPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:94-94",
+    "excerpt": "      { path: \"busy\", element: <BusyPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:95-95",
+    "excerpt": "      { path: \"ask\", element: <AskPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:96-96",
+    "excerpt": "      { path: \"notify-settings\", element: <NotifySettingsPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:97-97",
+    "excerpt": "      { path: \"class-consents\", element: <ClassConsentsPage role=\"teacher\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:98-98",
+    "excerpt": "      { path: \"join-requests\", element: <JoinRequestsPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:99-99",
+    "excerpt": "      { path: \"invites\", element: <InvitesPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:101-101",
+    "excerpt": "      { path: \"inbox\", element: <InboxPage role=\"teacher\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:102-102",
+    "excerpt": "      { path: \"inbox/ai/:requestId\", element: <AiAnsweredPage role=\"teacher\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:103-103",
+    "excerpt": "      { path: \"inbox/:cardId\", element: <InboxPage role=\"teacher\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:116-116",
+    "excerpt": "      { path: \"overview\", element: <OverviewPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:117-117",
+    "excerpt": "      { path: \"care\", element: <CarePage role=\"director\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:118-118",
+    "excerpt": "      { path: \"notifications\", element: <TeacherNotifications role=\"director\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:119-119",
+    "excerpt": "      { path: \"memory\", element: <MemoryPage role=\"director\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:120-120",
+    "excerpt": "      { path: \"feed\", element: <FeedScreen role=\"director\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:121-121",
+    "excerpt": "      { path: \"class-consents\", element: <ClassConsentsPage role=\"director\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:122-122",
+    "excerpt": "      { path: \"join-requests\", element: <JoinRequestsPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:123-123",
+    "excerpt": "      { path: \"invites\", element: <InvitesPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:124-124",
+    "excerpt": "      { path: \"setup\", element: <SetupPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:125-125",
+    "excerpt": "      { path: \"inbox\", element: <InboxPage role=\"director\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:126-126",
+    "excerpt": "      { path: \"inbox/ai/:requestId\", element: <AiAnsweredPage role=\"director\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:127-127",
+    "excerpt": "      { path: \"inbox/:cardId\", element: <InboxPage role=\"director\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:140-140",
+    "excerpt": "      { path: \"home\", element: <ParentHome /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:141-141",
+    "excerpt": "      { path: \"notifications\", element: <NotificationsPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:142-142",
+    "excerpt": "      { path: \"memory\", element: <MemoryPage role=\"parent\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:143-143",
+    "excerpt": "      { path: \"feed\", element: <FeedScreen role=\"parent\" /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:144-144",
+    "excerpt": "      { path: \"album\", element: <Navigate to=\"/parent/feed?tab=mine\" replace /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:145-145",
+    "excerpt": "      { path: \"requests\", element: <RequestsPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:146-146",
+    "excerpt": "      { path: \"requests/new\", element: <NewRequestPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:147-147",
+    "excerpt": "      { path: \"requests/:requestId\", element: <RequestDetailPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:148-148",
+    "excerpt": "      { path: \"consultations\", element: <ParentConsultationsPage /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:149-149",
+    "excerpt": "      { path: \"bus\", element: SHOW_OPTIONAL_FEATURES ? <ParentBusPage /> : <Navigate to=\"/parent/home\" replace /> },"
+  },
+  {
+    "document": "evidence/화면-2/routes.md",
+    "source": "apps/web/src/app/router.tsx:153-153",
+    "excerpt": "    path: \"*\","
+  }
+]
