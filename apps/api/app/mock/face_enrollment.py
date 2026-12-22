@@ -10,28 +10,41 @@ from app.mock import consents, store
 from app.mock.feed import record
 
 
+def _withdrawn(org, child_id):
+    return any(e.org_id == org and e.action == "photo_scope_changed" and e.detail.get("child_id") == str(child_id)
+               and e.detail.get("withdrawn") for e in store.state().events)
+
+
+def _latest(org, child_id):
+    event = next((e for e in reversed(store.state().events) if e.org_id == org
+                  and e.detail.get("feature") == "face_enrollment" and e.detail.get("child_id") == str(child_id)), None)
+    if event and event.detail["status"] == "ready" and not any(g["child_id"] == child_id and g["source"] == "enrollment"
+                                                              for g in store.state().face_gallery.values()):
+        return None
+    if event and event.detail["consent_id"] in {str(at) for (row_org, _, item, ver), at in store.state().consents.items()
+                                              if (row_org, item, ver) == (org, "child_face", CONSENT_VERSION)}:
+        return event.__dict__
+
+
+def classroom(user, classroom_id):
+    with store._lock:
+        return [(c.id, c.display_name, _latest(user.org_id, c.id))
+                for c in sorted(store.classroom_children(user, classroom_id), key=lambda c: (c.display_name, c.id))
+                if not _withdrawn(user.org_id, c.id)]
+
+
 class Repository:
     def __init__(self, user, child_id):
         self.user, self.child = user, child_id
         child = store.state().children.get(child_id)
-        withdrawn = any(e.org_id == user.org_id and e.action == "photo_scope_changed"
-                        and e.detail.get("child_id") == str(child_id) and e.detail.get("withdrawn")
-                        for e in store.state().events)
-        if user.role != "parent" or not child or child.org_id != user.org_id or user.id not in child.guardian_ids or withdrawn:
+        if user.role != "parent" or not child or child.org_id != user.org_id or user.id not in child.guardian_ids or _withdrawn(user.org_id, child_id):
             raise ApiError(403, "FORBIDDEN_ROLE")
         if not any(i["item"] == "child_face" and i["agreed_at"] is not None for i in consents.get(user)["items"]):
             raise ApiError(403, "CONSENT_REQUIRED")
         self.consent = str(store.state().consents[(user.org_id, user.id, "child_face", CONSENT_VERSION)])
 
     def latest(self):
-        event = next((e for e in reversed(store.state().events) if e.org_id == self.user.org_id
-                      and e.detail.get("feature") == "face_enrollment" and e.detail.get("child_id") == str(self.child)), None)
-        if event and event.detail["status"] == "ready" and not any(g["child_id"] == self.child and g["source"] == "enrollment"
-                                                                  for g in store.state().face_gallery.values()):
-            return None
-        if event and event.detail["consent_id"] in {str(at) for (org, uid, item, ver), at in store.state().consents.items()
-                                                  if (org, item, ver) == (self.user.org_id, "child_face", CONSENT_VERSION)}:
-            return event.__dict__
+        return _latest(self.user.org_id, self.child)
 
     def save(self, status, used, reason=None):
         return record(self.user, "tool_called", feature="face_enrollment", child_id=str(self.child),

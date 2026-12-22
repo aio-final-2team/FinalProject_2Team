@@ -52,3 +52,20 @@ def test_withdrawn_child_relinked_in_memory_is_denied(client, parent):
     assert client.get(URL, headers=parent).status_code == 403
     assert client.post(URL, headers=parent).status_code == 403
     assert client.delete(URL, headers=parent).status_code == 403
+
+
+def test_classroom_list_is_for_its_teacher_only(client, parent, teacher, director, monkeypatch):
+    from app import backend
+    room = f"/api/v1/classrooms/{seed.CLASS_STAR}/face-enrollments"
+    reference = next(row for row in store.state().face_gallery.values() if row["child_id"] == seed.CHILD)
+    monkeypatch.setattr(faces, "detect", diverse_detector(unpack(reference["embedding"])))
+    assert client.post(URL, headers=parent, data={"slots": json.dumps(SLOTS)},
+                       files=[("files", (MARKER + ".jpg", jpeg(), "image/jpeg"))] * 30).status_code == 202
+    items = client.get(room, headers=teacher).json()["items"]
+    assert len(items) == sum(c.classroom_id == seed.CLASS_STAR for c in store.state().children.values())
+    assert all(set(i) == {"child_id", "display_name", "status", "updated_at"} for i in items)
+    assert [(i["child_id"], i["updated_at"] is not None) for i in items if i["status"] == "ready"] == [(str(seed.CHILD), True)]
+    for actor, target in ((parent, room), (director, room), (teacher, room.replace(str(seed.CLASS_STAR), str(seed.CLASS_SUN)))):
+        assert client.get(target, headers=actor).status_code == 403
+    backend.class_photos.withdraw(seed.CHILD)
+    assert str(seed.CHILD) not in {i["child_id"] for i in client.get(room, headers=teacher).json()["items"]}

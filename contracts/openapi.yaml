@@ -6151,6 +6151,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/classrooms/{classroom_id}/face-enrollments:
+    get:
+      tags:
+      - 얼굴 등록
+      summary: Classroom
+      operationId: classroom_api_v1_classrooms__classroom_id__face_enrollments_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassroomFaceStates'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/children/{child_id}/face-enrollment:
     get:
       tags:
@@ -8927,6 +8974,36 @@ components:
       - guardians_complete
       - complete
       title: ChildConsent
+    ChildFaceState:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        display_name:
+          type: string
+          title: Display Name
+        status:
+          type: string
+          enum:
+          - none
+          - processing
+          - ready
+          - failed
+          title: Status
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - child_id
+      - display_name
+      - status
+      - updated_at
+      title: ChildFaceState
     ChildGroup:
       properties:
         child_id:
@@ -9127,6 +9204,17 @@ components:
       required:
       - items
       title: ClassroomConsents
+    ClassroomFaceStates:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ChildFaceState'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: ClassroomFaceStates
     ClassroomIn:
       properties:
         name:

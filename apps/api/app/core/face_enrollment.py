@@ -104,6 +104,18 @@ def view(event):
     return dict(status=status, used=detail["used"], total=detail["total"], updated_at=event["created_at"])
 
 
+def classroom(user, classroom_id):
+    """담임에게는 상태와 시각만 줘요. 장수와 실패 이유는 보호자 화면과 처리 이력에만 있어요."""
+    from app import backend
+    try:
+        rows = backend.face_enrollment.classroom(user, classroom_id)
+    except ApiError:
+        raise ApiError(403, "FORBIDDEN_ROLE") from None  # 다른 반은 없는 반과 똑같이 막아요.
+    views = [(child_id, name, view(event)) for child_id, name, event in rows]
+    return {"items": [dict(child_id=child_id, display_name=name, status=v["status"], updated_at=v["updated_at"])
+                      for child_id, name, v in views]}
+
+
 def operate(user, child_id, action="get"):
     from app import backend
     with backend.face_enrollment.storage(user, child_id) as repo:

@@ -275,3 +275,49 @@ def test_expired_job_cannot_overwrite_the_next_registration(client, monkeypatch)
     fn, args = queued.pop(0)
     fn(*args)
     assert len(enrolled()) == 5 and status(client)["status"] == "ready"
+
+
+ROOM = f"/api/v1/classrooms/{seed.CLASS_STAR}/face-enrollments"
+
+
+def test_classroom_list_matches_parent_view(client, monkeypatch):
+    def listed():
+        response = client.get(ROOM, headers=auth(seed.TEACHER))
+        assert response.status_code == 200, response.text
+        return {i["child_id"]: i for i in response.json()["items"]}
+    with transaction() as conn:
+        everyone = {str(i) for i in conn.scalars(text("""SELECT id FROM children
+            WHERE classroom_id=:room AND withdrawn_at IS NULL"""), {"room": seed.CLASS_STAR})}
+    before = listed()
+    assert before.keys() == everyone and {(i["status"], i["updated_at"]) for i in before.values()} == {("none", None)}
+    queued = []
+    with monkeypatch.context() as patch:
+        patch.setattr(BackgroundTasks, "add_task", lambda self, fn, *args: queued.append((fn, args)))
+        assert upload(client).status_code == 202
+    for expected, change in (("processing", None), ("ready", lambda: queued[0][0](*queued[0][1])), ("none", revoke)):
+        if change:
+            change()
+        item = listed()[str(seed.CHILD)]
+        assert set(item) == {"child_id", "display_name", "status", "updated_at"} and item["status"] == expected
+        if expected != "none":
+            parent = status(client)
+            assert (item["status"], item["updated_at"]) == (parent["status"], parent["updated_at"])
+    assert sum(i["status"] != "none" for i in listed().values()) == 0
+
+
+def test_classroom_list_expires_and_blocks_others(client, monkeypatch):
+    monkeypatch.setattr(BackgroundTasks, "add_task", lambda *args: None)
+    assert upload(client).status_code == 202
+    with transaction() as conn:
+        conn.execute(text("""UPDATE events SET created_at=now()-interval '301 seconds'
+            WHERE detail->>'feature'='face_enrollment'"""))
+    states = {i["child_id"]: i["status"] for i in client.get(ROOM, headers=auth(seed.TEACHER)).json()["items"]}
+    assert states[str(seed.CHILD)] == status(client)["status"] == "failed"
+    for actor in (seed.PARENT, seed.TEACHER_OTHER, seed.TEACHER_AIDE, seed.DIRECTOR):
+        response = client.get(ROOM, headers=auth(actor))
+        assert response.status_code == 403 and response.json()["error"]["code"] == "FORBIDDEN_ROLE"
+    with transaction() as conn:
+        logs = conn.execute(text("""SELECT user_id,resource_id,result FROM access_logs
+            WHERE resource_type='face_enrollment.classroom' ORDER BY created_at""")).all()
+    assert (seed.TEACHER, str(seed.CLASS_STAR), "ok") in [(r.user_id, str(r.resource_id), r.result) for r in logs]
+    assert sum(r.result == "denied" for r in logs) == 4

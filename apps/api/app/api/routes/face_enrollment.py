@@ -11,7 +11,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.api.schemas.common import errors
 from app.core import face_enrollment as rules
-from app.core.auth import CurrentUser, current_user
+from app.core.auth import CurrentUser, current_user, require_roles
 from app.core.errors import ApiError
 
 router = APIRouter(tags=["얼굴 등록"], responses=errors(401, 403, 409, 422))
@@ -26,12 +26,28 @@ class State(BaseModel):
     updated_at: datetime | None
 
 
+class ChildFaceState(BaseModel):
+    child_id: UUID
+    display_name: str
+    status: Literal["none", "processing", "ready", "failed"]
+    updated_at: datetime | None
+
+
+class ClassroomFaceStates(BaseModel):
+    items: list[ChildFaceState]
+
+
 class Processing(BaseModel):
     status: Literal["processing"] = "processing"
 
 
 class MemoryParser(MultiPartParser):
     spool_max_size = MAX_BODY
+
+
+@router.get("/classrooms/{classroom_id}/face-enrollments", response_model=ClassroomFaceStates)
+def classroom(classroom_id: UUID, user: CurrentUser = Depends(require_roles("teacher"))):
+    return rules.classroom(user, classroom_id)
 
 
 @router.get(PATH, response_model=State)
