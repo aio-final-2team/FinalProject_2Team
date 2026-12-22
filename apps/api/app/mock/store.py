@@ -416,8 +416,7 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
                   **({"fields": list(detail)} if type in CARE_REQUEST_TYPES else {}))
         from app.mock.notes import request_received
         request_received(req, event)
-        if type not in CARE_REQUEST_TYPES:
-            _run_mock_ai(req, trace_id)
+        _run_mock_ai(req, trace_id)
         return req, True
 
 
@@ -441,18 +440,49 @@ def _classify(req: Request, correction: list[Message] | None = None) -> dict:
         # 지난 지목은 새 글로 대체하되 이전 대화의 긴급 신호까지 지우지는 않는다.
         latest = validate_proposal(req.type, correction[-1].body, proposal)
         proposal = {**proposal, "out_of_scope_kind": latest["out_of_scope_kind"]}
-    fields = validate_proposal(req.type, source.body, proposal)
+    if req.started_design == "a" and isinstance(proposal, dict) and proposal.get("items"):
+        from agents.compare.holds import classification
+        from agents.graphs.role_policy import WRITE_KINDS
+        from app.mock import agent_reviews
+        from app.modules.requests.requests import mixed_items
+
+        fields, items = mixed_items(req.type, source.body, proposal)
+        fields["mixed_urgent"] = fields["urgency"] == "urgent"
+        for job, span, flags in items:
+            if job == req.type and job not in CARE_REQUEST_TYPES:
+                fields["out_of_scope_kind"] = flags["out_of_scope_kind"]
+                continue
+            stop = classification(flags)
+            if not stop and flags["intent"] == "notice":
+                continue
+            report = stop and stop.escalate
+            owner = director_of(req.org_id) if report else homeroom_teacher(req.classroom_id)
+            kind = "director_report" if report else WRITE_KINDS[job][0]
+            key = agent_reviews.add(req.org_id, req.classroom_id, owner, kind, "human" if report else job,
+                                    job, "request", req.id, {"summary": stop.reason if stop else "추가 업무를 확인해 주세요."},
+                                    {stop.code: {"reason": stop.reason}} if stop and stop.hold else None)
+            _state.agent_reviews[key]["evidence_span"] = span
+    else:
+        fields = validate_proposal(req.type, source.body, proposal)
     for key in ("topic_key", "urgency", "risk_level", "risk_category", "intent"):
         setattr(req, key, fields.get(key))
     return fields
 
 
 def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message] | None = None) -> Card | None:
-    if req.type in CARE_REQUEST_TYPES:
+    if req.type in CARE_REQUEST_TYPES and req.started_design != "a":
         return
     from app.core.request_rules import direct_notice_kind
     from app.modules.requests.complaints import REPEAT_REPORT_AT
     fields = _classify(req, correction)
+    if fields.get("mixed_urgent"):
+        from app.mock import agent_reviews
+        agent_reviews.add(req.org_id, req.classroom_id, director_of(req.org_id), "director_report", "human",
+                          req.type, "request", req.id, {"summary": "긴급"})
+        set_request_status(req, "escalated", action="assigned", actor_type="agent", agent_name="supervisor")
+        return
+    if req.type in CARE_REQUEST_TYPES:
+        return
     set_request_status(req, "classified", action="classified", actor_type="agent", agent_name="supervisor",
                        trace_id=trace_id)
     teacher = homeroom_teacher(req.classroom_id)

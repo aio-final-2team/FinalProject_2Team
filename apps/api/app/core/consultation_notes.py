@@ -148,7 +148,7 @@ def run(note_id):
 
 def expire_unconfirmed():
     """확정하지 않은 상담은 올린 지 7일 뒤 음성·받아쓴 글·초안을 지워요. 담임은 음성을 다시 올릴 수 있어요."""
-    names = _repo().expire(datetime.now(KST) - timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS))
+    names = _repo().expire(timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS))
     media.remove_files(names)
     return len(names)
 

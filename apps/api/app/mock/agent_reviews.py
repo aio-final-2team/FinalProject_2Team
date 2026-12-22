@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from agents.compare.holds import classification
 from app.api.schemas.agent_reviews import ReviewResult
+from app.core.constants import CARE_REQUEST_TYPES
 from app.core.errors import ApiError
 from app.mock import store
 from app.modules.cards.reviews import review_payload
@@ -57,7 +58,9 @@ def _current(row):
         row["child_name"] = child.display_name if child else None
         row["request_preview"] = policy.request_preview(req.body, row.get("evidence_start"), row.get("evidence_end")) if req else None
         row["stale"] = (not req or req.org_id != row["org_id"] or req.classroom_id != row["classroom_id"]
-                        or req.status in ("completed", "rejected")
+                        or (row["work_type"] in (None, req.type) and (
+                            req.status in ("completed", "rejected")
+                            or (req.type in CARE_REQUEST_TYPES and req.status != "received")))
                         or any(m.sender_role == "parent" and m.id > row["input_version"] for m in store.messages_of(req.id)))
     if row["source_kind"] == "event_check":
         doc = store.state().documents.get(UUID(row["source_id"]))
@@ -91,8 +94,9 @@ def decide(user, review_id, body):
             message = next((m for m in store.messages_of(req.id) if m.id == row["input_version"]), None)
             if not message or message.sender_id != parent.id or message.sender_role != "parent":
                 raise ApiError(409, "INVALID_TRANSITION")
+            quote = message.body[slice(*row["evidence_span"])] if "evidence_span" in row else message.body
             linked, _ = store.create_request(parent, client_request_id=f"followup:{req.id}:{review_id}",
-                                             type=row["work_type"], body=message.body,
+                                             type=row["work_type"], body=quote,
                                              child_id=req.child_id, previous_request_id=None, trace_id=None)
             row["followup_request_id"] = linked.id
         elif body.action == "recheck":
