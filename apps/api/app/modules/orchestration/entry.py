@@ -608,25 +608,30 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     continue
                 item = _item(row)
                 result = RoleResult(item)
-                finish = store.complete
+                finish, shared = store.complete, None
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
                     stop = holds.classification(fields)
                     if (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         result = stopped(result, stop)
                     else:
-                        if req and item.work_type in ("inquiry", "complaint"):
-                            result = _manual(item, HANDOFF_FACTS[reason])
+                        # 다시 보내도 끝내지 못한 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
+                        if req and (item.work_type in ("inquiry", "complaint")
+                                    or item.work_type == "consultation" and reason == "card_missing" and not stop):
+                            result = _to_teacher(item, req["type"], HANDOFF_FACTS[reason])
                         else:
                             result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
                         if reason in ("ai_failed", "ai_timeout"):
                             finish = store.fail
                     record(conn, req or {"org_id": org, "id": None}, "checked", handoff_reason=reason, dispatch_id=str(key))
                 owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=_Ports(store, complete=finish))
+                # 3분 초과는 늦게 온 답을 그 카드에 채우므로 항목마다 카드를 따로 둔다.
+                if reason == "card_missing" and result.cards and (shared := _failed_card(conn, org, key)):
+                    owners = replace(owners, cards=_Ports(cards, save_card=lambda *_: shared))
                 _save(owners, event, claim, result, {})
                 if reason == "ai_timeout":
                     self.remember_late(conn, claim, item)
-                if req:
+                if req and not shared:
                     _advance(conn, req, claim, result)
             self.review_pending(claim)
 
@@ -661,12 +666,12 @@ def _failed_to_teacher(result, request_type):
 
 
 def _failed_card(conn, org, key):
-    """한 글의 문의 여럿이 함께 실패하면 먼저 만든 빈 답장 카드와 알림을 같이 쓴다."""
+    """한 글의 문의 여럿이 함께 실패하거나 끊기면 먼저 만든 빈 답장 카드와 알림을 같이 쓴다."""
     return conn.scalar(text("""
         SELECT r.card_id FROM agent_dispatch d JOIN agent_dispatch s
           ON (s.org_id,s.incident_id,s.input_version,s.work_type)=(d.org_id,d.incident_id,d.input_version,d.work_type)
         JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(s.org_id,s.id)
-        WHERE d.org_id=:org AND d.id=:key AND s.id<>d.id AND s.status='failed' AND r.card_id IS NOT NULL
+        WHERE d.org_id=:org AND d.id=:key AND s.id<>d.id AND s.status<>'open' AND r.card_id IS NOT NULL
           AND (r.kind,r.purpose,r.status)=('reply_draft','manual','pending') LIMIT 1
     """), dict(org=org, key=key))
 
