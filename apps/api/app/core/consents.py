@@ -48,7 +48,7 @@ def memory_kinds(agreed):
 
 def complete(user, connection=None):
     from app import backend
-    return (backend.consents.get(user, connection) if connection is not None else backend.consents.get(user))["complete"]
+    return backend.consents.get(user, connection)["complete"]
 
 
 def require_complete(user, connection=None):
