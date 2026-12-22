@@ -107,11 +107,18 @@ def neighborhood_photos(connection, post_ids):
 
 
 def engagement(connection, user, post_id):
-    return dict(connection.execute(text("""
-        SELECT (SELECT count(*) FROM feed_likes WHERE post_id=:post) AS like_count,
-          EXISTS(SELECT 1 FROM feed_likes WHERE post_id=:post AND user_id=:user) AS liked_by_me,
-          (SELECT count(*) FROM feed_comments WHERE post_id=:post AND deleted_at IS NULL) AS comment_count
-    """), {"post": post_id, "user": user.id}).mappings().one())
+    return engagements(connection, user, [post_id])[post_id]
+
+
+def engagements(connection, user, post_ids):
+    """글마다 좋아요·댓글 수. 목록은 글 수만큼 묻지 않고 한 번에 읽어요."""
+    return {row["id"]: {k: row[k] for k in ("like_count", "liked_by_me", "comment_count")}
+            for row in connection.execute(text("""
+        SELECT p.id,(SELECT count(*) FROM feed_likes WHERE post_id=p.id) AS like_count,
+          EXISTS(SELECT 1 FROM feed_likes WHERE post_id=p.id AND user_id=:user) AS liked_by_me,
+          (SELECT count(*) FROM feed_comments WHERE post_id=p.id AND deleted_at IS NULL) AS comment_count
+        FROM unnest(CAST(:posts AS uuid[])) AS p(id)
+    """), {"posts": [str(i) for i in post_ids], "user": user.id}).mappings()}
 
 
 def view(connection, user, post, photos, children):
@@ -218,7 +225,8 @@ def listing(user, lane, target_id, page, size, sort):
         grouped = {p["id"]: [] for p in rows}
         for photo in photos(connection, user.org_id, list(grouped)):
             grouped[photo["post_id"]].append(photo)
-        return {"items": [view(connection, user, p, grouped[p["id"]], children) for p in rows],
+        counts = engagements(connection, user, list(grouped))
+        return {"items": [rules.post_view(user, p, grouped[p["id"]], children) | counts[p["id"]] for p in rows],
                 "total": total, "page": page, "size": size}
 
 
@@ -238,7 +246,8 @@ def neighborhood(user, page, size, sort):
         grouped = {p["id"]: [] for p in rows}
         for photo in neighborhood_photos(connection, list(grouped)):
             grouped[photo["post_id"]].append(photo)
-        return {"items": [rules.neighborhood_view(p, p["name"], grouped[p["id"]]) | engagement(connection, user, p["id"]) for p in rows],
+        counts = engagements(connection, user, list(grouped))
+        return {"items": [rules.neighborhood_view(p, p["name"], grouped[p["id"]]) | counts[p["id"]] for p in rows],
                 "total": total, "page": page, "size": size}
 
 

@@ -17,7 +17,7 @@ from app.modules.orchestration import store
 from app.modules.requests import ports
 from app.modules.requests.complaints import repeat_count
 from app.modules.requests.requests import _expire, _expire_due, _hold_until, source_note
-from app.modules.daily_notes.notes import batch_view
+from app.modules.daily_notes.notes import batch_view, batch_views
 
 FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", "done")
 
@@ -96,14 +96,28 @@ def _visible(connection, user):
 
 
 def _expire_visible(connection, user):
-    ids = {row["request_id"] for row in _visible(connection, user) if row["request_id"]}
-    for request_id in sorted(_expire_due(connection, user.org_id, ids)):
+    """기한이 지난 요청을 먼저 처리하고, 지금 보이는 카드를 돌려줘요."""
+    cards = _visible(connection, user)
+    due = _expire_due(connection, user.org_id, {row["request_id"] for row in cards if row["request_id"]})
+    for request_id in sorted(due):
         _expire(connection, ports.get_request(connection, user.org_id, request_id))
+    return _visible(connection, user) if due else cards
 
 
-def _item(connection, card, req):
+def _choice_counts(connection, org_id, cards):
+    """상담 시간 카드마다 보호자가 고른 시간 수. 카드 수만큼 묻지 않고 한 번에 읽어요."""
+    counts = {str(c["id"]): 0 for c in cards if c["kind"] == "consult_slots"}
+    if counts:
+        counts.update(connection.execute(text("""
+            SELECT card_id::text,count(*) FROM consultation_slots
+            WHERE org_id=:org AND card_id=ANY(CAST(:ids AS uuid[])) AND status='chosen_by_parent' GROUP BY card_id
+        """), {"org": org_id, "ids": list(counts)}).all())
+    return counts
+
+
+def _item(connection, card, req, batches, choices):
     check = card["check_result"]
-    note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
+    note_batch = batches.get(card["subject_id"]) if card["subject_type"] == "daily_note_batch" else None
     return {k: card[k] for k in ("id", "kind", "status", "version", "request_id", "due_at", "hold_until")} | {
         **{k: card[k] for k in ("child_id", "child_name", "requester_name")},
         "status_label": staff_label(req["status"], req["type"], card_kind=card["kind"],
@@ -123,12 +137,7 @@ def _item(connection, card, req):
         "is_urgent": bool(req and "urgent" in (req["risk_level"], req["type"] in CARE_REQUEST_TYPES and req["urgency"])),
         "repeat_count": repeat_count(connection, req) if req else None,
         "check": {"passed": check["passed"], "issue_count": len(check.get("issues", []))} if check else None,
-        "parent_choice_count": connection.scalar(
-            text("SELECT count(*) FROM consultation_slots WHERE card_id=:id AND status='chosen_by_parent'"),
-            {"id": card["id"]},
-        )
-        if card["kind"] == "consult_slots"
-        else None,
+        "parent_choice_count": choices.get(str(card["id"])),
         "classroom": {"id": card["display_classroom"], "name": card["classroom_name"]} if card["display_classroom"] else None,
         "assignee": {"id": card["assignee_id"], "display_name": card["assignee_name"]} if card["assignee_name"] is not None else None,
         "is_delayed": bool(card["due_at"] and card["due_at"] < datetime.now(KST)),
@@ -138,15 +147,17 @@ def _item(connection, card, req):
 
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     with transaction() as connection:
-        _expire_visible(connection, user)
         cards = [
             card
-            for card in _visible(connection, user)
+            for card in _expire_visible(connection, user)
             if (not kind or card["kind"] == kind) and (not assignee or card["assignee_id"] == user.id)
         ]
         # 건수를 세려고 카드를 다 만들어요. 카드마다 요청을 따로 읽으면 사진이 몰려 CPU가 모자랄 때 받은함부터 느려져요.
         requests = ports.get_requests(connection, user.org_id, {card["request_id"] for card in cards if card["request_id"]})
-        candidates = [(_item(connection, card, requests.get(card["request_id"])), card["inbox_filter"]) for card in cards]
+        batches = batch_views(connection, {c["subject_id"] for c in cards if c["subject_type"] == "daily_note_batch"}, user.org_id)
+        choices = _choice_counts(connection, user.org_id, cards)
+        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), card["inbox_filter"])
+                      for card in cards]
         candidates = [(row, bucket) for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
         type_selected = (
             [(row, bucket) for row, bucket in candidates if bucket == filter]
