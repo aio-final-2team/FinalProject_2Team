@@ -67,6 +67,5 @@ def consult_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
     return [dict(row) for row in conn.execute(text("""
         SELECT id,request_id,lower(period) AS start,upper(period) AS end,status,expected_end_at
         FROM consultation_bookings WHERE org_id=:org AND teacher_id=:teacher AND request_id=ANY(CAST(:ids AS uuid[]))
-          AND status<>'cancelled'
         ORDER BY lower(period) DESC,id LIMIT 5
     """), {"org": org_id, "teacher": scope.teacher_id, "ids": requests}).mappings()]

@@ -100,8 +100,8 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
         else:
             cards.reopen(connection, card)
             set_status(connection, req, "needs_info", action="cancelled", card=card, **detail)
-            intake.reoffer(connection, req, card, dispatches if is_a else [], is_a=is_a, now=now, preference=preference,
-                           preferred_times=wanted, round_no=1 + connection.scalar(text(
+            candidates = intake.reoffer_candidates(connection, req, card, dispatches, now, preference) if is_a else None
+            intake.reoffer(connection, req, card, candidates, preferred_times=wanted, round_no=1 + connection.scalar(text(
                                "SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"), {"id": card_id}))
         label = parent_label if user.role == "parent" else staff_label
         return {"booking": {"id": booking_id, "status": "cancelled"},

@@ -255,14 +255,8 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
     return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in ranked), explicit, ranking)
 
 
-def reoffer(connection, req, card, dispatch_ids, *, is_a, now, preference, preferred_times, round_no):
-    """맞는 시간이 없다고 했을 때와 확정한 상담을 다시 잡을 때가 같이 쓰는 새 후보 만들기예요."""
-    from app.modules.consultations import slots as timetable
-
-    org, teacher = req["org_id"], card["assignee_id"]
-    if not is_a:
-        schedule.discard_slots(connection, org, card["id"])
-        return timetable.propose_slots(connection, req, card, teacher, round_no, preferred_times=preferred_times)
+def reoffer_candidates(connection, req, card, dispatch_ids, now, preference):
+    """A의 새 후보를 찾고, 희망 시간을 묻는 카드를 만들거나 닫아요. 카드를 잠그니 시간 후보를 잠그기 전에 불러요."""
     from agents.graphs.role_tools import slot_question
     from app.modules.cards import commands as cards
     from app.modules.cards.cards import touch
@@ -270,17 +264,28 @@ def reoffer(connection, req, card, dispatch_ids, *, is_a, now, preference, prefe
 
     if len(dispatch_ids) != 1:
         raise ApiError(409, "INVALID_TRANSITION")
-    candidates = _slot_candidates(connection, req, teacher, now, preference)
+    org, key = req["org_id"], dispatch_ids[0]
+    candidates = _slot_candidates(connection, req, card["assignee_id"], now, preference)
     if question := slot_question(candidates):
-        cards.save_review(connection, org, dispatch_ids[0], CardDraft("needs_info", "consultation", {"text": question}))
+        cards.save_review(connection, org, key, CardDraft("needs_info", "consultation", {"text": question}))
     else:
-        for review in cards.reviews(connection, org, dispatch_ids[0]):
+        for review in cards.reviews(connection, org, key):
             if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
                 old = cards.get_card(connection, org, review["card_id"], lock=True)
                 if old["status"] in ("pending", "in_review", "unassigned"):
                     touch(connection, old, "rejected")
-    ids = schedule.repropose_slots(connection, org, card["id"], candidates)
-    return [dict(id=value, status="proposed") for value in ids]
+    return candidates
+
+
+def reoffer(connection, req, card, candidates, *, preferred_times, round_no):
+    """옛 후보를 버리고 새 후보를 내요. candidates는 A에서 미리 찾은 후보이고, None이면 여기서 찾아요."""
+    from app.modules.consultations import slots as timetable
+
+    org = req["org_id"]
+    if candidates is None:
+        schedule.discard_slots(connection, org, card["id"])
+        return timetable.propose_slots(connection, req, card, card["assignee_id"], round_no, preferred_times=preferred_times)
+    return [dict(id=value, status="proposed") for value in schedule.repropose_slots(connection, org, card["id"], candidates)]
 
 
 def choices(user, request_id, body):
@@ -290,8 +295,7 @@ def choices(user, request_id, body):
     from app.modules.consultations.bookings import lock_resources
     from app.modules.orchestration import store
 
-    now = preference = None
-    links = []
+    candidates = None
     with transaction() as connection:
         initial = scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"
@@ -326,6 +330,9 @@ def choices(user, request_id, body):
             SELECT detail->>'preferred_times' FROM events
             WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
         """), dict(id=request_id, card=card["id"]))
+        if repropose and not repeat:
+            keys = [link.dispatch_id for link in links if link.id == card["id"]]
+            candidates = reoffer_candidates(connection, req, card, keys, now, preference)
         current_round = connection.scalar(text("SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"),
                                           {"id": card["id"]})
         slots = connection.execute(text("""
@@ -335,9 +342,8 @@ def choices(user, request_id, body):
         if repeat:
             slots = [dict(id=row["id"], status=row["status"]) for row in slots]
         elif body.none_fit:
-            keys = [link.dispatch_id for link in links if link.id == card["id"]]
-            slots = reoffer(connection, req, card, keys, is_a=is_a, now=now, preference=preference,
-                            preferred_times=body.preferred_times, round_no=current_round + 1)
+            slots = reoffer(connection, req, card, candidates, preferred_times=body.preferred_times,
+                            round_no=current_round + 1)
             record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
                    preferred_times=body.preferred_times)
         else:
