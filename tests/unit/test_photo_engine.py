@@ -119,6 +119,31 @@ def test_insightface_sees_phone_photo_upright(tmp_path, monkeypatch):
     assert seen["shape"][:2] == (60, 40)
 
 
+def test_org_cache_drops_face_features_by_itself(monkeypatch):
+    # forget은 부른 프로세스에서만 지워요. 다른 서버·일꾼에 남은 특징값도 정해진 시간이 지나면 없어져야 해요.
+    timers = []
+
+    class FakeTimer:
+        def __init__(self, seconds, function, args):
+            timers.append((seconds, function, args))
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(org_model, "Timer", FakeTimer)
+    a, b = np.eye(2, 512)
+    org_model.get_model("test-org-expire", {"a": [a], "b": [b]})
+    changed = org_model.get_model("test-org-expire", {"a": [b], "b": [a]})
+    (seconds, old, old_args), (_, new, new_args) = timers
+    assert seconds == 600
+    old(*old_args)  # 앞서 배운 것의 시간이 다 돼도 새로 배운 것은 지우지 않아요.
+    assert org_model._cache["test-org-expire"][1] is changed
+    new(*new_args)
+    assert "test-org-expire" not in org_model._cache
+    # 시계가 특징값을 쥐고 있으면 forget 뒤에도 메모리에 남아요. 판을 가리키는 짧은 값만 들려요.
+    assert all(isinstance(value, (str, bytes)) for value in new_args)
+
+
 def test_org_cache_is_separate_and_relearns_after_gallery_changes():
     a, b = np.eye(2, 512)
     gallery = {"a": [a], "b": [b]}
