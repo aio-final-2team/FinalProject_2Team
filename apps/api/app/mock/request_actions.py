@@ -8,9 +8,9 @@ from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
 from app.api.labels import parent_label, staff_label
 from app.api.schemas.common import Period
-from app.api.schemas.requests import (BookingOut, ConsultationOut, MessageOut, RequestDetailOut,
+from app.api.schemas.requests import (ConsultationOut, MessageOut, RequestDetailOut,
                                       RequestView, SlotOut, TimelineItem)
-from app.mock import care, documents, store
+from app.mock import care, consultation_cancellation as cancellation, consultation_video, documents, store
 
 
 def source_note(req):
@@ -27,22 +27,23 @@ def detail(user, request_id):
             if e.to_status is None:
                 continue
             text = label(e.to_status, req.type, req.assignee_id, req.parent_confirmed_at,
-                         cancelled_by_parent=e.detail.get("cancelled_by_parent", False))
+                         cancelled_by_parent=e.detail.get("cancelled_by_parent", False),
+                         consult_cancelled=e.action == "cancelled")
             if not timeline or timeline[-1].label != text:
                 timeline.append(TimelineItem(label=text, at=e.created_at))
         consultation = None
         if req.type == "consultation":
-            booking = store.confirmed_booking_of(req.id)
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
                 for s in store.slots_of_request(req.id) if s.status != "discarded"
-            ], booking=BookingOut(id=booking.id, room=store.room_name(booking.room_id), period=Period(**booking.period), mode=booking.mode)
-                if booking else None)
+            ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode,
+                cancellations=cancellation.history(req.id))
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
         return RequestDetailOut(
             request=RequestView(id=req.id, type=req.type, title=req.title, status=req.status,
                                 status_label=label(req.status, req.type, req.assignee_id, req.parent_confirmed_at,
-                                                   cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"])),
+                                                   cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
+                                                   consult_cancelled=cancellation.is_cancelled(req)),
                                 missing_fields=care_state["missing_fields"] if care_state else req.missing_fields,
                                 hold_until=store.hold_until_of(req.id), parent_confirmed_at=req.parent_confirmed_at,
                                 created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req)),
@@ -117,13 +118,15 @@ def choices(user, request_id, body):
             for slot in chosen:
                 if slot.period["start"] <= store.now():
                     raise ApiError(409, "SLOT_PAST")
+                room_free = req.consult_mode == "video"
                 others = [b for b in store.state().bookings.values() if b.status == "confirmed"
                           and b.org_id == req.org_id and b.request_id != req.id]
                 others += [s for s in store.state().slots.values() if s.status == "chosen_by_parent"
                            and store.state().cards[s.card_id].request_id != req.id
                            and s.chosen_at > store.now()-timedelta(hours=24)
                            and store.state().cards[s.card_id].org_id == req.org_id]
-                if any((other.teacher_id == slot.teacher_id or other.room_id == slot.room_id)
+                if any((other.teacher_id == slot.teacher_id or (other.room_id == slot.room_id and not room_free
+                        and (getattr(other, "mode", None) or store.consult_mode(store.state().cards[other.card_id])) != "video"))
                        and slot.period["start"] < (getattr(other, "expected_end_at", None) or other.period["end"])
                        and other.period["start"] < slot.period["end"] for other in others):
                     raise ApiError(409, "SLOT_TAKEN")
@@ -164,6 +167,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         store.expire()
         requests = store.requests_of(user, status)
         requests.sort(key=lambda r: getattr(r, sort.lstrip("-")), reverse=sort.startswith("-"))
+        cancelled = cancellation.cancelled({r.id for r in requests})
+
         def item(r):
             action = None
             if r.status == "needs_info":
@@ -173,7 +178,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
             return {"id": r.id, "type": r.type, "title": r.title, "status": r.status,
                     "status_label": parent_label(r.status, r.type, r.assignee_id, r.parent_confirmed_at,
                                                  cancelled_by_parent=care.view(r)["cancelled_by_parent"]
-                                                 if r.type in CARE_REQUEST_TYPES and r.status == "rejected" else False),
+                                                 if r.type in CARE_REQUEST_TYPES and r.status == "rejected" else False,
+                                                 consult_cancelled=r.id in cancelled),
                     "updated_at": r.updated_at,
                     "next_action": action, "hold_until": store.hold_until_of(r.id)}
         return {"items": [item(r) for r in requests[(page-1)*size:page*size]], "total": len(requests), "page": page, "size": size}
@@ -204,12 +210,14 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 rows.append((req, answer))
         rows.sort(key=lambda pair: (getattr(pair[0], sort.lstrip("-")), str(pair[0].id)), reverse=sort.startswith("-"))
         items = []
+        cancelled = cancellation.cancelled({req.id for req, _ in rows})
         for req, answer in rows[(page-1)*size:page*size]:
             is_care = req.type in CARE_REQUEST_TYPES
-            cancelled = care.view(req)["cancelled_by_parent"] if is_care and req.status == "rejected" else False
+            cancelled_by_parent = care.view(req)["cancelled_by_parent"] if is_care and req.status == "rejected" else False
             items.append({**{k: getattr(req, k) for k in ("id", "type", "title", "status", "updated_at", "classroom_id")},
                           **requester_fields(req), "answered_by": answer, "intent": request_intent(req.type, req.intent),
-                          "status_label": staff_label(req.status, req.type, cancelled_by_parent=cancelled),
+                          "status_label": staff_label(req.status, req.type, cancelled_by_parent=cancelled_by_parent,
+                                                      consult_cancelled=req.id in cancelled),
                           "next_action": ("confirm" if req.status == "received" else
                                           "complete" if req.status == "assigned" else None) if is_care else None,
                           "hold_until": store.hold_until_of(req.id)})

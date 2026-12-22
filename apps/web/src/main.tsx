@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router";
 import { Providers } from "./app/Providers";
 import { router } from "./app/router";
 import "./styles/index.css";
+import "./app/native";
 import { applySavedTheme } from "./app/theme";
 
 applySavedTheme();

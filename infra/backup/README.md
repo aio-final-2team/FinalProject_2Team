@@ -62,6 +62,7 @@ compose exec -T api python -m app.maintenance.after_restore apply - < reapply.js
 | --- | --- |
 | 지운 글 | `feed_posts.deleted_at` |
 | 숨긴 글 | `feed_post_hidden` 이력 |
+| 선생님이 내린 반 사진 | `detail.removed`가 있는 `photo_scope_changed` 이력 |
 | 지운 기억 | `memories.deleted_at` |
 | 퇴소 | `detail.withdrawn`이 있는 `photo_scope_changed` 이력 |
 | 피드 이력 행 | 위 세 종류의 이력 행 그대로 |

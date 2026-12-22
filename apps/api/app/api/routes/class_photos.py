@@ -1,4 +1,4 @@
-"""78~83번 API: 교사 사진 정리·얼굴 확인·공개와 내 아이 사진이에요."""
+"""93~98·147번 API: 교사 사진 정리·얼굴 확인·공개와 내 아이 사진이에요."""
 
 from datetime import date
 from uuid import UUID
@@ -105,6 +105,12 @@ def confirm_no_children(photo_id: UUID, body: NoChildrenConfirmation,
 def publish(classroom_id: UUID, taken_on: date, body: PublishPhotos,
             user: CurrentUser = Depends(require_roles("teacher", "director"))):
     return backend.class_photos.publish(user, classroom_id, taken_on, body.photo_ids)
+
+
+@router.delete("/class-photos/{photo_id}", status_code=204, responses=errors(401, 403, 404, 422))
+def remove(photo_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    """보낸 사진도 한 장씩 내려요. 가정 앨범·원본·알림장 대표 사진에서 함께 빠지고, 알림장 글은 그대로예요."""
+    backend.class_photos.remove(user, photo_id)
 
 
 @router.get("/class-photos", response_model=PhotoList, responses=errors(401, 403))

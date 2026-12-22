@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "./client";
+import { fitPhotos, UPLOAD_MS } from "@/lib/photoFile";
 
 /** 피드·앨범 (API 38~49, 문서 3.29 [제안]). 글에는 작성자 이름이 없고 author_id만 온다 */
 export type Photo = { id: string; post_id: string; media_type: string; size_bytes: number; created_at: string; file_url: string };
@@ -7,9 +8,8 @@ export type Post = { id: string; lane: "class" | "org"; classroom_id: string | n
 export type Lane = { kind: "class" | "org"; id: string };
 type Page<T> = { items: T[]; total: number; page: number; size: number };
 
-/** 서버 규칙: 사진 0~10장, 장당 5MiB, 형식은 jpeg·png·webp */
+/** 서버 규칙: 사진 0~10장, 형식은 jpeg·png·webp. 장당 5MiB는 보낼 때 맞춘다(lib/photoFile) */
 export const MAX_PHOTOS = 10;
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const base = (l: Lane) => `/api/v1/${l.kind === "class" ? "classrooms" : "organizations"}/${l.id}`;
@@ -28,12 +28,12 @@ export const useAlbum = (l?: Lane, childId?: string) =>
 export function useCreatePost(l?: Lane) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { body: string; files: File[]; tags: string[][] }) => {
+    mutationFn: async (v: { body: string; files: File[]; tags: string[][] }) => {
       const f = new FormData();
       f.set("body", v.body);
-      v.files.forEach((x) => f.append("files", x));
+      (await fitPhotos(v.files)).forEach((x) => f.append("files", x));
       f.set("child_ids", JSON.stringify(v.tags));
-      return api<{ post: Post }>(`${base(l!)}/posts`, { method: "POST", body: f });
+      return api<{ post: Post }>(`${base(l!)}/posts`, { method: "POST", body: f, signal: AbortSignal.timeout(UPLOAD_MS) });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
   });

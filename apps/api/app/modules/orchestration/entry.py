@@ -30,6 +30,7 @@ from app.modules.memories.records import draft_run
 from app.modules.consultations.event_checks import CalendarEvent, review_payload
 from app.modules.orchestration import flow_audit, store
 from app.modules.orchestration.interfaces import CardDraft, HoldCode, Incident, OwnerPorts, Report, RoleResult, WorkItem
+from app.modules.orchestration.recovery import AUTO_RETRY_LIMIT
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import audit, commands, supervisor
 from app.modules.requests.events import record, set_status
@@ -44,6 +45,7 @@ BY_HAND = {
     "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
     "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
 }
+REVIEW_NAMES = {"inquiry": "문의를", "complaint": "민원을", "consultation": "상담 요청을"}
 NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
 
 
@@ -608,27 +610,72 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     continue
                 item = _item(row)
                 result = RoleResult(item)
-                finish = store.complete
+                finish, shared = store.complete, None
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
                     stop = holds.classification(fields)
                     if (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         result = stopped(result, stop)
                     else:
-                        if req and item.work_type in ("inquiry", "complaint"):
-                            result = _manual(item, HANDOFF_FACTS[reason])
+                        # 다시 보내도 끝내지 못한 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
+                        if req and (item.work_type in ("inquiry", "complaint")
+                                    or item.work_type == "consultation" and reason == "card_missing" and not stop):
+                            result = _to_teacher(item, req["type"], HANDOFF_FACTS[reason])
                         else:
                             result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
                         if reason in ("ai_failed", "ai_timeout"):
                             finish = store.fail
                     record(conn, req or {"org_id": org, "id": None}, "checked", handoff_reason=reason, dispatch_id=str(key))
                 owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=_Ports(store, complete=finish))
+                # 3분 초과는 늦게 온 답을 그 카드에 채우므로 항목마다 카드를 따로 둔다.
+                if reason == "card_missing" and result.cards and (shared := _failed_card(conn, org, key)):
+                    owners = replace(owners, cards=_Ports(cards, save_card=lambda *_: shared))
                 _save(owners, event, claim, result, {})
                 if reason == "ai_timeout":
                     self.remember_late(conn, claim, item)
-                if req:
+                if req and not shared:
                     _advance(conn, req, claim, result)
             self.review_pending(claim)
+            if reason == "card_missing":
+                self.notify_review_only()
+
+    def notify_review_only(self):
+        """공개 카드 없이 검토함에만 남은 끊긴 문의·민원·상담을 담임에게 한 번 알린다.
+
+        함께 끊긴 접수 종류의 항목이 있으면 그 카드 알림 하나로 충분하다. 접수 종류의 항목이 닫힌 뒤, 이번 넘기기에서 나간 알림이 없을 때만 보낸다.
+        """
+        from app.modules.notifications.notifications import enqueue
+
+        event = self.event
+        if event.source_kind != "request":
+            return
+        with transaction() as conn:
+            req, _ = _request(conn, event, lock=True)
+            if not req:
+                return
+            for review in conn.execute(text("""
+                WITH cut AS (
+                    SELECT d.id,d.work_type,max(e.created_at) AS at FROM agent_dispatch d JOIN events e
+                      ON (e.org_id,e.request_id,e.detail->>'dispatch_id')=(d.org_id,d.incident_id,d.id::text)
+                    WHERE d.org_id=:org AND d.incident_id=:rid AND d.input_version=:version AND d.seq IS NOT NULL
+                      AND e.detail->>'handoff_reason'='card_missing' GROUP BY d.id,d.work_type)
+                SELECT r.id,cut.work_type,coalesce(r.assignee_id,(SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active
+                                                    ORDER BY id LIMIT 1)) AS recipient,
+                       greatest((SELECT min(at) FROM cut),cut.at-interval '5 minutes') AS since
+                FROM cut JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(:org,cut.id)
+                WHERE cut.work_type=ANY(:kinds) AND r.kind IN ('needs_info','reply_draft') AND r.card_id IS NULL
+                  AND r.status IN ('pending','unassigned') AND NOT EXISTS (
+                    SELECT FROM agent_dispatch m WHERE m.org_id=:org AND m.incident_id=:rid AND m.input_version=:version
+                      AND m.work_type=:type AND m.seq IS NOT NULL AND m.status='open')
+                ORDER BY r.id
+            """), dict(org=event.org_id, rid=event.incident_id, version=event.input_version, type=event.request_type,
+                      kinds=list(REVIEW_NAMES))).all():
+                if review.recipient and not conn.scalar(text("""
+                    SELECT EXISTS (SELECT FROM notifications WHERE org_id=:org AND request_id=:rid
+                      AND recipient_id=:recipient AND created_at>=:since)
+                """), dict(org=event.org_id, rid=req["id"], recipient=review.recipient, since=review.since)):
+                    enqueue(conn, dict(card_id=None, created_at=datetime.now(KST)), req, review.recipient, "new_card",
+                            f"{REVIEW_NAMES[review.work_type]} 검토함에서 확인해 주세요.", dedupe_key=f"handoff_review:{review.id}:{review.recipient}")
 
 
 def _manual(item, problem):
@@ -661,12 +708,12 @@ def _failed_to_teacher(result, request_type):
 
 
 def _failed_card(conn, org, key):
-    """한 글의 문의 여럿이 함께 실패하면 먼저 만든 빈 답장 카드와 알림을 같이 쓴다."""
+    """한 글의 문의 여럿이 함께 실패하거나 끊기면 먼저 만든 빈 답장 카드와 알림을 같이 쓴다."""
     return conn.scalar(text("""
         SELECT r.card_id FROM agent_dispatch d JOIN agent_dispatch s
           ON (s.org_id,s.incident_id,s.input_version,s.work_type)=(d.org_id,d.incident_id,d.input_version,d.work_type)
         JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(s.org_id,s.id)
-        WHERE d.org_id=:org AND d.id=:key AND s.id<>d.id AND s.status='failed' AND r.card_id IS NOT NULL
+        WHERE d.org_id=:org AND d.id=:key AND s.id<>d.id AND s.status<>'open' AND r.card_id IS NOT NULL
           AND (r.kind,r.purpose,r.status)=('reply_draft','manual','pending') LIMIT 1
     """), dict(org=org, key=key))
 
@@ -756,7 +803,68 @@ def _first_requeue_attempt(conn, row):
     """), dict(org=row["org_id"], key=str(row["id"])))
 
 
+def _record_recheck_failure(dispatch_id, expected_attempt, error):
+    key, _, number = str(dispatch_id).partition(":")
+    if number:
+        if expected_attempt is not None and int(number) != expected_attempt:
+            return False
+        expected_attempt = int(number)
+    with transaction() as conn:
+        row = conn.execute(text("""
+            SELECT * FROM agent_dispatch WHERE id=:id AND status='open' AND lease_until IS NULL
+              AND source_kind IN ('photo','daily_note') AND seq IS NOT NULL FOR UPDATE SKIP LOCKED
+        """), {"id": key}).mappings().one_or_none()
+        if not row or (expected_attempt is not None and row["attempt"] != expected_attempt):
+            return False
+        count = conn.scalar(text("""
+            SELECT count(*) FROM events WHERE org_id=:org AND action='checked'
+              AND detail->>'dispatch_id'=:key AND detail->>'recheck_failed'='true'
+              AND id>coalesce((SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+                AND detail->>'dispatch_id'=:key AND detail->>'retry_reset'='true'),0)
+        """), {"org": row["org_id"], "key": key}) + 1
+        record(conn, {"org_id": row["org_id"], "id": None}, "checked", dispatch_id=key,
+               recheck_failed=True, error_type=type(error).__name__, retry_count=count-1)
+        if count <= AUTO_RETRY_LIMIT:
+            return False
+        return _finish_recheck_handoff(conn, row)
+
+
+def _finish_recheck_handoff(conn, row):
+    claim = store.claim(conn, row["org_id"], row["id"], datetime.now(KST) + INTERVAL)
+    if claim is None:
+        return False
+    summary = ("사진" if row["source_kind"] == "photo" else "알림장 마감") + " 재점검이 여러 번 실패했어요. 직접 확인해 주세요."
+    store.complete(conn, row["org_id"], claim, RoleResult(_item(row), reports=(Report(summary),)))
+    reset_id = conn.scalar(text("""
+        SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+          AND detail->>'dispatch_id'=:key AND detail->>'retry_reset'='true'
+    """), {"org": row["org_id"], "key": str(row["id"])})
+    cards.save_review(conn, row["org_id"], row["id"], CardDraft("director_report", "human",
+                      {"summary": summary, "evidence_ids": [reset_id] if reset_id else []}))
+    return True
+
+
+def _expired_recheck_limit(conn, row):
+    return conn.scalar(text("""
+        SELECT coalesce((detail->>'retry_exhausted')::boolean,false) FROM events
+        WHERE org_id=:org AND action='checked' AND detail->>'dispatch_id'=:key
+          AND detail->>'retry_expired'='true'
+          AND id>coalesce((SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+            AND detail->>'dispatch_id'=:key AND detail->>'retry_reset'='true'),0)
+        ORDER BY id DESC LIMIT 1
+    """), {"org": row["org_id"], "key": str(row["id"])}) or False
+
+
 def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
+    try:
+        return _run_dispatch_once(dispatch_id, handoff=handoff, expected_attempt=expected_attempt, inputs=inputs)
+    except Exception as error:
+        if _record_recheck_failure(dispatch_id, expected_attempt, error):
+            return
+        raise
+
+
+def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
     from app.modules.requests import runner
 
     if expected_attempt is None and isinstance(dispatch_id, str) and ":" in dispatch_id:
@@ -773,6 +881,8 @@ def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=No
             return
         if row["source_kind"] in _RECHECK_SOURCES and row["seq"] is not None and row["attempt"] > 1:
             if _lock_attempt(conn, row):
+                if handoff and _expired_recheck_limit(conn, row):
+                    return _finish_recheck_handoff(conn, row)
                 return _recheck(conn, row)
             return
         if row["source_kind"] not in SOURCES:
@@ -1023,11 +1133,20 @@ def sweep(now, mode):
                 rid = row["source_id"] if row["source_kind"] == "request" else None
                 record(conn, {"org_id": org, "id": rid}, "agent_requeued", dispatch_id=str(key),
                        trace_id=row["trace_id"], attempt=row["attempt"], requeued_at=now.isoformat())
-            pending.append((key, row["attempt"], bool(last), requeued_before))
-    for key, attempt, exhausted, requeued_before in pending:
-        if mode == "worker" and not exhausted:
+            retry_exhausted = conn.scalar(text("""
+                SELECT coalesce((detail->>'retry_exhausted')::boolean,false) FROM events
+                WHERE org_id=:org AND action='checked' AND detail->>'dispatch_id'=:key
+                  AND detail->>'retry_expired'='true'
+                  AND id>coalesce((SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+                      AND detail->>'dispatch_id'=:key AND detail->>'retry_reset'='true'),0)
+                ORDER BY id DESC LIMIT 1
+            """), dict(org=org, key=str(key))) or False
+            pending.append((key, row["attempt"], bool(last), requeued_before, retry_exhausted))
+    for key, attempt, exhausted, requeued_before, retry_exhausted in pending:
+        if mode == "worker" and not exhausted and not retry_exhausted:
             # 같은 배정의 다음 재전달부터는 이전 큐 작업과 구별되는 ID를 쓴다.
             publish("agent_dispatch", f"{key}:{attempt}" if requeued_before else key)
         else:
-            isolated_step("agent_dispatch", lambda: run_dispatch(key, handoff=exhausted, expected_attempt=attempt))
+            isolated_step("agent_dispatch", lambda: run_dispatch(
+                key, handoff=exhausted or retry_exhausted, expected_attempt=attempt))
     return len(pending)

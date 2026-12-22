@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
+    // 앱 껍데기가 화면과 주고받은 값을 휴대폰 로그에 적지 않게 한다(카카오 로그인 code·state가 그대로 찍힌다)
+    loggingBehavior: "none",
   },
 };
 

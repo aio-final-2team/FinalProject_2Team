@@ -111,6 +111,9 @@ def run(connection, child_id):
         return None
     connection.execute(text("""UPDATE requests SET previous_request_id=NULL WHERE org_id=:org
         AND previous_request_id=ANY(:requests) AND NOT id=ANY(:requests)"""), key)
+    # 상담 취소 이유도 다른 원문처럼 이력에서 함께 지워요.
+    connection.execute(text("""UPDATE events SET detail=detail-'reason_text' WHERE org_id=:org
+        AND action='cancelled' AND request_id=ANY(:requests)"""), key)
     for field, ids in (("request_id", "requests"), ("card_id", "cards"), ("daily_note_id", "daily_notes")):
         connection.execute(text(f"UPDATE events SET {field}=NULL WHERE org_id=:org AND {field}=ANY(:{ids})"), key)
     connection.execute(text("""UPDATE saved_answers SET source_card_id=NULL

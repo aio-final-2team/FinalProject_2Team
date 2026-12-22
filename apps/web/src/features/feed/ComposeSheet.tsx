@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "@/api/client";
-import { MAX_PHOTOS, MAX_PHOTO_BYTES, PHOTO_TYPES, useCreatePost, type Lane } from "@/api/feed";
+import { MAX_PHOTOS, PHOTO_TYPES, useCreatePost, type Lane } from "@/api/feed";
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
+import { PhotoFileError } from "@/lib/photoFile";
 
 export type Kid = { id: string; display_name: string };
 
@@ -29,7 +30,6 @@ export function ComposeSheet({ open, onClose, lane, kids, laneLabel }: { open: b
     const next = [...files];
     for (const f of Array.from(list)) {
       if (!PHOTO_TYPES.includes(f.type)) { setErr("사진은 jpg, png, webp만 올릴 수 있어요"); continue; }
-      if (f.size > MAX_PHOTO_BYTES) { setErr("사진 한 장은 5MB까지 올릴 수 있어요"); continue; }
       if (next.length >= MAX_PHOTOS) { setErr(`사진은 ${MAX_PHOTOS}장까지 올릴 수 있어요`); break; }
       next.push(f);
       setErr("");
@@ -43,8 +43,9 @@ export function ComposeSheet({ open, onClose, lane, kids, laneLabel }: { open: b
       {
         onSuccess: () => { toast({ kind: "ok", title: "올렸어요", sub: laneLabel }); close(); },
         onError: (e) => {
-          if (e instanceof ApiError && e.status === 403) toast({ kind: "error", title: "여기에는 글을 올릴 수 없어요", sub: "내 반이나 내 원에서만 올릴 수 있어요" });
-          else if (e instanceof ApiError && (e.status === 413 || e.status === 422)) toast({ kind: "error", title: "글이나 사진을 올리지 못했어요", sub: "사진은 10장까지, 한 장에 5MB까지 올릴 수 있어요" });
+          if (e instanceof PhotoFileError) toast({ kind: "error", title: "사진을 올리지 못했어요", sub: e.message });
+          else if (e instanceof ApiError && e.status === 403) toast({ kind: "error", title: "여기에는 글을 올릴 수 없어요", sub: "내 반이나 내 원에서만 올릴 수 있어요" });
+          else if (e instanceof ApiError && (e.status === 413 || e.status === 422)) toast({ kind: "error", title: "글이나 사진을 올리지 못했어요", sub: "jpg, png, webp 사진을 10장까지 올릴 수 있어요" });
           else toast({ kind: "error", title: "올리지 못했어요", sub: "연결을 확인하고 다시 눌러 주세요", action: { label: "다시 시도", run: submit } });
         },
       },

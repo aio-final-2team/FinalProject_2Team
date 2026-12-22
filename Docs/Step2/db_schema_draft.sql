@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.45 (0047 기록·감사 사슬과 얼굴 등록 0049 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.47 (0047 기록·감사 사슬, 얼굴 등록 0049, 상담 방식·녹음 상태 0050, 상담 취소 알림 0051 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049를 차례로 적용해요.
+-- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051을 차례로 적용해요.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -251,6 +251,8 @@ CREATE TABLE requests (
                          AND translate(risk_reason->>'sha', '0123456789abcdef', '') = ''
                          AND risk_reason = jsonb_build_object('chars', risk_reason->'chars', 'sha', risk_reason->>'sha')
                      ) IS TRUE),          -- 판단 필요일 때만 사유 지문 {chars, sha}. 원문 저장 안 함
+    consult_mode     text CONSTRAINT requests_consult_mode_check CHECK (
+                         consult_mode IS NULL OR (type='consultation' AND consult_mode IN ('in_person','video'))),  -- 상담 신청 때 보호자가 고른 방식(0050)
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
     FOREIGN KEY (requester_id, org_id) REFERENCES users(id, org_id),
@@ -479,7 +481,7 @@ CREATE TABLE events (
     'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
     'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'consultation_mode_changed', 'consultation_joined', 'neighborhood_shared', 'neighborhood_unshared', 'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted', 'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided','class_meetup_created','class_meetup_rsvped','class_meetup_fixed','class_meetup_cancelled','bus_arriving','director_verified','invite_created','invite_revoked','invite_used',
     'join_requested','join_approved','join_rejected','member_withdrawn',
-    'classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','child_records_purged','daily_note_regenerated','daily_note_check_resolved','memory_deleted','saved_answer_selected','saved_answer_approved','consultation_note_uploaded','consultation_note_edited','consultation_note_confirmed','notification_deferred','dispatch_recovered','review_redrafted')),
+    'classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','child_records_purged','daily_note_regenerated','daily_note_check_resolved','memory_deleted','saved_answer_selected','saved_answer_approved','consultation_note_uploaded','consultation_note_edited','consultation_note_confirmed','notification_deferred','dispatch_recovered','review_redrafted','consultation_recording_changed')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -561,6 +563,7 @@ CREATE TABLE consultation_bookings (
     expected_end_at timestamptz,          -- 담임이 기록한 예상 종료. NULL이면 지연을 추측하지 않아요.
     mode          text NOT NULL DEFAULT 'in_person' CHECK (mode IN ('in_person','video')),
     video_room    text,
+    recording_started_at timestamptz,     -- 담임이 녹음을 켠 시각(0050). 끄면 NULL, 상담이 끝난 뒤에는 읽을 때 NULL로 봄
     FOREIGN KEY (request_id, org_id) REFERENCES requests(id, org_id),
     FOREIGN KEY (slot_id, org_id) REFERENCES consultation_slots(id, org_id),
     FOREIGN KEY (teacher_id, org_id) REFERENCES users(id, org_id),
@@ -574,7 +577,7 @@ CREATE TABLE consultation_bookings (
               = (lower(period) AT TIME ZONE 'Asia/Seoul')::date),
     CONSTRAINT consultation_bookings_video_room_check CHECK (
         (mode='in_person' AND video_room IS NULL) OR (mode='video' AND length(video_room)>=32 AND video_room IS NOT NULL)),
-    EXCLUDE USING gist (room_id WITH =, period WITH &&) WHERE (status = 'confirmed'),
+    EXCLUDE USING gist (room_id WITH =, period WITH &&) WHERE (status = 'confirmed' AND mode = 'in_person'),  -- 화상은 상담실을 막지 않음(0050)
     EXCLUDE USING gist (teacher_id WITH =, period WITH &&) WHERE (status = 'confirmed')
 );
 CREATE UNIQUE INDEX consultation_bookings_one_per_request
@@ -802,7 +805,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감

@@ -25,10 +25,10 @@ def save(mode, candidates, body=None, existing=(), **changes):
     return req
 
 
-def load(mode, child_id, reader_id):
+def load(mode, child_id, reader_id, **limits):
     if mode == 'db':
         with transaction() as c:
-            return backend.memories.load_child_notes(c, seed.ORG, child_id, reader_id)
+            return backend.memories.load_child_notes(c, seed.ORG, child_id, reader_id, **limits)
     return backend.memories.load_child_notes(seed.ORG, child_id, reader_id)
 
 
@@ -95,6 +95,39 @@ def test_confirmed_care_category_precedes_five_recent_notes(client, parent, memo
     assert model.json.call_count == 1
     assert json.loads(model.json.call_args.args[1])["care_notes"] == [
         dict(pickup, category="귀가"), dict(CARE, category="알레르기"), *reversed(recent[-5:])]
+
+
+def test_every_allergy_and_medication_note_reaches_reply_and_daily_note(memory_backend):
+    import json
+    from unittest.mock import Mock
+    from sqlalchemy import text
+    from agents.graphs import answer, daily_note
+
+    notes = {"알레르기": ["견과류 알레르기가 있어요.", "달걀 알레르기가 있어요.", "우유 알레르기가 있어요."],
+             "투약": ["시럽은 점심을 먹고 먹어요.", "안약은 낮잠 뒤에 넣어요.", "연고는 손을 씻고 발라요."]}
+    for category, contents in notes.items():
+        for content in contents:
+            req = save(memory_backend, [dict(kind="care_note", content=content, structured={"category": category})], content)
+    if memory_backend == "db":
+        with transaction() as c:
+            c.execute(text("UPDATE memories SET confirm_status='confirmed',confirmed_at=now()"))
+    else:
+        for m in store.state().memories.values():
+            m.confirm_status = "confirmed"
+    # DB는 실제 작성 경로처럼 상한과 관련 낱말을 함께 넘겨요.
+    limits = dict(prompt_limits=True, query="우유") if memory_backend == "db" else {}
+    model = Mock(spec=["json"])
+    model.json.return_value = {"child": ""}
+    child = {"display_name": "[TEST]", "care_notes": load(memory_backend, req["child_id"], seed.TEACHER, **limits)}
+    daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
+    sent = [json.loads(model.json.call_args.args[1])["care_notes"]]
+    model.json.return_value = {"text": "", "evidence": [], "no_evidence": True}
+    answer.write_answer("[TEST] 간식이 뭐예요?", [{"chunk_id": 1, "content": "[TEST] 간식 안내", "score": 1.0}], model, model,
+                        child_notes=load(memory_backend, req["child_id"], seed.PARENT, **limits))
+    sent.append(json.loads(model.json.call_args_list[1].args[1])["child_notes"])
+    for rows in sent:
+        assert sorted((r["category"], r["content"]) for r in rows) == sorted(
+            (category, content) for category, contents in notes.items() for content in contents)
 
 
 def test_memory_child_reader_scope_and_deleted(memory_backend):
