@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { OnState, type OnMood } from "./OnState";
+import { SymbolMark } from "@/components/Brand";
 import { Link, useSearchParams } from "react-router";
 import { useReviewList } from "@/api/reviews";
 import ReviewsV2 from "./ReviewsV2";
@@ -31,10 +33,6 @@ const EMPTY: Record<Tab, [string, string]> = {
 const Siren = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 18v-6a5 5 0 1 1 10 0v6" /><path d="M5 21a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v1H5z" /><path d="M21 12h1" /><path d="M18.5 4.5 18 5" /><path d="M2 12h1" /><path d="M12 2v1" /><path d="m4.93 4.93.7.7" /><path d="M12 12v6" /></svg>
 );
-const Spark = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z" /></svg>
-);
-
 export default function InboxV2() {
   const [sp, setSp] = useSearchParams();
   const ai = sp.get("tab") === "ai";
@@ -113,7 +111,7 @@ export default function InboxV2() {
         <section className="card flush">
           <div className="list">
             <Link to="/teacher/inbox?tab=ai" className="li">
-              <span className="ibx lav"><Spark /></span>
+              <SymbolMark motion={aiN ? "blink" : undefined} className="size-8 flex-none" />
               <div className="f1"><p className="t">AI가 넘긴 것{aiN ? ` ${aiN}` : ""}</p><p className="m">AI가 선생님 확인을 요청한 일</p></div>
               <span className="chev"><Chev /></span>
             </Link>
@@ -125,12 +123,6 @@ export default function InboxV2() {
 }
 
 /** 빈 화면 공통(12/18 설계 7번): 온 캐릭터, 굵은 한 줄, 다음에 생길 일 한 줄 */
-export function Empty({ title, sub }: { title: string; sub?: string }) {
-  return (
-    <section className="card" style={{ alignItems: "center", textAlign: "center", padding: "28px 20px", gap: 8 }}>
-      <img src="/v2/on.svg" alt="" style={{ width: 44, height: 44 }} />
-      <p className="hl">{title}</p>
-      {sub && <p className="fn">{sub}</p>}
-    </section>
-  );
+export function Empty({ title, sub, mood }: { title: string; sub?: string; mood?: OnMood }) {
+  return <OnState mood={mood ?? (title.endsWith("못했어요") ? "error" : "empty")} title={title} sub={sub} />;
 }

@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { OnState } from "./OnState";
 import { Back, Chev } from "./Icons";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -211,10 +212,7 @@ export function SentOne() {
         {notes.isError && !notes.data ? (
           <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>
         ) : !notes.isLoading && !note ? (
-          <section className="card" style={{ alignItems: "center", textAlign: "center", padding: "28px 20px", gap: 8 }}>
-            <img src="/v2/on.svg" alt="" style={{ width: 44, height: 44 }} />
-            <p className="hl">이 날 알림장이 없어요</p>
-          </section>
+          <OnState title="이 날 알림장이 없어요" />
         ) : note && (
           <>
             <NotePreview note={note} />

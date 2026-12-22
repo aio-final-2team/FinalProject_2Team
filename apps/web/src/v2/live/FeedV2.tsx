@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OnState } from "./OnState";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -133,10 +134,9 @@ export default function FeedV2() {
       <main className="main">
         {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
         {!posts.isLoading && list.length === 0 && (
-          <section className="card" style={{ alignItems: "center", textAlign: "center", padding: 28 }}>
-            <p className="hl">아직 올린 글이 없어요</p>
-                        <Link to="/teacher/photos?feed=1" className="b1" style={{ alignSelf: "stretch" }}>반 피드에 올리기</Link>
-          </section>
+          <OnState title="아직 올린 글이 없어요">
+            <Link to="/teacher/photos?feed=1" className="b1" style={{ alignSelf: "stretch" }}>반 피드에 올리기</Link>
+          </OnState>
         )}
       </main>
       {cm && <Comments postId={cm} onClose={() => setCm(null)} />}

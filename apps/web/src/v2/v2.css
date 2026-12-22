@@ -109,7 +109,11 @@
 .v2 .btn.f1{flex:1}
 .v2 .bbar{position:absolute;left:0;right:0;bottom:0;padding:10px 16px 34px;background:rgba(238,242,253,.86);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-top:.5px solid var(--sep);display:flex;flex-direction:column;gap:8px}
 .v2 .b1{height:52px;border-radius:14px;background:var(--blue-fill);color:#fff;font-weight:700;font-size:17px;display:grid;place-items:center;width:100%}
-.v2 .b1.off{background:#D5DBE8;color:var(--ink2)}
+.v2 .b1.off,.v2 .b1:disabled{background:#D5DBE8;color:var(--ink2);cursor:default}
+/* 입력 칸(12/22): 흰 카드·시트 위에서도 칸이 보이게 테두리, 누르면 파랑 2px */
+.v2 textarea.srch,.v2 input.srch,.v2 textarea.field:not(.edit-field),.v2 input.field{border:0;outline:none;box-shadow:inset 0 0 0 1.5px var(--ink3);transition:box-shadow .15s}
+.v2 textarea.srch:focus,.v2 input.srch:focus,.v2 textarea.field:not(.edit-field):focus,.v2 input.field:focus{box-shadow:inset 0 0 0 2px var(--blue)}
+.v2 textarea::placeholder,.v2 input::placeholder{color:var(--ink3)}
 .v2 .why{font-size:13px;color:var(--ink2);text-align:center;font-weight:500}
 .v2 .tabs{position:absolute;left:0;right:0;bottom:0;height:84px;padding:7px 2px 0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:rgba(255,255,255,.84);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-top:.5px solid rgba(11,31,58,.12)}
 .v2 .tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--ink2);position:relative;letter-spacing:-.02em;white-space:nowrap}
@@ -179,8 +183,9 @@
 .v2 .post .cm{font-size:14px;color:var(--ink2);padding:4px 12px 12px}
 .v2 .ring{padding:2px;border-radius:50%;background:var(--blue-fill)}
 .v2 .ring>.av{box-shadow:0 0 0 2px #fff}
-.v2 .scrim{position:absolute;inset:0;background:rgba(11,31,58,.38)}
-.v2 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;padding:8px 16px 34px;display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px rgba(11,31,58,.18)}
+/* 12/22: 시트가 열리면 아래 탭(z-30)까지 덮는다 */
+.v2 .scrim{position:fixed;inset:0;z-index:40;background:rgba(11,31,58,.38)}
+.v2 .sheet{position:fixed;z-index:41;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;padding:8px 16px 34px;display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px rgba(11,31,58,.18)}
 .v2 .grab{width:36px;height:5px;border-radius:3px;background:#C3CCDF;margin:0 auto 4px}
 .v2 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill2);border-radius:10px;padding:2px}
 .v2 .seg span,.v2 .seg button{height:32px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--ink2)}
@@ -298,8 +303,8 @@ html.v2-on button[aria-label$="모드로 바꾸기"]{display:none}
 /* 화면 모드는 전체 > 화면 모드에서 바꾼다. v2 화면에서는 떠 있는 전환 버튼을 숨긴다 */
 html.v2-on [data-theme-toggle]{display:none}
 :root[data-theme="dark"] .v2 .bbar{background:rgba(11,18,32,.86)}
-:root[data-theme="dark"] .v2 .b1.off{background:var(--fill2);color:var(--ink3)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2 .bbar{background:rgba(11,18,32,.86)}:root:not([data-theme="light"]) .v2 .b1.off{background:var(--fill2);color:var(--ink3)}}
+:root[data-theme="dark"] .v2 .b1.off,:root[data-theme="dark"] .v2 .b1:disabled{background:var(--fill2);color:var(--ink3)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2 .bbar{background:rgba(11,18,32,.86)}:root:not([data-theme="light"]) .v2 .b1.off,:root:not([data-theme="light"]) .v2 .b1:disabled{background:var(--fill2);color:var(--ink3)}}
 
 /* 12/22 가정통신문 원문: 목록 글머리가 카드 밖으로 나가지 않게 */
 .v2 .doc-md ul, .v2 .doc-md ol { padding-left: 20px; }

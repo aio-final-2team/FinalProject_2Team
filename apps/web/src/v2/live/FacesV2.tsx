@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Check } from "./Icons";
+import { OnState } from "./OnState";
 import { AiLine, Face, thisWeek, useClassId, useKids } from "./media";
 
 /**
@@ -115,23 +116,19 @@ export default function FacesV2() {
           </>
         ) : (
           !q.isLoading && (
-            <section className="card" style={{ alignItems: "center", textAlign: "center", padding: 28 }}>
-              {q.isError ? <>
-                <p className="hl">얼굴 확인을 불러오지 못했어요</p>
+            q.isError ? <OnState mood="error" title="얼굴 확인을 불러오지 못했어요">
                 <button type="button" className="btn" onClick={() => void q.refetch()}>다시 불러오기</button>
-              </> : processing ? <>
-                <p className="hl">사진을 정리하고 있어요</p>
-                <p className="cap">얼굴 확인이 준비되면 여기에 보여드릴게요.</p>
-              </> : q.data?.items.length ? <>
-                <span className="ibx ok" style={{ width: 48, height: 48 }}><Check /></span>
-                <p className="hl">{list.length ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}</p>
+              </OnState> : processing ? (
+              <OnState mood="working" status title="사진을 정리하고 있어요" sub="얼굴 확인이 준비되면 여기에 보여드릴게요." />
+            ) : q.data?.items.length ? (
+              <OnState mood={list.length ? "done" : "empty"} title={list.length ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}>
                 {fromNotes ? <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link> : <Link to="/teacher/photos?step=destination" className="b1" style={{ alignSelf: "stretch" }}>다음 · 보낼 곳 고르기</Link>}
-              </> : <>
-                <span className="ibx ok" style={{ width: 48, height: 48 }}><Check /></span>
-                <p className="hl">사진이 아직 없어요</p>
+              </OnState>
+            ) : (
+              <OnState title="사진이 아직 없어요">
                 <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link>
-              </>}
-            </section>
+              </OnState>
+            )
           )
         )}
       </main>

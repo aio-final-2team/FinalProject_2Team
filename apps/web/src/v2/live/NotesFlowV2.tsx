@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { OnState } from "./OnState";
 import RecordSheet from "./RecordSheet";
 import { AddButton } from "./HomeParts";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
@@ -161,7 +162,7 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
         )}
         <section className="card" style={{ gap: 8 }}>
               <label htmlFor="note-supplies" className="sh"><h2>준비물</h2><span className="cap">선택</span></label>
-              <input id="note-supplies" className="field" maxLength={200} value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 내일 체육복, 여벌 옷" style={{ height: 46, padding: "0 12px", borderRadius: 12, font: "inherit", boxShadow: "inset 0 0 0 1px var(--sep)" }} />
+              <input id="note-supplies" className="field" maxLength={200} value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 내일 체육복, 여벌 옷" style={{ height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" }} />
               <p className="cap">가정에 안내할 준비물이 있으면 적어 주세요. 비워 두면 다음 등원일 가정통신문의 준비 안내를 확인해요.</p>
             </section>
       </main>
@@ -379,7 +380,7 @@ function DraftProgress({ inputId }: { inputId: string }) {
       {retry.isError && <p className="cap" role="alert">다시 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
     </section>
   );
-  return <div role="status"><AiLine who="알림장 AI">{kids ? `${kids}명` : "아이별"} 초안을 쓰고 있어요. 다 쓰면 확인할 곳을 보여 드려요.</AiLine></div>;
+  return <OnState mood="working" status title={`알림장 AI가 ${kids ? `${kids}명` : "아이별"} 초안을 쓰고 있어요`} sub="다 쓰면 확인할 곳을 보여 드려요." />;
 }
 
 export function SendPreview({ notes }: { notes: TodayNote[] }) {
