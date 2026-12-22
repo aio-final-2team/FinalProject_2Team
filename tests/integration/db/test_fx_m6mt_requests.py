@@ -223,9 +223,34 @@ def test_urgent_secondary_blocks_all_workers(seeded_db, scenario):
     create, _, questions, _ = scenario
     proposal = items(X15)
     proposal[-1]["risk_level"] = "urgent"
-    row, = results(seeded_db, create(X15, proposal=proposal))
-    assert (row.work_type, row.status, row.kind) == ("pickup", "escalated", "director_report")
+    rows = results(seeded_db, create(X15, proposal=proposal))
+    assert [(r.work_type, r.status, r.kind) for r in rows] == [
+        ("pickup", "escalated", "director_report"), ("inquiry", "done", "reply_draft"),
+        ("consultation", "escalated", "director_report")]
+    assert (rows[0].evidence_start, rows[0].evidence_end) == (0, len(" ".join(s for _, s in X15)))
     assert not questions
+
+
+def test_urgent_complaint_reports_first_and_keeps_consultation(seeded_db, scenario):
+    create, calls, questions, _ = scenario
+    parts = [("complaint", "[TEST] 어제 친구가 밀어서 무릎을 다쳤는데 연락이 없었어요."), X14[1]]
+    rid = create(parts)
+    report, consult = results(seeded_db, rid)
+    assert (report.work_type, report.status, report.kind) == ("complaint", "escalated", "director_report")
+    assert (consult.work_type, consult.status, consult.kind, consult.code) == (
+        "consultation", "done", "needs_info", None)
+    assert report.card_id and not consult.card_id
+    assert len(calls) == 1 and not questions
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, rid)["status"] == "escalated"
+        assert conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid)) == 1
+    teacher = users.get_user(seed.TEACHER)
+    row, = [r for r in review_actions.listing(teacher, None, None, 1, 100)["items"]
+            if r["target"]["source_id"] == str(rid)]
+    linked = review_actions.decide(teacher, row["id"], ReviewDecision(action="create_followup", version=row["version"]))
+    with seeded_db.connect() as conn:
+        followup = commands.get_request(conn, seed.ORG, linked.followup_request_id)
+    assert (followup["type"], followup["body"]) == X14[1]
 
 
 def test_scope_hold_is_per_item(seeded_db, scenario):

@@ -54,3 +54,17 @@ def test_confirmed_followup_only_contains_its_quote(client, parent, teacher, mon
     assert response.status_code == 200, response.text
     followup = store.get_request(UUID(response.json()["followup_request_id"]))
     assert (followup.type, followup.body) == ("consultation", times)
+
+
+def test_urgent_text_reports_once_and_keeps_other_job(client, parent, teacher, monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    parts = [dict(work_type="complaint", quote="[TEST] 친구가 밀어서 무릎을 다쳤어요."),
+             dict(work_type="consultation", quote="내일 면담도 신청합니다.")]
+    monkeypatch.setattr(store, "_mock_proposal", lambda _: {"items": parts})
+    rid = client.post(BASE + "/requests", headers=parent, json=dict(
+        client_request_id=str(uuid4()), type="complaint", child_id=str(seed.CHILD),
+        body=" ".join(p["quote"] for p in parts))).json()["request"]["id"]
+    assert store.get_request(UUID(rid)).status == "escalated"
+    rows = [r for r in store.state().agent_reviews.values() if str(r["source_id"]) == rid]
+    assert sorted((r["kind"], r["work_type"]) for r in rows) == [
+        ("consult_slots", "consultation"), ("director_report", "complaint")]

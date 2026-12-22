@@ -449,7 +449,7 @@ def _classify(req: Request, correction: list[Message] | None = None) -> dict:
         fields, items = mixed_items(req.type, source.body, proposal)
         fields["mixed_urgent"] = fields["urgency"] == "urgent"
         for job, span, flags in items:
-            if job == req.type and job not in CARE_REQUEST_TYPES:
+            if job == req.type and (fields["mixed_urgent"] or job not in CARE_REQUEST_TYPES):
                 fields["out_of_scope_kind"] = flags["out_of_scope_kind"]
                 continue
             stop = classification(flags)
