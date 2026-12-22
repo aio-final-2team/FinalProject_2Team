@@ -34,6 +34,7 @@ from app.modules.daily_notes.note_toolbox import NoteToolbox
 from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_records.records import with_record_memos
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode
+from app.modules.orchestration.recovery import AUTO_RETRY_LIMIT
 from app.modules.requests import ports as requests_port
 
 log = logging.getLogger(__name__)
@@ -222,6 +223,19 @@ def incident_state(connection, input_id):
     """), {"id": input_id}).one()
 
 
+def auto_retry_count(connection, input_id):
+    """교사의 마지막 다시 만들기 이후 시스템 재등록만 센다."""
+    return connection.scalar(text("""
+        WITH history AS (
+            SELECT e.id,e.actor_type,e.action FROM events e JOIN cards c ON (c.id,c.org_id)=(e.card_id,e.org_id)
+            WHERE c.subject_type='daily_note_batch' AND c.subject_id=:id
+        )
+        SELECT count(*) FROM history WHERE action='agent_requeued' AND actor_type='system'
+          AND id>coalesce((SELECT max(id) FROM history WHERE action='agent_requeued'
+            AND actor_type='user'),0)
+    """), {"id": input_id})
+
+
 def requeued(connection, input_id, actor_type, actor_id=None):
     trigger = "teacher_regenerate" if actor_type == "user" else "auto_retry"
     if not review.active(connection, input_id):
@@ -251,8 +265,8 @@ def queue_failed(input_id):
 def requeue_daily_note_drafts(*, stale_only=False):
     """API 단독 실행은 시작 때 복구하고, worker 모드는 제한을 넘긴 실행만 복구해요."""
     with transaction() as connection:
-        moved = connection.scalars(text("""
-            UPDATE daily_note_inputs i SET draft_status='queued' WHERE draft_status='running'
+        stale = connection.execute(text("""
+            SELECT i.id FROM daily_note_inputs i WHERE draft_status='running'
               AND (NOT :stale_only OR coalesce((
                 SELECT max(e.created_at) FROM events e WHERE e.org_id=i.org_id AND e.action='tool_called'
                   AND e.card_id IS NOT NULL AND e.detail->>'incident_id'=i.id::text
@@ -260,10 +274,28 @@ def requeue_daily_note_drafts(*, stale_only=False):
                 SELECT (c.draft->>'draft_started_at')::timestamptz FROM cards c
                 WHERE c.subject_type='daily_note_batch' AND c.subject_id=i.id AND c.org_id=i.org_id
               ), i.created_at) < now()-make_interval(secs=>:timeout))
-            RETURNING i.id
-        """), {"stale_only": stale_only, "timeout": settings.daily_note_writer_timeout + 60}).all()
-        for input_id in moved:
-            requeued(connection, input_id, "system")
+            ORDER BY i.id FOR UPDATE OF i SKIP LOCKED
+        """), {"stale_only": stale_only, "timeout": settings.daily_note_writer_timeout + 60}).scalars().all()
+        for input_id in stale:
+            if auto_retry_count(connection, input_id) >= AUTO_RETRY_LIMIT:
+                failed = connection.execute(text("""
+                    UPDATE daily_note_inputs SET draft_status='failed' WHERE id=:id RETURNING *
+                """), {"id": input_id}).mappings().one()
+                if review.active(connection, input_id):
+                    trigger = run_state(connection, input_id).get("draft_trigger", "auto_retry")
+                    review.failed(connection, failed, "알림장 자동 재시도 한도 초과")
+                else:
+                    trigger = review.batch(connection, input_id)["draft"].get("draft_trigger", "auto_retry")
+                batch_event(connection, input_id, "tool_failed", "system",
+                            detected_failure="retry_exhausted", retry_count=AUTO_RETRY_LIMIT,
+                            trigger=trigger, validation_result="retry_exhausted",
+                            detection_ms=0, fallback_used=False, queue_wait_ms=0,
+                            recovery_status="handed_off")
+            else:
+                connection.execute(text("""
+                    UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id
+                """), {"id": input_id})
+                requeued(connection, input_id, "system")
         return connection.scalars(text("""
             SELECT id FROM daily_note_inputs WHERE draft_status='queued' ORDER BY created_at, id
         """)).all()

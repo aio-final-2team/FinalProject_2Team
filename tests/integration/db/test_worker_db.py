@@ -187,6 +187,56 @@ def test_worker_recovery_gives_writer_sixty_seconds_to_finish(eager_worker):
             fresh: "running", stale: "queued"}
 
 
+def test_daily_note_auto_retry_limit_and_teacher_reset(eager_worker):
+    from app.modules.daily_notes import runner
+
+    input_id = draft(BackgroundTasks(), "2026-11-21")
+    for _ in range(2):
+        with eager_worker.begin() as connection:
+            connection.execute(text("UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id"),
+                               {"id": input_id})
+        assert runner.requeue_daily_note_drafts() == [input_id]
+    with eager_worker.begin() as connection:
+        connection.execute(text("UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id"),
+                           {"id": input_id})
+    assert runner.requeue_daily_note_drafts() == []
+    assert runner.requeue_daily_note_drafts() == []
+    with eager_worker.connect() as connection:
+        assert connection.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"),
+                                 {"id": input_id}) == "failed"
+        assert connection.scalar(text("""
+            SELECT count(*) FROM events WHERE detail->>'incident_id'=:id
+              AND detail->>'detected_failure'='retry_exhausted'
+        """), {"id": str(input_id)}) == 1
+    notes.regenerate(users.get_user(seed.TEACHER), input_id, BackgroundTasks())
+    with eager_worker.connect() as connection:
+        assert runner.auto_retry_count(connection, input_id) == 0
+
+
+def test_a_daily_note_retry_exhaustion_is_visible_to_teacher(eager_worker, monkeypatch):
+    from app.core import config
+    from app.modules.daily_notes import runner
+
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    input_id = draft(BackgroundTasks(), "2026-11-22")
+    for _ in range(3):
+        with eager_worker.begin() as connection:
+            connection.execute(text("UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id"),
+                               {"id": input_id})
+        runner.requeue_daily_note_drafts()
+    with eager_worker.connect() as connection:
+        assert connection.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"),
+                                 {"id": input_id}) == "failed"
+        assert connection.scalar(text("""
+            SELECT count(*) FROM cards WHERE subject_type='daily_note_batch' AND subject_id=:id
+              AND status='pending' AND assignee_id=:teacher
+        """), {"id": input_id, "teacher": seed.TEACHER}) == 1
+        assert connection.scalar(text("""
+            SELECT count(*) FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:id AND h.released_at IS NULL
+        """), {"id": input_id}) >= 1
+
+
 def test_worker_startup_checks_broker_once(eager_worker, monkeypatch):
     calls = []
     monkeypatch.setattr(jobs, "check_broker", lambda: calls.append("checked"))

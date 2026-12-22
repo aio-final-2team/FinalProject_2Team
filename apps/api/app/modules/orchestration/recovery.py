@@ -7,6 +7,10 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.modules.orchestration.interfaces import Claim
+from app.modules.requests import events
+
+
+AUTO_RETRY_LIMIT = 2
 
 
 def list_ready(conn: Connection, org_id: UUID) -> list[UUID]:
@@ -34,14 +38,24 @@ def claim(conn: Connection, org_id: UUID, dispatch_id: UUID, lease_until: dateti
 
 def recover_expired(conn: Connection, org_id: UUID, now: datetime) -> list[UUID]:
     """만료 건만 회수한다. 커밋 뒤 재전달하며 재선점 전에도 지난 실행은 무효다."""
-    return list(conn.scalars(text("""
-        WITH expired AS (
-            SELECT id FROM agent_dispatch
-            WHERE org_id=:org AND status='open' AND lease_until <= :now
-            ORDER BY id FOR UPDATE SKIP LOCKED
-        ), recovered AS (
-            UPDATE agent_dispatch d SET lease_until=NULL, attempt=attempt+1, updated_at=clock_timestamp()
-            FROM expired e WHERE e.id=d.id RETURNING d.id
-        )
-        SELECT id FROM recovered ORDER BY id
-    """), dict(org=org_id, now=now)))
+    rows = conn.execute(text("""
+        SELECT * FROM agent_dispatch WHERE org_id=:org AND status='open' AND lease_until <= :now
+        ORDER BY id FOR UPDATE SKIP LOCKED
+    """), dict(org=org_id, now=now)).mappings().all()
+    for row in rows:
+        count = conn.scalar(text("""
+            SELECT count(*) FROM events WHERE org_id=:org AND action='checked'
+              AND detail->>'dispatch_id'=:id AND detail->>'retry_expired'='true'
+              AND id > coalesce((SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+                  AND detail->>'dispatch_id'=:id AND detail->>'retry_reset'='true'), 0)
+        """), {"org": org_id, "id": str(row["id"])})
+        exhausted = count >= AUTO_RETRY_LIMIT
+        conn.execute(text("""
+            UPDATE agent_dispatch SET lease_until=NULL,attempt=attempt+1,updated_at=clock_timestamp()
+            WHERE id=:id
+        """), {"id": row["id"]})
+        req = row["source_id"] if row["source_kind"] == "request" else None
+        if not exhausted or count == AUTO_RETRY_LIMIT:
+            events.record(conn, {"org_id": org_id, "id": req}, "checked", trace_id=row["trace_id"],
+                          dispatch_id=str(row["id"]), retry_expired=True, retry_exhausted=exhausted)
+    return [row["id"] for row in rows]
