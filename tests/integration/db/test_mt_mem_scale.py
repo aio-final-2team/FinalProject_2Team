@@ -21,19 +21,21 @@ from tests.integration.db.test_a_sources import EVENT, ORG, PARENT, STAFF, uploa
 
 MARKER = "[TEST] 가상기억"
 MESSAGE = f"{MARKER} {EVENT} 준비물을 안내해 주세요. " * 2
+SAFETY_NOTES = 5  # 아이 한 명의 안전 메모를 분류마다 5개로 고정하고 나머지만 늘려요.
 
 
-def grow(conn, rid, previous, size):
-    """종류별 누적 N행. 한 사유에 활성 규칙 하나라 기존 사유 외에는 시험용 고유 코드를 쓴다."""
+def grow(conn, rid, previous, size, *, safety=True):
+    """종류별 누적 N행. 한 사유에 활성 규칙 하나라 기존 사유 외에는 시험용 고유 코드를 쓴다.
+    safety=False면 돌봄 메모를 분류 없는 일반 메모로 넣는다."""
     params = dict(org=ORG, child=seed.CHILD, teacher=seed.TEACHER, parent=seed.PARENT,
                   lo=previous + 1, hi=size, categories=list(CARE_NOTE_CATEGORIES), codes=list(REJECTION_REASON_LABELS),
-                  rid=rid, marker=MARKER, message=MESSAGE)
+                  rid=rid, marker=MARKER, message=MESSAGE, safety=safety)
     conn.execute(text("""
         INSERT INTO memories(org_id, owner_id, child_id, kind, content, structured)
         SELECT :org, CASE WHEN k='tone' THEN CAST(:teacher AS uuid) ELSE CAST(:parent AS uuid) END,
             CASE WHEN k='care_note' THEN CAST(:child AS uuid) END, k,
             :marker || ' ' || k || ' ' || lpad(i::text, 4, '0'),
-            CASE WHEN k='care_note' THEN jsonb_build_object('category',
+            CASE WHEN k='care_note' AND CAST(:safety AS boolean) THEN jsonb_build_object('category',
                 (CAST(:categories AS text[]))[1+(i-1)%cardinality(CAST(:categories AS text[]))]) ELSE '{}'::jsonb END
         FROM generate_series(CAST(:lo AS int),CAST(:hi AS int)) i CROSS JOIN unnest(ARRAY['tone','preference','care_note']) k ORDER BY i
     """), params)
@@ -57,10 +59,10 @@ class Meter:
         elapsed = perf_counter_ns() - self.start
         payload = json.loads(user)
         prompt = system + user
-        refs = payload["memories"]
+        refs, care = payload["memories"], payload.get("care_notes", payload.get("child_notes", []))
         counts = dict(tones=sum(m["kind"] == "tone" for m in refs), rules=sum(m["kind"] == "rule" for m in refs),
                       preferences=len(payload.get("preferences", [])), dialogue=len(payload.get("question", "")),
-                      care=len(payload.get("care_notes", payload.get("child_notes", []))))
+                      care=len(care), safety=sum("category" in note for note in care))
         self.samples.append(dict(chars=len(prompt), tokens=(len(prompt.encode()) + 2) // 3, **counts))
         self.timings.append(elapsed)
         if "question" in payload:
@@ -96,6 +98,13 @@ def measure_scale(engine, monkeypatch):
     with engine.begin() as conn:
         rid = start(conn, body=MESSAGE)
         source, = reply.documents(conn, ORG, PARENT, "inquiry", "notice", EVENT)
+        conn.execute(text("""
+            INSERT INTO memories(org_id, owner_id, child_id, kind, content, structured)
+            SELECT :org, :parent, :child, 'care_note', :marker || ' ' || category || ' ' || i,
+                jsonb_build_object('category', category)
+            FROM unnest(CAST(:categories AS text[])) category CROSS JOIN generate_series(1,CAST(:each AS int)) i
+        """), dict(org=ORG, parent=seed.PARENT, child=seed.CHILD, marker=MARKER,
+                   categories=list(CARE_NOTE_CATEGORIES), each=SAFETY_NOTES))
 
     def note():
         with engine.connect() as conn:
@@ -106,7 +115,7 @@ def measure_scale(engine, monkeypatch):
     rows, previous = [], 0
     for size in (10, 100, 1000):
         with engine.begin() as conn:
-            version = grow(conn, rid, previous, size)
+            version = grow(conn, rid, previous, size, safety=False)
             rules = memories.active_rules(conn, ORG, seed.TEACHER, prompt_limits=True)
             assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:rid"), dict(rid=rid)) == size
         event = Incident(ORG, rid, "request", rid, version, "inquiry", replace(PARENT, teacher_id=seed.TEACHER), "[TEST]")
@@ -120,7 +129,7 @@ def measure_scale(engine, monkeypatch):
     return rows
 
 
-def test_memory_scale(seeded_db, monkeypatch):
+def test_memory_scale(seeded_db, monkeypatch, capsys):
     if os.getenv("MT_MEM_BASELINE"):
         # 같은 자료·실제 작성기에서 상한만 꺼서 출발판 입력 길이를 재현해요.
         def unbounded(read):
@@ -134,12 +143,14 @@ def test_memory_scale(seeded_db, monkeypatch):
     rows = measure_scale(seeded_db, monkeypatch)
     if destination := os.getenv("MT_MEM_SCALE_OUTPUT"):
         Path(destination).write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n")
+    with capsys.disabled():  # 결과 파일 없이도 CI 기록에서 글자 수를 볼 수 있어요.
+        print("\n[TEST] memory_scale", json.dumps(rows))
     for row in rows:
-        print(json.dumps(row))
         assert row["note"]["tones"] == row["inquiry"]["tones"] == 8
         assert row["inquiry"]["preferences"] == 5
         assert row["inquiry"]["rules"] == 6
-        assert row["note"]["care"] == row["inquiry"]["care"] > 0
+        for prompt in (row["note"], row["inquiry"]):
+            assert (prompt["safety"], prompt["care"]) == (SAFETY_NOTES * 4, SAFETY_NOTES * 4 + 5)
     if not os.getenv("MT_MEM_BASELINE"):
         assert rows[1]["note"]["chars"] == rows[2]["note"]["chars"]
         assert rows[1]["inquiry"]["chars"] == rows[2]["inquiry"]["chars"]
