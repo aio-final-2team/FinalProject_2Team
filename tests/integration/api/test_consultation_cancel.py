@@ -24,12 +24,13 @@ REASON = "[TEST] 선생님 사정이 생겼어요"
 @pytest.fixture(autouse=True)
 def cancel_backend(consultation_backend, monkeypatch):
     if consultation_backend == "db":
-        from app.modules.consultations import cancellation
+        from app.modules.consultations import cancellation, video
         from app.modules.notifications import notifications
     else:
-        from app.mock import consultation_cancellation as cancellation, notifications
-    monkeypatch.setattr(backend, "consultation_cancellation", cancellation)
-    monkeypatch.setattr(backend, "notifications", notifications)
+        from app.mock import consultation_cancellation as cancellation, consultation_video as video, notifications
+    for name, module in dict(consultation_cancellation=cancellation, consultation_video=video,
+                             notifications=notifications).items():
+        monkeypatch.setattr(backend, name, module)
 
 
 def confirmed(client, parent, teacher, version=1, cid=None, rid=None):
