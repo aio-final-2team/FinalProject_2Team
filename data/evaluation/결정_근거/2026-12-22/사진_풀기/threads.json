@@ -1,0 +1,30 @@
+[
+ {
+  "setting": "기본",
+  "threads": 2,
+  "job": "색 순서 바꾸기",
+  "wall_ms": 6.83,
+  "cpu_ms": 7.78
+ },
+ {
+  "setting": "기본",
+  "threads": 2,
+  "job": "얼굴 모델 입력 크기로 줄이기",
+  "wall_ms": 0.72,
+  "cpu_ms": 1.42
+ },
+ {
+  "setting": "1",
+  "threads": 1,
+  "job": "색 순서 바꾸기",
+  "wall_ms": 7.86,
+  "cpu_ms": 7.8
+ },
+ {
+  "setting": "1",
+  "threads": 1,
+  "job": "얼굴 모델 입력 크기로 줄이기",
+  "wall_ms": 1.91,
+  "cpu_ms": 1.87
+ }
+]

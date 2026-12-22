@@ -87,6 +87,7 @@ services:
       PHOTO_MODEL_DIR: ${PHOTO_MODEL_DIR:-/opt/insightface}
       PHOTO_INFER_CONCURRENCY: ${PHOTO_INFER_CONCURRENCY:-1}
       PHOTO_INFER_THREADS: ${PHOTO_INFER_THREADS:-0}
+      PHOTO_INFER_DEVICE: ${PHOTO_INFER_DEVICE:-cpu}
       GROWTH_VIDEO_THREADS: ${GROWTH_VIDEO_THREADS:-1}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       OMP_NUM_THREADS: # 자료 검색 모델(torch)의 스레드 수. 환경 파일에 없으면 넣지 않아요(torch 기본 = 물리 코어 수).
@@ -147,7 +148,9 @@ services:
 
   worker-media:
     <<: *worker
-    command: ["-A", "app.worker:celery_app", "worker", "-n", "media@%h", "-Q", "media", "--pool=threads", "--concurrency=${MEDIA_WORKER_CONCURRENCY:-1}", "--loglevel=INFO"]
+    # 배포할 때 만들던 성장 영상을 끝내고 꺼져요. 하던 일이 없으면 기다리지 않고 바로 꺼져요.
+    stop_grace_period: 60s
+    command: ["-A", "app.worker:celery_app", "worker", "-n", "media@%h", "-Q", "media,video", "--pool=threads", "--concurrency=${MEDIA_WORKER_CONCURRENCY:-1}", "--loglevel=INFO"]
     healthcheck:
       <<: *worker-health
       test: ["CMD-SHELL", "celery -A app.worker:celery_app inspect ping -d media@$$HOSTNAME --timeout=5"]
@@ -202,6 +205,8 @@ services:
       - log_parameter_max_length=0
       - -c
       - log_parameter_max_length_on_error=0
+      - -c
+      - max_connections=${DB_MAX_CONNECTIONS:-100}
       - -c
       - log_lock_waits=on
       - -c

@@ -18,11 +18,12 @@ celery_app.conf.update(
     task_routes={
         "yuchion.daily_note_drafts": {"queue": "notes"},
         "yuchion.class_photo": {"queue": "media"},
-        "yuchion.growth_video": {"queue": "media"},
+        # 영상 하나가 앞에 쌓인 사진을 다 기다리지 않게 줄을 나눠요. 기본 서버의 worker-media는 두 줄을 번갈아 꺼내고, GPU 서버는 사진만 꺼내요.
+        "yuchion.growth_video": {"queue": "video"},
     },
     worker_prefetch_multiplier=1, task_acks_late=True, task_reject_on_worker_lost=True,
     broker_connection_retry_on_startup=True,
-    broker_transport_options={"socket_connect_timeout": 2, "socket_timeout": 2},
+    broker_transport_options={"socket_connect_timeout": 2, "socket_timeout": 2, "queue_order_strategy": "round_robin"},
     timezone="Asia/Seoul", enable_utc=True,
     beat_schedule={
         "missing-cards-and-drafts": {"task": "yuchion.sweep", "schedule": 300.0,
@@ -79,6 +80,9 @@ def warm_media_worker(sender, **kwargs):
     except Exception as error:
         logging.getLogger(__name__).warning("얼굴 모델 준비 실패, 첫 사진에서 다시 시도해요. error_type=%s",
                                             type(error).__name__)
+        if os.getenv("PHOTO_INFER_DEVICE") == "cuda":
+            # GPU를 못 쓰는 일꾼이 사진을 가져가 실패만 남기지 않게 받기 전에 끝내요. 사진은 기본 서버가 계속 정리해요.
+            raise SystemExit(1) from error
 
 
 @celery_app.task(name="yuchion.daily_note_drafts")
