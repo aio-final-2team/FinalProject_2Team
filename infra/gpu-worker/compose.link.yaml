@@ -14,3 +14,6 @@ services:
   redis:
     ports:
       - "${GPU_LINK_IP}:6379:6379"
+    # 죽은 서버의 연결로 사진이 나가면 주기 점검이 다시 보낼 때까지 늦어져요. DB처럼 끊긴 연결을 빨리 버려요.
+    sysctls:
+      net.ipv4.tcp_retries2: 7
