@@ -234,6 +234,26 @@ def test_mixed_request_never_stays_classified(seeded_db, evidence, monkeypatch, 
     assert len(new_cards(seeded_db, rid)) == alerts
 
 
+@pytest.mark.parametrize("last", ["complaint", "consultation"])
+def test_urgent_mixed_request_alerts_once_in_any_order(seeded_db, monkeypatch, last):
+    """긴급 민원에 상담이 섞이면 어느 쪽이 나중에 끝나도 담임·원장 모두 긴급 알림 한 번이고, 상담은 담임 확인 항목으로 남는다."""
+    parts = [("complaint", "[TEST] 어제 친구가 밀어서 무릎을 다쳤어요."), ("consultation", "내일 담임과 만나고 싶어요.")]
+    urgent = dict(urgency="urgent", risk_level="urgent", risk_category="child_safety")
+    classifier = SimpleNamespace(json=lambda *_: dict(urgent, topic_key="peer_conflict", items=[
+        dict(urgent, work_type=job, quote=quote, intent="ask") for job, quote in parts]))
+    with seeded_db.begin() as conn:
+        rid = start(conn, kind="complaint", body=" ".join(quote for _, quote in parts))
+    finish_last(monkeypatch, last)
+    run_all(seeded_db, rid, classifier)
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, rid)["status"] == "escalated"
+        alerts = conn.execute(text("SELECT kind,recipient_id FROM notifications WHERE request_id=:id"), dict(id=rid)).all()
+        assert sorted(alerts, key=str) == sorted(
+            [("urgent_complaint", seed.TEACHER), ("urgent_complaint", seed.DIRECTOR)], key=str)
+        assert conn.execute(text("""SELECT r.kind,r.card_id FROM agent_reviews r JOIN agent_dispatch d ON d.id=r.dispatch_id
+            WHERE r.incident_id=:id AND d.work_type='consultation'"""), dict(id=rid)).all() == [("needs_info", None)]
+
+
 def test_same_input_scope_fragments_share_confirmation(seeded_db, monkeypatch):
     first = "[TEST] 옆 반 선생님과 상담하고 싶어요."
     second = "다른 반 선생님과도 상담하고 싶어요."
