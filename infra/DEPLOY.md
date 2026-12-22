@@ -117,6 +117,7 @@
 | `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5. 몰릴 때는 10개를 더 빌려서 최대 15개예요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(100)를 넘지 않게 해요 | 서버 `.env.server` |
 | `OMP_NUM_THREADS` | 자료 검색 모델(bge-m3)이 쓸 스레드 수 | 비우면 물리 코어 수. 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
 | `API_CPUS`·`WORKER_CPUS`·`MEDIA_WORKER_CPUS` | 컨테이너별 CPU 한도 | 기본 2·3·4 | 서버 `.env.server` |
+| `MEDIA_WORKER_CPU_SHARES` | 사진 일꾼이 문의·화면에 CPU를 얼마나 양보할지. CPU가 모자랄 때만 쓰이는 비율이에요 | 기본 0(똑같이 나눔). 코어가 적은 서버는 128 | 서버 `.env.server` |
 | `API_MEM_LIMIT`·`WORKER_MEM_LIMIT`·`MEDIA_WORKER_MEM_LIMIT` | 컨테이너별 메모리 한도 | 기본 3072m·4096m·4096m. 셋의 합이 서버 메모리에서 DB·화상·OS 몫을 뺀 값을 넘지 않게 해요 | 서버 `.env.server` |
 | `PHOTO_ACTIVITY_PROVIDER` | 사진 기반 활동 글 제안 | 기본 `mock`은 사진 수·메모로 결정적인 후보를 만들며 외부 호출 없음. `openai`는 선택한 사진 사본을 전송. 5-7 | 서버 `.env.server` |
 | `TYPESAFE_API_KEY` | 모든 원의 반 사진 Jev 흐림 판정 | 기본 빈 값은 꺼짐. DB 모드에서 라플라시안을 통과하고 활동 글 제안과 같은 보호자 동의 조건을 만족한 사진만 메타데이터 없는 JPEG로 TypeSafe(미국)에 전송. 국외 전송은 가입 때 받는 AI 처리 확인과 처리방침 4절(#517)에 적혀 있다. `RUN_IN`에 따라 api 또는 worker가 호출하며 실패하면 라플라시안 판정 유지 | 서버 `.env.server` |
