@@ -96,6 +96,11 @@ def test_class_photo_enrollment_still_tags_before_teacher_publish(feed_env):
     assert photo["faces"][0]["decision"] == "auto"
     assert photo["faces"][0]["child_id"] == str(seed.CHILD)
     assert feed_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
+    # 반 전원의 기준 얼굴이 모이기 전에는 자동 표시를 담임이 확인해야 공개돼요. 보호자가 등록한 얼굴도 기준 얼굴이에요.
+    blocked = photo_tests.publish(feed_env, [photo["id"]])
+    assert blocked.status_code == 409
+    assert [f["reason"] for f in blocked.json()["error"]["details"]["faces"]] == ["FACE_AUTO_UNCERTAIN"]
+    assert photo_tests.assign(feed_env, photo, seed.CHILD).status_code == 200
     assert photo_tests.publish(feed_env, [photo["id"]]).status_code == 200
     assert feed_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 200
 
