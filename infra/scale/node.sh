@@ -12,7 +12,13 @@ start() {
     mkdir -p "$app" && rsync -a --delete "$share/app/" "$app/" && cd "$app" || return
     cmp -s infra/scale/node.sh "$0" || install -m 755 infra/scale/node.sh "$0" # 다음에 켜질 때 새 판으로 돌아요
     # 바뀐 층만 다시 만들어요. 코드만 바뀌면 몇 초, 라이브러리가 바뀌면 몇 분이에요.
-    timeout 1800 "${compose[@]}" build -q api && "${compose[@]}" up -d --no-build
+    timeout 1800 "${compose[@]}" build -q api || return
+    # 자료 검색 모델(2GB)은 처음 한 번만 받아요. 바쁠 때 첫 문의가 내려받기를 기다리지 않게 띄우기 전에 받아 둬요.
+    if [[ ! -e $app.model ]]; then
+        timeout 900 "${compose[@]}" run --rm --no-deps -T --entrypoint python api -c \
+            'from app.modules.documents import embedding as e; e.enabled() and e._model()' && touch "$app.model"
+    fi
+    "${compose[@]}" up -d --no-build
 }
 [[ ${1:-} == stop ]] && { cd "$app" && exec "${compose[@]}" stop -t 60; }
 
