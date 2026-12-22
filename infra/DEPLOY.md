@@ -348,7 +348,7 @@ worker-media는 시작할 때 모델을 한 번 읽어요. 실패하면 경고�
 
 - **GPU 서버가 없어도 사진은 정리돼요.** 못 켜지거나 도중에 죽어도 기본 서버의 worker-media가 남은 사진을 계속 가져가요. GPU 서버가 붙잡고 있던 사진은 잠금이 풀린 뒤 5분 주기 점검이 다시 보내요.
 - **켜진 채로 남지 않아요.** 10분 동안 끝낸 일이 없으면 GPU 서버가 스스로 꺼져요. 하루에 켜 두는 시간도 `GPU_DAILY_MINUTES`분까지예요.
-- **끄는 중에는 다시 켤 수 없어요.** AWS가 GPU 서버를 다 끄는 데 8분쯤 걸리기도 해요. 그동안 또 몰리면 기본 서버가 먼저 정리하고, 다 꺼지면 다시 켜요.
+- **끄는 중에는 다시 켤 수 없어요.** AWS가 GPU 서버를 다 끄는 데 6분쯤 걸려요. 그동안 또 몰리면 기본 서버가 먼저 정리하고, 다 꺼지면 다시 켜요.
 - **배포한 판과 늘 같아요.** `deploy.sh`가 커밋된 코드와 사진 정리에 필요한 값만 `/srv/yuchion-gpu`에 내보내고, GPU 서버는 그 폴더를 읽기 전용으로 붙여요. `.env.server`와 백업은 보이지 않아요. 배포하는 동안에는 GPU 일꾼이 멈췄다가 끝나면 새 코드로 다시 떠요.
 - **라이브러리가 바뀐 배포**에서는 GPU 서버를 한 번 켜서 이미지를 미리 만들어요. 다 만들고 할 일이 없으면 스스로 꺼져요.
 - **사진 폴더는 기본 서버의 볼륨 그대로예요.** GPU 서버에는 읽기 전용으로 보여 주기만 해서 백업 위치도 그대로예요. 결과 파일을 쓰는 성장 영상은 기본 서버만 만들어요.
@@ -364,6 +364,8 @@ aws ec2 modify-instance-metadata-options --instance-id "$BASE_ID" --http-tokens 
 
 # 기본 서버. GPU_IP는 GPU 서버의 사설 주소예요.
 sudo apt-get install -y nfs-kernel-server
+# 다시 켜질 때 사설 주소가 늦게 잡혀도 DB·Redis 컨테이너가 뜨게 해요. 없으면 서비스 전체가 못 뜰 수 있어요.
+echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-yuchion.conf && sudo sysctl -q --system
 sudo install -d -o ubuntu /srv/yuchion-gpu && sudo mkdir -p /etc/exports.d
 media=$(sudo docker volume inspect -f '{{.Mountpoint}}' yuchion-server_media_data)
 printf '%s\n' "/srv/yuchion-gpu $GPU_IP(ro,sync,no_subtree_check,no_root_squash)" \

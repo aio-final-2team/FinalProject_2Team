@@ -17,7 +17,7 @@ done
 ssh "$target" "set -e; $dir; test -s '$env_name'; cp -p .env.server .env.server.before-resize
     sudo systemctl disable --now yuchion-gpu-switch || true; rm -f /srv/yuchion-gpu/ready"
 aws ec2 stop-instances --instance-ids "$id" ${gpu//,/ } --query 'StoppingInstances[].[InstanceId,CurrentState.Name]' --output text
-aws ec2 wait instance-stopped --instance-ids "$id" # GPU 서버는 다 꺼지는 데 8분쯤 걸려서 기다리지 않아요
+aws ec2 wait instance-stopped --instance-ids "$id" # GPU 서버는 다 꺼지는 데 6분쯤 걸려서 기다리지 않아요
 ok= tries=0
 for type in "$@"; do
     aws ec2 modify-instance-attribute --instance-id "$id" --instance-type "Value=$type"
