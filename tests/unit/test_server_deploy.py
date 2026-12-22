@@ -119,3 +119,9 @@ def test_server_compose_replaces_ports_and_preserves_database_volume(backend, ov
         assert services[name]["image"] == image
         assert {key: services[name]["environment"][key] for key in expected} == expected
     assert services["web"]["depends_on"]["api"]["condition"] == "service_healthy"
+    # API를 둘로 나누면 주소와 시작 명령만 달라요. 한도와 환경 값이 어긋나면 어느 쪽이 받느냐에 따라 결과가 달라져요.
+    result = subprocess.run([*command, "--profile", "api2", "config", "--format", "json"], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+    services = json.loads(result.stdout)["services"]
+    differ = {key for key in services["api"] | services["api2"] if services["api"].get(key) != services["api2"].get(key)}
+    assert differ == {"profiles", "entrypoint", "ports", "depends_on"}
+    assert services["api2"]["ports"][0]["host_ip"] == "127.0.0.1" and services["api2"]["ports"][0]["published"] == "18001"

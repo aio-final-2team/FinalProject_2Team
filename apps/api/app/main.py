@@ -1,8 +1,9 @@
 from contextlib import asynccontextmanager
 import os
+from pathlib import Path
 
 import anyio
-from fastapi import BackgroundTasks, FastAPI
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
@@ -11,6 +12,8 @@ from app.core.errors import install_error_handlers
 from app.core.request_id import configure_logging, request_id_middleware
 
 configure_logging()
+# 끄기 전에 배포 스크립트가 이 파일을 만들면 /health가 503이 돼서 앞단이 새 요청을 다른 API로 보내요(DEPLOY.md 5-11).
+LEAVING = Path("/tmp/leaving")
 
 
 async def periodic_maintenance():
@@ -22,6 +25,7 @@ async def periodic_maintenance():
 
 @asynccontextmanager
 async def lifespan(app):
+    LEAVING.unlink(missing_ok=True)
     if settings.data_backend == "mock":
         yield
         return
@@ -77,4 +81,6 @@ if os.getenv("METRICS_ENABLED", "false").lower() == "true":
 
 @app.get("/health", tags=["health"])
 def health() -> dict[str, str]:
+    if LEAVING.exists():
+        raise HTTPException(503, "leaving")
     return {"status": "ok"}
