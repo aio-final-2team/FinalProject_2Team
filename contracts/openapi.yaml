@@ -9682,6 +9682,10 @@ components:
           maxLength: 300
           minLength: 5
           title: Reason
+        reschedule:
+          type: boolean
+          title: Reschedule
+          default: false
       type: object
       required:
       - reason

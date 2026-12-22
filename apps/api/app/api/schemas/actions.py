@@ -217,3 +217,4 @@ class ConsultationDelayIn(BaseModel):
 
 class ConsultationCancelIn(BaseModel):
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)]
+    reschedule: bool = False

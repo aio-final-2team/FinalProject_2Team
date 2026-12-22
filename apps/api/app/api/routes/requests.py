@@ -155,4 +155,4 @@ def consultation_delay(booking_id: UUID, body: ConsultationDelayIn,
              responses=errors(401, 403, 404, 409, 422), summary="확정한 상담 취소·다시 잡기")
 def consultation_cancel(booking_id: UUID, body: ConsultationCancelIn,
                         user: CurrentUser = Depends(require_roles("teacher", "parent"))):
-    return backend.consultation_cancellation.cancel(user, booking_id, body.reason)
+    return backend.consultation_cancellation.cancel(user, booking_id, body.reason, body.reschedule)

@@ -11,6 +11,7 @@ from app.core.db import transaction
 from app.core.schedule import KST
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE, err
+from tests.integration.api.test_cards import detail
 from tests.integration.api import test_consultations as flow
 from tests.integration.api.test_requests import notices
 
@@ -138,7 +139,7 @@ def test_cancelled_time_can_be_confirmed_for_another_request(client, parent, tea
     assert book(client, teacher, cid, same).status_code == 200
 
 
-def make_booking(mode, start, *, expected_end=None, recording=None):
+def make_booking(mode, start, *, expected_end=None):
     """슬롯 없이 예약만 있는 상담을 직접 만들어요(앞 상담 지연·녹음 시험용)."""
     from uuid import uuid4
     from app.mock.records import Booking
@@ -148,8 +149,7 @@ def make_booking(mode, start, *, expected_end=None, recording=None):
         state.requests[rid] = store.Request(rid, seed.ORG, seed.CLASS_STAR, seed.CHILD, seed.PARENT, str(rid),
                                            "consultation", "[TEST] 상담", status="sent_or_booked", assignee_id=seed.TEACHER)
         state.bookings[bid] = Booking(bid, seed.ORG, rid, None, seed.TEACHER, next(iter(state.rooms)),
-                                     {"start": start, "end": end}, seed.TEACHER, expected_end_at=expected_end,
-                                     recording_started_at=recording)
+                                     {"start": start, "end": end}, seed.TEACHER, expected_end_at=expected_end)
         return str(bid), str(rid)
     with transaction() as c:
         c.execute(text("""
@@ -158,23 +158,84 @@ def make_booking(mode, start, *, expected_end=None, recording=None):
         """), {"id": rid, "org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
                "key": str(rid), "teacher": seed.TEACHER})
         c.execute(text("""
-            INSERT INTO consultation_bookings(id,org_id,request_id,teacher_id,room_id,period,confirmed_by,expected_end_at,
-                                              recording_started_at)
+            INSERT INTO consultation_bookings(id,org_id,request_id,teacher_id,room_id,period,confirmed_by,expected_end_at)
             VALUES (:id,:org,:rid,:teacher,(SELECT id FROM rooms WHERE org_id=:org LIMIT 1),tstzrange(:s,:e,'[)'),
-                    :teacher,:exp,:rec)
+                    :teacher,:exp)
         """), {"id": bid, "org": seed.ORG, "rid": rid, "teacher": seed.TEACHER, "s": start, "e": end,
-               "exp": expected_end, "rec": recording})
+               "exp": expected_end})
     return str(bid), str(rid)
 
 
 def test_delayed_start_can_still_be_cancelled_but_recording_cannot(client, teacher, consultation_backend):
     now = datetime.now(KST)
     make_booking(consultation_backend, now - timedelta(minutes=40), expected_end=now + timedelta(minutes=20))
-    bid, _ = make_booking(consultation_backend, now - timedelta(minutes=10), recording=now)
-    err(cancel(client, teacher, bid), 409, "INVALID_TRANSITION")  # 녹음을 시작한 상담
+    bid, rid = make_booking(consultation_backend, now - timedelta(minutes=10))
+    # 켰다 끈 녹음도 이력(consultation_recording_changed)으로 시작한 상담이에요.
     if consultation_backend == "mock":
-        store.state().bookings[UUID(bid)].recording_started_at = None
+        store.add_event(store.state().requests[UUID(rid)], "consultation_recording_changed", booking_id=bid, recording=False)
     else:
         with transaction() as c:
-            c.execute(text("UPDATE consultation_bookings SET recording_started_at=NULL WHERE id=:id"), {"id": bid})
+            c.execute(text("""INSERT INTO events(org_id,request_id,actor_type,action,detail) VALUES
+                (:org,:rid,'user','consultation_recording_changed',jsonb_build_object('booking_id',CAST(:bid AS text),'recording',false))"""),
+                      {"org": seed.ORG, "rid": rid, "bid": bid})
+    err(cancel(client, teacher, bid), 409, "INVALID_TRANSITION")
+    if consultation_backend == "mock":
+        store.state().events[:] = [e for e in store.state().events if e.action != "consultation_recording_changed"]
+    else:
+        with transaction() as c:
+            c.execute(text("DELETE FROM events WHERE action='consultation_recording_changed'"))
     assert cancel(client, teacher, bid).status_code == 200  # 예정 시각은 지났지만 앞 상담 때문에 아직 못 들어간 상담
+
+
+def test_booking_without_slot_cancels_but_cannot_be_rescheduled(client, teacher, consultation_backend):
+    bid, _ = make_booking(consultation_backend, datetime.now(KST) + timedelta(days=3))
+    err(cancel(client, teacher, bid, reschedule=True), 409, "INVALID_TRANSITION")
+    assert cancel(client, teacher, bid).status_code == 200
+
+
+def test_reschedule_reopens_card_then_confirms_again_and_cancels_twice(client, parent, teacher, consultation_backend):
+    rid, cid, bid, slots = confirmed(client, parent, teacher)
+    since = last_id(consultation_backend, rid)
+    result = cancel(client, teacher, bid, reschedule=True)
+    assert result.status_code == 200, result.text
+    assert result.json()["request"]["status"] == "needs_info"
+    saved = view(client, parent, rid)
+    assert saved["request"]["status_label"] == "시간을 골라 주세요" and saved["consultation"]["booking"] is None
+    fresh = [s for s in saved["consultation"]["slots"] if s["status"] == "proposed"]
+    assert len(fresh) == 3 and slots[0]["period"]["start"] not in {s["period"]["start"] for s in fresh}
+    assert listed(client, teacher, rid)["status"] == "needs_info"
+    assert kinds(consultation_backend, rid, since) == [("consultation_cancelled", str(seed.PARENT))]
+    sent = [n for n in notices(consultation_backend, rid) if n["kind"] == "consultation_cancelled"][0]
+    assert REASON in sent["body"] and sent["body"].endswith("같은 대화에서 시간을 다시 골라 주세요.")
+    version = detail(client, teacher, cid)["card"]["version"]
+    assert choose(client, parent, rid, fresh[:1]).status_code == 200
+    again = book(client, teacher, cid, fresh[0], version=version)
+    assert again.status_code == 200, again.text
+    assert view(client, parent, rid)["request"]["status"] == "sent_or_booked"
+    booked = [n["status"] for n in notices(consultation_backend, rid) if n["kind"] == "consultation_booked"]
+    assert booked == ["held", "pending"]  # 옛 확정 알림은 막히고 새 확정 알림은 살아 있어요
+    since = last_id(consultation_backend, rid)
+    assert cancel(client, parent, again.json()["booking"]["id"], "가" * 300, reschedule=True).status_code == 200
+    history = view(client, teacher, rid)["consultation"]["cancellations"]
+    assert [(h["cancelled_by"], h["rescheduled"]) for h in history] == [("teacher", True), ("parent", True)]
+    (to_teacher,) = [n for n in notices(consultation_backend, rid) if n["id"] > since and n["kind"] == "consultation_cancelled"]
+    assert str(to_teacher["recipient_id"]) == str(seed.TEACHER) and to_teacher["body"].endswith("보호자가 시간을 다시 고르는 중이에요.")
+    assert listed(client, parent, rid)["status_label"] == "시간을 골라 주세요"
+
+
+def test_reschedule_without_candidates_asks_for_a_new_day_and_none_fit_still_works(client, parent, teacher,
+                                                                                    consultation_backend):
+    rid, _, bid, _ = confirmed(client, parent, teacher)
+    if consultation_backend == "db":
+        with transaction() as connection:
+            connection.execute(text("UPDATE rooms SET is_active=false WHERE org_id=:org"), {"org": seed.ORG})
+        assert cancel(client, teacher, bid, reschedule=True).status_code == 200
+        assert not [s for s in view(client, parent, rid)["consultation"]["slots"] if s["status"] == "proposed"]
+        with transaction() as connection:
+            connection.execute(text("UPDATE rooms SET is_active=true WHERE org_id=:org"), {"org": seed.ORG})
+    else:
+        assert cancel(client, teacher, bid, reschedule=True).status_code == 200
+    again = client.post(f"{BASE}/requests/{rid}/slot-choices", headers=parent,
+                        json={"none_fit": True, "preferred_times": "[TEST] 다음 주 오후"})
+    assert again.status_code == 200 and again.json()["request"]["status"] == "needs_info"
+    assert len(again.json()["slots"]) == 3

@@ -1,4 +1,4 @@
-"""확정한 상담을 담임이나 보호자가 이유를 적고 취소해요."""
+"""확정한 상담을 담임이나 보호자가 이유를 적고 취소하거나, 같은 대화에서 시간을 다시 잡아요."""
 
 from datetime import datetime
 
@@ -33,17 +33,32 @@ def _actor(connection, user, booking, req):
 
 
 def _started(connection, row, now):
-    """예정 시작이나 앞 상담 지연으로 늦춰진 예상 시작이 지났거나, 화상 입장·녹음·상담 기록이 있으면 시작한 상담이에요."""
-    if row["recording_started_at"] or now >= max(row["period"].lower, expected_start_at(connection, row, now) or row["period"].lower):
+    """예정 시작이나 앞 상담 지연으로 늦춰진 예상 시작이 지났거나, 화상 입장·녹음(켰다 끈 것 포함)·상담 기록이 있으면 시작한 상담이에요."""
+    if now >= max(row["period"].lower, expected_start_at(connection, row, now) or row["period"].lower):
         return True
     return connection.scalar(text("""
         SELECT EXISTS (SELECT 1 FROM events WHERE org_id=:org AND request_id=:request
-                       AND action='consultation_joined' AND detail->>'booking_id'=CAST(:id AS text))
+                       AND action IN ('consultation_joined','consultation_recording_changed')
+                       AND detail->>'booking_id'=CAST(:id AS text))
             OR EXISTS (SELECT 1 FROM consultation_notes WHERE org_id=:org AND booking_id=:id)
     """), {"org": row["org_id"], "request": row["request_id"], "id": row["id"]})
 
 
-def cancel(user, booking_id, reason, *, now=None):
+def _reopen(connection, card_id):
+    """끝난 시간 후보 카드를 승인 이력은 두고 다시 열어요. A는 배정 검토 연결도 같이 열어요."""
+    card = connection.execute(text("""
+        UPDATE cards SET status='pending',closed_at=NULL,hold_until=NULL,version=version+1,
+            updated_at=clock_timestamp() WHERE id=:id RETURNING *
+    """), {"id": card_id}).mappings().one()
+    connection.execute(text("""
+        UPDATE agent_reviews SET status='pending',version=version+1,updated_at=clock_timestamp()
+        WHERE card_id=:id AND status IN ('done','approved')
+    """), {"id": card_id})
+    return dict(card)
+
+
+def cancel(user, booking_id, reason, reschedule=False, *, now=None):
+    from app.modules.orchestration import store
     from app.modules.requests import requests as intake
 
     now = (now or datetime.now(KST)).astimezone(KST)
@@ -55,9 +70,29 @@ def cancel(user, booking_id, reason, *, now=None):
         first = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                         {"id": initial["request_id"]}).mappings().one())
         by = _actor(connection, user, initial, first)
-        # 점검·지연 기록과 직렬화하고 요청 → 담임·상담실 → 예약 순서를 맞춰요.
+        is_a = store.started_design(connection, "request", first["id"]) == "a"
+        if reschedule:  # 희망 해석은 잠그기 전에 한 번만 해요.
+            from app.modules.consultations import slots as timetable
+            wanted = connection.scalar(text("""
+                SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
+                ORDER BY id DESC LIMIT 1
+            """), {"id": first["id"]}) or first["body"]
+            preference = timetable.read_preference(wanted, now) or {}
+        # 점검·지연 기록과 직렬화하고 요청 → (배정 → 카드) → 담임·상담실 → 예약 순서를 맞춰요.
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('consult:reminders',0))"))
         req = intake._lock(connection, first["id"])
+        card_id = connection.scalar(text("SELECT card_id FROM consultation_slots WHERE id=:id AND org_id=:org"),
+                                    {"id": initial["slot_id"], "org": user.org_id}) if reschedule else None
+        if reschedule and not card_id:  # 후보 없이 만든 예약은 다시 열 카드가 없어요.
+            raise ApiError(409, "INVALID_TRANSITION")
+        dispatches = connection.scalars(text("""
+            SELECT DISTINCT dispatch_id FROM agent_reviews WHERE org_id=:org AND card_id=:card AND kind='consult_slots'
+            ORDER BY dispatch_id
+        """), {"org": user.org_id, "card": card_id}).all() if card_id else []
+        for key in dispatches:
+            store.get_dispatch(connection, user.org_id, key, lock=True)
+        if card_id:
+            connection.execute(text("SELECT id FROM cards WHERE id=:id FOR NO KEY UPDATE"), {"id": card_id})
         lock_resources(connection, [initial])
         row = connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id FOR UPDATE"),
                                  {"id": booking_id}).mappings().one()
@@ -72,13 +107,20 @@ def cancel(user, booking_id, reason, *, now=None):
             WHERE org_id=:org AND request_id=:request AND kind='consultation_booked' AND status='pending'
         """), {"org": row["org_id"], "request": req["id"]})
         detail = dict(actor_type="user", actor_id=user.id, cancelled_by=by, booking_id=str(booking_id),
-                      reason_text=reason, rescheduled=False)
-        set_status(connection, req, "rejected", action="cancelled", **detail)
+                      reason_text=reason, rescheduled=reschedule)
+        if not reschedule:
+            set_status(connection, req, "rejected", action="cancelled", **detail)
+        else:
+            card = _reopen(connection, card_id)
+            set_status(connection, req, "needs_info", action="cancelled", card=card, **detail)
+            intake.reoffer(connection, req, card, dispatches if is_a else [], is_a=is_a, now=now, preference=preference,
+                           preferred_times=wanted, round_no=1 + connection.scalar(text(
+                               "SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"), {"id": card_id}))
         label = parent_label if user.role == "parent" else staff_label
         return {"booking": {"id": booking_id, "status": "cancelled"},
                 "request": {"id": req["id"], "status": req["status"],
                             "status_label": label(req["status"], "consultation", req["assignee_id"],
-                                                  consult_cancelled=True)}}
+                                                  consult_cancelled=not reschedule)}}
 
 
 def notify(connection, event, req):
@@ -103,6 +145,12 @@ def cancelled(connection, org_id, request_ids):
             WHERE org_id=:org AND request_id=ANY(CAST(:ids AS uuid[])) AND to_status='rejected'
             ORDER BY request_id,id DESC) last WHERE action='cancelled'
     """), {"org": org_id, "ids": [str(i) for i in request_ids]}))
+
+
+def is_cancelled(connection, req):
+    """한 요청 화면용: 라벨이 바뀌는 건 상담이 닫혔을 때뿐이라 그때만 이력을 읽어요."""
+    return req["type"] == "consultation" and req["status"] == "rejected" and req["id"] in cancelled(
+        connection, req["org_id"], [req["id"]])
 
 
 def history(connection, org_id, request_id):

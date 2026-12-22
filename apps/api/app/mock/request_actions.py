@@ -43,7 +43,7 @@ def detail(user, request_id):
             request=RequestView(id=req.id, type=req.type, title=req.title, status=req.status,
                                 status_label=label(req.status, req.type, req.assignee_id, req.parent_confirmed_at,
                                                    cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
-                                                   consult_cancelled=req.id in cancellation.cancelled({req.id})),
+                                                   consult_cancelled=cancellation.is_cancelled(req)),
                                 missing_fields=care_state["missing_fields"] if care_state else req.missing_fields,
                                 hold_until=store.hold_until_of(req.id), parent_confirmed_at=req.parent_confirmed_at,
                                 created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req)),

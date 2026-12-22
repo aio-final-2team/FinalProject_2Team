@@ -6,7 +6,7 @@ from datetime import timedelta
 from app.api.labels import note_batch_label, staff_label
 from app.core.care import request_intent
 from app.mock import cards, documents, notes, store
-from app.mock.consultation_cancellation import cancelled
+from app.mock.consultation_cancellation import is_cancelled
 
 FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", "done")
 
@@ -51,7 +51,7 @@ def staff_request(req, card_kind=None):
         "source_note": source_note(req),
         "repeat_count": store.repeat_count(req), "missing_fields": req.missing_fields,
         "status_label": staff_label(req.status, req.type, card_kind=card_kind,
-                                    consult_cancelled=req.id in cancelled({req.id})), "hold_until": store.hold_until_of(req.id)}
+                                    consult_cancelled=is_cancelled(req)), "hold_until": store.hold_until_of(req.id)}
 
 
 def item(card):
@@ -62,7 +62,7 @@ def item(card):
     return {"id": card.id, "kind": card.kind, "status": card.status, "version": card.version,
             **requester_fields(req),
             "status_label": staff_label(req.status, req.type, card_kind=card.kind,
-                                    consult_cancelled=req.id in cancelled({req.id})) if req else note_batch_label(card.status, note_batch["draft_status"], card.draft.get("validation_result"))
+                                    consult_cancelled=is_cancelled(req)) if req else note_batch_label(card.status, note_batch["draft_status"], card.draft.get("validation_result"))
             if note_batch else "확인 필요" if card.status == "pending" else "완료",
             "note_batch": note_batch,
             "request_id": card.request_id, "request_type": req.type if req else None,

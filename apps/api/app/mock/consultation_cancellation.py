@@ -1,4 +1,4 @@
-"""모의 시연도 같은 규칙으로 확정한 상담을 취소해요."""
+"""모의 시연도 같은 규칙으로 확정한 상담을 취소하거나 다시 잡아요."""
 
 from uuid import UUID
 
@@ -28,12 +28,13 @@ def _actor(user, booking, req):
 
 def _started(booking, req, now):
     begins = max(booking.period["start"], expected_start_at(booking, now) or booking.period["start"])
-    return (booking.recording_started_at is not None or now >= begins or booking.id in store.state().consultation_notes
-            or any(e.action == "consultation_joined" and e.detail.get("booking_id") == str(booking.id)
+    return (now >= begins or booking.id in store.state().consultation_notes
+            or any(e.action in ("consultation_joined", "consultation_recording_changed")
+                   and e.detail.get("booking_id") == str(booking.id)
                    for e in store.events_of(req.id)))
 
 
-def cancel(user, booking_id, reason, *, now=None):
+def cancel(user, booking_id, reason, reschedule=False, *, now=None):
     now = (now or store.now()).astimezone(KST)
     with store._lock:
         state = store.state()
@@ -45,6 +46,8 @@ def cancel(user, booking_id, reason, *, now=None):
         if booking.status != "confirmed" or req.status != "sent_or_booked" or _started(booking, req, now):
             raise ApiError(409, "INVALID_TRANSITION")
         slot = state.slots.get(booking.slot_id)
+        if reschedule and slot is None:
+            raise ApiError(409, "INVALID_TRANSITION")
         booking.status = "cancelled"
         if slot:
             slot.status = "discarded"
@@ -52,13 +55,28 @@ def cancel(user, booking_id, reason, *, now=None):
             if n.request_id == req.id and n.kind == "consultation_booked" and n.status == "pending":
                 n.status = "held"
         detail = dict(actor_type="user", actor_id=user.id, cancelled_by=by, booking_id=str(booking_id),
-                      reason_text=reason, rescheduled=False)
-        store.set_request_status(req, "rejected", action="cancelled", **detail)
+                      reason_text=reason, rescheduled=reschedule)
+        if not reschedule:
+            store.set_request_status(req, "rejected", action="cancelled", **detail)
+        else:
+            from app.mock.cards import touch
+
+            card = state.cards[slot.card_id]
+            card.status, card.closed_at, card.hold_until = "pending", None, None
+            touch(card)
+            store.set_request_status(req, "needs_info", action="cancelled", card=card, **detail)
+            wanted = next((e.detail["preferred_times"] for e in reversed(store.events_of(req.id))
+                           if "preferred_times" in e.detail), None)
+            for old in store.slots_of_request(req.id):
+                if old.card_id == card.id and old.status in ("proposed", "chosen_by_parent"):
+                    old.status = "discarded"
+            round_no = max((s.round for s in store.slots_of_request(req.id) if s.card_id == card.id), default=0)
+            store._propose_slots(card, card.assignee_id, round_no + 1, preferred_times=wanted)
         label = parent_label if user.role == "parent" else staff_label
         return {"booking": {"id": booking_id, "status": "cancelled"},
                 "request": {"id": req.id, "status": req.status,
                             "status_label": label(req.status, "consultation", req.assignee_id,
-                                                  consult_cancelled=True)}}
+                                                  consult_cancelled=not reschedule)}}
 
 
 def notify(ev, req):
@@ -77,6 +95,10 @@ def cancelled(request_ids):
         if e.to_status == "rejected" and e.request_id in request_ids:
             last[e.request_id] = e.action
     return {request_id for request_id, action in last.items() if action == "cancelled"}
+
+
+def is_cancelled(req):
+    return req.type == "consultation" and req.status == "rejected" and req.id in cancelled({req.id})
 
 
 def history(request_id):
