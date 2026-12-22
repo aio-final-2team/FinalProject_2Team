@@ -206,6 +206,8 @@ services:
       - -c
       - log_parameter_max_length_on_error=0
       - -c
+      - max_connections=${DB_MAX_CONNECTIONS:-100}
+      - -c
       - log_lock_waits=on
       - -c
       - log_temp_files=0

@@ -2,14 +2,21 @@
 
 from dataclasses import dataclass
 from hashlib import sha256
+from threading import Timer
 
 import numpy as np
 
 _cache = {}
+KEEP_SECONDS = 600
 
 
 def forget(org_id):
     _cache.pop(org_id, None)
+
+
+def _expire(org_id, digest):
+    if (cached := _cache.get(org_id)) and cached[0] == digest:
+        forget(org_id)
 
 
 @dataclass
@@ -53,4 +60,8 @@ def get_model(org_id, gallery):
     model = OrgModel(children, samples, weights, bias)
     # 이전 판을 남기지 않아 삭제한 얼굴이 캐시에 계속 쌓이지 않아요.
     _cache[org_id] = digest, model
+    # 퇴소·동의 철회 때 forget은 그 일을 한 프로세스만 지워요. 다른 서버와 일꾼은 배운 지 10분이 지나면 스스로 버려요.
+    timer = Timer(KEEP_SECONDS, _expire, (org_id, digest))
+    timer.daemon = True
+    timer.start()
     return model

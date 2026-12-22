@@ -1,0 +1,6 @@
+# DB를 서버 밖(RDS PostgreSQL 16 등)으로 뺄 때 더해요. 주소는 DATABASE_URL에 적어요.
+services:
+  api:
+    depends_on: !reset {}
+  db:
+    profiles: !override [off]
