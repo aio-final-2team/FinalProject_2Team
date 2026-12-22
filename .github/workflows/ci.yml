@@ -6,7 +6,28 @@ on:
 permissions:
   contents: read
 
+# 같은 PR에 새로 올리면 앞 실행은 멈춰요. 다른 PR의 실행은 건드리지 않아요.
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    name: Check changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Decide whether database and HTTP tests are needed
+        id: changes
+        run: |
+          # 문서(Docs 아래 .md)만 바뀐 PR이면 full=false예요. 조금이라도 모르면 전부 돌려요.
+          python3 tools/ci_tests.py changes >> "$GITHUB_OUTPUT"
+
   test-mock:
     name: Test API (mock)
     runs-on: ubuntu-latest
@@ -33,7 +54,14 @@ jobs:
   test-db:
     name: Test API (PostgreSQL)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    needs: changes
+    if: needs.changes.outputs.full != 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        # 구간 수는 이 목록의 길이예요. 나누는 방법은 tools/ci_tests.py에 있어요.
+        part: [1, 2, 3, 4]
     env:
       DAILY_NOTE_WRITER: app.modules.daily_notes.stub_writer:write
       RUN_IN: api
@@ -62,6 +90,12 @@ jobs:
             apps/api/requirements-dev.txt
       - name: Install test dependencies
         run: python -m pip install -r apps/api/requirements-dev.txt
+      - name: Skip disk flushes on the throwaway database
+        run: |
+          # 시험이 끝나면 버리는 DB라 디스크에 확정하는 시간을 기다리지 않아요. 팀 서버와 로컬 DB 설정은 그대로예요.
+          docker exec "${{ job.services.postgres.id }}" psql -U yuchion -d yuchion_test -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - name: Configure isolated test database
         env:
           TEST_PG_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -78,12 +112,19 @@ jobs:
         env:
           DATA_BACKEND: db
         run: |
-          python -m pytest -q -rs tests/integration/db
+          python tools/ci_tests.py db ${{ matrix.part }} ${{ strategy.job-total }}
 
   test-http:
     name: Test API (shared HTTP)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    needs: changes
+    if: needs.changes.outputs.full != 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        # 구간 수는 이 목록의 길이예요. 나누는 방법은 tools/ci_tests.py에 있어요.
+        part: [1, 2, 3]
     env:
       DAILY_NOTE_WRITER: app.modules.daily_notes.stub_writer:write
       RUN_IN: api
@@ -112,6 +153,12 @@ jobs:
             apps/api/requirements-dev.txt
       - name: Install test dependencies
         run: python -m pip install -r apps/api/requirements-dev.txt
+      - name: Skip disk flushes on the throwaway database
+        run: |
+          # 시험이 끝나면 버리는 DB라 디스크에 확정하는 시간을 기다리지 않아요. 팀 서버와 로컬 DB 설정은 그대로예요.
+          docker exec "${{ job.services.postgres.id }}" psql -U yuchion -d yuchion_test -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - name: Configure isolated test database
         env:
           TEST_PG_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -128,10 +175,28 @@ jobs:
         env:
           DATA_BACKEND: mock
         run: |
-          # 목록은 tools/test_db.sh 한 곳에서 관리해요. 로컬과 CI가 같은 파일을 돌려요.
-          files=$(sed -n '/^DATA_BACKEND=mock python -m pytest/,/"\$@"/p' tools/test_db.sh | grep -o 'tests/integration/api/[a-z0-9_]*\.py')
-          test -n "$files"
-          python -m pytest -q -rs $files
+          python tools/ci_tests.py http ${{ matrix.part }} ${{ strategy.job-total }}
+
+  tests:
+    name: Tests
+    if: always()
+    needs: [changes, test-mock, test-db, test-http]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every test job to pass
+        env:
+          FULL: ${{ needs.changes.outputs.full }}
+          CHANGES: ${{ needs.changes.result }}
+          MOCK: ${{ needs.test-mock.result }}
+          DB: ${{ needs.test-db.result }}
+          HTTP: ${{ needs.test-http.result }}
+        run: |
+          echo "full=$FULL changes=$CHANGES mock=$MOCK db=$DB http=$HTTP"
+          # 문서만 바뀐 PR에서 건너뛴 것만 통과로 봐요. 실패·취소·시간 초과·그 밖의 건너뜀은 빨강이에요.
+          expected=success
+          if [ "$FULL" = false ]; then expected=skipped; fi
+          test "$CHANGES" = success && test "$MOCK" = success && test "$DB" = "$expected" && test "$HTTP" = "$expected"
 
   build-images:
     name: Build ${{ matrix.name }} image
