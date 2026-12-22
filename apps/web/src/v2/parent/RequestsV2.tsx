@@ -2,13 +2,13 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary } from "@/api/requests";
-import { kstDate, kstDay } from "@/api/staff";
-import { term } from "@/domain/wording";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
 import { Ic, Top } from "./ParentV2Layout";
-import { isOpen, useTodayRequests, when } from "./data";
+import { useTodayRequests, when } from "./data";
+import { term } from "@/domain/wording";
+import { noMd } from "@/domain/notes";
+import { ReqLine, statusKind, typeIcon } from "./Todo";
 
-const TYPE_IC: Record<string, keyof typeof Ic> = { inquiry: "tInquiry", consultation: "tConsult", complaint: "tComplaint", medication: "tMed", pickup: "tPickup" };
 /* 12/22 성주: 투약·귀가는 요청 탭에서 빼고 홈 '오늘 확인할 일'에서 본다(고치기·취소는 그 칸을 눌러 상세에서) */
 const TYPES = ["inquiry", "consultation", "complaint"] as const;
 const CARE = new Set(["medication", "pickup"]);
@@ -16,14 +16,18 @@ const CARE = new Set(["medication", "pickup"]);
 export function RequestsV2() {
   const { reqs, items: mixed } = useTodayRequests();
   const all = mixed.filter((r) => !CARE.has(r.type));
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState({ mine: false, wait: false, past: false });
   const [type, setType] = useState<string>("all");
   const kinds = TYPES.filter((t) => all.some((r) => r.type === t));
   const items = type === "all" ? all : all.filter((r) => r.type === type);
-  const open = items.filter(isOpen);
-  const today = items.filter((r) => !isOpen(r) && kstDay(r.updated_at) === kstDate(0));
-  const past = items.filter((r) => !isOpen(r) && kstDay(r.updated_at) !== kstDate(0));
-  const list = (rs: RequestSummary[]) => <div className="card rlist">{rs.map((r) => <ReqRow key={r.id} r={r} />)}</div>;
+  /* 12/22 성주 A안: 내가 할 일 / 선생님이 보고 있어요 / 지난 기록(접기). 문의 답변 도착은 읽기만 하면 되므로 지난 기록.
+     할 일 자체(시간 고르기 등)는 요청 대화 안에서 한다. 여기서는 그 대화로 데려가기만 한다 */
+  const answered = (r: RequestSummary) => r.type === "inquiry" && r.status === "sent_or_booked";
+  const mine = items.filter((r) => statusKind(r) === "me");
+  const wait = items.filter((r) => statusKind(r) === "wait" && !answered(r));
+  const past = items.filter((r) => statusKind(r) === "done" || statusKind(r) === "off" || (statusKind(r) === "wait" && answered(r)));
+  const open = (k: keyof typeof more) => setMore((m) => ({ ...m, [k]: true }));
+  const MINE_N = 3, WAIT_N = 5;
   return (
     <>
       <Top title="내 요청" sub="선생님께 보낸 요청과 진행 상황" />
@@ -39,12 +43,34 @@ export function RequestsV2() {
                 {[{ k: "all", l: "전체" }, ...kinds.map((k) => ({ k, l: TYPE_LABEL[k] }))].map(({ k, l }) => <button key={k} type="button" role="tab" className={type === k ? "on" : ""} aria-selected={type === k} onClick={() => setType(k)}>{l}</button>)}
               </div>
             )}
-            {open.length > 0 && <section className="grp"><p className="sec">진행 중 {open.length}</p>{list(open)}</section>}
-            {today.length > 0 && <section className="grp"><p className="sec">오늘 끝난 것</p>{list(today)}</section>}
-            {past.length > 0 && (more ? (
-              <section className="grp"><p className="sec">지난 요청</p>{list(past)}</section>
+            {mine.length > 0 && (
+              <section className="grp" aria-labelledby="rq-mine">
+                <h2 className="sec" id="rq-mine">내가 할 일 <span className="n">{mine.length}</span></h2>
+                <div className="card rlist mine">
+                  {(more.mine ? mine : mine.slice(0, MINE_N)).map((r) => (
+                    <Link key={r.id} className="rrow" to={`/parent/requests/${r.id}`}>
+                      <span className="ric act" aria-hidden="true">{typeIcon(r.type)}</span>
+                      <span className="rmain"><span className="rwhen">{term(r.next_action!)} · {when(r.updated_at)}</span><b>{noMd(r.title ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b></span>
+                      <span className="rgo">대화 열기</span>
+                    </Link>
+                  ))}
+                  {!more.mine && mine.length > MINE_N && <button type="button" className="rmore" onClick={() => open("mine")}>{mine.length - MINE_N}건 더 보기</button>}
+                </div>
+              </section>
+            )}
+            {wait.length > 0 && (
+              <section className="grp" aria-labelledby="rq-wait">
+                <h2 className="sec" id="rq-wait">선생님이 보고 있어요 <span className="n">{wait.length}</span><span className="hint">따로 하실 일은 없어요</span></h2>
+                <div className="card rlist">
+                  {(more.wait ? wait : wait.slice(0, WAIT_N)).map((r) => <ReqLine key={r.id} r={r} />)}
+                  {!more.wait && wait.length > WAIT_N && <button type="button" className="rmore" onClick={() => open("wait")}>{wait.length - WAIT_N}건 더 보기</button>}
+                </div>
+              </section>
+            )}
+            {past.length > 0 && (more.past ? (
+              <section className="grp" aria-labelledby="rq-past"><h2 className="sec" id="rq-past">지난 기록</h2><div className="card rlist">{past.map((r) => <ReqLine key={r.id} r={r} />)}</div></section>
             ) : (
-              <button type="button" className="fold" onClick={() => setMore(true)}><span>지난 요청 {past.length}건</span>{Ic.chev}</button>
+              <button type="button" className="fold" onClick={() => open("past")}><span>지난 기록 {past.length}건</span>{Ic.chev}</button>
             ))}
             {items.length === 0 && <p className="small" style={{ textAlign: "center" }}>이 종류의 요청은 없어요.</p>}
           </>
@@ -54,21 +80,6 @@ export function RequestsV2() {
   );
 }
 
-/** 한 줄 요청: 종류 아이콘 · 상태(할 일이면 블루) · 제목 · 시간 */
-function ReqRow({ r }: { r: RequestSummary }) {
-  const act = !!r.next_action && isOpen(r);
-  const done = r.status === "completed";
-  return (
-    <Link className="rrow" to={`/parent/requests/${r.id}`}>
-      <span className={`ric t-${r.type}`} aria-hidden="true">{Ic[TYPE_IC[r.type] ?? "tInquiry"]}</span>
-      <span className="rmain">
-        <span className="rst"><span className={act ? "act" : done ? "done" : ""}>{term(act ? r.next_action! : r.status_label)}</span> · {when(r.updated_at)}</span>
-        <b>{r.title ?? `${TYPE_LABEL[r.type] ?? ""} 요청`}</b>
-      </span>
-      {Ic.chev}
-    </Link>
-  );
-}
 
 
 /** 요청 상세 = 현황 보기(12/22 성주: 팀 서버 흐름). 위에 단계 막대(접수 → 선생님 확인 → 답변 → 완료), 아래는 그 요청의 대화.

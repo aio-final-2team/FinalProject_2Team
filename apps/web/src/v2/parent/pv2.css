@@ -4,7 +4,7 @@
 @font-face{font-family:"Dunggeunmiso";src:url(/v2/Dunggeunmiso-700.woff2) format("woff2");font-weight:700;font-display:swap}
 .pv2{
   
-  --bg:#F2F4F9; --surface:#FFFFFF; --ink:#0B1F3A; --ink2:#55627A; --ink3:#7C879C; --line:#E3E8F1;
+  --bg:#F2F4F9; --surface:#FFFFFF; --ink:#0B1F3A; --ink2:#55627A; --ink3:#5E6A80; --line:#E3E8F1;
   --now:#2F5BEA; --now-soft:#EAF0FF; --now-ink:#2449C9;
   --ok:#0F7A58; --ok-soft:#E3F6EF; --ok-ink:#0F7A58;
   --ai:#2449C9; --ai-soft:#EAF0FF;
@@ -232,7 +232,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .unread{flex:none;width:8px;height:8px;border-radius:50%;background:var(--now)}
 
 /* 12/22 팀 디자인 시스템 생김새로 맞춤(tokens.css 값). 배치는 캔버스 P줄 그대로, 색·면·그림자·선택·상태 글자는 팀 화면과 같게 */
-.pv2{--bg:#eef2fd;--surface:#ffffff;--ink:#0b1f3a;--ink2:#4e5b74;--ink3:#8994ab;--line:rgba(11,31,58,.12);
+.pv2{--bg:#eef2fd;--surface:#ffffff;--ink:#0b1f3a;--ink2:#4e5b74;--ink3:#5e6a80;--line:rgba(11,31,58,.12);
   --now:#2f5bea;--now-soft:rgba(47,91,234,.11);--now-ink:#2449c9;--ok:#127a5c;--ok-soft:rgba(52,199,154,.16);--ok-ink:#127a5c;--ai:#2449c9;--ai-soft:rgba(47,91,234,.11);
   --display:"학교안심 둥근미소","Dunggeunmiso","Pretendard Variable","Pretendard",sans-serif;--text:"Pretendard Variable","Pretendard","Apple SD Gothic Neo",sans-serif;
   --shadow:0 1px 2px rgba(11,31,58,.06),0 4px 14px rgba(11,31,58,.07)}
@@ -607,3 +607,80 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .csheet p{margin:0 0 8px;color:var(--ink2);font-size:15px}
 @media (min-width:900px){.pv2 .csheet-bg{align-items:center}.pv2 .csheet{border-radius:22px;padding-bottom:14px}}
 .pv2 .cbtn.link.clight{color:#C9D3E6}
+
+/* ── 12/22 디자인 점검 반영(성주 승인) ─────────────────────────────
+   1) 상태 칩: 파랑 한 톤 4단계(내 차례·진행 중·끝남·취소). 초록·빨강 쓰지 않음
+   2) 가독성: 가장 작은 글자 13px(아래 탭 이름만 11px), 구역 제목 16px 진한 색, 목록 제목 두 줄까지
+   3) 회색 채움·노란 바탕 없애기, 누르는 칸 44px
+   4) 웹 1240px 이상: 본문 680, 오른쪽 칸 */
+.pv2 .stc{flex:none;align-self:flex-start;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:999px;font-family:var(--text);font-size:13px;font-weight:700;line-height:1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pv2 .stc svg{flex:none}
+.pv2 .stc.me{background:var(--now);color:#fff}
+.pv2 .stc.wait{background:#EAF0FF;color:#2449C9;box-shadow:inset 0 0 0 1px #C9D6FB}
+.pv2 .stc.done{background:#F3F6FD;color:#4E5B74;box-shadow:inset 0 0 0 1px #DCE4F7}
+.pv2 .stc.off{background:transparent;color:var(--ink3);box-shadow:inset 0 0 0 1px var(--line)}
+:root[data-theme="dark"] .pv2 .stc.wait{background:rgba(125,155,255,.16);color:#BFD0FF;box-shadow:inset 0 0 0 1px rgba(125,155,255,.35)}
+:root[data-theme="dark"] .pv2 .stc.done{background:rgba(238,242,250,.06);color:#C9D2E3;box-shadow:inset 0 0 0 1px rgba(238,242,250,.14)}
+.pv2 .rmeta{display:flex;align-items:center;gap:8px;min-width:0}
+.pv2 .rwhen{flex:none;font-size:13px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.pv2 .rrow{padding:14px 16px;align-items:center}
+.pv2 .rmain{gap:6px}
+.pv2 .rmain b{font-size:16px;font-weight:700;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pv2 .ric{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.pv2 .ric.act{background:#EAF0FF;box-shadow:inset 0 0 0 1px #C9D6FB;color:var(--now)}
+.pv2 .cnt{flex:none;min-width:24px;height:24px;border-radius:12px;padding:0 7px;display:grid;place-items:center;background:var(--now);color:#fff;font-size:13px;font-weight:700}
+/* 구역 제목 */
+.pv2 .sec{font-size:16px;font-weight:800;color:var(--ink);letter-spacing:0;margin:8px 4px 0;line-height:1.4}
+.pv2 .sec .n{color:var(--ink3);font-weight:700}
+.pv2 h2.sec{display:flex;gap:6px}
+/* 작은 글자 13px 이상 */
+.pv2 .small,.pv2 .li .d,.pv2 .flow .m,.pv2 .why,.pv2 .src b,.pv2 .frow-m,.pv2 .ipost-h .grow span,.pv2 .ipost-t,.pv2 .tlog-list li,.pv2 .rst,.pv2 .sdate span,.pv2 .step span,.pv2 .albumrow .grow span,.pv2 .prof-stats span,.pv2 .side-buddy small,.pv2 .who,.pv2 .now .when,.pv2 .pill{font-size:13px}
+.pv2 .muted{font-size:14px;line-height:1.5}
+.pv2 .tile-line span{font-size:13px;line-height:18px}
+.pv2 .tile-line .stc{margin-top:6px}
+.pv2 .tile-line{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.pv2 .tile-line.act{background:#EAF0FF;box-shadow:inset 0 0 0 1.5px var(--now)}
+.pv2 .tiles.stack .card.tile .tile-lines{display:flex;flex-direction:column}
+.pv2 .rail-none{margin:0;padding:14px 16px;border-radius:14px;border:1px dashed var(--line);font-size:14px;color:var(--ink2)}
+/* 회색 채움·노란 바탕 → 흰 바탕+테두리, 블루 틴트 */
+.pv2 .fold{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2);min-height:48px;font-size:15px}
+.pv2 .pill.gray{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2)}
+.pv2 .btn[disabled]{background:var(--surface);color:var(--ink3);box-shadow:inset 0 0 0 1px var(--line)}
+.pv2 .bar{background:#EAF0FF}
+.pv2 .isnow{background:#EAF0FF}
+.pv2 .c5{background:#EAF0FF}
+:root[data-theme="dark"] .pv2 .tile-line.act,:root[data-theme="dark"] .pv2 .ric.act,:root[data-theme="dark"] .pv2 .bar,:root[data-theme="dark"] .pv2 .isnow{background:rgba(125,155,255,.16)}
+/* 누르는 칸 44px */
+.pv2 .under button{height:44px}
+.pv2 .under button.on{color:var(--now-ink);font-weight:800}
+.pv2 .under button.on::after{background:var(--now)}
+.pv2 .more{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;font-size:14px;font-weight:700;color:var(--now-ink);text-decoration:none}
+@media (min-width:1024px){
+  .pv2 .side-out{height:44px}
+  .pv2 .side-logo{min-height:44px;align-items:center}
+}
+/* 웹 1240px 이상: 본문 넓히고 오른쪽 칸 */
+.pv2 .rail{display:none}
+@media (min-width:1240px){
+  .pv2.has-rail{padding-right:340px}
+  .pv2.has-rail .top,.pv2.has-rail .body,.pv2.has-rail .hero-in{max-width:680px}
+  .pv2.has-rail .home-todo{display:none}
+  .pv2 .rail{display:flex;flex-direction:column;gap:18px;position:fixed;z-index:30;right:0;top:0;bottom:0;width:340px;padding:24px 20px 28px;overflow-y:auto;background:color-mix(in srgb,var(--now) 3%,var(--bg));border-left:1px solid var(--line)}
+  .pv2 .rail .sec{margin-top:0}
+}
+/* 12/22 C안: 칩은 내 차례만. 나머지 상태는 회색 글자 */
+.pv2 .rstat{font-size:13px;font-weight:600;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv2 .rmeta{gap:4px}
+.pv2 .rmeta .rwhen{flex:none}
+.pv2 .tile-line .rstat{margin-top:4px}
+/* 12/22 성주: 칩 너무 크지 않게 */
+.pv2 .stc{height:22px;padding:0 8px;gap:3px;font-size:12.5px}
+.pv2 .stc svg{width:10px;height:10px}
+/* 12/22 A안: 내 요청 세 구역 */
+.pv2 .sec .hint{font-family:var(--text);font-size:13.5px;font-weight:500;color:var(--ink2);margin-left:4px}
+.pv2 .rlist.mine{box-shadow:inset 0 0 0 1.5px #C9D6FB,0 6px 18px rgba(47,91,234,.08)}
+.pv2 .rgo{flex:none;height:36px;padding:0 14px;border-radius:10px;background:var(--now);color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center;white-space:nowrap}
+.pv2 .rmore{width:100%;min-height:44px;border:0;border-top:.5px solid var(--sep);background:none;font:inherit;font-size:14px;font-weight:700;color:var(--now-ink);cursor:pointer}
+@media (min-width:1240px){.pv2.has-rail .top,.pv2.has-rail .body,.pv2.has-rail .hero-in{max-width:680px}}
+@media (min-width:1240px){.pv2.wide .top,.pv2.wide .body{max-width:680px}}
+.pv2 h2.sec{justify-content:flex-start;align-items:baseline}

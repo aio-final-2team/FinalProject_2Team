@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
 import { api } from "@/api/client";
 import type { RequestSummary } from "@/api/requests";
-import { term } from "@/domain/wording";
+import { useState } from "react";
 import { BackTop, Ic } from "./ParentV2Layout";
-import { when } from "./data";
+import { ReqLine, splitByStatus } from "./Todo";
 
 type Page = { items: RequestSummary[]; total: number };
 
@@ -29,23 +28,25 @@ export default function CareHistoryV2() {
         ) : history.data.length === 0 ? (
           <div className="card"><h3>투약·귀가 기록이 없어요</h3><p className="muted">오늘 요청은 홈의 하원·투약 칸에서도 볼 수 있어요.</p></div>
         ) : (
-          <section className="grp">
-            <p className="sec">보낸 요청 {history.data.length}건</p>
-            <div className="card rlist">
-              {history.data.map((item) => (
-                <Link key={item.id} className="rrow" to={`/parent/requests/${item.id}?from=care-history`}>
-                  <span className={`ric t-${item.type}`} aria-hidden="true">{item.type === "pickup" ? Ic.tPickup : Ic.tMed}</span>
-                  <span className="rmain">
-                    <span className="rst">{term(item.status_label)} · {when(item.updated_at)}</span>
-                    <b>{item.title || `${item.type === "pickup" ? "하원" : "투약"} 요청`}</b>
-                  </span>
-                  {Ic.chev}
-                </Link>
-              ))}
-            </div>
-          </section>
+          <CareSections items={history.data} />
         )}
       </main>
+    </>
+  );
+}
+
+/** 12/22 점검: 진행 중 / 지난 기록 / 취소한 요청(접기) */
+function CareSections({ items }: { items: RequestSummary[] }) {
+  const [more, setMore] = useState(false);
+  const { open, done, off } = splitByStatus(items);
+  const list = (rs: RequestSummary[]) => <div className="card rlist">{rs.map((r) => <ReqLine key={r.id} r={r} to={`/parent/requests/${r.id}?from=care-history`} />)}</div>;
+  return (
+    <>
+      {open.length > 0 && <section className="grp" aria-labelledby="ch-open"><h2 className="sec" id="ch-open">진행 중 <span className="n">{open.length}</span></h2>{list(open)}</section>}
+      {done.length > 0 && <section className="grp" aria-labelledby="ch-done"><h2 className="sec" id="ch-done">지난 기록</h2>{list(done)}</section>}
+      {off.length > 0 && (more
+        ? <section className="grp" aria-labelledby="ch-off"><h2 className="sec" id="ch-off">취소한 요청</h2>{list(off)}</section>
+        : <button type="button" className="fold" onClick={() => setMore(true)}><span>취소한 요청 {off.length}건</span>{Ic.chev}</button>)}
     </>
   );
 }

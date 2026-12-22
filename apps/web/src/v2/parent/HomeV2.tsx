@@ -8,23 +8,19 @@ import { api } from "@/api/client";
 import { useSession } from "@/app/session";
 import { useNotifications } from "@/api/notifications";
 import { useAlbum } from "@/api/feed";
-import { TYPE_LABEL, type RequestSummary } from "@/api/requests";
 import { kstDate, kstDay } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
-import { useRequest } from "@/api/requests";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
-import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
+import { TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 
 export default function HomeV2() {
   const { user } = useSession();
   const { me, today, kids, child, note, pick } = useChild();
-  const { reqs, actNow: allActions, items, consult } = useTodayRequests();
-  /* 투약·귀가는 바로 아래 하원·투약 칸에서만 보여 준다. */
-  const actNow = allActions.filter((item) => item.type !== "medication" && item.type !== "pickup");
+  const { reqs, consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
@@ -34,14 +30,6 @@ export default function HomeV2() {
 
   const busOn = bus.data?.running ? bus.data : null;
   const soon = booking && booking.left <= 60 ? booking : null;
-  /* 선생님과 나: 오늘 오간 투약·귀가 */
-  /* 오늘 하원·투약: 진행 중이면 모두, 없으면 오늘 끝난 것(팀 홈과 같은 규칙) */
-  const careOf = (type: "pickup" | "medication") => {
-    const all = items.filter((r) => r.type === type && r.status !== "rejected" && (r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
-    const active = all.filter((r) => r.status !== "completed");
-    return active.length ? active : all;
-  };
-  const careKinds = (["pickup", "medication"] as const).filter((t) => careOf(t).length > 0);
   const loading = me.isPending || today.isPending || reqs.isPending;
 
   return (
@@ -88,8 +76,8 @@ export default function HomeV2() {
             ) : null}
 
 
-            <section className="grp" aria-label="오늘 알림장">
-              <p className="sec">오늘 알림장</p>
+            <section className="grp">
+              <h2 className="sec">오늘 알림장</h2>
               {note ? <TodayNote note={note} /> : (
                 <div className="card" style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
                   <Buddy face="waiting" className="size-16 shrink-0" />
@@ -98,14 +86,8 @@ export default function HomeV2() {
               )}
             </section>
 
-            {(careKinds.length > 0 || actNow.length > 0) && (
-              <section className="grp" aria-label="오늘 확인할 일">
-                <div className="between"><p className="sec">오늘 확인할 일</p>{actNow.length > 3 && <Link className="small" to="/parent/requests" style={{ textDecoration: "none" }}>모두 보기</Link>}</div>
-                {/* 하원·투약은 오늘 요청이 있을 때만 칸을 띄운다(12/22 성주) */}
-                {careKinds.length > 0 && <div className={`tiles n${careKinds.length}`}>{careKinds.map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>}
-                {actNow.length > 0 && <div className="card rlist">{actNow.slice(0, 3).map((r) => <TodoRow key={r.id} r={r} />)}</div>}
-              </section>
-            )}
+            {/* 확인할 일: 같은 일은 한 줄로 묶음. 웹 넓은 화면에서는 오른쪽 칸에 같은 내용이 있어 여기서는 숨긴다(12/22 점검) */}
+            <TodayTodo className="home-todo" />
 
             {/* 하원 버스는 운행 중일 때만(12/22 성주). 운행 전에는 칸을 띄우지 않는다 */}
             {SHOW_OPTIONAL_FEATURES && busOn && <BusCard b={busOn} />}
@@ -130,17 +112,6 @@ export default function HomeV2() {
   );
 }
 
-/** 확인할 일 한 줄: 보호자가 할 일이 있는 요청 */
-function TodoRow({ r }: { r: RequestSummary }) {
-  return (
-    <Link className="rrow" to={`/parent/requests/${r.id}`}>
-      <span className="ric act" aria-hidden="true">{Ic[r.type === "consultation" ? "tConsult" : r.type === "complaint" ? "tComplaint" : r.type === "medication" ? "tMed" : r.type === "pickup" ? "tPickup" : "tInquiry"]}</span>
-      <span className="rmain"><span className="rst"><span className="act">{term(r.next_action!)}</span></span><b>{r.title ?? `${TYPE_LABEL[r.type] ?? ""} 요청`}</b></span>
-      {Ic.chev}
-    </Link>
-  );
-}
-
 /** P3 오늘 알림장 카드 */
 function TodayNote({ note }: { note: DailyNote }) {
   const photo = note.photos?.[0];
@@ -152,31 +123,6 @@ function TodayNote({ note }: { note: DailyNote }) {
         <p className="muted">{noMd(noteItem(note, "child") || noteItem(note, "day"))}</p>
         <p className="small">선생님 · {hm(note.sent_at)}</p>
       </div>
-    </Link>
-  );
-}
-
-/** 오늘 하원·투약 칸: 요청이 없으면 '오늘 요청 없음', 있으면 보호자가 쓴 내용 그대로와 상태 */
-function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: RequestSummary[] }) {
-  return (
-    <section className="card tile">
-      <span className="tile-h"><span className="ric" aria-hidden="true">{type === "pickup" ? Ic.tPickup : Ic.tMed}</span><b>{type === "pickup" ? "하원" : "투약"}</b></span>
-      {reqs.length ? <div className="tile-lines">{reqs.map((r) => <CareLine key={r.id} type={type} r={r} />)}</div> : <p className="tile-none">오늘 요청 없음</p>}
-    </section>
-  );
-}
-function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummary }) {
-  const care = useRequest(r.id).data?.care;
-  /* 시간은 보호자가 쓴 그대로("점심 먹고" 같은 글도 있다). 시:분:초면 시:분까지만 */
-  const t = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
-  const main = type === "pickup" ? care?.pickup_name || care?.pickup_relation : care?.medication_name;
-  const sub = [type === "pickup" ? t(care?.pickup_time) : t(care?.medication_time), type === "pickup" && care?.pickup_name ? care?.pickup_relation : null].filter(Boolean).join(" · ");
-  const done = r.status === "completed";
-  return (
-    <Link className={`tile-line${!done && r.next_action ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
-      <b>{main || r.title || `${TYPE_LABEL[r.type]} 요청`}</b>
-      {sub && <span>{sub}</span>}
-      <em className={done ? "done" : r.next_action ? "act" : ""}>{term(r.next_action ?? r.status_label)}</em>
     </Link>
   );
 }

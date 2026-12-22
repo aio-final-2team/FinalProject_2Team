@@ -5,6 +5,7 @@ import { Suspense, useEffect, type ReactNode } from "react";
 import { MainLogo } from "@/components/Brand";
 import { nameI } from "@/domain/notes";
 import { BUDDY, useChild, useTodayRequests } from "./data";
+import { WebRail } from "./Todo";
 import "./pv2.css";
 
 const S = (w: number, sw = 1.8) => ({ width: w, height: w, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: sw, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true });
@@ -58,11 +59,14 @@ export function ParentV2Layout() {
   const nav = useNavigate();
   const isOn = (t: (typeof TABS)[number]) => t.on.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const buddy = TABS[2];
+  /* 웹 오른쪽 칸은 홈에만(12/22 성주 A안: 요청·피드·전체는 본문만 넓게) */
+  const rail = pathname === "/parent/home";
+  const wide = ["/parent/feed", "/parent/requests", "/parent/all"].includes(pathname);
   /* 떠 있는 밝게·어둡게 버튼은 이 틀에서 숨긴다(아래 탭을 가린다) */
   useEffect(() => { document.documentElement.classList.add("pv2-on"); return () => document.documentElement.classList.remove("pv2-on"); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return (
-    <div className="pv2">
+    <div className={`pv2${rail ? " has-rail" : wide ? " wide" : ""}`}>
       {/* 넓은 화면(1024px 이상): 팀 서버 학부모 화면처럼 왼쪽 메뉴. 아래 탭과 같은 항목, 유치온 친구는 맨 아래 카드 */}
       <aside className="side" aria-label="주 메뉴">
         <Link to="/parent/home" className="side-logo" aria-label="유치온 홈"><MainLogo className="h-7" /></Link>
@@ -86,6 +90,7 @@ export function ParentV2Layout() {
       <Suspense fallback={<main className="body"><div className="skel" /></main>}>
         <Outlet />
       </Suspense>
+      {rail && <WebRail />}
       <nav className="tabs t5" aria-label="주 메뉴" data-bottom-bar>
         {TABS.map((t) => {
           const on = isOn(t);

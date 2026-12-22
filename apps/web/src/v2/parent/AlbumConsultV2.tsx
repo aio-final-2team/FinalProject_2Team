@@ -6,11 +6,11 @@ import { kstDate, kstDay } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, noMd } from "@/domain/notes";
-import { term } from "@/domain/wording";
 import { GrowthVideoCard } from "@/features/feed/GrowthVideoCard";
 import { useSession } from "@/app/session";
 import { BackTop, Ic } from "./ParentV2Layout";
-import { hm, md, useChild, useTodayBooking, useTodayRequests, when } from "./data";
+import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
+import { ReqLine } from "./Todo";
 
 type Tab = "mine" | "class" | "video";
 
@@ -88,12 +88,9 @@ export function ConsultV2() {
   const booked = list.filter((r) => !done(r) && !r.next_action && r.status === "sent_or_booked");
   const waiting = list.filter((r) => !done(r) && !r.next_action && r.status !== "sent_or_booked");
   const past = list.filter(done);
-  const row = (r: (typeof list)[number], to: string, hint: string, strong = false) => (
-    <Link key={r.id} className="li" to={to}>
-      <div className="grow"><p className="d" style={strong ? { color: "var(--now-ink)", fontWeight: 700 } : undefined}>{hint}</p><p className="t">{noMd(r.title ?? "상담")}</p></div>
-      {Ic.chev}
-    </Link>
-  );
+  /* 12/22 점검: 다른 화면과 같은 상태 칩 한 줄 */
+  const rows = (rs: typeof list, to: (r: (typeof list)[number]) => string, showWhen = false) => <div className="card rlist">{rs.map((r) => <ReqLine key={r.id} r={r} to={to(r)} showWhen={showWhen} />)}</div>;
+  const toReq = (r: (typeof list)[number]) => `/parent/requests/${r.id}`;
   return (
     <>
       <BackTop to="/parent/all" label="전체" title="상담" />
@@ -108,12 +105,12 @@ export function ConsultV2() {
         )}
         {reqs.isPending ? <div className="skel" /> : (
           <>
-            {todo.length > 0 && <><p className="sec">할 일</p><div className="card flush"><div className="list">{todo.map((r) => row(r, `/parent/requests/${r.id}`, term(r.next_action ?? ""), true))}</div></div></>}
-            {booked.length > 0 && <><p className="sec">예정</p><div className="card flush"><div className="list">{booked.map((r) => row(r, `/parent/consultations/${r.id}/room`, term(r.status_label)))}</div></div></>}
-            {waiting.length > 0 && <><p className="sec">선생님 확인 중</p><div className="card flush"><div className="list">{waiting.map((r) => row(r, `/parent/requests/${r.id}`, `${term(r.status_label)} · ${when(r.updated_at)}`))}</div></div></>}
+            {todo.length > 0 && <section className="grp" aria-labelledby="cs-todo"><h2 className="sec" id="cs-todo">할 일</h2>{rows(todo, toReq)}</section>}
+            {booked.length > 0 && <section className="grp" aria-labelledby="cs-booked"><h2 className="sec" id="cs-booked">예정</h2>{rows(booked, (r) => `/parent/consultations/${r.id}/room`)}</section>}
+            {waiting.length > 0 && <section className="grp" aria-labelledby="cs-wait"><h2 className="sec" id="cs-wait">선생님 확인 중</h2>{rows(waiting, toReq, true)}</section>}
             {!today && !todo.length && !booked.length && !waiting.length && <div className="card"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담이 필요하면 묻고 전하기에서 말해 주세요. 선생님이 시간을 골라 보내 드려요.</p></div>}
             {past.length > 0 && (more
-              ? <><p className="sec">지난 상담</p><div className="card flush"><div className="list">{past.map((r) => row(r, `/parent/requests/${r.id}`, `${term(r.status_label)} · ${when(r.updated_at)}`))}</div></div></>
+              ? <section className="grp" aria-labelledby="cs-past"><h2 className="sec" id="cs-past">지난 상담</h2>{rows(past, toReq, true)}</section>
               : <button type="button" className="fold" onClick={() => setMore(true)}><span>지난 상담 {past.length}건</span>{Ic.chev}</button>)}
             <p className="cnote">상담 신청은 가운데 묻고 전하기에서 할 수 있어요</p>
           </>
