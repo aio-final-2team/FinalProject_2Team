@@ -62,15 +62,16 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
                     type="button"
                     onClick={() => (onCover && coverOk ? onCover(isCover ? null : p.id) : setView(p.id))}
                     aria-pressed={onCover && coverOk ? isCover : undefined}
-                    aria-label={onCover && coverOk ? (isCover ? "대표 사진, 누르면 뺍니다" : "대표 사진으로 고르기") : `${p.status === "processing" ? "정리 중인 사진" : p.status === "blurry" ? "흐린 사진" : "사진"} 크게 보기`}
+                    aria-label={onCover && coverOk ? (isCover ? "대표 사진, 누르면 뺍니다" : "대표 사진으로 고르기") : `${p.status === "processing" ? "정리 중인 사진" : p.status === "failed" ? "정리하지 못한 사진" : p.status === "blurry" ? "흐린 사진" : "사진"} 크게 보기`}
                     className={`relative block aspect-square w-full overflow-hidden rounded-xl transition-[transform,box-shadow] duration-200 active:scale-[.97] ${isCover ? "ring-[3px] ring-inset ring-accent" : ""}`}
                   >
-                    <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""}`}>
+                    <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" || p.status === "failed" ? "grayscale" : ""}`}>
                       {p.status === "processing" && <PhotoProcessing />}
                     </AuthPhoto>
                     {/* 대표로 고르는 순간 '대표' 표시가 튀어 오른다(나타날 때만, 기초규칙 5장) */}
                     {isCover && <span className="absolute left-1 top-1 rounded-[6px] bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
                     {p.status === "blurry" && <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-1.5 py-0.5 text-caption font-bold text-card">흐림</span>}
+                    {p.status === "failed" && <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-1.5 py-0.5 text-caption font-bold text-card">정리 못함</span>}
                   </button>
                 </li>
               );
@@ -90,7 +91,7 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
           <>
             <AuthPhoto photo={viewing} alt="오늘 올린 사진" fit="contain" className="max-h-[52dvh] w-full rounded-2xl bg-g" />
             <p className="text-footnote text-ink2">
-              {viewing.status === "processing" ? "아이별로 정리하고 있어요." : viewing.status === "blurry" ? "흐린 사진이라 활동 찾기와 대표 사진에서 뺐어요." : "정리된 사진이라 활동 찾기에 자동으로 써요."}
+              {viewing.status === "failed" ? "정리하지 못한 사진이에요. 활동 사진에서 다시 올려 주세요." : viewing.status === "processing" ? "아이별로 정리하고 있어요." : viewing.status === "blurry" ? "흐린 사진이라 활동 찾기와 대표 사진에서 뺐어요." : "정리된 사진이라 활동 찾기에 자동으로 써요."}
             </p>
           </>
         )}

@@ -8783,6 +8783,7 @@ components:
           - ready
           - published
           - removed
+          - failed
           title: Status
         media_type:
           type: string
@@ -11965,6 +11966,7 @@ components:
           - photo_face_candidate
           - feed_comment
           - join_requested
+          - class_photo_failed
           title: Kind
         title:
           type: string
@@ -14303,6 +14305,7 @@ components:
           - ready
           - published
           - removed
+          - failed
           title: Status
         media_type:
           type: string
