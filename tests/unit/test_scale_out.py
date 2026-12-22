@@ -78,12 +78,24 @@ def test_node_runs_only_what_was_picked_and_never_migrates(profiles, expected):
     services = config(("db", "redis", "media", "node"), profiles)["services"]
     assert set(services) == expected
     assert not any("beat" in (service.get("command") or []) for service in services.values())
-    # 전원이 끊겼다 켜질 때 Docker가 옛 판을 먼저 띄우면 안 돼요. 새 판을 받은 뒤에 node.sh가 띄워요.
-    assert {service["restart"] for service in services.values()} == {"on-failure"}
     if "api" in expected:
         api = services["api"]
         assert api["entrypoint"] == ["uvicorn"] and api["command"][0] == "app.main:app"
         assert [(p["host_ip"], p["target"]) for p in api["ports"]] == [("10.0.0.5", 8000)]
+
+
+def test_node_first_kills_what_docker_brought_back_after_a_power_cut(tmp_path):
+    log = tmp_path / "calls"
+    (tmp_path / "docker").write_text(f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nif [[ $1 == ps ]]; then printf "%s\\n" $LEFT; fi\n')
+    # 정리한 다음 첫 할 일(폴더 붙이기)에 닿으면 멈춰요.
+    (tmp_path / "mountpoint").write_text(f'#!/usr/bin/env bash\necho mount >> "{log}"\nkill $PPID\n')
+    for name in ("docker", "mountpoint"):
+        (tmp_path / name).chmod(0o755)
+    for left, killed in (("old1 old2", ["kill old1 old2"]), ("", [])):
+        log.unlink(missing_ok=True)
+        subprocess.run(["bash", str(ROOT / "infra/scale/node.sh")], env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", LEFT=left),
+                       capture_output=True, timeout=20, check=False)
+        assert log.read_text().splitlines() == ["ps -q", *killed, "mount"]
 
 
 def test_backup_refuses_when_data_lives_outside(tmp_path):

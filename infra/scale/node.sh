@@ -29,6 +29,9 @@ stop() {
 }
 [[ ${1:-} == stop ]] && { cd "$app" && stop; exit; }
 
+# 전원이 갑자기 끊겼다 켜지면 Docker가 옛 컨테이너를 먼저 띄워요. 옛 판이 DB에 붙지 않게 바로 꺼요.
+# 남겨 두면 새 판으로 바꿀 때 사진 worker가 끝나기를 1분 기다리는 동안 api도 멈춰 있어요.
+docker ps -q | xargs -r docker kill >/dev/null
 log "켜짐 (부팅하고 $(cut -d. -f1 /proc/uptime)초)"
 up='' seen=$SECONDS
 while :; do
