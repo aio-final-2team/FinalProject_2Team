@@ -75,10 +75,12 @@ def test_purge_removes_cancel_reason_and_migration_roundtrips(db_client, seeded_
     rid, _, bid, _ = booked(db_client, seeded_db, "legacy")
     assert cancel(db_client, seed.TEACHER, bid).status_code == 200
     with seeded_db.begin() as c:
+        assert c.scalar(told := text("SELECT count(*) FROM notifications WHERE strpos(body,:reason)>0"), {"reason": REASON}) == 1
         c.execute(text("UPDATE children SET withdrawn_at=now()-interval '366 days' WHERE id=:id"), {"id": seed.CHILD})
     assert purge_withdrawn.purge_due() >= 1
     with seeded_db.connect() as c:
         detail = c.scalar(text("SELECT detail FROM events WHERE action='cancelled' AND detail->>'booking_id'=:id"), {"id": bid})
+        assert c.scalar(told, {"reason": REASON}) == 0  # 이유가 적힌 알림도 함께 지워요
     assert detail["cancelled_by"] == "teacher" and "reason_text" not in detail
     command.downgrade(alembic_config, "-1")
     command.upgrade(alembic_config, "head")
