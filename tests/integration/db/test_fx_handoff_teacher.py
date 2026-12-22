@@ -20,6 +20,7 @@ from tests.integration.db.test_request_lock_timeout import handoff_reasons
 
 VISIT = ("consultation", "[TEST] 내일 담임과 만나고 싶어요.")
 ASK = ("inquiry", QUESTION)
+COMPLAINT = ("complaint", "[TEST] 안내가 늦어서 속상했어요.")
 ASK_MORE = ("inquiry", "[TEST] 준비물은 무엇인가요?")
 
 
@@ -42,6 +43,23 @@ def registered(engine, kind, *parts, **flags):
 def give_up(*keys):
     for key in keys:
         entry.run_dispatch(key, handoff=True)
+
+
+def give_up_repeatedly(engine, rid, key):
+    """재전송과 순회가 겹쳐 동시에, 그리고 뒤에 또 넘긴다."""
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(give_up, [key, key]))
+    give_up(key)
+    with engine.connect() as conn:
+        assert next(r for r in dispatches(conn, rid) if r["id"] == key)["status"] == "done"
+
+
+def staff_alerts(engine, rid):
+    with engine.connect() as conn:
+        return conn.execute(text("""
+            SELECT kind,recipient_id,body FROM notifications WHERE request_id=:id AND recipient_id<>:parent
+            ORDER BY created_at,id
+        """), dict(id=rid, parent=seed.PARENT)).all()
 
 
 def outcome(engine, rid):
@@ -128,22 +146,33 @@ def test_consultation_cut_after_answer_alerts_teacher_once(seeded_db, db_client,
             card = conn.scalar(text("SELECT id FROM cards WHERE request_id=:id"), dict(id=rid))
         assert decide(db_client, card).status_code == 200
 
-    def staff_alerts():
-        with seeded_db.connect() as conn:
-            return conn.execute(text("""
-                SELECT kind,recipient_id,body FROM notifications WHERE request_id=:id AND recipient_id<>:parent
-                ORDER BY created_at,id
-            """), dict(id=rid, parent=seed.PARENT)).all()
-
     first = ("new_card", seed.TEACHER, None)
-    assert staff_alerts() == [first]
-    # 재전송과 순회가 겹쳐 동시에, 그리고 뒤에 또 불러도 한 번만 알린다.
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        list(pool.map(give_up, [visit, visit]))
-    give_up(visit)
-    with seeded_db.connect() as conn:
-        assert next(r for r in dispatches(conn, rid) if r["id"] == visit)["status"] == "done"
-    assert staff_alerts() == [first, ("new_card", seed.TEACHER, "상담 요청을 검토함에서 확인해 주세요.")]
+    assert staff_alerts(seeded_db, rid) == [first]
+    give_up_repeatedly(seeded_db, rid, visit)
+    assert staff_alerts(seeded_db, rid) == [first, ("new_card", seed.TEACHER, "상담 요청을 검토함에서 확인해 주세요.")]
+
+
+@pytest.mark.parametrize("cut,name", [(ASK, "문의를"), (COMPLAINT, "민원을")], ids=["inquiry", "complaint"])
+def test_question_cut_after_consultation_alerts_teacher_once(seeded_db, evidence, cut, name):
+    """상담으로 접수한 글에서 상담은 끝나고 섞인 문의나 민원만 끊겨도 담임에게 한 번 알린다."""
+    rid, (visit, other) = registered(seeded_db, "consultation", VISIT, cut)
+    with patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
+        entry.run_dispatch(visit)
+    before = staff_alerts(seeded_db, rid)
+    give_up_repeatedly(seeded_db, rid, other)
+    assert staff_alerts(seeded_db, rid) == [*before, ("new_card", seed.TEACHER, f"{name} 검토함에서 확인해 주세요.")]
+    assert seed.DIRECTOR not in {a.recipient_id for a in staff_alerts(seeded_db, rid)}
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_consultation_and_question_alert_teacher_once(seeded_db, order):
+    """상담으로 접수한 글에서 상담과 문의가 함께 끊기면 상담 카드 알림 하나로 알린다."""
+    rid, keys = registered(seeded_db, "consultation", VISIT, ASK)
+    give_up(*(keys[i] for i in order))
+    give_up(*keys)
+    cards, alerts, _ = outcome(seeded_db, rid)
+    assert [(c.kind, c.assignee_id) for c in cards] == [("reply_draft", seed.TEACHER)]
+    assert alerts == [("new_card", seed.TEACHER)]
 
 
 def test_uncertain_consultation_still_reaches_director(seeded_db):

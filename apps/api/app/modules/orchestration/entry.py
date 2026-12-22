@@ -44,6 +44,7 @@ BY_HAND = {
     "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
     "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
 }
+REVIEW_NAMES = {"inquiry": "문의를", "complaint": "민원을", "consultation": "상담 요청을"}
 NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
 
 
@@ -635,12 +636,12 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     _advance(conn, req, claim, result)
             self.review_pending(claim)
             if reason == "card_missing":
-                self.tell_cut_consultation()
+                self.notify_review_only()
 
-    def tell_cut_consultation(self):
-        """공개 카드 없이 검토함에만 남은 끊긴 상담을 담임에게 한 번 알린다.
+    def notify_review_only(self):
+        """공개 카드 없이 검토함에만 남은 끊긴 문의·민원·상담을 담임에게 한 번 알린다.
 
-        함께 끊긴 회신이 있으면 그 카드 알림 하나로 충분하다. 접수 종류의 항목이 닫힌 뒤, 이번 넘기기에서 나간 알림이 없을 때만 보낸다.
+        함께 끊긴 접수 종류의 항목이 있으면 그 카드 알림 하나로 충분하다. 접수 종류의 항목이 닫힌 뒤, 이번 넘기기에서 나간 알림이 없을 때만 보낸다.
         """
         from app.modules.notifications.notifications import enqueue
 
@@ -651,29 +652,29 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             req, _ = _request(conn, event, lock=True)
             if not req:
                 return
-            args = dict(org=event.org_id, rid=event.incident_id, version=event.input_version, type=event.request_type)
             for review in conn.execute(text("""
                 WITH cut AS (
                     SELECT d.id,d.work_type,max(e.created_at) AS at FROM agent_dispatch d JOIN events e
                       ON (e.org_id,e.request_id,e.detail->>'dispatch_id')=(d.org_id,d.incident_id,d.id::text)
                     WHERE d.org_id=:org AND d.incident_id=:rid AND d.input_version=:version AND d.seq IS NOT NULL
                       AND e.detail->>'handoff_reason'='card_missing' GROUP BY d.id,d.work_type)
-                SELECT r.id,coalesce(r.assignee_id,(SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active
+                SELECT r.id,cut.work_type,coalesce(r.assignee_id,(SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active
                                                     ORDER BY id LIMIT 1)) AS recipient,
                        greatest((SELECT min(at) FROM cut),cut.at-interval '5 minutes') AS since
                 FROM cut JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(:org,cut.id)
-                WHERE cut.work_type='consultation' AND r.kind='needs_info' AND r.card_id IS NULL
+                WHERE cut.work_type=ANY(:kinds) AND r.kind IN ('needs_info','reply_draft') AND r.card_id IS NULL
                   AND r.status IN ('pending','unassigned') AND NOT EXISTS (
                     SELECT FROM agent_dispatch m WHERE m.org_id=:org AND m.incident_id=:rid AND m.input_version=:version
                       AND m.work_type=:type AND m.seq IS NOT NULL AND m.status='open')
                 ORDER BY r.id
-            """), args).all():
+            """), dict(org=event.org_id, rid=event.incident_id, version=event.input_version, type=event.request_type,
+                      kinds=list(REVIEW_NAMES))).all():
                 if review.recipient and not conn.scalar(text("""
                     SELECT EXISTS (SELECT FROM notifications WHERE org_id=:org AND request_id=:rid
                       AND recipient_id=:recipient AND created_at>=:since)
                 """), dict(org=event.org_id, rid=req["id"], recipient=review.recipient, since=review.since)):
                     enqueue(conn, dict(card_id=None, created_at=datetime.now(KST)), req, review.recipient, "new_card",
-                            "상담 요청을 검토함에서 확인해 주세요.", dedupe_key=f"handoff_review:{review.id}:{review.recipient}")
+                            f"{REVIEW_NAMES[review.work_type]} 검토함에서 확인해 주세요.", dedupe_key=f"handoff_review:{review.id}:{review.recipient}")
 
 
 def _manual(item, problem):
