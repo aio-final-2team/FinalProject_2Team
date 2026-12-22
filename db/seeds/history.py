@@ -54,7 +54,7 @@ def at(day, clock):
 
 @lru_cache(maxsize=1)
 def manifest():
-    rows = json.loads((faces.FIXTURE_DIR / "manifest.json").read_text())["photos"]
+    rows = faces.fixture_manifest()["photos"]
     return {row["file"]: [UUID(child["child_id"]) for child in row["children"]] for row in rows}
 
 
@@ -62,7 +62,7 @@ def solo(name, index):
     """그 아이 혼자 나온 가상 사진의 index번째 파일이에요."""
     child = CHILDREN[name]["id"]
     return sorted(file for file, children in manifest().items()
-                  if file.startswith("scenes/solo-") and children == [child])[index]
+                  if file.startswith(("scenes/solo-", "sun/scenes/sun-solo-")) and children == [child])[index]
 
 
 def post_files(post):
@@ -184,6 +184,8 @@ def menu_line(connection, day):
 
 def seed_notes(connection, days):
     present = set(connection.scalars(text("SELECT id FROM children WHERE org_id=:org"), {"org": seed.ORG}))
+    left = set(connection.scalars(text("SELECT id FROM children WHERE org_id=:org AND withdrawn_at IS NOT NULL"),
+                                  {"org": seed.ORG}))
     parents = {child["id"]: guardians(connection, child["id"]) for child in seed.CHILDREN if child["id"] in present}
     notes, events, notices = [], [], []
     for recent, day in enumerate(days):
@@ -192,8 +194,9 @@ def seed_notes(connection, days):
         for key, (classroom, teacher) in CLASSES.items():
             plan, input_id = NOTES[template][key], hid("input", key, day)
             children = [c for c in seed.CHILDREN if c["classroom_id"] == classroom and c["id"] in present]
-            lines = plan.get("lines") or [plan["line"]]
-            memos = {child["id"]: lines[(index + 7 * template) % len(lines)] for index, child in enumerate(children)}
+            lines = plan["lines"]
+            memos = {child["id"]: lines[(index + 7 * template) % len(lines)] for index, child in enumerate(children)
+                     if child["id"] not in left}
             cover = connection.scalar(text("""
                 SELECT id FROM class_photos WHERE org_id=:org AND classroom_id=:class AND taken_on=:day
                   AND status='published' ORDER BY created_at,id LIMIT 1
@@ -202,8 +205,9 @@ def seed_notes(connection, days):
             items = [{"title": title, "text": body, "sources": ["teacher"], "confirmed": True, "photo_ids": [],
                       "cover_photo_id": str(cover) if index == 0 else None}
                      for index, (title, body) in enumerate(plan["activities"])] if cover else []
-            activities = ("\n".join(f"{title}: {body}" for title, body in plan["activities"]) if cover
-                          else " ".join(body for _, body in plan["activities"]))
+            titled = "\n".join(f"{title}: {body}" for title, body in plan["activities"])
+            plain = " ".join(body for _, body in plan["activities"])
+            activities = titled if cover else plain
             written, confirmed, sent = at(day, "16:05"), at(day, "16:25"), at(day, "16:40")
             if not connection.scalar(text("""
                 INSERT INTO daily_note_inputs(id,org_id,classroom_id,note_date,activities,supplies,draft_status,
@@ -214,7 +218,25 @@ def seed_notes(connection, days):
             """), {"id": input_id, "org": seed.ORG, "class": classroom, "day": day, "activities": activities,
                    "supplies": plan["supplies"], "teacher": teacher, "written": written, "items": json.dumps(items),
                    "memos": json.dumps([{"child_id": str(k), "memo": v} for k, v in memos.items()])}):
-                continue  # 그날 알림장을 사람이 이미 만들었으면 손대지 않아요.
+                # 이 시드가 넣은 그대로인 입력이면 글도 메모도 없는 아이 것만 더 넣고, 사람이 만든 날은 손대지 않아요.
+                saved = connection.execute(text("""
+                    SELECT activities,child_memos,ARRAY(SELECT child_id FROM daily_notes
+                        WHERE org_id=:org AND note_date=:day) AS noted
+                    FROM daily_note_inputs WHERE id=:id AND org_id=:org AND author_id=:teacher AND created_at=:written
+                      AND draft_status='succeeded' AND supplies=:supplies AND activities IN (:titled,:plain) FOR UPDATE
+                """), {"id": input_id, "org": seed.ORG, "day": day, "teacher": teacher, "written": written,
+                       "supplies": plan["supplies"], "titled": titled, "plain": plain}).mappings().one_or_none()
+                if saved is None:
+                    continue
+                taken = set(saved["noted"]) | {UUID(memo["child_id"]) for memo in saved["child_memos"]}
+                memos = {child: memo for child, memo in memos.items() if child not in taken}
+                if not memos:
+                    continue
+                activities = saved["activities"]
+                connection.execute(text("""UPDATE daily_note_inputs
+                    SET child_memos=child_memos || CAST(:memos AS jsonb) WHERE id=:id AND org_id=:org"""),
+                    {"id": input_id, "org": seed.ORG, "memos": json.dumps(
+                        [{"child_id": str(k), "memo": v} for k, v in memos.items()])})
             connection.execute(text("""
                 INSERT INTO cards(id,org_id,subject_type,subject_id,kind,status,assignee_id,draft,due_at,version,
                     created_at,updated_at,closed_at)
@@ -229,6 +251,8 @@ def seed_notes(connection, days):
             if meal:
                 common.append(meal)
             for index, child in enumerate(children):
+                if child["id"] not in memos:
+                    continue
                 note_id = hid("note", child["id"], day)
                 content = json.dumps({"items": common + [{"key": "child", "label": "아이 메모",
                     "value": memos[child["id"]], "source": {"type": "teacher_input"}}]}, ensure_ascii=False)
@@ -512,6 +536,7 @@ def event_day(on):
 def seed_meetups(connection, on, now):
     saturday = on + timedelta(days=(5 - on.weekday()) % 7 or 7)  # 다음 토요일. weekend -1은 지지난 토요일이에요.
     for spec in COMMUNITY["meetups"]:
+        classroom = CLASSES[spec["class"]][0]
         meetup_id, organizer = hid("meetup", spec["key"]), USERS[spec["organizer"]]["id"]
         slots = []
         for index, slot in enumerate(spec["slots"]):
@@ -527,7 +552,7 @@ def seed_meetups(connection, on, now):
             SELECT :id,:org,:class,:organizer,:title,:place,:created
             WHERE EXISTS (SELECT 1 FROM users WHERE id=:organizer AND org_id=:org AND is_active)
             ON CONFLICT DO NOTHING RETURNING id
-        """), {"id": meetup_id, "org": seed.ORG, "class": seed.CLASS_STAR, "organizer": organizer,
+        """), {"id": meetup_id, "org": seed.ORG, "class": classroom, "organizer": organizer,
                "title": spec["title"], "place": spec["place"], "created": created}):
             continue
         connection.execute(text("""INSERT INTO class_meetup_slots(id,org_id,meetup_id,start_at,end_at)
@@ -546,7 +571,7 @@ def seed_meetups(connection, on, now):
                                {"slot": slots[0]["id"], "id": meetup_id})
             log(connection, organizer, "class_meetup_fixed", fixed, meetup_id=str(meetup_id))
             for child in seed.CHILDREN:
-                for parent in child["guardian_ids"] if child["classroom_id"] == seed.CLASS_STAR else []:
+                for parent in child["guardian_ids"] if child["classroom_id"] == classroom else []:
                     notify(connection, parent, "class_meetup_fixed", f"history:meetup:{spec['key']}:{parent}", fixed,
                            body=spec["title"] + " · " + notification_title("class_meetup_fixed"),
                            read=fixed + timedelta(hours=2))

@@ -56,6 +56,9 @@ def resolution(check, old, new):
         return "keep"
     sentence = check.get("sentence")
     if sentence:
+        # 초안에서 빼 둔 준비물을 교사가 확인하면 원문 그대로 다시 넣어요. 교사가 고친 게 아니에요.
+        if not before and any(sentence in v for v in after):
+            return "keep"
         if any(sentence in v and v in after for v in before):
             return "keep"
         removed = [v.replace(sentence, "", 1) for v in before]
@@ -205,10 +208,10 @@ class Batch(note_audit.Batch):
                     dict(org=self.org_id, child=child, note=str(note), pending=self.pending))
 
 
-def suggest(user, classroom_id, body, photos, records, names):
+def suggest(user, classroom_id, body, photos, records, names, skipped=()):
     start = monotonic()
     with ai_runs.ai_run("photo_activity", "suggest", org_id=user.org_id, target_type="classroom", target_id=classroom_id):
-        result, provider = note_activities.suggest(body, photos, records, names)
+        result, provider = note_activities.suggest(body, photos, records, names, skipped)
     if not _uses_photo_model(provider):
         return result, provider, {}
     # shortcut: 직접 작성(manual_switch)은 웹의 선택 신호를 받기 전까지 미관측이라 키를 넣지 않는다.

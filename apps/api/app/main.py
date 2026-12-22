@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import os
 
 import anyio
 from fastapi import BackgroundTasks, FastAPI
@@ -66,6 +67,12 @@ app.add_middleware(
 app.middleware("http")(request_id_middleware)
 install_error_handlers(app)
 app.include_router(api_router)
+if os.getenv("METRICS_ENABLED", "false").lower() == "true":
+    from prometheus_fastapi_instrumentator import Instrumentator
+
+    Instrumentator(should_ignore_untemplated=True, excluded_handlers=["/metrics"]).instrument(app).expose(
+        app, include_in_schema=False
+    )
 
 
 @app.get("/health", tags=["health"])

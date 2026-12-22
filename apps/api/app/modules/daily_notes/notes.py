@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.core.db import transaction
 from app.core.photos import profile_view
 from app.core.errors import ApiError
-from app.core.note_content import validate_content
+from app.core.note_content import restore_supplies, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
@@ -42,20 +42,22 @@ def suggest_activities(user, classroom_id, body):
         homeroom = connection.scalar(text("""SELECT EXISTS (SELECT 1 FROM classroom_staff
             WHERE org_id=:org AND classroom_id=:class AND user_id=:user AND is_homeroom
               AND (valid_from IS NULL OR valid_from<=:today) AND (valid_to IS NULL OR valid_to>=:today))"""), values)
-        virtual = connection.scalar(text("SELECT is_virtual FROM organizations WHERE id=:org"), values)
-        note_activities.suggest_access(user.role, homeroom, virtual)
+        note_activities.suggest_access(user.role, homeroom)
         require_complete(user)
         target = review.user_scope(connection, user, classroom_id)
-        photos = photos_port.activity_photos(connection, user, target, body.photo_ids, record=audit.transfer)
-        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
+        rows = []
+        photos = photos_port.activity_photos(connection, user, target, body.photo_ids, record=rows.extend)
+        faces, allowed = note_activities.suggestion_consent(connection, user.org_id, classroom_id, body.photo_ids)
+        skipped = note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id, faces, allowed)
+        audit.transfer(rows, {p["id"] for p in photos} - {p.photo_id for p in skipped})
         records = list(connection.scalars(text("""SELECT body FROM daily_records
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
             ORDER BY child_id,created_at,id"""), values))
         names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))
-    result, provider, metrics = audit.suggest(user, classroom_id, body, photos, records, names)
+    result, provider, metrics = audit.suggest(user, classroom_id, body, photos, records, names, skipped)
     from app.modules.feed.feed import record as record_event
     with transaction() as connection:
-        record_event(connection, user, "note_activities_suggested", photo_count=len(photos),
+        record_event(connection, user, "note_activities_suggested", photo_count=len(photos) - len(skipped),
                      activity_count=len(result.activities), provider=provider, **metrics)
     return result
 
@@ -454,13 +456,17 @@ def patch(user, note_id, body):
         remaining = [c for c in note["open_checks"] if c["id"] not in body.resolved_checks]
         if body.confirm and remaining:
             raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
+        content = restore_supplies(
+            body.content.model_dump(mode="json", exclude_none=True) if body.content is not None else note["content"],
+            note["open_checks"], body.resolved_checks, connection.scalar(text(
+                "SELECT supplies FROM daily_note_inputs WHERE id=:id"), {"id": note["input_id"]}))
+        validate_content(content)
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), open_checks=CAST(:checks AS jsonb),
                 status=:status, confirmed_by=:actor, confirmed_at=:at, version=version+:increment
             WHERE id=:id AND org_id=:org RETURNING *
-        """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining), "increment": int(body.content is not None),
-               "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True)
-                                     if body.content is not None else note["content"]),
+        """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining), "increment": int(body.content is not None or content != note["content"]),
+               "content": json.dumps(content),
                "status": "ready" if body.confirm else ("needs_check" if remaining else "draft"),
                "actor": user.id if body.confirm else None, "at": datetime.now(KST) if body.confirm else None}).mappings().one()
         if updated["content"] != note["content"]:
@@ -508,7 +514,9 @@ def correct(user, note_id, body):
             UPDATE daily_notes SET content=CAST(:content AS jsonb), corrected_at=:now, version=version+1
             WHERE id=:id AND org_id=:org RETURNING *
         """), {"id": note_id, "org": user.org_id, "now": now,
-               "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True))}).mappings().one()
+               "content": json.dumps(restore_supplies(body.content.model_dump(mode="json", exclude_none=True), [], [],
+                   connection.scalar(text("SELECT supplies FROM daily_note_inputs WHERE id=:id"),
+                                     {"id": note["input_id"]})))}).mappings().one()
         audit.record_sent_version(connection, updated, now, body.reason_text, note)
         record(connection, updated, "daily_note_corrected", actor_id=user.id, from_status="sent",
                reason_text=body.reason_text, version=updated["version"])
@@ -540,11 +548,15 @@ def send(user, body):
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=blocked)
         for note in selected:
             validate_content(note["content"])
+        selected = [{**n, "content": restore_supplies(n["content"], n["open_checks"], [], entry["supplies"])}
+                    for n in selected]
+        for note in selected:
+            validate_content(note["content"])
         now = datetime.now(KST)
         snapshot = audit.care_snapshot(connection, entry, user) if selected else None
         for note in selected:
-            connection.execute(text("UPDATE daily_notes SET status='sent', sent_at=:now WHERE id=:id AND org_id=:org"),
-                               {"id": note["id"], "org": user.org_id, "now": now})
+            connection.execute(text("UPDATE daily_notes SET status='sent', sent_at=:now,content=CAST(:content AS jsonb) WHERE id=:id AND org_id=:org"),
+                               {"id": note["id"], "org": user.org_id, "now": now, "content": json.dumps(note["content"])})
             audit.sent(connection, note, user.id, now, snapshot)
             _notify_guardians(connection, note, "note_sent", f"daily_note:{note['id']}", now)
         if not any(c["status"] != "sent" for c in batch_view(connection, entry["id"], user.org_id)["children"]):

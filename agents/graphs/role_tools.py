@@ -164,6 +164,12 @@ def _personal_refs(ports, conn, event, name, day):
             if row.get("source") == source and row.get(stamp) == str(day) and not suspicious_chunk(str(row))]
 
 
+def _response(value, expected):
+    if not isinstance(value, expected):
+        raise RuntimeError("도구 응답 형식 오류")
+    return value
+
+
 class Toolbox:
     def __init__(self, ports, incident, item, inputs):
         self.ports, self.incident, self.item, self.inputs = ports, incident, item, inputs
@@ -273,7 +279,7 @@ class Toolbox:
 
             token = empty_reads.set(tuple(self.empty_reads))
             try:
-                return p.reply.draft_answer(event, item, self.sources)
+                return _response(p.reply.draft_answer(event, item, self.sources), RoleResult)
             finally:
                 empty_reads.reset(token)
         if name == "draft_daily_notes":
@@ -320,7 +326,7 @@ class Toolbox:
             if name == "consult_slots":
                 if not in_slot_window(s.today, day):
                     raise ValueError("상담 범위 밖")
-                rows = p.schedule.consult_slots(*scope, day, event.source_id)
+                rows = _response(p.schedule.consult_slots(*scope, day, event.source_id), list)
                 if args.get("date"):
                     from app.core.schedule import KST
 

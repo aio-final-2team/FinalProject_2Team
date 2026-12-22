@@ -10,6 +10,7 @@ from tests.integration.db.test_cards import BASE, auth
 from tests.integration.db.test_daily_notes_runner import teacher as teacher
 from tests.integration.db.test_daily_notes_runner import draft
 from tests.integration.db.test_fx_m6w7_close import record, signal
+from tests.integration.db.test_fx_qa24_fixtures import conflicting_supplies_notice
 from tests.integration.db.test_pr2fix_b import design
 
 SECOND = seed.demo_id("503")
@@ -91,11 +92,12 @@ def test_new_input_only_replaces_covered_child(db_client, seeded_db, teacher, mo
 
 def test_child_new_input_replaces_only_its_review_in_class_batch(db_client, seeded_db, teacher, monkeypatch):
     design(monkeypatch, "a")
+    conflicting_supplies_notice(seeded_db)
     response = draft(db_client, teacher, supplies="내일 별빛축제 수건")
     assert response.status_code == 202, response.text
     key = response.json()["input_id"]
     before = reviews(db_client, key)
-    assert len(before) == 20 and all("H3" in r["reason"] for r in before)
+    assert len(before) == 20 and all("H1" in r["reason"] for r in before)
     with seeded_db.begin() as conn:
         rid = str(conn.scalar(text("SELECT id FROM agent_reviews WHERE child_id=:child"), dict(child=seed.CHILD)))
         entry = conn.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"), dict(id=key)).mappings().one()

@@ -1,0 +1,93 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "sources": [
+    {
+      "path": "Docs/Step5/T66_배포_아키텍처.md",
+      "sha256": "00e0c0f5144d12870393631976ecdbfbd4bd26eaf7d4f690e66ab4510d083a62",
+      "hits": [
+        {
+          "line": 31,
+          "text": "| worker | API·Beat와 같은 `API_IMAGE` 이미지를 써요. 기본값은 `yuchion-api:local`이에요. `default,notes` 큐를 threads 4개로 읽어요. | `WORKER_CONCURRENCY`로 조절하고 Celery ping으로 확인해요. |"
+        },
+        {
+          "line": 87,
+          "text": "| 이미지 선택 | `API_IMAGE` | API·worker·Beat가 같이 써요. 복구 빌드에는 원 서비스와 다른 이미지 이름을 넣어요. |"
+        },
+        {
+          "line": 126,
+          "text": "쓰기를 멈춘 배포 전 백업에는 users·children·requests·daily_notes 등 주요 표의 행 수도 기록해요."
+        },
+        {
+          "line": 153,
+          "text": "2. 백업 폴더를 고르고 `meta.json`의 체크섬·커밋·revision을 확인해요. 백업 당시 커밋의 별도 작업 폴더와 새 `COMPOSE_PROJECT_NAME`을 가진 복구 환경 파일을 준비해요. `API_IMAGE`도 원 서비스와 다른 이름으로 정해요."
+        },
+        {
+          "line": 154,
+          "text": "3. 복구 프로젝트는 원 DB와 다른 새 DB·Redis 볼륨을 사용해요. 환경 파일의 DATABASE_URL은 복구 DB를 가리키고, 접속 포트도 겹치지 않게 해요. DB·Redis만 먼저 띄워요."
+        },
+        {
+          "line": 155,
+          "text": "4. 새 DB가 ready이고 비어 있는지 확인한 뒤 dump를 복원해요. 원 DB에 덮어쓰지 않아요. 덤프를 넣었으면 API를 띄우기 전에 주요 표의 행 수를 백업 기록과 맞춰 봐요."
+        },
+        {
+          "line": 160,
+          "text": "export API_IMAGE=yuchion-api:restore-check"
+        },
+        {
+          "line": 161,
+          "text": "# 원 서비스의 API_IMAGE와 다른 이름인지 확인한 뒤 빌드해요."
+        },
+        {
+          "line": 166,
+          "text": "# db healthy와 별도 프로젝트·빈 DB를 확인한 뒤 아래 명령을 실행해요."
+        },
+        {
+          "line": 168,
+          "text": "# API 기동 시 데모 시드가 다시 들어가기 전에 백업의 행 수와 대조해요."
+        },
+        {
+          "line": 176,
+          "text": "6. 복구용 Redis는 비어 있게 시작해 옛 큐가 복원 DB를 변경하지 않게 해요. DB의 queued·running·pending 상태와 복구·재전달 대상을 확인해요. 이미 보낸 내용과 결정 이력도 대조해요."
+        },
+        {
+          "line": 177,
+          "text": "7. 복구 프로젝트 API → worker·Beat·web을 시작해요. API는 마이그레이션·데모 시드를 다시 실행하므로 이 뒤의 행 수를 백업 시점 값으로 보지 않아요. 가상 데모 DB에서 로그인·초안·권한·알림을 확인하고 앞단을 전환해요. 복구 소요 시간·유실 범위·revision을 남겨요."
+        },
+        {
+          "line": 181,
+          "text": "백업 당시 Compose가 `API_IMAGE`를 지원하지 않으면 이미지 이름을 바꾸는 별도 덮어쓰기 파일을 붙여요."
+        },
+        {
+          "line": 182,
+          "text": "복구가 끝나면 셸의 `API_IMAGE`를 해제하거나 원 서비스 이름으로 돌린 뒤 배포해요."
+        }
+      ]
+    }
+  ],
+  "public": [
+    {
+      "url": "https://docs.docker.com/compose/how-tos/project-name/",
+      "status": 200,
+      "checked_at": "2026-12-17T11:09:55.987083+00:00",
+      "bytes": 82691,
+      "sha256": "cebf50ab871467fc8b41063bf8de45d009b4c45d3c7d5469470bc31bdd4e76b4",
+      "terms_found": {
+        "isolate": true,
+        "COMPOSE_PROJECT_NAME": true
+      }
+    },
+    {
+      "url": "https://www.postgresql.org/docs/16/backup-dump.html",
+      "status": 200,
+      "checked_at": "2026-12-17T11:09:56.915004+00:00",
+      "bytes": 29807,
+      "sha256": "975ccc2817f615237ad33add71ba36a37adb378a4540c81be1b9e3f96f072125",
+      "terms_found": {
+        "Restoring the Dump": true,
+        "empty database": true
+      }
+    }
+  ],
+  "restore_drill_run": false,
+  "scope": "자료로 환경 분리 이유를 대조해요. 세 백업의 복원·중복 수는 재지 않았어요."
+}

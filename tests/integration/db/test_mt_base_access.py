@@ -183,7 +183,8 @@ def test_class_photo_denial_is_not_missing(db_client, seeded_db, monkeypatch, tm
     monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
     teacher = users.get_user(seed.TEACHER)
     pid = upload(teacher)
-    analyze(monkeypatch, teacher, pid, seed.CHILD)
+    face, = analyze(monkeypatch, teacher, pid, seed.CHILD)
+    class_photos.assign(teacher, pid, face["id"], seed.CHILD)
     class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid])
     path = BASE + f"/class-photos/{pid}/file"
     assert db_client.get(path, headers=auth(seed.PARENT)).status_code == 200

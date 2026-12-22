@@ -1,0 +1,10 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_at": "2026-12-17",
+  "strength": "측정(실제 경로)",
+  "execution": "local product function",
+  "backend": "none",
+  "model_network_calls": 0,
+  "source": "A `apps/api/app/core/feed.py:70-72,82-89` · A `Docs/Step2/선택기능_화면_연결_안내.md:125-136`",
+  "limitations": "게시글은 가람 원 하나로 고정했어요. 댓글 응답을 만드는 함수와 삭제 권한 판정 함수를 직접 대조했어요. 실제 삭제 HTTP 요청과 게시글 접근 권한 전체를 확인한 결과는 아니에요."
+}

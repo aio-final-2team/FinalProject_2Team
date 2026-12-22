@@ -212,11 +212,12 @@ def detail(user, card_id):
             warnings.append("stale_evidence")
         personal = (card["draft"].get("note_evidence") or card["draft"].get("record_evidence")
                     or card["draft"].get("care_evidence"))
-        if (not evidence and not personal) or card["draft"].get("no_evidence"):
+        has_reply = card["kind"] == "reply_draft"
+        if has_reply and ((not evidence and not personal) or card["draft"].get("no_evidence")):
             warnings.append("no_evidence")
         if card["draft"].get("law_unchecked"):
             warnings.append("law_unchecked")
-        if card["check_result"] is None:
+        if has_reply and card["check_result"] is None:
             warnings.append("check_unavailable")
         if card["draft"].get("notify_failed"):
             warnings.append("notify_failed")

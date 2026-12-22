@@ -1,0 +1,5210 @@
+[
+ {
+  "summary": {
+   "minutes": 3,
+   "limit": 3,
+   "repeat": 1,
+   "expired": 40,
+   "locked": 8,
+   "reissued": 48,
+   "total": 60,
+   "percent": 80.0
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 3,
+   "limit": 3,
+   "repeat": 2,
+   "expired": 40,
+   "locked": 8,
+   "reissued": 48,
+   "total": 60,
+   "percent": 80.0
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 3,
+   "limit": 5,
+   "repeat": 1,
+   "expired": 40,
+   "locked": 4,
+   "reissued": 44,
+   "total": 60,
+   "percent": 73.3
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 3,
+   "limit": 5,
+   "repeat": 2,
+   "expired": 40,
+   "locked": 4,
+   "reissued": 44,
+   "total": 60,
+   "percent": 73.3
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 5,
+   "limit": 3,
+   "repeat": 1,
+   "expired": 25,
+   "locked": 14,
+   "reissued": 39,
+   "total": 60,
+   "percent": 65.0
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 5,
+   "limit": 3,
+   "repeat": 2,
+   "expired": 25,
+   "locked": 14,
+   "reissued": 39,
+   "total": 60,
+   "percent": 65.0
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 5,
+   "limit": 5,
+   "repeat": 1,
+   "expired": 25,
+   "locked": 7,
+   "reissued": 32,
+   "total": 60,
+   "percent": 53.3
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 5,
+   "limit": 5,
+   "repeat": 2,
+   "expired": 25,
+   "locked": 7,
+   "reissued": 32,
+   "total": 60,
+   "percent": 53.3
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 10,
+   "limit": 3,
+   "repeat": 1,
+   "expired": 10,
+   "locked": 20,
+   "reissued": 30,
+   "total": 60,
+   "percent": 50.0
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 10,
+   "limit": 3,
+   "repeat": 2,
+   "expired": 10,
+   "locked": 20,
+   "reissued": 30,
+   "total": 60,
+   "percent": 50.0
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 3,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 10,
+   "limit": 5,
+   "repeat": 1,
+   "expired": 10,
+   "locked": 10,
+   "reissued": 20,
+   "total": 60,
+   "percent": 33.3
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ },
+ {
+  "summary": {
+   "minutes": 10,
+   "limit": 5,
+   "repeat": 2,
+   "expired": 10,
+   "locked": 10,
+   "reissued": 20,
+   "total": 60,
+   "percent": 33.3
+  },
+  "cases": [
+   {
+    "delay": 15,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 15,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 60,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 60,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 120,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 120,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 179,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 179,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 180,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 180,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 240,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 240,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 299,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 299,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 300,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 300,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 420,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 420,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 599,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 1,
+    "attempts": 1,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 2,
+    "attempts": 2,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 3,
+    "attempts": 3,
+    "reason": "verified",
+    "requested_again": false
+   },
+   {
+    "delay": 599,
+    "typos": 5,
+    "attempts": 5,
+    "reason": "LOCKED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 600,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 0,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 1,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 2,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 3,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   },
+   {
+    "delay": 720,
+    "typos": 5,
+    "attempts": 0,
+    "reason": "CODE_EXPIRED",
+    "requested_again": true
+   }
+  ]
+ }
+]

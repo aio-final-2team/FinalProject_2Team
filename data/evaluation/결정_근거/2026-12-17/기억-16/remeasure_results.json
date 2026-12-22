@@ -1,0 +1,841 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "5": {
+      "miss": 20,
+      "mean_chars": 437.6,
+      "by_kind": {
+        "preference": 10,
+        "care_note": 10
+      }
+    },
+    "10": {
+      "miss": 10,
+      "mean_chars": 769.8,
+      "by_kind": {
+        "preference": 5,
+        "care_note": 5
+      }
+    },
+    "all": {
+      "miss": 0,
+      "mean_chars": 1106.3,
+      "by_kind": {
+        "preference": 0,
+        "care_note": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "case": 1,
+      "cap": 5,
+      "rank": 1,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 426,
+      "miss": false
+    },
+    {
+      "case": 1,
+      "cap": 10,
+      "rank": 1,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 753,
+      "miss": false
+    },
+    {
+      "case": 1,
+      "cap": "all",
+      "rank": 1,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1083,
+      "miss": false
+    },
+    {
+      "case": 2,
+      "cap": 5,
+      "rank": 2,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 431,
+      "miss": false
+    },
+    {
+      "case": 2,
+      "cap": 10,
+      "rank": 2,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 762,
+      "miss": false
+    },
+    {
+      "case": 2,
+      "cap": "all",
+      "rank": 2,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1092,
+      "miss": false
+    },
+    {
+      "case": 3,
+      "cap": 5,
+      "rank": 3,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 431,
+      "miss": false
+    },
+    {
+      "case": 3,
+      "cap": 10,
+      "rank": 3,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 762,
+      "miss": false
+    },
+    {
+      "case": 3,
+      "cap": "all",
+      "rank": 3,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1092,
+      "miss": false
+    },
+    {
+      "case": 4,
+      "cap": 5,
+      "rank": 4,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 431,
+      "miss": false
+    },
+    {
+      "case": 4,
+      "cap": 10,
+      "rank": 4,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 762,
+      "miss": false
+    },
+    {
+      "case": 4,
+      "cap": "all",
+      "rank": 4,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1092,
+      "miss": false
+    },
+    {
+      "case": 5,
+      "cap": 5,
+      "rank": 5,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 431,
+      "miss": false
+    },
+    {
+      "case": 5,
+      "cap": 10,
+      "rank": 5,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 762,
+      "miss": false
+    },
+    {
+      "case": 5,
+      "cap": "all",
+      "rank": 5,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1092,
+      "miss": false
+    },
+    {
+      "case": 6,
+      "cap": 5,
+      "rank": 6,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 431,
+      "miss": true
+    },
+    {
+      "case": 6,
+      "cap": 10,
+      "rank": 6,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 762,
+      "miss": false
+    },
+    {
+      "case": 6,
+      "cap": "all",
+      "rank": 6,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1092,
+      "miss": false
+    },
+    {
+      "case": 7,
+      "cap": 5,
+      "rank": 7,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 431,
+      "miss": true
+    },
+    {
+      "case": 7,
+      "cap": 10,
+      "rank": 7,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 763,
+      "miss": false
+    },
+    {
+      "case": 7,
+      "cap": "all",
+      "rank": 7,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1098,
+      "miss": false
+    },
+    {
+      "case": 8,
+      "cap": 5,
+      "rank": 8,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 436,
+      "miss": true
+    },
+    {
+      "case": 8,
+      "cap": 10,
+      "rank": 8,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 8,
+      "cap": "all",
+      "rank": 8,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1107,
+      "miss": false
+    },
+    {
+      "case": 9,
+      "cap": 5,
+      "rank": 9,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 436,
+      "miss": true
+    },
+    {
+      "case": 9,
+      "cap": 10,
+      "rank": 9,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 9,
+      "cap": "all",
+      "rank": 9,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1107,
+      "miss": false
+    },
+    {
+      "case": 10,
+      "cap": 5,
+      "rank": 10,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 437,
+      "miss": true
+    },
+    {
+      "case": 10,
+      "cap": 10,
+      "rank": 10,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 773,
+      "miss": false
+    },
+    {
+      "case": 10,
+      "cap": "all",
+      "rank": 10,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1108,
+      "miss": false
+    },
+    {
+      "case": 11,
+      "cap": 5,
+      "rank": 11,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 437,
+      "miss": true
+    },
+    {
+      "case": 11,
+      "cap": 10,
+      "rank": 11,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 11,
+      "cap": "all",
+      "rank": 11,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1108,
+      "miss": false
+    },
+    {
+      "case": 12,
+      "cap": 5,
+      "rank": 12,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 437,
+      "miss": true
+    },
+    {
+      "case": 12,
+      "cap": 10,
+      "rank": 12,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 12,
+      "cap": "all",
+      "rank": 12,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1108,
+      "miss": false
+    },
+    {
+      "case": 13,
+      "cap": 5,
+      "rank": 13,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 437,
+      "miss": true
+    },
+    {
+      "case": 13,
+      "cap": 10,
+      "rank": 13,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 13,
+      "cap": "all",
+      "rank": 13,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1108,
+      "miss": false
+    },
+    {
+      "case": 14,
+      "cap": 5,
+      "rank": 14,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 437,
+      "miss": true
+    },
+    {
+      "case": 14,
+      "cap": 10,
+      "rank": 14,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 14,
+      "cap": "all",
+      "rank": 14,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1108,
+      "miss": false
+    },
+    {
+      "case": 15,
+      "cap": 5,
+      "rank": 15,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 437,
+      "miss": true
+    },
+    {
+      "case": 15,
+      "cap": 10,
+      "rank": 15,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 15,
+      "cap": "all",
+      "rank": 15,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1108,
+      "miss": false
+    },
+    {
+      "case": 16,
+      "cap": 5,
+      "rank": 1,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 441,
+      "miss": false
+    },
+    {
+      "case": 16,
+      "cap": 10,
+      "rank": 1,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 16,
+      "cap": "all",
+      "rank": 1,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 17,
+      "cap": 5,
+      "rank": 2,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 441,
+      "miss": false
+    },
+    {
+      "case": 17,
+      "cap": 10,
+      "rank": 2,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 17,
+      "cap": "all",
+      "rank": 2,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 18,
+      "cap": 5,
+      "rank": 3,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 441,
+      "miss": false
+    },
+    {
+      "case": 18,
+      "cap": 10,
+      "rank": 3,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 18,
+      "cap": "all",
+      "rank": 3,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 19,
+      "cap": 5,
+      "rank": 4,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 441,
+      "miss": false
+    },
+    {
+      "case": 19,
+      "cap": 10,
+      "rank": 4,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 19,
+      "cap": "all",
+      "rank": 4,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 20,
+      "cap": 5,
+      "rank": 5,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 441,
+      "miss": false
+    },
+    {
+      "case": 20,
+      "cap": 10,
+      "rank": 5,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 20,
+      "cap": "all",
+      "rank": 5,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 21,
+      "cap": 5,
+      "rank": 6,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 441,
+      "miss": true
+    },
+    {
+      "case": 21,
+      "cap": 10,
+      "rank": 6,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 21,
+      "cap": "all",
+      "rank": 6,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 22,
+      "cap": 5,
+      "rank": 7,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 441,
+      "miss": true
+    },
+    {
+      "case": 22,
+      "cap": 10,
+      "rank": 7,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 22,
+      "cap": "all",
+      "rank": 7,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 23,
+      "cap": 5,
+      "rank": 8,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 441,
+      "miss": true
+    },
+    {
+      "case": 23,
+      "cap": 10,
+      "rank": 8,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 23,
+      "cap": "all",
+      "rank": 8,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 24,
+      "cap": 5,
+      "rank": 9,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 441,
+      "miss": true
+    },
+    {
+      "case": 24,
+      "cap": 10,
+      "rank": 9,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 772,
+      "miss": false
+    },
+    {
+      "case": 24,
+      "cap": "all",
+      "rank": 9,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1112,
+      "miss": false
+    },
+    {
+      "case": 25,
+      "cap": 5,
+      "rank": 10,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 442,
+      "miss": true
+    },
+    {
+      "case": 25,
+      "cap": 10,
+      "rank": 10,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 773,
+      "miss": false
+    },
+    {
+      "case": 25,
+      "cap": "all",
+      "rank": 10,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1113,
+      "miss": false
+    },
+    {
+      "case": 26,
+      "cap": 5,
+      "rank": 11,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 442,
+      "miss": true
+    },
+    {
+      "case": 26,
+      "cap": 10,
+      "rank": 11,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 26,
+      "cap": "all",
+      "rank": 11,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1113,
+      "miss": false
+    },
+    {
+      "case": 27,
+      "cap": 5,
+      "rank": 12,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 442,
+      "miss": true
+    },
+    {
+      "case": 27,
+      "cap": 10,
+      "rank": 12,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 27,
+      "cap": "all",
+      "rank": 12,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1113,
+      "miss": false
+    },
+    {
+      "case": 28,
+      "cap": 5,
+      "rank": 13,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 442,
+      "miss": true
+    },
+    {
+      "case": 28,
+      "cap": 10,
+      "rank": 13,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 28,
+      "cap": "all",
+      "rank": 13,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1113,
+      "miss": false
+    },
+    {
+      "case": 29,
+      "cap": 5,
+      "rank": 14,
+      "kind": "care_note",
+      "visible": 5,
+      "chars": 442,
+      "miss": true
+    },
+    {
+      "case": 29,
+      "cap": 10,
+      "rank": 14,
+      "kind": "care_note",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 29,
+      "cap": "all",
+      "rank": 14,
+      "kind": "care_note",
+      "visible": 15,
+      "chars": 1113,
+      "miss": false
+    },
+    {
+      "case": 30,
+      "cap": 5,
+      "rank": 15,
+      "kind": "preference",
+      "visible": 5,
+      "chars": 442,
+      "miss": true
+    },
+    {
+      "case": 30,
+      "cap": 10,
+      "rank": 15,
+      "kind": "preference",
+      "visible": 10,
+      "chars": 773,
+      "miss": true
+    },
+    {
+      "case": 30,
+      "cap": "all",
+      "rank": 15,
+      "kind": "preference",
+      "visible": 15,
+      "chars": 1113,
+      "miss": false
+    }
+  ]
+}

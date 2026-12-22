@@ -2,6 +2,7 @@
 
 서버처럼 원 분류기 하나를 두 반 40명 얼굴로 학습하고, 사진마다 후보는 그 사진을 올린 반 아이로 좁힌다
 (`decide(얼굴, 원, 기준 얼굴, 그 반 아이, 동의한 아이)` — `apps/api/app/core/class_photos.py`와 같은 호출).
+12/14까지의 판정(`decide_before`)과 지금 서버 판정(`agents.photos.decide.decide`)을 같은 사진으로 나란히 잰다.
 별빛반 시험 사진·선생님 확인 사진은 등록 영상 측정, 별빛반 방향 사진은 방향 생성 측정에서 그대로 가져온다.
 
     PYTHONPATH=.:apps/api python data/evaluation/photos/2026-12-14_햇님반_두_반/measure.py
@@ -76,18 +77,16 @@ def sun():
             "held": held, "directions": directions}
 
 
-def decide_in_class(faces, org, gallery, members, consented, guard=False):
-    """서버 decide와 같고 한 곳만 다르다: 원 전체 확률을 그 반(후보) 아이끼리 다시 나눈 뒤 0.4를 본다.
-    guard=True면 원 전체 1등이 다른 반 아이인 얼굴은 자동으로 붙이지 않는다(선생님 확인으로)."""
+def decide_before(faces, org, gallery, members, consented, share=False):
+    """12/14까지의 서버 판정: 원 전체 확률 그대로 0.4를 본다. share=True면 반 아이끼리 다시 나누기만 한다
+    (지금 서버 판정에서 '원 전체 1등이 다른 반 아이면 보류'를 뺀 것 — 그 조건이 왜 필요한지 보려고 남겨 둔다)."""
     model = get_model(org, gallery)
     eligible = set(members) & set(consented)
     ranked = []
     for index, face in enumerate(faces):
         probabilities = model.probabilities(face.emb)
-        total = sum(v for k, v in probabilities.items() if k in eligible) or 1.0
-        candidates = sorted(((k, v / total) for k, v in probabilities.items() if k in eligible), key=lambda item: -item[1])
-        if guard and max(probabilities, key=probabilities.get) not in eligible:
-            candidates = []
+        total = sum(v for k, v in probabilities.items() if k in eligible) if share else 1.0
+        candidates = sorted(((k, v / (total or 1.0)) for k, v in probabilities.items() if k in eligible), key=lambda item: -item[1])
         ranked.append((index, face, candidates))
     ranked.sort(key=lambda row: -row[2][0][1] if row[2] else 0)
     used, results = set(), {}
@@ -164,23 +163,15 @@ def main():
         alone = run("alone-" + label, gallery(s["keys"], *parts),
                     [("별빛반만 있는 원", s["keys"], s["test"], s["photos"], s["faces"])])
         print(line(label, "별빛반만 있는 원", alone["별빛반만 있는 원"]), flush=True)
-        both = run("both-" + label, gallery(star_keys + sun_keys, *parts),
-                   [("두 반 원 · 별빛반", star_keys, s["test"], s["photos"], s["faces"]),
-                    ("두 반 원 · 햇님반", sun_keys, h["test"], h["photos"], h["faces"])])
-        for name, t in both.items():
-            print(line(label, name, t), flush=True)
-        fixed = run("both-" + label, gallery(star_keys + sun_keys, *parts),
-                    [("두 반 원 · 별빛반 · 반 안에서 다시 나눈 확률", star_keys, s["test"], s["photos"], s["faces"]),
-                     ("두 반 원 · 햇님반 · 반 안에서 다시 나눈 확률", sun_keys, h["test"], h["photos"], h["faces"])], judge=decide_in_class)
-        for name, t in fixed.items():
-            print(line(label, name, t), flush=True)
-        guarded = run("both-" + label, gallery(star_keys + sun_keys, *parts),
-                      [("두 반 원 · 별빛반 · 반 안 확률 + 다른 반 1등이면 보류", star_keys, s["test"], s["photos"], s["faces"]),
-                       ("두 반 원 · 햇님반 · 반 안 확률 + 다른 반 1등이면 보류", sun_keys, h["test"], h["photos"], h["faces"])],
-                      judge=lambda *a: decide_in_class(*a, guard=True))
-        for name, t in guarded.items():
-            print(line(label, name, t), flush=True)
-
+        rules = (("이전 판정(원 전체 확률)", decide_before),
+                 ("반 안 확률만", lambda *x: decide_before(*x, share=True)),
+                 ("지금 서버 판정(반 안 확률 + 다른 반 1등이면 보류)", decide))
+        for rule, judge in rules:
+            both = run("both-" + label, gallery(star_keys + sun_keys, *parts),
+                       [(f"두 반 원 · 별빛반 · {rule}", star_keys, s["test"], s["photos"], s["faces"]),
+                        (f"두 반 원 · 햇님반 · {rule}", sun_keys, h["test"], h["photos"], h["faces"])], judge=judge)
+            for name, t in both.items():
+                print(line(label, name, t), flush=True)
 
 if __name__ == "__main__":
     main()

@@ -1,0 +1,364 @@
+{
+  "commit": "ad2958df",
+  "database": "shared-server-per-run",
+  "model_calls": 0,
+  "results": [
+    {
+      "messages": 10,
+      "runs": [
+        {
+          "read_ms": 16.1122,
+          "ready_ms": 16.6396,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 7.4281,
+          "ready_ms": 7.8782,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 5.0346,
+          "ready_ms": 5.5409,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 11.6958,
+          "ready_ms": 17.8542,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 10.8825,
+          "ready_ms": 11.7382,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 5.2643,
+          "ready_ms": 8.1123,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 5.6122,
+          "ready_ms": 6.2303,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 5.6513,
+          "ready_ms": 9.4125,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 2.4763,
+          "ready_ms": 4.4069,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 2.7583,
+          "ready_ms": 6.0547,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        },
+        {
+          "read_ms": 22.5334,
+          "ready_ms": 24.4283,
+          "dialogue_chars": 217,
+          "question_chars": 217,
+          "user_chars": 526,
+          "system_chars": 4531,
+          "total_chars": 5057,
+          "latest_present": true
+        }
+      ],
+      "medians": {
+        "read_ms": 5.6513,
+        "ready_ms": 8.1123
+      }
+    },
+    {
+      "messages": 100,
+      "runs": [
+        {
+          "read_ms": 7.4094,
+          "ready_ms": 12.5086,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 7.5889,
+          "ready_ms": 18.1146,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 14.4801,
+          "ready_ms": 23.6761,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 9.8976,
+          "ready_ms": 17.9609,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 17.5103,
+          "ready_ms": 24.391,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 8.2595,
+          "ready_ms": 16.6821,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 8.3425,
+          "ready_ms": 19.9615,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 10.1107,
+          "ready_ms": 29.5604,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 10.8244,
+          "ready_ms": 20.7355,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 13.8034,
+          "ready_ms": 17.6008,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        },
+        {
+          "read_ms": 3.4241,
+          "ready_ms": 7.956,
+          "dialogue_chars": 2107,
+          "question_chars": 2107,
+          "user_chars": 2506,
+          "system_chars": 4531,
+          "total_chars": 7037,
+          "latest_present": true
+        }
+      ],
+      "medians": {
+        "read_ms": 9.8976,
+        "ready_ms": 18.1146
+      }
+    },
+    {
+      "messages": 1000,
+      "runs": [
+        {
+          "read_ms": 39.2757,
+          "ready_ms": 82.4064,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 59.5191,
+          "ready_ms": 101.9205,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 45.4725,
+          "ready_ms": 81.5073,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 32.5698,
+          "ready_ms": 135.3622,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 21.0721,
+          "ready_ms": 44.6326,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 20.5325,
+          "ready_ms": 50.2515,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 51.465,
+          "ready_ms": 86.8675,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 34.8591,
+          "ready_ms": 66.4482,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 25.238,
+          "ready_ms": 55.6526,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 61.8161,
+          "ready_ms": 173.7539,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        },
+        {
+          "read_ms": 51.3352,
+          "ready_ms": 209.7228,
+          "dialogue_chars": 21007,
+          "question_chars": 21007,
+          "user_chars": 22306,
+          "system_chars": 4531,
+          "total_chars": 26837,
+          "latest_present": true
+        }
+      ],
+      "medians": {
+        "read_ms": 39.2757,
+        "ready_ms": 82.4064
+      }
+    }
+  ]
+}

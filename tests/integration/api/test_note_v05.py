@@ -11,6 +11,7 @@ from sqlalchemy import text
 from app.mock import seed, store
 from app.mock.records import Memory
 from app.api.schemas.actions import NoteContent
+from tests.integration.api.test_fx_qa24_fixtures import draft_with_check
 from tests.integration.api.helpers import BASE, err
 from tests.integration.api.test_daily_notes import (
     batch, confirm_all, note_backend as note_backend, note_flow_backend as note_flow_backend,
@@ -59,7 +60,7 @@ def regenerate(client, teacher, input_id):
 
 
 def test_first_original_survives_edits_confirm_send_and_events_link_only_the_note(client, teacher, note_backend):
-    input_id = draft(client, teacher).json()["input_id"]
+    input_id = draft_with_check(client, teacher).json()["input_id"]
     notes = note_list(client, teacher).json()["items"]
     note = next(n for n in notes if n["open_checks"])
     original = deepcopy(note["content"])
@@ -102,7 +103,7 @@ def test_first_original_survives_edits_confirm_send_and_events_link_only_the_not
 
 
 def test_regenerate_preserves_edited_notes_and_ready_including_check_ids(client, teacher, note_backend):
-    input_id = draft(client, teacher).json()["input_id"]
+    input_id = draft_with_check(client, teacher).json()["input_id"]
     before = {n["id"]: n for n in note_list(client, teacher).json()["items"]}
     ready = next(n for n in before.values() if not n["open_checks"])
     confirm_all(client, teacher, [ready])
@@ -230,7 +231,7 @@ def test_regenerate_reuses_fresh_active_job_without_new_events(client, teacher, 
 
 
 def test_noop_patch_check_resolution_and_confirmation_return_do_not_mark_edited(client, teacher, note_backend):
-    input_id = draft(client, teacher).json()["input_id"]
+    input_id = draft_with_check(client, teacher).json()["input_id"]
     target = next(n for n in note_list(client, teacher).json()["items"] if n["open_checks"])
     path = f"{BASE}/daily-notes/{target['id']}"
     for body in ({}, {"confirm": False}, {"content": target["content"]},

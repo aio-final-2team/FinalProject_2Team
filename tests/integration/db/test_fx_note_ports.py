@@ -3,28 +3,26 @@
 from datetime import datetime, timedelta
 from unittest.mock import Mock
 
-import pytest
-
 from app.api.schemas.meetups import MeetupIn
 from app.core import note_activities, users
-from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.daily_notes import notes
 from app.modules.documents import calendar
 from app.modules.meetups import meetups
+from app.modules.photos import class_photos
 from tests.integration.db.test_pr2fix_b import DAY, analyze, design, revoke, teacher as teacher, upload
 
 
 def test_activity_photos_keep_selection_order_and_check_consent(teacher, monkeypatch):
     ids = [upload(teacher), upload(teacher)]
     for key in ids:
-        analyze(monkeypatch, teacher, key, seed.CHILD)
+        for face in analyze(monkeypatch, teacher, key, seed.CHILD):
+            class_photos.assign(teacher, key, face["id"], seed.CHILD)
     body = note_activities.ActivitySuggestIn(note_date=DAY, photo_ids=ids[::-1])
     monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "mock")
     suggest = Mock(wraps=note_activities.suggest)
     monkeypatch.setattr(note_activities, "suggest", suggest)
-    revoke(seed.PARENT, "ai_processing")
     result = notes.suggest_activities(teacher, seed.CLASS_STAR, body)
     photos = suggest.call_args.args[1]
     assert [p["id"] for p in photos] == body.photo_ids
@@ -32,9 +30,15 @@ def test_activity_photos_keep_selection_order_and_check_consent(teacher, monkeyp
     assert result.activities[0].cover_photo_id == body.photo_ids[0]
 
     design(monkeypatch, "a")
-    with pytest.raises(ApiError, match="VALIDATION_FAILED"):
-        notes.suggest_activities(teacher, seed.CLASS_STAR, body)
-    assert suggest.call_count == 1
+    assert notes.suggest_activities(teacher, seed.CLASS_STAR, body).activities
+    assert [p["id"] for p in suggest.call_args.args[1]] == body.photo_ids
+    revoke(seed.PARENT, "ai_processing")
+    for name in ("legacy", "a"):
+        design(monkeypatch, name)
+        result = notes.suggest_activities(teacher, seed.CLASS_STAR, body)
+        assert result.activities == [] and result.skipped_photo_count == 2
+        assert {p.photo_id for p in result.skipped_photos} == set(body.photo_ids)
+    assert suggest.call_count == 4
 
 
 def test_meetup_avoids_visible_calendar_range(seeded_db, monkeypatch):

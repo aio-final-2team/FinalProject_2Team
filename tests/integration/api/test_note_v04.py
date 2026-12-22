@@ -10,6 +10,7 @@ from app.api.schemas.views import OpenCheck
 from app.main import app
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE, err
+from tests.integration.api.test_fx_qa24_fixtures import draft_with_check
 from tests.integration.api.test_resources import draft, note_list
 
 
@@ -102,7 +103,9 @@ def test_open_check_has_nine_kinds_and_optional_request_id(client, teacher):
                                      "request_id": str(seed.REQUEST_PICKUP)}).request_id == seed.REQUEST_PICKUP
     with pytest.raises(ValidationError):
         OpenCheck.model_validate({**check, "kind": "request_missed", "request_id": "not-a-uuid"})
-    assert draft(client, teacher).status_code == 202
+    assert draft_with_check(client, teacher, check={
+        "id": "c1", "item_key": "supplies", "kind": "date_check",
+        "problem": "준비물 날짜를 확인해 주세요", "sentence": "내일 실내화"}).status_code == 202
     checks = [check for note in note_list(client, teacher).json()["items"] for check in note["open_checks"]
               if check["kind"] == "date_check"]
     assert checks == [{"id": "c1", "item_key": "supplies", "kind": "date_check",
@@ -133,10 +136,12 @@ def test_classroom_children_sorted_complete_and_director_allowed(client, teacher
     assert all(child["classroom_id"] == str(seed.CLASS_STAR) for child in children)
     assert client.get(url, headers=director).json() == response.json()
     other_url = f"{BASE}/classrooms/{seed.CLASS_SUN}/children"
+    sun = [c for c in seed.CHILDREN if c["classroom_id"] == seed.CLASS_SUN]
     assert client.get(other_url, headers=teacher_other).json() == {"items": [
-        {"id": str(seed.CHILD_OTHER), "display_name": "바다", "classroom_id": str(seed.CLASS_SUN),
-         "birth_date": birth_dates[str(seed.CHILD_OTHER)],
-         "profile_photo": {"file_url": f"{BASE}/children/{seed.CHILD_OTHER}/profile-photo"}}]}
+        {"id": str(c["id"]), "display_name": c["display_name"], "classroom_id": str(seed.CLASS_SUN),
+         "birth_date": birth_dates[str(c["id"])],
+         "profile_photo": {"file_url": f"{BASE}/children/{c['id']}/profile-photo"}}
+        for c in sorted(sun, key=lambda c: c["display_name"])]}
 
 
 def test_classroom_children_role_scope_and_auth(client, teacher, teacher_other, parent, director):
@@ -172,16 +177,19 @@ def test_seed_names_roster_order_and_guardians():
         (seed.CLASS_STAR, "만 4세 별빛반"), (seed.CLASS_SUN, "만 5세 햇님반")]
     assert [(u["login_id"], u["display_name"]) for u in seed.USERS[:2]] == [
         ("teacher01", "별빛반 선생님"), ("teacher02", "햇님반 선생님")]
-    roster = seed.CHILDREN[3:]
+    roster = [c for c in seed.CHILDREN[3:] if c["classroom_id"] == seed.CLASS_STAR]
     assert [child["display_name"] for child in roster] == [
         "가온", "나래", "다온", "라온", "마루", "별하", "새봄", "아라", "여름",
         "윤슬", "이든", "지아", "지안", "채온", "하람", "한결", "해든", "로아"]
     assert [child["id"] for child in roster] == [seed.demo_id(f"54{number:02d}") for number in range(1, 19)]
     assert all(child["classroom_id"] == seed.CLASS_STAR for child in roster)
-    assert len(seed.CHILDREN) == 21
+    assert len(seed.CHILDREN) == 40
     assert sum(child["classroom_id"] == seed.CLASS_STAR for child in seed.CHILDREN) == 20
-    assert sum(child["classroom_id"] == seed.CLASS_SUN for child in seed.CHILDREN) == 1
-    assert {child["id"] for child in seed.CHILDREN}.isdisjoint(
-        seed.demo_id(f"55{number:02d}") for number in range(1, 19))
+    sun = {c["id"]: c for c in seed.CHILDREN if c["classroom_id"] == seed.CLASS_SUN}
+    assert len(sun) == 20
+    for number in range(1, 20):
+        child = sun[seed.demo_id(f"55{number:02d}")]
+        assert child["birth_date"].year == 2021
+        assert child["guardian_ids"] == ([] if number in (7, 13, 18) else [seed.demo_id(f"45{number:02d}")])
     assert [(c["display_name"], c["guardian_ids"]) for c in seed.CHILDREN[:3]] == [
         ("하늘", [seed.PARENT]), ("바다", [seed.PARENT_OTHER]), ("노을", [seed.PARENT_OTHER])]
