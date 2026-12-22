@@ -74,7 +74,8 @@ export type Refreshed = {
 let refreshing: Promise<Refreshed | null> | null = null;
 /**
  * 재발급 토큰으로 출입 토큰을 새로 받는다. 동시에 난 401은 한 번의 재발급을 같이 기다린다.
- * 성공하면 새 토큰을 저장하고 'yuchion:session-refreshed'로 알린다. 실패하면 재발급 토큰을 지우고 null.
+ * 성공하면 새 토큰을 저장하고 'yuchion:session-refreshed'로 알린다. 로그인이 만료됐으면(401·403) 재발급 토큰을 지우고 null.
+ * 끊김·시간 초과·서버 오류는 만료가 아니다. 재발급 토큰을 그대로 두고 오류를 던져, 부른 쪽이 '다시 시도'를 보여 주게 한다.
  */
 export function refreshSession(): Promise<Refreshed | null> {
   if (refreshing) return refreshing;
@@ -83,17 +84,16 @@ export function refreshSession(): Promise<Refreshed | null> {
   refreshing = (async () => {
     try {
       const res = await fetch(`${BASE}/api/v1/auth/refresh`, { method: "POST", headers: { "Content-Type": "application/json", "X-Request-ID": uuid() }, body: JSON.stringify({ refresh_token: token }), signal: AbortSignal.timeout(20_000) });
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) setRefresh(null);
+      if (res.status === 401 || res.status === 403) {
+        setRefresh(null);
         return null;
       }
+      if (!res.ok) throw new ApiError(res.status, "서버가 잠시 응답하지 않아요.");
       const r = (await res.json()) as Refreshed;
       setToken(r.access_token);
       setRefresh(r.refresh_token ?? token, r.refresh_expires_at);
       window.dispatchEvent(new CustomEvent("yuchion:session-refreshed", { detail: r }));
       return r;
-    } catch {
-      return null;
     } finally {
       refreshing = null;
     }
@@ -129,7 +129,8 @@ export async function api<T>(path: string, init?: RequestInit, retried = false):
     }
     if (res.status === 403 && code === "CONSENT_REQUIRED") window.dispatchEvent(new Event("yuchion:consent-required"));
     /* 출입 토큰이 만료되면(401) 재발급 토큰으로 한 번 새로 받아 원래 요청을 한 번 다시 한다(#444).
-       재발급도 안 되면 '다시 시도'만 되풀이하지 않고 로그인 화면으로 보낸다. 로그인·재발급 요청 자체의 401은 제외 */
+       로그인이 만료됐으면 '다시 시도'만 되풀이하지 않고 로그인 화면으로 보낸다. 재발급이 통신 문제로 실패하면 이 요청만 실패한다.
+       로그인·재발급 요청 자체의 401은 제외 */
     if (res.status === 401 && token && !path.startsWith("/api/v1/auth/")) {
       if (!retried && (await refreshSession())) return api<T>(path, init, true);
       window.dispatchEvent(new Event("yuchion:session-expired"));
