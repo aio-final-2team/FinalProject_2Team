@@ -51,7 +51,7 @@ def run(label):
         if not local.raw:
             raise SystemExit("모델 응답이 비어 측정을 멈춰요")
         whole, pieces = requests.mixed_items(kind, body, proposal)
-        return dict(label=label, id=case["id"], rep=number, urgency=whole["urgency"],
+        return dict(label=label, id=case["id"], rep=number, urgency=whole["urgency"], intent=whole["intent"],
                     model=[[p.get("work_type"), p.get("quote")] for p in local.raw.get("items") or []],
                     assigned=[[work, body[a:b]] for work, (a, b), _ in pieces])
 
@@ -62,6 +62,7 @@ def run(label):
 
 
 def score():
+    """want는 글에 실제로 있는 업무다. 고른 종류의 접수는 늘 남으므로 새로 만든 업무로 세지 않는다."""
     cases = {c["id"]: c for c in CASES}
     table = defaultdict(lambda: defaultdict(int))
     for line in RESULTS.read_text(encoding="utf-8").splitlines():
@@ -69,14 +70,19 @@ def score():
         case = cases[row["id"]]
         want, got = set(case["want"]), {work for work, _ in row["assigned"]} or {case["type"]}
         cell = table[case["set"], row["label"]]
+        cell["work"] += len(want)
+        cell["missed"] += len(want - got)
+        cell["text"] += 1
+        cell["made"] += bool(got - want - {case["type"]})
         name = "mixed" if len(want) > 1 else "single"
         cell[name] += 1
-        cell[name + "_ok"] += want <= got if name == "mixed" else want == got
+        cell[name + "_ok"] += want <= got if name == "mixed" else not got - want - {case["type"]} and want <= got
         cell["model_ok"] += name == "mixed" and want <= {work for work, _ in row["model"]}
         cell["urgent"] += row["urgency"] == "urgent"
     for (group, label), c in sorted(table.items()):
-        print(f"[TEST] {group} {label}: 섞인 글 둘 다 {c['mixed_ok']}/{c['mixed']} (모델 출력 {c['model_ok']}/{c['mixed']})"
-              f" · 한 유형 그대로 {c['single_ok']}/{c['single']} · 긴급 {c['urgent']}")
+        print(f"[TEST] {group} {label}: 업무 빠짐 {c['missed']}/{c['work']} · 없는 업무 만든 글 {c['made']}/{c['text']}"
+              f" · 섞인 글 둘 다 {c['mixed_ok']}/{c['mixed']} (모델 출력 {c['model_ok']}/{c['mixed']})"
+              f" · 한 업무 글 맞음 {c['single_ok']}/{c['single']} · 긴급 {c['urgent']}")
 
 
 if __name__ == "__main__":

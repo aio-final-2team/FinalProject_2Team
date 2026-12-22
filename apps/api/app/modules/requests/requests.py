@@ -13,6 +13,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as card_commands
 from app.modules.consultations import commands as schedule
 from app.modules.requests import care, commands, ports, supervisor
@@ -29,7 +30,8 @@ def mixed_items(kind, body, proposal):
     """한 보호자 글에 섞인 업무를 순서대로 나눈다. 대상과 권한은 접수에서 가져온다.
 
     인사말·이음말이 인용에서 빠져도 이웃한 업무에 붙여 원문을 잃지 않는다. 긴급은 글 전체를 한 항목으로 먼저 보고하고
-    함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다.
+    함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다. 고른 종류의 업무가 글에 없어도 접수 종류는 바꾸지 않고,
+    글에 있는 업무를 따로 남긴다. by_hand는 AI를 부르지 않고 담임에게 맡기는 까닭이다.
     """
     whole = supervisor.validate_proposal(kind, body, proposal)
     parts = proposal.get("items")
@@ -70,15 +72,27 @@ def mixed_items(kind, body, proposal):
         items.append((job, (begin, end), fields))
         begin = end
     jobs = {job for job, _, _ in items}
-    if len(jobs) < 2 or kind not in jobs:
+    if jobs <= {kind}:
         return whole, []
     if urgent:
         # 원장은 글 전체를 첫 항목으로 보고받는다. 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
-        others = [(job, span, dict(fields, beside_urgent=fields["urgency"] != "urgent")) for job, span, fields in items
-                  if job != kind and not fields["out_of_scope_kind"]]
+        others = [(job, span, fields if fields["urgency"] == "urgent" else dict(fields, by_hand="urgent"))
+                  for job, span, fields in items if job != kind and not fields["out_of_scope_kind"]
+                  and (len(items) > 1 or fields["urgency"] != "urgent")]
         return whole, [(kind, (0, len(body)), whole), *others] if others else []
     if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in items):
         return whole, []
+    if kind not in jobs:
+        if any(f["out_of_scope_kind"] for _, _, f in items):
+            return whole, []
+        whole["intent"] = "ask"
+        # 문의와 민원은 둘 다 답장 한 장으로 답한다. 고른 종류의 카드에서 답을 쓰고 글의 종류는 확인 항목으로만 남긴다.
+        answers = [span for job, span, _ in items if job in RECLASSIFY_TYPES] if kind in RECLASSIFY_TYPES else []
+        items = [(job, span, dict(f, by_hand="answered") if answers and job in RECLASSIFY_TYPES else f)
+                 for job, span, f in items]
+        span = (answers[0][0], answers[-1][1]) if answers else (first, len(body))
+        own = whole if answers or kind in CARE_REQUEST_TYPES else dict(whole, by_hand="mismatch")
+        return whole, [*items, (kind, span, own)]
     primary = [f for job, _, f in items if job == kind]
     whole["intent"] = "ask" if any(f["intent"] == "ask" for f in primary) else "notice"
     return whole, items

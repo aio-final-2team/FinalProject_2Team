@@ -517,6 +517,11 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
                                    agent_name="supervisor", trace_id=trace_id)
                 return
         if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
+            if not notice and not cards_of(req.id):
+                from app.mock import agent_reviews
+
+                agent_reviews.add(req.org_id, req.classroom_id, teacher, "reply_draft", "notice", "inquiry", "request",
+                                  req.id, {"text": "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."})
             set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
                                agent_name="supervisor", trace_id=trace_id)
             return

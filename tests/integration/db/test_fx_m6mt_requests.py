@@ -75,9 +75,9 @@ def scenario(seeded_db, monkeypatch):
     monkeypatch.setattr(llm.OpenAIModel, "json", model)
     parent = users.get_user(seed.PARENT)
 
-    def create(parts, *, proposal=None, concurrent=False, design="a"):
+    def create(parts, *, proposal=None, concurrent=False, design="a", **fields):
         key = str(uuid4())
-        plan.update(items=items(parts) if proposal is None else proposal)
+        plan.update(items=items(parts) if proposal is None else proposal, **fields)
         body = " ".join(part for _, part in parts)
         barrier = Barrier(2) if concurrent else None
 
@@ -347,3 +347,45 @@ def test_complaint_can_link_confirmed_consultation(seeded_db, scenario, entrypoi
             linked = commands.create_followup(conn, seed.ORG, key, confirmed_by=teacher.id)
             req = commands.get_request(conn, seed.ORG, linked)
             assert (req["type"], req["body"]) == ("consultation", X14[1][1])
+
+
+def staff_rows(client, path, rid, *, key="source_id"):
+    page = client.get(f"{BASE}/{path}", headers=auth(seed.TEACHER)).json()["items"]
+    return [r for r in page if str(r.get("target", r).get(key)) == str(rid)]
+
+
+@pytest.mark.parametrize("kind", ["inquiry", "consultation"])
+def test_chosen_type_differs_from_text(seeded_db, db_client, scenario, kind):
+    create, _, questions, _ = scenario
+    medicine, ride = "[TEST] 점심 뒤에 콧물약 3ml 부탁드려요.", "오늘은 삼촌이 4시에 데리러 가요."
+    proposal = [dict(work_type="medication", quote=medicine, medication_name="콧물약", medication_dose="3ml"),
+                dict(work_type="pickup", quote=ride, pickup_relation="삼촌", pickup_time="4시")]
+    rid = create([(kind, medicine), ("pickup", ride)], proposal=proposal)
+    rows = results(seeded_db, rid)
+    assert [(r.work_type, r.kind, r.status, bool(r.card_id)) for r in rows[:2]] == [
+        ("medication", "needs_info", "done", False), ("pickup", "needs_info", "done", False)]
+    assert (rows[2].work_type, rows[2].status, bool(rows[2].card_id)) == (kind, "done", True)
+    assert not questions
+    with seeded_db.connect() as conn:
+        req = commands.get_request(conn, seed.ORG, rid)
+        card, = conn.execute(text("SELECT kind,draft,check_result FROM cards WHERE request_id=:id"), dict(id=rid)).all()
+    assert (req["type"], req["status"]) == (kind, "awaiting_review")
+    assert card.kind == "reply_draft" and not card.draft.get("text") and "고른 종류" in str(card.check_result)
+    assert {r["target"]["work_type"] for r in staff_rows(db_client, "staff/reviews", rid)} == {"medication", "pickup"}
+    assert any(c["id"] == str(rows[2].card_id) for c in db_client.get(
+        f"{BASE}/cards?size=100", headers=auth(seed.TEACHER)).json()["items"])
+
+
+def test_notice_without_card_stays_in_teacher_reviews(seeded_db, db_client, scenario):
+    create, _, questions, _ = scenario
+    body = "[TEST] 내일부터 새 물통을 보내요."
+    rid = create([("inquiry", body)], proposal=[dict(work_type="inquiry", quote=body, intent="notice")], intent="notice")
+    row, = results(seeded_db, rid)
+    assert (row.work_type, row.status, row.kind, row.card_id) == ("inquiry", "done", "reply_draft", None)
+    assert not questions
+    review, = staff_rows(db_client, "staff/reviews", rid)
+    assert review["request_preview"] == body and "create_followup" not in review["allowed_actions"]
+    done = db_client.post(f"{BASE}/staff/reviews/{review['id']}/decisions", headers=auth(seed.TEACHER),
+                          json=dict(version=review["version"], action="confirm"))
+    assert done.status_code == 200, done.text
+    assert not staff_rows(db_client, "staff/reviews", rid)

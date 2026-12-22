@@ -68,3 +68,16 @@ def test_urgent_text_reports_once_and_keeps_other_job(client, parent, teacher, m
     rows = [r for r in store.state().agent_reviews.values() if str(r["source_id"]) == rid]
     assert sorted((r["kind"], r["work_type"]) for r in rows) == [
         ("consult_slots", "consultation"), ("director_report", "complaint")]
+
+
+@pytest.mark.parametrize("intent,items,expected", [
+    ("notice", None, ["inquiry"]), ("ask", [dict(work_type="pickup", quote="[TEST] 할머니가 4시에 가요.")], ["pickup"])])
+def test_every_inquiry_is_visible_to_teacher(client, parent, teacher, monkeypatch, intent, items, expected):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    monkeypatch.setattr(store, "_mock_proposal", lambda _: dict(intent=intent, risk_level="normal", items=items))
+    rid = client.post(BASE + "/requests", headers=parent, json=dict(
+        client_request_id=str(uuid4()), type="inquiry", child_id=str(seed.CHILD),
+        body="[TEST] 할머니가 4시에 가요.")).json()["request"]["id"]
+    rows = client.get(BASE + "/staff/reviews", headers=teacher).json()["items"]
+    assert [r["target"]["work_type"] for r in rows if r["target"]["source_id"] == rid] == expected
+    assert len(store.cards_of(UUID(rid))) == (0 if intent == "notice" else 1)

@@ -35,7 +35,13 @@ from app.modules.requests.ports import latest_parent_version
 log = logging.getLogger(__name__)
 INTERVAL = timedelta(minutes=5)
 SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
-BESIDE_URGENT = "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요."
+# AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items가 by_hand에 적는다.
+BY_HAND = {
+    "urgent": "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요.",
+    "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 검토함에 따로 있어요. 답이 필요하면 직접 적어 주세요.",
+    "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
+}
+NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
 
 
 class _Ports:
@@ -343,7 +349,9 @@ class _Run:
         # 모델 호출은 이름 가림·위해 사실 검증을 거치는 감독 모델로 감싼다.
         return supervisor.request_model(OpenAIModel("SUPERVISOR"), self.event).json(system + """
 items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
-선택 유형을 유지하고 명시된 다른 업무도 각각 분리한다. 면담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은
+work_type은 보호자가 고른 유형이 아니라 글 내용으로 정한다. 뜻이 분명하지 않으면 고른 유형을 쓴다.
+pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다. medication은 원에서 약을 먹여 달라는 부탁이다.
+약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. 면담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은
 consultation 항목으로 따로 나누고 함께 있는 문의는 inquiry로 남긴다.
 inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
 답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
@@ -429,7 +437,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
                 flags = {k: fields[k] for k in ("risk_level", "urgency", "intent", "out_of_scope_kind",
-                                                "repeat", "care_spans", "beside_urgent") if k in fields}
+                                                "repeat", "care_spans", "by_hand") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
                 record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags)
@@ -462,6 +470,11 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             conn._completed_item = (req, claim, result, self.notices)
         finish = store.fail if result.item in self.timeouts else store.complete
         finish(conn, org, claim, result)
+        if (self.event.request_type == result.item.work_type == "inquiry" and req["intent"] == "notice"
+                and result == RoleResult(result.item) and not conn.scalar(text(
+                    "SELECT 1 FROM cards WHERE org_id=:org AND request_id=:rid LIMIT 1"), dict(org=org, rid=req["id"]))):
+            # 알림만 전한 글은 답장 카드를 만들지 않는다. 담임이 놓치지 않게 검토함에 확인 항목만 남긴다.
+            cards.save_review(conn, org, claim.dispatch_id, CardDraft("reply_draft", "notice", {"text": NOTICE}))
 
     def execute(self, row):
         event = self.event
@@ -507,10 +520,15 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             part = masked[slice(*item.evidence_span)] if item.evidence_span else masked
             if item.work_type == "consultation" and part != self.body:
                 self.ports = replace(self.ports, schedule=owner_ports(consult_body=part).schedule)
-            if fields.get("beside_urgent"):
-                # 긴급한 글에서는 담당 AI를 부르지 않는다. 담임이 긴급한 일 뒤에 이어서 볼 확인 항목만 남긴다.
-                result = (_manual(item, BESIDE_URGENT) if item.work_type in ("inquiry", "complaint")
-                          else RoleResult(item, needs_info=(BESIDE_URGENT,)))
+            if reason := BY_HAND.get(fields.get("by_hand")):
+                if item.work_type in ("inquiry", "complaint"):
+                    result = _manual(item, reason)
+                elif event.request_type == item.work_type:
+                    # 상담 접수의 공개 카드는 보호자에게 갈 글이라 문안을 비워 둔다.
+                    draft, = _manual(replace(item, work_type="inquiry"), reason).cards
+                    result = RoleResult(item, (replace(draft, kind="needs_info"),))
+                else:
+                    result = RoleResult(item, needs_info=(reason,))
             else:
                 result, = run_worker(self.ports, event, [(item, part, fields)],
                                      dict(self.inputs, claims={item: self.root}), None)
@@ -534,7 +552,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         """), dict(rid=req["id"], key=str(row["id"])))
         fields = supervisor.validate_proposal(item.work_type, part, {})
         fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
-        if req["urgency"] == "urgent" and not fields.get("beside_urgent"):
+        if req["urgency"] == "urgent" and fields.get("by_hand") != "urgent":
             fields["urgency"] = "urgent"
         return fields, part
 
