@@ -507,5 +507,173 @@
     "serviceName": "Amazon Elastic File System"
    }
   ]
+ },
+ {
+  "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/ap-northeast-2/index.csv",
+  "checked_date": "2026-12-23",
+  "version": "20261210175411",
+  "rows": [
+   {
+    "SKU": "VUV9M7PZ543S2SC9",
+    "OfferTermCode": "JRTCKXETXF",
+    "RateCode": "VUV9M7PZ543S2SC9.JRTCKXETXF.6YS6EN2CT7",
+    "TermType": "OnDemand",
+    "PriceDescription": "$0.0225 per Application LoadBalancer-hour (or partial hour)",
+    "EffectiveDate": "2026-11-01",
+    "StartingRange": "0",
+    "EndingRange": "Inf",
+    "Unit": "Hrs",
+    "PricePerUnit": "0.0225000000",
+    "Currency": "USD",
+    "serviceCode": "AWSELB",
+    "Location": "Asia Pacific (Seoul)",
+    "usageType": "APN2-LoadBalancerUsage",
+    "Region Code": "ap-northeast-2"
+   }
+  ]
+ },
+ {
+  "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/ap-northeast-2/index.csv",
+  "checked_date": "2026-12-23",
+  "version": "20261210175411",
+  "rows": [
+   {
+    "SKU": "CX4ZBV2SE6F5HJV3",
+    "OfferTermCode": "JRTCKXETXF",
+    "RateCode": "CX4ZBV2SE6F5HJV3.JRTCKXETXF.6YS6EN2CT7",
+    "TermType": "OnDemand",
+    "PriceDescription": "$0.008 per used Application load balancer capacity unit-hour (or partial hour)",
+    "EffectiveDate": "2026-11-01",
+    "StartingRange": "0",
+    "EndingRange": "Inf",
+    "Unit": "LCU-Hrs",
+    "PricePerUnit": "0.0080000000",
+    "Currency": "USD",
+    "serviceCode": "AWSELB",
+    "Location": "Asia Pacific (Seoul)",
+    "usageType": "APN2-LCUUsage",
+    "Region Code": "ap-northeast-2"
+   }
+  ]
+ },
+ {
+  "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/ap-northeast-2/index.csv",
+  "checked_date": "2026-12-23",
+  "version": "20261222000154",
+  "rows": [
+   {
+    "SKU": "JC4HQPKR4ATMSY93",
+    "OfferTermCode": "JRTCKXETXF",
+    "RateCode": "JC4HQPKR4ATMSY93.JRTCKXETXF.6YS6EN2CT7",
+    "TermType": "OnDemand",
+    "PriceDescription": "$0.05 per GB-Month of snapshot data stored - Asia Pacific (Seoul)",
+    "EffectiveDate": "2026-12-01",
+    "StartingRange": "0",
+    "EndingRange": "Inf",
+    "Unit": "GB-Mo",
+    "PricePerUnit": "0.0500000000",
+    "Currency": "USD",
+    "serviceCode": "AmazonEC2",
+    "Location": "Asia Pacific (Seoul)",
+    "usageType": "APN2-EBS:SnapshotUsage",
+    "Region Code": "ap-northeast-2"
+   }
+  ]
+ },
+ {
+  "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/current/ap-northeast-2/index.csv",
+  "checked_date": "2026-12-23",
+  "version": "20261210175457",
+  "rows": [
+   {
+    "SKU": "FP58BXCX2RHZR3B2",
+    "OfferTermCode": "JRTCKXETXF",
+    "RateCode": "FP58BXCX2RHZR3B2.JRTCKXETXF.6YS6EN2CT7",
+    "TermType": "OnDemand",
+    "PriceDescription": "$0.10 per GB-month of data storage",
+    "EffectiveDate": "2026-12-01",
+    "StartingRange": "0",
+    "EndingRange": "Inf",
+    "Unit": "GB-Mo",
+    "PricePerUnit": "0.1000000000",
+    "Currency": "USD",
+    "serviceCode": "AmazonECR",
+    "Location": "Asia Pacific (Seoul)",
+    "usageType": "APN2-TimedStorage-ByteHrs",
+    "Region Code": "ap-northeast-2"
+   }
+  ]
+ },
+ {
+  "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/ap-northeast-2/index.csv",
+  "checked_date": "2026-12-23",
+  "version": "20261217171758",
+  "rows": [
+   {
+    "SKU": "PRDBYUGVEHFG9C2J",
+    "OfferTermCode": "JRTCKXETXF",
+    "RateCode": "PRDBYUGVEHFG9C2J.JRTCKXETXF.6YS6EN2CT7",
+    "TermType": "OnDemand",
+    "PriceDescription": "$0.10 per alarm metric month (standard resolution) - Asia Pacific (Seoul)",
+    "EffectiveDate": "2026-12-01",
+    "StartingRange": "0",
+    "EndingRange": "Inf",
+    "Unit": "Alarms",
+    "PricePerUnit": "0.1000000000",
+    "Currency": "USD",
+    "serviceCode": "AmazonCloudWatch",
+    "Location": "Asia Pacific (Seoul)",
+    "usageType": "APN2-CW:AlarmMonitorUsage",
+    "Region Code": "ap-northeast-2"
+   }
+  ]
+ },
+ {
+  "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/ap-northeast-2/index.csv",
+  "checked_date": "2026-12-23",
+  "version": "20261214171413",
+  "rows": [
+   {
+    "SKU": "ZKBHEVDXYBRCKFQ8",
+    "OfferTermCode": "JRTCKXETXF",
+    "RateCode": "ZKBHEVDXYBRCKFQ8.JRTCKXETXF.6YS6EN2CT7",
+    "TermType": "OnDemand",
+    "PriceDescription": "$0.005 per In-use public IPv4 address per hour",
+    "EffectiveDate": "2026-12-01",
+    "StartingRange": "0",
+    "EndingRange": "Inf",
+    "Unit": "Hrs",
+    "PricePerUnit": "0.0050000000",
+    "Currency": "USD",
+    "serviceCode": "AmazonVPC",
+    "Location": "Asia Pacific (Seoul)",
+    "usageType": "APN2-PublicIPv4:InUseAddress",
+    "Region Code": "ap-northeast-2"
+   }
+  ]
+ },
+ {
+  "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-northeast-2/index.csv",
+  "checked_date": "2026-12-23",
+  "version": "20261218175724",
+  "rows": [
+   {
+    "SKU": "X6RXUNFS2M5FWJEG",
+    "OfferTermCode": "JRTCKXETXF",
+    "RateCode": "X6RXUNFS2M5FWJEG.JRTCKXETXF.6YS6EN2CT7",
+    "TermType": "OnDemand",
+    "PriceDescription": "USD 0.2 per Aurora Capacity Unit hour running Aurora PostgreSQL Serverless v2",
+    "EffectiveDate": "2026-12-01",
+    "StartingRange": "0",
+    "EndingRange": "Inf",
+    "Unit": "ACU-Hr",
+    "PricePerUnit": "0.2000000000",
+    "Currency": "USD",
+    "serviceCode": "AmazonRDS",
+    "Location": "Asia Pacific (Seoul)",
+    "usageType": "APN2-Aurora:ServerlessV2Usage",
+    "Region Code": "ap-northeast-2"
+   }
+  ]
  }
 ]
