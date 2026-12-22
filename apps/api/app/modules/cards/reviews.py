@@ -59,7 +59,7 @@ def _references(conn, item, draft, child):
     if draft.consultation_note_id and (not item["teacher_id"] or str(draft.consultation_note_id) != str(item["source_id"])):
         raise ApiError(404, "NOT_FOUND")
     if draft.daily_note_id or draft.kind == "daily_note":
-        teacher = users.get_user(item["teacher_id"])
+        teacher = users.get_user(item["teacher_id"], conn)
         if draft.kind != "daily_note" or not teacher or not teacher.is_active or teacher.org_id != item["org_id"]:
             raise ApiError(404, "NOT_FOUND")
         batch = scope.note_input_in_scope(teacher, UUID(str(item["source_id"])), connection=conn)

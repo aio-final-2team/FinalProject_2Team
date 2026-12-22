@@ -31,7 +31,7 @@ def active(conn, input_id):
 
 
 def user_scope(conn, user, classroom_id, child_id=None):
-    actor = users.get_user(user.id)
+    actor = users.get_user(user.id, conn)
     if not actor or not actor.is_active or actor.role != user.role or actor.org_id != user.org_id:
         raise ApiError(403, "FORBIDDEN_ROLE")
     return build_scope(conn, user.org_id, actor, classroom_id=classroom_id, child_id=child_id)
@@ -50,7 +50,7 @@ def close_scope(conn, user, room, child):
 
 def enqueue(conn, entry, version=1):
     org, key = entry["org_id"], entry["id"]
-    teacher = users.get_user(entry["author_id"])
+    teacher = users.get_user(entry["author_id"], conn)
     if not teacher or teacher.role != "teacher":
         raise PermissionError("담임을 확인해 주세요")
     child = entry.get("child_id")

@@ -266,7 +266,7 @@ def state() -> _State:
 
 # ---------- 사람·범위 ----------
 
-def get_user(user_id: UUID) -> User | None:
+def get_user(user_id: UUID, connection=None) -> User | None:
     return _state.users.get(user_id)
 
 
@@ -279,11 +279,11 @@ def authenticate(login_id: str, password: str) -> User | None:
     return user if user and user.is_active and user.password == password else None
 
 
-def children_of(parent_id: UUID) -> list[Child]:
+def children_of(parent_id: UUID, connection=None) -> list[Child]:
     return [c for c in _state.children.values() if parent_id in c.guardian_ids]
 
 
-def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
+def classroom_ids_of(teacher_id: UUID, on: date | None = None, connection=None) -> list[UUID]:
     """오늘 볼 수 있는 반. 대체 담임은 valid_from~valid_to 안에서만(T04 7.1)."""
     on = on or now().date()
     out = []
@@ -296,7 +296,7 @@ def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
     return out
 
 
-def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
+def teachers_of(org_id: UUID, on: date | None = None, connection=None) -> list[dict]:
     """같은 기관의 활성 선생님과 오늘 맡은 반(70번 API). 연락처·로그인 ID는 넣지 않아요."""
     teachers = sorted((u for u in _state.users.values() if u.org_id == org_id and u.role == "teacher" and u.is_active),
                       key=lambda u: (u.display_name, u.id))

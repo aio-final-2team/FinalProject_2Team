@@ -29,8 +29,8 @@ __all__ = ["care", "get_request", "group_inquiries", "messages", "create_request
            "save_classification", "update_care", "followup_allowed", "create_followup"]
 
 
-def _user(org_id, user_id, *roles):
-    user = users.get_user(user_id)
+def _user(conn, org_id, user_id, *roles):
+    user = users.get_user(user_id, conn)
     if not user or not user.is_active or user.org_id != org_id or user.role not in roles:
         raise ApiError(403, "FORBIDDEN_ROLE")
     return user
@@ -67,9 +67,9 @@ def assigned_teacher(conn, req, *, lock=False):
 
 def _enqueue(conn, req, message_id, trace_id, teacher_id):
     org = req["org_id"]
-    parent = _user(org, req["requester_id"], "parent")
+    parent = _user(conn, org, req["requester_id"], "parent")
     target = build_scope(conn, org, parent, classroom_id=req["classroom_id"], child_id=req["child_id"],
-                         request_id=req["id"], teacher=users.get_user(teacher_id) if teacher_id else None)
+                         request_id=req["id"], teacher=users.get_user(teacher_id, conn) if teacher_id else None)
     store.enqueue(conn, org, Incident(org, req["id"], "request", req["id"], message_id, req["type"],
                                      target, trace_id or str(uuid4())))
 
@@ -98,7 +98,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
     old = conn.execute(existing, values).mappings().one_or_none()
     if old is not None:
         scope.request_in_scope(user, old["id"], connection=conn)
-        require_complete(user)
+        require_complete(user, conn)
         return old, False
     child = scope.child_in_scope(user, child_id, connection=conn)
     if source_note_id is not None:
@@ -111,7 +111,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         prev = scope.request_in_scope(user, previous_request_id, connection=conn)
         if prev["status"] not in ("completed", "rejected"):
             raise ApiError(409, "INVALID_TRANSITION")
-    require_complete(user)
+    require_complete(user, conn)
     missing = care_view([], type, detail)["missing_fields"] if type in CARE_REQUEST_TYPES else []
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
@@ -140,7 +140,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
 
 
 def create_request(conn: Connection, org_id: UUID, requester_id: UUID, data: dict) -> UUID:
-    parent = _user(org_id, requester_id, "parent")
+    parent = _user(conn, org_id, requester_id, "parent")
     req, _ = intake(conn, parent, **RequestCreateIn.model_validate(data).model_dump(), design=config.settings.agent_design,
                     source_note_id=data.get("source_note_id"), trace_id=data.get("trace_id") or active_trace_id.get())
     return req["id"]
@@ -171,12 +171,12 @@ def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: 
     req = get_request(conn, org_id, request_id, lock=True)
     if sender_id == req["requester_id"]:
         from app.modules.requests.requests import parent_message
-        parent = _user(org_id, sender_id, "parent")
+        parent = _user(conn, org_id, sender_id, "parent")
         msg, _ = parent_message(conn, parent, request_id, MessageIn(body=body).body)
         return msg["id"]
     if req["status"] != "approved":
         raise ApiError(409, "INVALID_TRANSITION")
-    staff = _user(org_id, sender_id, "teacher", "director")
+    staff = _user(conn, org_id, sender_id, "teacher", "director")
     scope.request_in_scope(staff, request_id, connection=conn)
     return _insert_message(conn, req, sender_id, body)["id"]
 
@@ -291,7 +291,7 @@ def followup_body(dialogue, item):
 
 
 def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed_by: UUID) -> UUID:
-    teacher = _user(org_id, confirmed_by, "teacher")
+    teacher = _user(conn, org_id, confirmed_by, "teacher")
     item = store.get_dispatch(conn, org_id, dispatch_id)
     if item["source_kind"] != "request" or item["seq"] is None:
         raise ApiError(409, "INVALID_TRANSITION")
@@ -300,7 +300,7 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
     if (not followup_allowed(req["type"], item["work_type"])
             or (req["child_id"], req["classroom_id"]) != (item["child_id"], item["classroom_id"])):
         raise ApiError(409, "INVALID_TRANSITION")
-    parent = _user(org_id, req["requester_id"], "parent")
+    parent = _user(conn, org_id, req["requester_id"], "parent")
     build_scope(conn, org_id, parent, classroom_id=req["classroom_id"], child_id=req["child_id"],
                 teacher=teacher, request_id=req["id"])
     if item["followup_request_id"]:

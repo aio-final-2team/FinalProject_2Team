@@ -124,21 +124,21 @@ def _request(conn, event, *, lock=False):
 
 def _incident(conn, row):
     org, source, kind = row["org_id"], UUID(row["source_id"]), row["source_kind"]
-    teacher = commands._user(org, row["teacher_id"], "teacher") if row["teacher_id"] and kind != "event_check" else None
+    teacher = commands._user(conn, org, row["teacher_id"], "teacher") if row["teacher_id"] and kind != "event_check" else None
     req = None
     if kind == "request":
         req = commands.get_request(conn, org, source)
-        actor = commands._user(org, req["requester_id"], "parent")
+        actor = commands._user(conn, org, req["requester_id"], "parent")
     elif kind == "event_check":
         from app.modules.documents import ingest
         doc = ingest._row(conn, org, source)
         if doc["classroom_ids"]:
-            actor = commands._user(org, doc["uploaded_by"], "teacher", "director")
+            actor = commands._user(conn, org, doc["uploaded_by"], "teacher", "director")
         else:
             staff = ingest.event_staff(conn, org, row["classroom_id"], datetime.now(KST).date())
             if not staff:
                 raise PermissionError("행사를 점검할 담임 또는 원장이 필요해요")
-            actor = commands._user(org, staff.id, staff.role)
+            actor = commands._user(conn, org, staff.id, staff.role)
     else:
         actor = teacher
     scope = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"],
@@ -667,7 +667,7 @@ def _recheck(conn, row):
               AND e.actor_type='user' AND e.detail->>'review_action'='recheck' ORDER BY e.id DESC LIMIT 1
         """), dict(org=org, key=key)).first() or (None, None)
         try:
-            actor = commands._user(org, actor_id, "teacher", "director")
+            actor = commands._user(conn, org, actor_id, "teacher", "director")
             target = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"])
         except (ApiError, PermissionError):
             report = Report("사진 재점검 요청자의 권한을 확인할 수 없어요.")
@@ -691,7 +691,7 @@ def _recheck(conn, row):
     # 반 전체의 현재 근거만 재검사한다. 초안 재생성과 보류 해제는 기존 교사 결정을 따른다.
     if review.batch(conn, UUID(row["source_id"]))["status"] == "done":
         return store.complete(conn, org, claim, RoleResult(item))
-    teacher = commands._user(org, row["teacher_id"], "teacher")
+    teacher = commands._user(conn, org, row["teacher_id"], "teacher")
     batch = scope.note_input_in_scope(teacher, UUID(row["source_id"]), connection=conn)
     if (batch["author_id"], batch["classroom_id"]) != (teacher.id, row["classroom_id"]):
         raise PermissionError("마감 대상이 달라요")

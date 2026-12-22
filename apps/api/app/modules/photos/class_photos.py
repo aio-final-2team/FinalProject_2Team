@@ -24,10 +24,10 @@ from app.modules.photos import audit, ports, review
 from app.modules.photos.ports import context as context, lock_org
 
 
-def check_access(user, classroom_id):
+def check_access(user, classroom_id, connection=None):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")
-    scope.classroom_in_scope(user, classroom_id)
+    scope.classroom_in_scope(user, classroom_id, connection=connection)
 
 
 def checked(connection, user, photo_id, *, teacher=False):
@@ -36,7 +36,7 @@ def checked(connection, user, photo_id, *, teacher=False):
     if row is None:
         raise ApiError(404, "NOT_FOUND")
     if teacher or user.role != "parent":
-        check_access(user, row["classroom_id"])
+        check_access(user, row["classroom_id"], connection)
     return dict(row)
 
 
@@ -371,7 +371,7 @@ def photo_send_check(connection, org_id, classroom_id, photo_ids):
     """), {"org": org_id, "ids": [str(key) for key in photo_ids]})
     empty_by = {key: actor for key, confirmed, actor in rows if confirmed is True}
     return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
-                                  teachers_of(org_id), empty_by)
+                                  teachers_of(org_id, connection=connection), empty_by)
 
 
 def publish(user, classroom_id, taken_on, photo_ids):
@@ -390,7 +390,7 @@ def publish(user, classroom_id, taken_on, photo_ids):
         gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
                                          {"org": user.org_id}))
         rules.check_publish_faces(photos, faces_of(connection, user.org_id, photo_ids), children,
-                                  face_consented, gallery, teachers_of(user.org_id))
+                                  face_consented, gallery, teachers_of(user.org_id, connection=connection))
         for photo in photos:
             if photo["status"] == "processing" or check(photo, faces[photo["id"]], for_family=True).consent_missing:
                 raise ApiError(409, "INVALID_TRANSITION")
