@@ -50,7 +50,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
   return (
     <section className="card flush" style={{ gap: 0, overflow: "hidden" }}>
       <div className="row" style={{ gap: 10, padding: "14px 16px" }}>
-        <span className="av" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--fill2)", display: "grid", placeItems: "center", fontWeight: 700 }}>{who.slice(0, 1)}</span>
+        <span className="av" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--tint)", display: "grid", placeItems: "center", fontWeight: 700 }}>{who.slice(0, 1)}</span>
         <div className="f1"><p style={{ fontWeight: 700 }}>{who}</p><p className="cap">별빛반 · {ago(p.created_at)} · 별빛반 보호자</p></div>
         {mine && <button type="button" aria-label="글 메뉴" onClick={() => setMenu(!menu)} style={{ fontSize: 20, padding: "0 6px" }}>···</button>}
       </div>

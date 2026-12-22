@@ -300,7 +300,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
                   <section key={a.title + i} className="card" style={{ position: "relative", padding: 12, gap: 10, boxShadow: on ? "inset 0 0 0 2px var(--blue), var(--shadow)" : undefined, transition: "box-shadow .15s ease" }}>
                     <label className="row" style={{ gap: 12, cursor: "pointer", alignItems: "flex-start" }}>
                       <input type="checkbox" aria-label={a.title} checked={on} disabled={working} onChange={toggle} style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
-                      {cover ? <ThumbFit url={cover} /> : <span style={{ width: 96, height: 72, borderRadius: 10, background: "var(--fill2)", flex: "none" }} />}
+                      {cover ? <ThumbFit url={cover} /> : <span style={{ width: 96, height: 72, borderRadius: 10, background: "var(--tint)", flex: "none" }} />}
                       <span className="f1" style={{ minWidth: 0 }}>
                         <span className="t" style={{ display: "block", fontWeight: 700 }}>{a.title}</span>
                         <span className="m" style={{ display: "block", marginTop: 2 }}>사진 {a.photo_ids.length}장</span>
@@ -344,7 +344,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
 /** 활동 후보 사진: 잘리지 않게 칸 안에 통째로(세로·가로 사진이 섞여 있다) */
 function ThumbFit({ url }: { url: string }) {
   const src = usePhotoUrl(url).data;
-  return <span style={{ width: 96, height: 72, borderRadius: 10, background: "var(--fill)", flex: "none", overflow: "hidden", display: "grid", placeItems: "center" }}>{src && <img src={src} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />}</span>;
+  return <span style={{ width: 96, height: 72, borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", flex: "none", overflow: "hidden", display: "grid", placeItems: "center" }}>{src && <img src={src} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />}</span>;
 }
 
 /* ③ 초안 만드는 중: GET /daily-notes/drafts/{input_id}를 1.5초마다 본다 */

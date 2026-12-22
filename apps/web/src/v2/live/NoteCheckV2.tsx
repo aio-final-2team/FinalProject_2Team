@@ -147,7 +147,7 @@ export default function NoteCheckV2() {
               </p>
               <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                 {results.map(({ label, count }) => (
-                  <div key={label} style={{ padding: "10px 4px", borderRadius: 10, background: "var(--fill)", textAlign: "center" }}>
+                  <div key={label} style={{ padding: "10px 4px", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", textAlign: "center" }}>
                     <dt className="cap">{label}</dt>
                     <dd className="hl dp num" style={{ margin: "3px 0 0", fontSize: 20 }}>{count}명</dd>
                   </div>

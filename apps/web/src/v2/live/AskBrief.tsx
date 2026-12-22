@@ -63,7 +63,7 @@ export function AskBrief() {
           return (
             <div key={r.key}>
               {r.to ? <Link to={r.to} style={st}>{head}</Link> : <button type="button" style={st} aria-expanded={on} onClick={() => setOpen(on ? null : r.key)}>{head}</button>}
-              {on && <div style={{ background: "var(--fill)", borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 8, margin: "2px 0 6px" }}>{r.body}</div>}
+              {on && <div style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 8, margin: "2px 0 6px" }}>{r.body}</div>}
             </div>
           );
         })}

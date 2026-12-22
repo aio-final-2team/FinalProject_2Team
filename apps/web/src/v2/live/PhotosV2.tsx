@@ -45,7 +45,7 @@ function Thumb({ p, tag, q, on, num, dim, onClick }: { p: P; tag?: string; q?: b
   const url = usePhotoUrl(p.file_url);
   const body = (
     <>
-      {url.data ? <img src={url.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, display: "block", opacity: dim ? 0.35 : 1 }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "var(--fill)" }} />}
+      {url.data ? <img src={url.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, display: "block", opacity: dim ? 0.35 : 1 }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
       {tag && <span style={{ position: "absolute", left: 5, bottom: 5, fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 6, background: q ? "var(--blue-fill)" : "rgba(255,255,255,.92)", color: q ? "#fff" : "#0B1F3A" }}>{tag}</span>}
       {on !== undefined && <span style={{ position: "absolute", top: 5, right: 5, width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue-fill)" : "rgba(0,0,0,.25)", border: on ? 0 : "1.5px solid #fff", fontSize: 12, fontWeight: 700 }}>{on && (num ? <span className="num">{num}</span> : <Check />)}</span>}
     </>
@@ -61,7 +61,7 @@ const names3 = (a: string[]) => (a.length > 3 ? `${a.slice(0, 3).join(", ")} 외
 function Step({ n, title, note, state, children }: { n: number; title: string; note: string; state: "done" | "now" | "wait"; children?: ReactNode }) {
   return (
     <div className="row" style={{ gap: 12, alignItems: "center", padding: "12px 0" }} aria-current={state === "now" ? "step" : undefined}>
-      <span className="num" aria-hidden style={{ flex: "none", width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, background: state === "done" ? "var(--mint-tint)" : state === "now" ? "var(--blue-fill)" : "var(--fill)", color: state === "done" ? "var(--ok)" : state === "now" ? "#fff" : "var(--ink3, var(--ink2))" }}>{state === "done" ? <Check /> : n}</span>
+      <span className="num" aria-hidden style={{ flex: "none", width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, background: state === "done" ? "var(--mint-tint)" : state === "now" ? "var(--blue-fill)" : "var(--tint)", color: state === "done" ? "var(--ok)" : state === "now" ? "#fff" : "var(--ink3, var(--ink2))" }}>{state === "done" ? <Check /> : n}</span>
       <div className="f1" style={{ minWidth: 0 }}>
         <p style={{ fontSize: 15, fontWeight: 700, color: state === "wait" ? "var(--ink2)" : "var(--ink)" }}><span className="sr-only">{n}단계 </span>{title}</p>
         <p className="cap">{note}</p>
@@ -192,7 +192,7 @@ export default function PhotosV2() {
             <p className="fn" style={{ margin: 0 }}><b>사진 AI</b> {aiLine}</p>
           </div>
           {aiDid.length > 0 && <div className="chips">{aiDid.map((t) => <span key={t} className="chip num">{t}</span>)}</div>}
-          <div className="row" style={{ gap: 10, alignItems: "center", borderRadius: 12, padding: "10px 12px", background: "var(--fill2)" }}>
+          <div className="row" style={{ gap: 10, alignItems: "center", borderRadius: 12, padding: "10px 12px", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
             <div className="f1" style={{ minWidth: 0 }}>
               <p className="cap" style={{ fontWeight: 700, color: "var(--blue-ink)" }}>지금 할 일</p>
               <p className="hl" style={{ marginTop: 2 }}>{todo}</p>
@@ -233,7 +233,7 @@ export default function PhotosV2() {
           </div>
           {items.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 4 }}>
             {items.map((p, i) => { const t = tagOf(p); return <Thumb key={p.id} p={p} tag={t?.t} q={t?.q} dim={blurry.includes(p.id)} onClick={() => setView(i)} />; })}
-            {upload.isPending && <span aria-busy style={{ aspectRatio: "1", borderRadius: 10, background: "var(--fill)" }} />}
+            {upload.isPending && <span aria-busy style={{ aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
           </div> : !day.isLoading ? <p className="cap">오늘 올린 사진이 여기에 모여요.</p> : null}
         </section>
         <PastAlbum cls={cls} today={today} onOpen={(photos, i) => setPast({ photos, i })} />
@@ -277,7 +277,7 @@ export default function PhotosV2() {
                 </div>
                 <div style={{ display: "grid", gap: 6, flex: "none" }}>
                   <p style={{ fontSize: 15, fontWeight: 700 }}>누가 볼 수 있나요?</p>
-                  <div className="row" style={{ gap: 10, alignItems: "flex-start", borderRadius: 12, padding: 12, background: "var(--fill2)" }}>
+                  <div className="row" style={{ gap: 10, alignItems: "flex-start", borderRadius: 12, padding: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
                     <span aria-hidden style={{ flex: "none", width: 18, height: 18, marginTop: 2, borderRadius: "50%", border: "5px solid var(--blue)", background: "var(--card)", boxSizing: "border-box" }} />
                     <div className="f1" style={{ minWidth: 0 }}>
                       <p className="num" style={{ fontWeight: 700 }}>{home ? `사진 속 아이 ${homes}가정만` : "반 보호자 모두"}</p>

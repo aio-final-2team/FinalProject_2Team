@@ -19,3 +19,23 @@ export function OnState({ mood = "empty", title, sub, children, status }: { mood
     </section>
   );
 }
+
+/** 대화 속 AI 말(12/22 성주 B안 · AI도 대화 참여자). 왼쪽 온 얼굴 + "OO AI · 선생님께" + 말풍선 안에 한 일·근거·확인할 것·할 일(고르기 포함) */
+export function AiNote({ who, children }: { who: string; warn?: boolean; children: ReactNode }) {
+  return (
+    <div className="aimsg">
+      <img className="aiav" src="/v2/on.svg" alt="" />
+      <div className="bx">
+        <p className="nm">{who} · 선생님께</p>
+        <div className="tx">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** 대화에서 말한 사람이 바뀔 때 붙는 이름표(12/22). p = 보호자(왼쪽, 아이 첫 글자), t = 선생님(오른쪽 '나'), a = AI(오른쪽 온) */
+export function Who({ side, child }: { side: "p" | "t" | "a"; child?: string }) {
+  if (side === "p") return <p className="who"><span className="av">{(child || "보")[0]}</span>{child ? `${child} 보호자` : "보호자"}</p>;
+  if (side === "a") return <p className="who r"><img src="/v2/on.svg" alt="" />AI가 보호자에게 보냄</p>;
+  return <p className="who r" style={{ color: "var(--blue-ink)" }}>나 · 선생님</p>;
+}

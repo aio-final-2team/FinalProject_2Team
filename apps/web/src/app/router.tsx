@@ -54,6 +54,8 @@ const CareV2 = lazy(() => import("@/v2/live/CareV2"));
 const AskV2 = lazy(() => import("@/v2/live/AskV2"));
 const InboxV2 = lazy(() => import("@/v2/live/InboxV2"));
 const ThreadV2 = lazy(() => import("@/v2/live/ThreadV2"));
+const AiAnsweredV2 = lazy(() => import("@/v2/live/AiAnsweredV2"));
+const ChecksV2 = lazy(() => import("@/v2/live/ChecksV2"));
 const FacesV2 = lazy(() => import("@/v2/live/FacesV2"));
 const PhotosV2 = lazy(() => import("@/v2/live/PhotosV2"));
 const FeedV2 = lazy(() => import("@/v2/live/FeedV2"));
@@ -142,7 +144,8 @@ export const router = createBrowserRouter([
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
       { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
-      { path: "reviews", element: <Navigate to="/teacher/inbox?tab=ai" replace /> }, /* 12/21 검토함은 받은함 'AI 요청' 탭으로(팀 화면은 old/reviews) */
+      { path: "reviews", element: <Navigate to="/teacher/checks" replace /> }, /* 12/22 검토함은 홈 → 확인을 기다리는 일(팀 화면은 old/reviews) */
+      { path: "checks", element: <V2Frame><ChecksV2 /></V2Frame> },
       { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
       { path: "notes/:noteId", element: <NoteRouteResolver /> },
       { path: "old/notes/:noteId", element: <NoteDetail /> },
@@ -173,7 +176,7 @@ export const router = createBrowserRouter([
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
       { path: "inbox", element: <V2Frame><InboxV2 /></V2Frame> },
       { path: "photos/faces", element: <V2Frame><FacesV2 /></V2Frame> },
-      { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
+      { path: "inbox/ai/:requestId", element: <V2Frame><AiAnsweredV2 /></V2Frame> }, /* 12/22 AI가 바로 답한 문의(v2) */
       { path: "inbox/:cardId", element: <V2Frame><ThreadV2 /></V2Frame> },
     ],
   },

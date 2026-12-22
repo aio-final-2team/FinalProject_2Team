@@ -1,64 +1,59 @@
 import { useState } from "react";
 import { OnState, type OnMood } from "./OnState";
 import { SymbolMark } from "@/components/Brand";
-import { Link, useSearchParams } from "react-router";
-import { useReviewList } from "@/api/reviews";
-import ReviewsV2 from "./ReviewsV2";
+import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { Back, Chev } from "./Icons";
+import { Chev } from "./Icons";
 import { Face, useKidPhotos } from "./media";
 
 /**
  * 받은함(v2). 12/22 성주: 캔버스 V2T12 그대로.
- * 머리 '받은함' → 밑줄 탭(확인 필요·진행 중·끝남) → 긴급은 맨 위 남색 카드 → 나머지는 아이별 카드(종류 · 제목 + 상태 하나)
- * → 맨 아래 묶음 줄 'AI가 넘긴 것'(누르면 ?tab=ai, 팀 검토함과 같은 데이터). 기한·보낸 분은 쓰지 않는다(12/18).
+ * 머리 '받은함' → 밑줄 탭(선생님 차례·대기 중·끝남, 12/22 이름 바꿈) → 긴급은 맨 위 남색 카드 → 나머지는 아이별 카드(종류 · 제목 + 상태 하나)
+ * → 맨 아래 'AI가 바로 안내했어요'(끝남 탭 묶음). AI 확인 요청은 12/22 홈으로(/teacher/checks). 기한·보낸 분은 쓰지 않는다(12/18).
  * 데이터: GET /cards?filter=needs_review|in_progress|done (CardItem). 20건씩, 'N건 더 보기'.
  */
-type CardItem = { id: string; status: string; status_label: string; child_name: string | null; request_type: string | null; title: string; is_urgent: boolean };
+type CardItem = { id: string; status: string; status_label: string; child_name: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean };
+/* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
+/* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
+const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.request_type === "consultation" ? "시간 확정" : "답장 확인");
+const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
 type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원" };
 const TABS = [
-  { k: "needs_review", label: "확인 필요", cls: "s-now" },
-  { k: "in_progress", label: "진행 중", cls: "s-wait" },
+  { k: "needs_review", label: "선생님 차례", cls: "s-now" },
+  { k: "in_progress", label: "대기 중", cls: "s-wait" },
   { k: "done", label: "끝남", cls: "s-wait" },
 ] as const;
 type Tab = (typeof TABS)[number]["k"];
 const PAGE = 20;
 const EMPTY: Record<Tab, [string, string]> = {
   needs_review: ["확인할 글이 없어요", "새 보호자 글이 오면 여기에 표시돼요."],
-  in_progress: ["진행 중인 글이 없어요", ""],
+  in_progress: ["대기 중인 글이 없어요", ""],
   done: ["끝난 글이 없어요", ""],
 };
 const Siren = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 18v-6a5 5 0 1 1 10 0v6" /><path d="M5 21a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v1H5z" /><path d="M21 12h1" /><path d="M18.5 4.5 18 5" /><path d="M2 12h1" /><path d="M12 2v1" /><path d="m4.93 4.93.7.7" /><path d="M12 12v6" /></svg>
 );
 export default function InboxV2() {
-  const [sp, setSp] = useSearchParams();
+  const [sp] = useSearchParams();
   const ai = sp.get("tab") === "ai";
-  const reviews = useReviewList();
-  const aiN = reviews.data?.filter((r) => r.allowed_actions.length).length ?? 0;
   const [tab, setTab] = useState<Tab>("needs_review");
   const [size, setSize] = useState(PAGE);
   const q = useQuery({ queryKey: ["v2-inbox", tab, size], queryFn: () => api<CardList>(`/api/v1/cards?filter=${tab}&size=${size}`), placeholderData: keepPreviousData, enabled: !ai });
   const photoOf = useKidPhotos();
+  /* 12/22 성주: AI가 권한 밖 문의에 정해진 안내를 바로 보낸 글도 보여야 한다(서버 out_of_scope_answered, request_rules.direct_notice_kind). 끝남 탭에 모은다 */
+  const answered = useAiAnswered(!ai).data ?? [];
+  const [openAns, setOpenAns] = useState(false); /* 할 일이 없는 글이라 접어 두고 숫자만 보인다 */
 
-  if (ai) {
-    return (
-      <>
-        <header className="hd sm"><div className="f1"><button type="button" className="back" style={{ background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => setSp({}, { replace: true })}><Back />받은함</button><h1>AI가 넘긴 것</h1></div></header>
-        <main className="main" style={{ paddingTop: 4 }}><ReviewsV2 /></main>
-      </>
-    );
-  }
+  if (ai) return <Navigate to="/teacher/checks" replace />; /* 12/22: AI 확인 요청은 홈 → 확인을 기다리는 일로 옮겼다 */
 
   const items = q.data?.items ?? [];
   const urgent = items.filter((i) => i.is_urgent);
-  /* 긴급이 아닌 글은 아이별로 묶는다(서버 순서 유지, 처음 나온 아이 순서대로) */
-  const groups = new Map<string, CardItem[]>();
-  for (const i of items) if (!i.is_urgent) groups.set(i.child_name ?? "", [...(groups.get(i.child_name ?? "") ?? []), i]);
-  const cls = TABS.find((t) => t.k === tab)!.cls;
-  const total = q.data?.total ?? 0;
+  /* 12/22: 아이별 묶음 대신 탭 하나를 한 묶음으로(선생님 차례 · 기다리는 중 · 끝남), 서버 순서 유지 */
+  const rest = items.filter((i) => !i.is_urgent);
+    const total = q.data?.total ?? 0;
   const counts = q.data?.counts;
   return (
     <>
@@ -81,26 +76,26 @@ export default function InboxV2() {
               <Link key={i.id} to={`/teacher/inbox/${i.id}`} className="now urg" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "12px 14px" }}>
                 <span className="ibx" style={{ background: "#fff", color: "#0B1F3A" }}><Siren /></span>
                 <div className="f1" style={{ minWidth: 0 }}>
-                  <p className="w" style={{ fontSize: 16 }}>{i.child_name ? `${i.child_name} · ` : ""}{i.title}</p>
-                  <p className="d" style={{ fontSize: 13 }}>긴급 {KIND[i.request_type ?? ""] ?? "문의"} · {i.status_label}</p>
+                  <p className="w" style={{ fontSize: 16 }}>{who(i)}</p>
+                  <p className="d" style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>긴급 {KIND[i.request_type ?? ""] ?? "문의"} · {i.title}</p>
                 </div>
                 <span style={{ color: "#fff" }}><Chev /></span>
               </Link>
             ))}
-            {[...groups].map(([name, rows]) => (
-              <section key={name || "-"} className="card" style={{ padding: "12px 14px 4px", gap: 2 }}>
-                <div className="row"><Face name={name || "?"} photo={photoOf(name)} size={28} /><p className="hl" style={{ fontSize: 15 }}>{name || "아이 미지정"}</p></div>
-                <div className="list">
-                  {rows.map((i) => (
-                      <Link key={i.id} to={`/teacher/inbox/${i.id}`} className="li">
-                        <div className="f1" style={{ minWidth: 0 }}><p className="t" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{KIND[i.request_type ?? ""] ?? "문의"} · {i.title}</p></div>
-                        <span className={cls} style={{ fontSize: 13, whiteSpace: "nowrap" }}>{i.status_label}</span>
-                        <span className="chev"><Chev /></span>
-                      </Link>
-                  ))}
-                </div>
+            {rest.length > 0 && (
+              <section className="card rlist">
+                {rest.map((i) => (
+                  <Link key={i.id} to={`/teacher/inbox/${i.id}`} className="rrow">
+                    <Face name={i.child_name || "?"} photo={photoOf(i.child_name ?? "")} size={32} />
+                    <span className="rmain">
+                      <span className="rst"><span className={tab === "needs_review" ? "act" : ""}>{todo(i, tab)}</span> · {who(i)} · {KIND[i.request_type ?? ""] ?? "문의"}</span>
+                      <b>{i.title}</b>
+                    </span>
+                    <span className="chev"><Chev /></span>
+                  </Link>
+                ))}
               </section>
-            ))}
+            )}
             {total > items.length && (
               <button type="button" className="btn gray" style={{ height: 48 }} onClick={() => setSize((v) => v + PAGE)}>
                 {Math.min(PAGE, total - items.length)}건 더 보기
@@ -108,15 +103,26 @@ export default function InboxV2() {
             )}
           </>
         )}
-        <section className="card flush">
-          <div className="list">
-            <Link to="/teacher/inbox?tab=ai" className="li">
-              <SymbolMark motion={aiN ? "blink" : undefined} className="size-8 flex-none" />
-              <div className="f1"><p className="t">AI가 넘긴 것{aiN ? ` ${aiN}` : ""}</p><p className="m">AI가 선생님 확인을 요청한 일</p></div>
-              <span className="chev"><Chev /></span>
-            </Link>
-          </div>
-        </section>
+        {/* 12/22 성주: 탭마다 모양이 바뀌지 않게 어느 탭에서나 같은 접는 카드 하나(제목 줄 + 숫자, 누르면 그 자리에서 펼침) */}
+        {answered.length > 0 && (
+          <section className="card rlist" aria-label="AI가 바로 안내한 글">
+            <button type="button" className="rrow" aria-expanded={openAns} onClick={() => setOpenAns((v) => !v)}>
+              <SymbolMark className="size-8 flex-none" />
+              <span className="rmain"><span className="rst">권한 밖 문의라 정해진 안내를 보냈어요</span><b>AI가 바로 안내했어요 {answered.length}</b></span>
+              <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform .2s" }}><Chev /></span>
+            </button>
+            {openAns && answered.map((r) => (
+              <Link key={r.id} to={`/teacher/inbox/ai/${r.id}`} className="rrow">
+                <Face name={r.child_name || "?"} photo={photoOf(r.child_name ?? "")} size={32} />
+                <span className="rmain">
+                  <span className="rst"><span className="ai">AI 안내함</span> · {r.child_name ? `${r.child_name} 보호자` : "보호자"} · {TYPE_LABEL[r.type] ?? "문의"}</span>
+                  <b>{r.title ?? "제목 없음"}</b>
+                </span>
+                <span className="chev"><Chev /></span>
+              </Link>
+            ))}
+          </section>
+        )}
       </main>
     </>
   );

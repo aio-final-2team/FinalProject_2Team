@@ -6,7 +6,7 @@ import { Chev } from "./Icons";
 import { Empty } from "./InboxV2";
 
 /**
- * 받은함 'AI 요청' 탭(12/21 성주: 검토함을 받은함 안으로). 데이터·버튼은 팀 검토함과 같다(GET /staff/reviews, POST decisions).
+ * 확인을 기다리는 일 목록(12/21 받은함 탭 → 12/22 홈 'AI가 확인을 기다리고 있어요'로 옮김). 데이터·버튼은 팀 검토함과 같다(GET /staff/reviews, POST decisions).
  * 받은함 '보호자 요청' 탭 = 보호자가 보낸 것, 'AI 요청' 탭 = AI가 사람 확인을 넘긴 것. 여기서 누르는 버튼은 보호자에게 아무것도 보내지 않는다.
  * 한 줄 = 업무 · 사유. 누르면 펼쳐져 원래 화면 바로가기와 확인 버튼이 나온다(한 번에 하나만).
  */
@@ -23,8 +23,8 @@ export default function ReviewsV2() {
     });
   }
 
-  if (list.isError) return <Empty title="AI 요청을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />;
-  if (list.isSuccess && !rows.length) return <Empty title="AI 요청이 없어요" sub={done} />;
+  if (list.isError) return <Empty title="확인할 일을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />;
+  if (list.isSuccess && !rows.length) return <Empty title="AI가 확인을 기다리는 일이 없어요" sub={done} />;
   return (
     <>
       <p className="fn" style={{ padding: "0 4px 8px" }}>{done ?? "보호자에게는 보내지 않아요. 확인만 남겨요."}</p>

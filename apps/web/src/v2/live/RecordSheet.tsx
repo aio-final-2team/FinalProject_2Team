@@ -129,7 +129,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
                   <span className="cap num">{onList.length}장 선택 · 최대 20장</span>
                 </div>
                 <div className="g4" style={{ flex: "none", margin: "0 -16px" }}>
-                  <button type="button" className="cell" aria-label="사진 더 고르기" onClick={() => file.current?.click()} style={{ aspectRatio: "1 / 1", background: "var(--fill2)", display: "grid", placeItems: "center", color: "var(--blue-ink)", fontWeight: 700, fontSize: 13 }}>+ 더 고르기</button>
+                  <button type="button" className="cell" aria-label="사진 더 고르기" onClick={() => file.current?.click()} style={{ aspectRatio: "1 / 1", background: "var(--tint)", display: "grid", placeItems: "center", color: "var(--blue-ink)", fontWeight: 700, fontSize: 13 }}>+ 더 고르기</button>
                   {shots.map((x, i) => (
                     <button key={x.url} type="button" className="cell" aria-pressed={x.on} aria-label={`사진 ${i + 1}${x.on ? " 고름" : ""}`} onClick={() => tapShot(i)} style={{ outline: i === cur ? "2px solid var(--blue)" : "none", outlineOffset: -2 }}>
                       <img className="ph" src={x.url} alt="" style={{ opacity: x.on ? 1 : 0.5 }} />
