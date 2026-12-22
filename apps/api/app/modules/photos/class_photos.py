@@ -14,7 +14,7 @@ from agents.photos.audit import preview as preview_only, reread as record_reread
 from agents.photos.org_model import forget
 from agents.photos.jev import photo_status
 from agents.photos.quality import BLUR_THRESHOLD
-from app.core import access_log, class_photos as rules, config, media, scope
+from app.core import access_log, ai_runs, class_photos as rules, config, media, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.users import teachers_of
@@ -272,7 +272,8 @@ def _photo_status(photo, data, detected, transaction):
     # 업로드 직후라 교사가 확인한 얼굴이나 '아이 없음' 결정은 없어요.
     allowed = rules.photo_send_check(photo["classroom_id"], children, consented, ai_children,
                                      {row["child_id"] for row in gallery}, teachers=(), empty_by={})
-    return photo_status(data, detected[0], allow_jev=allowed(photo_id, preview))
+    with ai_runs.ai_run("class_photo", "blur", org_id=org, target_type="class_photo", target_id=photo_id):
+        return photo_status(data, detected[0], allow_jev=allowed(photo_id, preview))
 
 
 def day(user, classroom_id, taken_on):
