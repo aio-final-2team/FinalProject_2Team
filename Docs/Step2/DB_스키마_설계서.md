@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.42 · 2026-12-16 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.43 · 2026-12-22 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -816,9 +816,9 @@ T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 �
 
 | 시점 | `action` | `actor_type` | `detail` |
 | --- | --- | --- | --- |
-| 작업이 실패함(감지) | `tool_failed` | `system` | `incident_id`, `detected_failure`, `retry_count`, `detection_ms`, `fallback_used = false`, `validation_result = job_failed`, `recovery_status`(처음 실패면 `pending`, 다시 시도한 뒤의 실패면 `handed_off`) |
+| 작업이 실패함(감지) | `tool_failed` | `system` | `incident_id`, `detected_failure`, `retry_count`, `detection_ms`, `fallback_used = false`, `validation_result = job_failed`, `recovery_status`(처음 실패면 `pending`, 다시 시도한 뒤의 실패면 `handed_off`), `target_child_ids`(보호된 아이를 뺀 대상 아이 ID 목록) |
 | 담임이 다시 만들기를 요청함(API 3.26) | `agent_requeued` | `user` | `incident_id`, `selected_strategy = retry_by_teacher`, `trigger = teacher_regenerate`, `retry_count`(증가하지 않음) |
-| 점검 작업이 멈춘 작업을 대기로 되돌림 | `agent_requeued` | `system` | `incident_id`, `selected_strategy = requeue_stale`, `trigger = auto_retry`, `retry_count` |
+| 점검 작업이 멈춘 작업을 대기로 되돌림 | `agent_requeued` | `system` | `incident_id`, `selected_strategy = requeue_stale`, `trigger = auto_retry`, `retry_count`, `target_child_ids`(보호된 아이를 뺀 대상 아이 ID 목록) |
 | 초안을 저장하고 검증함 | `drafted` | `agent` | `incident_id`, `retry_count`, `saved`, `needs_check`, `draft_failed`, `fallback_used`, `validation_result`. 모든 실행에 `trigger`·`queue_wait_ms`·`detection_ms`, 앞에 실패가 있었으면 `recovery_status`와 `duration_ms`도 |
 
 칸마다 넣는 값은 다음과 같다.
@@ -848,9 +848,9 @@ T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 �
 
 현재 [`tools/daily_note_recovery.py`](../../tools/daily_note_recovery.py)는 기존 **반 작업 단위** 결과와 `child_recovery`를 함께 준다. 반 결과는 `draft_failed=0`이면 `recovered`로 분류해 `needs_check`도 포함하고, 재시도 전 `pending`은 반 복구율 분모에서 빠진다. 전원 템플릿은 `tool_failed`가 없어도 실패 incident로 포함한다. `retry_count`는 시스템 재등록만 세고 담임 재생성은 `trigger`·`selected_strategy`로 나눈다. CLI도 실행 계기·큐 대기를 별도 열로 보여 준다. 기존 반 복구율을 T58 아이 복구율로 제출하지 않는다.
 
-`child_recovery`는 기간 안에 `daily_note_drafted.detail.draft_failed=true`가 기록된 `(input_id, child_id)`를 한 번만 대상으로 삼는다. 이후 같은 아이의 첫 `actor_type=agent`·`to_status=draft`·`open_check_count=0` 저장만 `recovered`다. 확인 항목이 남거나 교사가 수정·확인해 재생성에서 보호된 아이는 `handed_off`이고 성공으로 바뀌지 않는다. 원문을 읽거나 현재 알림장 상태로 과거를 추측하지 않는다. 결과는 `children[]`(입력·아이 ID, trigger, 상태, 실패/통과 시각, duration_ms), 대상·성공·이관 수, 복구율, `teacher_regenerate`·`not_retried` 수와 시간 평균·중앙값·최대를 준다. `automatic_targets`·`automatic_recovery_rate`는 담임 경로를 제외한 현재 자동 경로와 아직 재시도하지 못한 실패를 포함한다. 담임이 누른 뒤의 결과는 별도 경로로 표시하며 자동 복구 성공으로 세지 않는다.
+`child_recovery`는 기간 안에 ① `daily_note_drafted.detail.draft_failed=true`인 아이 ② `tool_failed`와 시스템 `agent_requeued`의 `target_child_ids`에 있는 아이를 `(input_id, child_id)`마다 한 번만 대상으로 삼는다. 두 조건에 모두 걸려도 한 번만 센다. 이후 같은 아이의 첫 `actor_type=agent`·`to_status=draft`·`open_check_count=0` 저장만 `recovered`다. 확인 항목이 남거나 교사가 수정·확인해 재생성에서 보호된 아이는 `handed_off`이고 성공으로 바뀌지 않는다. 마지막 반 이력이 재등록이면 `pending`(성공으로 세지 않고 분모에는 남음), 다시 실패하면 `handed_off`다. 원문을 읽거나 현재 알림장 상태로 과거를 추측하지 않는다. 결과는 `children[]`(입력·아이 ID, trigger, 상태, 실패/통과 시각, duration_ms), 대상·성공·이관 수, 복구율, `teacher_regenerate`·`not_retried` 수와 시간 평균·중앙값·최대를 준다. `automatic_targets`·`automatic_recovery_rate`는 담임 경로를 제외한 현재 자동 경로와 아직 재시도하지 못한 실패를 포함한다. 담임이 누른 뒤의 결과는 별도 경로로 표시하며 자동 복구 성공으로 세지 않는다.
 
-이 구현으로 측정할 수 있는 범위는 **아이별 템플릿 실패→재생성→검사 통과 저장**이다. 새 스냅샷 전 `needs_check` 이력은 원인 복원이 불가능하므로 `unmeasurable`에 따로 센다. 큐 등록 오류·전체 작업 예외로 아이별 저장 이력 자체가 없는 경우는 반 incident에는 포함하지만 당시 대상 명단을 보존하지 않아 아이별 분모는 아직 측정할 수 없다. T58 전체 제출에는 장애 주입 기록의 `input_id`·대상 아이 명단·실패 시각·판정 시한을 추가로 연결하고, 이 진입 실패도 실패 분모에 포함해야 한다. 계측이 없는 옛 자료·기간 밖 실패를 성공으로 추정하지 않으며, 집계 기간은 장애 주입부터 재시도 종료까지를 모두 포함해 잡는다. `test_daily_note_recovery.py`는 전원 템플릿 집계, 교사 경로와 자동 재등록 분리, 큐 대기 제외, 확인 항목·교사 확인을 성공에서 제외하고 같은 아이를 중복 합산하지 않는 경계를 검사한다.
+이 구현으로 측정할 수 있는 범위는 **아이별 템플릿 실패와 반 전체 실패·정체 재등록→재생성→검사 통과 저장**이다. 새 스냅샷 전 `needs_check` 이력은 원인 복원이 불가능하므로 `unmeasurable`에 따로 센다. 큐 등록 오류·전체 작업 예외·재시도 한도 초과·정체 재등록은 이력에 남긴 아이 ID로 분모에 넣는다. 명단이 없는 옛 이력은 추정하지 않고 `unmeasurable_inputs`에 반 작업 수로 따로 센다. `unmeasurable`은 옛 `needs_check` 이력의 아이 수다. 이력에는 아이 ID만 남기고 이름·메모는 남기지 않으며, 표·열·마이그레이션 변경은 없다. T58 전체 제출에는 장애 주입 기록의 `input_id`·대상 아이 명단·실패 시각·판정 시한을 추가로 연결하고, 이 진입 실패도 실패 분모에 포함해야 한다. 계측이 없는 옛 자료·기간 밖 실패를 성공으로 추정하지 않으며, 집계 기간은 장애 주입부터 재시도 종료까지를 모두 포함해 잡는다. `test_daily_note_recovery.py`는 전원 템플릿 집계, 교사 경로와 자동 재등록 분리, 큐 대기 제외, 확인 항목·교사 확인을 성공에서 제외하고 같은 아이를 중복 합산하지 않는 경계를 검사한다.
 
 **알림**
 
@@ -1941,6 +1941,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.40 | 2026-12-14 | 가입 동의를 확인 3·필수 동의 4로 나누고(동네 공개도 필수, 표·마이그레이션 변화 없음), 보호자 동의 확인 문자 이력(`guardian_notice`)과 동네 공개 사진을 동의로 가르는 규칙을 적음. 근거는 [법령 대조](../Step5/개인정보_법령_대조.md) 판정표 10·12번 | 태웅 |
 | v0.41 | 2026-12-14 | T83에서 퇴소 시각과 삭제 이력, 원 삭제 이력 `purged_orgs`(0035)을 더하고, 퇴소 365일 뒤 자동 삭제와 원 이용 종료 때의 수동 삭제를 만들었어요. 승인한 답의 출처 카드는 NULL을 허용해요. 표 57·뷰 2·트리거 2·FK 124·컬럼 521 | 태웅 |
 | v0.42 | 2026-12-16 | 0036 배정·보류와 0037 검토·행사 점검을 추가하고 원 경계·중복 방지·역순 복구를 명시함. 표 61·뷰 2·트리거 2·FK 137·컬럼 582 | 태웅 |
+| v0.43 | 2026-12-22 | 반 전체 실패·정체 재등록의 아이별 복구율 분모와 옛 이력 미측정 집계를 명시함 (#559) | 영민 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
