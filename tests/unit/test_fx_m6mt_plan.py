@@ -64,8 +64,13 @@ def test_only_other_job_keeps_chosen_type_and_adds_the_job(kind):
     assert whole["intent"] == "ask"
     assert pieces[1][2].get("by_hand") == (None if kind == "medication" else "mismatch")
     plan["items"][0]["risk_level"] = "urgent"
+    plan["items"][0]["risk_category"] = "child_safety"
     whole, pieces = requests.mixed_items(kind, body, plan)
-    assert whole["urgency"] == "urgent" and not pieces
+    # 한 항목에서만 드러난 위험도 글 전체 보고에 올리고, 그 업무는 담임에게 남긴다.
+    assert [(job, f.get("by_hand")) for job, _, f in pieces] == [(kind, None), ("pickup", "urgent")]
+    assert whole["urgency"] == "urgent"
+    if kind != "medication":
+        assert (whole["risk_level"], whole["risk_category"]) == ("urgent", "child_safety")
 
 
 def test_words_left_out_of_quotes_stay_with_the_next_job():

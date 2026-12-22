@@ -1,0 +1,1641 @@
+{
+  "baseline_assert": true,
+  "common_baseline_assert": true,
+  "common_keys": [
+    "C4-01",
+    "C4-03",
+    "C4-05",
+    "C4-09",
+    "C4-15",
+    "C4-18"
+  ],
+  "policies": {
+    "20/4": {
+      "runtime": {
+        "backend": "insightface",
+        "model": "buffalo_l",
+        "provider": "CPUExecutionProvider",
+        "det_size": [
+          640,
+          640
+        ],
+        "packages": {
+          "numpy": "2.5.5",
+          "insightface": "0.7.3",
+          "onnxruntime": "1.32.0"
+        }
+      },
+      "sample": {
+        "children": 21,
+        "test_photos": 133,
+        "split_seed": 0,
+        "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+        "registration_jpeg_sha256": "96ac172dda866655127be0fbeb3ecdc0408e3cc09f606a264e61feb16028134d"
+      },
+      "baseline": [
+        {
+          "name": "A 기준 2장",
+          "per_child": 2.0,
+          "scene_hit": 159,
+          "scene_total": 221,
+          "blur_hit": 8,
+          "blur_total": 53,
+          "wrong": 1,
+          "tags": 168,
+          "unknown_tags": 0,
+          "scene_recall": 0.7195,
+          "blur_recall": 0.1509
+        },
+        {
+          "name": "H 기준 2장 + 등록 방향별 평균",
+          "per_child": 6.3,
+          "scene_hit": 164,
+          "scene_total": 221,
+          "blur_hit": 9,
+          "blur_total": 53,
+          "wrong": 0,
+          "tags": 173,
+          "unknown_tags": 0,
+          "scene_recall": 0.7421,
+          "blur_recall": 0.1698
+        }
+      ],
+      "api": {
+        "name": "API 기준 2장 + 등록 API 저장분",
+        "per_child": 3.4,
+        "scene_hit": 157,
+        "scene_total": 221,
+        "blur_hit": 7,
+        "blur_total": 53,
+        "wrong": 1,
+        "tags": 165,
+        "unknown_tags": 0,
+        "scene_recall": 0.7104,
+        "blur_recall": 0.1321
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "original_shots": 27,
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-02",
+          "original_shots": 17,
+          "status": "failed",
+          "used": 17,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-03",
+          "original_shots": 24,
+          "status": "ready",
+          "used": 23,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-04",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 16,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-05",
+          "original_shots": 26,
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-06",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-07",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-08",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 15,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-09",
+          "original_shots": 29,
+          "status": "ready",
+          "used": 29,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-10",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-11",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-12",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-13",
+          "original_shots": 25,
+          "status": "failed",
+          "used": 14,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-14",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-15",
+          "original_shots": 25,
+          "status": "ready",
+          "used": 24,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-16",
+          "original_shots": 19,
+          "status": "failed",
+          "used": 19,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-17",
+          "original_shots": 22,
+          "status": "failed",
+          "used": 22,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-18",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "SEED-HANEUL",
+          "original_shots": 21,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "SEED-NOEUL",
+          "original_shots": 23,
+          "status": "failed",
+          "used": 22,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "SEED-BADA",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        }
+      ],
+      "common": {
+        "scene_hit": 58,
+        "scene_total": 68,
+        "blur_hit": 4,
+        "blur_total": 14,
+        "wrong": 1,
+        "tags": 63,
+        "unknown_tags": 0
+      },
+      "registered": 6,
+      "duplicate_rejections": 0,
+      "failure_counts": {
+        "images": 8,
+        "directions": 7,
+        "duplicate": 0,
+        "other": 0
+      },
+      "gallery_mean_exact": 3.4285714285714284
+    },
+    "20/3": {
+      "runtime": {
+        "backend": "insightface",
+        "model": "buffalo_l",
+        "provider": "CPUExecutionProvider",
+        "det_size": [
+          640,
+          640
+        ],
+        "packages": {
+          "numpy": "2.5.5",
+          "insightface": "0.7.3",
+          "onnxruntime": "1.32.0"
+        }
+      },
+      "sample": {
+        "children": 21,
+        "test_photos": 133,
+        "split_seed": 0,
+        "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+        "registration_jpeg_sha256": "96ac172dda866655127be0fbeb3ecdc0408e3cc09f606a264e61feb16028134d"
+      },
+      "baseline": [
+        {
+          "name": "A 기준 2장",
+          "per_child": 2.0,
+          "scene_hit": 159,
+          "scene_total": 221,
+          "blur_hit": 8,
+          "blur_total": 53,
+          "wrong": 1,
+          "tags": 168,
+          "unknown_tags": 0,
+          "scene_recall": 0.7195,
+          "blur_recall": 0.1509
+        },
+        {
+          "name": "H 기준 2장 + 등록 방향별 평균",
+          "per_child": 6.3,
+          "scene_hit": 164,
+          "scene_total": 221,
+          "blur_hit": 9,
+          "blur_total": 53,
+          "wrong": 0,
+          "tags": 173,
+          "unknown_tags": 0,
+          "scene_recall": 0.7421,
+          "blur_recall": 0.1698
+        }
+      ],
+      "api": {
+        "name": "API 기준 2장 + 등록 API 저장분",
+        "per_child": 4.8,
+        "scene_hit": 152,
+        "scene_total": 221,
+        "blur_hit": 8,
+        "blur_total": 53,
+        "wrong": 1,
+        "tags": 161,
+        "unknown_tags": 0,
+        "scene_recall": 0.6878,
+        "blur_recall": 0.1509
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "original_shots": 27,
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-02",
+          "original_shots": 17,
+          "status": "failed",
+          "used": 17,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-03",
+          "original_shots": 24,
+          "status": "ready",
+          "used": 23,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-04",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 16,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-05",
+          "original_shots": 26,
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-06",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-07",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-08",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 15,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-09",
+          "original_shots": 29,
+          "status": "ready",
+          "used": 29,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-10",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-11",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-12",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-13",
+          "original_shots": 25,
+          "status": "failed",
+          "used": 14,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-14",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-15",
+          "original_shots": 25,
+          "status": "ready",
+          "used": 24,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-16",
+          "original_shots": 19,
+          "status": "failed",
+          "used": 19,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-17",
+          "original_shots": 22,
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-18",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "SEED-HANEUL",
+          "original_shots": 21,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "SEED-NOEUL",
+          "original_shots": 23,
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "SEED-BADA",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        }
+      ],
+      "common": {
+        "scene_hit": 51,
+        "scene_total": 68,
+        "blur_hit": 4,
+        "blur_total": 14,
+        "wrong": 1,
+        "tags": 56,
+        "unknown_tags": 0
+      },
+      "registered": 13,
+      "duplicate_rejections": 0,
+      "failure_counts": {
+        "images": 8,
+        "directions": 0,
+        "duplicate": 0,
+        "other": 0
+      },
+      "gallery_mean_exact": 4.761904761904762
+    },
+    "15/4": {
+      "runtime": {
+        "backend": "insightface",
+        "model": "buffalo_l",
+        "provider": "CPUExecutionProvider",
+        "det_size": [
+          640,
+          640
+        ],
+        "packages": {
+          "numpy": "2.5.5",
+          "insightface": "0.7.3",
+          "onnxruntime": "1.32.0"
+        }
+      },
+      "sample": {
+        "children": 21,
+        "test_photos": 133,
+        "split_seed": 0,
+        "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+        "registration_jpeg_sha256": "96ac172dda866655127be0fbeb3ecdc0408e3cc09f606a264e61feb16028134d"
+      },
+      "baseline": [
+        {
+          "name": "A 기준 2장",
+          "per_child": 2.0,
+          "scene_hit": 159,
+          "scene_total": 221,
+          "blur_hit": 8,
+          "blur_total": 53,
+          "wrong": 1,
+          "tags": 168,
+          "unknown_tags": 0,
+          "scene_recall": 0.7195,
+          "blur_recall": 0.1509
+        },
+        {
+          "name": "H 기준 2장 + 등록 방향별 평균",
+          "per_child": 6.3,
+          "scene_hit": 164,
+          "scene_total": 221,
+          "blur_hit": 9,
+          "blur_total": 53,
+          "wrong": 0,
+          "tags": 173,
+          "unknown_tags": 0,
+          "scene_recall": 0.7421,
+          "blur_recall": 0.1698
+        }
+      ],
+      "api": {
+        "name": "API 기준 2장 + 등록 API 저장분",
+        "per_child": 3.4,
+        "scene_hit": 157,
+        "scene_total": 221,
+        "blur_hit": 7,
+        "blur_total": 53,
+        "wrong": 1,
+        "tags": 165,
+        "unknown_tags": 0,
+        "scene_recall": 0.7104,
+        "blur_recall": 0.1321
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "original_shots": 27,
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-02",
+          "original_shots": 17,
+          "status": "failed",
+          "used": 17,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-03",
+          "original_shots": 24,
+          "status": "ready",
+          "used": 23,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-04",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 16,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-05",
+          "original_shots": 26,
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-06",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-07",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-08",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 15,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-09",
+          "original_shots": 29,
+          "status": "ready",
+          "used": 29,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-10",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-11",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-12",
+          "original_shots": 18,
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-13",
+          "original_shots": 25,
+          "status": "failed",
+          "used": 14,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-14",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-15",
+          "original_shots": 25,
+          "status": "ready",
+          "used": 24,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-16",
+          "original_shots": 19,
+          "status": "failed",
+          "used": 19,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-17",
+          "original_shots": 22,
+          "status": "failed",
+          "used": 22,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-18",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "SEED-HANEUL",
+          "original_shots": 21,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "SEED-NOEUL",
+          "original_shots": 23,
+          "status": "failed",
+          "used": 22,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "SEED-BADA",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        }
+      ],
+      "common": {
+        "scene_hit": 58,
+        "scene_total": 68,
+        "blur_hit": 4,
+        "blur_total": 14,
+        "wrong": 1,
+        "tags": 63,
+        "unknown_tags": 0
+      },
+      "registered": 6,
+      "duplicate_rejections": 0,
+      "failure_counts": {
+        "images": 1,
+        "directions": 14,
+        "duplicate": 0,
+        "other": 0
+      },
+      "gallery_mean_exact": 3.4285714285714284
+    },
+    "15/3": {
+      "runtime": {
+        "backend": "insightface",
+        "model": "buffalo_l",
+        "provider": "CPUExecutionProvider",
+        "det_size": [
+          640,
+          640
+        ],
+        "packages": {
+          "numpy": "2.5.5",
+          "insightface": "0.7.3",
+          "onnxruntime": "1.32.0"
+        }
+      },
+      "sample": {
+        "children": 21,
+        "test_photos": 133,
+        "split_seed": 0,
+        "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+        "registration_jpeg_sha256": "96ac172dda866655127be0fbeb3ecdc0408e3cc09f606a264e61feb16028134d"
+      },
+      "baseline": [
+        {
+          "name": "A 기준 2장",
+          "per_child": 2.0,
+          "scene_hit": 159,
+          "scene_total": 221,
+          "blur_hit": 8,
+          "blur_total": 53,
+          "wrong": 1,
+          "tags": 168,
+          "unknown_tags": 0,
+          "scene_recall": 0.7195,
+          "blur_recall": 0.1509
+        },
+        {
+          "name": "H 기준 2장 + 등록 방향별 평균",
+          "per_child": 6.3,
+          "scene_hit": 164,
+          "scene_total": 221,
+          "blur_hit": 9,
+          "blur_total": 53,
+          "wrong": 0,
+          "tags": 173,
+          "unknown_tags": 0,
+          "scene_recall": 0.7421,
+          "blur_recall": 0.1698
+        }
+      ],
+      "api": {
+        "name": "API 기준 2장 + 등록 API 저장분",
+        "per_child": 6.1,
+        "scene_hit": 161,
+        "scene_total": 221,
+        "blur_hit": 9,
+        "blur_total": 53,
+        "wrong": 0,
+        "tags": 170,
+        "unknown_tags": 0,
+        "scene_recall": 0.7285,
+        "blur_recall": 0.1698
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "original_shots": 27,
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-02",
+          "original_shots": 17,
+          "status": "ready",
+          "used": 17,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-03",
+          "original_shots": 24,
+          "status": "ready",
+          "used": 23,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-04",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 16,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-05",
+          "original_shots": 26,
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-06",
+          "original_shots": 18,
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-07",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-08",
+          "original_shots": 18,
+          "status": "ready",
+          "used": 15,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-09",
+          "original_shots": 29,
+          "status": "ready",
+          "used": 29,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-10",
+          "original_shots": 18,
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-11",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-12",
+          "original_shots": 18,
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-13",
+          "original_shots": 25,
+          "status": "failed",
+          "used": 14,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-14",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-15",
+          "original_shots": 25,
+          "status": "ready",
+          "used": 24,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-16",
+          "original_shots": 19,
+          "status": "ready",
+          "used": 19,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-17",
+          "original_shots": 22,
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-18",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "SEED-HANEUL",
+          "original_shots": 21,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "SEED-NOEUL",
+          "original_shots": 23,
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "SEED-BADA",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        }
+      ],
+      "common": {
+        "scene_hit": 48,
+        "scene_total": 68,
+        "blur_hit": 4,
+        "blur_total": 14,
+        "wrong": 0,
+        "tags": 52,
+        "unknown_tags": 0
+      },
+      "registered": 20,
+      "duplicate_rejections": 0,
+      "failure_counts": {
+        "images": 1,
+        "directions": 0,
+        "duplicate": 0,
+        "other": 0
+      },
+      "gallery_mean_exact": 6.095238095238095
+    }
+  },
+  "isolated": {
+    "0": {
+      "runtime": {
+        "backend": "insightface",
+        "model": "buffalo_l",
+        "provider": "CPUExecutionProvider",
+        "det_size": [
+          640,
+          640
+        ],
+        "packages": {
+          "numpy": "2.5.5",
+          "insightface": "0.7.3",
+          "onnxruntime": "1.32.0"
+        }
+      },
+      "sample": {
+        "children": 21,
+        "test_photos": 133,
+        "split_seed": 0,
+        "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+        "registration_jpeg_sha256": "1e2dc34830358b7ef022a67f002231cce99957c0f58477793348156e753697da"
+      },
+      "baseline": [
+        {
+          "name": "A 기준 2장",
+          "per_child": 2.0,
+          "scene_hit": 159,
+          "scene_total": 221,
+          "blur_hit": 8,
+          "blur_total": 53,
+          "wrong": 1,
+          "tags": 168,
+          "unknown_tags": 0,
+          "scene_recall": 0.7195,
+          "blur_recall": 0.1509
+        },
+        {
+          "name": "H 기준 2장 + 등록 방향별 평균",
+          "per_child": 6.3,
+          "scene_hit": 164,
+          "scene_total": 221,
+          "blur_hit": 9,
+          "blur_total": 53,
+          "wrong": 0,
+          "tags": 173,
+          "unknown_tags": 0,
+          "scene_recall": 0.7421,
+          "blur_recall": 0.1698
+        }
+      ],
+      "api": {
+        "name": "API 기준 2장 + 등록 API 저장분",
+        "per_child": 3.1,
+        "scene_hit": 159,
+        "scene_total": 221,
+        "blur_hit": 7,
+        "blur_total": 53,
+        "wrong": 1,
+        "tags": 167,
+        "unknown_tags": 0,
+        "scene_recall": 0.7195,
+        "blur_recall": 0.1321
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "original_shots": 27,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-03",
+          "original_shots": 24,
+          "status": "ready",
+          "used": 19,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-05",
+          "original_shots": 26,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-09",
+          "original_shots": 29,
+          "status": "ready",
+          "used": 23,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-15",
+          "original_shots": 25,
+          "status": "ready",
+          "used": 21,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-18",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 17,
+          "gallery": 6,
+          "reason": null
+        }
+      ],
+      "common": {
+        "scene_hit": 56,
+        "scene_total": 68,
+        "blur_hit": 4,
+        "blur_total": 14,
+        "wrong": 1,
+        "tags": 61,
+        "unknown_tags": 0
+      },
+      "registered": 6,
+      "duplicate_rejections": 0,
+      "failure_counts": {
+        "images": 0,
+        "directions": 0,
+        "duplicate": 0,
+        "other": 0
+      },
+      "gallery_mean_exact": 3.142857142857143,
+      "removed_direction": 0,
+      "other_gallery_unchanged": true,
+      "failed_keys": []
+    },
+    "1": {
+      "runtime": {
+        "backend": "insightface",
+        "model": "buffalo_l",
+        "provider": "CPUExecutionProvider",
+        "det_size": [
+          640,
+          640
+        ],
+        "packages": {
+          "numpy": "2.5.5",
+          "insightface": "0.7.3",
+          "onnxruntime": "1.32.0"
+        }
+      },
+      "sample": {
+        "children": 21,
+        "test_photos": 133,
+        "split_seed": 0,
+        "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+        "registration_jpeg_sha256": "1e2dc34830358b7ef022a67f002231cce99957c0f58477793348156e753697da"
+      },
+      "baseline": [
+        {
+          "name": "A 기준 2장",
+          "per_child": 2.0,
+          "scene_hit": 159,
+          "scene_total": 221,
+          "blur_hit": 8,
+          "blur_total": 53,
+          "wrong": 1,
+          "tags": 168,
+          "unknown_tags": 0,
+          "scene_recall": 0.7195,
+          "blur_recall": 0.1509
+        },
+        {
+          "name": "H 기준 2장 + 등록 방향별 평균",
+          "per_child": 6.3,
+          "scene_hit": 164,
+          "scene_total": 221,
+          "blur_hit": 9,
+          "blur_total": 53,
+          "wrong": 0,
+          "tags": 173,
+          "unknown_tags": 0,
+          "scene_recall": 0.7421,
+          "blur_recall": 0.1698
+        }
+      ],
+      "api": {
+        "name": "API 기준 2장 + 등록 API 저장분",
+        "per_child": 3.0,
+        "scene_hit": 156,
+        "scene_total": 221,
+        "blur_hit": 7,
+        "blur_total": 53,
+        "wrong": 0,
+        "tags": 163,
+        "unknown_tags": 0,
+        "scene_recall": 0.7059,
+        "blur_recall": 0.1321
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "original_shots": 27,
+          "status": "ready",
+          "used": 21,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-03",
+          "original_shots": 24,
+          "status": "ready",
+          "used": 17,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-05",
+          "original_shots": 26,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-09",
+          "original_shots": 29,
+          "status": "ready",
+          "used": 23,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-15",
+          "original_shots": 25,
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-18",
+          "original_shots": 20,
+          "status": "failed",
+          "used": 14,
+          "gallery": 2,
+          "reason": "insufficient"
+        }
+      ],
+      "common": {
+        "scene_hit": 53,
+        "scene_total": 68,
+        "blur_hit": 4,
+        "blur_total": 14,
+        "wrong": 0,
+        "tags": 57,
+        "unknown_tags": 0
+      },
+      "registered": 5,
+      "duplicate_rejections": 0,
+      "failure_counts": {
+        "images": 1,
+        "directions": 0,
+        "duplicate": 0,
+        "other": 0
+      },
+      "gallery_mean_exact": 2.9523809523809526,
+      "removed_direction": 1,
+      "other_gallery_unchanged": true,
+      "failed_keys": [
+        "C4-18"
+      ]
+    },
+    "2": {
+      "runtime": {
+        "backend": "insightface",
+        "model": "buffalo_l",
+        "provider": "CPUExecutionProvider",
+        "det_size": [
+          640,
+          640
+        ],
+        "packages": {
+          "numpy": "2.5.5",
+          "insightface": "0.7.3",
+          "onnxruntime": "1.32.0"
+        }
+      },
+      "sample": {
+        "children": 21,
+        "test_photos": 133,
+        "split_seed": 0,
+        "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+        "registration_jpeg_sha256": "1e2dc34830358b7ef022a67f002231cce99957c0f58477793348156e753697da"
+      },
+      "baseline": [
+        {
+          "name": "A 기준 2장",
+          "per_child": 2.0,
+          "scene_hit": 159,
+          "scene_total": 221,
+          "blur_hit": 8,
+          "blur_total": 53,
+          "wrong": 1,
+          "tags": 168,
+          "unknown_tags": 0,
+          "scene_recall": 0.7195,
+          "blur_recall": 0.1509
+        },
+        {
+          "name": "H 기준 2장 + 등록 방향별 평균",
+          "per_child": 6.3,
+          "scene_hit": 164,
+          "scene_total": 221,
+          "blur_hit": 9,
+          "blur_total": 53,
+          "wrong": 0,
+          "tags": 173,
+          "unknown_tags": 0,
+          "scene_recall": 0.7421,
+          "blur_recall": 0.1698
+        }
+      ],
+      "api": {
+        "name": "API 기준 2장 + 등록 API 저장분",
+        "per_child": 3.1,
+        "scene_hit": 155,
+        "scene_total": 221,
+        "blur_hit": 7,
+        "blur_total": 53,
+        "wrong": 1,
+        "tags": 163,
+        "unknown_tags": 0,
+        "scene_recall": 0.7014,
+        "blur_recall": 0.1321
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "original_shots": 27,
+          "status": "ready",
+          "used": 21,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-03",
+          "original_shots": 24,
+          "status": "ready",
+          "used": 17,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-05",
+          "original_shots": 26,
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-09",
+          "original_shots": 29,
+          "status": "ready",
+          "used": 23,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-15",
+          "original_shots": 25,
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-18",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 16,
+          "gallery": 6,
+          "reason": null
+        }
+      ],
+      "common": {
+        "scene_hit": 53,
+        "scene_total": 68,
+        "blur_hit": 4,
+        "blur_total": 14,
+        "wrong": 1,
+        "tags": 58,
+        "unknown_tags": 0
+      },
+      "registered": 6,
+      "duplicate_rejections": 0,
+      "failure_counts": {
+        "images": 0,
+        "directions": 0,
+        "duplicate": 0,
+        "other": 0
+      },
+      "gallery_mean_exact": 3.142857142857143,
+      "removed_direction": 2,
+      "other_gallery_unchanged": true,
+      "failed_keys": []
+    },
+    "3": {
+      "runtime": {
+        "backend": "insightface",
+        "model": "buffalo_l",
+        "provider": "CPUExecutionProvider",
+        "det_size": [
+          640,
+          640
+        ],
+        "packages": {
+          "numpy": "2.5.5",
+          "insightface": "0.7.3",
+          "onnxruntime": "1.32.0"
+        }
+      },
+      "sample": {
+        "children": 21,
+        "test_photos": 133,
+        "split_seed": 0,
+        "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+        "registration_jpeg_sha256": "1e2dc34830358b7ef022a67f002231cce99957c0f58477793348156e753697da"
+      },
+      "baseline": [
+        {
+          "name": "A 기준 2장",
+          "per_child": 2.0,
+          "scene_hit": 159,
+          "scene_total": 221,
+          "blur_hit": 8,
+          "blur_total": 53,
+          "wrong": 1,
+          "tags": 168,
+          "unknown_tags": 0,
+          "scene_recall": 0.7195,
+          "blur_recall": 0.1509
+        },
+        {
+          "name": "H 기준 2장 + 등록 방향별 평균",
+          "per_child": 6.3,
+          "scene_hit": 164,
+          "scene_total": 221,
+          "blur_hit": 9,
+          "blur_total": 53,
+          "wrong": 0,
+          "tags": 173,
+          "unknown_tags": 0,
+          "scene_recall": 0.7421,
+          "blur_recall": 0.1698
+        }
+      ],
+      "api": {
+        "name": "API 기준 2장 + 등록 API 저장분",
+        "per_child": 3.1,
+        "scene_hit": 158,
+        "scene_total": 221,
+        "blur_hit": 7,
+        "blur_total": 53,
+        "wrong": 1,
+        "tags": 166,
+        "unknown_tags": 0,
+        "scene_recall": 0.7149,
+        "blur_recall": 0.1321
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "original_shots": 27,
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-03",
+          "original_shots": 24,
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-05",
+          "original_shots": 26,
+          "status": "ready",
+          "used": 24,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-09",
+          "original_shots": 29,
+          "status": "ready",
+          "used": 24,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-15",
+          "original_shots": 25,
+          "status": "ready",
+          "used": 21,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-18",
+          "original_shots": 20,
+          "status": "ready",
+          "used": 19,
+          "gallery": 6,
+          "reason": null
+        }
+      ],
+      "common": {
+        "scene_hit": 57,
+        "scene_total": 68,
+        "blur_hit": 4,
+        "blur_total": 14,
+        "wrong": 1,
+        "tags": 62,
+        "unknown_tags": 0
+      },
+      "registered": 6,
+      "duplicate_rejections": 0,
+      "failure_counts": {
+        "images": 0,
+        "directions": 0,
+        "duplicate": 0,
+        "other": 0
+      },
+      "gallery_mean_exact": 3.142857142857143,
+      "removed_direction": 3,
+      "other_gallery_unchanged": true,
+      "failed_keys": []
+    }
+  },
+  "isolated_average": {
+    "scene_hit": 54.75,
+    "scene_total": 68.0,
+    "blur_hit": 4.0,
+    "blur_total": 14.0,
+    "wrong": 0.75,
+    "tags": 59.5,
+    "unknown_tags": 0.0
+  },
+  "isolated_delta": {
+    "scene_hit": -3.25,
+    "scene_total": 0.0,
+    "blur_hit": 0.0,
+    "blur_total": 0.0,
+    "wrong": -0.25,
+    "tags": -3.5,
+    "unknown_tags": 0.0
+  },
+  "rescued_by_images": {
+    "4": [],
+    "3": [
+      {
+        "key": "C4-02",
+        "used": 17,
+        "filled_slots": 17,
+        "empty_slots": 13
+      },
+      {
+        "key": "C4-04",
+        "used": 16,
+        "filled_slots": 20,
+        "empty_slots": 10
+      },
+      {
+        "key": "C4-06",
+        "used": 18,
+        "filled_slots": 18,
+        "empty_slots": 12
+      },
+      {
+        "key": "C4-08",
+        "used": 15,
+        "filled_slots": 18,
+        "empty_slots": 12
+      },
+      {
+        "key": "C4-10",
+        "used": 18,
+        "filled_slots": 18,
+        "empty_slots": 12
+      },
+      {
+        "key": "C4-12",
+        "used": 18,
+        "filled_slots": 18,
+        "empty_slots": 12
+      },
+      {
+        "key": "C4-16",
+        "used": 19,
+        "filled_slots": 19,
+        "empty_slots": 11
+      }
+    ]
+  },
+  "variant_diff": {
+    "20/4": "",
+    "remove-0": "--- product.extract\n+++ remove-0\n@@ -11,13 +11,13 @@\n     centers = [v for s, v in rows if s == \"center\"]\n     center = unit(np.mean(centers, axis=0)) if centers else None\n     good = [(s, v) for s, v in rows if center is not None and float(v @ center) >= OUTLIER_COSINE]\n-    if len(good) < 20 or not any(s == \"center\" for s, _ in good):\n+    if len(good) < 15 or not any(s == \"center\" for s, _ in good):\n         return len(good), [], \"insufficient\"\n     groups = {}\n     for slot, emb in good:\n         group = -1 if slot == \"center\" else ((int(slot.split(\"-\")[0]) + 1) % 12) // 3\n         groups.setdefault(group, []).append(emb)\n-    if len(groups) != 5:\n+    if len(groups) < 4:\n         return len(good), [], \"directions\"\n     means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]\n     if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):\n",
+    "remove-1": "--- product.extract\n+++ remove-1\n@@ -11,13 +11,13 @@\n     centers = [v for s, v in rows if s == \"center\"]\n     center = unit(np.mean(centers, axis=0)) if centers else None\n     good = [(s, v) for s, v in rows if center is not None and float(v @ center) >= OUTLIER_COSINE]\n-    if len(good) < 20 or not any(s == \"center\" for s, _ in good):\n+    if len(good) < 15 or not any(s == \"center\" for s, _ in good):\n         return len(good), [], \"insufficient\"\n     groups = {}\n     for slot, emb in good:\n         group = -1 if slot == \"center\" else ((int(slot.split(\"-\")[0]) + 1) % 12) // 3\n         groups.setdefault(group, []).append(emb)\n-    if len(groups) != 5:\n+    if len(groups) < 4:\n         return len(good), [], \"directions\"\n     means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]\n     if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):\n",
+    "remove-2": "--- product.extract\n+++ remove-2\n@@ -11,13 +11,13 @@\n     centers = [v for s, v in rows if s == \"center\"]\n     center = unit(np.mean(centers, axis=0)) if centers else None\n     good = [(s, v) for s, v in rows if center is not None and float(v @ center) >= OUTLIER_COSINE]\n-    if len(good) < 20 or not any(s == \"center\" for s, _ in good):\n+    if len(good) < 15 or not any(s == \"center\" for s, _ in good):\n         return len(good), [], \"insufficient\"\n     groups = {}\n     for slot, emb in good:\n         group = -1 if slot == \"center\" else ((int(slot.split(\"-\")[0]) + 1) % 12) // 3\n         groups.setdefault(group, []).append(emb)\n-    if len(groups) != 5:\n+    if len(groups) < 4:\n         return len(good), [], \"directions\"\n     means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]\n     if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):\n",
+    "remove-3": "--- product.extract\n+++ remove-3\n@@ -11,13 +11,13 @@\n     centers = [v for s, v in rows if s == \"center\"]\n     center = unit(np.mean(centers, axis=0)) if centers else None\n     good = [(s, v) for s, v in rows if center is not None and float(v @ center) >= OUTLIER_COSINE]\n-    if len(good) < 20 or not any(s == \"center\" for s, _ in good):\n+    if len(good) < 15 or not any(s == \"center\" for s, _ in good):\n         return len(good), [], \"insufficient\"\n     groups = {}\n     for slot, emb in good:\n         group = -1 if slot == \"center\" else ((int(slot.split(\"-\")[0]) + 1) % 12) // 3\n         groups.setdefault(group, []).append(emb)\n-    if len(groups) != 5:\n+    if len(groups) < 4:\n         return len(good), [], \"directions\"\n     means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]\n     if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):\n",
+    "20/3": "--- product.extract\n+++ 20/3\n@@ -17,7 +17,7 @@\n     for slot, emb in good:\n         group = -1 if slot == \"center\" else ((int(slot.split(\"-\")[0]) + 1) % 12) // 3\n         groups.setdefault(group, []).append(emb)\n-    if len(groups) != 5:\n+    if len(groups) < 4:\n         return len(good), [], \"directions\"\n     means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]\n     if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):\n",
+    "15/4": "--- product.extract\n+++ 15/4\n@@ -11,13 +11,13 @@\n     centers = [v for s, v in rows if s == \"center\"]\n     center = unit(np.mean(centers, axis=0)) if centers else None\n     good = [(s, v) for s, v in rows if center is not None and float(v @ center) >= OUTLIER_COSINE]\n-    if len(good) < 20 or not any(s == \"center\" for s, _ in good):\n+    if len(good) < 15 or not any(s == \"center\" for s, _ in good):\n         return len(good), [], \"insufficient\"\n     groups = {}\n     for slot, emb in good:\n         group = -1 if slot == \"center\" else ((int(slot.split(\"-\")[0]) + 1) % 12) // 3\n         groups.setdefault(group, []).append(emb)\n-    if len(groups) != 5:\n+    if len(groups) < 5:\n         return len(good), [], \"directions\"\n     means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]\n     if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):\n",
+    "15/3": "--- product.extract\n+++ 15/3\n@@ -11,13 +11,13 @@\n     centers = [v for s, v in rows if s == \"center\"]\n     center = unit(np.mean(centers, axis=0)) if centers else None\n     good = [(s, v) for s, v in rows if center is not None and float(v @ center) >= OUTLIER_COSINE]\n-    if len(good) < 20 or not any(s == \"center\" for s, _ in good):\n+    if len(good) < 15 or not any(s == \"center\" for s, _ in good):\n         return len(good), [], \"insufficient\"\n     groups = {}\n     for slot, emb in good:\n         group = -1 if slot == \"center\" else ((int(slot.split(\"-\")[0]) + 1) % 12) // 3\n         groups.setdefault(group, []).append(emb)\n-    if len(groups) != 5:\n+    if len(groups) < 4:\n         return len(good), [], \"directions\"\n     means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]\n     if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):\n"
+  }
+}
