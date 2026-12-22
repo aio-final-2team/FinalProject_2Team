@@ -1,0 +1,39 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_date": "2026-12-17",
+  "excerpts": [
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/api/app/api/routes/onboarding.py",
+      "start": 23,
+      "end": 28,
+      "lines": [
+        "@router.get(\"/directory/orgs\", response_model=DirectoryList, responses=errors(401, 422))",
+        "def directory(q: Annotated[NulFreeString, Query(max_length=100)] = \"\",",
+        "              region: Annotated[NulFreeString, Query(max_length=100)] = \"\",",
+        "              limit: int = Query(20, ge=1, le=20), account: CurrentAccount = Depends(current_account)):",
+        "    return {\"items\": backend.onboarding.directory(q.strip(), region.strip(), limit)}",
+        ""
+      ],
+      "sha256": "fd5c8ca114a9e882f07da288d52784728ff606337ae9e8733b49529c0700509a"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/api/app/modules/accounts/onboarding.py",
+      "start": 15,
+      "end": 23,
+      "lines": [
+        "def directory(q, region, limit):",
+        "    with transaction() as connection:",
+        "        return [dict(row) for row in connection.execute(text(\"\"\"",
+        "            SELECT d.*, EXISTS(SELECT 1 FROM organizations o WHERE o.directory_id=d.id) AS claimed",
+        "            FROM org_directory d WHERE strpos(lower(d.name),lower(:q))>0",
+        "              AND strpos(lower(coalesce(d.region,'')),lower(:region))>0",
+        "            ORDER BY d.name COLLATE \"C\",d.id LIMIT :limit",
+        "        \"\"\"), {\"q\": q, \"region\": region, \"limit\": limit}).mappings()]",
+        ""
+      ],
+      "sha256": "36bbd0793a0f72f498b531b4712376c73fddc1277ac7ba797002f844d9f0ff0f"
+    }
+  ]
+}

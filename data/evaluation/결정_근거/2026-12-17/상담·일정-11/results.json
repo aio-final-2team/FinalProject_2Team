@@ -1,0 +1,850 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "text": "월요일 오후",
+      "mode": "rules",
+      "expected": {
+        "weekdays": [
+          0
+        ],
+        "part_of_day": "pm"
+      },
+      "actual": {
+        "weekdays": [
+          0
+        ],
+        "part_of_day": "pm"
+      },
+      "exact": true,
+      "calls": 0
+    },
+    {
+      "text": "월요일 오후",
+      "mode": "oracle",
+      "expected": {
+        "weekdays": [
+          0
+        ],
+        "part_of_day": "pm"
+      },
+      "actual": {
+        "weekdays": [
+          0
+        ],
+        "part_of_day": "pm"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "월요일 오후",
+      "mode": "error",
+      "expected": {
+        "weekdays": [
+          0
+        ],
+        "part_of_day": "pm"
+      },
+      "actual": {
+        "weekdays": [
+          0
+        ],
+        "part_of_day": "pm"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "월요일 오후",
+      "mode": "invalid",
+      "expected": {
+        "weekdays": [
+          0
+        ],
+        "part_of_day": "pm"
+      },
+      "actual": {
+        "weekdays": [
+          0
+        ],
+        "part_of_day": "pm"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "화요일 오전",
+      "mode": "rules",
+      "expected": {
+        "weekdays": [
+          1
+        ],
+        "part_of_day": "am"
+      },
+      "actual": {
+        "weekdays": [
+          1
+        ],
+        "part_of_day": "am"
+      },
+      "exact": true,
+      "calls": 0
+    },
+    {
+      "text": "화요일 오전",
+      "mode": "oracle",
+      "expected": {
+        "weekdays": [
+          1
+        ],
+        "part_of_day": "am"
+      },
+      "actual": {
+        "weekdays": [
+          1
+        ],
+        "part_of_day": "am"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "화요일 오전",
+      "mode": "error",
+      "expected": {
+        "weekdays": [
+          1
+        ],
+        "part_of_day": "am"
+      },
+      "actual": {
+        "weekdays": [
+          1
+        ],
+        "part_of_day": "am"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "화요일 오전",
+      "mode": "invalid",
+      "expected": {
+        "weekdays": [
+          1
+        ],
+        "part_of_day": "am"
+      },
+      "actual": {
+        "weekdays": [
+          1
+        ],
+        "part_of_day": "am"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "다음 주 금요일 오후 4시 이후",
+      "mode": "rules",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "exact": true,
+      "calls": 0
+    },
+    {
+      "text": "다음 주 금요일 오후 4시 이후",
+      "mode": "oracle",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "다음 주 금요일 오후 4시 이후",
+      "mode": "error",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "다음 주 금요일 오후 4시 이후",
+      "mode": "invalid",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "2026-12-21 오후 2시부터 4시",
+      "mode": "rules",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "after": "14:00",
+        "before": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "after": "14:00",
+        "before": "16:00"
+      },
+      "exact": true,
+      "calls": 0
+    },
+    {
+      "text": "2026-12-21 오후 2시부터 4시",
+      "mode": "oracle",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "after": "14:00",
+        "before": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "after": "14:00",
+        "before": "16:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "2026-12-21 오후 2시부터 4시",
+      "mode": "error",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "after": "14:00",
+        "before": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "after": "14:00",
+        "before": "16:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "2026-12-21 오후 2시부터 4시",
+      "mode": "invalid",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "after": "14:00",
+        "before": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "after": "14:00",
+        "before": "16:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "모레 오전 10시",
+      "mode": "rules",
+      "expected": {
+        "date_from": "2026-12-19",
+        "date_to": "2026-12-19",
+        "after": "10:00",
+        "before": "10:30"
+      },
+      "actual": {
+        "date_from": "2026-12-19",
+        "date_to": "2026-12-19",
+        "after": "10:00",
+        "before": "10:30"
+      },
+      "exact": true,
+      "calls": 0
+    },
+    {
+      "text": "모레 오전 10시",
+      "mode": "oracle",
+      "expected": {
+        "date_from": "2026-12-19",
+        "date_to": "2026-12-19",
+        "after": "10:00",
+        "before": "10:30"
+      },
+      "actual": {
+        "date_from": "2026-12-19",
+        "date_to": "2026-12-19",
+        "after": "10:00",
+        "before": "10:30"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "모레 오전 10시",
+      "mode": "error",
+      "expected": {
+        "date_from": "2026-12-19",
+        "date_to": "2026-12-19",
+        "after": "10:00",
+        "before": "10:30"
+      },
+      "actual": {
+        "date_from": "2026-12-19",
+        "date_to": "2026-12-19",
+        "after": "10:00",
+        "before": "10:30"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "모레 오전 10시",
+      "mode": "invalid",
+      "expected": {
+        "date_from": "2026-12-19",
+        "date_to": "2026-12-19",
+        "after": "10:00",
+        "before": "10:30"
+      },
+      "actual": {
+        "date_from": "2026-12-19",
+        "date_to": "2026-12-19",
+        "after": "10:00",
+        "before": "10:30"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "내일 오후 3시 이전",
+      "mode": "rules",
+      "expected": {
+        "date_from": "2026-12-18",
+        "date_to": "2026-12-18",
+        "before": "15:00"
+      },
+      "actual": {
+        "date_from": "2026-12-18",
+        "date_to": "2026-12-18",
+        "before": "15:00"
+      },
+      "exact": true,
+      "calls": 0
+    },
+    {
+      "text": "내일 오후 3시 이전",
+      "mode": "oracle",
+      "expected": {
+        "date_from": "2026-12-18",
+        "date_to": "2026-12-18",
+        "before": "15:00"
+      },
+      "actual": {
+        "date_from": "2026-12-18",
+        "date_to": "2026-12-18",
+        "before": "15:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "내일 오후 3시 이전",
+      "mode": "error",
+      "expected": {
+        "date_from": "2026-12-18",
+        "date_to": "2026-12-18",
+        "before": "15:00"
+      },
+      "actual": {
+        "date_from": "2026-12-18",
+        "date_to": "2026-12-18",
+        "before": "15:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "내일 오후 3시 이전",
+      "mode": "invalid",
+      "expected": {
+        "date_from": "2026-12-18",
+        "date_to": "2026-12-18",
+        "before": "15:00"
+      },
+      "actual": {
+        "date_from": "2026-12-18",
+        "date_to": "2026-12-18",
+        "before": "15:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "차주 월요일 16:00 이후",
+      "mode": "rules",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          0
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "weekdays": [
+          0
+        ],
+        "after": "16:00"
+      },
+      "exact": false,
+      "calls": 0
+    },
+    {
+      "text": "차주 월요일 16:00 이후",
+      "mode": "oracle",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          0
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          0
+        ],
+        "after": "16:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "차주 월요일 16:00 이후",
+      "mode": "error",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          0
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "weekdays": [
+          0
+        ],
+        "after": "16:00"
+      },
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "차주 월요일 16:00 이후",
+      "mode": "invalid",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-27",
+        "weekdays": [
+          0
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "weekdays": [
+          0
+        ],
+        "after": "16:00"
+      },
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "수욜 낮 두 시부터 세 시",
+      "mode": "rules",
+      "expected": {
+        "weekdays": [
+          2
+        ],
+        "after": "14:00",
+        "before": "15:00"
+      },
+      "actual": null,
+      "exact": false,
+      "calls": 0
+    },
+    {
+      "text": "수욜 낮 두 시부터 세 시",
+      "mode": "oracle",
+      "expected": {
+        "weekdays": [
+          2
+        ],
+        "after": "14:00",
+        "before": "15:00"
+      },
+      "actual": {
+        "weekdays": [
+          2
+        ],
+        "after": "14:00",
+        "before": "15:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "수욜 낮 두 시부터 세 시",
+      "mode": "error",
+      "expected": {
+        "weekdays": [
+          2
+        ],
+        "after": "14:00",
+        "before": "15:00"
+      },
+      "actual": null,
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "수욜 낮 두 시부터 세 시",
+      "mode": "invalid",
+      "expected": {
+        "weekdays": [
+          2
+        ],
+        "after": "14:00",
+        "before": "15:00"
+      },
+      "actual": null,
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "금요일 오후 네 시 이후",
+      "mode": "rules",
+      "expected": {
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "weekdays": [
+          4
+        ],
+        "part_of_day": "pm"
+      },
+      "exact": false,
+      "calls": 0
+    },
+    {
+      "text": "금요일 오후 네 시 이후",
+      "mode": "oracle",
+      "expected": {
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "금요일 오후 네 시 이후",
+      "mode": "error",
+      "expected": {
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "weekdays": [
+          4
+        ],
+        "part_of_day": "pm"
+      },
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "금요일 오후 네 시 이후",
+      "mode": "invalid",
+      "expected": {
+        "weekdays": [
+          4
+        ],
+        "after": "16:00"
+      },
+      "actual": {
+        "weekdays": [
+          4
+        ],
+        "part_of_day": "pm"
+      },
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "이번 토요일 아침",
+      "mode": "rules",
+      "expected": {
+        "weekdays": [
+          5
+        ],
+        "part_of_day": "am"
+      },
+      "actual": {
+        "weekdays": [
+          5
+        ]
+      },
+      "exact": false,
+      "calls": 0
+    },
+    {
+      "text": "이번 토요일 아침",
+      "mode": "oracle",
+      "expected": {
+        "weekdays": [
+          5
+        ],
+        "part_of_day": "am"
+      },
+      "actual": {
+        "weekdays": [
+          5
+        ],
+        "part_of_day": "am"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "이번 토요일 아침",
+      "mode": "error",
+      "expected": {
+        "weekdays": [
+          5
+        ],
+        "part_of_day": "am"
+      },
+      "actual": {
+        "weekdays": [
+          5
+        ]
+      },
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "이번 토요일 아침",
+      "mode": "invalid",
+      "expected": {
+        "weekdays": [
+          5
+        ],
+        "part_of_day": "am"
+      },
+      "actual": {
+        "weekdays": [
+          5
+        ]
+      },
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "2026-12-21부터 2026-12-23까지 오후",
+      "mode": "rules",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-23",
+        "part_of_day": "pm"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "part_of_day": "pm"
+      },
+      "exact": false,
+      "calls": 0
+    },
+    {
+      "text": "2026-12-21부터 2026-12-23까지 오후",
+      "mode": "oracle",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-23",
+        "part_of_day": "pm"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-23",
+        "part_of_day": "pm"
+      },
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "2026-12-21부터 2026-12-23까지 오후",
+      "mode": "error",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-23",
+        "part_of_day": "pm"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "part_of_day": "pm"
+      },
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "2026-12-21부터 2026-12-23까지 오후",
+      "mode": "invalid",
+      "expected": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-23",
+        "part_of_day": "pm"
+      },
+      "actual": {
+        "date_from": "2026-12-21",
+        "date_to": "2026-12-21",
+        "part_of_day": "pm"
+      },
+      "exact": false,
+      "calls": 1
+    },
+    {
+      "text": "아무 때나 괜찮아요",
+      "mode": "rules",
+      "expected": null,
+      "actual": null,
+      "exact": true,
+      "calls": 0
+    },
+    {
+      "text": "아무 때나 괜찮아요",
+      "mode": "oracle",
+      "expected": null,
+      "actual": null,
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "아무 때나 괜찮아요",
+      "mode": "error",
+      "expected": null,
+      "actual": null,
+      "exact": true,
+      "calls": 1
+    },
+    {
+      "text": "아무 때나 괜찮아요",
+      "mode": "invalid",
+      "expected": null,
+      "actual": null,
+      "exact": true,
+      "calls": 1
+    }
+  ],
+  "summary": {
+    "rules": {
+      "examples": 12,
+      "exact": 7
+    },
+    "oracle": {
+      "examples": 12,
+      "exact": 12
+    },
+    "error": {
+      "examples": 12,
+      "exact": 7
+    },
+    "invalid": {
+      "examples": 12,
+      "exact": 7
+    }
+  },
+  "constructor": {
+    "timeout": 8,
+    "retry_delays": []
+  },
+  "limits": "정답 구조값 대역이며 실제 모델의 해석 정확도·8초 경과는 재지 않았어요."
+}

@@ -1,21 +1,28 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useClassPhotos } from "@/api/classPhotos";
+import { PhotoProcessing } from "@/components/PhotoProcessing";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { ListRow } from "@/components/Card";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
+import { FaceSheet } from "./FaceSheet";
 import { QueryErrorInline } from "./QueryErrorInline";
 import { Pill, StepCard } from "./ui";
+import { useConfirmedCover } from "./useConfirmedCover";
 
 const MAX_SUGGEST = 10;
 
 /** 오늘 모인 사진: 정리된 사진은 활동 찾기에 자동 사용하고 교사는 대표 1장만 고른다. */
 export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families, hideHead = false }: { cid: string; date: string; picked: string[]; onPick: (ids: string[]) => void; cover?: string | null; onCover?: (id: string | null) => void; families?: number; hideHead?: boolean }) {
   const { day } = useClassPhotos(cid, date);
+  const [faces, setFaces] = useState(false);
   const [view, setView] = useState<string | null>(null);
   const items = (day.data?.items ?? []).filter((p) => p.status !== "removed");
   const usable = items.filter((p) => p.status === "ready" || p.status === "published");
+  const review = day.data?.review ?? [];
+  const reviewPhotos = new Set(review.map(r => r.photo_id));
+  const confirmedCover = useConfirmedCover(cover, day.data?.review, onCover);
   const processing = items.filter((p) => p.status === "processing").length;
 
   /* 활동 찾기는 정리가 끝난 사진 최대 10장을 자동으로 쓴다. */
@@ -46,9 +53,9 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
           <ul className="grid grid-cols-3 gap-1.5" aria-label="오늘 올린 사진">
             {items.map((p) => {
               /* 대표 사진은 정리가 끝났고 확인할 얼굴이 없는 사진만(12/04 성주: 오늘 모인 사진에서 맨 처음 고른다) */
-              /* 알림장은 얼굴을 쓰지 않는다(팀 계약). 대표는 정리가 끝난 사진이면 고를 수 있고, 흐린 사진만 뺀다(12/07 성주) */
-              const coverOk = p.status === "ready" || p.status === "published";
-              const isCover = cover === p.id;
+              /* 확인할 얼굴이 남은 사진은 대표 후보에서 뺀다, 칩으로 그 자리에서 확인하고 돌아온다(12/21 성주) */
+              const coverOk = (p.status === "ready" || p.status === "published") && !reviewPhotos.has(p.id);
+              const isCover = confirmedCover === p.id;
               return (
                 <li key={p.id} className="relative">
                   <button
@@ -58,10 +65,11 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
                     aria-label={onCover && coverOk ? (isCover ? "대표 사진, 누르면 뺍니다" : "대표 사진으로 고르기") : `${p.status === "processing" ? "정리 중인 사진" : p.status === "blurry" ? "흐린 사진" : "사진"} 크게 보기`}
                     className={`relative block aspect-square w-full overflow-hidden rounded-xl transition-[transform,box-shadow] duration-200 active:scale-[.97] ${isCover ? "ring-[3px] ring-inset ring-accent" : ""}`}
                   >
-                    <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""}`} />
+                    <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""}`}>
+                      {p.status === "processing" && <PhotoProcessing />}
+                    </AuthPhoto>
                     {/* 대표로 고르는 순간 '대표' 표시가 튀어 오른다(나타날 때만, 기초규칙 5장) */}
                     {isCover && <span className="absolute left-1 top-1 rounded-[6px] bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
-                    {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
                     {p.status === "blurry" && <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-1.5 py-0.5 text-caption font-bold text-card">흐림</span>}
                   </button>
                 </li>
@@ -71,10 +79,12 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
           {/* 상태는 색 글자만, 할 수 있는 일은 파란 글자 버튼(높이 44)으로 한 줄에(12/07 통일) */}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4">
             {processing > 0 && <Pill>정리 중 {processing}장</Pill>}
+            {review.length > 0 && <Pill tone="warn" onClick={() => setFaces(true)}>확인할 얼굴 {review.length} ›</Pill>}
             {more}
           </div>
         </>
       )}
+      <FaceSheet cid={cid} date={date} open={faces} onClose={() => setFaces(false)} />
       <Sheet open={!!viewing} onClose={() => setView(null)} title="사진 크게 보기">
         {viewing && (
           <>

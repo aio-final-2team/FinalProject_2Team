@@ -1,0 +1,63 @@
+{
+  "commit": "ad2958df",
+  "strength": "측정(실제 경로)",
+  "cases": [
+    {
+      "guardian": "one_class",
+      "room": "all",
+      "status": 200,
+      "found": [
+        "both",
+        "common",
+        "star"
+      ]
+    },
+    {
+      "guardian": "one_class",
+      "room": "star",
+      "status": 200,
+      "found": [
+        "both",
+        "common",
+        "star"
+      ]
+    },
+    {
+      "guardian": "one_class",
+      "room": "sun",
+      "status": 404,
+      "found": []
+    },
+    {
+      "guardian": "two_classes",
+      "room": "all",
+      "status": 200,
+      "found": [
+        "both",
+        "common",
+        "star",
+        "sun"
+      ]
+    },
+    {
+      "guardian": "two_classes",
+      "room": "star",
+      "status": 200,
+      "found": [
+        "both",
+        "common",
+        "star"
+      ]
+    },
+    {
+      "guardian": "two_classes",
+      "room": "sun",
+      "status": 200,
+      "found": [
+        "both",
+        "common",
+        "sun"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "source": "Docs/Step2/T14_감독AI_주제분류_평가문항.md",
+    "commit": "ad2958df",
+    "sha256": "2ac6c369a22db075dd57ccb6d6834f0eab1424cb43b23db98f3da6422d1287a2",
+    "local": "provenance/Docs__Step2__T14_감독AI_주제분류_평가문항.md"
+  },
+  {
+    "source": "Docs/Step2/T14_감독AI_주제분류_평가문항.json",
+    "commit": "ad2958df",
+    "sha256": "ae9f19eaffdb5f76b4691091848ee2ae6ab989acf0d659cecd7d3909ba598a41",
+    "local": "provenance/Docs__Step2__T14_감독AI_주제분류_평가문항.json"
+  }
+]

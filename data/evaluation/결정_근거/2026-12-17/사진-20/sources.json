@@ -1,0 +1,8 @@
+[
+  {
+    "url": "https://pillow.readthedocs.io/en/stable/reference/ImageOps.html#PIL.ImageOps.exif_transpose",
+    "checked_on": "2026-12-17",
+    "applies_to": "사진-20",
+    "finding": "방향 표시에 따른 변환과 변환 뒤 표시 제거를 설명해요. 얼굴 검출률은 제시하지 않아요."
+  }
+]

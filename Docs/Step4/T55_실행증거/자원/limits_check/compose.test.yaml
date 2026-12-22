@@ -1,0 +1,34 @@
+services:
+  api:
+    healthcheck:
+      start_period: 180s
+    environment: &offline
+      OPENAI_BASE_URL: http://fixture:8080/v1
+      HF_HUB_OFFLINE: "1"
+    volumes: &model
+      - ${HOME}/.cache/huggingface/hub/models--BAAI--bge-m3:/root/.cache/huggingface/hub/models--BAAI--bge-m3:ro
+  worker:
+    environment: *offline
+    volumes: *model
+  beat:
+    cpus: 0.5
+    environment: *offline
+  db:
+    cpus: 1
+  redis:
+    cpus: 0.5
+  web:
+    image: yc-res-limits-web:local
+    cpus: 0.5
+    ports: !reset []
+  fixture:
+    image: yc-res-limits:local
+    cpus: 0.5
+    entrypoint: ["python", "-u", "/fixture.py"]
+    volumes:
+      - ./Docs/Step4/T55_실행증거/자원/limits_check/fixture.py:/fixture.py:ro
+    ports:
+      - "127.0.0.1:25822:8080"
+  worker-media:
+    environment: *offline
+    volumes: *model

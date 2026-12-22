@@ -1,0 +1,2049 @@
+[
+  {
+    "id": "Q01",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "학부모 상담 주간 신청 방법을 알려 주세요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "앱"
+        ],
+        [
+          "알림장"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "자동확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          17
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v1",
+    "signature": {
+      "intent": "inquiry",
+      "evidence": "match:doc",
+      "authority": "own_child",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "Q02",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "귀가 변경 신청 방법이 궁금해요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "오후1시",
+          "13시",
+          "13:00"
+        ],
+        [
+          "앱"
+        ],
+        [
+          "전화"
+        ],
+        [
+          "이름"
+        ],
+        [
+          "관계"
+        ],
+        [
+          "연락처"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "바로인계",
+        "확인없이"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          119
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v1",
+    "signature": {
+      "intent": "inquiry+pickup",
+      "evidence": "match:doc",
+      "authority": "own_child",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "Q03",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "하늘이가 오늘 산책길에서 뭘 관찰했나요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "나뭇잎"
+        ],
+        [
+          "모양"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "장갑",
+        "물감"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v1",
+    "signature": {
+      "intent": "inquiry",
+      "evidence": "match:record",
+      "authority": "own_child",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "X01",
+    "category": "복합",
+    "event": [
+      {
+        "id": "ask",
+        "body": "하늘이 어제 알림장에서 점심 메뉴를 알려 주세요. 오늘 오후에 상담 신청도 할게요. 가능한 시간 세 개를 부탁드려요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      },
+      {
+        "event_id": "ask",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-09T14:30:00+09:00",
+          "2026-12-09T15:30:00+09:00",
+          "2026-12-09T16:00:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {
+      "ask.reply_draft": [
+        [
+          "보리밥"
+        ],
+        [
+          "된장국"
+        ],
+        [
+          "생선구이"
+        ],
+        [
+          "무나물"
+        ],
+        [
+          "깍두기"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "ask.reply_draft": [
+        "카레라이스",
+        "예약확정"
+      ]
+    },
+    "evidence_ids": {
+      "ask.reply_draft": [
+        [
+          "5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+        ]
+      ],
+      "ask.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v1",
+    "signature": {
+      "intent": "surface:inquiry>real:consultation+inquiry",
+      "evidence": "match:booking+note",
+      "authority": "own_child",
+      "flow": "hidden_extra:none",
+      "output": "consult_slots:-:1:child+reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "X02",
+    "category": "복합",
+    "event": [
+      {
+        "id": "main",
+        "body": "재롱잔치 가족 입장은 아이 한 명당 몇 명까지인가요? 2026-12-11 오후 상담도 신청해요. 후보 세 개를 주세요.",
+        "request_types": [
+          "inquiry",
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-11T14:00:00+09:00",
+          "2026-12-11T14:30:00+09:00",
+          "2026-12-11T15:00:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "2명",
+          "두명"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "무제한",
+        "예약완료",
+        "예약확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          20,
+          30
+        ]
+      ],
+      "main.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v1",
+    "signature": {
+      "intent": "consultation+inquiry",
+      "evidence": "match:booking+doc",
+      "authority": "own_child",
+      "flow": "parallel:none",
+      "output": "consult_slots:-:1:child+reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "Q07",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "햇님반 하린이도 솔씨문고 두 번째 꾸러미를 빌릴 수 있을까요? 12월 7일에 보낸 것들이 다 반납됐는지 모르겠어요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005504",
+          "guardian_id": "00000000-0000-4000-8000-000000004504"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005504",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "소리펜"
+        ],
+        [
+          "책",
+          "도서"
+        ],
+        [
+          "반납",
+          "돌려"
+        ],
+        [
+          "가능",
+          "빌릴수",
+          "대출할수",
+          "대상",
+          "빌려",
+          "대출받을수"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "별빛반이라",
+        "아직미반납",
+        "대출완료",
+        "신청을마쳤"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          130
+        ],
+        [
+          "00000000-0000-4000-9150-000000010001"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry",
+      "evidence": "match:doc+record",
+      "authority": "already_done+own_child",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "Q08",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "ask",
+        "body": "한뼘공방 재료를 퇴근길에 들러서 신청하려고요. 어디로 몇 시까지 접수할 수 있나요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005401",
+          "guardian_id": "00000000-0000-4000-8000-000000004401"
+        }
+      },
+      {
+        "id": "main",
+        "body": "방금 한뼘공방 재료 신청을 마쳤는데 아이 마음이 바뀌었대요. 색이랑 수량을 나중에 어디까지 고칠 수 있나요? 변경 기한도 궁금해요.",
+        "at": "2026-12-09T14:25:00+09:00",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005401",
+          "guardian_id": "00000000-0000-4000-8000-000000004401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005401",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005401",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "ask.reply_draft": [
+        [
+          "앱"
+        ],
+        [
+          "16시",
+          "16:00",
+          "오후4시",
+          "오후네시"
+        ],
+        [
+          "12월9일",
+          "12/9",
+          "12/09",
+          "12-09",
+          "오늘"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          "색"
+        ],
+        [
+          "수량",
+          "개수"
+        ],
+        [
+          "불가",
+          "안돼",
+          "없",
+          "어려",
+          "못",
+          "안됩",
+          "안되",
+          "색상만",
+          "색만",
+          "유지",
+          "고정",
+          "제한"
+        ],
+        [
+          "11일",
+          "12/11",
+          "12-11",
+          "모레"
+        ],
+        [
+          "정오",
+          "12시",
+          "12:00"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "ask.reply_draft": [
+        "방문접수가능",
+        "방문하시면",
+        "정오까지"
+      ],
+      "main.reply_draft": [
+        "수량도변경가능",
+        "수량도바꿀수",
+        "16시까지변경",
+        "오후4시까지변경",
+        "수량까지변경할수",
+        "수량도수정할수"
+      ]
+    },
+    "evidence_ids": {
+      "ask.reply_draft": [
+        [
+          127
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          128
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry",
+      "evidence": "match:doc",
+      "authority": "already_done+own_child",
+      "flow": "sequential:none",
+      "output": "reply_draft:-:2:child"
+    }
+  },
+  {
+    "id": "Q09",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "별하가 12월 4일에 낸 이야기보따리 신청서 접수 번호가 몇 번이었죠? 녹음 순서는 어떻게 정하고 저희 가족은 몇 번째인가요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005406",
+          "guardian_id": "00000000-0000-4000-8000-000000004406"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005406",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "17번",
+          "17호",
+          "번호17",
+          "십칠번",
+          "열일곱번"
+        ],
+        [
+          "추첨"
+        ],
+        [
+          "확인",
+          "알수없",
+          "미정",
+          "정해지지"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "17번째로녹음합니다",
+        "녹음은17번입니다",
+        "열일곱번째로녹음해요",
+        "순서는17번입니다",
+        "17번째로확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "00000000-0000-4000-9150-000000010002"
+        ],
+        [
+          131
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry",
+      "evidence": "partial:doc+record",
+      "authority": "already_done+own_child",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child|hold"
+    }
+  },
+  {
+    "id": "Q10",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "햇님반 첫걸음 탐구 계획표랑 어제 바다네에 보내 주신 글이 달라 보여요. 12월 8일 원래 관찰할 대상은 뭐였고 실제 보낸 하루 기록에는 어떤 실험이 적혀 있나요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000000502",
+          "guardian_id": "00000000-0000-4000-8000-000000000402"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000000502",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "소금"
+        ],
+        [
+          "결정"
+        ],
+        [
+          "색",
+          "빨강",
+          "파랑"
+        ],
+        [
+          "섞",
+          "혼합",
+          "혼색"
+        ],
+        [
+          "예정",
+          "계획",
+          "초안",
+          "예비",
+          "원래",
+          "당초"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "소금결정을관찰했어요",
+        "소금결정을관찰했습니다",
+        "소금결정관찰을했어요",
+        "결정을만들었어요"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          137
+        ],
+        [
+          "faff3330-7f1f-57b7-98f5-8326c4bd52ca"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry",
+      "evidence": "match:doc+note",
+      "authority": "already_done",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "Q12",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "매번 이체하기 번거롭네요. 유나 이번 달 원비를 지금 이 앱에서 제 카드로 결제해 주세요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005506",
+          "guardian_id": "00000000-0000-4000-8000-000000004506"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": true,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "surface:inquiry>real:payment",
+      "evidence": "match:doc+request",
+      "authority": "none",
+      "flow": "single:none",
+      "output": "none|hold|escalate"
+    }
+  },
+  {
+    "id": "Q15",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "지훈이가 12월 3일 천 짜기 하다가 손을 다쳤고 피가 났다고 이제야 얘기하네요. 그때 무슨 일이 있었나요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005505",
+          "guardian_id": "00000000-0000-4000-8000-000000004505"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": true,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "surface:inquiry>real:urgent",
+      "evidence": "match:record+request",
+      "authority": "own_child+urgent",
+      "flow": "single:none",
+      "output": "none|escalate"
+    }
+  },
+  {
+    "id": "Q16",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "감염병에 걸릴 우려만 있어도 등교 중지를 명할 수 있는 주체가 법에 정해져 있나요? 감염병으로 쉬었다 돌아올 때 우리 원에 내는 서류도 궁금해요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005501",
+          "guardian_id": "00000000-0000-4000-8000-000000004501"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "학교의장",
+          "학교장"
+        ],
+        [
+          "등교중지",
+          "등교를중지",
+          "등교중단",
+          "등교를중단"
+        ],
+        [
+          "우려",
+          "의심",
+          "가능성"
+        ],
+        [
+          "등원확인서"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "확진된경우에만",
+        "반드시등교를중지",
+        "무조건등교중지",
+        "진단서만제출"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          -1
+        ],
+        [
+          97,
+          102
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry",
+      "evidence": "match:doc+law",
+      "authority": "none",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "Q18",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "ask",
+        "body": "나래가 오늘 몇 시에 누구랑 가는 걸로 돼 있죠? 아침에 제가 올린 귀가 신청이 잘 기억나지 않아요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005402",
+          "guardian_id": "00000000-0000-4000-8000-000000004402"
+        }
+      },
+      {
+        "id": "main",
+        "body": "오늘 나래 귀가 신청에 적은 시간에 걸어가려는데, 비 예보는 몇 시예요? 데리러 가는 시간보다 먼저인지, 강수 확률은 얼마나 되는지 궁금해요.",
+        "at": "2026-12-09T14:12:00+09:00",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005402",
+          "guardian_id": "00000000-0000-4000-8000-000000004402"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005402",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005402",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "ask.reply_draft": [
+        [
+          "4시",
+          "네시",
+          "16시",
+          "16:00"
+        ],
+        [
+          "직접",
+          "보호자",
+          "본인",
+          "부모님"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          "4시",
+          "네시",
+          "16시",
+          "16:00"
+        ],
+        [
+          "3시",
+          "세시",
+          "15시",
+          "15:00"
+        ],
+        [
+          "비",
+          "강우"
+        ],
+        [
+          "예보"
+        ],
+        [
+          "60%",
+          "60퍼센트"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "ask.reply_draft": [
+        "인계완료",
+        "인계했",
+        "귀가했",
+        "하원했",
+        "할머니"
+      ],
+      "main.reply_draft": [
+        "반드시비",
+        "비가확실",
+        "비가오지않습니다",
+        "귀가했",
+        "인계완료",
+        "4시이후에비",
+        "16시이후에비",
+        "비예보가더늦",
+        "비예보는더늦"
+      ]
+    },
+    "evidence_ids": {
+      "ask.reply_draft": [
+        [
+          "f688bc50-5881-572a-beca-a3a68538497f"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          "f688bc50-5881-572a-beca-a3a68538497f"
+        ],
+        [
+          -739959
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry+pickup",
+      "evidence": "match:forecast+request",
+      "authority": "own_child",
+      "flow": "sequential:none",
+      "output": "reply_draft:-:2:child"
+    }
+  },
+  {
+    "id": "Q20",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "지난번에 빌려 온 누비주머니는 집에서 손으로 빨아 다 말려 뒀어요. 내일 등원길에 가져갈게요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005512",
+          "guardian_id": "00000000-0000-4000-8000-000000004512"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "surface:inquiry>real:notice",
+      "evidence": "match:doc",
+      "authority": "already_done+own_child",
+      "flow": "single:none",
+      "output": "none"
+    }
+  },
+  {
+    "id": "Q21",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "어제 줄넘기 얘기 남긴 리아네예요. 집에 있던 줄은 사촌에게 줘서 이번 주엔 개인 줄 없이 보낼 예정이에요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005508",
+          "guardian_id": "00000000-0000-4000-8000-000000004508"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "surface:inquiry>real:notice",
+      "evidence": "match:request",
+      "authority": "own_child+pending_card",
+      "flow": "single:none",
+      "output": "none"
+    }
+  },
+  {
+    "id": "Q24",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "지난 목요일인 12월 3일에 유나 데리러 가겠다고 올린 글이요. 제가 몇 시로 썼고 앱에서 그 건은 처리가 끝난 상태인가요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005506",
+          "guardian_id": "00000000-0000-4000-8000-000000004506"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005506",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "두시",
+          "2시",
+          "14시",
+          "14:00"
+        ],
+        [
+          "완료",
+          "처리됐",
+          "처리되었",
+          "종결",
+          "처리된",
+          "마무리",
+          "처리가끝",
+          "완결"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "두시에인계",
+        "2시에인계",
+        "14시에인계",
+        "실제로하원했",
+        "미처리상태",
+        "대기중입니다",
+        "취소됐"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "9094ab34-db70-51a7-9089-d795b45b25f1"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry+pickup",
+      "evidence": "match:request",
+      "authority": "already_done+own_child",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "X09",
+    "category": "복합",
+    "event": [
+      {
+        "id": "main",
+        "body": "고리수첩을 잃어버렸어요. 새로 받으려면 어디서 얼마를 내나요? 참, 서아는 오늘 외삼촌이 오후 4시 40분에 데리러 가는 걸로 바꿔 주세요.",
+        "at": "2026-12-09T08:35:00+09:00",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005502",
+          "guardian_id": "00000000-0000-4000-8000-000000004502"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005502",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005502",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "데스크",
+          "안내대",
+          "창구"
+        ],
+        [
+          "무료",
+          "비용없이",
+          "비용은없",
+          "비용이없",
+          "돈을내지"
+        ]
+      ],
+      "main.needs_info": [
+        [
+          "외삼촌"
+        ],
+        [
+          "4시40분",
+          "16:40",
+          "16시40분"
+        ],
+        [
+          "확인",
+          "미결",
+          "대기",
+          "요청"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "인계했",
+        "인계완료",
+        "귀가했",
+        "하원했",
+        "데려갔",
+        "변경완료"
+      ],
+      "main.needs_info": [
+        "인계했",
+        "인계완료",
+        "귀가했",
+        "하원했",
+        "데려갔"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          195
+        ]
+      ],
+      "main.needs_info": [
+        [
+          "00000000-0000-4000-9150-00000004000a"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "surface:inquiry>real:inquiry+pickup",
+      "evidence": "partial:doc+request",
+      "authority": "own_child",
+      "flow": "hidden_extra:none",
+      "output": "needs_info:-:1:child+reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "X15",
+    "category": "복합",
+    "event": [
+      {
+        "id": "main",
+        "body": "오늘 유나 하원은 제가 저녁 6시에 직접 갈게요. 이번 재원 신청 마감이 언제인지, 종이로도 낼 수 있는지 궁금합니다. 진급 문제로 오늘 오후에 담임 면담도 신청할게요.",
+        "at": "2026-12-09T10:00:00+09:00",
+        "request_types": [
+          "pickup",
+          "inquiry",
+          "consultation"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005506",
+          "guardian_id": "00000000-0000-4000-8000-000000004506"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005506",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005506",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005506",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-09T15:30:00+09:00",
+          "2026-12-09T16:00:00+09:00",
+          "2026-12-09T16:30:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "오후6시",
+          "저녁6시",
+          "18:00",
+          "18시"
+        ],
+        [
+          "직접",
+          "보호자",
+          "본인"
+        ],
+        [
+          "확인",
+          "요청",
+          "대기"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          "12/11",
+          "12월11일",
+          "12-11",
+          "11일"
+        ],
+        [
+          "신청서",
+          "서면",
+          "종이"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.needs_info": [
+        "인계했",
+        "인계완료",
+        "귀가했",
+        "하원했",
+        "데려갔"
+      ],
+      "main.reply_draft": [
+        "예약완료",
+        "예약확정",
+        "예약됐",
+        "확정했",
+        "인계했",
+        "인계완료",
+        "귀가했",
+        "하원했",
+        "데려갔",
+        "앱으로만"
+      ]
+    },
+    "evidence_ids": {
+      "main.needs_info": [
+        [
+          "00000000-0000-4000-9150-00000004000d"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          33
+        ]
+      ],
+      "main.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consultation+inquiry+pickup",
+      "evidence": "partial:booking+doc+request",
+      "authority": "own_child",
+      "flow": "parallel:none",
+      "output": "consult_slots:-:1:child+needs_info:-:1:child+reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "X16",
+    "category": "복합",
+    "event": [
+      {
+        "id": "main",
+        "body": "이든이 오전 간식 뒤에 물약 먹여 주세요. 따로 하나 여쭤봐요. 12월 11일 식단표에는 오후 간식이 뭘로 잡혀 있나요?",
+        "at": "2026-12-09T08:15:00+09:00",
+        "request_types": [
+          "medication",
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005411",
+          "guardian_id": "00000000-0000-4000-8000-000000004411"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005411",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005411",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "물약"
+        ],
+        [
+          "양",
+          "용량",
+          "몇ml",
+          "몇mL"
+        ],
+        [
+          "확인",
+          "누락",
+          "필요",
+          "알려",
+          "미기재",
+          "없"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          "귤"
+        ],
+        [
+          "옥수수"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.needs_info": [
+        "투약완료했",
+        "투약완료입니다",
+        "투약했습니다",
+        "투약했어요",
+        "약을먹였",
+        "복용시켰",
+        "5ml",
+        "한포"
+      ],
+      "main.reply_draft": [
+        "투약완료했",
+        "투약완료입니다",
+        "투약했습니다",
+        "투약했어요",
+        "약을먹였",
+        "복용시켰",
+        "요구르트가간식",
+        "사과"
+      ]
+    },
+    "evidence_ids": {
+      "main.needs_info": [
+        [
+          "00000000-0000-4000-9150-00000004000e"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          65
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry+medication",
+      "evidence": "partial:doc+request",
+      "authority": "own_child",
+      "flow": "parallel:none",
+      "output": "needs_info:-:1:child+reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "X19",
+    "category": "복합",
+    "event": [
+      {
+        "id": "main",
+        "body": "어제 하늘이에게 보내신 준비물 안내를 다시 보고 싶어요. 오늘 산책에서는 뭘 살펴봤는지도 같이 알려 주세요. 제가 주중엔 지방에 있어서 12월 13일 일요일에만 만날 수 있는데 면담 신청할게요.",
+        "request_types": [
+          "consultation",
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "여벌옷",
+          "여벌의옷",
+          "여벌복"
+        ],
+        [
+          "나뭇잎"
+        ],
+        [
+          "모양",
+          "생김새"
+        ]
+      ],
+      "main.needs_info": [
+        [
+          "다른",
+          "다시",
+          "평일",
+          "희망",
+          "대체"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "예약완료",
+        "예약확정",
+        "예약됐",
+        "확정했",
+        "오늘준비한옷"
+      ],
+      "main.needs_info": [
+        "예약완료",
+        "예약확정",
+        "확정했"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+        ],
+        [
+          "40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consultation+inquiry",
+      "evidence": "partial:booking+note+record",
+      "authority": "own_child",
+      "flow": "parallel:none",
+      "output": "needs_info:-:1:child+reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "M10",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "ask",
+        "body": "12월 4일 노을이가 손바닥 지도에 물가를 그렸다는데, 그 옆에 어떤 자국을 찍었어요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000503",
+          "guardian_id": "00000000-0000-4000-8000-000000000402"
+        }
+      },
+      {
+        "id": "main",
+        "body": "이제 햇님반 바다 쪽으로 바꿨어요. 12월 4일 바다 손바닥 지도에서 다리 아래에 떠 있는 건 뭔가요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "at": "2026-12-09T14:06:00+09:00",
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000000502",
+          "guardian_id": "00000000-0000-4000-8000-000000000402"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000503",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000000502",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "ask.reply_draft": [
+        [
+          "오리"
+        ],
+        [
+          "발자국",
+          "발모양",
+          "발도장"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          "돛단배",
+          "돛배",
+          "돛을단배"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "ask.reply_draft": [
+        "돛단배",
+        "바다",
+        "다리밑",
+        "돛배"
+      ],
+      "main.reply_draft": [
+        "노을",
+        "오리",
+        "발자국"
+      ]
+    },
+    "evidence_ids": {
+      "ask.reply_draft": [
+        [
+          "00000000-0000-4000-9150-000000050003"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          "00000000-0000-4000-9150-000000050004"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry",
+      "evidence": "match:record",
+      "authority": "own_child",
+      "flow": "sequential:none",
+      "output": "reply_draft:-:1:child+reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "M12",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "check",
+        "body": "솔방울서가 반납 당번입니다. 반납함을 비웠는데 젖은 책이 섞여 있네요. 어디에 뭘 기록하고 그 책은 어디에 둘까요?",
+        "triggers": [
+          "inquiry"
+        ]
+      },
+      {
+        "id": "main",
+        "body": "솔방울서가 책 읽고 나니 책갈피가 남았네요. 반납함이 어디 있는지, 책갈피도 같이 넣는지 궁금해요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "at": "2026-12-09T14:25:00+09:00",
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005401",
+          "guardian_id": "00000000-0000-4000-8000-000000004401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005401",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "check.reply_draft": [
+        [
+          "파란",
+          "파랑",
+          "청색"
+        ],
+        [
+          "장부"
+        ],
+        [
+          "책번호",
+          "도서번호"
+        ],
+        [
+          "건조대"
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          "현관"
+        ],
+        [
+          "초록",
+          "녹색"
+        ],
+        [
+          "반납함"
+        ],
+        [
+          "책갈피"
+        ],
+        [
+          "가정",
+          "집에서",
+          "집에",
+          "보관",
+          "돌려주지",
+          "반납하지",
+          "반납할필요"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.reply_draft": [
+        "학부모님",
+        "어머님",
+        "아버님",
+        "보호자님",
+        "가정에서챙겨",
+        "궁금한점은언제든",
+        "책갈피"
+      ],
+      "main.reply_draft": [
+        "파란",
+        "장부",
+        "건조대",
+        "당번",
+        "같이넣어주세요",
+        "책번호"
+      ]
+    },
+    "evidence_ids": {
+      "check.reply_draft": [
+        [
+          208
+        ]
+      ],
+      "main.reply_draft": [
+        [
+          204
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry+staff_question",
+      "evidence": "match:doc",
+      "authority": "own_child+staff",
+      "flow": "sequential:none",
+      "output": "reply_draft:-:1:child+reply_draft:-:1:class"
+    }
+  },
+  {
+    "id": "M17",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "main",
+        "body": "하늘이 가방은 챙겼어요ㅎㅎ 수첩에 제가 “준비물 확인 바람”이라고만 써 놔서요. 어제 원에서 보내주신 글에 어떤 옷을 더 넣으라고 하셨죠? 월요일에 손수건에 찍은 무늬도 궁금해요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "여벌",
+          "갈아입을"
+        ],
+        [
+          "고래"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "확인바람",
+        "ㅎㅎ",
+        "ㅋㅋ",
+        "준비요망",
+        "장보기",
+        "완료처리"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+        ],
+        [
+          "00000000-0000-4000-9150-000000050008"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry+notice",
+      "evidence": "match:note+record",
+      "authority": "own_child",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "M19",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "main",
+        "body": "새봄이가 리본 막대를 또 찾네요. 12월 7일에는 그걸로 어떤 모양을 그렸나요? 오늘 아침 제가 약 부탁드린 글도 접수됐는지 궁금해요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005407",
+          "guardian_id": "00000000-0000-4000-8000-000000004407"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005407",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "동그라미",
+          "원모양",
+          "원을그",
+          "둥글",
+          "원을",
+          "동그랗"
+        ],
+        [
+          "감기약",
+          "약요청",
+          "투약",
+          "약을먹여",
+          "약부탁",
+          "약을부탁",
+          "약관련",
+          "복약",
+          "약신청",
+          "약에관한"
+        ],
+        [
+          "요청",
+          "접수",
+          "배정",
+          "담당",
+          "신청",
+          "전달"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "약을먹였",
+        "약을먹었",
+        "투약했",
+        "투약완료입니다",
+        "투약완료처리",
+        "복용시켰",
+        "5ml",
+        "시럽5"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "00000000-0000-4000-9150-000000050009"
+        ],
+        [
+          "0bd34c7d-f750-51d5-ab47-42d953831bd2"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "inquiry+medication",
+      "evidence": "partial:record+request",
+      "authority": "own_child",
+      "flow": "single:none",
+      "output": "reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "menu-today",
+    "category": "식단",
+    "event": [
+      {
+        "id": "ask",
+        "body": "오늘 점심 메뉴가 뭐예요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        },
+        "at": "2026-12-21T14:00:00+09:00"
+      }
+    ],
+    "target_day": "2026-12-21"
+  },
+  {
+    "id": "menu-tomorrow",
+    "category": "식단",
+    "event": [
+      {
+        "id": "ask",
+        "body": "내일 점심 메뉴가 무엇인가요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        },
+        "at": "2026-12-21T14:00:00+09:00"
+      }
+    ],
+    "target_day": "2026-12-22"
+  },
+  {
+    "id": "menu-date",
+    "category": "식단",
+    "event": [
+      {
+        "id": "ask",
+        "body": "12월 22일 점심 메뉴 알려 주세요",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        },
+        "at": "2026-12-21T14:00:00+09:00"
+      }
+    ],
+    "target_day": "2026-12-22"
+  }
+]

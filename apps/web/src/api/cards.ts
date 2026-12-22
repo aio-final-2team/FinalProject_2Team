@@ -135,13 +135,14 @@ export const useCards = (filter: InboxFilter, type: TypeFilter = "all") => {
     queryKey: ["cards", "list", filter, type, role],
     queryFn: async (): Promise<CardsResult> => {
       const apiFilter = UI_TO_API_FILTER[filter];
-      /* 교사는 원장 보고 카드를 처리하지 못한다(API 403). 같은 요청의 답장 카드와 겹쳐 두 줄로 보이므로 목록에서 뺀다.
-         빼고 나면 서버가 준 종류별 숫자가 맞지 않아서, 교사는 종류 없이 받아 온 뒤 화면에서 나누고 숫자도 다시 센다 */
+      /* 교사는 원장 보고 카드도 읽는다. 문의·규칙 제안 분류에 맞춰 종류별 숫자를 다시 센다 */
       const result = await api<CardList>(`/api/v1/cards?filter=${apiFilter}&size=100${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
       const counts = Object.fromEntries(Object.entries(result.counts).map(([key, value]) => [API_TO_UI_FILTER[key as ApiInboxFilter], value])) as Record<InboxFilter, number>;
       const typeCounts = { all: 0, complaint: 0, consultation: 0, inquiry: 0, rule: 0, ...((result as { type_counts?: Partial<Record<TypeFilter, number>> }).type_counts ?? {}) };
       if (!teacher) return { items: result.items.map((item) => cardFromItem(item, filter)), counts, typeCounts };
-      const own = result.items.filter((item) => item.kind !== "director_report");
+      // 같은 목록에 답장 등 다른 카드가 없는 요청만 원장 보고로 보여 중복을 막는다.
+      const teacherItems = (items: CardItem[]) => items.filter((item) => item.kind !== "director_report" || !item.request_id || !items.some((other) => other.kind !== "director_report" && other.request_id === item.request_id));
+      const own = teacherItems(result.items);
       /* 규칙 제안 카드는 학부모 문의가 아니라서 문의·상담·민원 숫자에 넣지 않고 따로 센다 */
       const isRule = (item: CardItem) => item.kind === "rule_proposal";
       /* 화면은 민원·상담이 아닌 요청을 모두 문의로 보여 주므로(requestType) 숫자도 같은 기준으로 센다 */
@@ -149,11 +150,11 @@ export const useCards = (filter: InboxFilter, type: TypeFilter = "all") => {
       const byType = (t: Exclude<TypeFilter, "all" | "rule">) => own.filter((item) => !isRule(item) && typeOf(item) === (t === "consultation" ? "consult" : t)).length;
       const recount = { all: own.length, complaint: byType("complaint"), consultation: byType("consultation"), inquiry: byType("inquiry"), rule: own.filter(isRule).length };
       const shown = type === "all" ? own : type === "rule" ? own.filter(isRule) : own.filter((item) => !isRule(item) && typeOf(item) === (type === "consultation" ? "consult" : type));
-      /* 서버가 주는 상태별 숫자는 원장 보고 카드를 포함한다. 교사 목록과 맞도록 다른 상태도 같은 기준으로 다시 센다 */
+      /* 다른 상태도 표시한 카드 수로 센다 */
       const others = await Promise.all(
         ALL_FILTERS.filter((f) => f !== filter).map((f) =>
           api<CardList>(`/api/v1/cards?filter=${UI_TO_API_FILTER[f]}&size=100`)
-            .then((r) => [f, r.items.filter((item) => item.kind !== "director_report").length] as const)
+            .then((r) => [f, teacherItems(r.items).length] as const)
             .catch(() => [f, counts[f]] as const),
         ),
       );

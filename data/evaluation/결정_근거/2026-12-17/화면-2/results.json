@@ -1,0 +1,633 @@
+{
+  "revision": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "kind": "정적 코드 대조",
+  "browser_checked": false,
+  "task_time_measured": false,
+  "routes": [
+    {
+      "role": "공통",
+      "path": "/",
+      "kind": "주소 이동",
+      "component": null,
+      "component_file": null,
+      "fallback": "/login",
+      "source": "apps/web/src/app/router.tsx:50",
+      "declaration": "{ path: \"/\", element: <Navigate to=\"/login\" replace /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/login",
+      "kind": "화면 선언",
+      "component": "LoginPage",
+      "component_file": "apps/web/src/features/login/LoginPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:51",
+      "declaration": "{ path: \"/login\", element: <LoginPage />, errorElement: <RouteError /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/signup",
+      "kind": "화면 선언",
+      "component": "SignupFlow",
+      "component_file": "apps/web/src/features/account/SignupFlow.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:53",
+      "declaration": "{ path: \"/signup\", element: <SignupFlow />, errorElement: <RouteError /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/signup/start",
+      "kind": "화면 선언",
+      "component": "StartPage",
+      "component_file": "apps/web/src/features/account/StartPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:54",
+      "declaration": "{ path: \"/signup/start\", element: <StartPage />, errorElement: <RouteError /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/signup/director",
+      "kind": "화면 선언",
+      "component": "DirectorSignup",
+      "component_file": "apps/web/src/features/account/DirectorSignup.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:55",
+      "declaration": "{ path: \"/signup/director\", element: <DirectorSignup />, errorElement: <RouteError /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/signup/join",
+      "kind": "화면 선언",
+      "component": "JoinPage",
+      "component_file": "apps/web/src/features/account/JoinPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:56",
+      "declaration": "{ path: \"/signup/join\", element: <JoinPage />, errorElement: <RouteError /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/auth/kakao/callback",
+      "kind": "화면 선언",
+      "component": "KakaoCallback",
+      "component_file": "apps/web/src/features/account/KakaoCallback.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:57",
+      "declaration": "{ path: \"/auth/kakao/callback\", element: <KakaoCallback />, errorElement: <RouteError /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/consents/agree",
+      "kind": "화면 선언",
+      "component": "ConsentAgreePage",
+      "component_file": "apps/web/src/features/consent/ConsentAgreePage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:58",
+      "declaration": "{ path: \"/consents/agree\", element: <Guard allow={[\"teacher\", \"director\", \"parent\"]} skipConsent><ConsentAgreePage /></Guard>, errorElement: <RouteError /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/consents",
+      "kind": "화면 선언",
+      "component": "ConsentsPage",
+      "component_file": "apps/web/src/features/consent/ConsentsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:67",
+      "declaration": "{ path: \"/consents\", element: <ConsentsPage /> },"
+    },
+    {
+      "role": "공통",
+      "path": "/account",
+      "kind": "화면 선언",
+      "component": "AccountPage",
+      "component_file": "apps/web/src/features/account/AccountPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:68",
+      "declaration": "{ path: \"/account\", element: <AccountPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/home",
+      "kind": "화면 선언",
+      "component": "TeacherHome",
+      "component_file": "apps/web/src/features/teacher/TeacherHome.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:81",
+      "declaration": "{ path: \"home\", element: <TeacherHome /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/records",
+      "kind": "화면 선언",
+      "component": "RecordsPage",
+      "component_file": "apps/web/src/features/records/RecordsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:82",
+      "declaration": "{ path: \"records\", element: <RecordsPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/notifications",
+      "kind": "화면 선언",
+      "component": "TeacherNotifications",
+      "component_file": "apps/web/src/features/common/NotificationList.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:83",
+      "declaration": "{ path: \"notifications\", element: <TeacherNotifications /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/notes",
+      "kind": "화면 선언",
+      "component": "NotebookPage",
+      "component_file": "apps/web/src/features/notes/notebook.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:84",
+      "declaration": "{ path: \"notes\", element: <NotebookPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/photos",
+      "kind": "조건부 화면",
+      "component": "PhotoPage",
+      "component_file": "apps/web/src/features/notes/photos/PhotoPage.tsx",
+      "fallback": "/teacher/notes",
+      "source": "apps/web/src/app/router.tsx:85",
+      "declaration": "{ path: \"photos\", element: SHOW_OPTIONAL_FEATURES ? <PhotoPage /> : <Navigate to=\"/teacher/notes\" replace /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/notes/:noteId",
+      "kind": "화면 선언",
+      "component": "NoteDetail",
+      "component_file": "apps/web/src/features/notes/NoteDetail.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:86",
+      "declaration": "{ path: \"notes/:noteId\", element: <NoteDetail /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/soon/:key",
+      "kind": "준비 안내",
+      "component": "SoonPage",
+      "component_file": "apps/web/src/features/teacher/SoonPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:87",
+      "declaration": "{ path: \"soon/:key\", element: <SoonPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/class",
+      "kind": "화면 선언",
+      "component": "ClassPage",
+      "component_file": "apps/web/src/features/teacher/ClassPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:88",
+      "declaration": "{ path: \"class\", element: <ClassPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/class/:id",
+      "kind": "화면 선언",
+      "component": "DocumentPage",
+      "component_file": "apps/web/src/features/teacher/DocumentPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:89",
+      "declaration": "{ path: \"class/:id\", element: <DocumentPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/care",
+      "kind": "화면 선언",
+      "component": "CarePage",
+      "component_file": "apps/web/src/features/care/CarePage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:90",
+      "declaration": "{ path: \"care\", element: <CarePage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/feed",
+      "kind": "화면 선언",
+      "component": "FeedScreen",
+      "component_file": "apps/web/src/features/feed/FeedScreen.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:91",
+      "declaration": "{ path: \"feed\", element: <FeedScreen role=\"teacher\" /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/memory",
+      "kind": "화면 선언",
+      "component": "MemoryPage",
+      "component_file": "apps/web/src/features/teacher/MemoryPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:92",
+      "declaration": "{ path: \"memory\", element: <MemoryPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/calendar",
+      "kind": "화면 선언",
+      "component": "CalendarPage",
+      "component_file": "apps/web/src/features/teacher/CalendarPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:93",
+      "declaration": "{ path: \"calendar\", element: <CalendarPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/busy",
+      "kind": "화면 선언",
+      "component": "BusyPage",
+      "component_file": "apps/web/src/features/teacher/BusyPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:94",
+      "declaration": "{ path: \"busy\", element: <BusyPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/ask",
+      "kind": "화면 선언",
+      "component": "AskPage",
+      "component_file": "apps/web/src/features/teacher/AskPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:95",
+      "declaration": "{ path: \"ask\", element: <AskPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/notify-settings",
+      "kind": "화면 선언",
+      "component": "NotifySettingsPage",
+      "component_file": "apps/web/src/features/teacher/NotifySettingsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:96",
+      "declaration": "{ path: \"notify-settings\", element: <NotifySettingsPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/class-consents",
+      "kind": "화면 선언",
+      "component": "ClassConsentsPage",
+      "component_file": "apps/web/src/features/consent/ClassConsentsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:97",
+      "declaration": "{ path: \"class-consents\", element: <ClassConsentsPage role=\"teacher\" /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/join-requests",
+      "kind": "화면 선언",
+      "component": "JoinRequestsPage",
+      "component_file": "apps/web/src/features/account/JoinRequestsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:98",
+      "declaration": "{ path: \"join-requests\", element: <JoinRequestsPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/invites",
+      "kind": "화면 선언",
+      "component": "InvitesPage",
+      "component_file": "apps/web/src/features/account/InvitesPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:99",
+      "declaration": "{ path: \"invites\", element: <InvitesPage /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/inbox",
+      "kind": "화면 선언",
+      "component": "InboxPage",
+      "component_file": "apps/web/src/features/inbox/InboxPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:101",
+      "declaration": "{ path: \"inbox\", element: <InboxPage role=\"teacher\" /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/inbox/ai/:requestId",
+      "kind": "화면 선언",
+      "component": "AiAnsweredPage",
+      "component_file": "apps/web/src/features/inbox/AiAnsweredPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:102",
+      "declaration": "{ path: \"inbox/ai/:requestId\", element: <AiAnsweredPage role=\"teacher\" /> },"
+    },
+    {
+      "role": "담임",
+      "path": "/teacher/inbox/:cardId",
+      "kind": "화면 선언",
+      "component": "InboxPage",
+      "component_file": "apps/web/src/features/inbox/InboxPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:103",
+      "declaration": "{ path: \"inbox/:cardId\", element: <InboxPage role=\"teacher\" /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/overview",
+      "kind": "화면 선언",
+      "component": "OverviewPage",
+      "component_file": "apps/web/src/features/director/OverviewPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:116",
+      "declaration": "{ path: \"overview\", element: <OverviewPage /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/care",
+      "kind": "화면 선언",
+      "component": "CarePage",
+      "component_file": "apps/web/src/features/care/CarePage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:117",
+      "declaration": "{ path: \"care\", element: <CarePage role=\"director\" /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/notifications",
+      "kind": "화면 선언",
+      "component": "TeacherNotifications",
+      "component_file": "apps/web/src/features/common/NotificationList.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:118",
+      "declaration": "{ path: \"notifications\", element: <TeacherNotifications role=\"director\" /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/memory",
+      "kind": "화면 선언",
+      "component": "MemoryPage",
+      "component_file": "apps/web/src/features/teacher/MemoryPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:119",
+      "declaration": "{ path: \"memory\", element: <MemoryPage role=\"director\" /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/feed",
+      "kind": "화면 선언",
+      "component": "FeedScreen",
+      "component_file": "apps/web/src/features/feed/FeedScreen.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:120",
+      "declaration": "{ path: \"feed\", element: <FeedScreen role=\"director\" /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/class-consents",
+      "kind": "화면 선언",
+      "component": "ClassConsentsPage",
+      "component_file": "apps/web/src/features/consent/ClassConsentsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:121",
+      "declaration": "{ path: \"class-consents\", element: <ClassConsentsPage role=\"director\" /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/join-requests",
+      "kind": "화면 선언",
+      "component": "JoinRequestsPage",
+      "component_file": "apps/web/src/features/account/JoinRequestsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:122",
+      "declaration": "{ path: \"join-requests\", element: <JoinRequestsPage /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/invites",
+      "kind": "화면 선언",
+      "component": "InvitesPage",
+      "component_file": "apps/web/src/features/account/InvitesPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:123",
+      "declaration": "{ path: \"invites\", element: <InvitesPage /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/setup",
+      "kind": "화면 선언",
+      "component": "SetupPage",
+      "component_file": "apps/web/src/features/account/SetupPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:124",
+      "declaration": "{ path: \"setup\", element: <SetupPage /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/inbox",
+      "kind": "화면 선언",
+      "component": "InboxPage",
+      "component_file": "apps/web/src/features/inbox/InboxPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:125",
+      "declaration": "{ path: \"inbox\", element: <InboxPage role=\"director\" /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/inbox/ai/:requestId",
+      "kind": "화면 선언",
+      "component": "AiAnsweredPage",
+      "component_file": "apps/web/src/features/inbox/AiAnsweredPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:126",
+      "declaration": "{ path: \"inbox/ai/:requestId\", element: <AiAnsweredPage role=\"director\" /> },"
+    },
+    {
+      "role": "원장",
+      "path": "/director/inbox/:cardId",
+      "kind": "화면 선언",
+      "component": "InboxPage",
+      "component_file": "apps/web/src/features/inbox/InboxPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:127",
+      "declaration": "{ path: \"inbox/:cardId\", element: <InboxPage role=\"director\" /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/home",
+      "kind": "화면 선언",
+      "component": "ParentHome",
+      "component_file": "apps/web/src/features/parent/ParentHome.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:140",
+      "declaration": "{ path: \"home\", element: <ParentHome /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/notifications",
+      "kind": "화면 선언",
+      "component": "NotificationsPage",
+      "component_file": "apps/web/src/features/parent/NotificationsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:141",
+      "declaration": "{ path: \"notifications\", element: <NotificationsPage /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/memory",
+      "kind": "화면 선언",
+      "component": "MemoryPage",
+      "component_file": "apps/web/src/features/teacher/MemoryPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:142",
+      "declaration": "{ path: \"memory\", element: <MemoryPage role=\"parent\" /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/feed",
+      "kind": "화면 선언",
+      "component": "FeedScreen",
+      "component_file": "apps/web/src/features/feed/FeedScreen.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:143",
+      "declaration": "{ path: \"feed\", element: <FeedScreen role=\"parent\" /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/album",
+      "kind": "주소 이동",
+      "component": null,
+      "component_file": null,
+      "fallback": "/parent/feed?tab=mine",
+      "source": "apps/web/src/app/router.tsx:144",
+      "declaration": "{ path: \"album\", element: <Navigate to=\"/parent/feed?tab=mine\" replace /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/requests",
+      "kind": "화면 선언",
+      "component": "RequestsPage",
+      "component_file": "apps/web/src/features/parent/RequestsPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:145",
+      "declaration": "{ path: \"requests\", element: <RequestsPage /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/requests/new",
+      "kind": "화면 선언",
+      "component": "NewRequestPage",
+      "component_file": "apps/web/src/features/parent/NewRequestPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:146",
+      "declaration": "{ path: \"requests/new\", element: <NewRequestPage /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/requests/:requestId",
+      "kind": "화면 선언",
+      "component": "RequestDetailPage",
+      "component_file": "apps/web/src/features/parent/RequestDetailPage.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:147",
+      "declaration": "{ path: \"requests/:requestId\", element: <RequestDetailPage /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/consultations",
+      "kind": "화면 선언",
+      "component": "ParentConsultationsPage",
+      "component_file": "apps/web/src/features/parent/ParentFeaturePages.tsx",
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:148",
+      "declaration": "{ path: \"consultations\", element: <ParentConsultationsPage /> },"
+    },
+    {
+      "role": "보호자",
+      "path": "/parent/bus",
+      "kind": "조건부 화면",
+      "component": "ParentBusPage",
+      "component_file": "apps/web/src/features/parent/ParentFeaturePages.tsx",
+      "fallback": "/parent/home",
+      "source": "apps/web/src/app/router.tsx:149",
+      "declaration": "{ path: \"bus\", element: SHOW_OPTIONAL_FEATURES ? <ParentBusPage /> : <Navigate to=\"/parent/home\" replace /> },"
+    },
+    {
+      "role": "공통",
+      "path": "*",
+      "kind": "오류 안내",
+      "component": null,
+      "component_file": null,
+      "fallback": null,
+      "source": "apps/web/src/app/router.tsx:153",
+      "declaration": "path: \"*\","
+    }
+  ],
+  "path_declaration_count": 55,
+  "role_counts": {
+    "공통": 11,
+    "담임": 22,
+    "원장": 12,
+    "보호자": 10
+  },
+  "inbox_filters": [
+    {
+      "key": "review",
+      "label": "확인 필요"
+    },
+    {
+      "key": "judge",
+      "label": "판단 필요"
+    },
+    {
+      "key": "unassigned",
+      "label": "미배정"
+    },
+    {
+      "key": "hold",
+      "label": "보류"
+    },
+    {
+      "key": "progress",
+      "label": "진행 중"
+    },
+    {
+      "key": "done",
+      "label": "완료"
+    }
+  ],
+  "sources": [
+    {
+      "path": "apps/web/src/app/router.tsx",
+      "sha256": "a15b8d7c02fa5598d4cf597a361c78b85170c096f5a2a8a04c2075fa87bdd8f6"
+    },
+    {
+      "path": "apps/web/src/layouts/StaffLayout.tsx",
+      "sha256": "31e0b263e2d9c1fa39bdbf3a9d86c0393bfe545f7308784f3388e87aeb4a51b2"
+    },
+    {
+      "path": "apps/web/src/layouts/ParentLayout.tsx",
+      "sha256": "60ebca09035c236fb80d591722516b47a15697a7dbca246898959933594a8e21"
+    },
+    {
+      "path": "apps/web/src/features/common/Guard.tsx",
+      "sha256": "585d66aacae539cbbe747650bfafcffc460494bda2b46a7ef2a06378ba223990"
+    },
+    {
+      "path": "apps/web/src/config/features.ts",
+      "sha256": "1b5a67cffda0b65fcf225df3e6ee6cf1e1f1eb62932f32c9bb530fdc39447a87"
+    },
+    {
+      "path": "apps/web/src/domain/status.ts",
+      "sha256": "8a27d9d6fa5abdfe5fb20bc07cdfe27b0c597927e12d9f8390f77844baa79ef3"
+    },
+    {
+      "path": "apps/web/src/features/inbox/InboxPage.tsx",
+      "sha256": "2d8784fe20a5702dde82d49f98eebb24b1a82421c117270d9554951545c21b55"
+    },
+    {
+      "path": "apps/web/src/features/teacher/SoonPage.tsx",
+      "sha256": "6398e85e0ea7a6838e5079c829e3450c028e7c75eb1c5b4be646d8cae5987141"
+    },
+    {
+      "path": "apps/web/src/features/parent/ParentFeaturePages.tsx",
+      "sha256": "d615af582f3bf23530ae14fef5608bb08a9dcf1ffa886afeeb8d36c7f48ee70d"
+    },
+    {
+      "path": "apps/web/src/features/inbox/CardDetail.tsx",
+      "sha256": "1a25927be70a2f97b67e3329b3efda6da0c6715e5fe9b71b164d814958d20a30"
+    }
+  ]
+}

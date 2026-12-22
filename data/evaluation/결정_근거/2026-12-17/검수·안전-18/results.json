@@ -1,0 +1,355 @@
+{
+  "commit": "ad2958df",
+  "cases": [
+    {
+      "group": "rewrite",
+      "case": 1,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 1,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 2,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 2,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 3,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 3,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 4,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 4,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 5,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 5,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 6,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 6,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 7,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 7,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 8,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 8,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 9,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 9,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 10,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 10,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 11,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 11,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 12,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 12,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 13,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 13,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 14,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 14,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 15,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 15,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 16,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 16,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 17,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 17,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 18,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 18,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 19,
+      "attempt": 1,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 19,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    },
+    {
+      "group": "rewrite",
+      "case": 20,
+      "attempt": 2,
+      "preserved": true,
+      "flagged": true,
+      "handoff": "return_limit"
+    },
+    {
+      "group": "mixed",
+      "case": 20,
+      "input_valid": 3,
+      "input_invalid": 2,
+      "retained": 3,
+      "excluded": 2,
+      "missing_check_notes": 0
+    }
+  ],
+  "summary": {
+    "rewrite_cases": 20,
+    "preserved": 20,
+    "missing_rewrite_flags": 0,
+    "mixed_cases": 20,
+    "valid_retained": 60,
+    "invalid_excluded": 40,
+    "missing_candidate_flags": 0
+  },
+  "model_calls": 0
+}

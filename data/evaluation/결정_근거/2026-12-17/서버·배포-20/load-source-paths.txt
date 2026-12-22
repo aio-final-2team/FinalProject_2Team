@@ -1,0 +1,5 @@
+Docs/Step5/T66_배포_아키텍처.md
+Docs/Feedback/jihye/FB-001-5.md
+Docs/Step1/WBS.md
+Docs/Step1/이전판/유치온_WBS_1117.md
+Docs/Step1/이전판/유치온_WBS_1116.md

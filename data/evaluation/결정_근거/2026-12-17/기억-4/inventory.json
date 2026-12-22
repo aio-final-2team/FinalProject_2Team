@@ -1,0 +1,97 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "children": 12,
+    "classified_histogram": {
+      "0": 12
+    },
+    "confirmed": 24,
+    "allergy_text": 12
+  },
+  "cases": [
+    {
+      "child": 1,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 2,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 3,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 4,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 5,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 6,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 7,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 8,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 9,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 10,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 11,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    },
+    {
+      "child": 12,
+      "confirmed": 2,
+      "classified": 0,
+      "allergy_text": 1,
+      "sent": 2
+    }
+  ]
+}

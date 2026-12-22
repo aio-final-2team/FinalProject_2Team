@@ -1,0 +1,3143 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "a_mixed": {
+      "missing": 0,
+      "old_approval": 0
+    },
+    "legacy_mixed": {
+      "missing": 60,
+      "old_approval": 0
+    },
+    "a_followup": {
+      "missing": 0,
+      "old_approval": 0
+    },
+    "legacy_followup": {
+      "missing": 60,
+      "old_approval": 60
+    }
+  },
+  "cases": [
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 1
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 1
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요? 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요? 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요? 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요. 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 담임 상담도 원해요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 담임 상담도 원해요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담 시간을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담 시간을 알려 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담을 신청할게요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담을 신청할게요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담은 언제 가능한가요?",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담은 언제 가능한가요?",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 담임 상담을 예약하고 싶어요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 담임 상담을 예약하고 싶어요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담 일정을 잡아 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "reviews": [
+        "consult_slots"
+      ],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "mixed",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요? 상담 일정을 잡아 주세요.",
+      "missing": true,
+      "old_approval": false,
+      "reviews": [],
+      "cards": [
+        "reply_draft"
+      ],
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물은요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 물통을 가져가나요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 어떤 물건이 필요한가요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 준비물 목록을 알려 주세요.",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통도 가져가나요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 준비물을 다시 알려 주세요.",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통이 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물을 담아 갈까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 개인 물통도 필요한가요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "a",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": false,
+      "old_approval": false,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 1,
+      "version_before": 1,
+      "version_after": 2,
+      "http": 409,
+      "repeat": 2
+    },
+    {
+      "group": "followup",
+      "path": "legacy",
+      "body": "[TEST] 별빛나들이 무엇을 챙길까요?",
+      "missing": true,
+      "old_approval": true,
+      "added": "[TEST] 별빛나들이 물통을 챙기면 될까요?",
+      "new_cards": 0,
+      "version_before": 1,
+      "version_after": 1,
+      "http": 200,
+      "repeat": 2
+    }
+  ]
+}

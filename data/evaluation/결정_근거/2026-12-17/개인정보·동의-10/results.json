@@ -1,0 +1,574 @@
+{
+  "summary": {
+    "teacher": [
+      12281.5,
+      27971.0
+    ],
+    "parent": [
+      21031.0,
+      36394.0
+    ]
+  },
+  "rows": [
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 0,
+      "elapsed_us": 6909
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 1,
+      "elapsed_us": 37495
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 1,
+      "elapsed_us": 11064
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 2,
+      "elapsed_us": 12167
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 2,
+      "elapsed_us": 7276
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 3,
+      "elapsed_us": 10258
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 3,
+      "elapsed_us": 4429
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 4,
+      "elapsed_us": 17853
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 4,
+      "elapsed_us": 12301
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 5,
+      "elapsed_us": 33414
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 5,
+      "elapsed_us": 12262
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 6,
+      "elapsed_us": 17848
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 6,
+      "elapsed_us": 8493
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 7,
+      "elapsed_us": 37044
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 7,
+      "elapsed_us": 22459
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 8,
+      "elapsed_us": 29852
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 8,
+      "elapsed_us": 7969
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 9,
+      "elapsed_us": 25653
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 9,
+      "elapsed_us": 12362
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 10,
+      "elapsed_us": 9353
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 10,
+      "elapsed_us": 8651
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 11,
+      "elapsed_us": 10763
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 11,
+      "elapsed_us": 6292
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 12,
+      "elapsed_us": 26149
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 12,
+      "elapsed_us": 7425
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 13,
+      "elapsed_us": 25942
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 13,
+      "elapsed_us": 18095
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 14,
+      "elapsed_us": 29793
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 14,
+      "elapsed_us": 16718
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 15,
+      "elapsed_us": 37006
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 15,
+      "elapsed_us": 23135
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 16,
+      "elapsed_us": 37802
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 16,
+      "elapsed_us": 17208
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 17,
+      "elapsed_us": 36770
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 17,
+      "elapsed_us": 27282
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 18,
+      "elapsed_us": 32358
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 18,
+      "elapsed_us": 15583
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 19,
+      "elapsed_us": 25194
+    },
+    {
+      "role": "teacher",
+      "enabled": true,
+      "status": 200,
+      "logs": 19,
+      "elapsed_us": 22397
+    },
+    {
+      "role": "teacher",
+      "enabled": false,
+      "status": 404,
+      "logs": 20,
+      "elapsed_us": 36229
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 0,
+      "elapsed_us": 26055
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 1,
+      "elapsed_us": 34489
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 1,
+      "elapsed_us": 21981
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 2,
+      "elapsed_us": 54702
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 2,
+      "elapsed_us": 31570
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 3,
+      "elapsed_us": 26627
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 3,
+      "elapsed_us": 15030
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 4,
+      "elapsed_us": 31832
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 4,
+      "elapsed_us": 13651
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 5,
+      "elapsed_us": 32336
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 5,
+      "elapsed_us": 28514
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 6,
+      "elapsed_us": 18813
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 6,
+      "elapsed_us": 13044
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 7,
+      "elapsed_us": 27094
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 7,
+      "elapsed_us": 10922
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 8,
+      "elapsed_us": 16546
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 8,
+      "elapsed_us": 9151
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 9,
+      "elapsed_us": 20908
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 9,
+      "elapsed_us": 6313
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 10,
+      "elapsed_us": 26705
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 10,
+      "elapsed_us": 20081
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 11,
+      "elapsed_us": 38299
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 11,
+      "elapsed_us": 18950
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 12,
+      "elapsed_us": 56081
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 12,
+      "elapsed_us": 69807
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 13,
+      "elapsed_us": 233685
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 13,
+      "elapsed_us": 164984
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 14,
+      "elapsed_us": 89996
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 14,
+      "elapsed_us": 58435
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 15,
+      "elapsed_us": 138967
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 15,
+      "elapsed_us": 3539
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 16,
+      "elapsed_us": 51983
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 16,
+      "elapsed_us": 23038
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 17,
+      "elapsed_us": 39964
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 17,
+      "elapsed_us": 14415
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 18,
+      "elapsed_us": 40963
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 18,
+      "elapsed_us": 29167
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 19,
+      "elapsed_us": 69120
+    },
+    {
+      "role": "parent",
+      "enabled": true,
+      "status": 200,
+      "logs": 19,
+      "elapsed_us": 41440
+    },
+    {
+      "role": "parent",
+      "enabled": false,
+      "status": 404,
+      "logs": 20,
+      "elapsed_us": 14232
+    }
+  ]
+}

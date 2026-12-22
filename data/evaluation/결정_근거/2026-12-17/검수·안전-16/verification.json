@@ -1,0 +1,10 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_at": "2026-12-17",
+  "strength": "측정(가상 분포)",
+  "execution": "local product function",
+  "backend": "none",
+  "model_network_calls": 0,
+  "source": "A `agents/graphs/answer.py:177-199` · A `Docs/Step3/T55_AI_보안_가드레일_설계서.md:70`",
+  "limitations": "안내 10개마다 연속 인용·중간 줄을 건너뛴 인용·출발 시각을 바꾼 틀린 인용을 만들었어요. 현재 검사는 엄격 모드로 실제 검증 함수를 실행했어요. 번호만 검사와 연속 문자열 검사는 비교용 집계예요. 줄 순서·생략에 따른 문맥 변화·의미의 정확성·다른 분포의 오류율은 확인하지 않았어요."
+}
