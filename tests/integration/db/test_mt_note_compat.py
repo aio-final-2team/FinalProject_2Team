@@ -82,4 +82,4 @@ def test_resolution_and_status_history(db_client, teacher, seeded_db, edit):
     else:
         assert (transitions[2]["from_status"], transitions[2]["to_status"]) == ("needs_check", "draft")
         assert retry.json()["kept_edited"] == 1  # 준비물이 돌아온 글은 AI 원본과 달라 다시 쓰지 않아요
-        assert events("db", note["id"])[-1]["action"] == "daily_note_drafted"
+        assert events("db", note["id"])[-1]["action"] == "returned"
