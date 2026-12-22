@@ -269,7 +269,8 @@ def create(user, lane, target_id, body, uploads):
             detected = [class_photo_rules.detect(data) for data, _, _ in uploads]
             engine.lock_org(connection, user.org_id)
             _, consented = engine.context(connection, user.org_id)
-            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org "
+                                              "AND source IS DISTINCT FROM 'enrollment' ORDER BY id"),
                                          {"org": user.org_id}).mappings().all()
             post = dict(connection.execute(text("""
                 INSERT INTO feed_posts(org_id,lane,classroom_id,author_id,body)

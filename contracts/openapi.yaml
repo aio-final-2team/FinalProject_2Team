@@ -6151,6 +6151,207 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/classrooms/{classroom_id}/face-enrollments:
+    get:
+      tags:
+      - 얼굴 등록
+      summary: Classroom
+      operationId: classroom_api_v1_classrooms__classroom_id__face_enrollments_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassroomFaceStates'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/children/{child_id}/face-enrollment:
+    get:
+      tags:
+      - 얼굴 등록
+      summary: Get
+      operationId: get_api_v1_children__child_id__face_enrollment_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/State'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    delete:
+      tags:
+      - 얼굴 등록
+      summary: Delete
+      operationId: delete_api_v1_children__child_id__face_enrollment_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    post:
+      tags:
+      - 얼굴 등록
+      summary: Post
+      operationId: post_api_v1_children__child_id__face_enrollment_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Processing'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - files
+              - slots
+              properties:
+                files:
+                  type: array
+                  minItems: 30
+                  maxItems: 30
+                  items:
+                    type: string
+                    format: binary
+                slots:
+                  type: string
   /api/v1/class-photos/{photo_id}/file:
     get:
       tags:
@@ -8775,6 +8976,36 @@ components:
       - guardians_complete
       - complete
       title: ChildConsent
+    ChildFaceState:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        display_name:
+          type: string
+          title: Display Name
+        status:
+          type: string
+          enum:
+          - none
+          - processing
+          - ready
+          - failed
+          title: Status
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - child_id
+      - display_name
+      - status
+      - updated_at
+      title: ChildFaceState
     ChildGroup:
       properties:
         child_id:
@@ -8975,6 +9206,17 @@ components:
       required:
       - items
       title: ClassroomConsents
+    ClassroomFaceStates:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ChildFaceState'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: ClassroomFaceStates
     ClassroomIn:
       properties:
         name:
@@ -12713,6 +12955,15 @@ components:
       - photos
       - share_neighborhood
       title: PostView
+    Processing:
+      properties:
+        status:
+          type: string
+          const: processing
+          title: Status
+          default: processing
+      type: object
+      title: Processing
     ProfilePhoto:
       properties:
         file_url:
@@ -14441,6 +14692,35 @@ components:
       required:
       - direction
       title: StartIn
+    State:
+      properties:
+        status:
+          type: string
+          enum:
+          - none
+          - processing
+          - ready
+          - failed
+          title: Status
+        used:
+          type: integer
+          title: Used
+        total:
+          type: integer
+          title: Total
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - status
+      - used
+      - total
+      - updated_at
+      title: State
     StopOut:
       properties:
         latitude:
