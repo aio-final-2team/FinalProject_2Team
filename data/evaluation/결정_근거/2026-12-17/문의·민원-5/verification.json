@@ -1,0 +1,30 @@
+{
+  "commit": "ad2958df",
+  "verification": "saved_raw_evidence_only",
+  "rows": 60,
+  "summary": {
+    "partial": {
+      "matched": 20,
+      "marked": 20,
+      "empty": 0,
+      "h3": 0
+    },
+    "missing": {
+      "matched": 0,
+      "marked": 0,
+      "empty": 20,
+      "h3": 20
+    },
+    "conflict": {
+      "matched": 0,
+      "marked": 0,
+      "empty": 20,
+      "h3": 20
+    }
+  },
+  "source_sha256": {
+    "measure.py": "9660fa482ed28b620c306ac04fb47a88d4e16536e505223876b94128c7df3eb3",
+    "results.json": "4a125fd5899cef475790c793666e7c9dd217866c405fb6c3151e79c1b1bc1aec"
+  },
+  "external_model_calls": 0
+}

@@ -54,7 +54,7 @@ def at(day, clock):
 
 @lru_cache(maxsize=1)
 def manifest():
-    rows = json.loads((faces.FIXTURE_DIR / "manifest.json").read_text())["photos"]
+    rows = faces.fixture_manifest()["photos"]
     return {row["file"]: [UUID(child["child_id"]) for child in row["children"]] for row in rows}
 
 
@@ -62,7 +62,7 @@ def solo(name, index):
     """그 아이 혼자 나온 가상 사진의 index번째 파일이에요."""
     child = CHILDREN[name]["id"]
     return sorted(file for file, children in manifest().items()
-                  if file.startswith("scenes/solo-") and children == [child])[index]
+                  if file.startswith(("scenes/solo-", "sun/scenes/sun-solo-")) and children == [child])[index]
 
 
 def post_files(post):
@@ -192,7 +192,7 @@ def seed_notes(connection, days):
         for key, (classroom, teacher) in CLASSES.items():
             plan, input_id = NOTES[template][key], hid("input", key, day)
             children = [c for c in seed.CHILDREN if c["classroom_id"] == classroom and c["id"] in present]
-            lines = plan.get("lines") or [plan["line"]]
+            lines = plan["lines"]
             memos = {child["id"]: lines[(index + 7 * template) % len(lines)] for index, child in enumerate(children)}
             cover = connection.scalar(text("""
                 SELECT id FROM class_photos WHERE org_id=:org AND classroom_id=:class AND taken_on=:day
@@ -512,6 +512,7 @@ def event_day(on):
 def seed_meetups(connection, on, now):
     saturday = on + timedelta(days=(5 - on.weekday()) % 7 or 7)  # 다음 토요일. weekend -1은 지지난 토요일이에요.
     for spec in COMMUNITY["meetups"]:
+        classroom = CLASSES[spec["class"]][0]
         meetup_id, organizer = hid("meetup", spec["key"]), USERS[spec["organizer"]]["id"]
         slots = []
         for index, slot in enumerate(spec["slots"]):
@@ -527,7 +528,7 @@ def seed_meetups(connection, on, now):
             SELECT :id,:org,:class,:organizer,:title,:place,:created
             WHERE EXISTS (SELECT 1 FROM users WHERE id=:organizer AND org_id=:org AND is_active)
             ON CONFLICT DO NOTHING RETURNING id
-        """), {"id": meetup_id, "org": seed.ORG, "class": seed.CLASS_STAR, "organizer": organizer,
+        """), {"id": meetup_id, "org": seed.ORG, "class": classroom, "organizer": organizer,
                "title": spec["title"], "place": spec["place"], "created": created}):
             continue
         connection.execute(text("""INSERT INTO class_meetup_slots(id,org_id,meetup_id,start_at,end_at)
@@ -546,7 +547,7 @@ def seed_meetups(connection, on, now):
                                {"slot": slots[0]["id"], "id": meetup_id})
             log(connection, organizer, "class_meetup_fixed", fixed, meetup_id=str(meetup_id))
             for child in seed.CHILDREN:
-                for parent in child["guardian_ids"] if child["classroom_id"] == seed.CLASS_STAR else []:
+                for parent in child["guardian_ids"] if child["classroom_id"] == classroom else []:
                     notify(connection, parent, "class_meetup_fixed", f"history:meetup:{spec['key']}:{parent}", fixed,
                            body=spec["title"] + " · " + notification_title("class_meetup_fixed"),
                            read=fixed + timedelta(hours=2))

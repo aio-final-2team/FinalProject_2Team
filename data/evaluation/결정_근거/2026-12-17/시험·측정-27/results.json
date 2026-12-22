@@ -1,0 +1,33 @@
+{
+  "basis_commit": "ad2958df",
+  "searched_areas": [
+    "Docs",
+    "data",
+    "runs",
+    "infra",
+    ".github",
+    "tools"
+  ],
+  "search_terms": [
+    "SMOKE_TIMEOUT",
+    "기동 시간",
+    "기동시간",
+    "health 통과",
+    "health 준비"
+  ],
+  "hits": [
+    "ad2958df:infra/DEPLOY.md",
+    "ad2958df:tools/smoke.sh"
+  ],
+  "found_startup_time_distribution": false,
+  "default_wait_seconds": 180,
+  "single_request_timeout_seconds": 10,
+  "configuration_bounds": {
+    "gt": 0,
+    "lte": 3600
+  },
+  "cannot_compute": [
+    "early failure rates for90,180,300seconds"
+  ],
+  "commit_added": "d5cccd9d982a411c70cb0d97c94b26ae2a7dbc64"
+}

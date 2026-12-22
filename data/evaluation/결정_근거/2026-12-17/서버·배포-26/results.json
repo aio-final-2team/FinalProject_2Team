@@ -1,0 +1,87 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "sources": [
+    {
+      "path": "apps/web/capacitor.config.ts",
+      "sha256": "3b633e7b4078a6958f223009306c01033a2503fbb3a72d5b7b0cfff8dbb0b4ef",
+      "hits": [
+        {
+          "line": 9,
+          "text": "  appId: \"kr.co.yuchion.app\","
+        },
+        {
+          "line": 11,
+          "text": "  webDir: \"dist\","
+        },
+        {
+          "line": 14,
+          "text": "    androidScheme: \"https\","
+        },
+        {
+          "line": 17,
+          "text": "    allowMixedContent: false,"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/android/variables.gradle",
+      "sha256": "83d502c9ed8fcf1dd4791482067abeedbebae49fafe9cd14a8a1f5891deb0d88",
+      "hits": [
+        {
+          "line": 2,
+          "text": "    minSdkVersion = 24"
+        },
+        {
+          "line": 3,
+          "text": "    compileSdkVersion = 36"
+        },
+        {
+          "line": 4,
+          "text": "    targetSdkVersion = 36"
+        }
+      ]
+    },
+    {
+      "path": "apps/web/android/app/src/main/AndroidManifest.xml",
+      "sha256": "806e6d0b0e3da66c9220173121672f6a54724189a679947902d126af37973beb",
+      "hits": [
+        {
+          "line": 5,
+          "text": "        android:allowBackup=\"false\""
+        }
+      ]
+    }
+  ],
+  "public": [
+    {
+      "url": "https://capacitorjs.com/docs/v8/config",
+      "status": 200,
+      "checked_at": "2026-12-17T11:09:58.054380+00:00",
+      "bytes": 263857,
+      "sha256": "1930ffd85b93c3a294084cc72feaf74f3cf6c39c08fa0075cad17b5938a0f6b3",
+      "terms_found": {
+        "androidScheme": true,
+        "allowMixedContent": true,
+        "https": true
+      }
+    },
+    {
+      "url": "https://developer.android.com/guide/topics/manifest/application-element",
+      "status": 200,
+      "checked_at": "2026-12-17T11:09:59.292586+00:00",
+      "bytes": 363344,
+      "sha256": "75c065370474965c2059c7f1d67864d621dc9da03cea82fa059d7344d64c3cec",
+      "terms_found": {
+        "allowBackup": true,
+        "device-to-device": true
+      }
+    }
+  ],
+  "available_tools": {
+    "adb": false,
+    "sdkmanager": false,
+    "emulator": false
+  },
+  "device_test_run": false,
+  "scope": "설정의 의미와 공개된 준비 결정을 확인해요. 실제 서명 빌드·설치 성공은 확인하지 않았어요."
+}

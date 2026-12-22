@@ -51,6 +51,7 @@ services:
       LLM_MODEL_TRANSCRIBE: ${LLM_MODEL_TRANSCRIBE:-gpt-4o-mini-transcribe}
       NOTE_DRAFT_CONCURRENCY: ${NOTE_DRAFT_CONCURRENCY:-5}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      METRICS_ENABLED: ${METRICS_ENABLED:-false}
       LAW_GO_KR_OC: ${LAW_GO_KR_OC:-}
       DATA_GO_KR_API_KEY: ${DATA_GO_KR_API_KEY:-}
       LLM_MODEL_DEFAULT: ${LLM_MODEL_DEFAULT:-gpt-6-luna}
@@ -87,7 +88,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    profiles: [worker]
+    profiles: [worker, monitoring]
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
@@ -97,7 +98,7 @@ services:
       timeout: 3s
       retries: 10
 
-  worker:
+  worker: &worker
     image: ${API_IMAGE:-yuchion-api:local}
     pull_policy: never
     restart: unless-stopped
@@ -110,7 +111,7 @@ services:
     # 마이그레이션·시드는 API 하나만 해요. threads는 DB 엔진의 fork 공유를 피해요.
     entrypoint: ["celery"]
     command: ["-A", "app.worker:celery_app", "worker", "-Q", "default,notes", "--pool=threads", "--concurrency=${WORKER_CONCURRENCY:-4}", "--loglevel=INFO"]
-    healthcheck:
+    healthcheck: &worker-health
       test: ["CMD-SHELL", "celery -A app.worker:celery_app inspect ping -d celery@$$HOSTNAME --timeout=5"]
       interval: 30s
       timeout: 10s
@@ -121,6 +122,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  worker-media:
+    <<: *worker
+    command: ["-A", "app.worker:celery_app", "worker", "-n", "media@%h", "-Q", "media", "--pool=threads", "--concurrency=${MEDIA_WORKER_CONCURRENCY:-1}", "--loglevel=INFO"]
+    healthcheck:
+      <<: *worker-health
+      test: ["CMD-SHELL", "celery -A app.worker:celery_app inspect ping -d media@$$HOSTNAME --timeout=5"]
 
   beat:
     image: ${API_IMAGE:-yuchion-api:local}
@@ -143,6 +151,7 @@ services:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
         VITE_OPTIONAL_FEATURES: ${OPTIONAL_FEATURES:-true}
         VITE_DEMO_ACCOUNTS: ${VITE_DEMO_ACCOUNTS:-true}
+        VITE_QA_TOOLS: ${QA_TOOLS:-false}
     ports:
       - "5173:80"
     depends_on:
@@ -156,6 +165,20 @@ services:
 
   db:
     image: pgvector/pgvector:pg16
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500ms
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+      - -c
+      - log_lock_waits=on
+      - -c
+      - log_temp_files=0
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-yuchion}
       POSTGRES_USER: ${POSTGRES_USER:-yuchion}
@@ -169,6 +192,73 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [monitoring]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2d"]
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    mem_limit: 384m
+    cpus: 0.25
+    depends_on: [api, node-exporter, cadvisor, postgres-exporter, celery-exporter]
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    profiles: [monitoring]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-local-monitor-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infra/monitoring/grafana:/etc/grafana/provisioning:ro
+    mem_limit: 256m
+    cpus: 0.25
+    depends_on: [prometheus]
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    profiles: [monitoring]
+    command: ["--path.rootfs=/host"]
+    volumes: ["/:/host:ro,rslave"]
+    pid: host
+    mem_limit: 96m
+    cpus: 0.1
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    profiles: [monitoring]
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    mem_limit: 192m
+    cpus: 0.2
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    profiles: [monitoring]
+    environment:
+      DATA_SOURCE_URI: db:5432/${POSTGRES_DB:-yuchion}?sslmode=disable
+      DATA_SOURCE_USER: yuchion_monitor
+      DATA_SOURCE_PASS: ${POSTGRES_MONITOR_PASSWORD:-}
+    mem_limit: 96m
+    cpus: 0.1
+    depends_on:
+      db:
+        condition: service_healthy
+
+  celery-exporter:
+    image: danihodovic/celery-exporter:0.12.2
+    profiles: [monitoring]
+    command: ["--broker-url=redis://redis:6379/0"]
+    mem_limit: 96m
+    cpus: 0.1
+    depends_on:
+      redis:
+        condition: service_healthy
 
 volumes:
   postgres_data:

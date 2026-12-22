@@ -45,7 +45,8 @@ def analyze(monkeypatch, teacher, pid, *children):
     monkeypatch.setattr(rules, "detect", lambda _: (200, faces))
     monkeypatch.setattr(rules, "decide", lambda found, *_: [
         dict(face=f, decision="auto", child_id=c, candidates=[]) for f, c in zip(found, children)])
-    class_photos.run(pid)
+    # 처리 순서(반마다 한 장씩)는 test_class_photos.py가 봐요. 여기선 고른 사진 한 장만 정리해요.
+    class_photos._run(pid, transaction)
     photo = next(p for p in class_photos.day(teacher, seed.CLASS_STAR, DAY)["items"] if p["id"] == pid)
     assert photo["status"] == "ready"
     return photo["faces"]

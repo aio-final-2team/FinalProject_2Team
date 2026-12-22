@@ -36,18 +36,24 @@ def _repo():
     return backend.consultation_notes
 
 
+def consent_problem(guardian, is_complete):
+    """업로드와 분석 직전이 같은 이유로 보호자 동의를 확인해요."""
+    if guardian is None:
+        return "보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요."
+    if not is_complete(guardian):
+        return "보호자가 필수 항목을 모두 확인·동의해야 상담 녹음을 올릴 수 있어요."
+    return None
+
+
 def upload(user, booking_id, data, _previous_flag=None):
     """이전 호출의 네 번째 인자는 무시하고 예약 담임과 현재 동의로만 판단해요."""
     saved, previous = None, None
     try:
         with _repo().edit(user, booking_id, for_upload=True) as box:
             require_complete(user)
-            if not box["guardian_ai_consent"]:
-                raise ApiError(422, "VALIDATION_FAILED", field="booking_id",
-                               problem="보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.")
-            if not complete(box["guardian"]):
-                raise ApiError(422, "VALIDATION_FAILED", field="booking_id",
-                               problem="보호자가 필수 항목을 모두 확인·동의해야 상담 녹음을 올릴 수 있어요.")
+            problem = consent_problem(box["guardian"] if box["guardian_ai_consent"] else None, complete)
+            if problem:
+                raise ApiError(422, "VALIDATION_FAILED", field="booking_id", problem=problem)
             old = box["note"]
             if old and old["status"] != "failed" and not (
                 old["status"] in ("pending", "processing") and old["updated_at"] < datetime.now(KST)-JOB_TIMEOUT
@@ -121,6 +127,11 @@ def run(note_id):
     repo = _repo()
     note = repo.claim(UUID(str(note_id)))
     if note is None:
+        return
+    # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
+    problem = consent_problem(repo.guardian_of(note), complete)
+    if problem:
+        repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=problem)
         return
     try:
         repo.finish(note["id"], status="draft", **analyze(note), failure_reason=None)

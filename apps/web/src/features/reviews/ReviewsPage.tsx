@@ -52,6 +52,8 @@ function title(r: StaffReview, cards: ReturnType<typeof useReviewConsultations>[
     const who = [card.childName, card.requesterName].filter(Boolean).join(" · ");
     return [who, card.title].filter(Boolean).join(" — ") || "상담 시간 확인";
   }
+  const context = [r.child_name, r.request_preview, r.event_check?.document_title].filter(Boolean).join(" — ");
+  if (context) return context;
   return `${WORK[r.target.work_type] ?? "업무"} · ${KIND[r.kind] ?? "검토"}`;
 }
 const inbox = (role: StaffRole, id: string, judge: boolean) => `/${role}/inbox/${id}${judge ? "?filter=judge" : ""}`;
@@ -59,11 +61,12 @@ const consultCard = (role: StaffRole, item: StaffReview) =>
   role === "teacher" && item.kind === "consult_slots" ? item.target.card_id ?? undefined : undefined;
 
 // 발송·공개·예약·기록 확정은 각 업무 화면에서만 한다. 요청 ID와 받은함 카드 ID는 다르다.
-function original(role: StaffRole, { target, kind }: StaffReview) {
+function original(role: StaffRole, { target, kind, event_check }: StaffReview) {
   const { work_type: work, daily_note_id: note, card_id: card } = target;
   if (role === "teacher" && (note || work === "daily_note")) {
     return { to: note ? `/teacher/notes/${note}` : "/teacher/notes", label: "알림장" };
   }
+  if (work === "event_check" && event_check) return { to: role === "director" ? "/director/overview" : "/teacher/calendar", label: role === "director" ? "원 자료에서 확인하기" : "원 일정" };
   if (card) return { to: inbox(role, card, kind === "consult_slots"), label: "받은함에서 보기" };
   if (work === "pickup" || work === "medication") return { to: `/${role}/care`, label: "귀가·투약" };
   if (work === "photo") {
@@ -86,10 +89,20 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
 }) {
   const link = original(role, item);
   const card = consultCard(role, item);
+  const actions: ReviewAction[] = item.allowed_actions.includes("create_followup")
+    ? ["create_followup", ...item.allowed_actions.filter((action) => action !== "create_followup")]
+    : item.allowed_actions;
   return (
     <article aria-labelledby="review-title" className="min-w-0 rounded-2xl bg-card p-5 shadow-card lg:sticky lg:top-6 lg:col-start-2 lg:p-6">
       <Pill tone={item.allowed_actions.length ? "action" : "wait"}>{item.allowed_actions.length ? "내가 확인할 항목" : "읽기 전용"}</Pill>
       <h2 id="review-title" className="mt-3 text-title2 font-bold [overflow-wrap:anywhere]">{heading}</h2>
+      {item.event_check && <ul className="mt-3 grid gap-2 text-callout">
+        {item.event_check.conflicts.map((conflict, i) => <li key={i}>
+          {conflict.kind === "weekday" ? `${conflict.date}: 통신문에는 ${conflict.written}요일, 실제는 ${conflict.weekday}요일이에요.`
+            : conflict.kind === "date" ? `일정 자료의 날짜가 달라요: ${conflict.dates?.join(" · ")}`
+            : "통신문의 날짜를 확인해 주세요."}
+        </li>)}
+      </ul>}
       {card && <p className="mt-3 break-keep text-body">받은함에서 학부모의 상담 요청과 시간 선택 여부를 확인해 주세요.</p>}
       <p className="mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere]">{reasonText(item.reason)}</p>
       {link && (
@@ -106,13 +119,16 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
               {card ? "학부모가 시간을 고르면 검토를 마친 뒤 받은함에서 확정할 수 있어요." : "검토만으로는 발송이나 확정이 되지 않아요."}
             </p>
             <div className="flex flex-wrap gap-2">
-              {item.allowed_actions.map((action, i) => Object.hasOwn(ACTION, action) && (
+              {actions.map((action, i) => Object.hasOwn(ACTION, action) && (
                 <Button key={action} className="grow" variant={i === 0 ? "primary" : "tinted"} loading={pending === action}
                   disabled={busy} onClick={() => onDecide(action)}>
                   {ACTION[action].label}
                 </Button>
               ))}
             </div>
+            {item.allowed_actions.includes("create_followup") && (
+              <p className="mt-2 break-keep text-footnote text-ink2">확인만 하면 후속 요청은 만들 수 없어요</p>
+            )}
             {item.allowed_actions.includes("recheck") && (
               <p className="mt-2 break-keep text-footnote text-ink2">재점검을 누르면 이 업무가 다시 처리 대기 상태로 돌아가요.</p>
             )}

@@ -180,7 +180,8 @@ def test_real_toolbox_graph_calls_suggestion_without_openai_then_pauses_and_star
               "day": note_date, "path": f"[TEST]/{photo_id}.jpg", "sha": "a" * 64})
     confirm_no_children(teacher, photo_id, True)
 
-    def fake_suggest(body, photos, records, names):
+    def fake_suggest(body, photos, records, names, skipped_photos=()):
+        assert skipped_photos == []
         activity = SuggestedActivity(title="[TEST] 활동", text="[TEST] 가상 활동이에요.",
                                      photo_ids=[photo_id], cover_photo_id=photo_id,
                                      sources=["photo"], confirmed=False)

@@ -1,0 +1,39 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "sources": [
+    {
+      "path": "compose.yaml",
+      "sha256": "9b26239369f8dc624c8eff24a0bdc830cb80443bec7f54f7f115f85bc83392a3",
+      "hits": [
+        {
+          "line": 75,
+          "text": "      - hf_cache:/root/.cache/huggingface"
+        },
+        {
+          "line": 109,
+          "text": "      - hf_cache:/root/.cache/huggingface"
+        },
+        {
+          "line": 177,
+          "text": "  hf_cache:"
+        }
+      ]
+    }
+  ],
+  "public": [
+    {
+      "url": "https://huggingface.co/docs/huggingface_hub/guides/manage-cache",
+      "status": 200,
+      "checked_at": "2026-12-17T11:09:57.482745+00:00",
+      "bytes": 244651,
+      "sha256": "950b984fb080314f409a408f0a7d8ba93dc1b832a41a3cce62bc48b09d408033",
+      "terms_found": {
+        "cache": true,
+        "unchanged": true,
+        "shared": true
+      }
+    }
+  ],
+  "download_run": false,
+  "scope": "공유 캐시의 동작 원리를 확인해요. 실제 전송량과 첫 검색 지연은 재지 않았어요."
+}

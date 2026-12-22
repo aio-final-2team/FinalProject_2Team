@@ -1,0 +1,2008 @@
+[
+  {
+    "id": "7ce638be-020b-485a-baff-67a4f5265157",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000000501",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "기침을 가끔 했지만 열은 없었고 낮잠도 잘 잤어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:46.664164+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "기침 가끔 함, 열 없음. 낮잠 잘 잠",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 2,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 1,
+    "first_edited_at": "2026-12-17 17:15:46.446915+09:00",
+    "last_edited_at": "2026-12-17 17:15:46.446915+09:00",
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "3667249f-38e4-4d3a-80de-8e3ebe6fb315",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000000503",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "생일잔치 때 친구에게 박수 쳐 줌",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "오늘 할머니가 데리러 가요",
+          "source": {
+            "type": "request",
+            "request_id": "00000000-0000-4000-8000-00000000070a"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:46.835331+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "생일잔치 때 친구에게 박수 쳐 줌",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "오늘 할머니가 데리러 가요",
+          "source": {
+            "type": "request",
+            "request_id": "00000000-0000-4000-8000-00000000070a"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "b3b0a023-5a21-4f4a-868b-a7a0bafac573",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005401",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "생일잔치 때 친구에게 카드 줌",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:47.006595+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "생일잔치 때 친구에게 카드 줌",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "8636cba3-144e-46be-a376-9a696d72438b",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005402",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:47.079740+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "661db490-257a-423f-bdd5-ceee1a86adca",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005403",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심 다 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:47.339674+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심 다 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "e2d12321-5919-47e3-a5c9-1fdcf0bf1811",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005404",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "안전교육 때 장갑 끼는 법 따라 함",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:47.538979+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "안전교육 때 장갑 끼는 법 따라 함",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "d7364c64-fe90-4196-8762-b31f0b655728",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005405",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "웃으며 등원. 점심 다 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:47.722953+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "웃으며 등원. 점심 다 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "39972536-2877-4194-bfec-732b69ee4990",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005406",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "생일 노래 큰 소리로 부름",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:48.151174+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "생일 노래 큰 소리로 부름",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "ddaa04e5-4cf6-4bc8-8ac8-1f227f65fd80",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005407",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:48.623586+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "cc83a04d-c983-4d82-a240-10bed68fecc5",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005408",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심 다 먹음. 낮잠 잘 잠",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:49.130934+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심 다 먹음. 낮잠 잘 잠",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "122973bf-d933-415c-8e43-4b808952ed80",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005409",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "귤 2개 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:49.309485+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "귤 2개 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "c819377c-85ae-4ee7-901d-cf18f21f175c",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005410",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "친구에게 먼저 사과함",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:49.481366+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "친구에게 먼저 사과함",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "f62658b2-a800-4317-8226-ed3c945da44f",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005411",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "안전교육 후 횡단보도 그림 그림",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:49.709984+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "안전교육 후 횡단보도 그림 그림",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "0f56e8a2-4e90-4402-a6dc-17ed71687746",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005412",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "약 먹임 마지막 날(투약의뢰서)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "medication",
+          "label": "보호자 요청",
+          "value": "약은 오늘까지만 먹여 주세요. 감사합니다.",
+          "source": {
+            "type": "request",
+            "request_id": "00000000-0000-4000-8000-000000007202"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:51.539025+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "약 먹임 마지막 날(투약의뢰서)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "medication",
+          "label": "보호자 요청",
+          "value": "약은 오늘까지만 먹여 주세요. 감사합니다.",
+          "source": {
+            "type": "request",
+            "request_id": "00000000-0000-4000-8000-000000007202"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "1ad47c4d-f72e-4b2e-8aac-f28a10d1db8b",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005413",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "지아 점심 다 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:49.938466+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "지아 점심 다 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "6ce8a7bc-cc2f-4610-b502-0e1f8dbff635",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005414",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "생일잔치 케이크 모형 만들기",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:50.281092+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "생일잔치 케이크 모형 만들기",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "4ac13f78-f5fd-483f-b553-8b3f7433cc5c",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005415",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "볶음밥 더 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:50.471434+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "볶음밥 더 먹음",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "ee30abb6-8313-4d26-9de5-bbcaeb5096a3",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005416",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠 안 자고 조용히 책 봄",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "오늘 할머니가 5시에 데리러 가요.",
+          "source": {
+            "type": "request",
+            "request_id": "00000000-0000-4000-8000-000000007210"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:50.580590+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠 안 자고 조용히 책 봄",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "오늘 할머니가 5시에 데리러 가요.",
+          "source": {
+            "type": "request",
+            "request_id": "00000000-0000-4000-8000-000000007210"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "560034a6-bdb6-43df-870c-18d8d8751415",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005417",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:50.756111+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  },
+  {
+    "id": "d652e169-0009-40af-9a94-78d449fe845b",
+    "org_id": "00000000-0000-4000-8000-000000000001",
+    "input_id": "a4955188-0b19-4347-8452-76529a876b22",
+    "child_id": "00000000-0000-4000-8000-000000005418",
+    "note_date": "2026-12-17",
+    "status": "sent",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "안전교육 때 질문함('눈 오면 어떡해요?')",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "confirmed_by": "00000000-0000-4000-8000-000000000201",
+    "confirmed_at": "2026-12-17 17:15:50.923205+09:00",
+    "sent_at": "2026-12-17 17:15:51.712457+09:00",
+    "created_at": "2026-12-17 17:15:44.271392+09:00",
+    "ai_original": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스, 채소와 과일",
+          "source": {
+            "type": "document",
+            "document_id": "00000000-0000-4000-8000-000000000b01",
+            "document_title": "가상 식단표"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "안전교육 때 질문함('눈 오면 어떡해요?')",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "version": 1,
+    "corrected_at": null,
+    "supplies_checked_at": null,
+    "classroom_id": "00000000-0000-4000-8000-000000000101",
+    "drafted_at": "2026-12-17 17:15:44.271392+09:00",
+    "edit_events": 0,
+    "first_edited_at": null,
+    "last_edited_at": null,
+    "confirm_events": 1,
+    "send_events": 1,
+    "native_edit_metrics_events": 0
+  }
+]

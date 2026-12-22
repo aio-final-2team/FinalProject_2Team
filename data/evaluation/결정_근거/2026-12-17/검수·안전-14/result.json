@@ -1,0 +1,102 @@
+[
+  {
+    "kind": "medication",
+    "order": "edit",
+    "message": 201,
+    "completion": 409,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 0
+  },
+  {
+    "kind": "medication",
+    "order": "finish",
+    "message": 409,
+    "completion": 200,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 0
+  },
+  {
+    "kind": "medication",
+    "order": "race",
+    "message": 201,
+    "completion": 409,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 0
+  },
+  {
+    "kind": "medication",
+    "order": "race",
+    "message": 409,
+    "completion": 200,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 0
+  },
+  {
+    "kind": "medication",
+    "order": "race",
+    "message": 201,
+    "completion": 409,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 0
+  },
+  {
+    "kind": "pickup",
+    "order": "edit",
+    "message": 201,
+    "completion": 409,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 1
+  },
+  {
+    "kind": "pickup",
+    "order": "finish",
+    "message": 409,
+    "completion": 200,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 1
+  },
+  {
+    "kind": "pickup",
+    "order": "race",
+    "message": 409,
+    "completion": 200,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 1
+  },
+  {
+    "kind": "pickup",
+    "order": "race",
+    "message": 409,
+    "completion": 200,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 1
+  },
+  {
+    "kind": "pickup",
+    "order": "race",
+    "message": 409,
+    "completion": 200,
+    "stale": 0,
+    "completed_notices": 1,
+    "duplicate_keys": 0,
+    "director": 1
+  }
+]

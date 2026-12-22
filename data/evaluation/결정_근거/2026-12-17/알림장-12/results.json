@@ -1,0 +1,15 @@
+{
+  "basis_commit": "ad2958df",
+  "decision_author": "지혜",
+  "decision_date": "2026-11-18",
+  "decision_commit": "c6109b809",
+  "recorded_prior_probe_date": "2026-11-11",
+  "recorded_prior_probe_rows": 0,
+  "decision": "receive kindergarten provided menu; prototype fixture menus synthetic",
+  "prior_probe_original_request_response_found": false,
+  "matched_pilot_operational_days_comparison_found": false,
+  "cannot_compute": [
+    "same period pilot menu versus externalAPI daily missing counts"
+  ],
+  "limit": "recorded0 is author report; not reproduced externalAPI result"
+}

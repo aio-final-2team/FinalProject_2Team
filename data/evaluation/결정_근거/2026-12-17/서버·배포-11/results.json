@@ -1,0 +1,165 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "policy": "single",
+      "outage": 0,
+      "ambiguous": false,
+      "calls": [
+        0
+      ],
+      "accepted": 1,
+      "duplicate": 0,
+      "last_call_second": 0
+    },
+    {
+      "policy": "single",
+      "outage": 0,
+      "ambiguous": true,
+      "calls": [
+        0
+      ],
+      "accepted": 1,
+      "duplicate": 0,
+      "last_call_second": 0
+    },
+    {
+      "policy": "single",
+      "outage": 1,
+      "ambiguous": false,
+      "calls": [
+        0
+      ],
+      "accepted": 0,
+      "duplicate": 0,
+      "last_call_second": 0
+    },
+    {
+      "policy": "single",
+      "outage": 1,
+      "ambiguous": true,
+      "calls": [
+        0
+      ],
+      "accepted": 1,
+      "duplicate": 0,
+      "last_call_second": 0
+    },
+    {
+      "policy": "single",
+      "outage": 3,
+      "ambiguous": false,
+      "calls": [
+        0
+      ],
+      "accepted": 0,
+      "duplicate": 0,
+      "last_call_second": 0
+    },
+    {
+      "policy": "single",
+      "outage": 3,
+      "ambiguous": true,
+      "calls": [
+        0
+      ],
+      "accepted": 1,
+      "duplicate": 0,
+      "last_call_second": 0
+    },
+    {
+      "policy": "retry",
+      "outage": 0,
+      "ambiguous": false,
+      "calls": [
+        0
+      ],
+      "accepted": 1,
+      "duplicate": 0,
+      "last_call_second": 0
+    },
+    {
+      "policy": "retry",
+      "outage": 0,
+      "ambiguous": true,
+      "calls": [
+        0,
+        1,
+        2
+      ],
+      "accepted": 3,
+      "duplicate": 2,
+      "last_call_second": 2
+    },
+    {
+      "policy": "retry",
+      "outage": 1,
+      "ambiguous": false,
+      "calls": [
+        0,
+        1
+      ],
+      "accepted": 1,
+      "duplicate": 0,
+      "last_call_second": 1
+    },
+    {
+      "policy": "retry",
+      "outage": 1,
+      "ambiguous": true,
+      "calls": [
+        0,
+        1,
+        2
+      ],
+      "accepted": 3,
+      "duplicate": 2,
+      "last_call_second": 2
+    },
+    {
+      "policy": "retry",
+      "outage": 3,
+      "ambiguous": false,
+      "calls": [
+        0,
+        1,
+        2
+      ],
+      "accepted": 0,
+      "duplicate": 0,
+      "last_call_second": 2
+    },
+    {
+      "policy": "retry",
+      "outage": 3,
+      "ambiguous": true,
+      "calls": [
+        0,
+        1,
+        2
+      ],
+      "accepted": 3,
+      "duplicate": 2,
+      "last_call_second": 2
+    }
+  ],
+  "summary": {
+    "single": {
+      "scenarios": 6,
+      "accepted": 4,
+      "duplicates": 0
+    },
+    "retry": {
+      "scenarios": 6,
+      "accepted": 11,
+      "duplicates": 6
+    }
+  },
+  "startup": {
+    "connect_timeout": 2,
+    "max_retries": 0,
+    "exception_escaped": false
+  },
+  "limits": "전달·응답 유실과 시계가 대역이에요. 실제 중개 서버 중단·자동 복구 시간·작업 실행 중복은 측정하지 않았어요."
+}

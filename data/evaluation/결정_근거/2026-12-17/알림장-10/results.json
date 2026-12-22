@@ -1,0 +1,280 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "same": 10,
+    "staff": 0,
+    "other": 10
+  },
+  "cases": [
+    {
+      "case": 1,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 1,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 1,
+      "group": "other",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 2,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 2,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 2,
+      "group": "other",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 3,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 3,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 3,
+      "group": "other",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 4,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 4,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 4,
+      "group": "other",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 5,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 5,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 5,
+      "group": "other",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 6,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 6,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 6,
+      "group": "other",
+      "visibility": "all",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 7,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 7,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 7,
+      "group": "other",
+      "visibility": "all",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 8,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 8,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 8,
+      "group": "other",
+      "visibility": "all",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 9,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 9,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 9,
+      "group": "other",
+      "visibility": "all",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 10,
+      "group": "same",
+      "visibility": "parents",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 10,
+      "group": "staff",
+      "visibility": "staff",
+      "status": "422",
+      "saved": false,
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 10,
+      "group": "other",
+      "visibility": "all",
+      "status": "accepted",
+      "saved": true,
+      "version_before": 2,
+      "version_after": 3
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "basis_commit": "ad2958df",
+  "mode": "existing execution record recount; no new model calls",
+  "records": [
+    {
+      "evaluation": "answer",
+      "source": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "planned_calls": 48,
+      "cap": 50,
+      "actual_calls": 48,
+      "result_rows": 48,
+      "expected_result_rows": 48,
+      "missing_result_rows": 0,
+      "budget_headroom": 2,
+      "input_tokens": null,
+      "output_tokens": null,
+      "unit": "checker call"
+    },
+    {
+      "evaluation": "fixed",
+      "source": "data/evaluation/daily_note/runs/2026-11-30_12_checker_fixed.json",
+      "planned_calls": 96,
+      "cap": 100,
+      "actual_calls": 96,
+      "result_rows": 96,
+      "expected_result_rows": 96,
+      "missing_result_rows": 0,
+      "budget_headroom": 4,
+      "input_tokens": 207528,
+      "output_tokens": 19499,
+      "unit": "checker call"
+    },
+    {
+      "evaluation": "risk",
+      "source": "data/evaluation/risk/2026-12-01_fb028_risk_stages.json",
+      "planned_calls_estimate": 210,
+      "cap": 240,
+      "actual_calls": 140,
+      "completed_calls": 136,
+      "result_rows": 30,
+      "expected_result_rows": 30,
+      "missing_result_rows": 0,
+      "stopped_at_limit": false,
+      "budget_headroom": 100,
+      "input_tokens": 332073,
+      "output_tokens": 30726,
+      "unit": "case result row differs from call"
+    }
+  ],
+  "limitations": [
+    "answer execution file has six cases while current script additionally has teacher_confirmed_only with one repeat per condition, so current script default plans 50 rather than stored48",
+    "answer has no usage token counters",
+    "risk started140 differs from completed136; started is the budget unit",
+    "no per-call cost record or multiple budget intervention record found"
+  ],
+  "supplemental_teacher_confirmed_record": {
+    "planned_calls": 4,
+    "actual_calls": 4,
+    "cap": 50,
+    "result_rows": 4,
+    "separate_execution": true
+  }
+}

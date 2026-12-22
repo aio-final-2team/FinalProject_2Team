@@ -1,0 +1,14 @@
+{
+  "checked": "2026-12-17",
+  "sources": [
+    {
+      "url": "https://docs.sqlalchemy.org/en/20/core/engines.html#hiding-parameters",
+      "final_url": "https://docs.sqlalchemy.org/en/20/core/engines.html#hiding-parameters",
+      "checked": "2026-12-17",
+      "status": 200,
+      "sha256": "7a764a81a5d4f7ec5d73754e1f08906d420224d9822cb7112d5c93bf39740fdb",
+      "bytes": 259723,
+      "claim": "매개변수 숨김은 SQL 매개변수의 로그·예외문 표시를 제어해요."
+    }
+  ]
+}

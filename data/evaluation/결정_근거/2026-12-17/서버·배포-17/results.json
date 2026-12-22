@@ -1,0 +1,899 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "raw": {
+    "mock": [
+      {
+        "role": "parent",
+        "path": "/me",
+        "status": 200,
+        "fields": [
+          "children",
+          "memberships",
+          "user"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/requests",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/notifications",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/cards",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "parent",
+        "path": "/overview",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "parent",
+        "path": "/consents",
+        "status": 200,
+        "fields": [
+          "complete",
+          "items",
+          "terms_version"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/documents",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "parent",
+        "path": "/daily-notes",
+        "status": 422,
+        "fields": [
+          "error"
+        ],
+        "error_code": "VALIDATION_FAILED"
+      },
+      {
+        "role": "parent",
+        "path": "/memories",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "rules",
+          "saved_answers",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/staff/teachers",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "teacher",
+        "path": "/me",
+        "status": 200,
+        "fields": [
+          "children",
+          "memberships",
+          "user"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/requests",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/notifications",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/cards",
+        "status": 200,
+        "fields": [
+          "counts",
+          "items",
+          "page",
+          "size",
+          "total",
+          "type_counts"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/overview",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "teacher",
+        "path": "/consents",
+        "status": 200,
+        "fields": [
+          "complete",
+          "items",
+          "terms_version"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/documents",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/daily-notes",
+        "status": 422,
+        "fields": [
+          "error"
+        ],
+        "error_code": "VALIDATION_FAILED"
+      },
+      {
+        "role": "teacher",
+        "path": "/memories",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "rules",
+          "saved_answers",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/staff/teachers",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "director",
+        "path": "/me",
+        "status": 200,
+        "fields": [
+          "children",
+          "memberships",
+          "user"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/requests",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/notifications",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/cards",
+        "status": 200,
+        "fields": [
+          "counts",
+          "items",
+          "page",
+          "size",
+          "total",
+          "type_counts"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/overview",
+        "status": 200,
+        "fields": [
+          "completed_unconfirmed",
+          "delayed",
+          "done_today",
+          "eval",
+          "reassignments",
+          "unassigned",
+          "waiting"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/consents",
+        "status": 200,
+        "fields": [
+          "complete",
+          "items",
+          "terms_version"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/documents",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/daily-notes",
+        "status": 422,
+        "fields": [
+          "error"
+        ],
+        "error_code": "VALIDATION_FAILED"
+      },
+      {
+        "role": "director",
+        "path": "/memories",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "rules",
+          "saved_answers",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/staff/teachers",
+        "status": 200,
+        "fields": [
+          "items"
+        ],
+        "error_code": null
+      }
+    ],
+    "db": [
+      {
+        "role": "parent",
+        "path": "/me",
+        "status": 200,
+        "fields": [
+          "children",
+          "memberships",
+          "user"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/requests",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/notifications",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/cards",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "parent",
+        "path": "/overview",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "parent",
+        "path": "/consents",
+        "status": 200,
+        "fields": [
+          "complete",
+          "items",
+          "terms_version"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/documents",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "parent",
+        "path": "/daily-notes",
+        "status": 422,
+        "fields": [
+          "error"
+        ],
+        "error_code": "VALIDATION_FAILED"
+      },
+      {
+        "role": "parent",
+        "path": "/memories",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "rules",
+          "saved_answers",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "parent",
+        "path": "/staff/teachers",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "teacher",
+        "path": "/me",
+        "status": 200,
+        "fields": [
+          "children",
+          "memberships",
+          "user"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/requests",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/notifications",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/cards",
+        "status": 200,
+        "fields": [
+          "counts",
+          "items",
+          "page",
+          "size",
+          "total",
+          "type_counts"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/overview",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "teacher",
+        "path": "/consents",
+        "status": 200,
+        "fields": [
+          "complete",
+          "items",
+          "terms_version"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/documents",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/daily-notes",
+        "status": 422,
+        "fields": [
+          "error"
+        ],
+        "error_code": "VALIDATION_FAILED"
+      },
+      {
+        "role": "teacher",
+        "path": "/memories",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "rules",
+          "saved_answers",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "teacher",
+        "path": "/staff/teachers",
+        "status": 403,
+        "fields": [
+          "error"
+        ],
+        "error_code": "FORBIDDEN_ROLE"
+      },
+      {
+        "role": "director",
+        "path": "/me",
+        "status": 200,
+        "fields": [
+          "children",
+          "memberships",
+          "user"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/requests",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/notifications",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/cards",
+        "status": 200,
+        "fields": [
+          "counts",
+          "items",
+          "page",
+          "size",
+          "total",
+          "type_counts"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/overview",
+        "status": 200,
+        "fields": [
+          "completed_unconfirmed",
+          "delayed",
+          "done_today",
+          "eval",
+          "reassignments",
+          "unassigned",
+          "waiting"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/consents",
+        "status": 200,
+        "fields": [
+          "complete",
+          "items",
+          "terms_version"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/documents",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/daily-notes",
+        "status": 422,
+        "fields": [
+          "error"
+        ],
+        "error_code": "VALIDATION_FAILED"
+      },
+      {
+        "role": "director",
+        "path": "/memories",
+        "status": 200,
+        "fields": [
+          "items",
+          "page",
+          "rules",
+          "saved_answers",
+          "size",
+          "total"
+        ],
+        "error_code": null
+      },
+      {
+        "role": "director",
+        "path": "/staff/teachers",
+        "status": 200,
+        "fields": [
+          "items"
+        ],
+        "error_code": null
+      }
+    ]
+  },
+  "comparisons": [
+    {
+      "role": "parent",
+      "path": "/me",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/requests",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/notifications",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/cards",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/overview",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/consents",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/documents",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/daily-notes",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/memories",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "parent",
+      "path": "/staff/teachers",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/me",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/requests",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/notifications",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/cards",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/overview",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/consents",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/documents",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/daily-notes",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/memories",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "teacher",
+      "path": "/staff/teachers",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/me",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/requests",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/notifications",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/cards",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/overview",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/consents",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/documents",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/daily-notes",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/memories",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    },
+    {
+      "role": "director",
+      "path": "/staff/teachers",
+      "status_equal": true,
+      "fields_equal": true,
+      "error_equal": true
+    }
+  ],
+  "total": 30,
+  "status_matches": 30,
+  "field_matches": 30,
+  "joint_matches": 30
+}
