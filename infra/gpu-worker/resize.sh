@@ -32,7 +32,6 @@ until ssh -o ConnectTimeout=5 "$target" true 2>/dev/null; do
 done
 # shellcheck disable=SC2029
 ssh "$target" "set -e; $dir; cp -p '$env_name' .env.server; cd ~/yuchion
-    link=; grep -q '^GPU_LINK_IP=.' infra/team-server/.env.server && link='-f infra/gpu-worker/compose.link.yaml'
-    docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml \$link up -d --no-build
+    infra/team-server/compose.sh up -d --no-build
     if [ $switch = on ]; then infra/gpu-worker/share.sh publish; sudo systemctl enable --now yuchion-gpu-switch; fi"
 echo "$ok 로 바꿨어요. GPU 켜고 끄기: $switch"

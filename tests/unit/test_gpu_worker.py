@@ -64,7 +64,7 @@ def test_share_publishes_committed_code_and_only_the_values_photos_need(tmp_path
     repo, share = tmp_path / "repo", tmp_path / "share"
     share.mkdir()
     env_file = repo / "infra/team-server/.env.server"
-    for name in ("compose.yaml", "infra/team-server/compose.server.yaml", "infra/gpu-worker/share.sh", "apps/api/Dockerfile",
+    for name in ("compose.yaml", "infra/team-server/compose.server.yaml", "infra/team-server/compose.sh", "infra/gpu-worker/share.sh", "apps/api/Dockerfile",
                  "apps/api/requirements.txt", "agents/__init__.py", "tools/ci_tests.py", "data/fixtures/README.md", "db/__init__.py"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name) if (ROOT / name).exists() else (repo / name).touch()

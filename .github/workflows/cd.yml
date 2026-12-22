@@ -94,7 +94,7 @@ jobs:
           git pull --ff-only origin "$GIT_REF" || true
 
           infra/team-server/deploy.sh
-          compose=(docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml)
+          compose=(infra/team-server/compose.sh)
           api_port=$("${compose[@]}" config --format json | python3 -c 'import json, sys; print(next(p["published"] for p in json.load(sys.stdin)["services"]["api"]["ports"] if p["target"] == 8000))')
 
           echo "Waiting for API health check (/health)..."

@@ -19,10 +19,9 @@ fi
 # 현재 브랜치의 upstream만 갱신해요. 브랜치 전환이나 강제 덮어쓰기는 하지 않아요.
 git pull --ff-only
 export GIT_SHA=$(git rev-parse HEAD) DEPLOYED_AT=$(date -Iseconds)
-compose=(docker compose --env-file "$env_file" -f compose.yaml -f infra/team-server/compose.server.yaml)
-# GPU 서버를 붙인 서버만(GPU_LINK_IP) DB·Redis를 사설 주소로도 열어요(DEPLOY.md 5-8).
+export SERVER_ENV_FILE=$env_file
+compose=(infra/team-server/compose.sh)
 gpu=$(sed -n 's/^GPU_LINK_IP=//p' "$env_file")
-if [[ -n "$gpu" ]]; then compose+=(-f infra/gpu-worker/compose.link.yaml); fi
 "${compose[@]}" config --quiet
 # 직접 빌드하는 이미지(api·web)의 지금 판을 :prev로 남겨요. 새 판이 안 뜨면 다시 빌드하지 않고 바로 되돌려요(DEPLOY.md 7-1).
 built=$("${compose[@]}" config --format json | python3 -c '
@@ -43,6 +42,6 @@ done <<< "$built"
 # 마이그레이션이 도는 동안 GPU 서버의 옛 일꾼이 DB에 쓰지 않게 먼저 멈춰요. 배포가 실패하면 멈춘 채로 두고 기본 서버가 사진을 정리해요.
 if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh pause; fi
 "${compose[@]}" up -d --build
-if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh publish "$env_file"; fi
+if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh publish; fi
 "${compose[@]}" ps
 echo '기동을 요청했어요. tools/smoke.sh "$API_BASE_URL"로 API 흐름을 확인해 주세요.'

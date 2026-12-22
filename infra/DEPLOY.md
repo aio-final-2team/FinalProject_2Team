@@ -200,14 +200,11 @@ infra/team-server/deploy.sh
 # infra/team-server/deploy.sh "$SERVER_ENV_FILE"
 ```
 
-기동·상태 조회에 사용하는 Compose 옵션은 아래와 같아요. 이후 확인·백업·롤백에도 같은 옵션을 써요.
-GPU 서버를 붙인 서버(5-8)라면 `-f infra/gpu-worker/compose.link.yaml`도 더해요. 빼고 실행하면 GPU 서버가 DB·Redis에 붙지 못해요.
+기동·상태 조회는 `infra/team-server/compose.sh`로 해요. `.env.server`를 읽고 이 서버에 맞는 Compose 파일을 골라 `docker compose`를 불러요. 이후 확인·백업·롤백에도 같은 파일을 써요.
 
 ```bash
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml up -d --build
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml ps
+infra/team-server/compose.sh up -d --build
+infra/team-server/compose.sh ps
 ```
 
 **팀 서버 자동 반영.** `develop`에 PR이 머지되면 자동 배포가 그 커밋을 팀 서버에 `deploy.sh`로 올리고 디스코드 #일반에 결과를 알려요.
@@ -244,7 +241,7 @@ DB 모드는 설정 검사 → `alembic upgrade head` → 데모 시드 → API 
 **켜는 법.** `.env.server`에 `ANSWER_WRITER=graph`를 넣고 api·worker만 다시 만들어요. 이미지는 다시 빌드하지 않고 db·redis도 건드리지 않아요. beat는 정해진 시각에 작업을 넘기기만 하고 답변 초안을 쓰지 않아서, beat의 값은 옛것이어도 괜찮아요. 다만 api가 다시 뜨는 몇 초 동안은 요청이 실패할 수 있어요.
 
 ```bash
-compose=(docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml)
+compose=(infra/team-server/compose.sh)
 "${compose[@]}" up -d --no-build --no-deps api worker
 "${compose[@]}" exec worker printenv ANSWER_WRITER   # graph
 curl "$API_BASE_URL/health"
@@ -474,8 +471,7 @@ GPU 서버를 붙인 서버라면 먼저 `infra/gpu-worker/share.sh pause`를, �
 ```bash
 git log --oneline -5           # 정상이던 커밋 확인
 git checkout <정상 커밋>
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml up -d --build
+infra/team-server/compose.sh up -d --build
 tools/smoke.sh "$API_BASE_URL"
 ```
 `TODO`: ECR 도입 시 이미지 태그 기준 롤백으로 변경
@@ -485,8 +481,7 @@ tools/smoke.sh "$API_BASE_URL"
 ```bash
 docker tag yuchion-api:prev yuchion-api:local
 docker tag yuchion-server-web:prev yuchion-server-web:latest
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml up -d --no-build
+infra/team-server/compose.sh up -d --no-build
 tools/smoke.sh "$API_BASE_URL"
 ```
 
@@ -499,9 +494,7 @@ tools/smoke.sh "$API_BASE_URL"
 ```bash
 # 2. 직전 판 번호 확인 → 새 이미지로 내리기 → :prev로 기동
 docker run --rm --entrypoint python yuchion-api:prev -m alembic -c apps/api/alembic.ini heads
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml \
-  run --rm --no-deps -T --entrypoint python api -m alembic -c apps/api/alembic.ini downgrade <직전 판>
+infra/team-server/compose.sh run --rm --no-deps -T --entrypoint python api -m alembic -c apps/api/alembic.ini downgrade <직전 판>
 # 이어서 위 '바로 직전 판으로 되돌리기' 명령 네 줄
 ```
 

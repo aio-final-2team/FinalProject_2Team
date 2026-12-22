@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 기본 서버에서 GPU 서버에 보여 줄 폴더(/srv/yuchion-gpu)를 관리해요. 배포(deploy.sh)와 복원 때 써요.
-#   share.sh pause   [환경 파일]  GPU 일꾼을 멈추고 다시 못 뜨게 해요
-#   share.sh publish [환경 파일]  지금 커밋의 코드와 일꾼에게 필요한 값만 내보내고 다시 뜨게 해요
+#   share.sh pause    GPU 일꾼을 멈추고 다시 못 뜨게 해요
+#   share.sh publish  지금 커밋의 코드와 일꾼에게 필요한 값만 내보내고 다시 뜨게 해요
+# 다른 환경 파일을 쓰면 SERVER_ENV_FILE에 경로를 적어요.
 # 작업 폴더를 그대로 보여 주지 않아요. 거기엔 모든 키(.env.server)와 백업이 있어요.
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-mode=${1:-} env_file=${2:-infra/team-server/.env.server} share=${GPU_SHARE_DIR:-/srv/yuchion-gpu}
+mode=${1:-} env_file=${SERVER_ENV_FILE:-infra/team-server/.env.server} share=${GPU_SHARE_DIR:-/srv/yuchion-gpu}
 deps() { cat "$1"/apps/api/Dockerfile "$1"/apps/api/requirements*.txt 2>/dev/null | sha256sum | cut -c1-16; }
 
 case $mode in
@@ -18,7 +19,7 @@ publish)
     # 커밋된 파일만 나가서 환경 파일·백업이 섞이지 않아요.
     git archive HEAD apps/api agents tools data db infra/gpu-worker | tar -x -C "$new"
     chmod 755 "$new"
-    docker compose --env-file "$env_file" -f compose.yaml -f infra/team-server/compose.server.yaml config --format json | python3 -c '
+    infra/team-server/compose.sh config --format json | python3 -c '
 import json, secrets, sys
 env = json.load(sys.stdin)["services"]["worker-media"]["environment"]
 # 사진 정리가 읽는 값만 골라요. 로그인 키·OpenAI 키·QA 비밀번호는 나가지 않아요.
@@ -40,7 +41,7 @@ print("\n".join(f"{name}={value}" for name, value in rows.items()))' > "$new/gpu
     fi
     ;;
 *)
-    echo "사용법: $0 pause|publish [환경 파일]" >&2
+    echo "사용법: $0 pause|publish" >&2
     exit 2
     ;;
 esac
