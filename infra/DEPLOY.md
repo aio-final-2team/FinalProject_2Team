@@ -27,7 +27,7 @@
 | 항목 | 값 |
 |---|---|
 | 리전 | ap-northeast-2 (서울) |
-| EC2 사양 | t3.large (vCPU 2개·메모리 7.6GiB). 11/26 실측은 6장 '리소스 실측' |
+| EC2 사양 | c7i.2xlarge (vCPU 8개·메모리 16GiB). 12/22 밤에 t3.large(vCPU 2개·메모리 8GiB)에서 바꿨어요. 전후로 잰 값은 6장 '리소스 실측' |
 | 도메인 | `https://3-34-13-40.sslip.io` (EC2 공인 IP로 만든 주소라 IP가 바뀌면 같이 바뀌어요) |
 | 팀 서버 브랜치 | `develop` (머지되면 자동 반영, 5-2) |
 | 배포 담당 / AWS 계정 관리자 | `TODO` |
@@ -108,8 +108,8 @@
 | `GROWTH_VIDEO_THREADS` | 성장 영상 하나를 만들 때 쓸 스레드 수 | 기본 1 | 서버 `.env.server` |
 | `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5. 몰릴 때는 10개를 더 빌려서 최대 15개예요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(100)를 넘지 않게 해요 | 서버 `.env.server` |
 | `OMP_NUM_THREADS` | 자료 검색 모델(bge-m3)이 쓸 스레드 수 | 비우면 물리 코어 수. 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
-| `API_CPUS`·`WORKER_CPUS`·`MEDIA_WORKER_CPUS` | 컨테이너별 CPU 한도 | 기본 1.0·2.0·2.0 | 서버 `.env.server` |
-| `API_MEM_LIMIT`·`WORKER_MEM_LIMIT`·`MEDIA_WORKER_MEM_LIMIT` | 컨테이너별 메모리 한도 | 기본 2304m·2560m·2304m. 셋의 합이 서버 메모리에서 DB·화상·OS 몫을 뺀 값을 넘지 않게 해요 | 서버 `.env.server` |
+| `API_CPUS`·`WORKER_CPUS`·`MEDIA_WORKER_CPUS` | 컨테이너별 CPU 한도 | 기본 2·3·4 | 서버 `.env.server` |
+| `API_MEM_LIMIT`·`WORKER_MEM_LIMIT`·`MEDIA_WORKER_MEM_LIMIT` | 컨테이너별 메모리 한도 | 기본 3072m·4096m·4096m. 셋의 합이 서버 메모리에서 DB·화상·OS 몫을 뺀 값을 넘지 않게 해요 | 서버 `.env.server` |
 | `PHOTO_ACTIVITY_PROVIDER` | 사진 기반 활동 글 제안 | 기본 `mock`은 사진 수·메모로 결정적인 후보를 만들며 외부 호출 없음. `openai`는 선택한 사진 사본을 전송. 5-7 | 서버 `.env.server` |
 | `TYPESAFE_API_KEY` | 모든 원의 반 사진 Jev 흐림 판정 | 기본 빈 값은 꺼짐. DB 모드에서 라플라시안을 통과하고 활동 글 제안과 같은 보호자 동의 조건을 만족한 사진만 메타데이터 없는 JPEG로 TypeSafe(미국)에 전송. 국외 전송은 가입 때 받는 AI 처리 확인과 처리방침 4절(#517)에 적혀 있다. `RUN_IN`에 따라 api 또는 worker가 호출하며 실패하면 라플라시안 판정 유지 | 서버 `.env.server` |
 | `LLM_MODEL_PHOTO` | 사진 장면을 읽는 모델 | 기본 빈 값이면 `LLM_MODEL_DEFAULT`, `PHOTO_ACTIVITY_PROVIDER=openai`일 때만 사용 | 서버 `.env.server` |
@@ -306,6 +306,8 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 | worker | `default` 문의·발송·주기 점검, `notes` 알림장 초안 | `WORKER_CONCURRENCY=4` |
 | worker-media | `media` 반 사진·성장 영상 | `MEDIA_WORKER_CONCURRENCY=1` |
 
+위는 값을 비웠을 때의 기본값이에요. 팀 서버(c7i.2xlarge)는 `.env.server`에 worker 8, worker-media 4로 적어요.
+
 새 API와 점검 작업은 사진·영상을 `media`로 보내요. worker-media가 없으면 이 작업이 대기해요. 전환 전 기존 `default`에 남은 사진·영상을 마치고, 이전 판으로 되돌릴 때는 신규 접수와 Beat를 멈춘 뒤 `media` 대기분과 실행 중인 작업이 끝날 때까지 새 워커를 유지해요. API 단독 모드에서는 큐를 쓰지 않아요.
 
 사진 엔진이 사진을 받으면 서버 안의 모델로 얼굴을 찾아요. 배포 설정에서는 기본으로 켜져 있어요.
@@ -359,7 +361,21 @@ smoke는 health → 담임 로그인 → 반 아이 목록 → 알림장 초안 
 | 핵심 흐름 | `tools/smoke.sh "$API_BASE_URL"` | 로그인·아이 목록·초안 상태·알림장 목록 통과 |
 | 리소스 | `docker stats --no-stream`, `uptime`, `free -h` | CPU·메모리 사용량 기록 (T30 기록 대상, 아래 실측) |
 
-**리소스 실측 (T30, 2026-11-26 팀 서버).** 컨테이너 6개(api·worker·beat·web·db·redis)와 앞단 Caddy가 다 떠 있는 상태예요. 잰 시각을 칸마다 적었어요.
+**리소스 실측 (지금 서버 c7i.2xlarge, 2026-12-22 20:43).** 가상 원 하나에서 사진 정리·영상·알림장·문의를 차례로 시키며 쟀어요. 걸린 시간의 전후 비교와 재는 방법은 [측정 기록](../Docs/Step4/T55_실행증거/자원/server_c7i/README.md)에 있어요.
+
+| 컨테이너 메모리 최고 | 옛 서버 t3.large | 지금 서버 c7i.2xlarge | 지금 한도 |
+| --- | ---: | ---: | ---: |
+| api | 1099MiB | 1010MiB | 3072MiB |
+| worker | 1118MiB | 1173MiB | 4096MiB |
+| worker-media | 1237MiB | 1679MiB | 4096MiB |
+| db | 284MiB | 501MiB | 없음 |
+| beat | 46MiB | 47MiB | 없음 |
+| redis | 10MiB | 16MiB | 없음 |
+| web | 5MiB | 17MiB | 없음 |
+
+서버에 남은 메모리는 가장 적을 때 옛 서버 3216MiB, 지금 서버 10456MiB였어요. 사진 120장을 정리하는 동안 서버 전체 CPU는 평균 88.1%에서 50.5%가 됐어요(모든 vCPU를 합쳐 100%).
+
+**옛 서버 첫 실측 (T30, 2026-11-26, t3.large).** worker-media가 생기기 전 기록이에요. 컨테이너 6개(api·worker·beat·web·db·redis)와 앞단 Caddy가 다 떠 있는 상태예요. 잰 시각을 칸마다 적었어요.
 
 | 항목 | 15:50 쉬는 중 (`7ad4939`) | 15:50 문의 1건 처리 중 | 19:37 쉬는 중 (`49edbe5`, 배포 직후) |
 | --- | --- | --- | --- |
@@ -378,7 +394,7 @@ smoke는 health → 담임 로그인 → 반 아이 목록 → 알림장 초안 
 | caddy(앞단) | — | 17MiB |
 | 합 | 약 1.2GiB | 약 310MiB |
 
-서버 전체 사용량(`free`의 used)에는 컨테이너 말고 OS·도커 몫도 들어가서, 19:37처럼 컨테이너 합보다 커요. 16:52의 worker 약 1GiB는 오후에 작업이 몰린 뒤 잰 값이라 일하는 중 최대치로 보고, 쉬는 중 값은 19:37을 써요. 어느 쪽이든 vCPU 2개에 부하 평균이 0.5 아래이고 메모리도 6GiB 넘게 남아서, 지금 사양을 올릴 일은 없어요.
+서버 전체 사용량(`free`의 used)에는 컨테이너 말고 OS·도커 몫도 들어가서, 19:37처럼 컨테이너 합보다 커요. 16:52의 worker 약 1GiB는 오후에 작업이 몰린 뒤 잰 값이라 일하는 중 최대치로 보고, 쉬는 중 값은 19:37을 써요. 어느 쪽이든 vCPU 2개에 부하 평균이 0.5 아래이고 메모리도 6GiB 넘게 남아서, 이때는 사양을 올리지 않았어요. 12월에 얼굴 찾기와 성장 영상이 들어오며 사진 정리가 CPU를 오래 쓰게 되어 12/22에 올렸어요.
 
 smoke는 웹·TLS·모바일을 검증하지 않아요. 현재 웹의 API 연결은 프론트 작업에서 따로 확인해요.
 DB 모드의 미구현 문의·카드·상담·알림 API는 아직 501일 수 있어요.

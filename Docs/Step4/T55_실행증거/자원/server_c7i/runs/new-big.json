@@ -1,0 +1,294 @@
+{
+ "tag": "[TEST]",
+ "label": "new-big",
+ "started": "2026-12-22T20:56:28.241+09:00",
+ "info": {
+  "optional_features": true,
+  "commit": "71e6c5647a2e246727690e2c44cc481aa03170eb",
+  "deployed_at": "2026-12-22T19:34:02+09:00",
+  "migration": "0049",
+  "data_backend": "db",
+  "switches": {
+   "daily_note_writer": "graph",
+   "answer_writer": "graph",
+   "request_agent": "app.modules.requests.graph_agent:run_request",
+   "embedding": true,
+   "llm_models": {
+    "default": "gpt-6-luna",
+    "supervisor": "gpt-6-luna",
+    "document": "",
+    "memory": "gpt-6-luna",
+    "checker": "",
+    "code": ""
+   }
+  }
+ },
+ "server": {
+  "config": {
+   "worker": {
+    "cpus": 3.0,
+    "mem_MiB": 4096,
+    "restarts": 0,
+    "started": "2026-12-22T11:42:58.511249364Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "4",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "2",
+     "OMP_NUM_THREADS": "2",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "15"
+    },
+    "concurrency": [
+     "--concurrency=8"
+    ]
+   },
+   "worker-media": {
+    "cpus": 4.0,
+    "mem_MiB": 4096,
+    "restarts": 0,
+    "started": "2026-12-22T11:42:58.507741365Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "4",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "2",
+     "OMP_NUM_THREADS": "2",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "15"
+    },
+    "concurrency": [
+     "--concurrency=4"
+    ]
+   },
+   "beat": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:42:58.511096813Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "4",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "2",
+     "OMP_NUM_THREADS": "2",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "15"
+    },
+    "concurrency": []
+   },
+   "api": {
+    "cpus": 2.0,
+    "mem_MiB": 3072,
+    "restarts": 0,
+    "started": "2026-12-22T11:42:41.895215962Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "4",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "2",
+     "OMP_NUM_THREADS": "2",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "15"
+    },
+    "concurrency": []
+   },
+   "web": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:18:42.736487208Z",
+    "env": {},
+    "concurrency": []
+   },
+   "redis": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:18:42.738465281Z",
+    "env": {},
+    "concurrency": []
+   },
+   "db": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:18:42.751018227Z",
+    "env": {},
+    "concurrency": []
+   }
+  },
+  "host": {
+   "Model name": "Intel(R) Xeon(R) Platinum 8488C",
+   "CPU(s)": "8",
+   "Core(s) per socket": "4",
+   "Thread(s) per core": "2"
+  }
+ },
+ "skew_s": 0.54,
+ "recent_others": 0,
+ "rounds": [
+  {
+   "n": 1,
+   "started": "2026-12-22T20:56:28.751+09:00",
+   "steps": {
+    "photos20": {
+     "count": 20,
+     "upload_s": 2.52,
+     "done_s": 13.53,
+     "per_photo_s": 0.677,
+     "faces": 91,
+     "blurry": 0,
+     "load": {
+      "samples": 15,
+      "host_cpu_pct": {
+       "mean": 35.2,
+       "max": 54.8
+      },
+      "steal_pct_max": 0.0,
+      "avail_MiB_min": 10010,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker": {
+        "cpu_pct_mean": 0.3,
+        "cpu_pct_max": 0.5,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 1162
+       },
+       "worker-media": {
+        "cpu_pct_mean": 261.4,
+        "cpu_pct_max": 399.6,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 1505
+       },
+       "beat": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 45
+       },
+       "api": {
+        "cpu_pct_mean": 10.3,
+        "cpu_pct_max": 58.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 1078
+       },
+       "web": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 15
+       },
+       "redis": {
+        "cpu_pct_mean": 1.0,
+        "cpu_pct_max": 2.5,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 3.3,
+        "cpu_pct_max": 8.4,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 581
+       }
+      }
+     },
+     "client_cpu_pct": 85.6
+    },
+    "photos120": {
+     "count": 120,
+     "upload_s": 12.95,
+     "done_s": 64.71,
+     "per_photo_s": 0.539,
+     "faces": 546,
+     "blurry": 0,
+     "inbox": {
+      "n": 130,
+      "p50_ms": 176,
+      "p95_ms": 244,
+      "max_ms": 496,
+      "errors": 0
+     },
+     "load": {
+      "samples": 66,
+      "host_cpu_pct": {
+       "mean": 52.5,
+       "max": 78.0
+      },
+      "steal_pct_max": 0.1,
+      "avail_MiB_min": 10005,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker": {
+        "cpu_pct_mean": 3.8,
+        "cpu_pct_max": 100.3,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 1199
+       },
+       "worker-media": {
+        "cpu_pct_mean": 356.2,
+        "cpu_pct_max": 403.3,
+        "throttled_s": 2.4,
+        "mem_MiB_max": 1563
+       },
+       "beat": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 2.2,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 46
+       },
+       "api": {
+        "cpu_pct_mean": 31.3,
+        "cpu_pct_max": 72.4,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 1639
+       },
+       "web": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 3.3,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 17
+       },
+       "redis": {
+        "cpu_pct_mean": 1.1,
+        "cpu_pct_max": 3.8,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 20.2,
+        "cpu_pct_max": 112.5,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 591
+       }
+      }
+     },
+     "client_cpu_pct": 82.2
+    }
+   },
+   "finished": "2026-12-22T20:57:55.885+09:00",
+   "others": 0
+  }
+ ],
+ "photo_MB": [
+  4.33,
+  4.27,
+  4.41,
+  4.47,
+  4.47,
+  4.44,
+  3.79,
+  4.34,
+  4.29,
+  4.39,
+  4.26,
+  4.34,
+  4.3,
+  4.47,
+  4.29,
+  4.24,
+  4.39,
+  3.79,
+  4.09,
+  4.33
+ ],
+ "final_reset": true,
+ "finished": "2026-12-22T20:58:03.010+09:00",
+ "commit_end": "71e6c5647a2e246727690e2c44cc481aa03170eb"
+}
