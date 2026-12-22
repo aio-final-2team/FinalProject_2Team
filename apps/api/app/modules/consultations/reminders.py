@@ -5,8 +5,8 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.consultation_alerts import DELAYED, ENDING, alerts, message, notification_key, valid_delay
-from app.core.constants import NOTIFICATION_TITLES
+from app.core.consultation_alerts import (DELAYED, ENDING, alerts, message, notification_key, recipients, stored_kind,
+                                          title, valid_delay)
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST, deliver_after
@@ -46,15 +46,17 @@ def report_delay(user, booking_id, expected_end_at, *, now=None):
                    booking_id=str(booking_id), expected_end_at=expected_end_at.isoformat())
             current = {"id": booking_id, "end": expected_end_at, "org_id": row["org_id"],
                        "request_id": row["request_id"]}
-            supersede(connection, current, ENDING, [notification_key(current, ENDING, None, user.id)])
+            supersede(connection, current, ENDING, [notification_key(current, ENDING, None, recipient)
+                                                      for recipient in (user.id, req["requester_id"])])
         affected = connection.scalar(text("""
             SELECT count(*) FROM consultation_bookings b JOIN requests r ON r.id=b.request_id AND r.org_id=b.org_id
             WHERE b.org_id=:org AND b.id<>:id AND b.status='confirmed' AND r.status='sent_or_booked'
               AND r.type='consultation' AND lower(b.period)>=:end AND lower(b.period)<:until
               AND coalesce(b.expected_end_at,upper(b.period))>:now
-              AND (b.teacher_id=:teacher OR b.room_id=:room)
+              AND (b.teacher_id=:teacher OR (b.room_id=:room AND :in_person AND b.mode='in_person'))
         """), {"org": row["org_id"], "id": booking_id, "end": row["period"].upper,
-               "until": expected_end_at, "now": now, "teacher": row["teacher_id"], "room": row["room_id"]})
+               "until": expected_end_at, "now": now, "teacher": row["teacher_id"], "room": row["room_id"],
+               "in_person": row["mode"] == "in_person"})
         return {"booking": {"id": booking_id, "period": {"start": row["period"].lower, "end": row["period"].upper},
                             "status": row["status"], "expected_end_at": expected_end_at}, "affected_bookings": affected}
 
@@ -69,7 +71,7 @@ def supersede(connection, booking, kind, keys):
             AND e.action='consultation_reminded' AND e.detail->>'outcome'='superseded'
             AND e.detail->>'notification_id'=n.id::text)
         ORDER BY n.id FOR UPDATE OF n
-    """), {"org": booking["org_id"], "request": booking["request_id"], "kind": kind,
+    """), {"org": booking["org_id"], "request": booking["request_id"], "kind": stored_kind(kind),
            "prefix": f"consultation:{booking['id']}:{kind}:%", "keys": keys}).mappings().all()
     for row in old:
         if row["status"] == "pending":
@@ -84,7 +86,8 @@ def alternatives(connection, booking, until, now):
     result = []
     for offset in range(14):
         result.extend(find_consult_slots(connection, booking["teacher_id"], now.date()+timedelta(days=offset),
-                                        org_id=booking["org_id"], rules=rules, now=now, not_before=until))
+                                        org_id=booking["org_id"], rules=rules, now=now, not_before=until,
+                                        mode=booking["mode"]))
         if len(result) >= 3:
             break
     return result[:3]
@@ -134,24 +137,24 @@ def sweep_consultation_notifications(now=None, *, teacher_id=None, day=None):
                 rows.append(dict(row, requester_id=recipient))
         due = list(alerts(rows, now))
         delayed = {b["id"]: [notification_key(b, kind, until, recipient)
-                              for recipient in (b["teacher_id"], b["requester_id"])]
+                              for recipient in recipients(b, kind)]
                    for b, kind, until in due if kind == DELAYED}
         for row in rows:
             # 현재 지연 대상이 없으면 자연 종료를 제안 변경으로 기록하지 않아요.
             if row["id"] in delayed:
                 supersede(connection, row, DELAYED, delayed[row["id"]])
         for booking, kind, until in due:
-            recipients = [booking["teacher_id"]] if kind == ENDING else [booking["teacher_id"], booking["requester_id"]]
-            keys = [notification_key(booking, kind, until, recipient) for recipient in recipients]
+            people = recipients(booking, kind)
+            keys = [notification_key(booking, kind, until, recipient) for recipient in people]
             existing = set(connection.scalars(text("SELECT dedupe_key FROM notifications WHERE dedupe_key=ANY(:keys)"),
                                                {"keys": keys}))
             roles = dict(connection.execute(text("SELECT id,role FROM users WHERE org_id=:org AND is_active AND id=ANY(:ids)"),
-                                            {"org": booking["org_id"], "ids": recipients}).all())
+                                            {"org": booking["org_id"], "ids": people}).all())
             pending = []
-            for recipient, key in zip(recipients, keys):
+            for recipient, key in zip(people, keys):
                 if recipient not in roles or key in existing:
                     continue
-                after = now if kind == ENDING else deliver_after(now, roles[recipient], user_id=recipient,
+                after = now if kind != DELAYED else deliver_after(now, roles[recipient], user_id=recipient,
                                                                connection=connection)
                 if after < booking["end"]:
                     pending.append((recipient, key, after))
@@ -163,7 +166,7 @@ def sweep_consultation_notifications(now=None, *, teacher_id=None, day=None):
             if live != "confirmed":
                 continue
             supersede(connection, booking, kind, keys)
-            candidates = alternatives(connection, booking, until, now) if until else []
+            candidates = alternatives(connection, booking, until, now) if kind == DELAYED else []
             saved = 0
             for recipient, key, after in pending:
                 created = connection.execute(text("""
@@ -172,7 +175,8 @@ def sweep_consultation_notifications(now=None, *, teacher_id=None, day=None):
                     VALUES (:org,:recipient,:request,:kind,:title,:body,:key,:after,:now,:now)
                     ON CONFLICT (dedupe_key) DO NOTHING RETURNING id,org_id,deliver_after
                 """), {"org": booking["org_id"], "recipient": recipient, "request": booking["request_id"],
-                       "kind": kind, "title": NOTIFICATION_TITLES[kind], "body": message(booking, kind, candidates),
+                       "kind": stored_kind(kind), "title": title(kind),
+                       "body": message(booking, kind, candidates, parent=recipient == booking["requester_id"]),
                        "key": key, "after": after, "now": now}).mappings().one_or_none()
                 audit.deferred(connection, created, now)
                 saved += created is not None

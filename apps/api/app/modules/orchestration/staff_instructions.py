@@ -16,12 +16,14 @@ from agents.graphs.role_tools import Toolbox, stopped
 from agents.graphs.role_worker import run_worker
 from agents.guardrails.sensitive import mask_nested
 from agents.llm import OpenAIModel
+from app.core import consultation_notes
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.accounts.onboarding import _roster_classroom
-from app.modules.consultations import preparation, slots
+from app.modules.consents import consents
+from app.modules.consultations import notes, preparation, slots
 from app.modules.documents import ports, reply_service, tools
 from app.modules.orchestration import entry, store
 from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, WorkItem
@@ -234,6 +236,9 @@ def submit(user, data):
         if existing and kind != "consult_summary":
             return key
         retry = _summary_retry(conn, event) if existing else None
+        if kind == "consult_summary" and (retry or not existing):
+            consultation_notes.require_transcript_consent(notes.child_guardians(conn, org, data.child_id),
+                                                          lambda guardian: consents._get(conn, guardian)["complete"])
     owners, draft = entry.owner_ports(), {}
     results = _run(owners, event, data, draft) if not existing or retry else ()
     with transaction() as conn:

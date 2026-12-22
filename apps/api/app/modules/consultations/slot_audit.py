@@ -2,10 +2,10 @@
 
 import logging
 from contextlib import contextmanager
-from datetime import timedelta
 
 from sqlalchemy import text
 
+from app.core.consultation_video import closes_at
 from app.core.errors import ApiError
 from app.core.log_policy import RECORD_ONLY
 from app.modules.cards.ports import get_card
@@ -33,7 +33,7 @@ def joining():
 def matched(attempt, booking, now):
     start, end = booking["period"]["start"], booking["period"]["end"]
     band = "early" if now < start else "scheduled" if now <= end else "late"
-    attempt.update(booking_match=True, expired=now > end + timedelta(minutes=30), offset_band=band)
+    attempt.update(booking_match=True, expired=now > closes_at(booking), offset_band=band)
 
 
 class Candidates(list):

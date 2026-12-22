@@ -23,9 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0049"
-# 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 648}
+HEAD_REVISION = "0051"
+# 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 650}
 
 
 def catalog(connection):
@@ -83,10 +83,11 @@ def requests_column_order(dump):
 
 
 def request_snapshot(row):
-    # 0040의 빈 위험 칸 교체만 제외한다. 값이 있으면 비교를 생략하지 않고 실패시킨다.
+    # 0040의 빈 위험 칸 교체와 0050의 빈 상담 방식만 제외한다. 값이 있으면 비교를 생략하지 않고 실패시킨다.
     row = dict(row)
     assert row.pop("risk_reason", None) is None
     assert row.pop("risk_confidence", None) is None
+    assert row.pop("consult_mode", None) is None
     return row
 
 
@@ -97,17 +98,17 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     assert first_catalog == HEAD_CATALOG
     first_dump = schema_dump()
 
-    # 0047의 배정·검토·감사 스키마를 보존하며 얼굴 등록만 왕복해요.
+    # 0047의 배정·검토·감사 스키마를 보존하며 얼굴 등록과 상담 방식·녹음 상태만 왕복해요.
     command.downgrade(alembic_config, "0047")
     with db_engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0047"
-        assert dict(catalog(connection)) == HEAD_CATALOG | {"triggers": 2}
+        assert dict(catalog(connection)) == HEAD_CATALOG | {"triggers": 2, "columns": 648}
     prior_dump = schema_dump()
-    command.upgrade(alembic_config, "0049")
+    command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
     command.downgrade(alembic_config, "0047")
     assert schema_dump() == prior_dump
-    command.upgrade(alembic_config, "0049")
+    command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
 
     command.downgrade(alembic_config, "base")
@@ -757,8 +758,8 @@ def test_0023_video_constraints_and_downgrade_preserve_booking(seeded_db, alembi
                                {"org": seed.ORG, "rid": rid, "action": action})
     command.downgrade(alembic_config, "0022")
     seeded_db.dispose()
-    before.pop("mode")
-    before.pop("video_room")
+    for key in ("mode", "video_room", "recording_started_at"):
+        before.pop(key)
     with seeded_db.connect() as connection:
         assert dict(connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"),
                                        {"id": bid}).mappings().one()) == before
@@ -769,6 +770,38 @@ def test_0023_video_constraints_and_downgrade_preserve_booking(seeded_db, alembi
         assert connection.execute(text("SELECT mode,video_room FROM consultation_bookings WHERE id=:id"),
                                   {"id": bid}).one() == ("in_person", None)
         assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_0050_video_shares_room_and_downgrade_stops_without_deleting(seeded_db, alembic_config):
+    from types import SimpleNamespace
+    from app.core.consultation_video import new_room
+    from tests.integration.api.test_consultation_reminders import NOW, booking
+
+    first, rid = booking(SimpleNamespace(engine=seeded_db))
+    with seeded_db.begin() as c:
+        c.execute(text("UPDATE consultation_bookings SET mode='video',video_room=:room WHERE id=:id"),
+                  {"id": first, "room": new_room()})
+        c.execute(text("UPDATE requests SET consult_mode='video' WHERE id=:id"), {"id": rid})
+        for change in ("consult_mode='phone'", "type='inquiry'"):
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(f"UPDATE requests SET {change} WHERE id=:id"), {"id": rid})
+        c.execute(text("INSERT INTO events(org_id,request_id,actor_type,action) "
+                       "VALUES (:org,:rid,'system','consultation_recording_changed')"), {"org": seed.ORG, "rid": rid})
+    start = NOW - timedelta(minutes=20)
+    second, _ = booking(SimpleNamespace(engine=seeded_db), start, teacher=seed.TEACHER_OTHER)
+    with pytest.raises(Exception, match="시간이 겹친 화상 예약이 있어요"):
+        command.downgrade(alembic_config, "0049")
+    with seeded_db.begin() as c:
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == HEAD_REVISION
+        assert c.scalar(text("SELECT count(*) FROM consultation_bookings WHERE id IN (:a,:b)"), {"a": first, "b": second}) == 2
+        c.execute(text("UPDATE consultation_bookings SET status='cancelled' WHERE id=:id"), {"id": second})
+    command.downgrade(alembic_config, "0049")
+    seeded_db.dispose()
+    with seeded_db.connect() as c:
+        assert c.scalars(text("SELECT action FROM events WHERE request_id=:id"), {"id": rid}).all() == ["checked"]
+        assert dict(catalog(c)) == HEAD_CATALOG | {"columns": 648}
+    command.upgrade(alembic_config, "head")
+    seeded_db.dispose()
 
 
 def test_0024_consultation_notes_constraints_and_round_trip(seeded_db, alembic_config, monkeypatch):
@@ -785,6 +818,7 @@ def test_0024_consultation_notes_constraints_and_round_trip(seeded_db, alembic_c
     note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes())
     with seeded_db.begin() as c:
         before = dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one())
+        before.pop("recording_started_at")  # 0050에서 더한 칸
         for changes in ("status='confirmed'", "status='other'", "audio_path=NULL"):
             with pytest.raises(IntegrityError), c.begin_nested():
                 c.execute(text(f"UPDATE consultation_notes SET {changes} WHERE booking_id=:id"), {"id": bid})

@@ -1971,6 +1971,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/cancel:
+    post:
+      tags:
+      - 학부모 요청
+      summary: 확정한 상담 취소·다시 잡기
+      operationId: consultation_cancel_api_v1_consultations__booking_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationCancelIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationCancelResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/cards:
     get:
       tags:
@@ -7466,6 +7525,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/recording-status:
+    post:
+      tags:
+      - 상담 기록
+      summary: 상담 녹음 시작·멈춤 알림 (FR-18)
+      operationId: recording_status_api_v1_consultations__booking_id__recording_status_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordingStatusIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordingStatusOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/consultations/{booking_id}/note:
     get:
       tags:
@@ -8010,6 +8128,15 @@ components:
           type: integer
           minimum: 1.0
           title: Slot Id
+        mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Mode
+          description: 확정할 방식. 생략하면 보호자가 고른 방식, 그것도 없으면 대면이에요
       type: object
       required:
       - version
@@ -8033,6 +8160,27 @@ components:
           - video
           title: Mode
           default: in_person
+        expected_end_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expected End At
+          description: 담임이 늦어진다고 알린 이 상담의 예상 종료
+        expected_start_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expected Start At
+          description: 앞 상담이 늦어져 이 상담이 늦게 시작할 때 예상 시작. 늦어지지 않으면 null
+        recording_started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Recording Started At
+          description: 녹음 중이면 켠 시각. 녹음을 껐거나 상담이 끝났거나 음성이 올라왔으면 null
       type: object
       required:
       - id
@@ -8249,6 +8397,86 @@ components:
       - document_title
       - location
       title: CalendarSource
+    CancellationOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        booking_id:
+          type: string
+          format: uuid
+          title: Booking Id
+        period:
+          $ref: '#/components/schemas/Period'
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+        reason:
+          type: string
+          title: Reason
+        cancelled_by:
+          type: string
+          enum:
+          - teacher
+          - parent
+          title: Cancelled By
+        cancelled_at:
+          type: string
+          format: date-time
+          title: Cancelled At
+        rescheduled:
+          type: boolean
+          title: Rescheduled
+      type: object
+      required:
+      - id
+      - booking_id
+      - period
+      - mode
+      - reason
+      - cancelled_by
+      - cancelled_at
+      - rescheduled
+      title: CancellationOut
+    CancelledBooking:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        status:
+          type: string
+          const: cancelled
+          title: Status
+      type: object
+      required:
+      - id
+      - status
+      title: CancelledBooking
+    CancelledRequest:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        status:
+          type: string
+          enum:
+          - rejected
+          - needs_info
+          title: Status
+        status_label:
+          type: string
+          title: Status Label
+      type: object
+      required:
+      - id
+      - status
+      - status_label
+      title: CancelledRequest
     Candidate:
       properties:
         child_id:
@@ -8291,6 +8519,15 @@ components:
             $ref: '#/components/schemas/ParentChoice'
           type: array
           title: Parent Choices
+        requested_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Requested Mode
+          description: 상담 신청 때 보호자가 고른 방식. 고르지 않았거나 상담이 아니면 null
         rule:
           anyOf:
           - $ref: '#/components/schemas/RuleView'
@@ -9438,6 +9675,32 @@ components:
       - complete
       - items
       title: ConsentOut
+    ConsultationCancelIn:
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 5
+          title: Reason
+        reschedule:
+          type: boolean
+          title: Reschedule
+          default: false
+      type: object
+      required:
+      - reason
+      title: ConsultationCancelIn
+    ConsultationCancelResponse:
+      properties:
+        booking:
+          $ref: '#/components/schemas/CancelledBooking'
+        request:
+          $ref: '#/components/schemas/CancelledRequest'
+      type: object
+      required:
+      - booking
+      - request
+      title: ConsultationCancelResponse
     ConsultationContent:
       properties:
         summary:
@@ -9647,6 +9910,20 @@ components:
           anyOf:
           - $ref: '#/components/schemas/BookingOut'
           - type: 'null'
+        requested_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Requested Mode
+          description: 신청 때 보호자가 고른 방식. 고르지 않았으면 null
+        cancellations:
+          items:
+            $ref: '#/components/schemas/CancellationOut'
+          type: array
+          title: Cancellations
       type: object
       required:
       - slots
@@ -12483,6 +12760,7 @@ components:
           - photo_face_candidate
           - feed_comment
           - join_requested
+          - consultation_cancelled
           title: Kind
         title:
           type: string
@@ -13212,6 +13490,29 @@ components:
       required:
       - request
       title: ReclassifyResponse
+    RecordingStatusIn:
+      properties:
+        recording:
+          type: boolean
+          title: Recording
+          description: 녹음을 시작했으면 true, 멈췄으면 false
+      type: object
+      required:
+      - recording
+      title: RecordingStatusIn
+    RecordingStatusOut:
+      properties:
+        recording_started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Recording Started At
+          description: 녹음 중이면 처음 켠 시각, 아니면 null
+      type: object
+      required:
+      - recording_started_at
+      title: RecordingStatusOut
     RefreshIn:
       properties:
         refresh_token:
@@ -13380,6 +13681,15 @@ components:
             maxLength: 100
           - type: 'null'
           title: Medication Time
+        consult_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Consult Mode
+          description: 상담 요청에서 보호자가 고른 방식. 고르지 않으면 생략해요
       type: object
       required:
       - client_request_id

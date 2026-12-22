@@ -9,7 +9,7 @@ from pydantic import Field
 from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
-from app.api.schemas.requests import (MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
+from app.api.schemas.requests import (ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
                                       RequestView, PickupTime)
 from app.api.schemas.actions import CardKind, NoteLine
 
@@ -237,6 +237,7 @@ class CardDetail(BaseModel):
     evidence: list[EvidenceView]
     warnings: list[str]
     parent_choices: list[ParentChoice]
+    requested_mode: ConsultMode | None = Field(default=None, description="상담 신청 때 보호자가 고른 방식. 고르지 않았거나 상담이 아니면 null")
     rule: RuleView | None
     director_instruction: InstructionView | None = Field(
         description="같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.",
@@ -300,7 +301,7 @@ class NotificationView(BaseModel):
                   "slot_hold_expired", "hold_resumed", "consultation_ending", "consultation_delayed", "care_requested", "care_confirmed",
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
                   "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
-                  "join_requested"]
+                  "join_requested", "consultation_cancelled"]
     title: str
     body: str | None
     request_id: UUID | None
@@ -498,6 +499,22 @@ class DelayedBooking(BaseModel):
     period: Period
     status: Literal["confirmed"]
     expected_end_at: datetime
+
+
+class CancelledBooking(BaseModel):
+    id: UUID
+    status: Literal["cancelled"]
+
+
+class CancelledRequest(BaseModel):
+    id: UUID
+    status: Literal["rejected", "needs_info"]
+    status_label: str
+
+
+class ConsultationCancelResponse(BaseModel):
+    booking: CancelledBooking
+    request: CancelledRequest
 
 
 class ConsultationDelayResponse(BaseModel):

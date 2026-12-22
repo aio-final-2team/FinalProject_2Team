@@ -20,6 +20,13 @@ def _consented(state, req, org_id, parent):
             and (org_id, parent.id, "ai_processing", CONSENT_VERSION) in state.consents)
 
 
+def child_guardians(org_id, child_id):
+    """지금 AI 처리에 동의한 그 아이의 보호자들이에요."""
+    state = store.state()
+    return [state.users[uid] for uid in state.children[child_id].guardian_ids
+            if uid in state.users and (org_id, uid, "ai_processing", CONSENT_VERSION) in state.consents]
+
+
 def guardian_of(note):
     """분석 직전에 상담을 요청한 보호자가 지금 AI 처리에 동의했으면 그 보호자를 돌려줘요."""
     with store._lock:
@@ -37,11 +44,15 @@ def edit(user, booking_id, *, for_upload=False):
         original = state.consultation_notes.get(booking_id)
         box = {"note": deepcopy(original)}
         if for_upload:
-            box["booking_status"] = booking.status
+            box["booking"] = booking.__dict__
             parent = state.users.get(req.requester_id)
             box["guardian_ai_consent"] = _consented(state, req, user.org_id, parent)
             box["guardian"] = parent
         yield box
+        if "recording_started_at" in box:
+            booking.recording_started_at = since = box["recording_started_at"]
+            store.add_event(req, "consultation_recording_changed", actor_type="user", actor_id=user.id,
+                            booking_id=str(booking_id), recording=since is not None)
         if box["note"] != original:
             state.consultation_notes[booking_id] = box["note"]
 

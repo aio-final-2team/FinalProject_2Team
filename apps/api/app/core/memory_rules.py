@@ -3,8 +3,7 @@
 import re
 
 from app.core.errors import ApiError
-from app.core.constants import (CARE_NOTE_CATEGORIES, CARE_GENERAL_READ_LIMIT, CARE_CATEGORY_READ_LIMIT,
-                                RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH)
+from app.core.constants import CARE_NOTE_CATEGORIES, CARE_GENERAL_READ_LIMIT, RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
 from app.core.memory_selection import related_first
 from agents.guardrails.sensitive import SENSITIVE
 
@@ -108,16 +107,13 @@ def parent_candidates(candidates, body, names, existing=()):
 
 
 def prioritized_child_notes(rows, *, include_ids=False, query="", prompt_limits=False):
-    """A는 관련 메모부터 분류별·일반 상한까지, legacy는 기존 최신순으로 골라요."""
+    """투약·알레르기·귀가·건강 메모는 전부, 일반 메모는 상한까지 골라요. A는 관련 메모부터, legacy는 최신순이에요."""
     categorized, recent = [], []
-    counts = dict.fromkeys(CARE_NOTE_CATEGORIES, 0)
     for row in related_first(rows, query if prompt_limits else "", content=lambda row: row[1]):
         kind, content, category = row[:3]
         item = {"kind": kind, "content": content, **({"id": row[3]} if include_ids else {})}
         if category in CARE_NOTE_CATEGORIES:
-            if not prompt_limits or counts[category] < CARE_CATEGORY_READ_LIMIT:
-                categorized.append({**item, "category": category})
-                counts[category] += 1
+            categorized.append({**item, "category": category})
         elif len(recent) < CARE_GENERAL_READ_LIMIT:
             recent.append(item)
     return categorized + recent
