@@ -435,7 +435,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now yuchion-gpu-switch
 | `media` | 사진 폴더를 여러 서버가 같이 쓰는 NFS로 바꿔요 | `MEDIA_NFS_HOST` |
 | `node` | **추가 서버에만** 적어요. 마이그레이션·시드·주기 작업(beat)·화면은 띄우지 않아요 | `NODE_IP`(그 서버의 사설 주소), `COMPOSE_PROFILES`(`api`, `worker`, `api,worker` 중 하나) |
 
-**① 저장소를 밖으로.** RDS PostgreSQL 16, ElastiCache Redis(클러스터 모드 끔, TLS 켬), EFS를 같은 VPC에 만들고 보안그룹에서 우리 서버만 5432·6379·2049에 들어오게 해요. 옮기는 동안 서비스가 멈춰요.
+**① 저장소를 밖으로.** RDS PostgreSQL 16, ElastiCache Redis(클러스터 모드 끔, TLS 켬), EFS를 같은 VPC에 만들고 보안그룹에서 우리 서버만 5432·6379·2049에 들어오게 해요. 옮기는 동안 서비스가 멈춰요. 사진이 134MB일 때 74초였어요. 잰 값과 한 달 비용은 [저장소를 AWS 관리형으로 옮기면](../Docs/Step4/T55_실행증거/자원/managed/README.md)에 있어요.
 
 ```bash
 cd "$CHECKOUT_DIR"
@@ -560,18 +560,25 @@ sudo systemctl enable --now yuchion-node-switch
 
 API를 둘 띄우고 배포할 때 하나씩 바꿔요. 하나가 새 판으로 바뀌는 동안 다른 하나가 답해요. API 프로세스가 둘이라 화면이 몰릴 때 코어도 두 개를 써요. 잰 값은 [API를 둘 띄우고 하나씩 바꾸면](../Docs/Step4/T55_실행증거/자원/rolling_api/README.md)에 있어요.
 
-**켜기.** 앞단부터 바꾸고 배포해요.
+**켜기.** 두 번째 API를 먼저 띄우고, 답하는 것을 본 다음 앞단에 더해요. 이 순서면 켜는 동안에도 끊기지 않아요. `DB_MAX_CONNECTIONS`가 200이 아니면 먼저 적고 배포해 둬요. 그 배포는 DB가 새로 떠서 잠깐 끊겨요.
 
-1. `/etc/caddy/Caddyfile`을 복사해 두고, API로 보내는 곳을 5-9의 ③ 묶음으로 바꿔 주소에 `127.0.0.1:18000 127.0.0.1:18001`을 적어요. 아직 없는 주소는 앞단이 알아서 빼요.
-2. 화면으로 보내는 곳에는 `lb_try_duration 10s`를 더해요. 화면 서버가 새로 뜨는 1~2초 동안 요청이 실패하지 않고 기다려요.
+```bash
+cd "$CHECKOUT_DIR"
+sed -i '/^COMPOSE_PROFILES=/{/api2/!s/$/,api2/}' infra/team-server/.env.server   # worker,api2가 돼요
+GIT_SHA=$(git rev-parse HEAD) DEPLOYED_AT=$(date -Iseconds) infra/team-server/compose.sh up -d --no-deps --no-build --wait api2
+curl -fsS http://127.0.0.1:18001/health
+```
+
+그다음 `/etc/caddy/Caddyfile`을 복사해 두고 두 곳을 바꾼 뒤, `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`로 다시 읽혀요.
+
+- API로 보내는 곳: 5-9의 ③ 묶음으로 바꾸고 주소에 `127.0.0.1:18000 127.0.0.1:18001`을 적어요.
+- 화면으로 보내는 곳: 아래처럼 `lb_try_duration`을 더해요. 화면 서버가 새로 뜨는 1~2초 동안 요청이 실패하지 않고 기다려요.
 
 ```
 reverse_proxy 127.0.0.1:15173 {
 	lb_try_duration 10s
 }
 ```
-
-3. `.env.server`의 `COMPOSE_PROFILES`에 `api2`를 더하고(`worker,api2`), `DB_MAX_CONNECTIONS=200`을 적고 배포해요. `DB_MAX_CONNECTIONS`를 처음 바꾸는 배포는 DB가 새로 떠서 잠깐 끊겨요.
 
 **배포할 때 고르는 법.** `deploy.sh`가 새 이미지로 DB를 보고 스스로 골라요.
 
@@ -602,7 +609,7 @@ done
 
 **메모리와 DB 연결.** API가 하나 더 떠서 메모리를 그만큼 더 쓰고, DB 연결도 최대 `DB_POOL_SIZE` + 10개 늘어요.
 
-**끄기.** `COMPOSE_PROFILES`에서 `api2`를 지우고, 앞단에서 `127.0.0.1:18001`을 뺀 뒤 `docker stop -t 40 yuchion-server-api2-1 && docker rm yuchion-server-api2-1`을 실행해요.
+**끄기.** 켤 때의 반대 순서예요. 앞단에서 `127.0.0.1:18001`을 빼고 다시 읽힌 다음, `COMPOSE_PROFILES`에서 `api2`를 지우고 `docker stop -t 40 yuchion-server-api2-1 && docker rm yuchion-server-api2-1`을 실행해요.
 
 ## 6. 배포 확인
 
