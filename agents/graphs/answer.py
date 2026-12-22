@@ -216,9 +216,15 @@ def _quoted(quote, content):
     return re.sub(r"\s+", "", quote) in body or (len(parts) > 1 and all(part in body for part in parts))
 
 
+def _add_quote(entry, quote):
+    """card_evidence PK가 (card_id, chunk_id)라 같은 조각은 한 줄로 남긴다. 다른 구절을 또 인용했으면 버리지 않고 이어 적는다."""
+    if quote not in entry["quote"]:
+        entry["quote"] += "\n" + quote
+
+
 def _verified_evidence(items, by_id, *, strict=False):
     evidence = []
-    seen = set()
+    seen = {}
     valid = True
     for item in items:
         if not isinstance(item, dict):
@@ -231,9 +237,9 @@ def _verified_evidence(items, by_id, *, strict=False):
             valid = False
             continue
         if key in seen:
-            continue  # card_evidence PK가 (card_id, chunk_id)라 같은 조각은 한 번만 남긴다
-        seen.add(key)
-        entry = {"chunk_id": chunk["chunk_id"], "quote": quote, "score": chunk["score"]}
+            _add_quote(seen[key], quote)
+            continue
+        entry = seen[key] = {"chunk_id": chunk["chunk_id"], "quote": quote, "score": chunk["score"]}
         if key[0] in PERSONAL:
             entry.update({k: chunk[k] for k in ("source", *PERSONAL[key[0]], "title")})
         evidence.append(entry)
@@ -274,14 +280,15 @@ def _verify(answer, candidates, trace, question=None):
     if not facts_valid:
         facts = []
     if bool(answer.get("partial")) and facts_valid:
-        evidence = []
-        seen = set()
+        seen = {}
         for fact in facts:
             for item in fact["evidence"]:
                 key = _evidence_key(item)
-                if key not in seen:
-                    seen.add(key)
-                    evidence.append(item)
+                if key in seen:
+                    _add_quote(seen[key], item["quote"])
+                else:
+                    seen[key] = dict(item)
+        evidence = list(seen.values())
         no_evidence = bool(answer.get("no_evidence")) or not evidence
     partial = (bool(answer.get("partial")) and facts_valid and bool(evidence) and bool(unanswered)
                and (no_evidence or conflict))

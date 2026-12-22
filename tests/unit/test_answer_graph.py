@@ -114,6 +114,16 @@ def test_partial_answer_keeps_cited_facts_and_adds_fixed_unanswered_text():
     assert "facts의 각 사실 문장을 같은 facts 항목의 evidence 인용과 따로 대조" in checker.system
 
 
+def test_partial_facts_from_one_chunk_keep_both_quotes():
+    chunks = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일입니다. 준비물은 흰 양말입니다.", "score": 0.9}]
+    quotes = ["재롱잔치는 12월 12일입니다.", "준비물은 흰 양말입니다."]
+    result = draft_answer("재롱잔치 날짜와 준비물, 하원 시간 알려주세요", lambda *_: chunks, Writer({
+        "text": "", "evidence": [], "facts": [{"text": quote, "evidence": [{"chunk_id": 21, "quote": quote}]} for quote in quotes],
+        "no_evidence": True, "conflict": False, "partial": True, "unanswered": ["하원 시간"]}), Checker())
+    assert [item["quote"] for item in result["evidence"]] == ["\n".join(quotes)]
+    assert [fact["evidence"][0]["quote"] for fact in result["facts"]] == quotes  # 문장마다의 인용은 섞이지 않는다
+
+
 def test_partial_answer_requires_verbatim_citation_and_question_substring():
     question = "재롱잔치 날짜와 하원 시간이 바뀌는지 알려주세요"
     chunks = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일입니다.", "score": 0.9}]
@@ -169,7 +179,7 @@ def test_same_chunk_cited_twice_is_kept_once():
                                                   {"chunk_id": "1", "quote": "겨울방학"}],
         "no_evidence": False, "conflict": False}), Checker())
     assert [item["chunk_id"] for item in result["evidence"]] == [1]
-    assert result["evidence"][0]["quote"] == "12월 24일"
+    assert result["evidence"][0]["quote"] == "12월 24일\n겨울방학"  # 검사 AI와 담임이 두 구절을 다 본다
 
 
 def test_forged_quote_is_removed():
