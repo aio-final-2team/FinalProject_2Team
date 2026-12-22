@@ -1,0 +1,13 @@
+237초 스냅샷 완료
+attaching
+255초 디스크 (id) 붙임
+2026-12-22 19:29:19.424 UTC [40] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-12-22 19:29:19.495 UTC [40] LOG:  redo starts at 0/C57F7278
+2026-12-22 19:29:19.740 UTC [40] LOG:  redo done at 0/C5805040 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.24 s
+2026-12-22 19:29:19.959 UTC [1] LOG:  database system is ready to accept connections
+DB 문의 545 카드 577 사진 1301 마지막 글 2026-12-22 23:45:00+00
+DB 전체를 끝까지 읽음(pg_dump) 바이트 61373147
+사진 파일 내용 같음 1301 · 다르거나 없음 0
+313초 DB 확인 끝
+detaching
+340초 떼고 지움

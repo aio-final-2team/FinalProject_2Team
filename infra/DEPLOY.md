@@ -416,6 +416,16 @@ sudo systemctl daemon-reload && sudo systemctl enable --now yuchion-gpu-switch
 
 **첫 켜기 확인.** 일꾼이 뜨면 GPU 서버를 한 번 껐다가 다시 켜 봐요. 켠 뒤 1분 안에 `docker logs yuchion-gpu-worker-media-1`에 `ready`가 새로 찍혀야 해요. 디스크를 안 채운 서버는 처음 켤 때 2분 46초가 걸렸어요. 몰린 사진을 기본 서버가 다 끝낸 뒤에야 GPU 서버가 준비될 수 있어요.
 
+**너무 오래 켜져 있으면 스스로 꺼지게 하기.** 스위치와 일꾼이 둘 다 고장 나도 요금이 계속 나가지 않게, GPU 서버 안에 시간 제한을 하나 더 둬요. 켤 때마다 처음부터 세요.
+
+```bash
+# GPU 서버. 저장소의 infra/aws/max-on.sh를 옮겨 와서 한 번만 실행해요.
+sudo bash max-on.sh 4h                              # 추가 서버(5-10)는 16h
+systemctl list-timers yuchion-max-on.timer          # 언제 꺼질지 나와요. 없애려면 sudo bash max-on.sh off
+```
+
+시간이 되면 하던 사진을 마치고 꺼지고, 남은 사진은 기본 서버가 이어서 정리해요. 사진 700장을 정리하는 도중에 꺼지게 해 봤을 때 잃거나 두 번 처리한 사진은 없었어요([잰 값](../Docs/Step4/T55_실행증거/자원/server_guard/README.md)). 이미지를 만드는 도중이면 거기서 멈추고, 다음에 켜질 때 다시 만들어요. 켜 둔 시간이 이미 제한을 넘었으면 실행하자마자 꺼져요. AWS CloudWatch 알람으로 끄는 방법은 쓰지 않아요. 알람은 상태가 바뀔 때만 서버를 꺼서, 꺼진 뒤 바로 다시 켜지면 두 번째부터 끄지 않았어요.
+
 **확인.** 언제 켜고 껐는지는 기본 서버의 `journalctl -u yuchion-gpu-switch`, 일꾼은 GPU 서버의 `journalctl -u yuchion-gpu-worker`에 남아요. `.env.server`에서 `GPU_START_AT` 같은 값을 바꾸면 `sudo systemctl restart yuchion-gpu-switch`로 다시 읽게 해요. `PHOTO_AI_BACKEND`처럼 사진 정리가 읽는 값을 바꿨다면 `infra/gpu-worker/share.sh pause`와 `publish`를 차례로 실행해야 GPU 일꾼에게도 전해져요.
 
 **기본 서버의 기종 바꾸기.** `infra/gpu-worker/resize.sh`가 기종과 환경 파일을 같이 바꿔요. 컨테이너 한도가 기종마다 달라서, 바꿀 기종에 맞춘 환경 파일(`.env.server.4core`처럼)을 먼저 서버에 만들어 둬요. 서비스가 몇 분 끊기고, 자리가 없는 기종이면 다음에 적은 기종으로 켜요. 끊지 않고 바꾸려면 5-12를 써요.
@@ -496,7 +506,7 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 - **CPU는 두 가지를 보고 큰 쪽을 써요.** 하나는 기본 서버 전체, 하나는 API예요. API는 프로세스가 하나라 서버의 코어가 남아 있어도 한 코어를 다 쓰면 화면이 느려져요. 그래서 API는 한 코어를 100%로 봐요. API를 둘 띄웠으면(5-11) 둘의 평균이에요.
 - **끄는 기준은 켜는 기준의 절반보다 낮게 둬요.** 두 대가 나눠 받으면 한 대가 쓰는 CPU가 절반쯤으로 내려가요. 절반보다 높게 두면 켜자마자 끌 때가 돼서 켜기와 끄기를 되풀이해요.
 - **추가 서버가 없어도 서비스는 돌아요.** 못 켜지거나 도중에 죽으면 앞단이 기본 서버로만 보내요. 전원이 갑자기 끊기면 그 서버가 하던 문의와 사진은 잃지 않지만 10분쯤 늦을 수 있어요.
-- **켜진 채로 남지 않아요.** 기본 서버가 10분 동안 안 보이면 추가 서버가 스스로 꺼져요.
+- **켜진 채로 남지 않아요.** 기본 서버가 10분 동안 안 보이면 추가 서버가 스스로 꺼져요. 켜진 시간의 제한도 따로 둬요. `max-on.sh 16h`를 추가 서버에서 실행해요(5-8). 평일 켜 두는 시간(10시간 20분)과 하루 한도(4시간)를 더한 것보다 길게 잡은 값이에요.
 - **판이 어긋나지 않아요.** 추가 서버는 기본 서버가 배포를 마치고 내보낸 코드와 설정만 써요.
 
 **정한 시간에는 켜 두기.** 언제 바쁜지 알고 있으면 `.env.server`에 `NODE_KEEP_ON=1-5 08:30-18:30`처럼 적어요. 월요일이 1이고 한국 시각이에요. 비우면 바쁠 때만 켜요.
@@ -812,6 +822,60 @@ infra/backup/restore.sh backups/<시각> --yes
 # infra/backup/restore.sh backups/<시각> "$SERVER_ENV_FILE" --yes
 ```
 
+### 7-3. 매일 디스크 스냅샷 · 서버 고장 알람
+
+7-2의 백업은 같은 서버 디스크에 남아서, 디스크가 통째로 고장 나면 같이 없어져요. 그래서 AWS가 매일 새벽 04:30~05:30 사이에 기본 서버의 디스크를 통째로 찍어 7일 동안 보관하게 해요. 표 하나만 되살릴 때는 7-2가 편하니 둘 다 써요.
+
+**켜기.** AWS 관리 권한이 있는 컴퓨터에서 한 번만 실행해요. `BASE_ID`는 기본 서버의 인스턴스 ID예요.
+
+```bash
+# 1. AWS가 스냅샷을 찍을 때 쓰는 역할
+aws iam create-role --role-name yuchion-snapshot --assume-role-policy-document \
+  '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"dlm.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam attach-role-policy --role-name yuchion-snapshot \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AWSDataLifecycleManagerServiceRole
+# 2. 기본 서버의 디스크에 이름표. 이 이름표가 있는 디스크만 찍어요
+disk=$(aws ec2 describe-instances --instance-ids "$BASE_ID" --output text \
+  --query 'Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId')
+aws ec2 create-tags --resources "$disk" --tags Key=yuchion-backup,Value=daily
+# 3. 매일 찍고 7일 보관(시각은 UTC. 19:30이 한국 04:30)
+aws dlm create-lifecycle-policy --description "yuchion daily" --state ENABLED \
+  --execution-role-arn "$(aws iam get-role --role-name yuchion-snapshot --query Role.Arn --output text)" \
+  --policy-details '{"PolicyType":"EBS_SNAPSHOT_MANAGEMENT","ResourceTypes":["VOLUME"],
+    "TargetTags":[{"Key":"yuchion-backup","Value":"daily"}],
+    "Schedules":[{"Name":"daily","CreateRule":{"CronExpression":"cron(30 19 * * ? *)"},
+      "RetainRule":{"Interval":7,"IntervalUnit":"DAYS"},"TagsToAdd":[{"Key":"Name","Value":"yuchion-daily"}]}]}'
+# 4. 기본 서버의 AWS 상태 검사가 3분 내리 실패하면 울리는 알람
+aws cloudwatch put-metric-alarm --alarm-name yuchion-base-down --namespace AWS/EC2 --metric-name StatusCheckFailed \
+  --dimensions Name=InstanceId,Value="$BASE_ID" --statistic Maximum --period 60 --evaluation-periods 3 \
+  --threshold 1 --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data breaching
+```
+
+- **기본 서버를 바꾸면(5-12) 2번과 4번을 새 서버 ID로 다시 실행해요.** 저절로 넘어가지 않아요.
+- 알람은 AWS 콘솔의 CloudWatch에서 봐요. 따로 알려 주지는 않아요. 서버는 살아 있는데 API만 멈춘 것은 이 알람이 못 잡아요.
+- 스냅샷 값은 한 달에 $5.4쯤으로 계산했어요. 디스크 40GB와 하루에 바뀐 양(배포가 많던 밤에 8시간 동안 9.7GB)으로 어림한 값이라, 배포가 잦으면 더 나와요.
+
+**되살리기.** 스냅샷으로 새 디스크를 만들어 시험 서버에 붙이고, 그 안의 DB를 따로 띄워 확인해요. 기본 서버는 건드리지 않아요.
+
+```bash
+# AWS 관리 권한이 있는 컴퓨터. TEST_ID는 기본 서버와 같은 구역(AZ)에 있는 시험 서버예요
+aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Name,Values=yuchion-daily \
+  --query 'sort_by(Snapshots,&StartTime)[].[SnapshotId,StartTime]' --output text
+vol=$(aws ec2 create-volume --snapshot-id "$SNAPSHOT_ID" --availability-zone "$AZ" --volume-type gp3 \
+  --volume-initialization-rate 300 --query VolumeId --output text)
+aws ec2 wait volume-available --volume-ids "$vol"
+aws ec2 attach-volume --volume-id "$vol" --instance-id "$TEST_ID" --device /dev/sdf
+
+# 시험 서버. DISK는 lsblk에 새로 보이는 디스크의 첫 파티션이에요(예: /dev/nvme1n1p1)
+sudo mkdir -p /mnt/restore && sudo mount "$DISK" /mnt/restore
+docker run -d --name restore-db \
+  -v /mnt/restore/var/lib/docker/volumes/yuchion-server_postgres_data/_data:/var/lib/postgresql/data pgvector/pgvector:pg16
+docker exec restore-db psql -U yuchion -d yuchion -c 'select count(*) from requests'
+# 사진은 /mnt/restore/var/lib/docker/volumes/yuchion-server_media_data/_data에 있어요
+```
+
+글과 사진을 올리는 도중에 찍은 스냅샷으로 되살려 봤어요. DB가 스스로 복구하고 떴고, 문의 545건·카드 577장·사진 1,301장이 찍을 때와 같았어요. 사진은 파일 내용까지 모두 맞았어요. 스냅샷이 완성된 뒤 확인을 마치기까지 1분 16초 걸렸어요. 이 확인은 손으로 찍은 스냅샷으로 했고, 매일 자동으로 찍히는 스냅샷은 만들어지는 것까지 봤어요. 원본은 [잰 값](../Docs/Step4/T55_실행증거/자원/server_guard/README.md)에 있어요.
+
 ## 8. 모바일 앱 배포 (compose와 별개)
 
 > Capacitor 8.6.3과 `apps/web/android/` 프로젝트가 레포에 있습니다(앱 ID `kr.co.yuchion.app`, 최소 SDK 24, 목표 SDK 36, 자바 21). 빌드에는 Android Studio(Android SDK)가 필요합니다.
@@ -886,3 +950,4 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 5-10에 정한 요일과 시간에는 추가 서버를 켜 두는 `NODE_KEEP_ON`을 더했어요. 비우면 전과 같아요. |
 | 2026-12-23 | 태웅 | GPU 서버의 사진 일꾼이 받은 메모리를 다시 쓰게 하고, 아이 분류기를 스레드 하나로 배우게 했어요. 따로 적을 환경 값은 없어요. |
 | 2026-12-23 | 태웅 | 5-10의 추가 서버가 전원이 갑자기 끊겼다 켜질 때, Docker가 먼저 띄운 옛 컨테이너를 바로 끄게 했어요. 따로 적을 환경 값은 없어요. |
+| 2026-12-23 | 태웅 | 7-3에 매일 디스크 스냅샷과 서버 고장 알람을 켜는 법·되살리는 법을, 5-8·5-10에 너무 오래 켜진 서버가 스스로 꺼지게 하는 `infra/aws/max-on.sh`를 더했어요. |
