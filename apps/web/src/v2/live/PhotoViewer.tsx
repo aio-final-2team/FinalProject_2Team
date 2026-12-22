@@ -21,7 +21,7 @@ function FaceTaggedPhoto({ p, name }: { p: ViewPhoto; name: (id: string) => stri
         const [x1, y1, x2, y2] = f.box; const [w, h] = size;
         const q = f.decision === "ambiguous" || !f.child_id;
         const label = q ? "누구?" : name(f.child_id!);
-        const tag = <span style={{ position: "absolute", left: "50%", top: "calc(100% + 4px)", transform: "translateX(-50%)", whiteSpace: "nowrap", lineHeight: "18px", fontSize: 12, fontWeight: 700, padding: "1px 7px", borderRadius: 7, background: q ? "var(--blue)" : "#fff", color: q ? "#fff" : "var(--ink)" }}>{label}</span>;
+        const tag = <span style={{ position: "absolute", left: "50%", top: "calc(100% + 4px)", transform: "translateX(-50%)", whiteSpace: "nowrap", lineHeight: "18px", fontSize: 12, fontWeight: 700, padding: "1px 7px", borderRadius: 7, background: q ? "var(--blue-fill)" : "#fff", color: q ? "#fff" : "var(--ink)" }}>{label}</span>;
         const st: React.CSSProperties = { position: "absolute", left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%`, borderRadius: 10, border: q ? "2px dashed #fff" : "2px solid rgba(255,255,255,.95)", boxShadow: "0 0 0 1px rgba(0,0,0,.25)" };
         return q ? <Link key={f.id} to="/teacher/photos/faces" aria-label="누구인지 고르기" style={st}>{tag}</Link> : <span key={f.id} style={st}>{tag}</span>;
       })}

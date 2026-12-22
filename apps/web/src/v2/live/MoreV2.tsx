@@ -218,7 +218,7 @@ export function CalendarV2() {
                   style={{ height: 44, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
                   <span className="num" style={{ width: 30, height: 30, borderRadius: 15, display: "grid", placeItems: "center", fontSize: 15, fontWeight: isSel || isToday ? 700 : 500,
                     background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 ? "#D14343" : "var(--ink)" }}>{Number(d.slice(8))}</span>
-                  <span style={{ width: 5, height: 5, borderRadius: 3, background: warn ? "var(--lav)" : has ? "var(--blue)" : "transparent" }} />
+                  <span style={{ width: 5, height: 5, borderRadius: 3, background: warn ? "var(--lav)" : has ? "var(--blue-fill)" : "transparent" }} />
                 </button>
               );
             })}
@@ -420,7 +420,7 @@ export function NotificationsV2() {
           <section className="card flush"><div className="list">
             {items.map((i) => (
               <button key={i.id} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => open(i)}>
-                <span style={{ width: 8, height: 8, borderRadius: 4, background: i.read_at ? "transparent" : "var(--blue)", flex: "none" }} />
+                <span style={{ width: 8, height: 8, borderRadius: 4, background: i.read_at ? "transparent" : "var(--blue-fill)", flex: "none" }} />
                 <div className="f1"><p className="t" style={{ fontWeight: i.read_at ? 500 : 700 }}>{i.title}</p>{i.body && <p className="m">{i.body}</p>}</div>
                 <span className="cap num">{kstHm(i.deliver_after)}</span>
               </button>

@@ -76,7 +76,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
         <div className="row" style={{ gap: 14 }}>
           <button type="button" aria-pressed={p.liked_by_me} aria-label="좋아요" onClick={() => like.mutate()} style={{ fontSize: 22, color: p.liked_by_me ? "#E5484D" : "var(--ink)" }}>{p.liked_by_me ? "♥" : "♡"}</button>
           <button type="button" aria-label="댓글" onClick={onComments} style={{ fontSize: 15, fontWeight: 600 }}>댓글</button>
-          {p.photos.length > 1 && <span className="row f1" style={{ justifyContent: "center", gap: 4 }}>{p.photos.map((ph, i) => <i key={ph.id} style={{ width: 6, height: 6, borderRadius: 3, background: i === at ? "var(--blue)" : "var(--fill2)" }} />)}</span>}
+          {p.photos.length > 1 && <span className="row f1" style={{ justifyContent: "center", gap: 4 }}>{p.photos.map((ph, i) => <i key={ph.id} style={{ width: 6, height: 6, borderRadius: 3, background: i === at ? "var(--blue-fill)" : "var(--fill2)" }} />)}</span>}
         </div>
         {p.like_count > 0 && <p style={{ fontWeight: 700, fontSize: 14 }}>좋아요 {p.like_count}개</p>}
         <p style={{ fontSize: 15, lineHeight: 1.5 }}><b>{who}</b> {long && !more ? <>{p.body.slice(0, 60)}… <button type="button" className="cap" onClick={() => setMore(true)}>더 보기</button></> : p.body}</p>

@@ -68,7 +68,7 @@ export default function FacesV2() {
     <>
       <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>사진 속 아이 확인</h1><p className="sub num">{fromNotes ? "" : "2 / 5 · "}{list.length ? `${list.length}개 중 ${list.length - left.length}개 확인` : processing ? "사진을 정리하고 있어요" : "사진 속 아이를 확인해요"}</p></div></header>
       <main className="main">
-        {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--fill2)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue)", transition: "width .3s" }} /></div>}
+        {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--fill2)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue-fill)", transition: "width .3s" }} /></div>}
         {cur ? (
           <>
             <AiLine who="사진 AI">표시한 얼굴이 누구인지 골라 주세요. 고른 뒤 확정하기를 눌러야 이름이 저장돼요.</AiLine>
@@ -83,7 +83,7 @@ export default function FacesV2() {
                       style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: 14, background: on ? "var(--tint)" : "var(--fill)", boxShadow: on ? "inset 0 0 0 2px var(--blue)" : "none" }}>
                       <Face name={kid(c.child_id)?.display_name ?? "?"} photo={kid(c.child_id)?.profile_photo} size={40} />
                       <div className="f1" style={{ minWidth: 0 }}><p className="t">{kid(c.child_id)?.display_name}</p><p className="m num">등록된 얼굴과 {c.percent}% 비슷해요</p></div>
-                      <span aria-hidden style={{ flex: "none", width: 24, height: 24, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue)" : "var(--card)", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)" }}>{on && <Check />}</span>
+                      <span aria-hidden style={{ flex: "none", width: 24, height: 24, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue-fill)" : "var(--card)", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)" }}>{on && <Check />}</span>
                     </button>
                   );
                 })}

@@ -307,7 +307,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
                         {editing !== i && <span className="m" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", marginTop: 4, color: "var(--ink2)" }}>{a.text}</span>}
                         {on && !working && editing !== i && <button type="button" onClick={(e) => { e.preventDefault(); setEditing(i); }} style={{ marginTop: 6, color: "var(--blue)", fontWeight: 700, fontSize: 14, display: "inline-flex", alignItems: "center", gap: 4 }}>{I_PEN} 문장 고치기</button>}
                       </span>
-                      <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: on ? "var(--blue)" : "transparent", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)", color: "#fff", transition: "background .15s ease" }}>
+                      <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: on ? "var(--blue-fill)" : "transparent", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)", color: "#fff", transition: "background .15s ease" }}>
                         {on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
                       </span>
                     </label>

@@ -81,7 +81,7 @@ export default function InboxV2() {
           <>
             {urgent.map((i) => (
               <Link key={i.id} to={`/teacher/inbox/${i.id}`} className="now urg" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "12px 14px" }}>
-                <span className="ibx" style={{ background: "var(--card)", color: "var(--navy)" }}><Siren /></span>
+                <span className="ibx" style={{ background: "#fff", color: "#0B1F3A" }}><Siren /></span>
                 <div className="f1" style={{ minWidth: 0 }}>
                   <p className="w" style={{ fontSize: 16 }}>{i.child_name ? `${i.child_name} · ` : ""}{i.title}</p>
                   <p className="d" style={{ fontSize: 13 }}>긴급 {KIND[i.request_type ?? ""] ?? "문의"} · {i.status_label}</p>

@@ -2,10 +2,10 @@
 .v2{--page:#EEF2FD;--card:#FFFFFF;--ink:#0B1F3A;--ink2:#4E5B74;--ink3:#8994AB;
 --sep:rgba(11,31,58,.09);/* 면 색 규칙(12/21): 바탕(--page) 위에는 흰 면(--card)만 놓는다. 회색 상자(--fill·--fill2)는 흰 카드·시트 안에서만. 보조 버튼은 --btn2 */
 --fill:#F1F4FA;--fill2:#E6EBF6;--btn2:#DCE3FA;
---blue:#2F5BEA;--blue-ink:#2449C9;--tint:rgba(47,91,234,.11);--ring:#A9BCF7;
+--blue:#2F5BEA;--blue-fill:#2F5BEA;--blue-ink:#2449C9;--tint:rgba(47,91,234,.11);--ring:#A9BCF7;
 --mint:#34C79A;--ok:#127A5C;--mint-tint:rgba(52,199,154,.15);
 --lav:#5A4FD8;--lav-tint:rgba(90,79,216,.09);--navy:#0B1F3A;
---shadow:0 1px 2px rgba(11,31,58,.04),0 6px 18px rgba(11,31,58,.05);
+--shadow:0 1px 2px rgba(11,31,58,.04),0 6px 18px rgba(11,31,58,.05);--lift:0 8px 20px rgba(11,31,58,.16);
 --body:var(--font-sans);
 --disp:"Dunggeunmiso",var(--font-display);}
 .v2 *{box-sizing:border-box;margin:0;padding:0}
@@ -24,15 +24,15 @@
 .v2 .acts{display:flex;align-items:center}
 .v2 .ib44{width:44px;height:44px;display:grid;place-items:center;position:relative;border-radius:22px;color:var(--ink)}
 .v2 .ib44.blue{color:var(--blue)}
-.v2 .ib44 .bd{position:absolute;top:5px;right:3px;min-width:18px;height:18px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;border:2px solid var(--page)}
+.v2 .ib44 .bd{position:absolute;top:5px;right:3px;min-width:18px;height:18px;border-radius:9px;background:var(--blue-fill);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;border:2px solid var(--page)}
 .v2 .back{display:inline-flex;align-items:center;gap:0;color:var(--blue);font-size:16px;font-weight:500;height:32px;margin-left:-6px}
 .v2 .txtbtn{color:var(--blue);font-weight:700;font-size:16px;height:44px;display:grid;place-items:center;padding:0 6px}
 .v2 .txtbtn.off{color:var(--ink3)}
 .v2 .main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:2px 16px 100px;display:flex;flex-direction:column;gap:12px}
 .v2 .main.nb{padding-bottom:20px}
 .v2 .main.bb{padding-bottom:150px}
-.v2 .now{background:var(--blue);color:#fff;border-radius:18px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:3px;box-shadow:0 8px 20px rgba(47,91,234,.26)}
-.v2 .now.urg{background:var(--navy);box-shadow:0 8px 20px rgba(11,31,58,.22)}
+.v2 .now{background:var(--blue-fill);color:#fff;border-radius:18px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:3px;box-shadow:var(--lift)}
+.v2 .now.urg{background:var(--navy)}
 .v2 .now .k{font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.9)}
 .v2 .now .w{font-size:18px;font-weight:700;line-height:1.35}
 .v2 .now .d{font-size:14px;color:rgba(255,255,255,.86)}
@@ -105,16 +105,16 @@
 /* 보조 버튼(12/21): 회색은 바탕과 섞여 경계가 안 보여서, 연한 파랑 바탕 + 파랑 글씨 하나로 */
 .v2 .btn.gray{background:var(--btn2);color:var(--blue-ink)}
 .v2 .btn.sm{height:36px;font-size:14px;border-radius:10px;padding:0 12px}
-.v2 .btn.pri{background:var(--blue);color:#fff}
+.v2 .btn.pri{background:var(--blue-fill);color:#fff}
 .v2 .btn.f1{flex:1}
 .v2 .bbar{position:absolute;left:0;right:0;bottom:0;padding:10px 16px 34px;background:rgba(238,242,253,.86);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-top:.5px solid var(--sep);display:flex;flex-direction:column;gap:8px}
-.v2 .b1{height:52px;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;font-size:17px;display:grid;place-items:center;width:100%}
+.v2 .b1{height:52px;border-radius:14px;background:var(--blue-fill);color:#fff;font-weight:700;font-size:17px;display:grid;place-items:center;width:100%}
 .v2 .b1.off{background:#D5DBE8;color:var(--ink2)}
 .v2 .why{font-size:13px;color:var(--ink2);text-align:center;font-weight:500}
 .v2 .tabs{position:absolute;left:0;right:0;bottom:0;height:84px;padding:7px 2px 0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:rgba(255,255,255,.84);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-top:.5px solid rgba(11,31,58,.12)}
 .v2 .tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--ink2);position:relative;letter-spacing:-.02em;white-space:nowrap}
 .v2 .tabs a.on{color:var(--blue)}
-.v2 .tabs .nb{position:absolute;top:-3px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;border:2px solid #fff}
+.v2 .tabs .nb{position:absolute;top:-3px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--blue-fill);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;border:2px solid #fff}
 .v2 .hbar{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:var(--ink);transform:translateX(-50%);opacity:.9}
 .v2 .dark .hbar{background:#fff}
 .v2 .list{display:flex;flex-direction:column}
@@ -130,10 +130,10 @@
 .v2 .li .m{font-size:13px;color:var(--ink2)}
 .v2 .steps{display:grid;grid-template-columns:repeat(5,1fr);position:relative;padding:2px 0}
 .v2 .steps::before{content:"";position:absolute;left:10%;right:10%;top:9px;height:2px;background:#D5DBE8}
-.v2 .steps .fill{position:absolute;left:10%;top:9px;height:2px;background:var(--blue)}
+.v2 .steps .fill{position:absolute;left:10%;top:9px;height:2px;background:var(--blue-fill)}
 .v2 .steps div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--ink2);position:relative}
 .v2 .steps i{width:18px;height:18px;border-radius:50%;background:var(--page);box-shadow:inset 0 0 0 2px #C3CCDF;display:grid;place-items:center}
-.v2 .steps .d i{background:var(--blue);box-shadow:none;color:#fff}
+.v2 .steps .d i{background:var(--blue-fill);box-shadow:none;color:#fff}
 .v2 .steps .c i{background:var(--card);box-shadow:inset 0 0 0 5px var(--blue)}
 .v2 .steps .c{color:var(--blue-ink);font-weight:800}
 .v2 .steps .d{color:var(--ink)}
@@ -157,11 +157,11 @@
 .v2 .cell{position:relative}
 .v2 .cell .multi{position:absolute;top:6px;right:6px;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 .v2 .sel{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:1.5px solid #fff;background:rgba(0,0,0,.18);display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
-.v2 .sel.on{background:var(--blue);border-color:#fff}
+.v2 .sel.on{background:var(--blue-fill);border-color:#fff}
 .v2 .dim{opacity:.35;filter:grayscale(.6)}
 .v2 .dots{display:flex;gap:4px;justify-content:center}
 .v2 .dots i{width:6px;height:6px;border-radius:50%;background:#C3CCDF}
-.v2 .dots i.on{background:var(--blue)}
+.v2 .dots i.on{background:var(--blue-fill)}
 .v2 .cnt{position:absolute;top:10px;right:10px;background:rgba(11,31,58,.6);color:#fff;font-size:12px;font-weight:600;border-radius:12px;padding:3px 9px}
 .v2 .tag{position:absolute;background:rgba(11,31,58,.78);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:4px 8px;white-space:nowrap}
 .v2 .tag::before{content:"";position:absolute;left:50%;top:-5px;margin-left:-5px;border:5px solid transparent;border-top:0;border-bottom-color:rgba(11,31,58,.78)}
@@ -177,7 +177,7 @@
 .v2 .post .likes{font-size:14px;font-weight:700;padding:2px 12px}
 .v2 .post .cp{font-size:14px;padding:2px 12px;line-height:1.5}
 .v2 .post .cm{font-size:14px;color:var(--ink2);padding:4px 12px 12px}
-.v2 .ring{padding:2px;border-radius:50%;background:var(--blue)}
+.v2 .ring{padding:2px;border-radius:50%;background:var(--blue-fill)}
 .v2 .ring>.av{box-shadow:0 0 0 2px #fff}
 .v2 .scrim{position:absolute;inset:0;background:rgba(11,31,58,.38)}
 .v2 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;padding:8px 16px 34px;display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px rgba(11,31,58,.18)}
@@ -194,12 +194,12 @@
 .v2 .under b{color:var(--blue-ink)}
 .v2 .bub{max-width:82%;padding:10px 13px;border-radius:18px;font-size:15px;line-height:1.5}
 .v2 .bub.in{background:var(--card);border-bottom-left-radius:6px;align-self:flex-start;box-shadow:var(--shadow)}
-.v2 .bub.me{background:var(--blue);color:#fff;border-bottom-right-radius:6px;align-self:flex-end}
+.v2 .bub.me{background:var(--blue-fill);color:#fff;border-bottom-right-radius:6px;align-self:flex-end}
 .v2 .bub.draft{background:var(--card);align-self:flex-end;border-bottom-right-radius:6px;box-shadow:inset 0 0 0 1.5px var(--lav)}
 .v2 .bub.ans{background:var(--card);align-self:flex-start;border-bottom-left-radius:6px;box-shadow:var(--shadow)}
 .v2 .meta{font-size:12px;color:var(--ink2)}
 .v2 .inp{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:22px;height:44px;padding:0 6px 0 16px;box-shadow:inset 0 0 0 1px var(--sep);font-size:15px;color:var(--ink3)}
-.v2 .inp .go{width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;margin-left:auto}
+.v2 .inp .go{width:34px;height:34px;border-radius:50%;background:var(--blue-fill);color:#fff;display:grid;place-items:center;margin-left:auto}
 .v2 .inp .go.off{background:#D5DBE8}
 .v2 .toast{position:absolute;left:16px;right:16px;bottom:96px;background:var(--navy);color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;box-shadow:0 10px 24px rgba(11,31,58,.3)}
 .v2 .toast .u{margin-left:auto;color:#A9BCF7;font-weight:700}
@@ -233,7 +233,7 @@ html.v2-on button[aria-label$="모드로 바꾸기"]{display:none}
   .v2 .side a:hover{background:var(--page)}
   .v2 .side a.on{background:rgba(47,91,234,.08);color:var(--blue)}
   .v2 .side a svg{width:20px;height:20px;flex-shrink:0}
-  .v2 .side .nb{order:2;margin-left:auto;min-width:20px;height:20px;border-radius:10px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+  .v2 .side .nb{order:2;margin-left:auto;min-width:20px;height:20px;border-radius:10px;background:var(--blue-fill);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px}
 }
 /* 기존 선생님 틀 안에 넣을 때: 틀이 왼쪽 메뉴·아래 탭 바를 그리므로 캔버스 탭은 감추고, 아래 탭 바 높이만큼 화면을 줄인다 */
 .v2.v2-in{display:block;min-height:0}
@@ -293,8 +293,8 @@ html.v2-on button[aria-label$="모드로 바꾸기"]{display:none}
 .v2 .under button.on::after{content:"";position:absolute;left:0;right:0;bottom:-.5px;height:2px;background:var(--ink);border-radius:2px}
 
 /* 다크(12/18 성주: 전체 > 화면 모드). 색 이름은 그대로 두고 값만 바꾼다. 기기 설정 다크 + 직접 고른 다크 둘 다 */
-:root[data-theme="dark"] .v2{--btn2:rgba(91,130,245,.22);--page:#0B1220;--card:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#7D88A1;--sep:rgba(255,255,255,.1);--fill:#1E2839;--fill2:#28334A;--blue:#5B82F5;--blue-ink:#A9BEFF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#4BD3A6;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.14);--navy:#22304F;--shadow:none}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2{--btn2:rgba(91,130,245,.22);--page:#0B1220;--card:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#7D88A1;--sep:rgba(255,255,255,.1);--fill:#1E2839;--fill2:#28334A;--blue:#5B82F5;--blue-ink:#A9BEFF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#4BD3A6;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.14);--navy:#22304F;--shadow:none}}
+:root[data-theme="dark"] .v2{--btn2:rgba(91,130,245,.22);--page:#0B1220;--card:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#8A95AD;--sep:rgba(255,255,255,.1);--fill:#1E2839;--fill2:#28334A;--blue:#7193F7;--blue-fill:#3A5FDB;--blue-ink:#A9BEFF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#4BD3A6;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.14);--navy:#22304F;--shadow:none;--lift:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2{--btn2:rgba(91,130,245,.22);--page:#0B1220;--card:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#8A95AD;--sep:rgba(255,255,255,.1);--fill:#1E2839;--fill2:#28334A;--blue:#7193F7;--blue-fill:#3A5FDB;--blue-ink:#A9BEFF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#4BD3A6;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.14);--navy:#22304F;--shadow:none;--lift:none}}
 /* 화면 모드는 전체 > 화면 모드에서 바꾼다. v2 화면에서는 떠 있는 전환 버튼을 숨긴다 */
 html.v2-on [data-theme-toggle]{display:none}
 :root[data-theme="dark"] .v2 .bbar{background:rgba(11,18,32,.86)}

@@ -46,8 +46,8 @@ function Thumb({ p, tag, q, on, num, dim, onClick }: { p: P; tag?: string; q?: b
   const body = (
     <>
       {url.data ? <img src={url.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, display: "block", opacity: dim ? 0.35 : 1 }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "var(--fill)" }} />}
-      {tag && <span style={{ position: "absolute", left: 5, bottom: 5, fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 6, background: q ? "var(--blue)" : "rgba(255,255,255,.92)", color: q ? "#fff" : "var(--ink)" }}>{tag}</span>}
-      {on !== undefined && <span style={{ position: "absolute", top: 5, right: 5, width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue)" : "rgba(0,0,0,.25)", border: on ? 0 : "1.5px solid #fff", fontSize: 12, fontWeight: 700 }}>{on && (num ? <span className="num">{num}</span> : <Check />)}</span>}
+      {tag && <span style={{ position: "absolute", left: 5, bottom: 5, fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 6, background: q ? "var(--blue-fill)" : "rgba(255,255,255,.92)", color: q ? "#fff" : "#0B1F3A" }}>{tag}</span>}
+      {on !== undefined && <span style={{ position: "absolute", top: 5, right: 5, width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue-fill)" : "rgba(0,0,0,.25)", border: on ? 0 : "1.5px solid #fff", fontSize: 12, fontWeight: 700 }}>{on && (num ? <span className="num">{num}</span> : <Check />)}</span>}
     </>
   );
   return onClick ? <button type="button" onClick={onClick} style={{ position: "relative", display: "block" }} aria-pressed={on}>{body}</button> : <div style={{ position: "relative" }}>{body}</div>;
@@ -61,7 +61,7 @@ const names3 = (a: string[]) => (a.length > 3 ? `${a.slice(0, 3).join(", ")} 외
 function Step({ n, title, note, state, children }: { n: number; title: string; note: string; state: "done" | "now" | "wait"; children?: ReactNode }) {
   return (
     <div className="row" style={{ gap: 12, alignItems: "center", padding: "12px 0" }} aria-current={state === "now" ? "step" : undefined}>
-      <span className="num" aria-hidden style={{ flex: "none", width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, background: state === "done" ? "var(--mint-tint)" : state === "now" ? "var(--blue)" : "var(--fill)", color: state === "done" ? "var(--ok)" : state === "now" ? "#fff" : "var(--ink3, var(--ink2))" }}>{state === "done" ? <Check /> : n}</span>
+      <span className="num" aria-hidden style={{ flex: "none", width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, background: state === "done" ? "var(--mint-tint)" : state === "now" ? "var(--blue-fill)" : "var(--fill)", color: state === "done" ? "var(--ok)" : state === "now" ? "#fff" : "var(--ink3, var(--ink2))" }}>{state === "done" ? <Check /> : n}</span>
       <div className="f1" style={{ minWidth: 0 }}>
         <p style={{ fontSize: 15, fontWeight: 700, color: state === "wait" ? "var(--ink2)" : "var(--ink)" }}><span className="sr-only">{n}단계 </span>{title}</p>
         <p className="cap">{note}</p>
