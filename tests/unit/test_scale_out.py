@@ -78,6 +78,8 @@ def test_node_runs_only_what_was_picked_and_never_migrates(profiles, expected):
     services = config(("db", "redis", "media", "node"), profiles)["services"]
     assert set(services) == expected
     assert not any("beat" in (service.get("command") or []) for service in services.values())
+    # 전원이 끊겼다 켜질 때 Docker가 옛 판을 먼저 띄우면 안 돼요. 새 판을 받은 뒤에 node.sh가 띄워요.
+    assert {service["restart"] for service in services.values()} == {"on-failure"}
     if "api" in expected:
         api = services["api"]
         assert api["entrypoint"] == ["uvicorn"] and api["command"][0] == "app.main:app"

@@ -157,6 +157,7 @@ def test_worker_compose_shares_api_configuration_and_initializes_database_once()
     assert media["volumes"] == services["worker"]["volumes"]
     command = media["command"]
     assert command[command.index("-Q")+1] == "media,video"
+    assert media["stop_grace_period"] in ("60s", "1m0s")
     assert command[command.index("-n")+1] == "media@%h"
     assert "--pool=threads" in command
     assert "--concurrency=" + os.getenv("MEDIA_WORKER_CONCURRENCY", "1") in command

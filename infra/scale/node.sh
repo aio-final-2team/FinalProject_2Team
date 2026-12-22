@@ -30,10 +30,10 @@ while :; do
     mountpoint -q "$share" || { mkdir -p "$share" && timeout 30 mount -t nfs4 -o ro,soft,timeo=100,actimeo=3 "$BASE_IP:/srv/yuchion-node" "$share"; }
     timeout 20 stat "$share/app" >/dev/null 2>&1 && seen=$SECONDS
     if [[ -e $share/ready ]]; then
-        if [[ -z $up ]]; then if start; then up=1; log "api·worker를 띄웠어요"; else log "아직 못 띄웠어요. 다시 해 볼게요"; fi; fi
-    elif [[ -n $up ]] && (( SECONDS - seen < 30 )); then
-        log "배포나 복원이 시작돼 하던 일을 마치고 멈춰요"
-        (cd "$app" && "${compose[@]}" stop -t 60) && up=''
+        if [[ $up != 1 ]]; then if start; then up=1; log "api·worker를 띄웠어요"; else log "아직 못 띄웠어요. 다시 해 볼게요"; fi; fi
+    elif [[ $up != 0 && -d $app ]] && (( SECONDS - seen < 30 )); then
+        log "배포나 복원 중이라 하던 일을 마치고 멈춰요"
+        (cd "$app" && "${compose[@]}" stop -t 60) && up=0
     fi
     if (( SECONDS - seen >= 600 )); then log "기본 서버가 10분째 안 보여 꺼요"; systemctl poweroff; exit; fi
     sleep 5

@@ -54,6 +54,8 @@ services:
   worker-media:
     <<: *server-worker
     cpus: ${MEDIA_WORKER_CPUS:-4}
+    # CPU가 모자랄 때만 문의·화면에 양보하는 정도예요. 남을 때는 그대로 다 써요. 0이면 다른 컨테이너와 똑같이 나눠요.
+    cpu_shares: ${MEDIA_WORKER_CPU_SHARES:-0}
     mem_limit: ${MEDIA_WORKER_MEM_LIMIT:-4096m}
 
   beat:

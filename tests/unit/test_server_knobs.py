@@ -79,12 +79,12 @@ def test_growth_video_passes_threads_to_filter_and_encoder(tmp_path, monkeypatch
 def test_server_compose_limits_and_knobs(override):
     if not shutil.which("docker") or subprocess.run(["docker", "compose", "version"], capture_output=True, check=False).returncode:
         pytest.skip("서버 Compose 검사는 Docker Compose가 필요해요.")
-    env = {key: value for key, value in os.environ.items() if key not in (*KNOBS, *LIMITS)}
+    env = {key: value for key, value in os.environ.items() if key not in (*KNOBS, *LIMITS, "MEDIA_WORKER_CPU_SHARES")}
     env.update(POSTGRES_PASSWORD="test-only-password", DATABASE_URL="postgresql://test:password@db:5432/test",
                JWT_SECRET="test-server-compose-key-at-least-32-bytes", CORS_ORIGINS="https://app.example.invalid",
                VITE_API_BASE_URL="https://api.example.invalid")
     if override:
-        env.update(zip(LIMITS, ("1.5", "3g", "3", "4g", "3.5", "5g")), **dict(zip(KNOBS, "32194")))
+        env.update(zip(LIMITS, ("1.5", "3g", "3", "4g", "3.5", "5g")), **dict(zip(KNOBS, "32194")), MEDIA_WORKER_CPU_SHARES="128")
     result = subprocess.run(["docker", "compose", "--env-file", "/dev/null", "-f", "compose.yaml", "-f",
                              "infra/team-server/compose.server.yaml", "--profile", "worker", "config", "--format", "json"],
                             cwd=ROOT, env=env, capture_output=True, text=True, check=True)
@@ -92,6 +92,7 @@ def test_server_compose_limits_and_knobs(override):
     names = ("api", "worker", "worker-media")
     limits = [(services[name]["cpus"], int(services[name]["mem_limit"]) // 2**20) for name in names]
     assert limits == ([(1.5, 3072), (3, 4096), (3.5, 5120)] if override else [(2, 3072), (3, 4096), (4, 4096)])
+    assert [services[name].get("cpu_shares", 0) for name in names] == [0, 0, 128 if override else 0]
     for name in names:
         # OMP_NUM_THREADS는 값이 없으면 컨테이너에 넣지 않아요. 빈 글자를 넣으면 잘못된 값이라는 경고가 나요.
         assert [services[name]["environment"].get(key) for key in KNOBS] == (list("32194") if override else ["1", "0", "1", "5", None])
