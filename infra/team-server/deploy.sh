@@ -45,6 +45,21 @@ done <<< "$built"
 if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh pause; fi
 # 추가 서버가 일꾼만 띄울 때도 이미지는 api에서 만들어요.
 if [[ -n "$node" ]]; then "${compose[@]}" build api; fi
+if "${compose[@]}" config --services | grep -qx api2; then
+    # API가 둘인 서버(DEPLOY.md 5-11). 옛 API가 새 DB에서도 도는 배포면 하나씩 바꿔요. 새것이 안 뜨면 여기서 멈추고 남은 옛것이 계속 답해요.
+    "${compose[@]}" build
+    if [[ $("${compose[@]}" ps --status running --services | grep -cE '^api2?$') == 2 ]] &&
+        "${compose[@]}" run --rm --no-deps -T --entrypoint python api -m app.maintenance.rolling; then
+        "${compose[@]}" run --rm --no-deps -T --entrypoint python api -m alembic -c apps/api/alembic.ini upgrade head
+        for api in api2 api; do
+            "${compose[@]}" stop -t 40 "$api" # 새 요청은 앞단이 다른 쪽으로 보내고, 받은 요청은 마쳐요
+            "${compose[@]}" up -d --no-deps --no-build --wait "$api"
+            sleep 12 # 앞단이 5초마다 살펴서 다시 넣을 때까지 기다려요
+        done
+    else
+        "${compose[@]}" stop -t 40 api2 # 옛 코드가 새 DB에 붙지 않게 먼저 멈춰요
+    fi
+fi
 "${compose[@]}" up -d --build
 if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh publish; fi
 "${compose[@]}" ps
