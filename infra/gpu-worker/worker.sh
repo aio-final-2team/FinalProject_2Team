@@ -39,7 +39,8 @@ while :; do
     elif [[ ! -e $share/ready ]]; then
         log "배포나 복원이 시작돼 하던 사진만 마치고 멈춰요"
         docker stop -t 60 "$box" >/dev/null
-    elif docker logs --since 20s "$box" 2>&1 | grep -q 'succeeded in'; then
+    # grep -q는 찾자마자 끝나서 docker logs가 실패로 끝나요. pipefail 때문에 일하는 중에도 '한 일 없음'이 되니 끝까지 읽어요.
+    elif docker logs --since 20s "$box" 2>&1 | grep 'succeeded in' >/dev/null; then
         last=$SECONDS
     fi
     : "${last:=$SECONDS}" # 첫 준비(이미지 만들기)가 길어도 그 뒤부터 10분을 세요

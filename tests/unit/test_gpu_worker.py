@@ -235,3 +235,15 @@ def test_pause_waits_until_the_gpu_worker_is_disconnected(tmp_path, waits):
                    env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), GPU_EXPORTS=str(tmp_path / "exports")))
     assert not (tmp_path / "ready").exists()
     assert (tmp_path / "waited").read_text().count("\n") == waits
+
+
+def test_busy_worker_is_not_taken_for_an_idle_one():
+    # 사진이 몰리면 20초 치 기록이 길어요. 그때도 일하는 중으로 봐야 정리하던 GPU 서버가 10분 만에 꺼지지 않아요.
+    source = (ROOT / "infra/gpu-worker/worker.sh").read_text()
+    check = re.search(r"elif (docker logs .+); then", source)[1]
+    options = re.search(r"^set .+$", source, re.M)[0]
+    for lines, busy in ((5000, True), (0, False)):
+        script = f"""{options}
+docker() {{ echo '사진 일꾼이 떴어요'; [[ {lines} = 0 ]] || for i in {{1..{max(lines, 1)}}}; do echo "Task yuchion.class_photo[$i] succeeded in 1s"; done; }}
+box=worker; {check}"""
+        assert (subprocess.run(["bash", "-c", script], timeout=30).returncode == 0) is busy
