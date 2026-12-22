@@ -13,6 +13,7 @@ from app.api.schemas.common import Period
 RequestType = Literal["inquiry", "consultation", "complaint", "medication", "pickup"]
 RequestReadType = RequestType
 RequestIntent = Literal["notice", "ask"]
+ConsultMode = Literal["in_person", "video"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
 RequestStatus = Literal["received", "classified", "needs_info", "assigned", "awaiting_review", "approved",
                         "sent_or_booked", "completed", "on_hold", "escalated", "rejected"]
@@ -31,6 +32,7 @@ class RequestCreateIn(BaseModel):
     medication_name: str | None = Field(default=None, max_length=100)
     medication_dose: str | None = Field(default=None, max_length=100)
     medication_time: str | None = Field(default=None, max_length=100)
+    consult_mode: ConsultMode | None = Field(default=None, description="상담 요청에서 보호자가 고른 방식. 고르지 않으면 생략해요")
 
     @model_validator(mode="after")
     def pickup_guardian(self):
@@ -40,6 +42,8 @@ class RequestCreateIn(BaseModel):
         if self.type != "medication" and any(v is not None for v in (
                 self.medication_name, self.medication_dose, self.medication_time)):
             raise ValueError("투약 정보는 투약 요청에만 보내요")
+        if self.type != "consultation" and self.consult_mode is not None:
+            raise ValueError("상담 방식은 상담 요청에만 보내요")
         return self
 
 
@@ -168,11 +172,16 @@ class BookingOut(BaseModel):
     id: UUID
     room: str
     period: Period
-    mode: Literal["in_person", "video"] = "in_person"
+    mode: ConsultMode = "in_person"
+    expected_end_at: datetime | None = Field(default=None, description="담임이 늦어진다고 알린 이 상담의 예상 종료")
+    expected_start_at: datetime | None = Field(default=None, description=(
+        "앞 상담이 늦어져 이 상담이 늦게 시작할 때 예상 시작. 늦어지지 않으면 null"))
+    recording_started_at: datetime | None = Field(default=None, description=(
+        "녹음 중이면 켠 시각. 녹음을 껐거나 상담이 끝났거나 음성이 올라왔으면 null"))
 
 
 class ConsultationModeIn(BaseModel):
-    mode: Literal["in_person", "video"]
+    mode: ConsultMode
 
 
 class ConsultationModeOut(ConsultationModeIn):
@@ -189,6 +198,7 @@ class ConsultationJoinOut(BaseModel):
 class ConsultationOut(BaseModel):
     slots: list[SlotOut]
     booking: BookingOut | None = None
+    requested_mode: ConsultMode | None = Field(default=None, description="신청 때 보호자가 고른 방식. 고르지 않았으면 null")
 
 
 class RejectionOut(BaseModel):

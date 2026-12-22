@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.modules.orchestration import flow_audit
 from app.core import scope
+from app.core.consultation_video import booking_mode
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
@@ -17,13 +18,12 @@ from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports, reply_audit
 from app.modules.consultations import commands as schedule
-from app.modules.consultations import preparation
+from app.modules.consultations import bookings, preparation
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, HoldCode
 from app.modules.requests import commands as intake
 from app.modules.requests.agent_stub import new_card, open_director_report
 from app.modules.consultations.slots import propose_slots
-from app.modules.consultations.bookings import book_slot
 from app.modules.requests.events import record, set_status
 from app.modules.requests.requests import _expire, _lock, _slot_candidates
 from app.modules.memories.memories import remember_rejection
@@ -490,9 +490,7 @@ def book(user, card_id, body, background_tasks=None):
             raise ApiError(403, "FORBIDDEN_ROLE")
         version(connection, card, body.version)
         slot = connection.execute(text("""
-            SELECT s.*,r.name AS room FROM consultation_slots s JOIN rooms r
-              ON (r.id,r.org_id)=(s.room_id,s.org_id)
-            WHERE s.id=:id AND s.card_id=:card AND s.org_id=:org FOR NO KEY UPDATE OF s
+            SELECT * FROM consultation_slots WHERE id=:id AND card_id=:card AND org_id=:org FOR NO KEY UPDATE
         """), {"id": body.slot_id, "card": card_id, "org": user.org_id}).mappings().one_or_none()
         if slot is None:
             scope._checked(user, None, False, "slot", body.slot_id)
@@ -502,16 +500,22 @@ def book(user, card_id, body, background_tasks=None):
             raise ApiError(409, "SLOT_NOT_CHOSEN")
         if req["status"] != "awaiting_review" or card["status"] != "pending":
             raise ApiError(409, "INVALID_TRANSITION")
+        mode = booking_mode(body.mode, req["consult_mode"])
         try:
             # 배제 제약/교착으로 INSERT가 실패해도 재제안은 같은 바깥 트랜잭션에 남겨요.
             with connection.begin_nested():
+                if mode == "in_person" and req["consult_mode"] == "video":
+                    bookings.lock_resources(connection, [slot])
+                    bookings.require_room(connection, {**slot, "request_id": req["id"]},
+                                          slot["period"].lower, slot["period"].upper)
                 if card["links"]:
-                    booking_id = preparation.book_slot(connection, user.org_id, req["id"], slot["id"], user.id)
+                    preparation.book_slot(connection, user.org_id, req["id"], slot["id"], user.id, mode)
                 else:
-                    booking_id = book_slot(connection, slot, request_id=req["id"], confirmed_by=user.id)
+                    bookings.book_slot(connection, slot, request_id=req["id"], confirmed_by=user.id, mode=mode)
                     schedule.finish_booking(connection, user.org_id, card_id, slot["id"])
         except ApiError as error:
-            if error.code != "SLOT_TAKEN":
+            # 화상으로 신청한 시간을 대면으로 바꾸려다 막힌 것이면 보호자가 고른 시간은 화상으로 아직 쓸 수 있어요.
+            if error.code != "SLOT_TAKEN" or (mode == "in_person" and req["consult_mode"] == "video"):
                 raise
             schedule.discard_slots(connection, user.org_id, card_id, slot_id=slot["id"])
             candidates = _refill(connection, req, card)
@@ -521,22 +525,21 @@ def book(user, card_id, body, background_tasks=None):
                        new_slot_ids=[candidate["id"] for candidate in candidates])
             conflict = error
         if conflict is None:
-            response = _finish_booking(connection, card, req, slot, booking_id, user)
+            response = _finish_booking(connection, card, req, user)
     if conflict:
         raise conflict
     _resume_graph_after_commit(card, background_tasks)
     return response
 
 
-def _finish_booking(connection, card, req, slot, booking_id, user):
+def _finish_booking(connection, card, req, user):
     approval(connection, card, user, "approve")
     actor = {"card": card, "actor_type": "user", "actor_id": user.id}
     set_status(connection, req, "approved", action="approved", **actor)
     set_status(connection, req, "sent_or_booked", action="booked", **actor)
     touch(connection, card, "done")
     close_reports(connection, req, card)
-    return {"booking": {"id": booking_id, "room": slot["room"],
-                        "period": {"start": slot["period"].lower, "end": slot["period"].upper}},
+    return {"booking": bookings.confirmed(connection, user.org_id, req["id"]),
             "request": result(card, req)["request"]}
 
 

@@ -102,7 +102,7 @@ def notify_event(ev, req, card):
             booking = store.confirmed_booking_of(req.id)
             if booking:
                 kind = "consultation_booked"
-                body = consultation_booking_body(booking.period["start"], booking.period["end"])
+                body = consultation_booking_body(**booking.period, mode=booking.mode)
         if ev.to_status == "on_hold":
             body += f" · 예정일 {card.hold_until}"
         if ev.action == "dismissed":

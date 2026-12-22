@@ -66,7 +66,7 @@ def test_historical_downgrade_preserves_common_request_fields(seeded_db, alembic
     command.downgrade(alembic_config, "0012")
     try:
         older = rows()
-        assert before[0].keys() - older[0].keys() == {"source_note_id", "intent", "risk_reason"}
+        assert before[0].keys() - older[0].keys() == {"source_note_id", "intent", "risk_reason", "consult_mode"}
         assert older[0].keys() - before[0].keys() == {"risk_confidence"}
         common = before[0].keys() & older[0].keys()
         assert [{k: row[k] for k in common} for row in before] == [

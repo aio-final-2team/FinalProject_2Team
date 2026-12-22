@@ -8,9 +8,9 @@ from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
 from app.api.labels import parent_label, staff_label
 from app.api.schemas.common import Period
-from app.api.schemas.requests import (BookingOut, ConsultationOut, MessageOut, RequestDetailOut,
+from app.api.schemas.requests import (ConsultationOut, MessageOut, RequestDetailOut,
                                       RequestView, SlotOut, TimelineItem)
-from app.mock import care, documents, store
+from app.mock import care, consultation_video, documents, store
 
 
 def source_note(req):
@@ -32,12 +32,10 @@ def detail(user, request_id):
                 timeline.append(TimelineItem(label=text, at=e.created_at))
         consultation = None
         if req.type == "consultation":
-            booking = store.confirmed_booking_of(req.id)
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
                 for s in store.slots_of_request(req.id) if s.status != "discarded"
-            ], booking=BookingOut(id=booking.id, room=store.room_name(booking.room_id), period=Period(**booking.period), mode=booking.mode)
-                if booking else None)
+            ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode)
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
         return RequestDetailOut(
             request=RequestView(id=req.id, type=req.type, title=req.title, status=req.status,
@@ -117,13 +115,15 @@ def choices(user, request_id, body):
             for slot in chosen:
                 if slot.period["start"] <= store.now():
                     raise ApiError(409, "SLOT_PAST")
+                room_free = req.consult_mode == "video"
                 others = [b for b in store.state().bookings.values() if b.status == "confirmed"
                           and b.org_id == req.org_id and b.request_id != req.id]
                 others += [s for s in store.state().slots.values() if s.status == "chosen_by_parent"
                            and store.state().cards[s.card_id].request_id != req.id
                            and s.chosen_at > store.now()-timedelta(hours=24)
                            and store.state().cards[s.card_id].org_id == req.org_id]
-                if any((other.teacher_id == slot.teacher_id or other.room_id == slot.room_id)
+                if any((other.teacher_id == slot.teacher_id or (other.room_id == slot.room_id and not room_free
+                        and (getattr(other, "mode", None) or store.consult_mode(store.state().cards[other.card_id])) != "video"))
                        and slot.period["start"] < (getattr(other, "expected_end_at", None) or other.period["end"])
                        and other.period["start"] < slot.period["end"] for other in others):
                     raise ApiError(409, "SLOT_TAKEN")

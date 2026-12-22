@@ -61,7 +61,7 @@ PR #269 `guardian_requests.json`의 가상 요청 20개(투약 5·귀가 7·문�
 
 ## 흐름 따라 해 보기
 
-- **상담:** 학부모가 `POST /requests`(`type: consultation`) → `GET /requests/{id}`에서 후보 3개 확인 → `POST /requests/{id}/slot-choices`로 체크 → 담임이 `POST /cards/{id}/bookings`로 확정
+- **상담:** 학부모가 `POST /requests`(`type: consultation`, 바라는 방식은 `consult_mode`) → `GET /requests/{id}`에서 후보 3개 확인 → `POST /requests/{id}/slot-choices`로 체크 → 담임이 `POST /cards/{id}/bookings`로 확정(`mode`로 방식 변경 가능)
 - **민원:** 학부모가 `POST /requests`(`type: complaint`) → 담임이 `POST /cards/{id}/decisions`(`approve`) → 학부모가 `POST /requests/{id}/confirm` → 담임이 `decisions`(`complete`). 학부모가 확인하기 전에 끝내려면 `reason_text`가 있어야 하고, 없으면 409 `REASON_REQUIRED`입니다
 - **알림장:** 담임이 `POST /daily-notes/drafts` → `GET /daily-notes?classroom_id=&date=`로 아이별 초안 → 확인 항목을 고치고 아이마다 `PATCH /daily-notes/{id}`(`confirm: true`) → `POST /daily-notes/send`. 하나라도 준비가 안 됐으면 409 `NOTE_BATCH_BLOCKED`입니다
 - **AI 진행 표시:** `GET /requests/{id}/stream`(학부모, 단계만)과 `GET /cards/{id}/stream`(교직원, 초안 글자와 카드까지). 이벤트 사이 간격은 `MOCK_STREAM_DELAY_MS`(기본 300)입니다
@@ -79,7 +79,8 @@ PR #269 `guardian_requests.json`의 가상 요청 20개(투약 5·귀가 7·문�
 - 계약 파일 `contracts/openapi.yaml`은 앱에서 뽑은 생성물입니다. API를 바꾼 뒤에는 `python apps/api/scripts/export_openapi.py`로 다시 뽑습니다(시험이 둘이 같은지 봅니다).
 
 T48 알림 두 종류 `consultation_ending`·`consultation_delayed`를 알림 목록·읽음에서 받아요.
-종료 예정 10분 이내 담임 알림과, 명시된 상담 지연의 대체 시간 제안이에요.
+종료 예정 10분 이내 담임·신청 학부모 알림, 늦어진 상담의 새 종료 시각, 명시된 상담 지연의 대체 시간 제안이에요.
+녹음 중 표시는 담임이 `POST /consultations/{booking_id}/recording-status`에 `{"recording":true}`를 보내고 `GET /requests/{id}`의 booking.recording_started_at으로 확인해요.
 [제안] v0.6 `POST /consultations/{booking_id}/delay`에 그 반 예약 담임의 JWT와
 `{"expected_end_at":"2026-11-16T09:55:00+09:00"}`를 보내요.
 시작한 상담·현재/원래 종료 뒤·같은 KST 날짜·원래 종료 + 3시간 이내만 받아요.

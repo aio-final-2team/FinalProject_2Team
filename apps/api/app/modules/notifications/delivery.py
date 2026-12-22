@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from app.modules.notifications import guardian_delivery
 from app.core.db import transaction
-from app.core.consultation_alerts import ENDING, KINDS, alerts, notification_key
+from app.core.consultation_alerts import ENDING, EXTENDED, KINDS, alerts, notification_key
 from app.core.schedule import KST, deliver_after
 from app.modules.notifications import audit
 from app.modules.notifications.notifications import CALENDAR_ACCESS
@@ -59,7 +59,7 @@ def deliver_pending(now=None):
             if not row["calendar_access"]:
                 connection.execute(text("DELETE FROM notifications WHERE id=:id"), {"id": row["id"]})
                 continue
-            current = True
+            due = None
             if row["kind"] in KINDS:
                 bookings = [dict(b) for b in connection.execute(text("""
                     SELECT b.*,lower(b.period) AS start,upper(b.period) AS scheduled_end,
@@ -69,9 +69,9 @@ def deliver_pending(now=None):
                       AND r.type='consultation' AND coalesce(b.expected_end_at,upper(b.period))>:now
                       AND lower(b.period)<:now+interval '1 day'
                 """), {"org": row["org_id"], "now": now}).mappings()]
-                current = any(notification_key(b, kind, until, row["recipient_id"]) == row["dedupe_key"]
-                              for b, kind, until in alerts(bookings, now))
-            if not current:
+                due = next((kind for b, kind, until in alerts(bookings, now)
+                            if notification_key(b, kind, until, row["recipient_id"]) == row["dedupe_key"]), None)
+            if row["kind"] in KINDS and due is None:
                 connection.execute(text("""
                     UPDATE notifications SET status='held',last_error='CONSULTATION_ENDED' WHERE id=:id
                 """), {"id": row["id"]})
@@ -86,7 +86,7 @@ def deliver_pending(now=None):
                 """), {"id": row["id"]})
                 _failure(connection, row, "RECIPIENT_UNAVAILABLE", row["attempts"])
                 continue
-            after = now if row["kind"] == ENDING else deliver_after(
+            after = now if due in (ENDING, EXTENDED) else deliver_after(
                 now, row["role"], row["risk_level"], row["risk_category"], request_type=row["request_type"],
                 user_id=row["recipient_id"], connection=connection)
             if after > now:

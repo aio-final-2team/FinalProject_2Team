@@ -48,8 +48,9 @@ def care_report_body(request_type, urgent):
     return f"{name} 요청에 {'긴급한' if urgent else '원장님이 볼'} 내용이 있어요. {'먼저 ' if urgent else ''}확인해 주세요."
 
 
-def consultation_booking_body(start, end):
-    return f"{start.astimezone(KST):%Y-%m-%d %H:%M}~{end.astimezone(KST):%H:%M}"
+def consultation_booking_body(start, end, mode):
+    label = "화상" if mode == "video" else "대면"
+    return f"{start.astimezone(KST):%Y-%m-%d %H:%M}~{end.astimezone(KST):%H:%M} · {label} 상담"
 
 
 REJECTION_REASON_LABELS = {

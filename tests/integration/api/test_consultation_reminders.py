@@ -81,17 +81,17 @@ def test_ending_window_boundary_late_tick_and_repeat(reminders):
     booking(reminders)
     sweep = reminders.module.sweep_consultation_notifications
     assert sweep(NOW-timedelta(microseconds=1)) == 0
-    assert sweep(NOW) == 1
+    assert sweep(NOW) == 2
     assert sweep(NOW+timedelta(minutes=9)) == 0
     assert sweep(NOW+timedelta(minutes=10)) == 0
     rows = notices(reminders)
-    assert len(rows) == 1 and rows[0]["recipient_id"] == seed.TEACHER
-    assert rows[0]["kind"] == "consultation_ending" and "09:30" in rows[0]["body"]
+    assert len(rows) == 2 and {n["recipient_id"] for n in rows} == {seed.TEACHER, seed.PARENT}
+    assert all(n["kind"] == "consultation_ending" and "09:30" in n["body"] for n in rows)
 
 
 def test_delayed_tick_inside_window_but_no_catchup_after_end(reminders):
     booking(reminders)
-    assert reminders.module.sweep_consultation_notifications(NOW+timedelta(minutes=3)) == 1
+    assert reminders.module.sweep_consultation_notifications(NOW+timedelta(minutes=3)) == 2
 
 
 @pytest.mark.parametrize("status", ["confirmed", "done", "cancelled"])
@@ -110,16 +110,16 @@ def test_recorded_delay_notifies_teacher_parent_once_and_is_readable_with_scope(
     until = NOW+timedelta(minutes=35)
     reminders.module.report_delay(user(), first, until, now=NOW)
     reminders.module.report_delay(user(), first, until, now=NOW)
-    assert reminders.module.sweep_consultation_notifications(NOW) == 2
+    assert reminders.module.sweep_consultation_notifications(NOW) == 3
     assert reminders.module.sweep_consultation_notifications(NOW+timedelta(seconds=30)) == 0
-    rows = notices(reminders)
+    rows = [n for n in notices(reminders) if n["request_id"] == target]
     assert {n["recipient_id"] for n in rows} == {seed.TEACHER, seed.PARENT}
-    assert all(n["request_id"] == target and n["kind"] == "consultation_delayed" for n in rows)
+    assert all(n["kind"] == "consultation_delayed" for n in rows)
     assert all("대체 시간 제안:" in n["body"] and "확정된 시간이 아니에요" in n["body"] for n in rows)
     for auth, expected in ((parent, 1), (teacher, 1), (parent_other, 0)):
         response = client.get(BASE+"/notifications", headers=auth)
         assert response.status_code == 200, response.text
-        received = [n for n in response.json()["items"] if n["kind"] == "consultation_delayed"]
+        received = [n for n in response.json()["items"] if n["request_id"] == str(target)]
         assert len(received) == expected
         if received:
             nid = received[0]["id"]
@@ -156,11 +156,11 @@ def test_invalid_delay_is_rejected_without_notifications(reminders, until):
 
 def test_delay_uses_revised_end_for_reminder_and_no_free_slot_fallback(reminders, monkeypatch):
     first, _ = booking(reminders)
-    booking(reminders, NOW+timedelta(minutes=10))
+    _, target = booking(reminders, NOW+timedelta(minutes=10))
     reminders.module.report_delay(user(), first, (NOW+timedelta(minutes=40)).astimezone(timezone.utc), now=NOW)
     monkeypatch.setattr(reminders.module, "alternatives", lambda *args: [])
-    assert reminders.module.sweep_consultation_notifications(NOW) == 2
-    assert all("가능한 대체 시간이 없어" in n["body"] for n in notices(reminders))
+    assert reminders.module.sweep_consultation_notifications(NOW) == 3
+    assert all("가능한 대체 시간이 없어" in n["body"] for n in notices(reminders) if n["request_id"] == target)
     reminders.module.sweep_consultation_notifications(NOW+timedelta(minutes=30))
     assert any(n["kind"] == "consultation_ending" and "10:00" in n["body"] for n in notices(reminders))
 
@@ -173,7 +173,7 @@ def test_finished_or_cancelled_booking_never_gets_ending_reminder(reminders, sta
 
 def test_ending_outside_work_hours_is_immediate(reminders):
     booking(reminders, NOW.replace(hour=19, minute=0))
-    assert reminders.module.sweep_consultation_notifications(NOW.replace(hour=19, minute=20)) == 1
+    assert reminders.module.sweep_consultation_notifications(NOW.replace(hour=19, minute=20)) == 2
 
 
 def test_no_new_ending_alert_is_created_after_window(reminders):
@@ -203,14 +203,14 @@ def test_delay_accepts_exact_three_hour_limit_and_rejects_next_kst_day(reminders
 def test_end_reminder_after_delay_change_supersedes_previous_pending(reminders):
     bid, _ = booking(reminders)
     sweep = reminders.module.sweep_consultation_notifications
-    assert sweep(NOW) == 1
+    assert sweep(NOW) == 2
     reminders.module.report_delay(user(), bid, NOW+timedelta(minutes=30), now=NOW+timedelta(minutes=5))
-    assert notices(reminders)[0]["status"] == "held"
-    assert sweep(NOW+timedelta(minutes=20)) == 1
+    assert {n["status"] for n in notices(reminders)} == {"held"}
+    assert sweep(NOW+timedelta(minutes=20)) == 3
     assert sweep(NOW+timedelta(minutes=21)) == 0
     rows = notices(reminders)
-    assert len({n["dedupe_key"] for n in rows}) == 2
-    assert "09:50" in rows[1]["body"] and rows[1]["status"] == "pending"
+    assert len({n["dedupe_key"] for n in rows}) == 5
+    assert all("09:50" in n["body"] and n["status"] == "pending" for n in rows[2:])
 
 
 @pytest.mark.parametrize("old_status", ["pending", "sent"])
@@ -221,7 +221,7 @@ def test_extended_delay_replaces_old_alternatives_once(reminders, old_status):
     now = NOW.replace(hour=14, minute=20)
     sweep = reminders.module.sweep_consultation_notifications
     reminders.module.report_delay(user(), first, now.replace(hour=14, minute=50), now=now)
-    assert sweep(now) == 2
+    assert sweep(now) == 3
     if reminders.engine:
         with reminders.engine.begin() as c:
             c.execute(text("UPDATE notifications SET status=:status,sent_at=CASE WHEN :status='sent' THEN :now END "
@@ -231,7 +231,7 @@ def test_extended_delay_replaces_old_alternatives_once(reminders, old_status):
             if n.kind == "consultation_delayed":
                 n.status = old_status
     reminders.module.report_delay(user(), first, now.replace(hour=15, minute=20), now=now+timedelta(minutes=2))
-    assert sweep(now+timedelta(minutes=2)) == 2
+    assert sweep(now+timedelta(minutes=2)) == 3
     assert sweep(now+timedelta(minutes=3)) == 0
     rows = [n for n in notices(reminders) if n["request_id"] == target]
     assert len(rows) == 4
@@ -240,9 +240,9 @@ def test_extended_delay_replaces_old_alternatives_once(reminders, old_status):
     assert all(n["status"] == ("held" if old_status == "pending" else "sent") for n in rows[:2])
     if reminders.engine:
         with reminders.engine.connect() as c:
-            assert c.scalar(text("SELECT count(*) FROM events WHERE detail->>'outcome'='superseded'")) == 2
+            assert c.scalar(text("SELECT count(*) FROM events WHERE detail->>'outcome'='superseded'")) == 3
     else:
-        assert sum(e.detail.get("outcome") == "superseded" for e in store.state().events) == 2
+        assert sum(e.detail.get("outcome") == "superseded" for e in store.state().events) == 3
 
 
 @pytest.mark.parametrize("old_status", ["pending", "sent"])
@@ -251,7 +251,7 @@ def test_unchanged_delay_ending_does_not_supersede_alternatives(reminders, old_s
     booking(reminders, NOW+timedelta(minutes=10))
     until = NOW+timedelta(minutes=35)
     reminders.module.report_delay(user(), first, until, now=NOW)
-    assert reminders.module.sweep_consultation_notifications(NOW) == 2
+    assert reminders.module.sweep_consultation_notifications(NOW) == 3
     if reminders.engine:
         with reminders.engine.begin() as c:
             c.execute(text("UPDATE notifications SET status=:status,sent_at=CASE WHEN :status='sent' THEN :now END "
@@ -263,7 +263,7 @@ def test_unchanged_delay_ending_does_not_supersede_alternatives(reminders, old_s
     for minutes in (1, 2):
         reminders.module.sweep_consultation_notifications(until+timedelta(minutes=minutes))
     rows = [n for n in notices(reminders) if n["kind"] == "consultation_delayed"]
-    assert len(rows) == 2 and all(n["status"] == old_status for n in rows)
+    assert len(rows) == 3 and all(n["status"] == old_status for n in rows)
     if reminders.engine:
         with reminders.engine.connect() as c:
             assert c.scalar(text("SELECT count(*) FROM events WHERE detail->>'outcome'='superseded'")) == 0
@@ -281,10 +281,10 @@ def test_http_delay_generates_alternatives_and_notifications(reminders, client, 
     assert result["affected_bookings"] == 1 and result["booking"]["id"] == str(bid)
     assert result["booking"]["expected_end_at"].endswith("+09:00")
     response = client.get(BASE+"/notifications", headers=parent)
-    rows = [n for n in response.json()["items"] if n["kind"] == "consultation_delayed"]
-    assert len(rows) == 1 and rows[0]["request_id"] == str(target) and "대체 시간 제안:" in rows[0]["body"]
+    rows = [n for n in response.json()["items"] if n["request_id"] == str(target)]
+    assert len(rows) == 1 and rows[0]["kind"] == "consultation_delayed" and "대체 시간 제안:" in rows[0]["body"]
     assert client.post(f"{BASE}/consultations/{bid}/delay", headers=teacher, json=data).json() == result
-    assert len(notices(reminders)) == 2
+    assert len(notices(reminders)) == 3
 
 
 def test_http_delay_sweeps_only_booking_teacher_and_kst_day(reminders, client, teacher, monkeypatch):
@@ -310,10 +310,10 @@ def test_http_delay_sweeps_only_booking_teacher_and_kst_day(reminders, client, t
     assert response.status_code == 200, response.text
     assert seen == [{first, target}]
     assert tomorrow not in seen[0] and other not in seen[0]
-    assert len(notices(reminders)) == 2
+    assert len(notices(reminders)) == 3
     assert not any(n["request_id"] == other_request for n in notices(reminders))
     # 인자 없는 Beat 점검은 다른 담임까지 계속 처리해요.
-    assert reminders.module.sweep_consultation_notifications(NOW) == 1
+    assert reminders.module.sweep_consultation_notifications(NOW) == 2
     assert any(n["request_id"] == other_request and n["recipient_id"] == seed.TEACHER_OTHER
                for n in notices(reminders))
 

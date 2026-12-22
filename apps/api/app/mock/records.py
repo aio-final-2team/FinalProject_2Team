@@ -36,6 +36,7 @@ class Booking:
     expected_end_at: datetime | None = None
     mode: str = "in_person"
     video_room: str | None = None
+    recording_started_at: datetime | None = None
 
 
 @dataclass
