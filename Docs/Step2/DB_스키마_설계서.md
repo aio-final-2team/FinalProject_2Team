@@ -1645,6 +1645,7 @@ QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users�
 | 지운 관찰 기록 | `daily_records.deleted_at` | 본문을 비우고 `deleted_at`을 채운다 |
 | 탈퇴 | `accounts.deleted_at` | 탈퇴 작업을 본인 확인 없이 다시 돌린다(이력 `member_withdrawn`은 새로 남는다) |
 | 숨긴 글 | `feed_post_hidden` 이력 | `status = 'hidden'` |
+| 선생님이 내린 반 사진 | `detail.removed`가 있는 `photo_scope_changed` 이력 | 이력의 `photo_id` 사진을 다시 `status = 'removed'`로 바꾼다 |
 | 지운 기억 | `memories.deleted_at` | 내용을 비우고 `deleted_at`을 채운다 |
 | 원 삭제 | `purged_orgs.purged_at` | `orgs_purged`에 담긴 원을 다시 지우고 최초 삭제 이력을 복구해요 |
 | 퇴소 | `detail.withdrawn`이 있는 `photo_scope_changed` 이력 | 퇴소 관리 작업에 원래 이력 시각을 넘겨 새 이력 없이 다시 돌려요 |

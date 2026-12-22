@@ -190,9 +190,23 @@ def photo_send_check(classroom_id, children, face_consented, ai_children, galler
     return allowed
 
 
-def can_receive(user, photo, face_rows, children):
+def hidden_children(face_rows, children, consented):
+    """이 사진을 보여 주지 않을 아이예요. 그 아이의 얼굴 동의만 보고, 같이 찍힌 다른 아이는 따지지 않아요.
+    이름표까지 지운 얼굴은 누구였는지 알 수 없어서, 얼굴 동의가 없는 아이는 모두 넣어요."""
+    tagged = {f["child_id"] for f in face_rows if f["child_id"]}
+    return (set(children) if any(erased(f) for f in face_rows) else tagged) - set(consented)
+
+
+def nobody_left(face_rows, hidden):
+    """사진 속 아이가 모두 퇴소·탈퇴·철회해서 받을 집이 남지 않은 사진이에요."""
+    tagged = {f["child_id"] for f in face_rows if f["child_id"]}
+    return not tagged - hidden and (bool(tagged) or any(erased(f) for f in face_rows))
+
+
+def can_receive(user, photo, face_rows, children, hidden=()):
     return photo["status"] == "published" and any(
-        f["child_id"] in children and user.id in children[f["child_id"]]["guardian_ids"] for f in face_rows)
+        f["child_id"] in children and f["child_id"] not in hidden
+        and user.id in children[f["child_id"]]["guardian_ids"] for f in face_rows)
 
 
 def eligible(child_id, photo, children, consented):

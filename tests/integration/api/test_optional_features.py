@@ -62,7 +62,7 @@ def test_disabled_optional_noncover_and_unsent_files_stay_hidden(
     published = activities.file_photo(optional_photo_env, status="published")
     # 실제 공개 사진에 내 아이 얼굴을 연결해 기존 파일 권한이 있음을 먼저 확인해요.
     face = {"id": uuid4(), "photo_id": UUID(published), "org_id": seed.ORG,
-            "child_id": seed.CHILD, "box": [0, 0, 10, 10], "det": 1., "decision": "auto",
+            "child_id": seed.CHILD, "box": [0, 0, 10, 10], "det": 1., "embedding": None, "decision": "auto",
             "candidates": [], "decided_by": None, "decided_at": None}
     if optional_photo_env == "mock":
         store.state().class_photo_faces[face["id"]] = face
@@ -112,6 +112,7 @@ def test_disabled_optional_cover_keeps_child_org_and_removed_scope(
     ("GET", "/classrooms/{id}/class-photos", "teacher"),
     ("PATCH", "/class-photos/{id}/faces/{id}", "teacher"),
     ("POST", "/classrooms/{id}/class-photos/publish", "teacher"),
+    ("DELETE", "/class-photos/{id}", "teacher"),
     ("GET", "/class-photos", "parent"),
     ("POST", "/consultations/{id}/recordings", "teacher"),
     ("GET", "/consultations/{id}/note", "teacher"),
