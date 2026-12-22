@@ -45,10 +45,11 @@ const slotTime = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-
 const panel = "rounded-lg bg-card p-3 shadow-card";
 const trigger = "cursor-pointer rounded-sm py-1 text-callout font-bold focus-visible:outline-2 focus-visible:outline-accent";
 
-export function ClassCommunity({ classroomId, viewerId }: { classroomId: string; viewerId?: string }) {
+/** only="meetups": 반 모임만 펼친 채로 보여 준다(학부모 v2 피드의 반 모임 탭). 넘기지 않으면 기존과 같다 */
+export function ClassCommunity({ classroomId, viewerId, only }: { classroomId: string; viewerId?: string; only?: "meetups" }) {
   const queryClient = useQueryClient();
   const [missedOpen, setMissedOpen] = useState(false);
-  const [meetupsOpen, setMeetupsOpen] = useState(false);
+  const [meetupsOpen, setMeetupsOpen] = useState(only === "meetups");
   const [creating, setCreating] = useState(false);
   const [newMeetup, setNewMeetup] = useState<MeetupInput>(emptyMeetup);
   const [formError, setFormError] = useState("");
@@ -98,33 +99,8 @@ export function ClassCommunity({ classroomId, viewerId }: { classroomId: string;
     createMeetup.mutate({ ...newMeetup, title, place });
   };
 
-  return (
-    <section aria-label="우리 반 모아보기" className="mb-3 grid gap-2">
-      <details className={panel} onToggle={(e) => setMissedOpen(e.currentTarget.open)}>
-        <summary className={trigger}>놓친 이야기</summary>
-        {missedOpen && <div className="mt-2 text-footnote">
-          <QueryState queries={[missed]} skeleton={1} errorTitle="놓친 이야기를 불러오지 못했어요">
-            {missed.data && (missed.data.post_count > 0 ? <>
-              <p className="font-semibold">아직 보지 않은 글 {missed.data.post_count}개</p>
-              {missed.data.summary.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-4 text-ink2">
-                {missed.data.summary.map((line, index) => <li key={index}>{line}</li>)}
-              </ul>}
-              {missed.data.status === "summary_failed" && <p className="mt-1 text-ink2">요약을 불러오지 못했어요. 아래에서 우리 반 글을 볼 수 있어요.</p>}
-              <Button type="button" variant="tinted" className="mt-3" loading={markRead.isPending} disabled={missed.isFetching || missed.isError} onClick={() => markRead.mutate()}>다 봤어요</Button>
-              {markRead.isError && <p role="alert" className="mt-2 text-danger">읽음으로 표시하지 못했어요. 다시 눌러 주세요.</p>}
-            </> : <p className="text-ink2">아직 보지 않은 글이 없어요.</p>)}
-            {missed.data && missed.data.conflicts.length > 0 && <div className="mt-3 rounded-md bg-tint p-3">
-              <b>모임과 원 일정이 겹쳐요</b>
-              <ul className="mt-2 grid gap-2">{missed.data.conflicts.map((conflict) => <li key={`${conflict.meetup_id}-${conflict.slot_id}`}>
-                반 모임 ‘{conflict.title}’ {slotDate.format(new Date(conflict.start_at))}이 원 일정 ‘{conflict.events[0]?.title ?? "원 일정"}’과 겹쳐요.
-              </li>)}</ul>
-            </div>}
-          </QueryState>
-        </div>}
-      </details>
-      <details className={panel} onToggle={(e) => setMeetupsOpen(e.currentTarget.open)}>
-        <summary className={trigger}>반 모임</summary>
-        {meetupsOpen && <div className="mt-2 text-footnote">
+  const meetupBody = (
+        <div className="mt-2 text-footnote">
           <Button type="button" size="sm" variant="tinted" onClick={() => { setCreating(!creating); setCreated(false); setFormError(""); }}>
             {creating ? "작성 닫기" : "모임 열기"}
           </Button>
@@ -164,7 +140,37 @@ export function ClassCommunity({ classroomId, viewerId }: { classroomId: string;
               {meetups.data.items.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} classroomId={classroomId} viewerId={viewerId} />)}
             </ul> : <p className="text-ink2">아직 열린 반 모임이 없어요.</p>)}
           </QueryState>
+        </div>
+  );
+  if (only === "meetups") return <section aria-label="반 모임" className={panel}>{meetupBody}</section>;
+
+  return (
+    <section aria-label="우리 반 모아보기" className="mb-3 grid gap-2">
+      <details className={panel} onToggle={(e) => setMissedOpen(e.currentTarget.open)}>
+        <summary className={trigger}>놓친 이야기</summary>
+        {missedOpen && <div className="mt-2 text-footnote">
+          <QueryState queries={[missed]} skeleton={1} errorTitle="놓친 이야기를 불러오지 못했어요">
+            {missed.data && (missed.data.post_count > 0 ? <>
+              <p className="font-semibold">아직 보지 않은 글 {missed.data.post_count}개</p>
+              {missed.data.summary.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-4 text-ink2">
+                {missed.data.summary.map((line, index) => <li key={index}>{line}</li>)}
+              </ul>}
+              {missed.data.status === "summary_failed" && <p className="mt-1 text-ink2">요약을 불러오지 못했어요. 아래에서 우리 반 글을 볼 수 있어요.</p>}
+              <Button type="button" variant="tinted" className="mt-3" loading={markRead.isPending} disabled={missed.isFetching || missed.isError} onClick={() => markRead.mutate()}>다 봤어요</Button>
+              {markRead.isError && <p role="alert" className="mt-2 text-danger">읽음으로 표시하지 못했어요. 다시 눌러 주세요.</p>}
+            </> : <p className="text-ink2">아직 보지 않은 글이 없어요.</p>)}
+            {missed.data && missed.data.conflicts.length > 0 && <div className="mt-3 rounded-md bg-tint p-3">
+              <b>모임과 원 일정이 겹쳐요</b>
+              <ul className="mt-2 grid gap-2">{missed.data.conflicts.map((conflict) => <li key={`${conflict.meetup_id}-${conflict.slot_id}`}>
+                반 모임 ‘{conflict.title}’ {slotDate.format(new Date(conflict.start_at))}이 원 일정 ‘{conflict.events[0]?.title ?? "원 일정"}’과 겹쳐요.
+              </li>)}</ul>
+            </div>}
+          </QueryState>
         </div>}
+      </details>
+      <details className={panel} onToggle={(e) => setMeetupsOpen(e.currentTarget.open)}>
+        <summary className={trigger}>반 모임</summary>
+        {meetupsOpen && meetupBody}
       </details>
     </section>
   );

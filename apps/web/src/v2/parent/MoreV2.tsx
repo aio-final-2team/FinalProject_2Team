@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
-import { kstDate, kstDay } from "@/api/staff";
+import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
@@ -16,29 +16,35 @@ export function AllV2() {
   const { consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id);
   const [q, setQ] = useState("");
+  const next = (useCalendar(kstDate(0), kstDate(30)).data ?? [])[0];
   const name = child ? nameI(child.display_name) : "우리 아이";
   const groups = useMemo(() => {
     const g: { name: string; rows: Row[] }[] = [
       { name, rows: [
         { to: "/parent/consultations", t: "상담", d: booking ? `오늘 ${hm(booking.booking.period.start)} 예약 있음` : undefined },
+        { to: "/parent/all/care-history", t: "투약·귀가 기록", d: "지난 요청과 처리 결과" },
         ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", t: "등하원 버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
-        { to: "/parent/album", t: "앨범 · 성장 영상" },
+        { to: "/parent/child", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
+      ] },
+      { name: "원", rows: [
+        { to: "/parent/schedule", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "가정통신문에서 나온 날짜" },
+        { to: "/parent/feed?tab=org", t: "원 소식", d: "원에서 올린 소식" },
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
         { to: "/consents", t: "보호자 동의 내역" },
-        { to: "/account", t: "내 정보 · 로그아웃" },
+        { to: "/account", t: "내 정보", d: "계정 정보와 로그아웃" },
       ] },
     ];
     const k = q.trim();
     return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows })).filter((x) => x.rows.length);
-  }, [q, name, booking]);
+  }, [q, name, booking, next]);
 
   return (
     <>
       <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
         <h1 className="ttl">전체</h1>
-        <label className="search" role="search">{Ic.search}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기능 이름으로 찾기 (예: 버스, 동의)" aria-label="기능 찾기" style={{ flex: 1, border: 0, outline: 0, background: "transparent", font: "inherit", color: "var(--ink)", minWidth: 0 }} /></label>
+        <label className="search" role="search">{Ic.search}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기능 이름으로 찾기 (예: 일정, 동의)" aria-label="기능 찾기" style={{ flex: 1, border: 0, outline: 0, background: "transparent", font: "inherit", color: "var(--ink)", minWidth: 0 }} /></label>
       </header>
       <main className="body">
         {groups.map((g) => (
@@ -89,7 +95,7 @@ export function AlertsV2() {
   };
   return (
     <>
-      <BackTop to="/parent/home" label="우리 아이" title="알림" />
+      <BackTop to="/parent/home" label="홈" title="알림" />
       <main className="body">
         {list.isPending ? <div className="skel" /> : list.isError ? (
           <div className="card"><h3>알림을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => list.refetch()}>다시 불러오기</button></div>
@@ -112,6 +118,33 @@ export function AlertsV2() {
             </div>
           </section>
         ))}
+      </main>
+    </>
+  );
+}
+
+/** 원 일정: 앞으로 30일, 가정통신문에서 나온 날짜 */
+export function ScheduleV2() {
+  const cal = useCalendar(kstDate(0), kstDate(30));
+  const items = cal.data ?? [];
+  return (
+    <>
+      <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일, 가정통신문에서 나온 날짜예요" />
+      <main className="body">
+        {cal.isPending ? <div className="skel" /> : cal.isError ? (
+          <div className="card"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></div>
+        ) : items.length === 0 ? (
+          <div className="card"><h3>앞으로 30일 안에 잡힌 원 일정이 없어요</h3></div>
+        ) : (
+          <div className="card rlist">
+            {items.map((e) => (
+              <div key={`${e.date}-${e.title}`} className="rrow" style={{ cursor: "default" }}>
+                <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
+                <span className="rmain"><b>{e.title}</b><span className="rst">{"일월화수목금토"[new Date(`${e.date}T12:00:00Z`).getUTCDay()]}요일</span></span>
+              </div>
+            ))}
+          </div>
+        )}
       </main>
     </>
   );

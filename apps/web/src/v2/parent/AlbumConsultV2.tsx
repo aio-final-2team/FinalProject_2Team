@@ -14,6 +14,25 @@ import { hm, md, useChild, useTodayBooking, useTodayRequests, when } from "./dat
 
 type Tab = "mine" | "class" | "video";
 
+/** 날짜별 사진 칸(원본 비율 그대로). 앨범 화면과 피드 '아이 사진' 탭이 같이 쓴다 */
+export function PhotoDays({ photos, note }: { photos: Photo[]; note?: string }) {
+  const days = new Map<string, Photo[]>();
+  for (const p of photos) { const d = kstDay(p.created_at); days.set(d, [...(days.get(d) ?? []), p]); }
+  const label = (d: string) => (d === kstDate(0) ? `오늘 · ${md(d)}` : d === kstDate(-1) ? `어제 · ${md(d)}` : md(d));
+  if (!days.size) return <div className="card"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 사진을 올리면 여기에 날짜별로 모여요.</p></div>;
+  return (
+    <>
+      {[...days].map(([d, ps]) => (
+        <section key={d} className="grp">
+          <p className="sec">{label(d)}</p>
+          <div className="g3">{ps.map((p) => <AuthPhoto key={p.id} photo={p} alt={`${md(d)} 사진`} className="photo sq whole" fit="contain" />)}</div>
+        </section>
+      ))}
+      {note && <p className="small" style={{ margin: "0 4px" }}>{note}</p>}
+    </>
+  );
+}
+
 export function AlbumV2() {
   const { user } = useSession();
   const { child } = useChild();

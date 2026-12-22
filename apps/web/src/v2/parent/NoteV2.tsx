@@ -21,7 +21,7 @@ export default function NoteV2() {
 
   return (
     <>
-      <BackTop to="/parent/home" label="우리 아이" title={`${date ? md(date) : ""} 알림장`} sub={note ? `${child?.display_name ?? ""} · 선생님 · ${hm(note.sent_at)}` : undefined} />
+      <BackTop to="/parent/home" label="홈" title={`${date ? md(date) : ""} 알림장`} sub={note ? `${child?.display_name ?? ""} · 선생님 · ${hm(note.sent_at)}` : undefined} />
       <main className="body">
         {notes.isPending ? <div className="skel" style={{ height: 240 }} /> : notes.isError ? (
           <div className="card"><h3>알림장을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => notes.refetch()}>다시 불러오기</button></div>

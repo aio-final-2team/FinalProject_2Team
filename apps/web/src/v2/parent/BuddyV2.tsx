@@ -12,7 +12,7 @@ import { TYPE_LABEL, useCreateRequest, type CareInput, type RequestType } from "
 import { kstDate } from "@/api/staff";
 import { itemLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { BUDDY, md, useChild, useNotesOn, useTodayRequests } from "./data";
+import { BUDDY, md, useChild, useNotesOn } from "./data";
 
 type Kind = RequestType | "reply";
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
@@ -32,17 +32,27 @@ const CARE: Partial<Record<Kind, { key: keyof CareInput; label: string; ph: stri
 const LOOKUP: { re: RegExp; keys: string[] }[] = [
   { re: /먹|간식|점심|식사|식단|밥/, keys: ["meal", "child"] },
   { re: /준비물|챙겨|가져/, keys: ["supplies"] },
-  { re: /약|투약/, keys: ["medication"] },
-  { re: /하원|귀가|데리러/, keys: ["pickup"] },
-  { re: /어땠|오늘 하루|지냈|놀|활동|알림장/, keys: ["child", "day"] },
+  { re: /투약|약 먹|약은/, keys: ["medication"] },
+  { re: /하원했|귀가했/, keys: ["pickup"] },
+  { re: /어땠|오늘 하루|지내|지냈|친구|놀|활동|알림장/, keys: ["child", "day"] },
 ];
-function guess(t: string): RequestType {
-  if (/약|시럽|투약|해열|연고/.test(t)) return "medication";
-  if (/하원|데리러|픽업|귀가/.test(t)) return "pickup";
+/* 선생님께 전할 일이 분명할 때만 요청으로 정리한다. 그냥 묻는 말은 알림장에서 먼저 찾는다 */
+function intent(t: string): RequestType | null {
+  if (/약을? ?(보내|먹여|챙겨)|시럽|해열|연고|투약 ?(요청|부탁)/.test(t)) return "medication";
+  if (/데리러|픽업|하원 ?(때|시간)|다른 분이|일찍 (가|데려)/.test(t)) return "pickup";
   if (/상담|면담/.test(t)) return "consultation";
   if (/불편|속상|항의|민원|다쳤|다친/.test(t)) return "complaint";
-  return "inquiry";
+  if (/선생님(께|한테|에게)? ?(여쭤|물어|전해|말씀)/.test(t)) return "inquiry";
+  return null;
 }
+const OFFER: Record<Kind, string> = {
+  inquiry: "선생님께 이렇게 여쭤볼까요?",
+  consultation: "상담 요청을 선생님께 보낼까요?",
+  complaint: "불편했던 점을 선생님께 전할까요?",
+  medication: "투약 요청으로 정리했어요. 약 이름, 양, 시간을 확인해 주세요.",
+  pickup: "귀가 요청으로 정리했어요. 오는 분과 시간을 확인해 주세요.",
+  reply: "선생님께 이렇게 답장할까요?",
+};
 
 type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string } };
 
@@ -53,77 +63,75 @@ export default function BuddyV2() {
   const { child, kids, pick } = useChild();
   const notes = useNotesOn(date);
   const note = notes.data?.find((n) => n.child_id === child?.id);
-  const { open } = useTodayRequests();
   const asked = params.get("type");
-  const first: Kind | null = noteDate ? "reply" : KINDS.find((k) => k === asked) ?? null;
+  const first: Kind | null = KINDS.find((k) => k === asked) ?? null;
+  /* 종류를 미리 정한 경우(요청 탭의 '상담 신청' 등)에만 다음 한 마디를 그 종류로 정리한다 */
   const [kind, setKind] = useState<Kind | null>(first);
-  const [turns, setTurns] = useState<Turn[]>(() => (first && first !== "reply" ? [{ id: 0, them: ASK[first] }] : []));
+  const [turns, setTurns] = useState<Turn[]>(() => (first ? [{ id: 0, them: ASK[first] }] : []));
+  const [used, setUsed] = useState<string[]>([]);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const id = useRef(1);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
+  const suggest = (noteDate ? ["선생님께 답장 쓸게요", `오늘 ${name}는 어땠어?`, "오늘 뭐 먹었어?", "내일 준비물이 뭐야?"] : [`오늘 ${name}는 어땠어?`, "오늘 뭐 먹었어?", "내일 준비물이 뭐야?", "선생님과 상담하고 싶어", "약을 보내려고 해요", "하원 때 다른 분이 가요"]).filter((q) => !used.includes(q));
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, typing]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; pick(k); setTurns([]); setKind(noteDate ? "reply" : null); setText(""); };
+  const switchKid = (k: string) => { if (k === child?.id) return; pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); };
 
-  const add = (t: Omit<Turn, "id">) => setTurns((x) => [...x, { ...t, id: id.current++ }]);
-  const later = (t: Omit<Turn, "id">) => { setTyping(true); window.setTimeout(() => { setTyping(false); add(t); }, 480); };
+  const add = (ts: Omit<Turn, "id">[]) => setTurns((x) => [...x.filter((t) => !t.draft), ...ts.map((t) => ({ ...t, id: id.current++ }))]);
+  const later = (ts: Omit<Turn, "id">[]) => { setTyping(true); window.setTimeout(() => { setTyping(false); add(ts); }, 480); };
+  const offer = (k: Kind, body: string) => later([{ them: OFFER[k] }, { draft: { kind: k, body } }]);
 
-  const choose = (k: Kind) => { setKind(k); setTurns((x) => x.filter((t) => !t.draft)); later({ them: ASK[k] }); window.setTimeout(() => input.current?.focus(), 50); };
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const q = text.trim();
-    if (!q) return;
-    setText("");
-    add({ me: q });
-    if (kind) return later({ draft: { kind, body: q } });
-    /* 종류를 안 골랐으면: 받은 알림장에서 먼저 찾아본다 */
+  const respond = (q: string) => {
+    setTurns((x) => [...x, { id: id.current++, me: q }]);
+    if (q === "선생님께 답장 쓸게요") { setKind("reply"); return later([{ them: ASK.reply }]); }
+    if (kind) { const k = kind; setKind(null); return offer(k, q); }
     const hit = LOOKUP.find((l) => l.re.test(q));
-    if (hit) return later({ them: <Grounded note={note} date={date} keys={hit.keys} name={name} loading={notes.isPending} failed={notes.isError} onAsk={() => { setKind("inquiry"); later({ draft: { kind: "inquiry", body: q } }); }} /> });
-    const k = guess(q);
-    setKind(k);
-    later({ draft: { kind: k, body: q } });
+    const want = intent(q);
+    const out: Omit<Turn, "id">[] = [];
+    if (hit) out.push({ them: <Grounded note={note} date={date} keys={hit.keys} name={name} loading={notes.isPending} failed={notes.isError} quiet={!!want} onAsk={() => offer("inquiry", q)} /> });
+    if (want) {
+      if (/^(선생님과 )?상담하고 싶어$|^약을 보내려고 해요$|^하원 때 다른 분이 가요$/.test(q)) { setKind(want); out.push({ them: ASK[want] }); }
+      else out.push({ them: OFFER[want] }, { draft: { kind: want, body: q } });
+    } else if (!hit) {
+      out.push({ them: noteDate ? OFFER.reply : "받은 알림장에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
+    }
+    later(out);
   };
+  const tap = (q: string) => { setUsed((u) => [...u, q]); respond(q); };
+  const submit = (e: FormEvent) => { e.preventDefault(); const q = text.trim(); if (!q) return; setText(""); respond(q); };
+  const last = turns[turns.length - 1];
+  const showChips = !typing && suggest.length > 0 && !kind && !last?.draft;
 
   return (
     <>
-      <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-        <div className="row" style={{ gap: 8 }}>
-          <div><h1 className="ttl">유치온 친구</h1><p className="sub">선생님께 전할 내용을 함께 정리해요</p></div>
-        </div>
+      <header className="top">
+        <div><h1 className="ttl">유치온 친구</h1><p className="sub">알림장을 찾아 주고, 선생님께 전해 줘요</p></div>
       </header>
-      <main className="body" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화" style={{ gap: 12, paddingBottom: "calc(230px + env(safe-area-inset-bottom))" }}>
-        <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
-          <img src={BUDDY} alt="유치온 친구" style={{ width: 48, height: 48, flex: "none" }} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-            <p className="bubble them" style={{ maxWidth: "100%" }}>
-              {noteDate
-                ? <>{md(noteDate)} 알림장을 보고 계셨네요.<br />선생님께 답장을 쓰거나, 알림장 내용을 물어볼 수 있어요.</>
-                : <>{child ? `${child.display_name} 보호자님, ` : ""}무엇을 도와드릴까요?<br />종류를 고르면 선생님께 정리해서 전해 드려요.</>}
-            </p>
-            <div className="chips" role="group" aria-label="요청 종류">
-              {noteDate && <button type="button" className={`chip${kind === "reply" ? " on" : ""}`} aria-pressed={kind === "reply"} onClick={() => choose("reply")}>답장</button>}
-              {KINDS.map((k) => <button key={k} type="button" className={`chip${kind === k ? " on" : ""}`} aria-pressed={kind === k} onClick={() => choose(k)}>{TYPE_LABEL[k]}</button>)}
-            </div>
-            {!noteDate && <p className="small" style={{ margin: 0 }}>종류를 고르지 않고 물어보면 받은 알림장에서 먼저 찾아봐요.</p>}
-            {open.length > 0 && <Link className="small" to="/parent/requests" style={{ textDecoration: "none" }}>진행 중 {open.length}건은 <b style={{ color: "var(--ai)", textDecoration: "underline" }}>요청 탭</b>에서 볼 수 있어요 ›</Link>}
-          </div>
-        </div>
+      <main className="body chat" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화" style={{ paddingBottom: "calc(230px + env(safe-area-inset-bottom))" }}>
+        <Them>
+          <p className="bubble them">
+            {noteDate
+              ? <>{md(noteDate)} 알림장을 보고 계셨네요.<br />알림장 내용을 묻거나 선생님께 답장을 쓸 수 있어요.</>
+              : <>{child ? `${name} 보호자님, ` : ""}안녕하세요.<br />오늘은 무엇이 궁금하세요?</>}
+          </p>
+        </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
           <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} note={note} childId={child?.id} childName={child?.display_name}
-            onKind={(k) => setKind(k)} onFix={(b) => { setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }} />
+            onFix={(b) => { setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }} />
         ) : (
-          <div key={t.id} className="row appear" style={{ alignItems: "flex-start", gap: 10 }}>
-            <img src={BUDDY} alt="" style={{ width: 40, height: 40, flex: "none" }} />
-            <div className="bubble them" style={{ maxWidth: "100%", display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div>
-          </div>
+          <Them key={t.id} appear><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div></Them>
         ))}
-        {typing && <div className="row" style={{ alignItems: "flex-start", gap: 10 }}><img src={BUDDY} alt="" style={{ width: 40, height: 40, flex: "none" }} /><span className="bubble them dots" aria-label="입력 중"><i /><i /><i /></span></div>}
+        {typing && <Them><span className="bubble them dots" aria-label="입력 중"><i /><i /><i /></span></Them>}
+        {showChips && (
+          <div className="chips sugg" role="group" aria-label={turns.length ? "이어서 물어보기" : "자주 묻는 말"}>
+            {suggest.map((q) => <button key={q} type="button" className="chip" onClick={() => tap(q)}>{q}</button>)}
+          </div>
+        )}
         <div ref={end} />
       </main>
 
@@ -138,7 +146,7 @@ export default function BuddyV2() {
         </div>
         <form className="row" style={{ gap: 8 }} onSubmit={submit}>
           <label className="field" style={{ flex: 1, minHeight: 44, display: "flex", alignItems: "center", padding: "0 14px", background: "var(--surface)" }}>
-            <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind ? "내용을 적어 주세요" : "궁금한 것을 물어보세요"} aria-label="유치온 친구에게 말하기" enterKeyHint="send" />
+            <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind ? "내용을 적어 주세요" : "무엇이든 물어보세요"} aria-label="유치온 친구에게 말하기" enterKeyHint="send" />
           </label>
           <button type="submit" className="btn primary" style={{ width: 44, padding: 0 }} disabled={!text.trim()} aria-label="보내기">{Ic.up}</button>
         </form>
@@ -147,9 +155,18 @@ export default function BuddyV2() {
   );
 }
 
+function Them({ children, appear }: { children: ReactNode; appear?: boolean }) {
+  return (
+    <div className={`row${appear ? " appear" : ""}`} style={{ alignItems: "flex-start", gap: 10 }}>
+      <img src={BUDDY} alt="" style={{ width: 40, height: 40, flex: "none" }} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, maxWidth: "calc(100% - 50px)" }}>{children}</div>
+    </div>
+  );
+}
+
 /** 받은 알림장에서 찾은 답. 기록된 그대로만 보여 주고, 없으면 없다고 말한다 */
-function Grounded({ note, date, keys, name, loading, failed, onAsk }: { note?: DailyNote; date: string; keys: string[]; name: string; loading: boolean; failed: boolean; onAsk: () => void }) {
-  const ask = <button type="button" className="chip" style={{ alignSelf: "flex-start" }} onClick={onAsk}>선생님께 묻기</button>;
+function Grounded({ note, date, keys, name, loading, failed, quiet, onAsk }: { note?: DailyNote; date: string; keys: string[]; name: string; loading: boolean; failed: boolean; quiet?: boolean; onAsk: () => void }) {
+  const ask = quiet ? null : <button type="button" className="chip" style={{ alignSelf: "flex-start" }} onClick={onAsk}>선생님께 묻기</button>;
   if (failed) return <>알림장을 불러오지 못해 확인하지 못했어요. 잠시 뒤 다시 물어봐 주세요.{ask}</>;
   if (loading) return <>알림장을 불러오고 있어요. 잠시 뒤 다시 물어봐 주세요.</>;
   if (!note) return <>{md(date)} {name}의 알림장이 아직 오지 않아 확인되지 않아요. 선생님께 여쭤볼까요?{ask}</>;
@@ -163,14 +180,13 @@ function Grounded({ note, date, keys, name, loading, failed, onAsk }: { note?: D
           <b>알림장 · {i.key === "child" ? `${name} 이야기` : i.key === "day" ? "오늘 반 활동" : i.key === "meal" ? "오늘 식단" : itemLabel(i)}</b>{noMd(i.value)}
         </Link>
       ))}
-      <span className="small">더 궁금하면 선생님께 여쭤볼 수 있어요.</span>
       {ask}
     </>
   );
 }
 
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, note, childId, childName, onKind, onFix }: { kind: Kind; body: string; note?: DailyNote; childId?: string; childName?: string; onKind: (k: Kind) => void; onFix: (body: string) => void }) {
+function Draft({ kind: first, body: firstBody, note, childId, childName, onFix }: { kind: Kind; body: string; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void }) {
   const nav = useNavigate();
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
@@ -200,7 +216,7 @@ function Draft({ kind: first, body: firstBody, note, childId, childName, onKind,
         <dt>종류</dt>
         <dd>
           {kind === "reply" ? "알림장 답장" : (
-            <select value={kind} onChange={(e) => { const k = e.target.value as RequestType; setKind(k); onKind(k); }} aria-label="요청 종류" style={{ font: "inherit", fontWeight: 600, border: "1px solid var(--line)", borderRadius: 10, padding: "2px 8px", background: "var(--surface)", color: "var(--ink)" }}>
+            <select value={kind} onChange={(e) => { const k = e.target.value as RequestType; setKind(k); }} aria-label="요청 종류" style={{ font: "inherit", fontWeight: 600, border: "1px solid var(--line)", borderRadius: 10, padding: "2px 8px", background: "var(--surface)", color: "var(--ink)" }}>
               {KINDS.map((k) => <option key={k} value={k}>{TYPE_LABEL[k]}</option>)}
             </select>
           )}

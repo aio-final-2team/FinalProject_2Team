@@ -54,11 +54,13 @@ const AskV2 = lazy(() => import("@/v2/live/AskV2"));
 const ParentV2Layout = lazy(() => import("@/v2/parent/ParentV2Layout").then((m) => ({ default: m.ParentV2Layout })));
 const HomeP2 = lazy(() => import("@/v2/parent/HomeV2"));
 const AllP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AllV2 })));
+const CareHistoryP2 = lazy(() => import("@/v2/parent/CareHistoryV2"));
+const ScheduleP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.ScheduleV2 })));
 const AlertsP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AlertsV2 })));
 const BuddyP2 = lazy(() => import("@/v2/parent/BuddyV2"));
 const NoteP2 = lazy(() => import("@/v2/parent/NoteV2"));
 const FeedP2 = lazy(() => import("@/v2/parent/FeedV2"));
-const AlbumP2 = lazy(() => import("@/v2/parent/AlbumConsultV2").then((m) => ({ default: m.AlbumV2 })));
+const ChildP2 = lazy(() => import("@/v2/parent/ChildProfileV2"));
 const ConsultP2 = lazy(() => import("@/v2/parent/AlbumConsultV2").then((m) => ({ default: m.ConsultV2 })));
 const RequestsP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ default: m.RequestsV2 })));
 const RequestP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ default: m.RequestDetailV2 })));
@@ -226,6 +228,8 @@ export const router = createBrowserRouter([
       { path: "home", element: <HomeP2 /> },
       { path: "notes/:date", element: <NoteP2 /> },
       { path: "all", element: <AllP2 /> },
+      { path: "all/care-history", element: <CareHistoryP2 /> },
+      { path: "schedule", element: <ScheduleP2 /> },
       { path: "buddy", element: <BuddyP2 /> },
       { path: "old/home", element: <ParentHome /> },
       { path: "old/notifications", element: <NotificationsPage /> },
@@ -235,7 +239,8 @@ export const router = createBrowserRouter([
       { path: "memory", element: <MemoryPage role="parent" /> },
       { path: "feed", element: <FeedP2 /> },
       { path: "old/feed", element: <FeedScreen role="parent" /> },
-      { path: "album", element: <AlbumP2 /> },
+      { path: "child", element: <ChildP2 /> },
+      { path: "album", element: <Navigate to="/parent/child" replace /> },
       { path: "requests", element: <RequestsP2 /> },
       { path: "requests/new", element: <Navigate to="/parent/buddy" replace /> },
       { path: "requests/:requestId", element: <RequestP2 /> },

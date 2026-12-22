@@ -1,7 +1,9 @@
 /* 학부모 v2 틀. 캔버스 '학부모 · 첫 화면은 우리 아이 하나'(P1~P13)의 5칸 탭 그대로. 12/22 */
 import { Link, Outlet, useLocation } from "react-router";
 import { Suspense, useEffect, type ReactNode } from "react";
-import { BUDDY, useTodayRequests } from "./data";
+import { MainLogo } from "@/components/Brand";
+import { nameI } from "@/domain/notes";
+import { BUDDY, useChild, useTodayRequests } from "./data";
 import "./pv2.css";
 
 const S = (w: number, sw = 1.8) => ({ width: w, height: w, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: sw, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true });
@@ -17,13 +19,23 @@ export const Ic = {
   plus: <svg {...S(20, 2)}><path d="M12 5v14M5 12h14" /></svg>,
   chev: <svg {...S(16)}><path d="m9 6 6 6-6 6" /></svg>,
   back: <svg {...S(18, 2)}><path d="m15 6-6 6 6 6" /></svg>,
+  close: <svg {...S(20, 2)}><path d="M6 6l12 12M18 6 6 18" /></svg>,
+  prev: <svg {...S(26, 2)}><path d="m15 5-7 7 7 7" /></svg>,
+  next: <svg {...S(26, 2)}><path d="m9 5 7 7-7 7" /></svg>,
+  x: <svg {...S(12, 2.6)}><path d="M6 6l12 12M18 6 6 18" /></svg>,
   video: <svg {...S(18)}><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3z" /></svg>,
   up: <svg {...S(18, 2.2)}><path d="M12 19V5M5 12l7-7 7 7" /></svg>,
   search: <svg {...S(18)}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>,
+  tInquiry: <svg {...S(18)}><path d="M5 5h14v10H9l-4 4z" /></svg>,
+  tConsult: <svg {...S(18)}><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>,
+  tComplaint: <svg {...S(18)}><path d="M6 21V4M6 4h11l-2 4 2 4H6" /></svg>,
+  tMed: <svg {...S(18)}><rect x="3.5" y="9" width="17" height="6" rx="3" transform="rotate(-45 12 12)" /><path d="m9.5 9.5 5 5" /></svg>,
+  tPickup: <svg {...S(18)}><circle cx="12" cy="6" r="2.5" /><path d="M8 21l2-7 2 2 2 5M10 14l-2-3 4-2 3 3 3 1" /></svg>,
+  lock: <svg {...S(16)}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
 };
 
 const TABS = [
-  { to: "/parent/home", label: "우리 아이", icon: Ic.home, on: ["/parent/home", "/parent/notes", "/parent/notifications"] },
+  { to: "/parent/home", label: "홈", icon: Ic.home, on: ["/parent/home", "/parent/notes", "/parent/notifications"] },
   { to: "/parent/feed", label: "피드", icon: Ic.feed, on: ["/parent/feed", "/parent/album"] },
   { to: "/parent/buddy", label: "유치온 친구", icon: null, on: ["/parent/buddy"] },
   { to: "/parent/requests", label: "요청", icon: Ic.req, on: ["/parent/requests"] },
@@ -32,18 +44,41 @@ const TABS = [
 
 export function ParentV2Layout() {
   const { pathname } = useLocation();
-  const { actNow } = useTodayRequests();
+  /* 요청 탭 숫자: 요청 탭에 보이는 것(상담·문의·민원)만. 투약·귀가는 홈에서 본다 */
+  const actNow = useTodayRequests().actNow.filter((r) => r.type !== "medication" && r.type !== "pickup");
+  const { child } = useChild();
+  const isOn = (t: (typeof TABS)[number]) => t.on.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const buddy = TABS[2];
   /* 떠 있는 밝게·어둡게 버튼은 이 틀에서 숨긴다(아래 탭을 가린다) */
   useEffect(() => { document.documentElement.classList.add("pv2-on"); return () => document.documentElement.classList.remove("pv2-on"); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return (
     <div className="pv2">
+      {/* 넓은 화면(1024px 이상): 팀 서버 학부모 화면처럼 왼쪽 메뉴. 아래 탭과 같은 항목, 유치온 친구는 맨 아래 카드 */}
+      <aside className="side" aria-label="주 메뉴">
+        <Link to="/parent/home" className="side-logo" aria-label="유치온 홈"><MainLogo className="h-7" /></Link>
+        {child && <p className="side-who">{nameI(child.display_name)} 보호자</p>}
+        <nav className="side-nav">
+          {TABS.filter((t) => t.icon).map((t) => {
+            const on = isOn(t);
+            return (
+              <Link key={t.to} to={t.to} className={`side-it${on ? " on" : ""}`} aria-current={on ? "page" : undefined}>
+                {t.icon}<span>{t.label}</span>
+                {t.label === "요청" && actNow.length > 0 && <b className="side-nb" aria-label={`할 일 ${actNow.length}건`}>{actNow.length}</b>}
+              </Link>
+            );
+          })}
+        </nav>
+        <Link to={buddy.to} className={`side-buddy${isOn(buddy) ? " on" : ""}`} aria-current={isOn(buddy) ? "page" : undefined}>
+          <img src={BUDDY} alt="" /><span><b>유치온 친구</b><small>궁금한 걸 말해 보세요</small></span>
+        </Link>
+      </aside>
       <Suspense fallback={<main className="body"><div className="skel" /></main>}>
         <Outlet />
       </Suspense>
       <nav className="tabs t5" aria-label="주 메뉴" data-bottom-bar>
         {TABS.map((t) => {
-          const on = t.on.some((p) => pathname === p || pathname.startsWith(p + "/"));
+          const on = isOn(t);
           return (
             <Link key={t.to} to={t.to} className={`tab${t.icon ? "" : " ctr"}${on ? " on" : ""}`} aria-current={on ? "page" : undefined}>
               {t.icon ?? <img src={BUDDY} alt="" />}
