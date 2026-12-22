@@ -12,6 +12,7 @@ from app.core import config, media, note_activities, users
 from app.core.request_id import active_trace_id
 from app.mock import seed
 from app.modules.daily_notes import audit, notes, runner
+from app.modules.photos import class_photos
 from tests.integration.db.test_daily_notes_runner import draft, teacher as teacher
 from tests.integration.db.test_mt_base_calls import INPUT, OUTPUT, PRIVATE_ERROR, records, response, sdk as sdk
 from tests.integration.db.test_pr2fix_b import DAY, OTHER, analyze, upload
@@ -102,6 +103,7 @@ def test_activity_context(level, seeded_db, monkeypatch, sdk, tmp_path):
     staff = users.get_user(seed.TEACHER)
     pid = upload(staff)
     analyze(monkeypatch, staff, pid)
+    class_photos.confirm_no_children(staff, pid, True)
     body = note_activities.ActivitySuggestIn(note_date=DAY, photo_ids=[pid], teacher_text=INPUT)
     monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "openai")
     suggestion = dict(title=OUTPUT, text=OUTPUT, photo_ids=[str(pid)], cover_photo_id=str(pid),

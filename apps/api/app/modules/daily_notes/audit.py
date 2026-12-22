@@ -56,6 +56,9 @@ def resolution(check, old, new):
         return "keep"
     sentence = check.get("sentence")
     if sentence:
+        # 초안에서 빼 둔 준비물을 교사가 확인하면 원문 그대로 다시 넣어요. 교사가 고친 게 아니에요.
+        if not before and any(sentence in v for v in after):
+            return "keep"
         if any(sentence in v and v in after for v in before):
             return "keep"
         removed = [v.replace(sentence, "", 1) for v in before]
