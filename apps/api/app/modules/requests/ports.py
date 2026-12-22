@@ -23,6 +23,13 @@ def get_request(conn: Connection, org_id: UUID, request_id: UUID, *, lock: bool 
     return dict(row)
 
 
+def get_requests(conn: Connection, org_id: UUID, request_ids) -> dict[UUID, dict]:
+    """목록 화면용. 요청 여러 건을 한 번에 읽어요."""
+    rows = conn.execute(text("SELECT * FROM requests WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))"),
+                        dict(org=org_id, ids=[str(i) for i in request_ids])).mappings()
+    return {row["id"]: dict(row) for row in rows}
+
+
 def messages(conn: Connection, org_id: UUID, request_id: UUID) -> list[dict]:
     return [dict(row) for row in conn.execute(text("""
         SELECT m.id,m.sender_type,CASE WHEN m.sender_type='user' THEN u.role END AS sender_role,m.body,m.created_at
