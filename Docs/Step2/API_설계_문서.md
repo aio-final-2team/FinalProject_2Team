@@ -3537,7 +3537,8 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | `JITSI_APP_ID`·`JITSI_APP_SECRET` | 빈 값 | 둘 다 넣으면 jitsi 주소에 입장권을 붙여요. 비밀값은 32바이트 이상(3.43) |
 | `CONSULTATION_ANALYZER` | `stub` | 고정 가상 음성 대역. openai를 명시하면 받아쓰기·요약 모델 호출 |
 | `LLM_MODEL_TRANSCRIBE` | `gpt-4o-mini-transcribe` | 한국어 받아쓰기 모델. 비우면 이 기본값, 요청 제한 30초·자동 재시도 없음. 역할별 공통 기본 모델과 별개 |
-| `PHOTO_AI_BACKEND` | 코드 `fixture`, Compose `insightface` | fixture는 가상 사진 해시의 고정값, insightface는 서버 CPU, off는 얼굴 없이 흐림만 처리 |
+| `PHOTO_AI_BACKEND` | 코드 `fixture`, Compose `insightface` | fixture는 가상 사진 해시의 고정값, insightface는 서버 안에서 얼굴을 찾음, off는 얼굴 없이 흐림만 처리 |
+| `PHOTO_INFER_DEVICE` | `cpu` | 얼굴 모델을 돌릴 곳. GPU 서버의 일꾼만 `cuda`로 둠. `cuda`인데 GPU를 못 쓰면 CPU로 넘어가지 않고 오류를 냄 |
 | `PHOTO_ACTIVITY_PROVIDER` | `mock` | 활동 글 제안. mock은 외부 호출 없음, openai는 선택한 반 사진 사본을 전송(3.65) |
 | `LLM_MODEL_PHOTO` | (비움) | 활동 사진 장면 모델, 비면 LLM_MODEL_DEFAULT. 얼굴 식별은 서버 엔진이 담당 |
 | `PHOTO_MODEL_DIR` | 이미지 안 모델 폴더 | models/buffalo_l 아래 검출·인식 두 파일을 읽음. [배포 안내](../../infra/DEPLOY.md#5-6-서버-안에서-얼굴-찾기) 참고 |

@@ -1097,7 +1097,7 @@ API 설계 문서의 403·404 조건은 이 표와 내용이 같고, AI 보안 �
 
 ### 5.1 Supabase를 쓰지 않는 이유
 
-DB는 Supabase 대신 Docker Compose 안에서 띄운 PostgreSQL 16 + pgvector를 쓰고, 로그인은 Supabase Auth 대신 자체 JWT로 한다. 화면·API·DB로 이뤄진 서비스 전체를 AWS EC2 한 대에 Docker Compose로 함께 띄우기 때문이다. DB까지 같은 서버에 두면 외부 서비스의 계정·요금·네트워크에 기대지 않아도 된다(배포는 기획서 7장).
+DB는 Supabase 대신 Docker Compose 안에서 띄운 PostgreSQL 16 + pgvector를 쓰고, 로그인은 Supabase Auth 대신 자체 JWT로 한다. 화면·API·DB로 이뤄진 서비스 전체를 AWS EC2 기본 서버 한 대에 Docker Compose로 함께 띄우기 때문이다(사진이 몰릴 때만 GPU 서버가 사진 정리를 나눠 맡고, DB는 기본 서버의 것을 같이 쓴다). DB까지 같은 서버에 두면 외부 서비스의 계정·요금·네트워크에 기대지 않아도 된다(배포는 기획서 7장).
 
 Supabase도 속은 PostgreSQL + pgvector이므로, 가이드의 테이블·제약·pgvector 설계는 그대로 따른다. 달라지는 점은 두 가지다. 권한은 RLS 대신 API가 검사하고(4장), 시험은 SQL Editor 대신 같은 이미지의 컨테이너에서 실행했다(9장).
 

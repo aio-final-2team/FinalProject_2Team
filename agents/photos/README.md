@@ -21,7 +21,7 @@
 
 - `faces.detect(image_bytes)`가 얼굴 상자·검출 점수·정규화한 512차원 특징값을 돌려줘요.
   기본 `PHOTO_AI_BACKEND=fixture`는 가상 사진 해시의 고정값만 읽고, `off`는 얼굴을 찾지 않아요.
-  `insightface`는 CPU에서 buffalo_l의 검출·인식 모델 두 개만 읽어요.
+  `insightface`는 buffalo_l의 검출·인식 모델 두 개만 읽어요. 기본은 CPU이고, GPU 서버의 일꾼만 `PHOTO_INFER_DEVICE=cuda`로 GPU에서 돌려요.
   `PHOTO_MODEL_DIR/models/buffalo_l/`에 모델을 미리 준비해야 하며, 실행 중 내려받지 않아요.
 - `org_model.get_model(org_id, gallery)`는 그 원의 기준·확인 얼굴로 소프트맥스를 학습해요.
   다른 원과 캐시를 나누고, 얼굴 모음이 바뀌면 다시 배워요. 빈 모음은 이전 판을 비워요.
