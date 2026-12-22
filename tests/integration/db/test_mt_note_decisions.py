@@ -16,7 +16,8 @@ from tests.integration.db.test_pr2fix_b import DAY, OTHER, analyze, revoke, uplo
 
 
 @pytest.mark.parametrize("auto", [True, False])
-def test_face_candidates_and_bands(teacher, seeded_db, monkeypatch, auto):
+def test_face_candidates_and_bands(teacher, seeded_db, monkeypatch, caplog, auto):
+    caplog.set_level("INFO", logger="agents.photos.audit")
     pid = upload(teacher)
     vector = np.eye(1, 512)[0]
     cosine = .501 if auto else .499
@@ -31,10 +32,12 @@ def test_face_candidates_and_bands(teacher, seeded_db, monkeypatch, auto):
         assert conn.execute(text("UPDATE face_gallery SET embedding=:v WHERE child_id=:id"),
                             dict(v=rules.pack(sample), id=seed.CHILD)).rowcount
     class_photos.run(pid)
+    # 외부 흐림 확인 전 미리 판정은 세지 않아 얼굴 하나에 한 줄만 남아요.
+    assert len([m for m in caplog.messages if "compared_count=" in m]) == 1
     photo, = [p for p in class_photos.day(teacher, seed.CLASS_STAR, DAY)["items"] if p["id"] == pid]
     face, = photo["faces"]
     assert face["decision"] == ("auto" if auto else "ambiguous")
-    expected = [dict(child_id=str(k), percent=round(p * 100)) for k, p in probs.items()]
+    expected = [dict(child_id=str(k), percent=round(p / sum(probs.values()) * 100)) for k, p in probs.items()]
     assert face["candidates"] == expected
     with seeded_db.begin() as conn:
         conn.execute(text("""UPDATE class_photo_faces SET candidates=jsonb_set(candidates,'{0,private}',to_jsonb(CAST(:p AS text)))
@@ -49,7 +52,7 @@ def test_face_candidates_and_bands(teacher, seeded_db, monkeypatch, auto):
         assert first["top_k"] == expected and first["offered_count"] == len(expected)
         assert (first["selected_rank"], first["outside"]) == ((2, False) if auto else (None, True))
         assert first["reviewed"] == first["corrected"] == auto
-        assert first["probability_band"] == "40_74"  # 반올림하면 75
+        assert first["probability_band"] == ("40_74" if auto else "ge_75")  # .7499는 반올림하면 75, 반에 혼자면 1로 다시 나눠요
         assert first["cosine_band"] == ("50_74" if auto else "lt_50")
         assert second["top_k"] == [] and not second["outside"] and second["selected_rank"] is None
         assert second["cosine_band"] is None and not second["reviewed"]

@@ -10,7 +10,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from agents.photos.audit import reread as record_reread
+from agents.photos.audit import preview as preview_only, reread as record_reread
 from agents.photos.org_model import forget
 from agents.photos.jev import photo_status
 from agents.photos.quality import BLUR_THRESHOLD
@@ -267,7 +267,8 @@ def _photo_status(photo, data, detected, transaction):
         gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                      {"org": org}).mappings().all()
         ai_children = ai_consented_children(connection, org)
-    _, preview = rules.analyze(photo, None, gallery, children, consented, detected=detected)
+    with preview_only():
+        _, preview = rules.analyze(photo, None, gallery, children, consented, detected=detected)
     # 업로드 직후라 교사가 확인한 얼굴이나 '아이 없음' 결정은 없어요.
     allowed = rules.photo_send_check(photo["classroom_id"], children, consented, ai_children,
                                      {row["child_id"] for row in gallery}, teachers=(), empty_by={})
