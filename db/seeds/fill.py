@@ -44,7 +44,8 @@ def fill_existing(connection, org=None, *, qa_password=None):
         return qa_id(org["tag"], value) if org else value
 
     org_id = convert(seed.ORG)
-    if not connection.scalar(text("SELECT is_virtual FROM organizations WHERE id=:org FOR UPDATE"), {"org": org_id}):
+    # NO KEY: 채우는 동안 다른 API가 이 원의 글과 열람 기록을 저장할 수 있게 해요.
+    if not connection.scalar(text("SELECT is_virtual FROM organizations WHERE id=:org FOR NO KEY UPDATE"), {"org": org_id}):
         return
     seed_birth_dates(connection, convert)
     seed_busy_blocks(connection, convert)

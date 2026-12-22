@@ -49,14 +49,14 @@ def test_empty_setting_deploys_exactly_the_same_files(tmp_path, setting):
     result, calls = deploy(tmp_path, setting, {"api": {"environment": {"RUN_IN": "worker"}}, "worker-media": {}})
     files = f"compose --env-file {tmp_path / 'server.env'} -f {BASE[0]} -f {BASE[1]}"
     assert result.returncode == 0, result.stderr
-    assert calls == [f"{files} {command}" for command in ("config --quiet", "config --format json", "up -d --build", "ps")]
+    assert calls == [f"{files} {command}" for command in ("config --quiet", "config --format json", "config --services", "up -d --build", "ps")]
 
 
 def test_worker_only_node_builds_the_api_image_and_adds_files_in_order(tmp_path):
     result, calls = deploy(tmp_path, 'SCALE_OUT="db redis media node"', {"worker": {}})
     assert result.returncode == 0, result.stderr
     assert "-f infra/scale/db.yaml -f infra/scale/redis.yaml -f infra/scale/media.yaml -f infra/scale/node.yaml config" in calls[0]
-    assert [call.split("node.yaml ")[1] for call in calls[2:]] == ["build api", "up -d --build", "ps"]
+    assert [call.split("node.yaml ")[1] for call in calls[2:]] == ["build api", "config --services", "up -d --build", "ps"]
 
 
 def test_outside_stores_replace_local_containers_only():
@@ -137,6 +137,8 @@ def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
     ([90] * 14, 10, 0, ["start"]),               # 1분 평균이 기준을 넘으면 켜요
     ([90] * 6 + [10] * 10, 10, 0, []),           # 잠깐 튄 것으로는 켜지 않아요
     ([10] * 14, 95, 0, ["start"]),               # 코어가 남아도 API가 한 코어를 다 쓰면 켜요
+    ([10] * 14, "95 95", 0, ["start"]),          # API가 둘이면 둘 다 바쁠 때 켜요
+    ([10] * 14, "95 20", 0, []),                 # 하나만 바쁘면 다른 하나가 더 받을 수 있어요
     ([10] * 3, 10, 20, ["start"]),               # CPU가 낮아도 문의·알림장이 밀리면 켜요
     ([90] * 14 + [50] * 14, 10, 0, ["start"]),   # 켜는 기준과 끄는 기준 사이에서는 그대로 둬요
     ([90] * 14 + [10] * 14, 10, 0, ["start", "stop"]),
@@ -146,14 +148,15 @@ def test_node_switch_follows_one_minute_cpu_and_waiting_work(tmp_path, cpu, api,
     for number, percent in enumerate(cpu, 1):
         busy, idle = busy + percent, idle + 100 - percent
         (tmp_path / f"stat{number}").write_text(f"cpu {busy} 0 0 {idle} 0 0 0 0 0 0\n")
-    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; echo "usage_usec $((n * API * 50000))" > "$T/docker-abc.scope/cpu.stat"; '
+    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; i=0; for a in $API; do i=$((i + 1)); echo "usage_usec $((n * a * 50000))" > "$T/docker-abc$i.scope/cpu.stat"; done; '
                                 '[ -e "$T/stat$n" ] && cp "$T/stat$n" "$T/stat"',
                        "date": '[ "$1" = +%s%6N ] && echo "$(($(cat "$T/n") * 5000000))" || /bin/date "$@"',
-                       "docker": f'[[ $1 == inspect ]] && echo abc && exit; [[ ${{!#}} == default ]] && echo {queue} || echo 0',
+                       "docker": f'[[ $1 == inspect ]] && echo abc1 abc2 && exit; [[ ${{!#}} == default ]] && echo {queue} || echo 0',
                        "aws": 'echo "${2%-instances}" >> "$T/calls"; echo stopped pending'}.items():
         (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
         (tmp_path / name).chmod(0o755)
-    (tmp_path / "docker-abc.scope").mkdir()
+    for number in (1, 2):
+        (tmp_path / f"docker-abc{number}.scope").mkdir()
     (tmp_path / "ready").touch()
     (tmp_path / "calls").touch()
     env_file = tmp_path / "server.env"

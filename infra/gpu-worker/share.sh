@@ -26,8 +26,8 @@ pause)
     ips=$({ grep -ohE '[0-9]+(\.[0-9]+){3}' "$exports" 2>/dev/null || true; echo "$node_ip"; } | grep . | sort -u | paste -sd'|' || true)
     until [[ -z $ips ]] || ! connected || ((SECONDS >= 90)); do sleep 2; done
     ((SECONDS < 90)) || echo "90초가 지나도 GPU 서버나 추가 서버의 연결이 남아 있어요. 갑자기 꺼진 서버의 연결로 보고 넘어가요." >&2
-    # 아직 답하는 추가 서버를 두고 가면 옛 코드가 새 DB에 써요.
-    if [[ -n $node_ip ]] && curl -fsS -m 3 "http://$node_ip:$(value SERVER_API_PORT)/health" >/dev/null 2>&1; then
+    # 아직 답하는 추가 서버를 두고 가면 옛 코드가 새 DB에 써요. 꺼지는 중이라 503으로 답해도 아직 도는 거예요.
+    if [[ -n $node_ip ]] && curl -sS -m 3 "http://$node_ip:$(value SERVER_API_PORT)/health" >/dev/null 2>&1; then
         echo "추가 서버가 아직 돌고 있어 멈춰요. 그 서버를 끄고 다시 해 주세요." >&2
         exit 1
     fi

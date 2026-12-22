@@ -6,7 +6,7 @@ services:
     profiles: [api]
     # 마이그레이션·시드는 기본 서버만 해요. entrypoint.sh를 거치지 않고 바로 띄워요.
     entrypoint: !override ["uvicorn"]
-    command: ["app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "30"]
+    command: ["app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "130", "--timeout-graceful-shutdown", "30"]
     # 앞단이 있는 기본 서버만 보안그룹에서 이 포트에 들어오게 해요.
     ports: !override
       - "${NODE_IP:?NODE_IP에 이 서버의 사설 주소를 적어 주세요}:${SERVER_API_PORT:-18000}:8000"
