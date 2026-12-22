@@ -129,6 +129,12 @@ def kept_text(draft, issues=()):
     return text.strip()
 
 
+def unwritten(issues=()):
+    """다시 쓰다 오류로 멈췄을 때 카드에 남길 사정. 앞 초안이 걸린 이유 뒤에 오류를 적는다. 작성 AI에게 한 부탁 말은 사실로 바꾼다."""
+    return [*({"field": "출처", "problem": MISQUOTED} if issue == REQUOTE else issue for issue in issues),
+            {"field": "출처", "problem": WRITE_FAILED}]
+
+
 def _unchecked(draft, issues, attempt, trace):
     """검사 한도·검사 실패. 글을 지우지 않고 불합격 표시와 지적을 붙여 돌려준다. 남길 글이 없으면 예전처럼 고정 문구."""
     check = _check_result(False, issues, attempt)
@@ -304,12 +310,16 @@ def _verify(answer, candidates, trace, question=None):
 
 
 def honest(draft, checker, question, candidates, attempt, trace, today=None, who=None):
-    """근거 없이 쓴 솔직한 답은 검사 AI가 '자료에 없는 사실을 말하지 않았다'고 통과시킬 때만 남긴다."""
+    """근거 없이 쓴 솔직한 답은 검사 AI가 '자료에 없는 사실을 말하지 않았다'고 통과시킬 때만 남긴다. 떨어지면 지적만 남긴다."""
     reply = draft.get("unchecked_reply")
     draft = {key: value for key, value in draft.items() if key != "unchecked_reply"}
-    if reply and _review(checker, question, {**draft, "text": reply, "honest": True}, candidates, attempt, trace,
-                         today, who) == []:
-        draft["honest_text"] = reply
+    if reply:
+        issues = _review(checker, question, {**draft, "text": reply, "honest": True}, candidates, attempt, trace,
+                         today, who)
+        if issues == []:
+            draft["honest_text"] = reply
+        elif isinstance(issues, list):
+            draft["honest_issues"] = issues  # 글을 싣지 않은 이유. 카드의 검사 지적에 같이 남긴다
     return draft
 
 
@@ -436,16 +446,17 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                                                     "review_issues": issues,
                                                     "untrusted_data_fields": ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]}, trace)
         if answer is None:
-            return done(fallback(trace, WRITE_FAILED))
+            # 다시 쓰다 멈췄으면 앞 초안을 검사를 못 넘은 상태 그대로 남긴다. 첫 작성부터 실패했으면 남길 것이 없다.
+            return done(_unchecked(draft, unwritten(issues), attempt, trace) if attempt else fallback(trace, WRITE_FAILED))
         draft = _verify(answer, candidates, trace, question)
         misquoted = draft.pop("misquoted")
+        if misquoted and not draft["conflict"]:
+            # 인용이 안 맞은 글(부분 답변의 fact 인용 포함)은 검사로 보내지 않고, 끝내 못 고치면 초안 없는 카드로 넘긴다.
+            draft = {**draft, "text": NO_ANSWER, "evidence": [], "no_evidence": True, "partial": False,
+                     "facts": [], "unanswered": []}
         if misquoted and attempt < MAX_REWRITES:
             issues = [REQUOTE]
             continue
-        if misquoted and not draft["conflict"]:
-            # 마지막 시도까지 인용이 안 맞으면(부분 답변의 fact 인용 포함) 검사로 보내지 않고 초안 없는 카드로 넘긴다.
-            draft = {**draft, "text": NO_ANSWER, "evidence": [], "no_evidence": True, "partial": False,
-                     "facts": [], "unanswered": []}
         if (draft["no_evidence"] and not draft["partial"]) or draft["conflict"]:
             problem = handoff_note(draft, misquoted)
             if explain_conflict and draft.get("conflict_text"):
@@ -455,13 +466,15 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                     return done({**explained, "check_result": _check_result(True, [], attempt + 1), "trace": [*trace, "end"]})
             if reply_card:
                 draft = honest(draft, checker, mask_sensitive(question), candidates, attempt + 1, trace, today, who)
-            return done({**draft, "check_result": _check_result(False, [{"field": "출처", "problem": problem}], attempt + 1),
+            problems = [{"field": "출처", "problem": problem}, *draft.pop("honest_issues", [])]
+            return done({**draft, "check_result": _check_result(False, problems, attempt + 1),
                          "trace": [*trace, "end"]})
         issues = _review(checker, mask_sensitive(question), draft, candidates, attempt + 1, trace, today, who)
         if issues is _MISSING_ANSWER:
             # 근거가 부족하면 검사 실패 때 인용 문장을 보존하는 경로로 보내지 않는다.
             issue = {"field": "누락", "problem": "질문에 필요한 값이 자료에 없어 선생님 확인이 필요해요."}
-            return done({**fallback(trace), "partial": False, "check_result": _check_result(False, [issue], attempt + 1)})
+            return done({**fallback(trace), "partial": False, "check_result": _check_result(False, [issue], attempt + 1),
+                         **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {})})
         if issues is None:  # 검사 AI가 답하지 못했다. 인용까지 확인된 글은 남긴다
             return done(_unchecked(draft, [{"field": "출처", "problem": CHECK_FAILED}], attempt + 1, trace))
         if not issues:

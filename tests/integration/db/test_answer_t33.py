@@ -177,7 +177,7 @@ def assert_empty_draft_card(db_client, card, draft_text=""):
     """근거 없음·충돌 카드는 사정(출처 지적)이 같이 가고, 일반 승인은 막히고, 직접 쓴 글만 발송된다.
     글은 충돌이면 비고, 근거 없음이면 검사 AI를 거친 솔직한 답(draft_text)만 실린다."""
     assert card["draft"]["text"] == draft_text
-    assert [issue["field"] for issue in card["check_result"]["issues"]] == ["출처"]
+    assert card["check_result"]["issues"][0]["field"] == "출처" and card["check_result"]["passed"] is False
     url = f"/api/v1/cards/{card['id']}/decisions"
     blocked = db_client.post(url, headers=teacher_headers(), json={"version": card["version"], "decision": "approve"})
     assert blocked.status_code == 409, blocked.text
@@ -204,7 +204,8 @@ def test_no_evidence_still_goes_to_teacher(db_client, seeded_db, monkeypatch, ch
     card, evidence, messages = create_card(db_client, "겨울방학 방과후 운영하나요?")
     assert card["assignee_id"] == seed.TEACHER and card["draft"]["no_evidence"] and not evidence
     assert messages == 1
-    assert card["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}]
+    rejected = [] if checked else [{"field": "출처", "problem": "[TEST] 자료에 없는 말이 있어요."}]
+    assert card["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}, *rejected]
     assert card["draft"]["teacher_note"] == note
     assert_empty_draft_card(db_client, card, honest if checked else "")
 
@@ -312,3 +313,41 @@ def test_check_limit_card_keeps_draft_and_only_edited_text_goes_out(db_client, s
         "version": card["version"], "decision": "edit_approve",
         "edited_content": {"text": "[TEST] 겨울방학은 12월 24일부터 1월 2일까지예요."}})
     assert sent.status_code == 200, sent.text
+
+
+@pytest.mark.parametrize("field,text_kept", [("날짜", True), ("민감정보", False)])
+def test_failed_rewrite_keeps_note_for_teacher_and_sends_nothing_to_parent(db_client, seeded_db, monkeypatch, field, text_kept):
+    from agents.graphs.answer import WRITE_FAILED
+    with seeded_db.begin() as connection:
+        seed_documents(connection)
+        chunk = connection.scalar(text("""SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
+            WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간'"""))
+    first = {"text": "[TEST] 겨울방학은 12월 24일부터예요.", "evidence": [{"chunk_id": chunk, "quote": "12월 24일"}],
+             "no_evidence": False, "conflict": False, "teacher_note": "[TEST] 담임에게만 보이는 메모"}
+    setup_graph(seeded_db, monkeypatch, first)
+    found = {"field": field, "problem": "[TEST] 걸린 이유"}
+    Writer.checker_answer = {"passed": False, "issues": [found]}
+    original = Writer.json
+
+    def fails_on_rewrite(self, system, user):
+        if self.role == "DOCUMENT" and json.loads(user)["review_issues"]:
+            raise ModelError("[TEST] 400")
+        return original(self, system, user)
+
+    monkeypatch.setattr(Writer, "json", fails_on_rewrite)
+    card, _, messages = create_card(db_client, "[TEST] 겨울방학은 언제예요?")
+    assert card["draft"]["teacher_note"] == first["teacher_note"] and bool(card["draft"]["text"]) is text_kept
+    assert card["check_result"] == {"passed": False, "attempt": 1,
+                                    "issues": [found, {"field": "출처", "problem": WRITE_FAILED}]}
+    assert messages == 1  # 보호자가 쓴 글뿐이다
+
+    # 그대로 승인도, 글을 안 고친 수정 승인도 막힌다. 담임이 고쳐 쓴 글만 나간다(위 시험과 같은 규칙).
+    for body in ({"decision": "approve"}, {"decision": "edit_approve", "edited_content": {"text": card["draft"]["text"]}}):
+        blocked = db_client.post(f"/api/v1/cards/{card['id']}/decisions", headers=teacher_headers(),
+                                 json={"version": card["version"], **body})
+        assert blocked.status_code in (409, 422), blocked.text
+    login = db_client.post("/api/v1/auth/login", json={"login_id": "parent01", "password": "demo1234"})
+    parent = {"Authorization": "Bearer " + login.json()["access_token"]}
+    seen = db_client.get(f"/api/v1/requests/{card['request_id']}", headers=parent)
+    assert seen.status_code == 200 and not any(
+        hidden in seen.text for hidden in (first["text"], first["teacher_note"], found["problem"], WRITE_FAILED))

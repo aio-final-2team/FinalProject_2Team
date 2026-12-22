@@ -575,6 +575,56 @@ def test_no_evidence_reply_that_checker_rejects_is_not_shown_but_reason_stays():
     assert result["teacher_note"] == NOTE
 
 
+class Steps(Writer):
+    """부를 때마다 다음 답을 준다. 예외면 올린다."""
+
+    def json(self, system, user):
+        self.answer = self.answers[self.calls]
+        return super().json(system, user)
+
+    def __init__(self, *answers):
+        super().__init__(None)
+        self.answers = answers
+
+
+CITED = {"text": "[TEST] 12월 24일부터예요.", "evidence": [{"chunk_id": 1, "quote": "12월 24일부터"}],
+         "no_evidence": False, "conflict": False, "teacher_note": NOTE}
+REJECTED = {"passed": False, "issues": [{"field": "누락", "problem": "[TEST] 관련 기록을 언급하지 않았어요."}]}
+
+
+def test_rejected_honest_reply_leaves_the_checker_reason_on_the_card():
+    from agents.graphs.answer import card_text
+    result = draft_answer("소풍 준비물이 뭐예요?", search, Writer(no_evidence_reply()), Checker([REJECTED]), reply_card=True)
+    assert card_text(result) == "" and result["check_result"]["passed"] is False
+    assert result["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}, *REJECTED["issues"]]
+    assert "honest_issues" not in result
+
+
+@pytest.mark.parametrize("field,text_kept", [("날짜", True), ("민감정보", False)])
+def test_failed_rewrite_keeps_the_first_note_and_reasons_but_never_looks_passed(field, text_kept):
+    from agents.graphs.answer import WRITE_FAILED, card_text
+    found = {"field": field, "problem": "[TEST] 걸린 이유"}
+    result = draft_answer("겨울방학", search, Steps(CITED, ModelError("[TEST] 400")),
+                          Checker([{"passed": False, "issues": [found]}]), reply_card=True)
+    assert result["teacher_note"] == NOTE and result["check_result"]["passed"] is False
+    assert result["check_result"]["issues"] == [found, {"field": "출처", "problem": WRITE_FAILED}]
+    assert bool(card_text(result)) is text_kept
+
+
+def test_first_write_failure_still_has_nothing_to_keep():
+    from agents.graphs.answer import WRITE_FAILED
+    result = draft_answer("겨울방학", search, Steps(ModelError("[TEST] 오류")), Checker(), reply_card=True)
+    assert "teacher_note" not in result and result["check_result"]["issues"] == [{"field": "출처", "problem": WRITE_FAILED}]
+
+
+def test_failed_rewrite_after_a_misquote_shows_a_fact_not_the_request_to_the_writer():
+    from agents.graphs.answer import MISQUOTED, REQUOTE, WRITE_FAILED, card_text
+    forged = {**CITED, "evidence": [{"chunk_id": 1, "quote": "[TEST] 없는 인용"}]}
+    result = draft_answer("겨울방학", search, Steps(forged, ModelError("[TEST] 오류")), Checker(), reply_card=True)
+    problems = [item["problem"] for item in result["check_result"]["issues"]]
+    assert card_text(result) == "" and problems == [MISQUOTED, WRITE_FAILED] and REQUOTE["problem"] not in problems
+
+
 def test_conflict_card_stays_blank_with_ai_written_difference():
     from agents.graphs.answer import card_text
     note = "[TEST] '겨울방학 안내'는 12월 24일부터, '학사 일정'은 12월 26일부터라고 적혀 있어요."

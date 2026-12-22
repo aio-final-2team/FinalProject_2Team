@@ -5,8 +5,7 @@ from typing import Annotated, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send, interrupt
 
-from agents.graphs.answer import (CHECK_FAILED, SEARCH_FAILED, WRITE_FAILED, REQUOTE, card_text, handoff_note,
-                                  kept_text)
+from agents.graphs.answer import CHECK_FAILED, SEARCH_FAILED, REQUOTE, card_text, handoff_note, kept_text, unwritten
 from agents.graphs.request import ROUTES
 
 MAX_REWRITES = 2
@@ -156,16 +155,18 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
                 reason = "no_evidence"
             else:
                 reason = "check_limit"
-        if reason in ("search_failed", "write_failed"):
+        if reason == "search_failed":
             # AI가 답을 내지 못한 인계. 카드가 사정 없이 비지 않게 코드가 아는 사실을 적는다
             draft = {}
-            issues = [{"field": "출처", "problem": SEARCH_FAILED if reason == "search_failed" else WRITE_FAILED}]
+            issues = [{"field": "출처", "problem": SEARCH_FAILED}]
+        elif reason == "write_failed":  # 다시 쓰다 멈췄으면 앞 초안을 검사를 못 넘은 상태 그대로 남긴다. 첫 작성이면 비어 있다
+            issues = unwritten(issues)
         elif draft and (state.get("draft_no_evidence") or state.get("draft_conflict") or reason == "misquoted"):
-            issues = [{"field": "출처", "problem": handoff_note(draft, reason == "misquoted")}]
-        if draft and reason == "misquoted":  # 인용이 끝까지 안 맞은 글은 근거로 쓰지 않는다(초안 없는 카드)
+            issues = [{"field": "출처", "problem": handoff_note(draft, reason == "misquoted")}, *draft.get("honest_issues", [])]
+        if reason == "misquoted" or reason == "write_failed" and draft.get("misquoted"):  # 인용이 끝까지 안 맞은 글은 근거로 쓰지 않는다(초안 없는 카드)
             draft = {**draft, "evidence": [], "no_evidence": True, "partial": False}
         # 검사만 못 넘은 초안(검사 한도·검사 실패)은 지우지 않는다. 그 밖에는 카드 글 공통 규칙(card_text)을 따른다.
-        text = kept_text(draft, issues) if reason in ("check_limit", "check_failed") else card_text(draft)
+        text = kept_text(draft, issues) if reason in ("check_limit", "check_failed", "write_failed") else card_text(draft)
         work["answer"] = {"text": text, "evidence": draft.get("evidence", []),
                           "no_evidence": draft.get("no_evidence", True),
                           "partial": draft.get("partial", False),
