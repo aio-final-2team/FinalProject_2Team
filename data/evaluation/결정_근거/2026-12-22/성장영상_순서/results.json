@@ -1,0 +1,217 @@
+{
+ "tag": "[TEST]",
+ "scale": "1/10",
+ "concurrency": 4,
+ "runs": [
+  {
+   "one_video.arrival": {
+    "done": 121,
+    "photos_before_first_video": 120,
+    "first_video_wait_s": 4.88,
+    "photo_longest_gap_s": 0.16,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "one_video.first": {
+    "done": 121,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.19,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "one_video.turns": {
+    "done": 121,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.19,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "twenty_videos.arrival": {
+    "done": 140,
+    "photos_before_first_video": 120,
+    "first_video_wait_s": 4.89,
+    "photo_longest_gap_s": 0.17,
+    "all_slots_video_s": 1.52,
+    "videos_at_once": 4
+   },
+   "twenty_videos.first": {
+    "done": 140,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 1.9,
+    "all_slots_video_s": 1.62,
+    "videos_at_once": 4
+   },
+   "twenty_videos.turns": {
+    "done": 140,
+    "photos_before_first_video": 5,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.19,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 3
+   },
+   "deploy.first": {
+    "done": 42,
+    "left": 0
+   },
+   "deploy.turns": {
+    "done": 42,
+    "left": 0
+   },
+   "rollback.first": {
+    "done": 42,
+    "left": 0
+   },
+   "rollback.turns": {
+    "done": 40,
+    "left": 2
+   },
+   "restart.first": {
+    "done_before_restart": 9,
+    "done": 63
+   }
+  },
+  {
+   "one_video.arrival": {
+    "done": 121,
+    "photos_before_first_video": 120,
+    "first_video_wait_s": 4.94,
+    "photo_longest_gap_s": 0.17,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "one_video.first": {
+    "done": 121,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.15,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "one_video.turns": {
+    "done": 121,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.18,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "twenty_videos.arrival": {
+    "done": 140,
+    "photos_before_first_video": 120,
+    "first_video_wait_s": 5.06,
+    "photo_longest_gap_s": 0.17,
+    "all_slots_video_s": 1.61,
+    "videos_at_once": 4
+   },
+   "twenty_videos.first": {
+    "done": 140,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 1.91,
+    "all_slots_video_s": 1.59,
+    "videos_at_once": 4
+   },
+   "twenty_videos.turns": {
+    "done": 140,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.19,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 3
+   },
+   "deploy.first": {
+    "done": 42,
+    "left": 0
+   },
+   "deploy.turns": {
+    "done": 42,
+    "left": 0
+   },
+   "rollback.first": {
+    "done": 42,
+    "left": 0
+   },
+   "rollback.turns": {
+    "done": 40,
+    "left": 2
+   },
+   "restart.first": {
+    "done_before_restart": 13,
+    "done": 63
+   }
+  },
+  {
+   "one_video.arrival": {
+    "done": 121,
+    "photos_before_first_video": 120,
+    "first_video_wait_s": 4.92,
+    "photo_longest_gap_s": 0.18,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "one_video.first": {
+    "done": 121,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.18,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "one_video.turns": {
+    "done": 121,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.19,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 1
+   },
+   "twenty_videos.arrival": {
+    "done": 140,
+    "photos_before_first_video": 120,
+    "first_video_wait_s": 4.99,
+    "photo_longest_gap_s": 0.17,
+    "all_slots_video_s": 1.63,
+    "videos_at_once": 4
+   },
+   "twenty_videos.first": {
+    "done": 140,
+    "photos_before_first_video": 4,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 1.9,
+    "all_slots_video_s": 1.63,
+    "videos_at_once": 4
+   },
+   "twenty_videos.turns": {
+    "done": 140,
+    "photos_before_first_video": 8,
+    "first_video_wait_s": 0,
+    "photo_longest_gap_s": 0.19,
+    "all_slots_video_s": 0.0,
+    "videos_at_once": 3
+   },
+   "deploy.first": {
+    "done": 42,
+    "left": 0
+   },
+   "deploy.turns": {
+    "done": 42,
+    "left": 0
+   },
+   "rollback.first": {
+    "done": 42,
+    "left": 0
+   },
+   "rollback.turns": {
+    "done": 40,
+    "left": 2
+   },
+   "restart.first": {
+    "done_before_restart": 9,
+    "done": 63
+   }
+  }
+ ]
+}

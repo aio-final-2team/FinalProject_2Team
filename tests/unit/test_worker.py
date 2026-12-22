@@ -86,6 +86,16 @@ def test_media_notes_and_default_queues():
         assert router.route({}, task)["queue"].name == queue
 
 
+def test_growth_video_goes_before_waiting_photos():
+    from kombu.transport.redis import PRIORITY_STEPS
+
+    router = worker.celery_app.amqp.Router()
+    photo, video = (router.route({}, name) for name in ("yuchion.class_photo", "yuchion.growth_video"))
+    # 같은 줄에서 순서만 다르다. Redis는 작은 숫자부터 꺼내고, 기본 단계에 있는 숫자라 이전 판 일꾼도 꺼낸다.
+    assert photo["queue"].name == video["queue"].name == "media"
+    assert photo["priority"] > video.get("priority", 0) and photo["priority"] in PRIORITY_STEPS
+
+
 @pytest.mark.parametrize("backend,run_in,warns", [("db", "worker", False), ("db", "api", True),
                                                 ("mock", "worker", True)])
 def test_worker_start_warns_when_configuration_disables_tasks(monkeypatch, caplog, backend, run_in, warns):

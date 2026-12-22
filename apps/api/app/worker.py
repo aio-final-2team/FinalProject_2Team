@@ -17,7 +17,8 @@ celery_app.conf.update(
     task_ignore_result=True, task_default_queue="default",
     task_routes={
         "yuchion.daily_note_drafts": {"queue": "notes"},
-        "yuchion.class_photo": {"queue": "media"},
+        # Redis는 숫자가 작을수록 먼저 꺼내요(안 적으면 0). 성장 영상이 앞에 쌓인 사진을 다 기다리지 않게 사진을 뒤로 둬요.
+        "yuchion.class_photo": {"queue": "media", "priority": 6},
         "yuchion.growth_video": {"queue": "media"},
     },
     worker_prefetch_multiplier=1, task_acks_late=True, task_reject_on_worker_lost=True,
