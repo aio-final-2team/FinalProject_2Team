@@ -476,13 +476,15 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 | 기본 서버 | 5432 · 6379 · 2049 | 추가 서버의 보안그룹 |
 | 추가 서버 | 18000 | 기본 서버의 보안그룹 |
 
-기본 서버의 IAM 역할에는 [`policy.json`](gpu-worker/policy.json)의 `Resource`에 추가 서버를 한 줄 더해요. 켜고 끄는 권한만 있으면 돼요.
+기본 서버의 IAM 역할에는 [`policy.json`](gpu-worker/policy.json)의 `Resource`에 추가 서버를 한 줄 더해요. 켜고 끄는 권한만 있으면 돼요. 기본 서버에 AWS CLI가 없으면 깔고, 인스턴스 메타데이터의 홉 제한은 1로 둬서 컨테이너가 이 권한을 못 쓰게 해요.
 
 **② 기본 서버에서 내보내기.** `.env.server`에 `GPU_LINK_IP`(기본 서버의 사설 주소), `NODE_IP`(추가 서버의 사설 주소), `NODE_INSTANCE_ID`, `DB_MAX_CONNECTIONS=200`을 적어요. `GPU_LINK_IP`는 GPU 서버를 안 쓰더라도 적어요. DB·Redis를 이 주소로 열어요.
 
 ```bash
 cd "$CHECKOUT_DIR"; NODE_IP=$(sed -n 's/^NODE_IP=//p' infra/team-server/.env.server)
 sudo apt-get install -y nfs-kernel-server
+# 다시 켜질 때 사설 주소보다 Docker가 먼저 떠도 DB·Redis 포트가 열리게 해요.
+echo net.ipv4.ip_nonlocal_bind=1 | sudo tee /etc/sysctl.d/60-yuchion-node.conf && sudo sysctl -q --system
 sudo mkdir -p /etc/exports.d /srv/yuchion-gpu /srv/yuchion-node && sudo chown "$USER" /srv/yuchion-gpu /srv/yuchion-node
 media=$(sudo docker volume inspect -f '{{.Mountpoint}}' yuchion-server_media_data)
 printf '%s\n' "/srv/yuchion-node $NODE_IP(ro,sync,no_subtree_check,no_root_squash)" \
