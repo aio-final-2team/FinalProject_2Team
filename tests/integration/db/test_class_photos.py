@@ -706,6 +706,52 @@ def test_photos_sorted_at_the_same_time_are_detected_once(queued_photos, monkeyp
         assert conn.scalar(text("SELECT count(*) FROM class_photos WHERE status='ready'")) == 6
 
 
+
+def test_photo_turns_are_ranked_once_however_many_are_sorted_together(queued_photos, monkeypatch, seeded_db):
+    """동시에 정리하는 장수가 늘어도 순번은 한 장에 한 번만 세요. 순서도 그대로예요."""
+    from sqlalchemy import event
+    from app.modules.photos import class_photos
+    ranked, detect = [], rules.detect
+
+    def count(conn, cursor, statement, *_):
+        if "row_number()" in statement:
+            ranked.append(statement)
+
+    def nested(data):
+        # 앞 사진을 잡은 채로 다음 실행이 들어와요. 마지막 실행은 앞의 다섯 장이 모두 잡힌 상태에서 골라요.
+        result = detect(data)
+        if len(queued_photos) < 6:
+            class_photos.run(UUID(int=1))
+        return result
+
+    monkeypatch.setattr(rules, "detect", nested)
+    with transaction() as conn:
+        engine = conn.engine
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        class_photos.run(UUID(int=1))
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert queued_photos == [1, 3, 5, 2, 4, 6]
+    assert len(ranked) == 6
+
+
+def test_photo_picker_goes_past_a_full_list_of_taken_photos(queued_photos, monkeypatch):
+    """한 번에 뽑은 순번을 남이 모두 잡고 있으면 다음 묶음을 뽑아요."""
+    from app.modules.photos import class_photos
+    monkeypatch.setattr(class_photos, "TURNS", 2)
+    with transaction() as other:
+        for i in (1, 3, 5, 2):
+            assert other.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+                                {"key": f"photo:{UUID(int=i)}"})
+        class_photos.run(UUID(int=1))
+        class_photos.run(UUID(int=1))
+        class_photos.run(UUID(int=1))  # 남은 네 장은 다 잡혀 있어서 그냥 끝나요
+    assert queued_photos == [4, 6]
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [4, 6, 1]
+
+
 def test_failure_list_survives_changes_from_other_threads(monkeypatch):
     from app.modules.photos import class_photos
 
