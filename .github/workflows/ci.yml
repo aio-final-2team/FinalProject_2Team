@@ -117,7 +117,7 @@ jobs:
   test-http:
     name: Test API (shared HTTP)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 2
     needs: changes
     if: needs.changes.outputs.full != 'false'
     strategy:
