@@ -1,0 +1,61 @@
+/* 학부모 v2 · 알림장 상세. 캔버스 P4 형태 그대로: 대표 사진 → 항목별 칸 → '선생님이 확인하고 보낸 알림장' + 답장.
+   답장은 유치온 친구로 이어진다(같은 아이·날짜를 넘김, 공용 인계 12/22). */
+import { Link, useParams } from "react-router";
+import { useSuppliesCheck } from "@/api/notes";
+import { AuthPhoto } from "@/components/AuthPhoto";
+import { itemLabel, nameI, noMd } from "@/domain/notes";
+import { BackTop } from "./ParentV2Layout";
+import { hm, md, useChild, useNotesOn } from "./data";
+
+const ORDER = ["day", "child", "medication", "pickup", "meal", "supplies"];
+
+export default function NoteV2() {
+  const { date = "" } = useParams();
+  const { child } = useChild();
+  const notes = useNotesOn(date, !!date);
+  const note = notes.data?.find((n) => n.child_id === child?.id);
+  const check = useSuppliesCheck(note?.id);
+  const items = [...(note?.content.items ?? [])].filter((i) => i.value?.trim()).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
+  const label = (key: string, l: string) => (key === "day" ? "오늘 반 활동" : key === "child" ? `${child ? nameI(child.display_name) : "아이"} 이야기` : key === "meal" ? "오늘 식단" : key === "medication" || key === "pickup" ? "보호자 요청" : l);
+  const checked = note?.supplies_checked_at || check.data?.supplies_checked_at;
+
+  return (
+    <>
+      <BackTop to="/parent/home" label="우리 아이" title={`${date ? md(date) : ""} 알림장`} sub={note ? `${child?.display_name ?? ""} · 선생님 · ${hm(note.sent_at)}` : undefined} />
+      <main className="body">
+        {notes.isPending ? <div className="skel" style={{ height: 240 }} /> : notes.isError ? (
+          <div className="card"><h3>알림장을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => notes.refetch()}>다시 불러오기</button></div>
+        ) : !note ? (
+          <div className="card"><h3>이 날 받은 알림장이 없어요</h3><p className="muted">선생님이 보내면 우리 아이 탭에 먼저 보여요.</p></div>
+        ) : (
+          <>
+            {note.photos?.[0] && <AuthPhoto photo={note.photos[0]} alt={note.photos[0].caption || "대표 사진"} className="photo full" fit="contain" />}
+            <article className="card" style={{ gap: 12 }}>
+              {items.map((i, k) => (
+                <div key={k} className="nsec">
+                  <b>{label(i.key, itemLabel(i))}</b>
+                  {i.key === "medication" || i.key === "pickup" ? (
+                    <div className="between"><p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p><span className="pill ok">{itemLabel(i)}</span></div>
+                  ) : i.key === "supplies" ? (
+                    <div className="between" style={{ alignItems: "flex-start" }}>
+                      <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>
+                      {checked ? <span className="pill ok">챙겼어요 · {hm(checked)}</span> : <button type="button" className="btn ghost" style={{ height: 34, fontSize: 13 }} disabled={check.isPending} onClick={() => check.mutate()}>{check.isPending ? "알리는 중" : "챙겼어요"}</button>}
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>
+                  )}
+                </div>
+              ))}
+              {check.isError && <p className="err">챙겼다고 알리지 못했어요. 다시 눌러 주세요.</p>}
+            </article>
+            {note.corrected_at && <p className="small" style={{ margin: "0 4px" }}>선생님이 {hm(note.corrected_at)}에 내용을 고쳤어요.</p>}
+            <div className="between">
+              <p className="small" style={{ margin: 0 }}>선생님이 확인하고 보낸 알림장이에요</p>
+              <Link className="btn ghost" to={`/parent/buddy?note=${note.note_date}`}>선생님께 답장</Link>
+            </div>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
