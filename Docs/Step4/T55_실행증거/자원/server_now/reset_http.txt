@@ -1,0 +1,2 @@
+[TEST] POST /api/v1/qa/sandbox/reset HTTP/1.1" 200
+[TEST] POST /api/v1/qa/traces/[TEST]%20f0f3a6fa-32ea-4bfe-a0f8-2b62bc30d2a0 HTTP/1.1" 405
