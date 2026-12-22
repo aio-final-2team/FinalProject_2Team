@@ -25,9 +25,11 @@ REASON = "[TEST] 선생님 사정이 생겼어요"
 def cancel_backend(consultation_backend, monkeypatch):
     if consultation_backend == "db":
         from app.modules.consultations import cancellation
+        from app.modules.notifications import notifications
     else:
-        from app.mock import consultation_cancellation as cancellation
+        from app.mock import consultation_cancellation as cancellation, notifications
     monkeypatch.setattr(backend, "consultation_cancellation", cancellation)
+    monkeypatch.setattr(backend, "notifications", notifications)
 
 
 def confirmed(client, parent, teacher, version=1, cid=None, rid=None):
