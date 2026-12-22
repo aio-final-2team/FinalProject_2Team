@@ -39,6 +39,23 @@ MESSAGES = {
 }
 
 
+def _only_sendable(ready):
+    """어느 경로에서 준비된 사진이든 제안 직전에 현재 동의와 교사 확인을 대조해요."""
+    from functools import wraps
+    from app.core.note_activities import suggestion_consent
+
+    @wraps(ready)
+    def checked(self):
+        ids = ready(self)
+        if not ids:
+            return []
+        with transaction() as connection:
+            faces, allowed = suggestion_consent(connection, self.user.org_id, self.classroom_id, ids)
+        return [pid for pid in ids if allowed(pid, [f for f in faces if f["photo_id"] == pid])]
+
+    return checked
+
+
 class DayCloseToolbox:
     """모델이 범위 ID를 입력하지 못하도록 생성 때 실행 권한을 묶는다."""
 
@@ -150,6 +167,7 @@ class DayCloseToolbox:
             log.warning("day close event write failed error_type=%s", type(error).__name__)
         return result
 
+    @_only_sendable
     def _ready_photo_ids(self):
         return self._photos()["ready_photo_ids"]
 

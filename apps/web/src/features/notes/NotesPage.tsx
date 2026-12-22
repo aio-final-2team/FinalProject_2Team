@@ -181,6 +181,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const dayCoverable = (day.data?.items ?? []).filter((p) => (p.status === "ready" || p.status === "published") && !day.data?.review.some((r) => r.photo_id === p.id)).length;
   const suggest = useSuggestActivities(cid, date, manual);
   const cands = suggest.data?.activities ?? [];
+  const skipped = suggest.data?.skipped_photos ?? [];
+  const skipNotice = skipped.length ? `${suggest.data!.skipped_photo_count}장은 동의·교사 확인이 필요해서 ${cands.length ? "빼고 찾았어요." : "활동 찾기에 쓰지 못했어요."} ${[...new Set(skipped.map(p => p.reason))].join(" ")}` : "";
   const families = kids.data?.length ?? 0;
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length);
   const meal = useNextMeal(date);
@@ -221,6 +223,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   if (stage === "pick" && cands.length)
     return (
       <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: "사진 AI", text: <>오늘 활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub: "오늘 한 활동을 골라 주세요. 문장은 필요할 때만 고칠 수 있어요.", on: "blink" }}>
+        {skipNotice && <p role="status" className="text-footnote text-ink2">{skipNotice}</p>}
         <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
       </Frame>
     );
@@ -282,7 +285,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       suggest.isPending ? { back: () => navigate("/teacher/home"), label: "사진 AI", text: "오늘 활동 글을\n준비하고 있어요", on: "scan2",
           /* 12/08: 무엇을 넣고 무엇이 나오는지 + 대표 사진과 활동 찾기 사진의 차이 */
           sub: `정리된 사진 ${usable.length}장과 선생님 기록을 바탕으로, 활동 글 후보를 만들어요.` }
-      : suggestFailed ? { back: () => navigate("/teacher/home"), label: "사진 AI", text: "활동을 찾지 못했어요", sub: virtualOnlyError ? `${virtualOnlyError.message} 활동 글을 직접 적어 주세요.` : "직접 활동 글을 쓰거나 활동 사진에 사진을 더 등록해 다시 찾아보세요.", on: null }
+      : suggestFailed ? { back: () => navigate("/teacher/home"), label: "사진 AI", text: "활동을 찾지 못했어요", sub: skipNotice || (virtualOnlyError ? `${virtualOnlyError.message} 활동 글을 직접 적어 주세요.` : "직접 활동 글을 쓰거나 활동 사진에 사진을 더 등록해 다시 찾아보세요."), on: null }
       : noPhotos ? { back: () => navigate("/teacher/home"), text: "오늘 반에서 한 활동을\n적어 주세요", sub: "모든 아이 초안의 첫 문장이 돼요." }
       /* 12/08 성주: 사진 AI 줄은 큰 요청 바로 밑에 */
       /* 12/18: AI 칸 하나에 확인할 것만. 흐린 사진 수는 확인 단계의 'AI가 한 일'에서 본다 */

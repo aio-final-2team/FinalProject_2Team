@@ -119,6 +119,29 @@ def assign(user, photo_id, face_id, child_id):
         return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
 
 
+def confirm_no_children(user, photo_id, confirmed):
+    with store._lock:
+        photo = checked(user, photo_id, teacher=True)
+        rules.check_no_children(photo, faces_of(photo_id))
+        record(user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
+
+
+def photo_send_check(org_id, classroom_id):
+    state = store.state()
+    children, face_consented = context(org_id)
+    guardians = {uid for org, uid, item, version in state.consents
+                 if (org, item, version) == (org_id, "ai_processing", CONSENT_VERSION)
+                 and (org, uid, "child_info", version) in state.consents}
+    ai_children = {key for key, child in children.items() if guardians.intersection(child["guardian_ids"])}
+    gallery = {g["child_id"] for g in state.face_gallery.values() if g["org_id"] == org_id}
+    latest = {e.detail["photo_id"]: e for e in state.events
+              if e.org_id == org_id and e.action == "class_photo_face_decided" and e.actor_type == "user"
+              and e.actor_id is not None and "no_children" in e.detail}
+    empty_by = {key: e.actor_id for key, e in latest.items() if e.detail["no_children"] is True}
+    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
+                                  store.teachers_of(org_id), empty_by)
+
+
 def publish(user, classroom_id, taken_on, photo_ids):
     with store._lock:
         check_access(user, classroom_id)

@@ -14,6 +14,7 @@ from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, media, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.users import teachers_of
 from app.modules.feed.feed import record
 from app.modules.orchestration import store
 from app.modules.photos import ports, review
@@ -57,6 +58,24 @@ def _active(connection, photo_id):
 def faces_of(connection, org_id, ids):
     return [dict(r) for r in connection.execute(text("""SELECT * FROM class_photo_faces
         WHERE org_id=:org AND photo_id=ANY(:ids) ORDER BY id"""), {"org": org_id, "ids": ids}).mappings()]
+
+
+def ai_consented_children(connection, org_id):
+    """같은 보호자가 현재 판의 두 항목에 모두 동의한 아이만 골라요."""
+    from app.core.constants import CONSENT_VERSION
+
+    return set(connection.scalars(text("""
+        SELECT g.child_id FROM child_guardians g
+        JOIN user_consents u ON (u.org_id,u.user_id)=(g.org_id,g.user_id)
+        WHERE g.org_id=:org AND u.terms_version=:version AND u.item IN ('ai_processing','child_info')
+        GROUP BY g.child_id,g.user_id HAVING count(DISTINCT u.item)=2
+    """), {"org": org_id, "version": CONSENT_VERSION}))
+
+
+def suggestion_consent(connection, org_id, classroom_id, photo_ids):
+    faces = connection.execute(text("""SELECT photo_id,child_id,decided_by FROM class_photo_faces
+        WHERE org_id=:org AND photo_id=ANY(:ids)"""), {"org": org_id, "ids": photo_ids}).mappings().all()
+    return faces, photo_send_check(connection, org_id, classroom_id, photo_ids)
 
 
 def create(user, classroom_id, taken_on, uploads):
@@ -288,6 +307,31 @@ def assign(user, photo_id, face_id, child_id):
             review.finish(connection, photo, user.id, event["id"] + 1)
     forget(user.org_id)
     return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
+
+
+def confirm_no_children(user, photo_id, confirmed):
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        photo = checked(connection, user, photo_id, teacher=True)
+        rules.check_no_children(photo, faces_of(connection, user.org_id, [photo_id]))
+        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
+
+
+def photo_send_check(connection, org_id, classroom_id, photo_ids):
+    children, face_consented = context(connection, org_id)
+    ai_children = ai_consented_children(connection, org_id)
+    gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
+                                     {"org": org_id}))
+    # 먼저 최신 결정을 고른 뒤 취소 여부를 봐야 이전 확인이 되살아나지 않아요.
+    rows = connection.execute(text("""
+        SELECT DISTINCT ON (detail->>'photo_id') detail->>'photo_id', detail->'no_children', actor_id
+        FROM events WHERE org_id=:org AND action='class_photo_face_decided' AND actor_type='user'
+          AND actor_id IS NOT NULL AND detail ? 'no_children' AND detail->>'photo_id'=ANY(:ids)
+        ORDER BY detail->>'photo_id', id DESC
+    """), {"org": org_id, "ids": [str(key) for key in photo_ids]})
+    empty_by = {key: actor for key, confirmed, actor in rows if confirmed is True}
+    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
+                                  teachers_of(org_id), empty_by)
 
 
 def publish(user, classroom_id, taken_on, photo_ids):
