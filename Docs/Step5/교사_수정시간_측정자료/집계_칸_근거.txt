@@ -1,0 +1,27 @@
+원본: apps/api/app/modules/audit/insights.py
+브랜치: taewoong-mt-ins (커밋 d0ed29e9와 같은 내용)
+확인일: 2026-12-17
+원본 SHA256: fc8bb111dc8c3c86612b5b198d6491e55e0be36a3bc21769264435a69df1fe0f
+15: Feature = Literal["daily_note", "reply", "consultation_note"]
+16: 
+17: 
+18: class EditGroup(BaseModel):
+19:     week: date
+20:     feature: Feature
+21:     classroom_id: UUID | None
+22:     teacher_id: UUID
+23:     count: int
+24:     unchanged_rate: float
+25:     avg_edit_distance: float
+26:     avg_edit_ratio: float
+27:     median_seconds_draft_to_confirm: float | None
+28:     median_seconds_confirm_to_send: float | None
+
+후속 확인일: 2026-12-17
+위 내용은 측정에 쓴 파일 상태를 남긴 기록이다.
+현재 taewoong-mt-ins의 커밋 d0ed29e9에 있는 같은 파일 전체의 SHA256이
+fc8bb111dc8c3c86612b5b198d6491e55e0be36a3bc21769264435a69df1fe0f 로 같음을 대조했다.
+따라서 현재 확인 가능한 고정 근거는 같은 폴더 insights_d0ed29e9.py 전체이다.
+위 15: ~ 28: 표시는 이 텍스트 파일의 행 번호가 아니라 원본 소스 행 번호다.
+events.detail.feature 세 값의 정의는 원본 15줄, 집계 대상 이벤트 조건은 원본 69~73줄이다.
+제품 기준 ad2958df에 포함됐는지 또는 배포됐는지는 이 해시 대조가 증명하지 않는다.

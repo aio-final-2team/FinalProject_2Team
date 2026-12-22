@@ -87,8 +87,9 @@ def request_snapshot(seeded_db, request_id):
                 SELECT card_id,chunk_id,quote FROM card_evidence
                 WHERE card_id IN (SELECT id FROM cards WHERE request_id=:id) ORDER BY card_id,chunk_id
             """), {"id": request_id}).all(),
-            "events": connection.execute(text("SELECT id,action,detail FROM events WHERE request_id=:id ORDER BY id"),
-                                         {"id": request_id}).all(),
+            "events": connection.execute(text("""
+                SELECT id,action,detail FROM events WHERE request_id=:id AND detail->>'record_only' IS NULL ORDER BY id
+            """), {"id": request_id}).all(),
             "notifications": connection.execute(text("""
                 SELECT id,kind FROM notifications WHERE request_id=:id ORDER BY id
             """), {"id": request_id}).all(),
@@ -236,6 +237,8 @@ def test_timeout_error_raised_by_agent_is_ai_failed(db_client, seeded_db, monkey
 def a_owners(monkeypatch):
     from types import SimpleNamespace
     from app.modules import consultations, daily_notes, documents
+    # 담당 모듈을 대역으로 바꾸기 전에 먼저 불러야 모듈 맨 위의 참조가 진짜 함수를 잡아요.
+    from app.modules.orchestration import staff_instructions  # noqa: F401
     from app.modules.orchestration.interfaces import CardDraft, RoleResult
 
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
@@ -381,6 +384,7 @@ def test_a_event_conflict_registers_correction_once(seeded_db, a_owners):
     doc, _ = upload(f"- {EVENT}: 2026-12-23(금)")
     event_checks.event_inputs = lambda conn, event, claim, key: dict(event_key=key, facts=[], conflicts=[{"id": 1}])
     event_checks.event_check = lambda *args: uuid4()
+    event_checks.schedule_read = lambda conn, org, event, key: dict(facts=[], conflicts=[{"id": 1}])
     for _ in range(2):
         assert entry.run_source("event_check", doc["id"])
     with seeded_db.connect() as conn:

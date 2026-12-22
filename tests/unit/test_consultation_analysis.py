@@ -37,7 +37,8 @@ def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
     monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
     monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(
         claim=lambda _: {"id": uuid4(), "audio_path": path.name, "created_at": datetime.now(KST)},
-        finish=lambda *args, **kwargs: writes.append(kwargs)))
+        finish=lambda *args, **kwargs: writes.append(kwargs), guardian_of=lambda _: SimpleNamespace(role="parent")))
+    monkeypatch.setattr(notes, "complete", lambda guardian: True)
     monkeypatch.delenv("LLM_MODEL_TRANSCRIBE", raising=False)
     notes.run(uuid4())
     assert len(models) == 1 and writes[-1]["status"] == "draft"

@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
@@ -7,12 +8,14 @@ import { useChildren, useNotes } from "@/api/notes";
 import { ScreenTop } from "@/components/ScreenTop";
 import { AiLine } from "@/components/AiNote";
 import { AddPhotoTile, InlineAction } from "../compose/ui";
+import { PhotoProcessing } from "@/components/PhotoProcessing";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Dock, PrimaryButton, SubButton, BackRow } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { todayKST } from "@/domain/notes";
+import { uploadError } from "./uploadError";
 import { FaceSheet } from "../compose/FaceSheet";
 
 const MAX_FILES = 20;
@@ -45,14 +48,15 @@ export function PhotoPage() {
   const [faces, setFaces] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [publishChecked, setPublishChecked] = useState(false);
+  const [blocked, setBlocked] = useState<{ photo_id: string; face_id: string }[]>([]);
   const [msg, setMsg] = useState("");
   const [size, setSize] = useState<[number, number] | null>(null);
   const busy = useRef(false);
 
   const items = (day.data?.items ?? []).filter((p) => p.status !== "removed");
   const review = day.data?.review ?? [];
-  const reviewPhotos = new Set(review.map((r) => r.photo_id));
-  /* 보낼 수 있는 사진: 정리 끝 + 확인할 얼굴 없음. 흐린 사진·확인 안 된 얼굴은 서버가 막지 않아 화면에서 뺀다(12/07 B안 보완 3) */
+  const reviewPhotos = new Set([...review.map((r) => r.photo_id), ...blocked.map((r) => r.photo_id)]);
+  /* 흐린 사진은 화면에서 빼고(12/07 B안 보완 3), 확인 안 된 얼굴이 남은 사진은 서버도 공개를 막는다(12/21) */
   /* 보낼 수 있는 사진: 정리 끝 · 확인할 얼굴 없음 · 받는 아이가 한 명 이상(아무 가정에도 안 가는 사진은 막는다, 12/08) */
   const eligible = (p: ClassPhoto) => p.status === "ready" && !reviewPhotos.has(p.id) && (p.faces.some((f) => f.child_id) || (day.data?.children ?? []).some((c) => c.photo_ids.includes(p.id)));
   const ready = items.filter(eligible);
@@ -67,7 +71,11 @@ export function PhotoPage() {
   const processing = items.filter((p) => p.status === "processing").length;
   const blurryCount = items.filter((p) => p.status === "blurry").length;
   const name = (id: string | null) => kids.find((k) => k.id === id)?.display_name;
-  const reviewIds = new Set(review.map((r) => r.id));
+  const reviewIds = new Set([...review.map((r) => r.id), ...blocked.map((r) => r.face_id)]);
+  const openReview = () => {
+    if (blocked[0]) { setView(blocked[0].photo_id); setChanging(blocked[0].face_id); }
+    else setFaces(true);
+  };
   const [changing, setChanging] = useState<string | null>(null);
   const namesOf = (p: ClassPhoto) => [...new Set(p.faces.map((f) => name(f.child_id)).filter(Boolean))] as string[];
   const viewing = items.find((p) => p.id === view);
@@ -86,13 +94,13 @@ export function PhotoPage() {
   };
   const choose = (files: File[]) => {
     if (!files.length) return;
-    if (files.length > MAX_FILES || files.some((f) => f.size > 5 * 1024 * 1024 || !TYPES.includes(f.type))) {
-      setMsg("JPEG·PNG·WebP 사진을 20장까지, 한 장에 5MB 이하로 골라 주세요.");
+    if (files.length > MAX_FILES || files.some((f) => !TYPES.includes(f.type))) {
+      setMsg("JPEG·PNG·WebP 사진을 20장까지 골라 주세요.");
       return;
     }
     setMsg("");
     setTab("upload"); /* 아이 확인 탭에서 올려도 올리기 탭에서 정리되는 모습을 본다 */
-    upload.mutate(files, { onError: (e) => setMsg(e instanceof ApiError ? e.message : "사진을 올리지 못했어요. 다시 시도해 주세요.") });
+    upload.mutate(files, { onError: (e) => setMsg(uploadError(e)) });
   };
   const send = () => {
     if (busy.current || !chosen.length || !publishChecked) return;
@@ -103,7 +111,17 @@ export function PhotoPage() {
         stopSelecting();
         closeConfirm();
       },
-      onError: (e) => toast({ kind: "error", title: "보내지 못했어요", sub: e instanceof ApiError ? e.message : "잠시 뒤 다시 눌러 주세요" }),
+      onError: (e) => {
+        if (e instanceof ApiError && e.status === 409 && e.code === "INVALID_TRANSITION") {
+          const faces = (e.details as { faces?: typeof blocked } | undefined)?.faces;
+          if (Array.isArray(faces) && faces.length) {
+            setBlocked((rows) => [...rows.filter((r) => !faces.some((f) => f.face_id === r.face_id)), ...faces]);
+            setChosen((ids) => ids.filter((id) => !faces.some((f) => f.photo_id === id)));
+            closeConfirm();
+          }
+        }
+        toast({ kind: "error", title: "보내지 못했어요", sub: e instanceof ApiError ? e.message : "잠시 뒤 다시 눌러 주세요" });
+      },
       onSettled: () => { busy.current = false; },
     });
   };
@@ -117,8 +135,9 @@ export function PhotoPage() {
     return (
       <li key={p.id} className="relative">
         <button type="button" onClick={() => { if (selecting && selectable && eligible(p)) toggle(p.id); else { setView(p.id); setSize(null); } }} aria-label={`사진 크게 보기${who.length ? `, ${who.join(", ")}` : ""}`} className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${on ? "ring-[3px] ring-accent ring-inset" : ""} ${reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}>
-          <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""} ${!selectable || (selecting && !eligible(p)) ? "opacity-50" : ""}`} />
-          {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
+          <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""} ${!selectable || (selecting && !eligible(p)) ? "opacity-50" : ""}`}>
+            {p.status === "processing" && <PhotoProcessing />}
+          </AuthPhoto>
           {(who.length > 0 || p.status === "blurry" || !selectable || reviewPhotos.has(p.id)) && (
             <span className={`absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded-full px-1.5 py-0.5 text-caption font-bold text-card ${selectable && p.status !== "blurry" && reviewPhotos.has(p.id) ? "bg-lav" : "bg-ink/75"}`}>
               {!selectable ? "가정에 보냄" : p.status === "blurry" ? "흐림" : reviewPhotos.has(p.id) ? "확인 필요" : who.length > 2 ? `${who.slice(0, 2).join("·")} 외 ${who.length - 2}` : who.join("·")}
@@ -143,7 +162,7 @@ export function PhotoPage() {
         <p role="status" className="mt-1.5 text-callout font-semibold text-ink text-pretty">알림장을 보냈어요. 이제 아이 사진을 그 아이 가정에 보낼 수 있어요.</p>
       ) : (
         /* 12/07 성주: 발표 인트로 '02 · 사진 올리기'와 같은 말 + 알림장·아이 사진 보내기와의 관계 */
-        /* 12/08 성주: 위에는 알림장·아이 사진 보내기와의 관계만 굵게. '사진을 올려 주세요…'는 사진 올리기 탭의 사진 정리 AI 줄로 */
+        /* 12/08 성주: 위에는 알림장·아이 사진 보내기와의 관계만 굵게. '사진을 올려 주세요…'는 사진 올리기 탭의 포토 에이전트 줄로 */
         <p className="mt-1.5 text-callout font-semibold text-ink text-pretty">올린 사진은 알림장을 만들 때 가져와요. 아이 확인은 나중에 아이 사진을 그 아이 가정에 보낼 때 쓰여요.</p>
       )}
 
@@ -157,7 +176,7 @@ export function PhotoPage() {
         <label className="mt-4 block cursor-pointer rounded-2xl border-2 border-dashed border-line bg-card px-4 py-8 text-center text-footnote text-ink2 active:scale-[.99]">
           <Icon name="photo" className="mx-auto mb-1 size-7 text-accent" />
           <b className="block text-callout text-ink">{upload.isPending ? "올리는 중이에요" : "오늘 사진 올리기 · 최대 20장"}</b>
-          올리면 AI가 사진 속 아이를 찾아 나눠 둬요
+          올리면 {AGENT.photo}가 사진 속 아이를 찾아 나눠 둬요
           {fileInput}
         </label>
       ) : (
@@ -178,10 +197,10 @@ export function PhotoPage() {
               </button>
             ))}
           </div>
-          {/* 12/08 성주 4-가: 사진 정리 AI는 탭 바로 아래 한 줄. 올리기·아이 확인 탭에서 같은 줄, 단계마다 문장이 바뀐다 */}
-          {/* 12/08 성주: 사진 정리 AI 줄은 단계마다 분명하게. 올리기 탭 = 올려 달라는 안내, 정리 중 = 살펴보는 중, 아이 확인 탭 = 분류 결과와 확인할 얼굴 / 모두 확인 */}
+          {/* 12/08 성주 4-가: 포토 에이전트는 탭 바로 아래 한 줄. 올리기·아이 확인 탭에서 같은 줄, 단계마다 문장이 바뀐다 */}
+          {/* 12/08 성주: 포토 에이전트 줄은 단계마다 분명하게. 올리기 탭 = 올려 달라는 안내, 정리 중 = 살펴보는 중, 아이 확인 탭 = 분류 결과와 확인할 얼굴 / 모두 확인 */}
           {!selecting && (
-            <AiLine who="사진 정리 AI" tone="page" motion={processing ? "scan2" : "blink"} className="mt-3"
+            <AiLine who={AGENT.photo} tone="page" motion={processing ? "scan2" : "blink"} className="mt-3"
               action={!processing && tab === "faces" && review.length > 0 ? <InlineAction onClick={() => setFaces(true)}>확인 ›</InlineAction> : undefined}>
               {processing ? "흐린 사진과 확인할 아이를 함께 살펴보고 있어요."
                 : items.length > 0 && blurryCount === items.length ? "올린 사진이 모두 흐려요. 다시 올려 주세요."
@@ -238,6 +257,7 @@ export function PhotoPage() {
           </Dock>
         ) : selecting ? (
           <Dock reason={chosen.length ? undefined : "가정에 보낼 사진을 골라 주세요"}>
+            {reviewIds.size > 0 && <button type="button" onClick={openReview} className="min-h-11 text-footnote font-semibold text-accent-ink">확인할 얼굴 {reviewIds.size} · 확인하기</button>}
             <BackRow onBack={() => { stopSelecting(); setTab("faces"); }}>
               <PrimaryButton disabled={!chosen.length || publish.isPending} onClick={() => { setPublishChecked(false); setConfirm(true); }}>
                 {chosen.length ? `${chosen.length}장 가정에 보내기` : "가정에 보내기"}
@@ -250,7 +270,7 @@ export function PhotoPage() {
                알림장을 보낸 뒤 보낼 사진이 있을 때만 가정에 보내기. 할 일이 없으면 버튼을 두지 않는다(알림장 작성은 막지 않음) */
             const reviewCount = reviewPhotos.size;
             const next = processing > 0 ? <PrimaryButton disabled loading>사진 정리 중</PrimaryButton>
-              : reviewCount > 0 ? <PrimaryButton onClick={() => setFaces(true)}>사진 {reviewCount}장 확인하기</PrimaryButton>
+              : reviewCount > 0 ? <PrimaryButton onClick={openReview}>사진 {reviewCount}장 확인하기</PrimaryButton>
               : notesSent && ready.length > 0 ? <PrimaryButton onClick={() => setSelecting(true)}>가정에 보낼 사진 고르기</PrimaryButton>
               : null;
             if (!next) return null;
@@ -281,7 +301,7 @@ export function PhotoPage() {
                   {viewing.faces.map((f, i) => {
                     const check = reviewIds.has(f.id);
                     const open = check || changing === f.id || !f.child_id;
-                    const pick = (child: string | null) => { setChanging(null); assign.mutate({ photo: viewing.id, face: f.id, child }, { onError: (er) => setMsg(er instanceof ApiError ? er.message : "아이를 정하지 못했어요. 다시 골라 주세요.") }); };
+                    const pick = (child: string | null) => { setChanging(null); assign.mutate({ photo: viewing.id, face: f.id, child }, { onSuccess: () => setBlocked((rows) => rows.filter((r) => r.face_id !== f.id)), onError: (er) => setMsg(er instanceof ApiError ? er.message : "아이를 정하지 못했어요. 다시 골라 주세요.") }); };
                     return (
                       <li key={f.id} className="grid gap-2 border-t border-sep py-3 first:border-t-0 first:pt-1">
                         <div className="flex items-center gap-2 text-callout font-semibold">
@@ -289,7 +309,7 @@ export function PhotoPage() {
                           {check ? (
                             <>누구인지 골라 주세요<span className="rounded-md bg-lav-tint px-1.5 text-caption font-bold text-lav">확인 필요</span></>
                           ) : f.child_id ? (
-                            <>{name(f.child_id)}{f.decision === "auto" && <span className="text-footnote font-medium text-ink2">· AI가 정했어요</span>}</>
+                            <>{name(f.child_id)}{f.decision === "auto" && <span className="text-footnote font-medium text-ink2">· {AGENT.photo}가 정했어요</span>}</>
                           ) : (
                             <span className="text-ink2">모르는 얼굴</span>
                           )}
@@ -341,7 +361,7 @@ export function PhotoPage() {
         {(noKid > 0 || unsure > 0) && (
           <p className="rounded-xl bg-lav-tint px-3 py-2 text-footnote">
             {noKid > 0 && <>아이가 정해지지 않은 사진 {noKid}장은 어느 가정에도 가지 않아요. </>}
-            {unsure > 0 && <>확인할 얼굴이 남은 사진 {unsure}장은 확인된 아이의 가정에만 가요.</>}
+            {unsure > 0 && <>확인할 얼굴이 남은 사진 {unsure}장은 아이를 먼저 확인해 주세요.</>}
           </p>
         )}
         <label className="flex items-start gap-2 rounded-xl bg-fill px-3 py-2.5 text-footnote font-semibold text-ink">

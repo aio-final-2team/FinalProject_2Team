@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "source_sha256": "dc356f9d61c40ec31a4118345da7dbe578549e660baafbd46a8306b11d202268",
+  "recomputed_summary": {
+    "10": {
+      "requests": 20,
+      "median_total_ms": 2673.185,
+      "median_first_ms": 153.075,
+      "first_bytes": 3222
+    },
+    "20": {
+      "requests": 10,
+      "median_total_ms": 1153.848,
+      "median_first_ms": 108.617,
+      "first_bytes": 6402
+    },
+    "100": {
+      "requests": 2,
+      "median_total_ms": 246.453,
+      "median_first_ms": 115.537,
+      "first_bytes": 31843
+    }
+  },
+  "new_measurement_executed": false
+}

@@ -1,0 +1,74 @@
+[
+  {
+    "n": 10,
+    "active": 10,
+    "note": {
+      "chars": 5779,
+      "tokens": 3367,
+      "tones": 8,
+      "rules": 0,
+      "preferences": 0,
+      "dialogue": 0,
+      "care": 10,
+      "ms": 72.203
+    },
+    "inquiry": {
+      "chars": 7731,
+      "tokens": 4375,
+      "tones": 8,
+      "rules": 6,
+      "preferences": 5,
+      "dialogue": 649,
+      "care": 10,
+      "ms": 54.685
+    }
+  },
+  {
+    "n": 100,
+    "active": 100,
+    "note": {
+      "chars": 13203,
+      "tokens": 6231,
+      "tones": 8,
+      "rules": 0,
+      "preferences": 0,
+      "dialogue": 0,
+      "care": 100,
+      "ms": 68.273
+    },
+    "inquiry": {
+      "chars": 21095,
+      "tokens": 11499,
+      "tones": 8,
+      "rules": 6,
+      "preferences": 5,
+      "dialogue": 6499,
+      "care": 100,
+      "ms": 91.962
+    }
+  },
+  {
+    "n": 1000,
+    "active": 1000,
+    "note": {
+      "chars": 87453,
+      "tokens": 34881,
+      "tones": 8,
+      "rules": 0,
+      "preferences": 0,
+      "dialogue": 0,
+      "care": 1000,
+      "ms": 114.562
+    },
+    "inquiry": {
+      "chars": 154745,
+      "tokens": 82749,
+      "tones": 8,
+      "rules": 6,
+      "preferences": 5,
+      "dialogue": 64999,
+      "care": 1000,
+      "ms": 150.796
+    }
+  }
+]

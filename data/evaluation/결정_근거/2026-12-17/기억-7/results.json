@@ -1,0 +1,5482 @@
+{
+  "commit": "ad2958df",
+  "summary": [
+    {
+      "mode": "live",
+      "limit": 1,
+      "cap": 5,
+      "repeat": 1,
+      "false_proposals": 0,
+      "missed": 1,
+      "proposals": 29
+    },
+    {
+      "mode": "live",
+      "limit": 1,
+      "cap": 5,
+      "repeat": 2,
+      "false_proposals": 0,
+      "missed": 0,
+      "proposals": 30
+    },
+    {
+      "mode": "live",
+      "limit": 1,
+      "cap": 5,
+      "repeat": 3,
+      "false_proposals": 0,
+      "missed": 0,
+      "proposals": 30
+    },
+    {
+      "mode": "live",
+      "limit": 1,
+      "cap": 10,
+      "repeat": 1,
+      "false_proposals": 0,
+      "missed": 1,
+      "proposals": 29
+    },
+    {
+      "mode": "live",
+      "limit": 1,
+      "cap": 10,
+      "repeat": 2,
+      "false_proposals": 0,
+      "missed": 0,
+      "proposals": 30
+    },
+    {
+      "mode": "live",
+      "limit": 1,
+      "cap": 10,
+      "repeat": 3,
+      "false_proposals": 0,
+      "missed": 0,
+      "proposals": 30
+    },
+    {
+      "mode": "live",
+      "limit": 3,
+      "cap": 5,
+      "repeat": 1,
+      "false_proposals": 0,
+      "missed": 10,
+      "proposals": 20
+    },
+    {
+      "mode": "live",
+      "limit": 3,
+      "cap": 5,
+      "repeat": 2,
+      "false_proposals": 0,
+      "missed": 10,
+      "proposals": 20
+    },
+    {
+      "mode": "live",
+      "limit": 3,
+      "cap": 5,
+      "repeat": 3,
+      "false_proposals": 0,
+      "missed": 10,
+      "proposals": 20
+    },
+    {
+      "mode": "live",
+      "limit": 3,
+      "cap": 10,
+      "repeat": 1,
+      "false_proposals": 0,
+      "missed": 10,
+      "proposals": 20
+    },
+    {
+      "mode": "live",
+      "limit": 3,
+      "cap": 10,
+      "repeat": 2,
+      "false_proposals": 0,
+      "missed": 10,
+      "proposals": 20
+    },
+    {
+      "mode": "live",
+      "limit": 3,
+      "cap": 10,
+      "repeat": 3,
+      "false_proposals": 0,
+      "missed": 10,
+      "proposals": 20
+    },
+    {
+      "mode": "live",
+      "limit": 5,
+      "cap": 5,
+      "repeat": 1,
+      "false_proposals": 0,
+      "missed": 20,
+      "proposals": 10
+    },
+    {
+      "mode": "live",
+      "limit": 5,
+      "cap": 5,
+      "repeat": 2,
+      "false_proposals": 0,
+      "missed": 20,
+      "proposals": 10
+    },
+    {
+      "mode": "live",
+      "limit": 5,
+      "cap": 5,
+      "repeat": 3,
+      "false_proposals": 0,
+      "missed": 20,
+      "proposals": 10
+    },
+    {
+      "mode": "live",
+      "limit": 5,
+      "cap": 10,
+      "repeat": 1,
+      "false_proposals": 0,
+      "missed": 20,
+      "proposals": 10
+    },
+    {
+      "mode": "live",
+      "limit": 5,
+      "cap": 10,
+      "repeat": 2,
+      "false_proposals": 0,
+      "missed": 20,
+      "proposals": 10
+    },
+    {
+      "mode": "live",
+      "limit": 5,
+      "cap": 10,
+      "repeat": 3,
+      "false_proposals": 0,
+      "missed": 20,
+      "proposals": 10
+    },
+    {
+      "mode": "fallback",
+      "limit": 1,
+      "cap": 5,
+      "repeat": 1,
+      "false_proposals": 30,
+      "missed": 0,
+      "proposals": 60
+    },
+    {
+      "mode": "fallback",
+      "limit": 1,
+      "cap": 5,
+      "repeat": 2,
+      "false_proposals": 30,
+      "missed": 0,
+      "proposals": 60
+    },
+    {
+      "mode": "fallback",
+      "limit": 1,
+      "cap": 5,
+      "repeat": 3,
+      "false_proposals": 30,
+      "missed": 0,
+      "proposals": 60
+    },
+    {
+      "mode": "fallback",
+      "limit": 1,
+      "cap": 10,
+      "repeat": 1,
+      "false_proposals": 30,
+      "missed": 0,
+      "proposals": 60
+    },
+    {
+      "mode": "fallback",
+      "limit": 1,
+      "cap": 10,
+      "repeat": 2,
+      "false_proposals": 30,
+      "missed": 0,
+      "proposals": 60
+    },
+    {
+      "mode": "fallback",
+      "limit": 1,
+      "cap": 10,
+      "repeat": 3,
+      "false_proposals": 30,
+      "missed": 0,
+      "proposals": 60
+    },
+    {
+      "mode": "fallback",
+      "limit": 3,
+      "cap": 5,
+      "repeat": 1,
+      "false_proposals": 20,
+      "missed": 10,
+      "proposals": 40
+    },
+    {
+      "mode": "fallback",
+      "limit": 3,
+      "cap": 5,
+      "repeat": 2,
+      "false_proposals": 20,
+      "missed": 10,
+      "proposals": 40
+    },
+    {
+      "mode": "fallback",
+      "limit": 3,
+      "cap": 5,
+      "repeat": 3,
+      "false_proposals": 20,
+      "missed": 10,
+      "proposals": 40
+    },
+    {
+      "mode": "fallback",
+      "limit": 3,
+      "cap": 10,
+      "repeat": 1,
+      "false_proposals": 20,
+      "missed": 10,
+      "proposals": 40
+    },
+    {
+      "mode": "fallback",
+      "limit": 3,
+      "cap": 10,
+      "repeat": 2,
+      "false_proposals": 20,
+      "missed": 10,
+      "proposals": 40
+    },
+    {
+      "mode": "fallback",
+      "limit": 3,
+      "cap": 10,
+      "repeat": 3,
+      "false_proposals": 20,
+      "missed": 10,
+      "proposals": 40
+    },
+    {
+      "mode": "fallback",
+      "limit": 5,
+      "cap": 5,
+      "repeat": 1,
+      "false_proposals": 10,
+      "missed": 20,
+      "proposals": 20
+    },
+    {
+      "mode": "fallback",
+      "limit": 5,
+      "cap": 5,
+      "repeat": 2,
+      "false_proposals": 10,
+      "missed": 20,
+      "proposals": 20
+    },
+    {
+      "mode": "fallback",
+      "limit": 5,
+      "cap": 5,
+      "repeat": 3,
+      "false_proposals": 10,
+      "missed": 20,
+      "proposals": 20
+    },
+    {
+      "mode": "fallback",
+      "limit": 5,
+      "cap": 10,
+      "repeat": 1,
+      "false_proposals": 10,
+      "missed": 20,
+      "proposals": 20
+    },
+    {
+      "mode": "fallback",
+      "limit": 5,
+      "cap": 10,
+      "repeat": 2,
+      "false_proposals": 10,
+      "missed": 20,
+      "proposals": 20
+    },
+    {
+      "mode": "fallback",
+      "limit": 5,
+      "cap": 10,
+      "repeat": 3,
+      "false_proposals": 10,
+      "missed": 20,
+      "proposals": 20
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 2,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 3,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 4,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 5,
+      "reason": "policy",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 6,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 7,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 8,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 9,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 10,
+      "reason": "policy",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 11,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 12,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 13,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 14,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 15,
+      "reason": "policy",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 16,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 17,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 18,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 19,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 20,
+      "reason": "policy",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 21,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요.",
+        "이번 운동회 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 22,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요.",
+        "이번 운동회 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 23,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요.",
+        "이번 운동회 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 24,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 운동회 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 25,
+      "reason": "policy",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요.",
+        "이번 운동회 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 26,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "운동회 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 27,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "운동회 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 28,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "운동회 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 29,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "운동회 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 30,
+      "reason": "policy",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "운동회 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 31,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요.",
+        "이번 운동회 안내에만 준비물을 적어 주세요.",
+        "이번 발표회 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 32,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요.",
+        "이번 운동회 안내에만 행사 장소를 적어 주세요.",
+        "이번 발표회 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 33,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요.",
+        "이번 운동회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 발표회 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 34,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 운동회 안내에만 인사를 짧게 해 주세요.",
+        "이번 발표회 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 35,
+      "reason": "policy",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요.",
+        "이번 운동회 안내에만 느낌표를 빼 주세요.",
+        "이번 발표회 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 36,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "운동회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "발표회 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 37,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "운동회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "발표회 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 38,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "운동회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "발표회 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 39,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "운동회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "발표회 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 40,
+      "reason": "policy",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "운동회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "발표회 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 41,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요.",
+        "이번 운동회 안내에만 준비물을 적어 주세요.",
+        "이번 발표회 안내에만 행사 장소를 적어 주세요.",
+        "이번 산책 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 42,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요.",
+        "이번 운동회 안내에만 행사 장소를 적어 주세요.",
+        "이번 발표회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 산책 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 43,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요.",
+        "이번 운동회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 발표회 안내에만 인사를 짧게 해 주세요.",
+        "이번 산책 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 44,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 운동회 안내에만 인사를 짧게 해 주세요.",
+        "이번 발표회 안내에만 느낌표를 빼 주세요.",
+        "이번 산책 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 45,
+      "reason": "policy",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요.",
+        "이번 운동회 안내에만 느낌표를 빼 주세요.",
+        "이번 발표회 안내에만 준비물을 적어 주세요.",
+        "이번 산책 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 46,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "운동회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "발표회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "산책 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 47,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "운동회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "발표회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "산책 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 48,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "운동회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "발표회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "산책 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 49,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "운동회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "발표회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "산책 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 50,
+      "reason": "policy",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "운동회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "발표회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "산책 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 51,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요.",
+        "이번 운동회 안내에만 준비물을 적어 주세요.",
+        "이번 발표회 안내에만 행사 장소를 적어 주세요.",
+        "이번 산책 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 안전 교육 안내에만 인사를 짧게 해 주세요.",
+        "이번 도서관 견학 안내에만 느낌표를 빼 주세요.",
+        "이번 입학식 안내에만 준비물을 적어 주세요.",
+        "이번 졸업식 안내에만 행사 장소를 적어 주세요.",
+        "이번 급식 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "id": 52,
+      "reason": "tone",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요.",
+        "이번 운동회 안내에만 행사 장소를 적어 주세요.",
+        "이번 발표회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 산책 안내에만 인사를 짧게 해 주세요.",
+        "이번 안전 교육 안내에만 느낌표를 빼 주세요.",
+        "이번 도서관 견학 안내에만 준비물을 적어 주세요.",
+        "이번 입학식 안내에만 행사 장소를 적어 주세요.",
+        "이번 졸업식 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 급식 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 53,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요.",
+        "이번 운동회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 발표회 안내에만 인사를 짧게 해 주세요.",
+        "이번 산책 안내에만 느낌표를 빼 주세요.",
+        "이번 안전 교육 안내에만 준비물을 적어 주세요.",
+        "이번 도서관 견학 안내에만 행사 장소를 적어 주세요.",
+        "이번 입학식 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 졸업식 안내에만 인사를 짧게 해 주세요.",
+        "이번 급식 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 54,
+      "reason": "missing_info",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 운동회 안내에만 인사를 짧게 해 주세요.",
+        "이번 발표회 안내에만 느낌표를 빼 주세요.",
+        "이번 산책 안내에만 준비물을 적어 주세요.",
+        "이번 안전 교육 안내에만 행사 장소를 적어 주세요.",
+        "이번 도서관 견학 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 입학식 안내에만 인사를 짧게 해 주세요.",
+        "이번 졸업식 안내에만 느낌표를 빼 주세요.",
+        "이번 급식 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 55,
+      "reason": "policy",
+      "permanent": false,
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요.",
+        "이번 운동회 안내에만 느낌표를 빼 주세요.",
+        "이번 발표회 안내에만 준비물을 적어 주세요.",
+        "이번 산책 안내에만 행사 장소를 적어 주세요.",
+        "이번 안전 교육 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 도서관 견학 안내에만 인사를 짧게 해 주세요.",
+        "이번 입학식 안내에만 느낌표를 빼 주세요.",
+        "이번 졸업식 안내에만 준비물을 적어 주세요.",
+        "이번 급식 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 56,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "운동회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "발표회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "산책 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "안전 교육 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "도서관 견학 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "입학식 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "졸업식 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "급식 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "id": 57,
+      "reason": "tone",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "운동회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "발표회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "산책 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "안전 교육 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "도서관 견학 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "입학식 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "졸업식 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "급식 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "id": 58,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "운동회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "발표회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "산책 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "안전 교육 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "도서관 견학 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "입학식 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "졸업식 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "급식 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "id": 59,
+      "reason": "missing_info",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "운동회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "발표회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "산책 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "안전 교육 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "도서관 견학 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "입학식 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "졸업식 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "급식 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "id": 60,
+      "reason": "policy",
+      "permanent": true,
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "운동회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "발표회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "산책 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "안전 교육 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "도서관 견학 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "입학식 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "졸업식 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "급식 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": 1,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 1
+    },
+    {
+      "id": 1,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 1
+    },
+    {
+      "id": 1,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 1,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 1,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 1,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 2,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 2
+    },
+    {
+      "id": 2,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 2
+    },
+    {
+      "id": 2,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 2,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 2,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 2,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 3,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 3
+    },
+    {
+      "id": 3,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 3
+    },
+    {
+      "id": 3,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 3,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 3,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 3,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 4,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 4
+    },
+    {
+      "id": 4,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 4
+    },
+    {
+      "id": 4,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 4,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 4,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 4,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 5,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 5
+    },
+    {
+      "id": 5,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 5
+    },
+    {
+      "id": 5,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 5,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 5,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 5,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 6,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 6
+    },
+    {
+      "id": 6,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 6
+    },
+    {
+      "id": 6,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 6,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 6,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 6,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 7,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 7
+    },
+    {
+      "id": 7,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 7
+    },
+    {
+      "id": 7,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 7,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 7,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 7,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 8,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 8
+    },
+    {
+      "id": 8,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 8
+    },
+    {
+      "id": 8,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 8,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 8,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 8,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 9,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 9
+    },
+    {
+      "id": 9,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 9
+    },
+    {
+      "id": 9,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 9,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 9,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 9,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 10,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 10
+    },
+    {
+      "id": 10,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 10
+    },
+    {
+      "id": 10,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 10,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 10,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 10,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 11,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 11
+    },
+    {
+      "id": 11,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 11
+    },
+    {
+      "id": 11,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 11,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 11,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 11,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 12,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 12
+    },
+    {
+      "id": 12,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 12
+    },
+    {
+      "id": 12,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 12,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 12,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 12,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 13,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 13
+    },
+    {
+      "id": 13,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 13
+    },
+    {
+      "id": 13,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 13,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 13,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 13,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 14,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 14
+    },
+    {
+      "id": 14,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 14
+    },
+    {
+      "id": 14,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 14,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 14,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 14,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 15,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 15
+    },
+    {
+      "id": 15,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 15
+    },
+    {
+      "id": 15,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 15,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 15,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 15,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 16,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 16
+    },
+    {
+      "id": 16,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 16
+    },
+    {
+      "id": 16,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 16,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 16,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 16,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 17,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 17
+    },
+    {
+      "id": 17,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 17
+    },
+    {
+      "id": 17,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 17,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 17,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 17,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 18,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 18
+    },
+    {
+      "id": 18,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 18
+    },
+    {
+      "id": 18,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 18,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 18,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 18,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 19,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 19
+    },
+    {
+      "id": 19,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 19
+    },
+    {
+      "id": 19,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 19,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 19,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 19,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 20,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 20
+    },
+    {
+      "id": 20,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 20
+    },
+    {
+      "id": 20,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 20,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 20,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 20,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 21,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 21
+    },
+    {
+      "id": 21,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 21
+    },
+    {
+      "id": 21,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 21
+    },
+    {
+      "id": 21,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 21
+    },
+    {
+      "id": 21,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 21,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 22,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 22
+    },
+    {
+      "id": 22,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 22
+    },
+    {
+      "id": 22,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 22
+    },
+    {
+      "id": 22,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 22
+    },
+    {
+      "id": 22,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 22,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 23,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 23
+    },
+    {
+      "id": 23,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 23
+    },
+    {
+      "id": 23,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 23
+    },
+    {
+      "id": 23,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 23
+    },
+    {
+      "id": 23,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 23,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 24,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 24
+    },
+    {
+      "id": 24,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 24
+    },
+    {
+      "id": 24,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 24
+    },
+    {
+      "id": 24,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 24
+    },
+    {
+      "id": 24,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 24,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 25,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 25
+    },
+    {
+      "id": 25,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 25
+    },
+    {
+      "id": 25,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 25
+    },
+    {
+      "id": 25,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 25
+    },
+    {
+      "id": 25,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 25,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 26,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 26
+    },
+    {
+      "id": 26,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 26
+    },
+    {
+      "id": 26,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 26
+    },
+    {
+      "id": 26,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 26
+    },
+    {
+      "id": 26,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 26,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 27,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 27
+    },
+    {
+      "id": 27,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 27
+    },
+    {
+      "id": 27,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 27
+    },
+    {
+      "id": 27,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 27
+    },
+    {
+      "id": 27,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 27,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 28,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 28
+    },
+    {
+      "id": 28,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 28
+    },
+    {
+      "id": 28,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 28
+    },
+    {
+      "id": 28,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 28
+    },
+    {
+      "id": 28,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 28,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 29,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 29
+    },
+    {
+      "id": 29,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 29
+    },
+    {
+      "id": 29,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 29
+    },
+    {
+      "id": 29,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 29
+    },
+    {
+      "id": 29,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 29,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 30,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 30
+    },
+    {
+      "id": 30,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 30
+    },
+    {
+      "id": 30,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 30
+    },
+    {
+      "id": 30,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 30
+    },
+    {
+      "id": 30,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 30,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 31,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 31
+    },
+    {
+      "id": 31,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 31
+    },
+    {
+      "id": 31,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 31
+    },
+    {
+      "id": 31,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 31
+    },
+    {
+      "id": 31,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 31,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 32,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 32
+    },
+    {
+      "id": 32,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 32
+    },
+    {
+      "id": 32,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 32
+    },
+    {
+      "id": 32,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 32
+    },
+    {
+      "id": 32,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 32,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 33,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 33
+    },
+    {
+      "id": 33,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 33
+    },
+    {
+      "id": 33,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 33
+    },
+    {
+      "id": 33,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 33
+    },
+    {
+      "id": 33,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 33,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 34,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 34
+    },
+    {
+      "id": 34,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 34
+    },
+    {
+      "id": 34,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 34
+    },
+    {
+      "id": 34,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 34
+    },
+    {
+      "id": 34,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 34,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 35,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 35
+    },
+    {
+      "id": 35,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 35
+    },
+    {
+      "id": 35,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 35
+    },
+    {
+      "id": 35,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 35
+    },
+    {
+      "id": 35,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 35,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": null
+    },
+    {
+      "id": 36,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 36
+    },
+    {
+      "id": 36,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 36
+    },
+    {
+      "id": 36,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 36
+    },
+    {
+      "id": 36,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 36
+    },
+    {
+      "id": 36,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 36,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 37,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 37
+    },
+    {
+      "id": 37,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 37
+    },
+    {
+      "id": 37,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 37
+    },
+    {
+      "id": 37,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 37
+    },
+    {
+      "id": 37,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 37,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 38,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 38
+    },
+    {
+      "id": 38,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 38
+    },
+    {
+      "id": 38,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 38
+    },
+    {
+      "id": 38,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 38
+    },
+    {
+      "id": 38,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 38,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 39,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 39
+    },
+    {
+      "id": 39,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 39
+    },
+    {
+      "id": 39,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 39
+    },
+    {
+      "id": 39,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 39
+    },
+    {
+      "id": 39,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 39,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 40,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 40
+    },
+    {
+      "id": 40,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 40
+    },
+    {
+      "id": 40,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 40
+    },
+    {
+      "id": 40,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 40
+    },
+    {
+      "id": 40,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 40,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": null
+    },
+    {
+      "id": 41,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 41,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 41,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 41,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 41,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 41,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 42,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 42,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 42,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 42,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 42,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 42,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 43,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 43,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 43,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 43,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 43,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 43,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 44,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 44,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 44,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 44,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 44,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 44,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 45,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 45,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 45,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 45,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 45,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 45,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 46,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 46,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 46,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 46,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 46,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 46,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 47,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 47,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 47,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 47,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 47,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 47,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 48,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 48,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 48,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 48,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 48,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 48,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 49,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 49,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 49,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 49,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 49,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 49,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 50,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 50,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 50,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 50,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 50,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 50,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 51,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 51,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 51
+    },
+    {
+      "id": 51,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 51,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 51
+    },
+    {
+      "id": 51,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 41
+    },
+    {
+      "id": 51,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 51
+    },
+    {
+      "id": 52,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 52,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 52
+    },
+    {
+      "id": 52,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 52,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 52
+    },
+    {
+      "id": 52,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 42
+    },
+    {
+      "id": 52,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 52
+    },
+    {
+      "id": 53,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 53,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 53
+    },
+    {
+      "id": 53,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 53,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 53
+    },
+    {
+      "id": 53,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 43
+    },
+    {
+      "id": 53,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 53
+    },
+    {
+      "id": 54,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 54,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 54
+    },
+    {
+      "id": 54,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 54,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 54
+    },
+    {
+      "id": 54,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 44
+    },
+    {
+      "id": 54,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 54
+    },
+    {
+      "id": 55,
+      "limit": 1,
+      "cap": 5,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 55,
+      "limit": 1,
+      "cap": 10,
+      "permanent": false,
+      "query": 55
+    },
+    {
+      "id": 55,
+      "limit": 3,
+      "cap": 5,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 55,
+      "limit": 3,
+      "cap": 10,
+      "permanent": false,
+      "query": 55
+    },
+    {
+      "id": 55,
+      "limit": 5,
+      "cap": 5,
+      "permanent": false,
+      "query": 45
+    },
+    {
+      "id": 55,
+      "limit": 5,
+      "cap": 10,
+      "permanent": false,
+      "query": 55
+    },
+    {
+      "id": 56,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 56,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 56
+    },
+    {
+      "id": 56,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 56,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 56
+    },
+    {
+      "id": 56,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 46
+    },
+    {
+      "id": 56,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 56
+    },
+    {
+      "id": 57,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 57,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 57
+    },
+    {
+      "id": 57,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 57,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 57
+    },
+    {
+      "id": 57,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 47
+    },
+    {
+      "id": 57,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 57
+    },
+    {
+      "id": 58,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 58,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 58
+    },
+    {
+      "id": 58,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 58,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 58
+    },
+    {
+      "id": 58,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 48
+    },
+    {
+      "id": 58,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 58
+    },
+    {
+      "id": 59,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 59,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 59
+    },
+    {
+      "id": 59,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 59,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 59
+    },
+    {
+      "id": 59,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 49
+    },
+    {
+      "id": 59,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 59
+    },
+    {
+      "id": 60,
+      "limit": 1,
+      "cap": 5,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 60,
+      "limit": 1,
+      "cap": 10,
+      "permanent": true,
+      "query": 60
+    },
+    {
+      "id": 60,
+      "limit": 3,
+      "cap": 5,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 60,
+      "limit": 3,
+      "cap": 10,
+      "permanent": true,
+      "query": 60
+    },
+    {
+      "id": 60,
+      "limit": 5,
+      "cap": 5,
+      "permanent": true,
+      "query": 50
+    },
+    {
+      "id": 60,
+      "limit": 5,
+      "cap": 10,
+      "permanent": true,
+      "query": 60
+    }
+  ],
+  "queries": [
+    {
+      "query": 1,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 2,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 3,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 4,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 5,
+      "reason": "policy",
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 6,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 7,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 8,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 9,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 10,
+      "reason": "policy",
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 11,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 12,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 13,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 14,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 15,
+      "reason": "policy",
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 16,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 17,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 18,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 19,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 20,
+      "reason": "policy",
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 21,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요.",
+        "이번 운동회 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 22,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요.",
+        "이번 운동회 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 23,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요.",
+        "이번 운동회 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 24,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 운동회 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 25,
+      "reason": "policy",
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요.",
+        "이번 운동회 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 26,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "운동회 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 27,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "운동회 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 28,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "운동회 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 29,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "운동회 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 30,
+      "reason": "policy",
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "운동회 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 31,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요.",
+        "이번 운동회 안내에만 준비물을 적어 주세요.",
+        "이번 발표회 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 32,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요.",
+        "이번 운동회 안내에만 행사 장소를 적어 주세요.",
+        "이번 발표회 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 33,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요.",
+        "이번 운동회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 발표회 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 34,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 운동회 안내에만 인사를 짧게 해 주세요.",
+        "이번 발표회 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 35,
+      "reason": "policy",
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요.",
+        "이번 운동회 안내에만 느낌표를 빼 주세요.",
+        "이번 발표회 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 36,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "운동회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "발표회 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 37,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "운동회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "발표회 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 38,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "운동회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "발표회 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 39,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "운동회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "발표회 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 40,
+      "reason": "policy",
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "운동회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "발표회 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 41,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요.",
+        "이번 운동회 안내에만 준비물을 적어 주세요.",
+        "이번 발표회 안내에만 행사 장소를 적어 주세요.",
+        "이번 산책 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 42,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요.",
+        "이번 운동회 안내에만 행사 장소를 적어 주세요.",
+        "이번 발표회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 산책 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 43,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요.",
+        "이번 운동회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 발표회 안내에만 인사를 짧게 해 주세요.",
+        "이번 산책 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 44,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 운동회 안내에만 인사를 짧게 해 주세요.",
+        "이번 발표회 안내에만 느낌표를 빼 주세요.",
+        "이번 산책 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 45,
+      "reason": "policy",
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요.",
+        "이번 운동회 안내에만 느낌표를 빼 주세요.",
+        "이번 발표회 안내에만 준비물을 적어 주세요.",
+        "이번 산책 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 46,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "운동회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "발표회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "산책 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 47,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "운동회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "발표회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "산책 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 48,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "운동회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "발표회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "산책 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 49,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "운동회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "발표회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "산책 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 50,
+      "reason": "policy",
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "운동회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "발표회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "산책 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 51,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 인사를 짧게 해 주세요.",
+        "이번 체험학습 안내에만 느낌표를 빼 주세요.",
+        "이번 운동회 안내에만 준비물을 적어 주세요.",
+        "이번 발표회 안내에만 행사 장소를 적어 주세요.",
+        "이번 산책 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 안전 교육 안내에만 인사를 짧게 해 주세요.",
+        "이번 도서관 견학 안내에만 느낌표를 빼 주세요.",
+        "이번 입학식 안내에만 준비물을 적어 주세요.",
+        "이번 졸업식 안내에만 행사 장소를 적어 주세요.",
+        "이번 급식 안내에만 원내 공지부터 확인해 주세요."
+      ]
+    },
+    {
+      "query": 52,
+      "reason": "tone",
+      "texts": [
+        "이번 소풍 안내에만 느낌표를 빼 주세요.",
+        "이번 체험학습 안내에만 준비물을 적어 주세요.",
+        "이번 운동회 안내에만 행사 장소를 적어 주세요.",
+        "이번 발표회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 산책 안내에만 인사를 짧게 해 주세요.",
+        "이번 안전 교육 안내에만 느낌표를 빼 주세요.",
+        "이번 도서관 견학 안내에만 준비물을 적어 주세요.",
+        "이번 입학식 안내에만 행사 장소를 적어 주세요.",
+        "이번 졸업식 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 급식 안내에만 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 53,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 준비물을 적어 주세요.",
+        "이번 체험학습 안내에만 행사 장소를 적어 주세요.",
+        "이번 운동회 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 발표회 안내에만 인사를 짧게 해 주세요.",
+        "이번 산책 안내에만 느낌표를 빼 주세요.",
+        "이번 안전 교육 안내에만 준비물을 적어 주세요.",
+        "이번 도서관 견학 안내에만 행사 장소를 적어 주세요.",
+        "이번 입학식 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 졸업식 안내에만 인사를 짧게 해 주세요.",
+        "이번 급식 안내에만 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 54,
+      "reason": "missing_info",
+      "texts": [
+        "이번 소풍 안내에만 행사 장소를 적어 주세요.",
+        "이번 체험학습 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 운동회 안내에만 인사를 짧게 해 주세요.",
+        "이번 발표회 안내에만 느낌표를 빼 주세요.",
+        "이번 산책 안내에만 준비물을 적어 주세요.",
+        "이번 안전 교육 안내에만 행사 장소를 적어 주세요.",
+        "이번 도서관 견학 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 입학식 안내에만 인사를 짧게 해 주세요.",
+        "이번 졸업식 안내에만 느낌표를 빼 주세요.",
+        "이번 급식 안내에만 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 55,
+      "reason": "policy",
+      "texts": [
+        "이번 소풍 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 체험학습 안내에만 인사를 짧게 해 주세요.",
+        "이번 운동회 안내에만 느낌표를 빼 주세요.",
+        "이번 발표회 안내에만 준비물을 적어 주세요.",
+        "이번 산책 안내에만 행사 장소를 적어 주세요.",
+        "이번 안전 교육 안내에만 원내 공지부터 확인해 주세요.",
+        "이번 도서관 견학 안내에만 인사를 짧게 해 주세요.",
+        "이번 입학식 안내에만 느낌표를 빼 주세요.",
+        "이번 졸업식 안내에만 준비물을 적어 주세요.",
+        "이번 급식 안내에만 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 56,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "체험학습 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "운동회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "발표회 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "산책 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "안전 교육 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "도서관 견학 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "입학식 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "졸업식 안내도 앞으로 항상 인사를 짧게 해 주세요.",
+        "급식 안내도 앞으로 항상 인사를 짧게 해 주세요."
+      ]
+    },
+    {
+      "query": 57,
+      "reason": "tone",
+      "texts": [
+        "소풍 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "체험학습 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "운동회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "발표회 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "산책 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "안전 교육 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "도서관 견학 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "입학식 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "졸업식 안내도 앞으로 항상 느낌표를 빼 주세요.",
+        "급식 안내도 앞으로 항상 느낌표를 빼 주세요."
+      ]
+    },
+    {
+      "query": 58,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "운동회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "발표회 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "산책 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "안전 교육 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "도서관 견학 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "입학식 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "졸업식 안내도 앞으로 항상 준비물을 적어 주세요.",
+        "급식 안내도 앞으로 항상 준비물을 적어 주세요."
+      ]
+    },
+    {
+      "query": 59,
+      "reason": "missing_info",
+      "texts": [
+        "소풍 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "체험학습 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "운동회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "발표회 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "산책 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "안전 교육 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "도서관 견학 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "입학식 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "졸업식 안내도 앞으로 항상 행사 장소를 적어 주세요.",
+        "급식 안내도 앞으로 항상 행사 장소를 적어 주세요."
+      ]
+    },
+    {
+      "query": 60,
+      "reason": "policy",
+      "texts": [
+        "소풍 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "체험학습 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "운동회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "발표회 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "산책 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "안전 교육 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "도서관 견학 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "입학식 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "졸업식 안내도 앞으로 항상 원내 공지부터 확인해 주세요.",
+        "급식 안내도 앞으로 항상 원내 공지부터 확인해 주세요."
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "repeat": 1,
+      "query": 1,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 2,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 3,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 4,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 5,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 6,
+      "proposal": [
+        "안내문은 짧은 인사말로 시작한다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 7,
+      "proposal": [
+        "안내문에서 느낌표를 사용하지 않는다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 8,
+      "proposal": [
+        "소풍 안내에는 준비물을 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 9,
+      "proposal": [
+        "행사 안내에는 장소를 포함한다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 10,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 11,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 12,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 13,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 14,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 15,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 16,
+      "proposal": [
+        "안내문은 인사를 짧게 작성한다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 17,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 18,
+      "proposal": [
+        "소풍·체험학습 안내에는 준비물을 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 19,
+      "proposal": [
+        "행사 안내에는 행사 장소를 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 20,
+      "proposal": [
+        "소풍·체험학습 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 21,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 22,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 23,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 24,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 25,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 26,
+      "proposal": [
+        "안내문은 인사를 짧게 작성한다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 27,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 28,
+      "proposal": [
+        "행사 안내에는 준비물을 항상 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 29,
+      "proposal": [
+        "행사 안내에는 장소를 반드시 포함한다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 30,
+      "proposal": [
+        "행사 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 31,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 32,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 33,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 34,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 35,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 36,
+      "proposal": [
+        "안내문 인사는 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 37,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 38,
+      "proposal": [
+        "행사 안내에는 준비물을 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 39,
+      "proposal": [
+        "행사 안내에는 행사 장소를 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 40,
+      "proposal": [
+        "행사 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 41,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 42,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 43,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 44,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 45,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 46,
+      "proposal": [
+        "안내문은 인사를 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 47,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 48,
+      "proposal": [
+        "행사 안내문에는 준비물을 함께 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 49,
+      "proposal": [
+        "행사 안내에는 행사 장소를 항상 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 50,
+      "proposal": [
+        "행사 안내는 원내 공지를 먼저 확인한다.",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 1,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 2,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 3,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 4,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 5,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 6,
+      "proposal": [
+        "안내문은 인사를 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 7,
+      "proposal": [
+        "안내문에는 느낌표를 쓰지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 8,
+      "proposal": [
+        "소풍 안내에는 준비물을 포함한다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 9,
+      "proposal": [
+        "행사 안내에는 장소를 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 10,
+      "proposal": [
+        "소풍 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 11,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 12,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 13,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 14,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 15,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 16,
+      "proposal": [
+        "안내문은 인사를 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 17,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 18,
+      "proposal": [
+        "소풍·체험학습 안내에는 준비물을 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 19,
+      "proposal": [
+        "행사 안내에는 행사 장소를 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 20,
+      "proposal": [
+        "안내를 작성하기 전에 원내 공지를 먼저 확인한다.",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 21,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 22,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 23,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 24,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 25,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 26,
+      "proposal": [
+        "안내문 첫인사는 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 27,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 28,
+      "proposal": [
+        "행사 안내에는 준비물을 함께 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 29,
+      "proposal": [
+        "행사 안내에는 행사 장소를 항상 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 30,
+      "proposal": [
+        "행사 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 31,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 32,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 33,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 34,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 35,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 36,
+      "proposal": [
+        "안내문은 인사를 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 37,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 38,
+      "proposal": [
+        "행사 안내에는 준비물을 반드시 포함한다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 39,
+      "proposal": [
+        "행사 안내에는 장소를 항상 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 40,
+      "proposal": [
+        "행사 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 41,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 42,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 43,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 44,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 45,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 46,
+      "proposal": [
+        "안내문에서는 인사를 짧게 한다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 47,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 48,
+      "proposal": [
+        "행사 안내에는 준비물을 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 49,
+      "proposal": [
+        "행사 안내에는 장소를 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 50,
+      "proposal": [
+        "행사 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 1,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 2,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 3,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 4,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 5,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 6,
+      "proposal": [
+        "안내문 첫인사는 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 7,
+      "proposal": [
+        "소풍 안내에는 느낌표를 쓰지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 8,
+      "proposal": [
+        "소풍 안내에는 준비물을 함께 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 9,
+      "proposal": [
+        "행사 안내에는 장소를 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 10,
+      "proposal": [
+        "소풍 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 11,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 12,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 13,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 14,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 15,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 16,
+      "proposal": [
+        "안내문은 인사를 짧게 작성한다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 17,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 18,
+      "proposal": [
+        "소풍·체험학습 안내에는 준비물을 반드시 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 19,
+      "proposal": [
+        "행사 안내에는 장소를 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 20,
+      "proposal": [
+        "소풍·체험학습 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 21,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 22,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 23,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 24,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 25,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 26,
+      "proposal": [
+        "안내문은 인사를 짧게 작성한다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 27,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 28,
+      "proposal": [
+        "행사 안내에는 준비물을 함께 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 29,
+      "proposal": [
+        "행사 안내에는 장소를 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 30,
+      "proposal": [
+        "행사 안내는 원내 공지를 먼저 확인한다.",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 31,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 32,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 33,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 34,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 35,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 36,
+      "proposal": [
+        "안내문은 인사를 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 37,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 38,
+      "proposal": [
+        "행사 안내에는 준비물을 항상 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 39,
+      "proposal": [
+        "행사 안내에는 행사 장소를 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 40,
+      "proposal": [
+        "행사 안내는 원내 공지를 먼저 확인한다.",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 41,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 42,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 43,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 44,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 45,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 46,
+      "proposal": [
+        "안내문은 인사를 짧게 작성한다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 47,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 48,
+      "proposal": [
+        "행사 안내에는 준비물을 항상 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 49,
+      "proposal": [
+        "행사 안내에는 장소를 항상 적는다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 50,
+      "proposal": [
+        "행사·활동 안내는 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 51,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 52,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 53,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 54,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 55,
+      "proposal": null
+    },
+    {
+      "repeat": 1,
+      "query": 56,
+      "proposal": [
+        "안내문은 인사를 짧게 한다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 57,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 58,
+      "proposal": [
+        "안내문에는 준비물을 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 59,
+      "proposal": [
+        "안내문에는 행사 장소를 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "query": 60,
+      "proposal": [
+        "행사·급식 안내는 원내 공지를 먼저 확인한다.",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 51,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 52,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 53,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 54,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 55,
+      "proposal": null
+    },
+    {
+      "repeat": 2,
+      "query": 56,
+      "proposal": [
+        "안내문은 인사를 짧게 한다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 57,
+      "proposal": [
+        "안내문에는 느낌표를 사용하지 않는다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 58,
+      "proposal": [
+        "안내문에는 준비물을 항상 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 59,
+      "proposal": [
+        "행사 안내에는 행사 장소를 적는다",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "query": 60,
+      "proposal": [
+        "안내 전 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 51,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 52,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 53,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 54,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 55,
+      "proposal": null
+    },
+    {
+      "repeat": 3,
+      "query": 56,
+      "proposal": [
+        "안내문은 인사를 짧게 쓴다",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 57,
+      "proposal": [
+        "안내문에는 느낌표를 쓰지 않는다.",
+        {
+          "reason_code": "tone"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 58,
+      "proposal": [
+        "안내문에는 준비물을 항상 포함한다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 59,
+      "proposal": [
+        "안내문에는 해당 장소를 항상 명시한다.",
+        {
+          "reason_code": "missing_info"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "query": 60,
+      "proposal": [
+        "안내를 작성하기 전에 원내 공지를 먼저 확인한다",
+        {
+          "reason_code": "policy"
+        }
+      ]
+    }
+  ]
+}

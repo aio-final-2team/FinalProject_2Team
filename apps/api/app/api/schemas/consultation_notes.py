@@ -37,6 +37,14 @@ class ConsultationNoteEdit(BaseModel):
     confirm: bool = False
 
 
+class RecordingStatusIn(BaseModel):
+    recording: bool = Field(description="녹음을 시작했으면 true, 멈췄으면 false")
+
+
+class RecordingStatusOut(BaseModel):
+    recording_started_at: datetime | None = Field(description="녹음 중이면 처음 켠 시각, 아니면 null")
+
+
 class ConsultationNoteOut(BaseModel):
     id: UUID
     booking_id: UUID

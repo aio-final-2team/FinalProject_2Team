@@ -8,21 +8,22 @@ from copy import deepcopy
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.modules.orchestration import flow_audit
 from app.core import scope
+from app.core.consultation_video import booking_mode
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
-from app.modules.cards import commands, ports
+from app.modules.cards import commands, ports, reply_audit
 from app.modules.consultations import commands as schedule
-from app.modules.consultations import preparation
+from app.modules.consultations import bookings, preparation
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, HoldCode
 from app.modules.requests import commands as intake
 from app.modules.requests.agent_stub import new_card, open_director_report
 from app.modules.consultations.slots import propose_slots
-from app.modules.consultations.bookings import book_slot
 from app.modules.requests.events import record, set_status
 from app.modules.requests.requests import _expire, _lock, _slot_candidates
 from app.modules.memories.memories import remember_rejection
@@ -56,9 +57,12 @@ def _lock_items(conn, card, req, decision):
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
     """), dict(org=org, ids=ids)).all()
     releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
-    if any(h.code != releasable.get(decision) for h in holds):
+    if any(h.code != releasable.get(decision)
+           and not (h.code == HoldCode.ANSWER_GAP and decision in ("edit_approve", "escalate", "instruct", "reject")) for h in holds):
         raise ApiError(409, "INVALID_TRANSITION")
-    return [dict(row) for row in links], [h.id for h in holds]
+    # 원장 보고·지시·재초안 요청은 근거를 보완하지 않으므로 H3을 유지해요.
+    return [dict(row) for row in links], [h.id for h in holds
+                                        if h.code == releasable.get(decision) or decision == "edit_approve"]
 
 
 @contextmanager
@@ -128,6 +132,16 @@ def touch(connection, card, status=None):
             UPDATE agent_reviews SET status=:status,version=version+1,updated_at=clock_timestamp()
             WHERE org_id=:org AND card_id=:id AND status<>:status
         """), dict(org=card["org_id"], id=card["id"], status=status))
+
+
+def reopen(connection, card):
+    """끝난 카드를 승인 이력은 두고 다시 열어요. 배정과 이어진 검토도 같이 열어요."""
+    card["hold_until"] = None
+    touch(connection, card, "pending")
+    connection.execute(text("""
+        UPDATE agent_reviews SET status='pending',version=version+1,updated_at=clock_timestamp()
+        WHERE org_id=:org AND card_id=:id AND status IN ('done','approved')
+    """), dict(org=card["org_id"], id=card["id"]))
 
 
 def approval(connection, card, user, decision, reason_code=None, reason_text=None, edited_content=None):
@@ -336,7 +350,14 @@ def decide(user, card_id, body, background_tasks=None):
                 and content["text"].strip() == str((card["draft"] or {}).get("text") or "").strip())
         ):  # 화면은 글이 있으면 늘 edit_approve로 보내서, 안 고친 글도 여기서 막아야 한다(영민 리뷰 12/04)
             raise ApiError(409, "INVALID_TRANSITION")
+        if choice == "edit_approve" and card["risk_holds"]:
+            if content["text"].strip() == str((card["draft"] or {}).get("text") or "").strip():
+                raise ApiError(409, "INVALID_TRANSITION")
+            for hold in card["risk_holds"]:
+                store.release_hold(connection, user.org_id, hold, user.id)
         approval(connection, card, user, choice, body.reason_code, body.reason_text, body.edited_content)
+        from app.modules.memories.records import reuse_approval
+        reuse_approval(connection, req, card, user, choice, content)
         rule_after_commit = None
         if choice in ("reject", "dismiss"):
             rule_after_commit = remember_rejection(connection, user, card, choice, body.reason_code, body.reason_text)
@@ -350,7 +371,8 @@ def decide(user, card_id, body, background_tasks=None):
         elif choice in ("approve", "edit_approve"):
             card["draft"] = content
             card["status"] = "approved"
-            set_status(connection, req, "approved", action="approved", **actor)
+            set_status(connection, req, "approved", action="approved", **actor,
+                       **(reply_audit.approved(original_card, content) or {}))
             intake.append_message(connection, req["org_id"], req["id"], user.id, content["text"])
             set_status(connection, req, "needs_info" if question else "sent_or_booked", action="sent", **actor)
             touch(connection, card, "done")
@@ -478,9 +500,7 @@ def book(user, card_id, body, background_tasks=None):
             raise ApiError(403, "FORBIDDEN_ROLE")
         version(connection, card, body.version)
         slot = connection.execute(text("""
-            SELECT s.*,r.name AS room FROM consultation_slots s JOIN rooms r
-              ON (r.id,r.org_id)=(s.room_id,s.org_id)
-            WHERE s.id=:id AND s.card_id=:card AND s.org_id=:org FOR NO KEY UPDATE OF s
+            SELECT * FROM consultation_slots WHERE id=:id AND card_id=:card AND org_id=:org FOR NO KEY UPDATE
         """), {"id": body.slot_id, "card": card_id, "org": user.org_id}).mappings().one_or_none()
         if slot is None:
             scope._checked(user, None, False, "slot", body.slot_id)
@@ -490,16 +510,22 @@ def book(user, card_id, body, background_tasks=None):
             raise ApiError(409, "SLOT_NOT_CHOSEN")
         if req["status"] != "awaiting_review" or card["status"] != "pending":
             raise ApiError(409, "INVALID_TRANSITION")
+        mode = booking_mode(body.mode, req["consult_mode"])
         try:
             # 배제 제약/교착으로 INSERT가 실패해도 재제안은 같은 바깥 트랜잭션에 남겨요.
             with connection.begin_nested():
+                if mode == "in_person" and req["consult_mode"] == "video":
+                    bookings.lock_resources(connection, [slot])
+                    bookings.require_room(connection, {**slot, "request_id": req["id"]},
+                                          slot["period"].lower, slot["period"].upper)
                 if card["links"]:
-                    booking_id = preparation.book_slot(connection, user.org_id, req["id"], slot["id"], user.id)
+                    preparation.book_slot(connection, user.org_id, req["id"], slot["id"], user.id, mode)
                 else:
-                    booking_id = book_slot(connection, slot, request_id=req["id"], confirmed_by=user.id)
+                    bookings.book_slot(connection, slot, request_id=req["id"], confirmed_by=user.id, mode=mode)
                     schedule.finish_booking(connection, user.org_id, card_id, slot["id"])
         except ApiError as error:
-            if error.code != "SLOT_TAKEN":
+            # 화상으로 신청한 시간을 대면으로 바꾸려다 막힌 것이면 보호자가 고른 시간은 화상으로 아직 쓸 수 있어요.
+            if error.code != "SLOT_TAKEN" or (mode == "in_person" and req["consult_mode"] == "video"):
                 raise
             schedule.discard_slots(connection, user.org_id, card_id, slot_id=slot["id"])
             candidates = _refill(connection, req, card)
@@ -509,22 +535,21 @@ def book(user, card_id, body, background_tasks=None):
                        new_slot_ids=[candidate["id"] for candidate in candidates])
             conflict = error
         if conflict is None:
-            response = _finish_booking(connection, card, req, slot, booking_id, user)
+            response = _finish_booking(connection, card, req, user)
     if conflict:
         raise conflict
     _resume_graph_after_commit(card, background_tasks)
     return response
 
 
-def _finish_booking(connection, card, req, slot, booking_id, user):
+def _finish_booking(connection, card, req, user):
     approval(connection, card, user, "approve")
     actor = {"card": card, "actor_type": "user", "actor_id": user.id}
     set_status(connection, req, "approved", action="approved", **actor)
     set_status(connection, req, "sent_or_booked", action="booked", **actor)
     touch(connection, card, "done")
     close_reports(connection, req, card)
-    return {"booking": {"id": booking_id, "room": slot["room"],
-                        "period": {"start": slot["period"].lower, "end": slot["period"].upper}},
+    return {"booking": bookings.confirmed(connection, user.org_id, req["id"]),
             "request": result(card, req)["request"]}
 
 
@@ -542,7 +567,7 @@ def reclassify(user, card_id, body):
             raise ApiError(409, "INVALID_TRANSITION")
         intake.reclassify_risk(connection, user.org_id, req["id"], req["risk_level"], req["risk_category"])
         for hold in card["risk_holds"]:
-            store.release_hold(connection, user.org_id, hold, user.id)
+            store.release_hold(connection, user.org_id, hold, user.id, reason="risk_reclassified")
         for related in connection.execute(
             text("SELECT id,kind FROM cards WHERE request_id=:id"), {"id": req["id"]}
         ).mappings():
@@ -557,7 +582,9 @@ def reclassify(user, card_id, body):
             SELECT * FROM cards WHERE request_id=:id AND kind='director_report'
               AND status NOT IN ('done','rejected') ORDER BY id
         """), {"id": req["id"]}).mappings()]
+        cleared = {}
         if previous != "urgent" and body.risk_level == "urgent":
+            cleared = reply_audit.clearing(connection, req) or {}
             for reply in connection.execute(text("""
                 UPDATE cards SET draft=jsonb_set(draft,'{text}','""'::jsonb),check_result=NULL
                 WHERE request_id=:id AND kind='reply_draft' AND status NOT IN ('done','rejected')
@@ -596,6 +623,8 @@ def reclassify(user, card_id, body):
             actor_id=user.id,
             reason=body.reason,
             previous_risk_level=previous,
+            **cleared,
+            **flow_audit.reclassified(connection, req),
         )
         if body.risk_level == "urgent":
             if card["links"]:
@@ -641,7 +670,7 @@ def instruct(user, card_id, body):
     with locked(user, card_id, decision="instruct") as (connection, card, req):
         version(connection, card, body.version)
         for hold in card["risk_holds"]:
-            store.release_hold(connection, user.org_id, hold, user.id)
+            store.release_hold(connection, user.org_id, hold, user.id, reason="director_instruction")
         if (
             req is None
             or card["kind"] != "director_report"

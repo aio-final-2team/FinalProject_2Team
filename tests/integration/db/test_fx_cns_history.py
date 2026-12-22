@@ -26,7 +26,7 @@ def test_same_thirty_comparison_records_have_no_omissions(db_engine, monkeypatch
     start = datetime(2026, 12, 14, 16, tzinfo=KST)
     history = [dict(id=key, request_id=key, start=start, end=start + timedelta(minutes=30),
                     status="confirmed", expected_end_at=None) for key in (booking, prior)]
-    monkeypatch.setattr(prep.records.users, "get_user", lambda _: actor)
+    monkeypatch.setattr(prep.records.users, "get_user", lambda *_: actor)
     monkeypatch.setattr(prep.records, "build_scope", lambda *a, **kw: None)
     monkeypatch.setattr(prep.ports, "consult_history", lambda *a: history)
     monkeypatch.setattr(prep.records, "care", lambda *a: [])

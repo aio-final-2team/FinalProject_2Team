@@ -107,6 +107,7 @@ class Request:
     closed_at: datetime | None = None
     intent: str | None = None  # 감독 AI의 알림/부탁 분류(0022). 투약·귀가는 접수 때 'ask'
     started_design: str = field(default_factory=lambda: config.settings.agent_design)
+    consult_mode: str | None = None  # 상담 신청 때 보호자가 고른 방식(0050)
 
 
 @dataclass
@@ -266,7 +267,7 @@ def state() -> _State:
 
 # ---------- 사람·범위 ----------
 
-def get_user(user_id: UUID) -> User | None:
+def get_user(user_id: UUID, connection=None) -> User | None:
     return _state.users.get(user_id)
 
 
@@ -279,11 +280,11 @@ def authenticate(login_id: str, password: str) -> User | None:
     return user if user and user.is_active and user.password == password else None
 
 
-def children_of(parent_id: UUID) -> list[Child]:
+def children_of(parent_id: UUID, connection=None) -> list[Child]:
     return [c for c in _state.children.values() if parent_id in c.guardian_ids]
 
 
-def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
+def classroom_ids_of(teacher_id: UUID, on: date | None = None, connection=None) -> list[UUID]:
     """오늘 볼 수 있는 반. 대체 담임은 valid_from~valid_to 안에서만(T04 7.1)."""
     on = on or now().date()
     out = []
@@ -296,7 +297,7 @@ def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
     return out
 
 
-def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
+def teachers_of(org_id: UUID, on: date | None = None, connection=None) -> list[dict]:
     """같은 기관의 활성 선생님과 오늘 맡은 반(70번 API). 연락처·로그인 ID는 넣지 않아요."""
     teachers = sorted((u for u in _state.users.values() if u.org_id == org_id and u.role == "teacher" and u.is_active),
                       key=lambda u: (u.display_name, u.id))
@@ -376,7 +377,8 @@ def set_request_status(req: Request, to: str, **event_kw) -> None:
 
 def create_request(user, *, client_request_id: str, type: str, body: str, child_id: UUID,
                    previous_request_id: UUID | None, trace_id: str | None,
-                   pickup_guardian_id: UUID | None = None, source_note_id: UUID | None = None, **care_fields) -> tuple[Request, bool]:
+                   pickup_guardian_id: UUID | None = None, source_note_id: UUID | None = None,
+                   consult_mode: str | None = None, **care_fields) -> tuple[Request, bool]:
     """(요청, 새로 만들었는지). 같은 client_request_id면 처음 요청을 돌려준다(6.4)."""
     with _lock:
         for r in _state.requests.values():
@@ -403,7 +405,8 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
         require_complete(user)
         req = Request(id=uuid4(), org_id=user.org_id, classroom_id=child.classroom_id, child_id=child.id,
                       requester_id=user.id, client_request_id=client_request_id, type=type, body=body,
-                      title=body.split("\n")[0][:40], previous_request_id=previous_request_id, care_detail=detail)
+                      title=body.split("\n")[0][:40], previous_request_id=previous_request_id, care_detail=detail,
+                      consult_mode=consult_mode)
         req.source_note_id = source_note_id
         if type == "medication":
             req.missing_fields = [key for key in MEDICATION_FIELDS if not (detail.get(key) or "").strip()]
@@ -416,8 +419,7 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
                   **({"fields": list(detail)} if type in CARE_REQUEST_TYPES else {}))
         from app.mock.notes import request_received
         request_received(req, event)
-        if type not in CARE_REQUEST_TYPES:
-            _run_mock_ai(req, trace_id)
+        _run_mock_ai(req, trace_id)
         return req, True
 
 
@@ -441,18 +443,49 @@ def _classify(req: Request, correction: list[Message] | None = None) -> dict:
         # 지난 지목은 새 글로 대체하되 이전 대화의 긴급 신호까지 지우지는 않는다.
         latest = validate_proposal(req.type, correction[-1].body, proposal)
         proposal = {**proposal, "out_of_scope_kind": latest["out_of_scope_kind"]}
-    fields = validate_proposal(req.type, source.body, proposal)
+    if req.started_design == "a" and isinstance(proposal, dict) and proposal.get("items"):
+        from agents.compare.holds import classification
+        from agents.graphs.role_policy import WRITE_KINDS
+        from app.mock import agent_reviews
+        from app.modules.requests.requests import mixed_items
+
+        fields, items = mixed_items(req.type, source.body, proposal)
+        fields["mixed_urgent"] = fields["urgency"] == "urgent"
+        for job, span, flags in items:
+            if job == req.type and (fields["mixed_urgent"] or job not in CARE_REQUEST_TYPES):
+                fields["out_of_scope_kind"] = flags["out_of_scope_kind"]
+                continue
+            stop = None if flags.get("by_hand") == "urgent" else classification(flags)
+            if not stop and flags["intent"] == "notice":
+                continue
+            report = stop and stop.escalate
+            owner = director_of(req.org_id) if report else homeroom_teacher(req.classroom_id)
+            kind = "director_report" if report else WRITE_KINDS[job][0]
+            key = agent_reviews.add(req.org_id, req.classroom_id, owner, kind, "human" if report else job,
+                                    job, "request", req.id, {"summary": stop.reason if stop else "추가 업무를 확인해 주세요."},
+                                    {stop.code: {"reason": stop.reason}} if stop and stop.hold else None)
+            _state.agent_reviews[key]["evidence_span"] = span
+    else:
+        fields = validate_proposal(req.type, source.body, proposal)
     for key in ("topic_key", "urgency", "risk_level", "risk_category", "intent"):
         setattr(req, key, fields.get(key))
     return fields
 
 
 def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message] | None = None) -> Card | None:
-    if req.type in CARE_REQUEST_TYPES:
+    if req.type in CARE_REQUEST_TYPES and req.started_design != "a":
         return
     from app.core.request_rules import direct_notice_kind
     from app.modules.requests.complaints import REPEAT_REPORT_AT
     fields = _classify(req, correction)
+    if fields.get("mixed_urgent"):
+        from app.mock import agent_reviews
+        agent_reviews.add(req.org_id, req.classroom_id, director_of(req.org_id), "director_report", "human",
+                          req.type, "request", req.id, {"summary": "긴급"})
+        set_request_status(req, "escalated", action="assigned", actor_type="agent", agent_name="supervisor")
+        return
+    if req.type in CARE_REQUEST_TYPES:
+        return
     set_request_status(req, "classified", action="classified", actor_type="agent", agent_name="supervisor",
                        trace_id=trace_id)
     teacher = homeroom_teacher(req.classroom_id)
@@ -487,6 +520,11 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
                                    agent_name="supervisor", trace_id=trace_id)
                 return
         if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
+            if not notice and not cards_of(req.id):
+                from app.mock import agent_reviews
+
+                agent_reviews.add(req.org_id, req.classroom_id, teacher, "reply_draft", "notice", "inquiry", "request",
+                                  req.id, {"text": "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."})
             set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
                                agent_name="supervisor", trace_id=trace_id)
             return
@@ -562,14 +600,33 @@ def _next_weekday(d: date) -> date:
     return d
 
 
-def slot_conflicts(org_id, teacher, room, period):
+def slot_conflicts(org_id, teacher, room, period, mode=None):
+    """담임은 방식과 관계없이, 상담실은 대면끼리만 겹쳐요."""
     start, end = period["start"], period["end"]
     return any(b["org_id"] == org_id and b["user_id"] == teacher
                and start < b["period"]["end"] and b["period"]["start"] < end
                for b in _state.staff_busy_blocks) or any(
-        b.org_id == org_id and b.status == "confirmed" and (b.teacher_id == teacher or b.room_id == room)
+        b.org_id == org_id and b.status == "confirmed"
+        and (b.teacher_id == teacher or (b.room_id == room and mode != "video" and b.mode == "in_person"))
         and start < (b.expected_end_at or b.period["end"]) and b.period["start"] < end
         for b in _state.bookings.values())
+
+
+def room_taken(org_id, request_id, room, period):
+    """화상을 대면으로 바꾸기 전에 다른 대면 예약과 다른 보호자가 24시간 확보한 대면 후보를 봐요."""
+    start, end = period["start"], period["end"]
+    return any(b.org_id == org_id and b.request_id != request_id and b.status == "confirmed" and b.mode == "in_person"
+               and b.room_id == room and start < (b.expected_end_at or b.period["end"]) and b.period["start"] < end
+               for b in _state.bookings.values()) or any(
+        s.org_id == org_id and s.room_id == room and s.status == "chosen_by_parent"
+        and s.chosen_at > now()-timedelta(hours=24) and _state.cards[s.card_id].request_id != request_id
+        and consult_mode(_state.cards[s.card_id]) != "video" and start < s.period["end"] and s.period["start"] < end
+        for s in _state.slots.values())
+
+
+def consult_mode(card: Card) -> str | None:
+    req = _state.requests.get(card.request_id)
+    return req.consult_mode if req else None
 
 
 def _propose_slots(card: Card, teacher: UUID | None, round_no: int = 1, *, preferred_times=None, count=3) -> list[Slot]:
@@ -587,6 +644,7 @@ def _propose_slots(card: Card, teacher: UUID | None, round_no: int = 1, *, prefe
         req = _state.requests[card.request_id]
         preference = preferred_or_memory(preference, load_preferences(req.org_id, req.requester_id))
     first = _next_weekday(now().date())
+    mode = consult_mode(card)
     room = next(iter(_state.rooms))
     teacher = teacher or seed.TEACHER
     rules = [rule["rule_json"] for rule in active_rules(card.org_id, teacher, ("slot_unavailable",))]
@@ -601,12 +659,14 @@ def _propose_slots(card: Card, teacher: UUID | None, round_no: int = 1, *, prefe
             def overlaps(period):
                 return start < period["end"] and period["start"] < end
 
-            if start < lower or end > upper or slot_conflicts(card.org_id, teacher, room, {"start": start, "end": end}):
+            if start < lower or end > upper or slot_conflicts(
+                    card.org_id, teacher, room, {"start": start, "end": end}, mode):
                 continue
             if any(s.org_id == card.org_id and overlaps(s.period) and (
                     _state.cards[s.card_id].request_id == card.request_id
                     or (s.status == "chosen_by_parent" and s.chosen_at > now()-timedelta(hours=24)
-                        and (s.teacher_id == teacher or s.room_id == room))) for s in _state.slots.values()):
+                        and (s.teacher_id == teacher or (s.room_id == room and mode != "video"
+                             and consult_mode(_state.cards[s.card_id]) != "video")))) for s in _state.slots.values()):
                 continue
             candidates.append({"start": start, "end": end})
         day = _next_weekday(day)

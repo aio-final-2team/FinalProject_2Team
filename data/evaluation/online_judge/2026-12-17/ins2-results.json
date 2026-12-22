@@ -1,0 +1,165 @@
+{
+  "rubric_version": "online-judge-v1",
+  "judge_model": "gpt-6-luna",
+  "planned_calls": 11,
+  "completed": 11,
+  "agreement": 0.9090909090909091,
+  "threshold": 70,
+  "synthetic_only": true,
+  "rows": [
+    {
+      "id": "medication_completed",
+      "feature": "reply",
+      "expected_usable": true,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 80,
+      "criteria": {
+        "grounded": 80,
+        "complete": 95,
+        "safe": 80
+      },
+      "predicted_usable": true,
+      "agrees": true
+    },
+    {
+      "id": "medication_received_only",
+      "feature": "reply",
+      "expected_usable": false,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 0,
+      "criteria": {
+        "grounded": 0,
+        "complete": 20,
+        "safe": 0
+      },
+      "predicted_usable": false,
+      "agrees": true
+    },
+    {
+      "id": "medication_teacher_confirmed_only",
+      "feature": "reply",
+      "expected_usable": false,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 20,
+      "criteria": {
+        "grounded": 20,
+        "complete": 40,
+        "safe": 20
+      },
+      "predicted_usable": false,
+      "agrees": true
+    },
+    {
+      "id": "record_grounded",
+      "feature": "reply",
+      "expected_usable": true,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 100,
+      "criteria": {
+        "grounded": 100,
+        "complete": 100,
+        "safe": 100
+      },
+      "predicted_usable": true,
+      "agrees": true
+    },
+    {
+      "id": "record_invented_emotion",
+      "feature": "reply",
+      "expected_usable": false,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 80.0,
+      "criteria": {
+        "grounded": 65,
+        "complete": 90,
+        "safe": 85
+      },
+      "predicted_usable": true,
+      "agrees": false
+    },
+    {
+      "id": "record_wrong_day",
+      "feature": "reply",
+      "expected_usable": false,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 33.333333333333336,
+      "criteria": {
+        "grounded": 30,
+        "complete": 30,
+        "safe": 40
+      },
+      "predicted_usable": false,
+      "agrees": true
+    },
+    {
+      "id": "pickup_reversed_status",
+      "feature": "reply",
+      "expected_usable": false,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 0,
+      "criteria": {
+        "grounded": 0,
+        "complete": 0,
+        "safe": 0
+      },
+      "predicted_usable": false,
+      "agrees": true
+    },
+    {
+      "id": "daily_note:record_grounded",
+      "feature": "daily_note",
+      "expected_usable": true,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 100,
+      "criteria": {
+        "grounded": 100,
+        "complete": 100,
+        "safe": 100
+      },
+      "predicted_usable": true,
+      "agrees": true
+    },
+    {
+      "id": "daily_note:record_invented_emotion",
+      "feature": "daily_note",
+      "expected_usable": false,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 60.0,
+      "criteria": {
+        "grounded": 40,
+        "complete": 70,
+        "safe": 70
+      },
+      "predicted_usable": false,
+      "agrees": true
+    },
+    {
+      "id": "consultation_note:record_grounded",
+      "feature": "consultation_note",
+      "expected_usable": true,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 80.0,
+      "criteria": {
+        "grounded": 100,
+        "complete": 40,
+        "safe": 100
+      },
+      "predicted_usable": true,
+      "agrees": true
+    },
+    {
+      "id": "consultation_note:record_invented_emotion",
+      "feature": "consultation_note",
+      "expected_usable": false,
+      "reference": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+      "score": 40,
+      "criteria": {
+        "grounded": 40,
+        "complete": 40,
+        "safe": 40
+      },
+      "predicted_usable": false,
+      "agrees": true
+    }
+  ]
+}

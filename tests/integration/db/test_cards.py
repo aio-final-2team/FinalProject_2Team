@@ -111,12 +111,20 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
         connection.execute(text("UPDATE requests SET risk_level=:risk,risk_category=:category WHERE id=:id"),
                            {"id": rid, "risk": risk, "category": "child_safety" if risk == "urgent" else None})
 
+    with seeded_db.connect() as connection:
+        renamed = connection.scalars(text("""SELECT id FROM events
+            WHERE action IN ('saved_answer_selected', 'notification_deferred')""")).all()
+
     def snapshot():
         with seeded_db.connect() as connection:
-            # 0012보다 뒤에 생긴 칸: source_note_id(0019)는 비어 있고, intent(0022)는 내리면 지워져 비교에서 빼요.
+            # 0019의 빈 FK는 복원하고, 0022의 intent와 0040·0050의 빈 칸은 비교에서 빼요.
+            # 0041의 검색 기록과 0046의 알림 보류 사건은 내릴 때 옛 action(checked)으로 바뀌어 남아요.
+            # 0013의 업무 행 보존과 별도로 다루는 사건이라 처음 id로 비교에서 빼요.
             return {table: [{**({"source_note_id": None} if table == "requests" else {}),
-                             **{k: v for k, v in row.items() if k != "intent"}}
-                            for row in connection.execute(text(f"SELECT * FROM {table} ORDER BY id")).mappings()]
+                             **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason", "consult_mode")}}
+                            for row in connection.execute(text(f"SELECT * FROM {table}" +
+                                (f" WHERE id NOT IN ({','.join(map(str, renamed)) or 'NULL'})" if table == "events" else "") +
+                                " ORDER BY id")).mappings()]
                     for table in ("requests", "cards", "approvals", "events", "notifications")}
 
     def buckets():
@@ -125,6 +133,8 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
                                            {"id": rid}).all())
 
     before = snapshot()
+    with seeded_db.connect() as connection:
+        assert not connection.scalar(text("SELECT count(*) FROM requests WHERE risk_reason IS NOT NULL"))
     old_bucket = "uncertain" if risk == "uncertain" else "needs_review"
     expected = {UUID(cid): "in_progress", UUID(report_id): old_bucket}
     assert buckets() == expected

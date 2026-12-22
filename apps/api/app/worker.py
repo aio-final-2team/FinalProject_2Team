@@ -2,10 +2,12 @@
 
 from datetime import datetime
 import logging
+import os
 
 from celery import Celery
-from celery.signals import worker_init, beat_init
+from celery.signals import before_task_publish, task_prerun, worker_init, beat_init
 
+from app.core import jobs
 from app.core.config import settings
 from app.core.schedule import KST
 
@@ -13,7 +15,11 @@ celery_app = Celery("yuchion", broker=settings.celery_broker_url)
 celery_app.conf.update(
     task_serializer="json", accept_content=["json"], result_serializer="json",
     task_ignore_result=True, task_default_queue="default",
-    task_routes={"yuchion.daily_note_drafts": {"queue": "notes"}},
+    task_routes={
+        "yuchion.daily_note_drafts": {"queue": "notes"},
+        "yuchion.class_photo": {"queue": "media"},
+        "yuchion.growth_video": {"queue": "media"},
+    },
     worker_prefetch_multiplier=1, task_acks_late=True, task_reject_on_worker_lost=True,
     broker_connection_retry_on_startup=True,
     broker_transport_options={"socket_connect_timeout": 2, "socket_timeout": 2},
@@ -33,6 +39,22 @@ celery_app.conf.update(
 )
 
 
+@before_task_publish.connect
+def stamp(sender, headers, **kwargs):
+    if sender and sender.startswith("yuchion.") and sender != daily_note_drafts.name:
+        headers["published_at"] = jobs.time()
+
+
+@task_prerun.connect
+def measure_queue(task, **kwargs):
+    req = task.request
+    sent = (req.headers or {}).get("published_at")
+    if task.name.startswith("yuchion.") and isinstance(sent, (int, float)):
+        info = req.delivery_info or {}
+        jobs.queue_wait(info.get("routing_key"), task.name.split(".")[-1], sent,
+                        req.retries + 1, bool(info.get("redelivered")))
+
+
 def enabled():
     return settings.data_backend == "db" and settings.run_in == "worker"
 
@@ -43,6 +65,20 @@ def warn_disabled_worker(**kwargs):
     if not enabled():
         logging.getLogger(__name__).warning(
             "워커 작업 비활성: DATA_BACKEND=db·RUN_IN=worker와 worker 프로필을 함께 설정해 주세요.")
+
+
+@worker_init.connect
+def warm_media_worker(sender, **kwargs):
+    if not enabled() or os.getenv("PHOTO_AI_BACKEND") != "insightface":
+        return
+    if getattr(sender, "app", None) is not celery_app or "media" not in sender.app.amqp.queues.consume_from:
+        return
+    try:
+        from agents.photos import faces
+        faces._model(os.getenv("PHOTO_MODEL_DIR", "/opt/insightface"))
+    except Exception as error:
+        logging.getLogger(__name__).warning("얼굴 모델 준비 실패, 첫 사진에서 다시 시도해요. error_type=%s",
+                                            type(error).__name__)
 
 
 @celery_app.task(name="yuchion.daily_note_drafts")
@@ -99,6 +135,8 @@ def growth_video(video_id):
 def sweep():
     if enabled():
         from app.core.consultation_notes import expire_unconfirmed
+        from app.core import online_judge
+        from app.core.log_policy import purge_expired
         from app.maintenance.purge_withdrawn import purge_due
         from app.core.jobs import isolated_step, publish
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
@@ -114,6 +152,8 @@ def sweep():
             publish("class_photo", photo_id)
         isolated_step("consultation_drafts", expire_unconfirmed)
         isolated_step("withdrawn_children", purge_due)
+        isolated_step("expired_logs", purge_expired)
+        isolated_step("quality_scoring", online_judge.sweep)
         isolated_step("care_candidates", expire_care_candidates)
         return count or 0
     return 0

@@ -1,0 +1,154 @@
+{
+  "source": "data/evaluation/photos/2026-12-14_얼굴_등록_영상/enroll_shots.json",
+  "threshold": 0.99,
+  "registrations": [
+    {
+      "key": "C4-01",
+      "used": 26,
+      "groups": 5,
+      "max_cosine": 0.8954849116827168,
+      "previously_ready": true
+    },
+    {
+      "key": "C4-02",
+      "used": 17,
+      "groups": 4,
+      "max_cosine": 0.9621509813883335,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-03",
+      "used": 23,
+      "groups": 5,
+      "max_cosine": 0.9568905031400765,
+      "previously_ready": true
+    },
+    {
+      "key": "C4-04",
+      "used": 19,
+      "groups": 4,
+      "max_cosine": 0.9585548912766896,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-05",
+      "used": 26,
+      "groups": 5,
+      "max_cosine": 0.9417768989150492,
+      "previously_ready": true
+    },
+    {
+      "key": "C4-06",
+      "used": 18,
+      "groups": 4,
+      "max_cosine": 0.9449952556917329,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-07",
+      "used": 20,
+      "groups": 4,
+      "max_cosine": 0.9591694447921193,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-08",
+      "used": 16,
+      "groups": 4,
+      "max_cosine": 0.9639346388686858,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-09",
+      "used": 29,
+      "groups": 5,
+      "max_cosine": 0.9042578471909641,
+      "previously_ready": true
+    },
+    {
+      "key": "C4-10",
+      "used": 18,
+      "groups": 4,
+      "max_cosine": 0.96675778285845,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-11",
+      "used": 20,
+      "groups": 4,
+      "max_cosine": 0.9414433929273158,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-12",
+      "used": 18,
+      "groups": 4,
+      "max_cosine": 0.9538192550371363,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-13",
+      "used": 18,
+      "groups": 5,
+      "max_cosine": 0.984267408289767,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-14",
+      "used": 20,
+      "groups": 4,
+      "max_cosine": 0.9301816271834129,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-15",
+      "used": 25,
+      "groups": 5,
+      "max_cosine": 0.9592474831036655,
+      "previously_ready": true
+    },
+    {
+      "key": "C4-16",
+      "used": 19,
+      "groups": 4,
+      "max_cosine": 0.949782646545311,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-17",
+      "used": 22,
+      "groups": 4,
+      "max_cosine": 0.932249663808287,
+      "previously_ready": false
+    },
+    {
+      "key": "C4-18",
+      "used": 20,
+      "groups": 5,
+      "max_cosine": 0.967966444333676,
+      "previously_ready": true
+    },
+    {
+      "key": "SEED-BADA",
+      "used": 20,
+      "groups": 4,
+      "max_cosine": 0.9202074229700257,
+      "previously_ready": false
+    },
+    {
+      "key": "SEED-HANEUL",
+      "used": 20,
+      "groups": 4,
+      "max_cosine": 0.987711880173378,
+      "previously_ready": false
+    },
+    {
+      "key": "SEED-NOEUL",
+      "used": 22,
+      "groups": 4,
+      "max_cosine": 0.9572413328815469,
+      "previously_ready": false
+    }
+  ],
+  "rejected_by_similarity": 0
+}

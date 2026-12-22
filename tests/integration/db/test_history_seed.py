@@ -52,9 +52,93 @@ def test_rerun_adds_nothing_and_screens_are_filled(lived):
         history.seed_history(connection, on=ON, relative_requests=True)
     assert snapshot() == before
     counts = {table: len(found) for table, found in before.items()}
-    assert counts["daily_note_inputs"] == 20 and counts["daily_notes"] == 210
+    assert counts["daily_note_inputs"] == 20 and counts["daily_notes"] == 400
     assert counts["feed_posts"] >= 20 and counts["feed_comments"] >= 20 and counts["feed_likes"] >= 60
-    assert counts["consultation_notes"] == 3 and counts["class_meetups"] == 3 and counts["bus_runs"] == 10
+    assert counts["consultation_notes"] == 4 and counts["class_meetups"] == 4 and counts["bus_runs"] == 10
+
+
+def note_rows():
+    """알림장과 그 이력·알림을 알림장 ID별 원문 그대로 모아요."""
+    return {table: {row["key"]: row["body"] for row in rows(f"""
+        SELECT t.id AS key,to_jsonb(t)::text AS body FROM {table} t WHERE t.org_id=:org AND {where}""")}
+        for table, where in (("daily_notes", "true"), ("events", "daily_note_id IS NOT NULL"),
+                             ("notifications", "kind='note_sent'"))}
+
+
+def seed_with_one_sun_child(monkeypatch, tmp_path):
+    """[TEST] 햇님반이 바다 한 명이던 때 이미 시드한 DB를 흉내 내요."""
+    monkeypatch.setattr(media, "settings", replace(config.settings, media_dir=str(tmp_path)))
+    before = [c for c in seed.CHILDREN if c["classroom_id"] != seed.CLASS_SUN or c["id"] == seed.CHILD_OTHER]
+    with monkeypatch.context() as patch, transaction() as connection:
+        patch.setattr(seed, "CHILDREN", before)
+        seed_documents(connection)
+        history.seed_notes(connection, history.school_days(ON, 10))
+
+
+def refill():
+    with transaction() as connection:
+        history.seed_notes(connection, history.school_days(ON, 10))
+
+
+def test_new_sun_children_get_missing_notes_and_old_notes_stay(seeded_db, monkeypatch, tmp_path):
+    seed_with_one_sun_child(monkeypatch, tmp_path)
+    old = note_rows()
+    assert len(old["daily_notes"]) == 210
+    refill()
+    filled = note_rows()
+    for table, saved in old.items():
+        assert {key: filled[table][key] for key in saved} == saved  # 바다·별빛반 글은 한 글자도 그대로예요.
+    assert len(filled["daily_notes"]) == 400 and len(filled["events"]) == 800
+    notes = rows("""SELECT n.*,i.child_memos,i.activities FROM daily_notes n JOIN daily_note_inputs i ON i.id=n.input_id
+        WHERE n.org_id=:org""")
+    for note in notes:
+        lines = {line["key"]: line["value"] for line in note["content"]["items"]}
+        memos = [memo["memo"] for memo in note["child_memos"] if memo["child_id"] == str(note["child_id"])]
+        assert memos == [lines["child"]] and lines["day"] == note["activities"] and note["status"] == "sent"
+    for day in {note["note_date"] for note in notes}:
+        written = [line["value"] for note in notes if note["note_date"] == day
+                   for line in note["content"]["items"] if line["key"] == "child"]
+        assert len(written) == 40 == len(set(written))
+    before = snapshot()
+    refill()
+    assert snapshot() == before
+
+
+def test_fill_skips_teacher_days_and_withdrawn_children(seeded_db, monkeypatch, tmp_path):
+    seed_with_one_sun_child(monkeypatch, tmp_path)
+    days = history.school_days(ON, 10)
+    gone = next(c["id"] for c in seed.CHILDREN if c["classroom_id"] == seed.CLASS_SUN and c["id"] != seed.CHILD_OTHER)
+    values = {"org": seed.ORG, "sun": seed.CLASS_SUN}
+    with transaction() as connection:
+        # 첫날은 선생님이 활동 글을 고쳤고, 둘째 날은 선생님이 직접 만든 입력이에요.
+        connection.execute(text("""UPDATE daily_note_inputs SET activities='[TEST] 선생님이 고친 활동'
+            WHERE org_id=:org AND classroom_id=:sun AND note_date=:day"""), {**values, "day": days[0]})
+        connection.execute(text("""DELETE FROM notifications WHERE org_id=:org AND kind='note_sent' AND subject_id IN (
+            SELECT n.id FROM daily_notes n JOIN daily_note_inputs i ON i.id=n.input_id
+            WHERE i.classroom_id=:sun AND n.note_date=:day)"""), {**values, "day": days[1]})
+        for sql in ("""DELETE FROM events WHERE org_id=:org AND daily_note_id IN (SELECT n.id FROM daily_notes n
+                           JOIN daily_note_inputs i ON i.id=n.input_id WHERE i.classroom_id=:sun AND n.note_date=:day)""",
+                    """DELETE FROM daily_notes WHERE org_id=:org AND note_date=:day AND input_id IN (
+                           SELECT id FROM daily_note_inputs WHERE classroom_id=:sun)""",
+                    """UPDATE daily_note_inputs SET id=gen_random_uuid(),child_memos='[]'
+                           WHERE org_id=:org AND classroom_id=:sun AND note_date=:day"""):
+            connection.execute(text(sql), {**values, "day": days[1]})
+        connection.execute(text("UPDATE children SET withdrawn_at=now() WHERE org_id=:org AND id=:id"),
+                           {"org": seed.ORG, "id": gone})
+    refill()
+    counts = {row["note_date"]: row["count"] for row in rows("""SELECT n.note_date,count(*) FROM daily_notes n
+        JOIN daily_note_inputs i ON i.id=n.input_id WHERE n.org_id=:org AND i.classroom_id=:sun GROUP BY 1""",
+        sun=seed.CLASS_SUN)}
+    assert counts == {days[0]: 1, **{day: 19 for day in days[2:]}}
+    assert not rows("SELECT 1 FROM daily_notes WHERE org_id=:org AND child_id=:id", id=gone)
+
+
+def test_sun_has_a_different_note_for_each_child_every_day():
+    assert len(history.NOTES) == 10
+    for day in history.NOTES:
+        lines = day["sun"]["lines"]
+        assert len(lines) == len(set(lines)) == 20
+        assert all(line.strip() and not any(name in line for name in history.CHILDREN) for line in lines)
 
 
 def test_notes_are_sent_on_past_school_days_and_today_stays_empty(lived):
@@ -67,10 +151,10 @@ def test_notes_are_sent_on_past_school_days_and_today_stays_empty(lived):
     for day in days:
         lines = [next(line["value"] for line in note["content"]["items"] if line["key"] == "child")
                  for note in notes if note["note_date"] == day]
-        assert len(lines) == 21 == len(set(lines))  # 아이마다 다른 글
+        assert len(lines) == 40 == len(set(lines))  # 아이마다 다른 글
         meal = [line for note in notes if note["note_date"] == day for line in note["content"]["items"]
                 if line["key"] == "meal"]
-        assert len(meal) == 21 and all("점심" in line["value"] for line in meal)
+        assert len(meal) == 40 and all("점심" in line["value"] for line in meal)
     # 햇님반도 대표 사진이 붙은 보낸 알림장이 있고, 그 사진은 같은 반·같은 날 사진이에요.
     covered = [note for note in notes if note["classroom_id"] == seed.CLASS_SUN and note["activity_items"]]
     assert covered
@@ -97,14 +181,14 @@ def test_every_child_has_three_feed_photos_so_growth_video_can_start(lived):
         assert len(seen) >= 3
     sun_posts = rows("SELECT * FROM feed_posts WHERE org_id=:org AND lane='class' AND classroom_id=:class",
                      **{"class": seed.CLASS_SUN})
-    assert len(sun_posts) >= 2  # 다른 반 글이 섞이는지 볼 햇님반 글
+    assert len(sun_posts) == 5  # 다른 반 글이 섞이는지 볼 햇님반 글
 
 
 def test_class_photos_have_real_files_faces_and_mixed_states(lived):
     photos = rows("SELECT * FROM class_photos WHERE org_id=:org")
     for classroom in (seed.CLASS_STAR, seed.CLASS_SUN):
         own = [photo for photo in photos if photo["classroom_id"] == classroom]
-        assert len(own) >= 12 and {"ready", "published", "blurry"} <= {photo["status"] for photo in own}
+        assert len(own) == 18 and {"ready", "published", "blurry"} <= {photo["status"] for photo in own}
     for photo in photos:
         data = (lived / photo["storage_path"]).read_bytes()
         assert sha256(data).hexdigest() == photo["sha256"] and history.photo_bytes(photo["id"]) == data
@@ -162,13 +246,14 @@ def test_consultations_meetups_and_bus_runs(lived):
         FROM consultation_bookings b LEFT JOIN consultation_notes n ON n.booking_id=b.id WHERE b.org_id=:org""")
     past = [b for b in bookings if b["start"].astimezone(KST).date() < ON]
     ahead = [b for b in bookings if b["start"].astimezone(KST).date() >= ON]
-    assert len(past) == 6 and {b["status"] for b in past} == {"done"}
-    assert [b["note_status"] for b in past].count("confirmed") == 3 and not any(b["audio_path"] for b in past)
-    assert len(ahead) == 4 and [b["mode"] for b in ahead].count("video") == 1
+    assert len(past) == 7 and {b["status"] for b in past} == {"done"}
+    assert [b["note_status"] for b in past].count("confirmed") == 4 and not any(b["audio_path"] for b in past)
+    assert len(ahead) == 5 and [b["mode"] for b in ahead].count("video") == 1
     meetups = rows("""SELECT m.*,ARRAY(SELECT start_at FROM class_meetup_slots s WHERE s.meetup_id=m.id) AS starts,
         (SELECT count(*) FROM class_meetup_rsvps r WHERE r.meetup_id=m.id AND r.attendance='yes') AS yes
         FROM class_meetups m WHERE m.org_id=:org""")
-    assert sorted(m["status"] for m in meetups) == ["fixed", "open", "open"] and all(m["yes"] for m in meetups)
+    assert sorted(m["status"] for m in meetups) == ["fixed", "open", "open", "open"] and all(m["yes"] for m in meetups)
+    assert [m["title"] for m in meetups if m["classroom_id"] == seed.CLASS_SUN] == ["햇님반 주말 그림책 모임"]
     event = history.event_day(ON)
     assert event == date(2026, 12, 11)  # 원 일정표의 재롱잔치 총연습
     assert any(m["status"] == "open" and [s.astimezone(KST).date() for s in m["starts"]] == [event] for m in meetups)

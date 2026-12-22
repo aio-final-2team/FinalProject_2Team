@@ -1,0 +1,6 @@
+[TEST] 2026-12-16 08:21:56.576 UTC [1148] ERROR:  duplicate key value violates unique constraint "pg_type_typname_nsp_index"
+[TEST] 2026-12-16 08:21:56.576 UTC [1148] STATEMENT:  CREATE TABLE IF NOT EXISTS checkpoint_migrations (
+[TEST] 2026-12-16 08:21:56.607 UTC [1149] ERROR:  duplicate key value violates unique constraint "checkpoint_migrations_pkey"
+[TEST] 2026-12-16 08:21:56.607 UTC [1149] STATEMENT:  INSERT INTO checkpoint_migrations (v) VALUES ($1)
+[TEST] 2026-12-16 08:21:56.642 UTC [1146] ERROR:  duplicate key value violates unique constraint "pg_type_typname_nsp_index"
+[TEST] 2026-12-16 08:21:56.642 UTC [1146] STATEMENT:  CREATE TABLE IF NOT EXISTS checkpoints (

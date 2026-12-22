@@ -6,6 +6,7 @@ from datetime import timedelta
 from app.api.labels import note_batch_label, staff_label
 from app.core.care import request_intent
 from app.mock import cards, documents, notes, store
+from app.mock.consultation_cancellation import is_cancelled
 
 FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", "done")
 
@@ -49,7 +50,8 @@ def staff_request(req, card_kind=None):
         **requester_fields(req), "intent": request_intent(req.type, req.intent),
         "source_note": source_note(req),
         "repeat_count": store.repeat_count(req), "missing_fields": req.missing_fields,
-        "status_label": staff_label(req.status, req.type, card_kind=card_kind), "hold_until": store.hold_until_of(req.id)}
+        "status_label": staff_label(req.status, req.type, card_kind=card_kind,
+                                    consult_cancelled=is_cancelled(req)), "hold_until": store.hold_until_of(req.id)}
 
 
 def item(card):
@@ -59,7 +61,8 @@ def item(card):
     note_batch = notes.batch_view(card.subject_id, card.org_id) if card.subject_type == "daily_note_batch" else None
     return {"id": card.id, "kind": card.kind, "status": card.status, "version": card.version,
             **requester_fields(req),
-            "status_label": staff_label(req.status, req.type, card_kind=card.kind) if req else note_batch_label(card.status, note_batch["draft_status"], card.draft.get("validation_result"))
+            "status_label": staff_label(req.status, req.type, card_kind=card.kind,
+                                    consult_cancelled=is_cancelled(req)) if req else note_batch_label(card.status, note_batch["draft_status"], card.draft.get("validation_result"))
             if note_batch else "확인 필요" if card.status == "pending" else "완료",
             "note_batch": note_batch,
             "request_id": card.request_id, "request_type": req.type if req else None,
@@ -108,11 +111,12 @@ def detail(user, card_id):
         warnings = []
         if any(not e["is_current"] for e in evidence):
             warnings.append("stale_evidence")
-        if (not evidence and not card.draft.get("note_evidence")) or card.draft.get("no_evidence"):
+        has_reply = card.kind == "reply_draft"
+        if has_reply and ((not evidence and not card.draft.get("note_evidence")) or card.draft.get("no_evidence")):
             warnings.append("no_evidence")
         if card.draft.get("law_unchecked"):
             warnings.append("law_unchecked")
-        if card.check_result is None:
+        if has_reply and card.check_result is None:
             warnings.append("check_unavailable")
         if card.draft.get("notify_failed"):
             warnings.append("notify_failed")
@@ -132,6 +136,7 @@ def detail(user, card_id):
                 "parent_choices": [{"slot_id": s.id, "period": s.period, "room": store.state().rooms[s.room_id].name,
                                     "chosen_at": s.chosen_at, "hold_expires_at": s.chosen_at + timedelta(hours=24)}
                                    for s in store.state().slots.values() if s.card_id == card.id and s.status == "chosen_by_parent"],
+                "requested_mode": req.consult_mode if req else None,
                 "rule": {k: getattr(rule, k) for k in ("id", "reason_code", "rule_text", "status")} if rule else None,
                 "director_instruction": {"text": instruction.reason_text, "by": person(instruction.decided_by),
                                          "at": instruction.created_at} if instruction else None,

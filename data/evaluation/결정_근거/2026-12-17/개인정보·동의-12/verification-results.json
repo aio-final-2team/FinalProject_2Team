@@ -1,0 +1,438 @@
+{
+  "summary": {
+    "director": [
+      505.0,
+      435.5
+    ],
+    "teacher": [
+      66.0,
+      39.5
+    ],
+    "parent": [
+      180.5,
+      38.5
+    ]
+  },
+  "rows": [
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 642
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 558
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 56
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 63
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 32
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "teacher",
+      "elapsed_us": 210
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 513
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 497
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 57
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 71
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 42
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "teacher",
+      "elapsed_us": 166
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 577
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 471
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 39
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 63
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 61
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "teacher",
+      "elapsed_us": 166
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 429
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 418
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 24
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 61
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 24
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "teacher",
+      "elapsed_us": 184
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 430
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 499
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 46
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 67
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 82
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "teacher",
+      "elapsed_us": 179
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 381
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 548
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 38
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 74
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 34
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "director",
+      "elapsed_us": 189
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 441
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 548
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 40
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 69
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 35
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "director",
+      "elapsed_us": 199
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 496
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 511
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 37
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 65
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 55
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "director",
+      "elapsed_us": 166
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 409
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 947
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 48
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 73
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 47
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "director",
+      "elapsed_us": 182
+    },
+    {
+      "role": "director",
+      "valid": false,
+      "status": "BUSINESS_NOT_VERIFIED",
+      "approver": null,
+      "elapsed_us": 359
+    },
+    {
+      "role": "director",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 386
+    },
+    {
+      "role": "teacher",
+      "valid": false,
+      "status": "INVITE_PHONE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 22
+    },
+    {
+      "role": "teacher",
+      "valid": true,
+      "status": "accepted",
+      "approver": null,
+      "elapsed_us": 42
+    },
+    {
+      "role": "parent",
+      "valid": false,
+      "status": "BIRTH_DATE_MISMATCH",
+      "approver": null,
+      "elapsed_us": 29
+    },
+    {
+      "role": "parent",
+      "valid": true,
+      "status": "accepted",
+      "approver": "director",
+      "elapsed_us": 179
+    }
+  ]
+}

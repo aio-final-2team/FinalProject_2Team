@@ -22,6 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- 바깥 브라우저에서 카카오 로그인을 마치면 이 주소로 앱에 돌아온다 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/custom_url_scheme" android:host="auth" android:path="/kakao/callback" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -38,4 +46,11 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 아이 얼굴 등록 촬영. 처음 촬영할 때 앱이 허용을 물어요. 카메라 없는 기기에도 설치돼요 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- 화상 상담 마이크. 처음 들어갈 때 앱이 허용을 물어요. 마이크 없는 기기에도 설치돼요 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 </manifest>

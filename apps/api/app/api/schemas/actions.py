@@ -1,10 +1,10 @@
 """실행 API의 형식 검사. DB 상태는 저장소가 검사한다."""
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from app.api.schemas.base import BaseModel
 
@@ -84,6 +84,8 @@ class ReclassifyIn(VersionIn):
 
 class BookingIn(VersionIn):
     slot_id: int = Field(ge=1)
+    mode: Literal["in_person", "video"] | None = Field(
+        default=None, description="확정할 방식. 생략하면 보호자가 고른 방식, 그것도 없으면 대면이에요")
 
 
 class InstructionIn(VersionIn):
@@ -146,6 +148,15 @@ class NoteDraftIn(NoteBatchIn):
         return value
 
 
+class NoteCloseIn(NoteBatchIn):
+    model_config = {"extra": "forbid"}
+    child_id: UUID | None = None
+
+
+class NoteRevisionIn(NoteDraftIn):
+    child_id: UUID | None = None
+
+
 class NoteSource(BaseModel):
     type: Literal["teacher_input", "document", "request", "photo"]
     document_id: UUID | None = None
@@ -183,6 +194,11 @@ class NoteContent(BaseModel):
     items: list[NoteLine] = Field(min_length=1)
 
 
+class NoteRevisionResponse(VersionIn):
+    daily_note_id: UUID
+    content: NoteContent
+
+
 class NotePatchIn(BaseModel):
     version: int | None = Field(default=None, ge=1, description="조회한 note.version. 보내면 현재 판과 비교해요")
     content: NoteContent | None = None
@@ -197,3 +213,8 @@ class NoteCorrectIn(VersionIn):
 
 class ConsultationDelayIn(BaseModel):
     expected_end_at: datetime
+
+
+class ConsultationCancelIn(BaseModel):
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)]
+    reschedule: bool = False

@@ -38,14 +38,15 @@ DB 계정·비밀번호를 바꿀 때는 `.env`의 `POSTGRES_*`와 `DATABASE_URL
 docker compose --profile worker up --build
 ```
 
-기본 `RUN_IN=api`는 기존 BackgroundTasks 실행을 유지해요. worker 프로필은 Redis·Celery worker·Beat를 더해요.
-API가 마이그레이션·시드를 끝내고 정상 응답한 뒤 worker·Beat가 시작해요. 두 서비스는 DB 초기화를 반복하지 않아요.
+기본 `RUN_IN=api`는 기존 BackgroundTasks 실행을 유지해요. worker 프로필은 Redis·Celery worker·worker-media·Beat를 더해요.
+API가 마이그레이션·시드를 끝내고 정상 응답한 뒤 worker·worker-media·Beat가 시작해요. 세 서비스는 DB 초기화를 반복하지 않아요.
 `CELERY_BROKER_URL` 기본값은 Compose 내부 Redis 주소예요. Redis 포트는 호스트에 열지 않아요.
-Redis는 appendonly와 전용 볼륨을 써요. API·worker는 같은 DB·작성기·에이전트·근무 시간·모델 설정을 받아요.
+Redis는 appendonly와 전용 볼륨을 써요. API·worker·worker-media는 같은 DB·작성기·에이전트·근무 시간·모델 설정을 받아요.
 worker는 `threads`로 실행하고 `WORKER_CONCURRENCY`(기본 4)만큼 동시에 처리해요.
 알림장 초안은 `notes`, 요청·발송·점검은 `default` 큐로 보내고 worker가 두 큐를 읽어요.
-API 이미지를 한 번 빌드해 worker·Beat도 함께 써요. 두 서비스는 종료되면 자동 재시작하고 worker는 ping으로 상태를 확인해요.
-설정이 맞지 않으면 worker·Beat 시작 때 경고해요. worker 모드 API는 시작 때 브로커를 한 번 확인하고, 실패해도 경고를 남긴 뒤 계속 떠요.
+반 사진·성장 영상은 `media` 큐로 보내고 worker-media만 읽어요. `MEDIA_WORKER_CONCURRENCY` 기본값은 1이에요.
+API 이미지를 한 번 빌드해 worker·worker-media·Beat도 함께 써요. 세 서비스는 종료되면 자동 재시작하고 두 워커는 각각 ping으로 상태를 확인해요.
+설정이 맞지 않으면 worker·worker-media·Beat 시작 때 경고해요. worker 모드 API는 시작 때 브로커를 한 번 확인하고, 실패해도 경고를 남긴 뒤 계속 떠요.
 mock은 메모리를 프로세스끼리 공유하지 않으므로 기존 API 안 대역만 쓰고, 워커 주기 작업은 DB를 열지 않아요.
 
 `DATA_BACKEND` 기본값은 `mock`이에요. `db`는 PostgreSQL의 계정과 관계를 읽어요.
@@ -119,7 +120,7 @@ DB 상담 후보는 근무 시간·바쁜 일정·담임/상담실 예약·유�
 요청 이력과 notifications 행은 상태 변경과 같은 트랜잭션에 저장해요.
 알림은 pending·dedupe_key·deliver_after를 채워요. 목록·읽음은 같은 기관의 본인 알림만 보여요.
 Beat는 1분마다 발송 작업을 넣어요. 앱 안 알림 행을 sent로 바꾸고 외부 알림은 보내지 않아요.
-T48 상담 점검도 1분마다 실행해요. 담임에게 종료 10분 이내 알림을, 명시된 지연의 영향을 받는
+T48 상담 점검도 1분마다 실행해요. 담임·신청 학부모에게 종료 10분 이내 알림을, 늦어진 상담의 학부모에게 새 종료 시각을, 명시된 지연의 영향을 받는
 예약에는 담임·학부모 대체 시간 제안을 한 번 남겨요. 실제 지연은 시간 경과로 추측하지 않아요.
 [제안] v0.6 `POST /consultations/{booking_id}/delay`로 그 반의 예약 담임이 expected_end_at을 기록해요.
 시작한 상담의 현재·원래 종료보다 뒤이며 같은 KST 날짜·원래 종료 + 3시간 이내여야 해요(0009).

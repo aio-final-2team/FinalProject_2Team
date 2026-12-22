@@ -19,6 +19,7 @@ from tests.integration.db.test_a_schedule import booked as booked
 from tests.integration.db.test_a_sources import EVENT, upload
 from tests.integration.db.test_consultations import future_day
 from tests.integration.db.test_daily_notes_runner import draft, notes
+from tests.integration.db.test_fx_qa24_fixtures import conflicting_supplies_notice
 from tests.integration.db.test_pr2fix_b import analyze, design, revoke, teacher as teacher, upload as upload_photo
 from tests.integration.db.test_pr2fix_int import design_a as design_a
 from tests.integration.db.test_request_lock_timeout import cards_of, queued
@@ -109,10 +110,11 @@ def test_one_recheck_restores_whole_daily_note_batch(db_client, seeded_db, monke
 
     user = users.get_user(seed.TEACHER)
     headers = auth(user.id)
+    conflicting_supplies_notice(seeded_db)
     key = draft(db_client, headers, supplies="내일 별빛축제 수건").json()["input_id"]
     original = notes(db_client, headers)
     rows = reviews_for(user, key)
-    assert len(rows) == 20 and all("H3" in r["reason"] for r in rows)
+    assert len(rows) == 20 and all("H1" in r["reason"] for r in rows)
     recheck(user, rows[0])
     assert not any(r["allowed_actions"] for r in reviews_for(user, key))
     check = Mock(wraps=review.supplies_check)
@@ -126,7 +128,7 @@ def test_one_recheck_restores_whole_daily_note_batch(db_client, seeded_db, monke
     entry.run_dispatch(dispatch_id)
     check.assert_called_once()
     after = reviews_for(user, key)
-    assert len(after) == 20 and all("recheck" in r["allowed_actions"] and "H3" in r["reason"] for r in after)
+    assert len(after) == 20 and all("recheck" in r["allowed_actions"] and "H1" in r["reason"] for r in after)
     assert notes(db_client, headers) == original
 
 

@@ -11,13 +11,17 @@ from starlette.formparsers import MultiPartException
 
 from app import backend
 from app.api.routes.feed import OpenPhotoResponse, uploads
-from app.api.schemas.class_photos import AssignmentResult, FaceAssignment, PhotoDay, PhotoList, PublishPhotos
+from app.api.schemas.class_photos import (
+    AssignmentResult, FaceAssignment, NoChildrenConfirmation, PhotoDay, PhotoList, PublishPhotos,
+)
 from app.api.schemas.common import errors
 from app.core import class_photos as rules, jobs, media
+from app.core.access_log import mark, viewed
 from app.core.auth import CurrentUser, current_user, require_roles
 from app.core.consents import require_complete
 from app.core.constants import MAX_PHOTO_BYTES, MAX_CLASS_PHOTOS
 from app.core.errors import ApiError
+from app.modules.photos import audit
 
 router = APIRouter(tags=["교사 사진 정리"])
 file_router = APIRouter(tags=["교사 사진 정리"])
@@ -29,8 +33,10 @@ MAX_BODY = MAX_CLASS_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024
                  "multipart/form-data": {"schema": {"type": "object", "required": ["files"], "properties": {
                      "files": {"type": "array", "minItems": 1, "maxItems": MAX_CLASS_PHOTOS,
                                "items": {"type": "string", "format": "binary"}}}}}}}})
+@audit.upload("class")
 async def upload(classroom_id: UUID, taken_on: date, request: Request, background_tasks: BackgroundTasks,
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    """파일 오류는 details.filename·problem으로 알려요. 하나라도 실패하면 묶음 전체를 저장하지 않아요."""
     await run_in_threadpool(backend.class_photos.check_access, user, classroom_id)
     await run_in_threadpool(require_complete, user)
     received = 0
@@ -51,11 +57,18 @@ async def upload(classroom_id: UUID, taken_on: date, request: Request, backgroun
     try:
         async with Request(request.scope, receive).form(max_files=MAX_CLASS_PHOTOS, max_fields=0) as form:
             files = form.getlist("files")
+            audit.files(request, files)
             if not 1 <= len(files) <= MAX_CLASS_PHOTOS or any(not hasattr(f, "file") for f in files):
                 raise ApiError(422, "VALIDATION_FAILED", field="files")
-            data = await run_in_threadpool(uploads, files, "[]", MAX_CLASS_PHOTOS)
-            for image, _, _ in data:
-                await run_in_threadpool(rules.validate_image, image)
+            data = []
+            for file in files:
+                try:
+                    batch = await run_in_threadpool(uploads, [file], "[]", MAX_CLASS_PHOTOS)
+                    await run_in_threadpool(rules.validate_image, batch[0][0])
+                    data.extend(batch)
+                except ApiError as exc:
+                    exc.details.update(filename=file.filename, problem=exc.details.get("problem") or exc.message)
+                    raise
             items = await run_in_threadpool(backend.class_photos.create, user, classroom_id, taken_on, data)
     except HTTPException:
         raise ApiError(413 if received > MAX_BODY else 422, "VALIDATION_FAILED", field="files") from None
@@ -69,7 +82,7 @@ async def upload(classroom_id: UUID, taken_on: date, request: Request, backgroun
 
 @router.get("/classrooms/{classroom_id}/class-photos", response_model=PhotoDay, responses=errors(401, 403, 404, 422))
 def day(classroom_id: UUID, taken_on: date, user: CurrentUser = Depends(require_roles("teacher", "director"))):
-    return backend.class_photos.day(user, classroom_id, taken_on)
+    return viewed("class_photo_list", backend.class_photos.day(user, classroom_id, taken_on))
 
 
 @router.patch("/class-photos/{photo_id}/faces/{face_id}", response_model=AssignmentResult,
@@ -77,6 +90,14 @@ def day(classroom_id: UUID, taken_on: date, user: CurrentUser = Depends(require_
 def assign(photo_id: UUID, face_id: UUID, body: FaceAssignment,
            user: CurrentUser = Depends(require_roles("teacher", "director"))):
     return backend.class_photos.assign(user, photo_id, face_id, body.child_id)
+
+
+@router.put("/class-photos/{photo_id}/no-children", status_code=204, responses=errors(401, 403, 404, 409, 422))
+def confirm_no_children(photo_id: UUID, body: NoChildrenConfirmation,
+                        user: CurrentUser = Depends(require_roles("teacher"))):
+    """얼굴을 찾지 못한 사진에 아이가 없음을 교사가 확인하거나 취소해요."""
+    require_complete(user)
+    backend.class_photos.confirm_no_children(user, photo_id, body.confirmed)
 
 
 @router.post("/classrooms/{classroom_id}/class-photos/publish", response_model=PublishPhotos,
@@ -88,12 +109,14 @@ def publish(classroom_id: UUID, taken_on: date, body: PublishPhotos,
 
 @router.get("/class-photos", response_model=PhotoList, responses=errors(401, 403))
 def parent_photos(user: CurrentUser = Depends(require_roles("parent"))):
-    return backend.class_photos.parent_list(user)
+    return viewed("class_photo_list", backend.class_photos.parent_list(user))
 
 
 @file_router.get("/class-photos/{photo_id}/file", response_class=StreamingResponse, responses=errors(401, 403, 404, 422))
 def file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
+    mark(resource="class_photo")
     photo = backend.class_photos.file(user, photo_id)
+    mark(result="missing")
     try:
         handle = media.path(photo["storage_path"]).open("rb")
     except FileNotFoundError:

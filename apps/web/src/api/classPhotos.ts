@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import { fitPhotos, UPLOAD_MS } from "@/lib/photoFile";
 import type { ActivityItem, ActivitySource } from "@/domain/notes";
 
 export type PhotoFace = { id: string; box: number[]; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
@@ -7,7 +8,7 @@ export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready"
 export type FamilyClassPhoto = { id: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
 export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[] };
 export type SuggestedActivity = Omit<ActivityItem, "sources"> & { sources: Exclude<ActivitySource, "teacher">[] };
-export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[] };
+export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[]; skipped_photos: { photo_id: string; reason: string }[]; skipped_photo_count: number };
 
 /** 담임이 별도로 공개한 반 사진. 서버가 보호자 권한으로 볼 수 있는 사진만 돌려준다. */
 export function useFamilyClassPhotos(enabled = true) {
@@ -22,10 +23,10 @@ export function useClassPhotos(cid: string, date: string) {
   const day = useQuery({ queryKey: key, enabled: !!cid, retry: false,
     queryFn: () => api<PhotoDay>(`${path}?taken_on=${date}`),
     refetchInterval: (q) => q.state.data?.items.some(p => p.status === "processing") ? 2500 : false });
-  const upload = useMutation({ mutationFn: (files: File[]) => {
+  const upload = useMutation({ mutationFn: async (files: File[]) => {
     const body = new FormData();
-    files.forEach(file => body.append("files", file));
-    return api(`${path}?taken_on=${date}`, { method: "POST", body });
+    (await fitPhotos(files)).forEach(file => body.append("files", file));
+    return api(`${path}?taken_on=${date}`, { method: "POST", body, signal: AbortSignal.timeout(UPLOAD_MS) });
   }, onSuccess: refresh });
   const assign = useMutation({ mutationFn: (v: { photo: string; face: string; child: string | null }) =>
     api(`/api/v1/class-photos/${v.photo}/faces/${v.face}`, { method: "PATCH", body: JSON.stringify({ child_id: v.child }) }), onSuccess: refresh });

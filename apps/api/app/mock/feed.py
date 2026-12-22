@@ -198,7 +198,8 @@ def create(user, lane, target_id, body, uploads):
             rules.tags_in_scope(lane, target_id, tags, children)
         grouped = feed_ai.groups(uploads)
         _, consented = engine.context(user.org_id)
-        gallery = [g for g in store.state().face_gallery.values() if g["org_id"] == user.org_id]
+        gallery = [g for g in store.state().face_gallery.values()
+                   if g["org_id"] == user.org_id and g.get("source") != "enrollment"]
         post = {"id": uuid4(), "org_id": user.org_id, "lane": lane,
                 "classroom_id": target_id if lane == "class" else None, "author_id": user.id, "body": body,
                 "status": "published", "created_at": store.now(), "deleted_at": None}

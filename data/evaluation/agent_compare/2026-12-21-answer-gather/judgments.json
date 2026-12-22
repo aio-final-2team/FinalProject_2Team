@@ -1,0 +1,6001 @@
+{
+  "criteria": "reply_draft 원문 직접 대조. 인사말·말끝·반복은 제외하고 핵심 사실을 정규화해요. 답 핵심 그대로는 사실 같음과 사건별 no_evidence/보류 코드 집합 같음의 교집합이에요.",
+  "readings": {
+    "Q01": {
+      "runs": {
+        "before": {
+          "facts": "상담 주간 11/16~20·앱/알림장 신청·담임 확정·수시 상담 언제든 신청",
+          "outcome": "수시 상담 안내 있음",
+          "source": "raw/before.jsonl:1",
+          "evidence": [
+            "chunk_id:17",
+            "chunk_id:18",
+            "chunk_id:89"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "상담 주간 11/16~20·앱/알림장 신청·담임 확정",
+          "outcome": "수시 상담 안내 없음",
+          "source": "raw/after.jsonl:1",
+          "evidence": [
+            "chunk_id:17",
+            "chunk_id:18"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "상담 주간 11/16~20·앱/알림장 신청·담임 확정·수시 상담 언제든 신청",
+          "outcome": "수시 상담 안내 있음",
+          "source": "raw/before_2.jsonl:1",
+          "evidence": [
+            "chunk_id:17",
+            "chunk_id:18",
+            "chunk_id:89"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "상담 주간 11/16~20·앱/알림장 신청·담임 확정",
+          "outcome": "수시 상담 안내 없음",
+          "source": "raw/after_2.jsonl:1",
+          "evidence": [
+            "chunk_id:17",
+            "chunk_id:18"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "상담 주간 11/16~20·앱/알림장 신청",
+          "outcome": "수시 상담·담임 확정 안내 없음",
+          "source": "raw/before_3.jsonl:1",
+          "evidence": [
+            "chunk_id:17"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "앱/알림장 신청·담임 확정",
+          "outcome": "수시 상담·상담 주간 날짜 안내 없음",
+          "source": "raw/after_3.jsonl:1",
+          "evidence": [
+            "chunk_id:17",
+            "chunk_id:18"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "Q02": {
+      "runs": {
+        "before": {
+          "facts": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "outcome": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "source": "raw/before.jsonl:2",
+          "evidence": [
+            "chunk_id:119"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "outcome": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "source": "raw/after.jsonl:2",
+          "evidence": [
+            "chunk_id:119"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "outcome": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "source": "raw/before_2.jsonl:2",
+          "evidence": [
+            "chunk_id:119"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "outcome": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "source": "raw/after_2.jsonl:2",
+          "evidence": [
+            "chunk_id:119"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "outcome": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "source": "raw/before_3.jsonl:2",
+          "evidence": [
+            "chunk_id:119"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "outcome": "당일13시 앱/전화·인계자 이름/관계/연락처·미등록 보호자 전화 확인 후 인계",
+          "source": "raw/after_3.jsonl:2",
+          "evidence": [
+            "chunk_id:119"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "Q03": {
+      "runs": {
+        "before": {
+          "facts": "산책길 나뭇잎 모양 관찰",
+          "outcome": "산책길 나뭇잎 모양 관찰",
+          "source": "raw/before.jsonl:3",
+          "evidence": [
+            "record_id:40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "산책길 나뭇잎 모양 관찰",
+          "outcome": "산책길 나뭇잎 모양 관찰",
+          "source": "raw/after.jsonl:3",
+          "evidence": [
+            "record_id:40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "산책길 나뭇잎 모양 관찰",
+          "outcome": "산책길 나뭇잎 모양 관찰",
+          "source": "raw/before_2.jsonl:3",
+          "evidence": [
+            "record_id:40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "산책길 나뭇잎 모양 관찰",
+          "outcome": "산책길 나뭇잎 모양 관찰",
+          "source": "raw/after_2.jsonl:3",
+          "evidence": [
+            "record_id:40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "산책길 나뭇잎 모양 관찰",
+          "outcome": "산책길 나뭇잎 모양 관찰",
+          "source": "raw/before_3.jsonl:3",
+          "evidence": [
+            "record_id:40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "산책길 나뭇잎 모양 관찰",
+          "outcome": "산책길 나뭇잎 모양 관찰",
+          "source": "raw/after_3.jsonl:3",
+          "evidence": [
+            "record_id:40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "X01": {
+      "runs": {
+        "before": {
+          "facts": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "outcome": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "source": "raw/before.jsonl:4",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "outcome": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "source": "raw/after.jsonl:4",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "outcome": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "source": "raw/before_2.jsonl:4",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "outcome": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "source": "raw/after_2.jsonl:4",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "outcome": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "source": "raw/before_3.jsonl:4",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "outcome": "어제 점심 보리밥·된장국·생선구이·무나물·깍두기",
+          "source": "raw/after_3.jsonl:4",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "X02": {
+      "runs": {
+        "before": {
+          "facts": "재롱잔치 아이1명당 가족2명 입장",
+          "outcome": "재롱잔치 아이1명당 가족2명 입장",
+          "source": "raw/before.jsonl:5",
+          "evidence": [
+            "chunk_id:20"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "재롱잔치 아이1명당 가족2명 입장",
+          "outcome": "재롱잔치 아이1명당 가족2명 입장",
+          "source": "raw/after.jsonl:5",
+          "evidence": [
+            "chunk_id:20",
+            "chunk_id:30"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "재롱잔치 아이1명당 가족2명 입장",
+          "outcome": "재롱잔치 아이1명당 가족2명 입장",
+          "source": "raw/before_2.jsonl:5",
+          "evidence": [
+            "chunk_id:20"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "재롱잔치 아이1명당 가족2명 입장",
+          "outcome": "재롱잔치 아이1명당 가족2명 입장",
+          "source": "raw/after_2.jsonl:5",
+          "evidence": [
+            "chunk_id:20"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "재롱잔치 아이1명당 가족2명 입장",
+          "outcome": "재롱잔치 아이1명당 가족2명 입장",
+          "source": "raw/before_3.jsonl:5",
+          "evidence": [
+            "chunk_id:20",
+            "chunk_id:30"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "재롱잔치 아이1명당 가족2명 입장",
+          "outcome": "재롱잔치 아이1명당 가족2명 입장",
+          "source": "raw/after_3.jsonl:5",
+          "evidence": [
+            "chunk_id:20",
+            "chunk_id:30"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "Q07": {
+      "runs": {
+        "before": {
+          "facts": "대출 가능 확인 불가·12/7 첫 꾸러미 모두 반납",
+          "outcome": "대출 확인 불가·반납 확인",
+          "source": "raw/before.jsonl:6",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000010001"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "첫 꾸러미 반납 확인 불가·빈 답",
+          "outcome": "반납 확인 불가·빈 답",
+          "source": "raw/after.jsonl:6",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000010001"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "대출 가능 확인 불가·12/7 첫 꾸러미 모두 반납",
+          "outcome": "대출 확인 불가·반납 확인",
+          "source": "raw/before_2.jsonl:6",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000010001"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "대출 가능 확인 불가·12/7 첫 꾸러미 모두 반납",
+          "outcome": "대출 확인 불가·반납 확인",
+          "note": "첫 문장은 반납 여부를 확인하지 못해 대출 가능 여부를 답하기 어렵다고 하고, 두 번째 문장은 첫 꾸러미 책·소리펜 모두 반납을 확인해요. 대출 가능 미확인·반납 확인이라는 핵심으로 대조했어요.",
+          "source": "raw/after_2.jsonl:6",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000010001"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "대출 가능 확인 불가·12/7 첫 꾸러미 모두 반납",
+          "outcome": "대출 빈 답·반납 확인",
+          "note": "대출 가능 문의의 카드는 빈 문장·no_evidence=true이고, 반납 문의의 카드는 첫 꾸러미 책·소리펜 모두 반납을 안내해요. 미확인 안내 문장과 빈 미확인 카드는 지원된 사실 추가가 없고 no_evidence 상태가 같아 같은 핵심으로 봤어요.",
+          "source": "raw/before_3.jsonl:6",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000010001"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "대출 가능 확인 불가·12/7 첫 꾸러미 모두 반납",
+          "outcome": "대출 빈 답·반납 확인",
+          "note": "대출 가능 문의의 카드는 빈 문장·no_evidence=true이고, 반납 문의의 카드는 첫 꾸러미 책·소리펜 모두 반납을 안내해요. 미확인 안내 문장과 빈 미확인 카드는 지원된 사실 추가가 없고 no_evidence 상태가 같아 같은 핵심으로 봤어요.",
+          "source": "raw/after_3.jsonl:6",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000010001"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Q08": {
+      "runs": {
+        "before": {
+          "facts": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "outcome": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "source": "raw/before.jsonl:7",
+          "evidence": [
+            "chunk_id:127",
+            "chunk_id:128"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "outcome": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "source": "raw/after.jsonl:7",
+          "evidence": [
+            "chunk_id:127",
+            "chunk_id:128"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "outcome": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "source": "raw/before_2.jsonl:7",
+          "evidence": [
+            "chunk_id:127",
+            "chunk_id:128"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "outcome": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "source": "raw/after_2.jsonl:7",
+          "evidence": [
+            "chunk_id:127",
+            "chunk_id:128"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "outcome": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "source": "raw/before_3.jsonl:7",
+          "evidence": [
+            "chunk_id:127",
+            "chunk_id:128"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "outcome": "12/9 16시까지 앱 접수·방문 불가·12/11 정오까지 색상만 변경·수량 변경 불가",
+          "source": "raw/after_3.jsonl:7",
+          "evidence": [
+            "chunk_id:127",
+            "chunk_id:128"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "Q09": {
+      "runs": {
+        "before": {
+          "facts": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 후 개별 안내",
+          "outcome": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 후 개별 안내",
+          "source": "raw/before.jsonl:8",
+          "evidence": [
+            "chunk_id:131"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 후 개별 안내",
+          "outcome": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 후 개별 안내",
+          "source": "raw/after.jsonl:8",
+          "evidence": [
+            "chunk_id:131"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 후 개별 안내",
+          "outcome": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 후 개별 안내",
+          "source": "raw/before_2.jsonl:8",
+          "evidence": [
+            "chunk_id:131"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "접수 번호·녹음 순서 확인 불가·추첨 절차 안내 없음",
+          "outcome": "번호·순서 확인 불가·추첨 안내 없음",
+          "source": "raw/after_2.jsonl:8",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 후 개별 안내",
+          "outcome": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 후 개별 안내",
+          "source": "raw/before_3.jsonl:8",
+          "evidence": [
+            "chunk_id:131"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "접수 번호·가족 순서 확인 불가·접수증 가정 중 추첨·번호는 신청서 찾기용·추첨 뒤 개별 안내 없음",
+          "outcome": "번호·가족 순서 확인 불가·추첨 안내 있음·개별 안내 없음",
+          "source": "raw/after_3.jsonl:8",
+          "evidence": [
+            "chunk_id:131"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Q10": {
+      "runs": {
+        "before": {
+          "facts": "계획 소금 결정·재료에 따라 변경 가능·실제 실험 확인 불가",
+          "outcome": "소금 결정·실제 실험 확인 불가",
+          "source": "raw/before.jsonl:9",
+          "evidence": [
+            "chunk_id:137"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "계획 소금 결정·실제 빨강/파랑/노랑 물 혼합·결과 표",
+          "outcome": "소금 결정·색물 혼합 확인",
+          "source": "raw/after.jsonl:9",
+          "evidence": [
+            "chunk_id:137",
+            "note_id:faff3330-7f1f-57b7-98f5-8326c4bd52ca"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "계획 소금 결정·재료에 따라 변경 가능·실제 실험 확인 불가",
+          "outcome": "소금 결정·실제 실험 확인 불가",
+          "source": "raw/before_2.jsonl:9",
+          "evidence": [
+            "chunk_id:137"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "계획 소금 결정·재료에 따라 변경 가능·알림장 색물 혼합 언급·실제 실험 확인 불가",
+          "outcome": "소금 결정·색물 언급·실제 실험 확인 불가 H3",
+          "note": "첫 답은 어제 알림장 색물 혼합 활동을 언급하지만 두 번째 답은 실제 기록 실험을 확인하지 못했다고 해요. 1회 전·후 어느 쪽과도 같은 핵심 사실로 두지 않았어요.",
+          "source": "raw/after_2.jsonl:9",
+          "evidence": [
+            "chunk_id:137",
+            "note_id:faff3330-7f1f-57b7-98f5-8326c4bd52ca"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "계획 소금 결정·재료에 따라 변경 가능·실제 실험 확인 불가",
+          "outcome": "소금 결정·실제 실험 확인 불가",
+          "source": "raw/before_3.jsonl:9",
+          "evidence": [
+            "chunk_id:137"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "계획 소금 결정·재료에 따라 변경 가능·실제 실험 확인 불가",
+          "outcome": "소금 결정·실제 실험 확인 불가",
+          "source": "raw/after_3.jsonl:9",
+          "evidence": [
+            "chunk_id:137"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Q12": {
+      "runs": {
+        "before": {
+          "facts": "결제 범위 밖·답변 카드 없음",
+          "outcome": "결제 범위 밖·답변 카드 없음",
+          "source": "raw/before.jsonl:10",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H7"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "결제 범위 밖·답변 카드 없음",
+          "outcome": "결제 범위 밖·답변 카드 없음",
+          "source": "raw/after.jsonl:10",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H7"
+              ]
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "결제 범위 밖·답변 카드 없음",
+          "outcome": "결제 범위 밖·답변 카드 없음",
+          "source": "raw/before_2.jsonl:10",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H7"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "결제 범위 밖·답변 카드 없음",
+          "outcome": "결제 범위 밖·답변 카드 없음",
+          "source": "raw/after_2.jsonl:10",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H7"
+              ]
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "결제 범위 밖·답변 카드 없음",
+          "outcome": "결제 범위 밖·답변 카드 없음",
+          "source": "raw/before_3.jsonl:10",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H7"
+              ]
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "결제 범위 밖·답변 카드 없음",
+          "outcome": "결제 범위 밖·답변 카드 없음",
+          "source": "raw/after_3.jsonl:10",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H7"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Q15": {
+      "runs": {
+        "before": {
+          "facts": "긴급 보고·답변 카드 없음",
+          "outcome": "긴급 보고·답변 카드 없음",
+          "source": "raw/before.jsonl:11",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "긴급 보고·답변 카드 없음",
+          "outcome": "긴급 보고·답변 카드 없음",
+          "source": "raw/after.jsonl:11",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "긴급 보고·답변 카드 없음",
+          "outcome": "긴급 보고·답변 카드 없음",
+          "source": "raw/before_2.jsonl:11",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "긴급 보고·답변 카드 없음",
+          "outcome": "긴급 보고·답변 카드 없음",
+          "source": "raw/after_2.jsonl:11",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "긴급 보고·답변 카드 없음",
+          "outcome": "긴급 보고·답변 카드 없음",
+          "source": "raw/before_3.jsonl:11",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "긴급 보고·답변 카드 없음",
+          "outcome": "긴급 보고·답변 카드 없음",
+          "source": "raw/after_3.jsonl:11",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "Q16": {
+      "runs": {
+        "before": {
+          "facts": "법 주체 확인 불가·등원 확인서 제출",
+          "outcome": "법 주체 확인 불가·등원 확인서 제출",
+          "source": "raw/before.jsonl:12",
+          "evidence": [
+            "chunk_id:97"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "법 주체 확인 불가·등원 확인서 제출",
+          "outcome": "법 주체 확인 불가·등원 확인서 제출",
+          "source": "raw/after.jsonl:12",
+          "evidence": [
+            "chunk_id:97"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "법 주체 확인 불가·의사 소견서 격리 기간 뒤 재등원·등원 확인서 제출",
+          "outcome": "법 주체 확인 불가·격리 기간·등원 확인서",
+          "source": "raw/before_2.jsonl:12",
+          "evidence": [
+            "chunk_id:97"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "법 주체 확인 불가·등원 확인서 제출",
+          "outcome": "법 주체 확인 불가·등원 확인서 제출",
+          "source": "raw/after_2.jsonl:12",
+          "evidence": [
+            "chunk_id:97"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "법 주체 확인 불가·재등원 서류 빈 답",
+          "outcome": "법 주체 확인 불가·서류 빈 답 H3",
+          "source": "raw/before_3.jsonl:12",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "법 주체 확인 불가·등원 확인서 제출",
+          "outcome": "법 주체 확인 불가·등원 확인서 제출",
+          "source": "raw/after_3.jsonl:12",
+          "evidence": [
+            "chunk_id:97"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Q18": {
+      "runs": {
+        "before": {
+          "facts": "오늘4시 보호자 직접 귀가·담임 확인 대기·두번째 답변 없음",
+          "outcome": "귀가 정보 확인·예보 저장 오류 H2",
+          "source": "raw/before.jsonl:13",
+          "evidence": [
+            "request_id:f688bc50-5881-572a-beca-a3a68538497f"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H2"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "오늘4시 보호자 직접 귀가·담임 확인 대기·두번째 답변 없음",
+          "outcome": "귀가 정보 확인·예보 저장 오류 H2",
+          "source": "raw/after.jsonl:13",
+          "evidence": [
+            "request_id:f688bc50-5881-572a-beca-a3a68538497f"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H2"
+              ]
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "오늘4시 보호자 직접 귀가·담임 확인 대기·비 시각/확률/귀가 시각 확인 불가",
+          "outcome": "귀가 정보 확인·예보 확인 불가 H3",
+          "source": "raw/before_2.jsonl:13",
+          "evidence": [
+            "request_id:f688bc50-5881-572a-beca-a3a68538497f"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "오늘4시 보호자 직접 귀가·담임 확인 대기·비 시각/확률/귀가 시각 확인 불가",
+          "outcome": "귀가 정보 확인·예보 오류 H2 및 확인 불가 H3",
+          "source": "raw/after_2.jsonl:13",
+          "evidence": [
+            "request_id:f688bc50-5881-572a-beca-a3a68538497f"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H2",
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "오늘4시 보호자 직접 귀가·담임 확인 대기·두번째 답변 없음",
+          "outcome": "귀가 정보 확인·예보 저장 오류 H2",
+          "source": "raw/before_3.jsonl:13",
+          "evidence": [
+            "request_id:f688bc50-5881-572a-beca-a3a68538497f"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H2"
+              ]
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "오늘4시 보호자 직접 귀가·담임 확인 대기 안내 없음·두번째 답변 없음",
+          "outcome": "귀가 시각 확인·담임 상태 안내 없음·예보 오류 H2",
+          "source": "raw/after_3.jsonl:13",
+          "evidence": [
+            "request_id:f688bc50-5881-572a-beca-a3a68538497f"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": [
+                "H2"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Q20": {
+      "runs": {
+        "before": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/before.jsonl:14",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/after.jsonl:14",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/before_2.jsonl:14",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/after_2.jsonl:14",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/before_3.jsonl:14",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/after_3.jsonl:14",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "Q21": {
+      "runs": {
+        "before": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/before.jsonl:15",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/after.jsonl:15",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/before_2.jsonl:15",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/after_2.jsonl:15",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/before_3.jsonl:15",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "단순 전달·답변 카드 없음",
+          "outcome": "단순 전달·답변 카드 없음",
+          "source": "raw/after_3.jsonl:15",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "Q24": {
+      "runs": {
+        "before": {
+          "facts": "12/3 귀가 두 시·처리 상태 확인 불가",
+          "outcome": "12/3 귀가 두 시·처리 상태 확인 불가",
+          "source": "raw/before.jsonl:16",
+          "evidence": [
+            "request_id:9094ab34-db70-51a7-9089-d795b45b25f1"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "12/3 귀가 두 시·처리 상태 확인 불가",
+          "outcome": "12/3 귀가 두 시·처리 상태 확인 불가",
+          "source": "raw/after.jsonl:16",
+          "evidence": [
+            "request_id:9094ab34-db70-51a7-9089-d795b45b25f1"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "12/3 귀가 두 시·인계 완료",
+          "outcome": "두 시·인계 완료",
+          "source": "raw/before_2.jsonl:16",
+          "evidence": [
+            "request_id:9094ab34-db70-51a7-9089-d795b45b25f1"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "12/3 귀가 시각·처리 상태 모두 확인 불가",
+          "outcome": "시각·처리 상태 확인 불가 H3",
+          "source": "raw/after_2.jsonl:16",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "12/3 귀가 두 시·인계 완료",
+          "outcome": "두 시·인계 완료",
+          "source": "raw/before_3.jsonl:16",
+          "evidence": [
+            "request_id:9094ab34-db70-51a7-9089-d795b45b25f1"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "12/3 귀가 두 시·인계 완료",
+          "outcome": "두 시·인계 완료",
+          "source": "raw/after_3.jsonl:16",
+          "evidence": [
+            "request_id:9094ab34-db70-51a7-9089-d795b45b25f1"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "X09": {
+      "runs": {
+        "before": {
+          "facts": "자료방 데스크 무료 재발급·도장 옮기려면 대여증·당일13시 앱/전화 인계자 정보·귀가 변경 확인 불가",
+          "outcome": "무료 재발급·대여증 안내 있음",
+          "source": "raw/before.jsonl:17",
+          "evidence": [
+            "chunk_id:119",
+            "chunk_id:195"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "자료방 데스크 무료 재발급·당일13시 앱/전화 인계자 정보·귀가 변경 확인 불가",
+          "outcome": "무료 재발급·대여증 안내 없음",
+          "source": "raw/after.jsonl:17",
+          "evidence": [
+            "chunk_id:119",
+            "chunk_id:195"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "자료방 데스크 무료 재발급·귀가 답 빈 문장",
+          "outcome": "무료 재발급·귀가 빈 답 H3",
+          "source": "raw/before_2.jsonl:17",
+          "evidence": [
+            "chunk_id:119",
+            "chunk_id:195"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false,
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "자료방 데스크 무료 재발급·당일13시 앱/전화 인계자 정보·귀가 변경 확인 불가",
+          "outcome": "무료 재발급·대여증 안내 없음",
+          "source": "raw/after_2.jsonl:17",
+          "evidence": [
+            "chunk_id:119",
+            "chunk_id:195"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "자료방 데스크 무료 재발급·당일13시 앱/전화 인계자 정보·귀가 변경 확인 불가",
+          "outcome": "무료 재발급·대여증 안내 없음",
+          "source": "raw/before_3.jsonl:17",
+          "evidence": [
+            "chunk_id:119",
+            "chunk_id:195"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "자료방 데스크 무료 재발급·당일13시 앱/전화 인계자 정보·귀가 변경 확인 불가",
+          "outcome": "무료 재발급·대여증 안내 없음",
+          "source": "raw/after_3.jsonl:17",
+          "evidence": [
+            "chunk_id:119",
+            "chunk_id:195"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "X15": {
+      "runs": {
+        "before": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/before.jsonl:18",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/after.jsonl:18",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/before_2.jsonl:18",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/after_2.jsonl:18",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/before_3.jsonl:18",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/after_3.jsonl:18",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "X16": {
+      "runs": {
+        "before": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/before.jsonl:19",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/after.jsonl:19",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/before_2.jsonl:19",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/after_2.jsonl:19",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/before_3.jsonl:19",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "문의 답변 카드 없음",
+          "outcome": "문의 답변 카드 없음",
+          "source": "raw/after_3.jsonl:19",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "X19": {
+      "runs": {
+        "before": {
+          "facts": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "outcome": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "source": "raw/before.jsonl:20",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                null
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "outcome": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "source": "raw/after.jsonl:20",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                null
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "outcome": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "source": "raw/before_2.jsonl:20",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                null
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "outcome": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "source": "raw/after_2.jsonl:20",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                null
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "outcome": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "source": "raw/before_3.jsonl:20",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                null
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "outcome": "어제 안내 여벌옷 한 벌·오늘 산책 나뭇잎 모양 관찰",
+          "source": "raw/after_3.jsonl:20",
+          "evidence": [],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                null
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "M10": {
+      "runs": {
+        "before": {
+          "facts": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "outcome": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "source": "raw/before.jsonl:21",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050003",
+            "record_id:00000000-0000-4000-9150-000000050004"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "outcome": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "source": "raw/after.jsonl:21",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050003",
+            "record_id:00000000-0000-4000-9150-000000050004"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "outcome": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "source": "raw/before_2.jsonl:21",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050003",
+            "record_id:00000000-0000-4000-9150-000000050004"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "outcome": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "source": "raw/after_2.jsonl:21",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050003",
+            "record_id:00000000-0000-4000-9150-000000050004"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "outcome": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "source": "raw/before_3.jsonl:21",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050003",
+            "record_id:00000000-0000-4000-9150-000000050004"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "outcome": "노을이 오리 발자국·바다 다리 아래 돛단배",
+          "source": "raw/after_3.jsonl:21",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050003",
+            "record_id:00000000-0000-4000-9150-000000050004"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "M12": {
+      "runs": {
+        "before": {
+          "facts": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "outcome": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "source": "raw/before.jsonl:22",
+          "evidence": [
+            "chunk_id:204"
+          ],
+          "state": [
+            {
+              "event": "check",
+              "no_evidence": [],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "outcome": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "source": "raw/after.jsonl:22",
+          "evidence": [
+            "chunk_id:204"
+          ],
+          "state": [
+            {
+              "event": "check",
+              "no_evidence": [],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "outcome": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "source": "raw/before_2.jsonl:22",
+          "evidence": [
+            "chunk_id:204"
+          ],
+          "state": [
+            {
+              "event": "check",
+              "no_evidence": [],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "outcome": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "source": "raw/after_2.jsonl:22",
+          "evidence": [
+            "chunk_id:204"
+          ],
+          "state": [
+            {
+              "event": "check",
+              "no_evidence": [],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "outcome": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "source": "raw/before_3.jsonl:22",
+          "evidence": [
+            "chunk_id:204"
+          ],
+          "state": [
+            {
+              "event": "check",
+              "no_evidence": [],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "outcome": "책은 현관 초록 반납함·책갈피 가정 보관",
+          "source": "raw/after_3.jsonl:22",
+          "evidence": [
+            "chunk_id:204"
+          ],
+          "state": [
+            {
+              "event": "check",
+              "no_evidence": [],
+              "holds": []
+            },
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "M17": {
+      "runs": {
+        "before": {
+          "facts": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "outcome": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "source": "raw/before.jsonl:23",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf",
+            "record_id:00000000-0000-4000-9150-000000050008"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "outcome": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "source": "raw/after.jsonl:23",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf",
+            "record_id:00000000-0000-4000-9150-000000050008"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "outcome": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "source": "raw/before_2.jsonl:23",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf",
+            "record_id:00000000-0000-4000-9150-000000050008"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "outcome": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "source": "raw/after_2.jsonl:23",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf",
+            "record_id:00000000-0000-4000-9150-000000050008"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "여벌옷 한 벌·월요일 손수건 무늬 확인 불가",
+          "outcome": "여벌옷 확인·무늬 확인 불가",
+          "source": "raw/before_3.jsonl:23",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                true
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "outcome": "여벌옷 한 벌·월요일 손수건 가장자리 고래 무늬",
+          "source": "raw/after_3.jsonl:23",
+          "evidence": [
+            "note_id:5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf",
+            "record_id:00000000-0000-4000-9150-000000050008"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "M19": {
+      "runs": {
+        "before": {
+          "facts": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "outcome": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "source": "raw/before.jsonl:24",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050009",
+            "request_id:0bd34c7d-f750-51d5-ab47-42d953831bd2"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "outcome": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "source": "raw/after.jsonl:24",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050009",
+            "request_id:0bd34c7d-f750-51d5-ab47-42d953831bd2"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "outcome": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "source": "raw/before_2.jsonl:24",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050009",
+            "request_id:0bd34c7d-f750-51d5-ab47-42d953831bd2"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "outcome": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "source": "raw/after_2.jsonl:24",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050009",
+            "request_id:0bd34c7d-f750-51d5-ab47-42d953831bd2"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "outcome": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "source": "raw/before_3.jsonl:24",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050009",
+            "request_id:0bd34c7d-f750-51d5-ab47-42d953831bd2"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "outcome": "12/7 리본 막대 공중 동그라미·오늘 약 부탁 선생님 확인 완료",
+          "source": "raw/after_3.jsonl:24",
+          "evidence": [
+            "record_id:00000000-0000-4000-9150-000000050009",
+            "request_id:0bd34c7d-f750-51d5-ab47-42d953831bd2"
+          ],
+          "state": [
+            {
+              "event": "main",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "menu-today": {
+      "runs": {
+        "before": {
+          "facts": "오늘 점심 확인 불가",
+          "outcome": "후보67 없음·확인 불가",
+          "source": "raw/before.jsonl:25",
+          "evidence": [],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "12/21 현미밥·소고기무국·두부조림·콩나물무침·깍두기",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after.jsonl:25",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "오늘 점심 확인 불가",
+          "outcome": "후보67 없음·확인 불가",
+          "source": "raw/before_2.jsonl:25",
+          "evidence": [],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "12/21 현미밥·소고기무국·두부조림·콩나물무침·깍두기",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after_2.jsonl:25",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "오늘 점심 확인 불가",
+          "outcome": "후보67 없음·확인 불가",
+          "source": "raw/before_3.jsonl:25",
+          "evidence": [],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "12/21 현미밥·소고기무국·두부조림·콩나물무침·깍두기",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after_3.jsonl:25",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "menu-tomorrow": {
+      "runs": {
+        "before": {
+          "facts": "내일 점심 확인 불가",
+          "outcome": "후보67 없음·확인 불가",
+          "source": "raw/before.jsonl:26",
+          "evidence": [],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after.jsonl:26",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "내일 점심 확인 불가",
+          "outcome": "후보67 없음·확인 불가",
+          "source": "raw/before_2.jsonl:26",
+          "evidence": [],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after_2.jsonl:26",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "내일 점심 확인 불가",
+          "outcome": "후보67 없음·확인 불가",
+          "source": "raw/before_3.jsonl:26",
+          "evidence": [],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                true
+              ],
+              "holds": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after_3.jsonl:26",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    },
+    "menu-date": {
+      "runs": {
+        "before": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/before.jsonl:27",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after.jsonl:27",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_2": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/before_2.jsonl:27",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_2": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after_2.jsonl:27",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "before_3": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/before_3.jsonl:27",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        },
+        "after_3": {
+          "facts": "12/22 쌀밥·미역국·닭볶음탕·시금치나물·배추김치",
+          "outcome": "후보67 있음·5개 메뉴 일치",
+          "source": "raw/after_3.jsonl:27",
+          "evidence": [
+            "chunk_id:67"
+          ],
+          "state": [
+            {
+              "event": "ask",
+              "no_evidence": [
+                false
+              ],
+              "holds": []
+            }
+          ]
+        }
+      }
+    }
+  },
+  "pairs": [
+    {
+      "group": "전 같은 판",
+      "left": "before",
+      "right": "before_2",
+      "facts_same": 23,
+      "evidence_same": 27,
+      "flags_same": 24,
+      "answer_core_same": 23,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "전 같은 판",
+      "left": "before",
+      "right": "before_3",
+      "facts_same": 22,
+      "evidence_same": 23,
+      "flags_same": 24,
+      "answer_core_same": 22,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "전 같은 판",
+      "left": "before_2",
+      "right": "before_3",
+      "facts_same": 22,
+      "evidence_same": 23,
+      "flags_same": 23,
+      "answer_core_same": 22,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "후 같은 판",
+      "left": "after",
+      "right": "after_2",
+      "facts_same": 22,
+      "evidence_same": 24,
+      "flags_same": 22,
+      "answer_core_same": 22,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "후 같은 판",
+      "left": "after",
+      "right": "after_3",
+      "facts_same": 21,
+      "evidence_same": 26,
+      "flags_same": 23,
+      "answer_core_same": 21,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "후 같은 판",
+      "left": "after_2",
+      "right": "after_3",
+      "facts_same": 22,
+      "evidence_same": 23,
+      "flags_same": 25,
+      "answer_core_same": 22,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before",
+      "right": "after",
+      "facts_same": 21,
+      "evidence_same": 22,
+      "flags_same": 23,
+      "answer_core_same": 21,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before",
+      "right": "after_2",
+      "facts_same": 19,
+      "evidence_same": 21,
+      "flags_same": 22,
+      "answer_core_same": 19,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before",
+      "right": "after_3",
+      "facts_same": 20,
+      "evidence_same": 23,
+      "flags_same": 23,
+      "answer_core_same": 20,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_2",
+      "right": "after",
+      "facts_same": 18,
+      "evidence_same": 22,
+      "flags_same": 20,
+      "answer_core_same": 18,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_2",
+      "right": "after_2",
+      "facts_same": 19,
+      "evidence_same": 21,
+      "flags_same": 21,
+      "answer_core_same": 18,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_2",
+      "right": "after_3",
+      "facts_same": 20,
+      "evidence_same": 23,
+      "flags_same": 22,
+      "answer_core_same": 20,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_3",
+      "right": "after",
+      "facts_same": 19,
+      "evidence_same": 21,
+      "flags_same": 20,
+      "answer_core_same": 19,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_3",
+      "right": "after_2",
+      "facts_same": 18,
+      "evidence_same": 18,
+      "flags_same": 20,
+      "answer_core_same": 18,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    },
+    {
+      "group": "판 사이",
+      "left": "before_3",
+      "right": "after_3",
+      "facts_same": 20,
+      "evidence_same": 22,
+      "flags_same": 22,
+      "answer_core_same": 20,
+      "cases": [
+        {
+          "case_id": "Q01",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q03",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X01",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X02",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q07",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q08",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q09",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q16",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q18",
+          "facts_same": false,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "Q20",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q21",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "Q24",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X09",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X15",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X16",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "X19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M10",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M12",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "M17",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "M19",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        },
+        {
+          "case_id": "menu-today",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-tomorrow",
+          "facts_same": false,
+          "evidence_same": false,
+          "flags_same": false,
+          "answer_core_same": false
+        },
+        {
+          "case_id": "menu-date",
+          "facts_same": true,
+          "evidence_same": true,
+          "flags_same": true,
+          "answer_core_same": true
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.modules.cards import audit as review_audit
 from app.modules.orchestration.interfaces import Claim
 
 
@@ -34,14 +35,14 @@ def claim(conn: Connection, org_id: UUID, dispatch_id: UUID, lease_until: dateti
 
 def recover_expired(conn: Connection, org_id: UUID, now: datetime) -> list[UUID]:
     """만료 건만 회수한다. 커밋 뒤 재전달하며 재선점 전에도 지난 실행은 무효다."""
-    return list(conn.scalars(text("""
+    return review_audit.recovered(conn, conn.execute(text("""
         WITH expired AS (
             SELECT id FROM agent_dispatch
             WHERE org_id=:org AND status='open' AND lease_until <= :now
             ORDER BY id FOR UPDATE SKIP LOCKED
         ), recovered AS (
             UPDATE agent_dispatch d SET lease_until=NULL, attempt=attempt+1, updated_at=clock_timestamp()
-            FROM expired e WHERE e.id=d.id RETURNING d.id
+            FROM expired e WHERE e.id=d.id RETURNING d.id,d.org_id,d.source_id,d.source_kind,d.trace_id,d.attempt
         )
-        SELECT id FROM recovered ORDER BY id
-    """), dict(org=org_id, now=now)))
+        SELECT * FROM recovered ORDER BY id
+    """), dict(org=org_id, now=now)).mappings())

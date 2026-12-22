@@ -1971,6 +1971,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/cancel:
+    post:
+      tags:
+      - 학부모 요청
+      summary: 확정한 상담 취소·다시 잡기
+      operationId: consultation_cancel_api_v1_consultations__booking_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationCancelIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationCancelResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/cards:
     get:
       tags:
@@ -2686,6 +2745,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/staff/insights/edits:
+    get:
+      tags:
+      - 교직원 통계
+      summary: Edits
+      description: since는 한국 시각 시작일(포함). org_reactions는 반 필터와 관계없이 원 전체의 반응이다.
+      operationId: edits_api_v1_staff_insights_edits_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Since
+      - name: classroom_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insights'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/notifications:
     get:
       tags:
@@ -2938,6 +3056,170 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/daily-notes/close:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Close Notes
+      description: A 전용 빈 마감 신호. child_id를 생략하면 반 전체를 마감하며 같은 신호는 200으로 답해요.
+      operationId: close_notes_api_v1_daily_notes_close_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteCloseIn'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/daily-notes/revisions:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Propose Note Revision
+      description: A 전용 활동 접수. 이미 발송한 날이면 비공개 정정 후보만 만들며 발송본은 바꾸지 않아요.
+      operationId: propose_note_revision_api_v1_daily_notes_revisions_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRevisionIn'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/daily-notes/revisions/{review_id}:
+    get:
+      tags:
+      - 알림장·자료
+      summary: Note Revision
+      description: 담당 교사만 최신 근거로 정정 후보를 읽어요. 설정을 끈 뒤에도 기존 후보는 조회할 수 있어요.
+      operationId: note_revision_api_v1_daily_notes_revisions__review_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteRevisionResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/daily-notes/drafts/{input_id}:
     get:
       tags:
@@ -3677,6 +3959,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/daily-notes/drafts/{input_id}/delivery:
+    get:
+      tags:
+      - 알림장·자료
+      summary: Note Delivery Status
+      operationId: note_delivery_status_api_v1_daily_notes_drafts__input_id__delivery_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: input_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Input Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteDelivery'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/daily-notes/drafts/{input_id}/delivery/retry:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Retry Note Delivery
+      operationId: retry_note_delivery_api_v1_daily_notes_drafts__input_id__delivery_retry_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: input_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Input Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteRetry'
         '401':
           content:
             application/json:
@@ -5834,6 +6210,207 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/classrooms/{classroom_id}/face-enrollments:
+    get:
+      tags:
+      - 얼굴 등록
+      summary: Classroom
+      operationId: classroom_api_v1_classrooms__classroom_id__face_enrollments_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassroomFaceStates'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/children/{child_id}/face-enrollment:
+    get:
+      tags:
+      - 얼굴 등록
+      summary: Get
+      operationId: get_api_v1_children__child_id__face_enrollment_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/State'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    delete:
+      tags:
+      - 얼굴 등록
+      summary: Delete
+      operationId: delete_api_v1_children__child_id__face_enrollment_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    post:
+      tags:
+      - 얼굴 등록
+      summary: Post
+      operationId: post_api_v1_children__child_id__face_enrollment_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Processing'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - files
+              - slots
+              properties:
+                files:
+                  type: array
+                  minItems: 30
+                  maxItems: 30
+                  items:
+                    type: string
+                    format: binary
+                slots:
+                  type: string
   /api/v1/class-photos/{photo_id}/file:
     get:
       tags:
@@ -6542,6 +7119,7 @@ paths:
       tags:
       - 교사 사진 정리
       summary: Upload
+      description: 파일 오류는 details.filename·problem으로 알려요. 하나라도 실패하면 묶음 전체를 저장하지 않아요.
       operationId: upload_api_v1_classrooms__classroom_id__class_photos_post
       security:
       - HTTPBearer: []
@@ -6732,6 +7310,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/class-photos/{photo_id}/no-children:
+    put:
+      tags:
+      - 교사 사진 정리
+      summary: Confirm No Children
+      description: 얼굴을 찾지 못한 사진에 아이가 없음을 교사가 확인하거나 취소해요.
+      operationId: confirm_no_children_api_v1_class_photos__photo_id__no_children_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoChildrenConfirmation'
+      responses:
+        '204':
+          description: Successful Response
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/classrooms/{classroom_id}/class-photos/publish:
     post:
       tags:
@@ -6835,8 +7469,8 @@ paths:
     post:
       tags:
       - 상담 기록
-      summary: 가상 상담 음성 분석 접수 (FR-18)
-      description: 실제 녹음은 올릴 수 없어요. 가상 고정 음성 1개와 virtual=true 확인이 필요해요.
+      summary: 상담 음성 분석 접수 (FR-18)
+      description: mp3·m4a·wav 음성 1개
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -6861,6 +7495,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConsultationNoteOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/recording-status:
+    post:
+      tags:
+      - 상담 기록
+      summary: 상담 녹음 시작·멈춤 알림 (FR-18)
+      operationId: recording_status_api_v1_consultations__booking_id__recording_status_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordingStatusIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordingStatusOut'
         '401':
           content:
             application/json:
@@ -7277,7 +7970,6 @@ components:
             $ref: '#/components/schemas/SuggestedActivity'
           type: array
           maxItems: 6
-          minItems: 1
           title: Activities
         unused_photo_ids:
           items:
@@ -7285,6 +7977,15 @@ components:
             format: uuid
           type: array
           title: Unused Photo Ids
+        skipped_photos:
+          items:
+            $ref: '#/components/schemas/SkippedPhoto'
+          type: array
+          title: Skipped Photos
+        skipped_photo_count:
+          type: integer
+          title: Skipped Photo Count
+          default: 0
       type: object
       required:
       - activities
@@ -7358,13 +8059,9 @@ components:
           maxItems: 1
           minItems: 1
           title: File
-        virtual:
-          type: boolean
-          title: Virtual
       type: object
       required:
       - file
-      - virtual
       title: Body_recording_api_v1_consultations__booking_id__recordings_post
     Body_upload_document_api_v1_documents_post:
       properties:
@@ -7431,6 +8128,15 @@ components:
           type: integer
           minimum: 1.0
           title: Slot Id
+        mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Mode
+          description: 확정할 방식. 생략하면 보호자가 고른 방식, 그것도 없으면 대면이에요
       type: object
       required:
       - version
@@ -7454,6 +8160,27 @@ components:
           - video
           title: Mode
           default: in_person
+        expected_end_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expected End At
+          description: 담임이 늦어진다고 알린 이 상담의 예상 종료
+        expected_start_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expected Start At
+          description: 앞 상담이 늦어져 이 상담이 늦게 시작할 때 예상 시작. 늦어지지 않으면 null
+        recording_started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Recording Started At
+          description: 녹음 중이면 켠 시각. 녹음을 껐거나 상담이 끝났거나 음성이 올라왔으면 null
       type: object
       required:
       - id
@@ -7670,6 +8397,86 @@ components:
       - document_title
       - location
       title: CalendarSource
+    CancellationOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        booking_id:
+          type: string
+          format: uuid
+          title: Booking Id
+        period:
+          $ref: '#/components/schemas/Period'
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+        reason:
+          type: string
+          title: Reason
+        cancelled_by:
+          type: string
+          enum:
+          - teacher
+          - parent
+          title: Cancelled By
+        cancelled_at:
+          type: string
+          format: date-time
+          title: Cancelled At
+        rescheduled:
+          type: boolean
+          title: Rescheduled
+      type: object
+      required:
+      - id
+      - booking_id
+      - period
+      - mode
+      - reason
+      - cancelled_by
+      - cancelled_at
+      - rescheduled
+      title: CancellationOut
+    CancelledBooking:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        status:
+          type: string
+          const: cancelled
+          title: Status
+      type: object
+      required:
+      - id
+      - status
+      title: CancelledBooking
+    CancelledRequest:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        status:
+          type: string
+          enum:
+          - rejected
+          - needs_info
+          title: Status
+        status_label:
+          type: string
+          title: Status Label
+      type: object
+      required:
+      - id
+      - status
+      - status_label
+      title: CancelledRequest
     Candidate:
       properties:
         child_id:
@@ -7712,6 +8519,15 @@ components:
             $ref: '#/components/schemas/ParentChoice'
           type: array
           title: Parent Choices
+        requested_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Requested Mode
+          description: 상담 신청 때 보호자가 고른 방식. 고르지 않았거나 상담이 아니면 null
         rule:
           anyOf:
           - $ref: '#/components/schemas/RuleView'
@@ -7792,6 +8608,8 @@ components:
             - inquiry
             - consultation
             - complaint
+            - medication
+            - pickup
           - type: 'null'
           title: Request Type
         intent:
@@ -8395,6 +9213,36 @@ components:
       - guardians_complete
       - complete
       title: ChildConsent
+    ChildFaceState:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        display_name:
+          type: string
+          title: Display Name
+        status:
+          type: string
+          enum:
+          - none
+          - processing
+          - ready
+          - failed
+          title: Status
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - child_id
+      - display_name
+      - status
+      - updated_at
+      title: ChildFaceState
     ChildGroup:
       properties:
         child_id:
@@ -8595,6 +9443,17 @@ components:
       required:
       - items
       title: ClassroomConsents
+    ClassroomFaceStates:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ChildFaceState'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: ClassroomFaceStates
     ClassroomIn:
       properties:
         name:
@@ -8816,6 +9675,32 @@ components:
       - complete
       - items
       title: ConsentOut
+    ConsultationCancelIn:
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 5
+          title: Reason
+        reschedule:
+          type: boolean
+          title: Reschedule
+          default: false
+      type: object
+      required:
+      - reason
+      title: ConsultationCancelIn
+    ConsultationCancelResponse:
+      properties:
+        booking:
+          $ref: '#/components/schemas/CancelledBooking'
+        request:
+          $ref: '#/components/schemas/CancelledRequest'
+      type: object
+      required:
+      - booking
+      - request
+      title: ConsultationCancelResponse
     ConsultationContent:
       properties:
         summary:
@@ -9025,6 +9910,20 @@ components:
           anyOf:
           - $ref: '#/components/schemas/BookingOut'
           - type: 'null'
+        requested_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Requested Mode
+          description: 신청 때 보호자가 고른 방식. 고르지 않았으면 null
+        cancellations:
+          items:
+            $ref: '#/components/schemas/CancellationOut'
+          type: array
+          title: Cancellations
       type: object
       required:
       - slots
@@ -9544,6 +10443,64 @@ components:
       - input_id
       - draft_status
       title: DraftResponse
+    EditGroup:
+      properties:
+        week:
+          type: string
+          format: date
+          title: Week
+        feature:
+          type: string
+          enum:
+          - daily_note
+          - reply
+          - consultation_note
+          title: Feature
+        classroom_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+        teacher_id:
+          type: string
+          format: uuid
+          title: Teacher Id
+        count:
+          type: integer
+          title: Count
+        unchanged_rate:
+          type: number
+          title: Unchanged Rate
+        avg_edit_distance:
+          type: number
+          title: Avg Edit Distance
+        avg_edit_ratio:
+          type: number
+          title: Avg Edit Ratio
+        median_seconds_draft_to_confirm:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Seconds Draft To Confirm
+        median_seconds_confirm_to_send:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Seconds Confirm To Send
+      type: object
+      required:
+      - week
+      - feature
+      - classroom_id
+      - teacher_id
+      - count
+      - unchanged_rate
+      - avg_edit_distance
+      - avg_edit_ratio
+      - median_seconds_draft_to_confirm
+      - median_seconds_confirm_to_send
+      title: EditGroup
     Engagement:
       properties:
         like_count:
@@ -9625,6 +10582,29 @@ components:
       - total
       - started_at
       title: EvalView
+    EventReview:
+      properties:
+        document_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Document Id
+        document_title:
+          type: string
+          title: Document Title
+        conflicts:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Conflicts
+      type: object
+      required:
+      - document_id
+      - document_title
+      - conflicts
+      title: EventReview
     EventView:
       properties:
         id:
@@ -9888,6 +10868,28 @@ components:
       required:
       - status
       title: HidePost
+    Insights:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/EditGroup'
+          type: array
+          title: Items
+        org_reactions:
+          additionalProperties:
+            $ref: '#/components/schemas/Reactions'
+          propertyNames:
+            enum:
+            - daily_note
+            - reply
+            - consultation_note
+          type: object
+          title: Org Reactions
+      type: object
+      required:
+      - items
+      - org_reactions
+      title: Insights
     InstructionIn:
       properties:
         version:
@@ -10939,6 +11941,16 @@ components:
       - post
       - notice
       title: NeighborhoodShared
+    NoChildrenConfirmation:
+      properties:
+        confirmed:
+          type: boolean
+          title: Confirmed
+      additionalProperties: false
+      type: object
+      required:
+      - confirmed
+      title: NoChildrenConfirmation
     NoteBatchChild:
       properties:
         child_id:
@@ -11010,6 +12022,28 @@ components:
       - draft_status
       - children
       title: NoteBatchView
+    NoteCloseIn:
+      properties:
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        note_date:
+          type: string
+          format: date
+          title: Note Date
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      additionalProperties: false
+      type: object
+      required:
+      - classroom_id
+      - note_date
+      title: NoteCloseIn
     NoteContent:
       properties:
         items:
@@ -11053,6 +12087,23 @@ components:
       - content
       - reason_text
       title: NoteCorrectIn
+    NoteDelivery:
+      properties:
+        failed_count:
+          type: integer
+          title: Failed Count
+        pending_count:
+          type: integer
+          title: Pending Count
+        retryable_count:
+          type: integer
+          title: Retryable Count
+      type: object
+      required:
+      - failed_count
+      - pending_count
+      - retryable_count
+      title: NoteDelivery
     NoteDraftIn:
       properties:
         classroom_id:
@@ -11184,6 +12235,21 @@ components:
             $ref: '#/components/schemas/NoteListItem'
           type: array
           title: Items
+        missing_fields:
+          additionalProperties:
+            items:
+              type: string
+              enum:
+              - activity
+              - observation
+              - care
+              - photo
+            type: array
+          propertyNames:
+            format: uuid
+          type: object
+          title: Missing Fields
+          description: A 마감의 아이별 빈 입력 코드(담임만). 안내이며 발송을 막지 않아요
         pending_medication_count:
           anyOf:
           - type: integer
@@ -11416,6 +12482,77 @@ components:
       required:
       - note
       title: NoteResponse
+    NoteRetry:
+      properties:
+        requeued_count:
+          type: integer
+          title: Requeued Count
+      type: object
+      required:
+      - requeued_count
+      title: NoteRetry
+    NoteRevisionIn:
+      properties:
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        note_date:
+          type: string
+          format: date
+          title: Note Date
+        activities:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+          title: Activities
+        activity_items:
+          items:
+            $ref: '#/components/schemas/ActivityItem'
+          type: array
+          maxItems: 6
+          title: Activity Items
+        supplies:
+          type: string
+          maxLength: 2000
+          title: Supplies
+        child_memos:
+          items:
+            $ref: '#/components/schemas/ChildMemoIn'
+          type: array
+          title: Child Memos
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      type: object
+      required:
+      - classroom_id
+      - note_date
+      - supplies
+      title: NoteRevisionIn
+    NoteRevisionResponse:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        daily_note_id:
+          type: string
+          format: uuid
+          title: Daily Note Id
+        content:
+          $ref: '#/components/schemas/NoteContent'
+      type: object
+      required:
+      - version
+      - daily_note_id
+      - content
+      title: NoteRevisionResponse
     NoteSource:
       properties:
         type:
@@ -11623,6 +12760,7 @@ components:
           - photo_face_candidate
           - feed_comment
           - join_requested
+          - consultation_cancelled
           title: Kind
         title:
           type: string
@@ -12095,6 +13233,15 @@ components:
       - photos
       - share_neighborhood
       title: PostView
+    Processing:
+      properties:
+        status:
+          type: string
+          const: processing
+          title: Status
+          default: processing
+      type: object
+      title: Processing
     ProfilePhoto:
       properties:
         file_url:
@@ -12228,6 +13375,23 @@ components:
       required:
       - attendance
       title: RSVPIn
+    Reactions:
+      properties:
+        views:
+          type: integer
+          title: Views
+        followups:
+          type: integer
+          title: Followups
+        reinquiries:
+          type: integer
+          title: Reinquiries
+      type: object
+      required:
+      - views
+      - followups
+      - reinquiries
+      title: Reactions
     ReassignIn:
       properties:
         assignee_id:
@@ -12326,6 +13490,29 @@ components:
       required:
       - request
       title: ReclassifyResponse
+    RecordingStatusIn:
+      properties:
+        recording:
+          type: boolean
+          title: Recording
+          description: 녹음을 시작했으면 true, 멈췄으면 false
+      type: object
+      required:
+      - recording
+      title: RecordingStatusIn
+    RecordingStatusOut:
+      properties:
+        recording_started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Recording Started At
+          description: 녹음 중이면 처음 켠 시각, 아니면 null
+      type: object
+      required:
+      - recording_started_at
+      title: RecordingStatusOut
     RefreshIn:
       properties:
         refresh_token:
@@ -12494,6 +13681,15 @@ components:
             maxLength: 100
           - type: 'null'
           title: Medication Time
+        consult_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Consult Mode
+          description: 상담 요청에서 보호자가 고른 방식. 고르지 않으면 생략해요
       type: object
       required:
       - client_request_id
@@ -12813,6 +14009,29 @@ components:
           - recheck
           - create_followup
           title: Action
+        reason_code:
+          anyOf:
+          - type: string
+            enum:
+            - wrong_fact
+            - tone
+            - missing_info
+            - privacy
+            - policy
+            - slot_unavailable
+            - room_unavailable
+            - other
+          - type: string
+            const: admin_referral
+          - type: 'null'
+          title: Reason Code
+        reason_text:
+          anyOf:
+          - type: string
+            maxLength: 500
+            minLength: 1
+          - type: 'null'
+          title: Reason Text
       additionalProperties: false
       type: object
       required:
@@ -13237,6 +14456,20 @@ components:
       - memberships
       - pending_invites
       title: SignupOut
+    SkippedPhoto:
+      properties:
+        photo_id:
+          type: string
+          format: uuid
+          title: Photo Id
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - photo_id
+      - reason
+      title: SkippedPhoto
     SlotChoicesIn:
       properties:
         slot_ids:
@@ -13722,6 +14955,31 @@ components:
             - create_followup
           type: array
           title: Allowed Actions
+        missing_fields:
+          items:
+            type: string
+            enum:
+            - previous_record
+            - observation
+          type: array
+          title: Missing Fields
+          description: 상담 준비의 빈 입력 코드(현재 예약 담임만). 원문은 포함하지 않아요
+        child_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Child Name
+        request_preview:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Preview
+          description: 접수 글의 맡은 구간 또는 정정 초안 첫 줄을 가린 뒤 40자로 자른 요지
+        event_check:
+          anyOf:
+          - $ref: '#/components/schemas/EventReview'
+          - type: 'null'
+          description: 행사 점검 또는 정정 안내의 원 통신문과 충돌 정보
       type: object
       required:
       - id
@@ -13744,6 +15002,35 @@ components:
       required:
       - direction
       title: StartIn
+    State:
+      properties:
+        status:
+          type: string
+          enum:
+          - none
+          - processing
+          - ready
+          - failed
+          title: Status
+        used:
+          type: integer
+          title: Used
+        total:
+          type: integer
+          title: Total
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - status
+      - used
+      - total
+      - updated_at
+      title: State
     StopOut:
       properties:
         latitude:

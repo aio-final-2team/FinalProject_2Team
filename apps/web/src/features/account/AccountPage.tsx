@@ -1,13 +1,14 @@
+import { Capacitor } from "@capacitor/core";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { kakaoAuthorizeUrl, kakaoUnlink, showPhone, withdraw } from "@/api/account";
+import { kakaoUnlink, showPhone, withdraw } from "@/api/account";
 import { HOME, useSession } from "@/app/session";
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { ScreenTop } from "@/components/ScreenTop";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { FIELD, Field, FormError, errMsg } from "./ui";
-import { kakaoIntent } from "./kakao";
+import { startKakao } from "./kakao";
 
 const ROLE_LABEL = { teacher: "선생님", director: "원장", parent: "보호자" } as const;
 
@@ -45,10 +46,8 @@ export function AccountPage() {
   const connect = async () => {
     setBusy("kakao");
     try {
-      const redirect = `${window.location.origin}/auth/kakao/callback`;
-      const r = await kakaoAuthorizeUrl(redirect);
-      kakaoIntent.write({ intent: "link", state: r.state, redirect });
-      window.location.href = r.authorize_url;
+      await startKakao("link");
+      if (Capacitor.isNativePlatform()) setBusy(null); /* 앱은 이 화면이 그대로 남아 있다 */
     } catch (e) {
       toast({ kind: "error", title: "카카오를 열지 못했어요", sub: errMsg(e) });
       setBusy(null);

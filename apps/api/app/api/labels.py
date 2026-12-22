@@ -29,8 +29,11 @@ STAFF_LABELS = {
 }
 
 
-def parent_label(status: str, request_type: str, assignee_id, parent_confirmed_at=None, *, cancelled_by_parent=False) -> str:
+def parent_label(status: str, request_type: str, assignee_id, parent_confirmed_at=None, *, cancelled_by_parent=False,
+                 consult_cancelled=False) -> str:
     """상담은 같은 상태라도 표시가 다르다(needs_info = 시간 고르기, sent_or_booked = 예약 확정)."""
+    if consult_cancelled and request_type == "consultation" and status == "rejected":
+        return "상담 취소됨"
     if request_type in ("medication", "pickup"):
         if status == "rejected" and cancelled_by_parent:
             return "취소함"
@@ -49,7 +52,9 @@ def parent_label(status: str, request_type: str, assignee_id, parent_confirmed_a
 
 
 def staff_label(status: str, request_type: str, assignee_id=None, parent_confirmed_at=None, *, card_kind=None,
-                cancelled_by_parent=False) -> str:
+                cancelled_by_parent=False, consult_cancelled=False) -> str:
+    if consult_cancelled and request_type == "consultation" and status == "rejected":
+        return "상담 취소됨"
     if status == "escalated" and card_kind == "reply_draft":
         return "원장 확인 중"
     if request_type in ("medication", "pickup"):

@@ -75,7 +75,7 @@ def test_legacy_reminder_uses_booking_request(seeded_db, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr("app.modules.orchestration.store.started_design", lambda *args: "a")
         assert reminders.sweep_consultation_notifications(NOW) == 0
-    assert reminders.sweep_consultation_notifications(NOW) == 1
+    assert reminders.sweep_consultation_notifications(NOW) == 2
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT request_id FROM notifications WHERE kind='consultation_ending'")) == rid
 

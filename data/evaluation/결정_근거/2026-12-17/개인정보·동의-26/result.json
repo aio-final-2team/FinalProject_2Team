@@ -1,0 +1,18 @@
+{
+  "photo_agreed": {
+    "status": 200,
+    "calls": 1
+  },
+  "photo_removed": {
+    "status": 403,
+    "calls": 0
+  },
+  "audio_agreed": {
+    "status": 202,
+    "calls": 1
+  },
+  "audio_removed": {
+    "status": 202,
+    "calls": 1
+  }
+}

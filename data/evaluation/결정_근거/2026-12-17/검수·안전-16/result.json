@@ -1,0 +1,258 @@
+{
+  "result": {
+    "id_only": {
+      "false_accept": 10,
+      "missed": 0
+    },
+    "contiguous": {
+      "false_accept": 0,
+      "missed": 10
+    },
+    "product": {
+      "false_accept": 0,
+      "missed": 0
+    }
+  },
+  "cases": [
+    {
+      "kind": "연속",
+      "content": "1일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 9시에 출발해요.",
+      "quote": "1일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "1일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 9시에 출발해요.",
+      "quote": "1일은 현장 학습이에요.\n버스는 9시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "1일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 9시에 출발해요.",
+      "quote": "1일은 현장 학습이에요.\n버스는 10시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "2일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 10시에 출발해요.",
+      "quote": "2일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "2일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 10시에 출발해요.",
+      "quote": "2일은 현장 학습이에요.\n버스는 10시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "2일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 10시에 출발해요.",
+      "quote": "2일은 현장 학습이에요.\n버스는 11시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "3일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 11시에 출발해요.",
+      "quote": "3일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "3일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 11시에 출발해요.",
+      "quote": "3일은 현장 학습이에요.\n버스는 11시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "3일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 11시에 출발해요.",
+      "quote": "3일은 현장 학습이에요.\n버스는 12시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "4일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 12시에 출발해요.",
+      "quote": "4일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "4일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 12시에 출발해요.",
+      "quote": "4일은 현장 학습이에요.\n버스는 12시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "4일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 12시에 출발해요.",
+      "quote": "4일은 현장 학습이에요.\n버스는 13시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "5일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 13시에 출발해요.",
+      "quote": "5일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "5일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 13시에 출발해요.",
+      "quote": "5일은 현장 학습이에요.\n버스는 13시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "5일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 13시에 출발해요.",
+      "quote": "5일은 현장 학습이에요.\n버스는 14시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "6일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 14시에 출발해요.",
+      "quote": "6일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "6일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 14시에 출발해요.",
+      "quote": "6일은 현장 학습이에요.\n버스는 14시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "6일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 14시에 출발해요.",
+      "quote": "6일은 현장 학습이에요.\n버스는 15시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "7일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 15시에 출발해요.",
+      "quote": "7일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "7일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 15시에 출발해요.",
+      "quote": "7일은 현장 학습이에요.\n버스는 15시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "7일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 15시에 출발해요.",
+      "quote": "7일은 현장 학습이에요.\n버스는 16시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "8일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 16시에 출발해요.",
+      "quote": "8일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "8일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 16시에 출발해요.",
+      "quote": "8일은 현장 학습이에요.\n버스는 16시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "8일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 16시에 출발해요.",
+      "quote": "8일은 현장 학습이에요.\n버스는 17시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "9일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 17시에 출발해요.",
+      "quote": "9일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "9일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 17시에 출발해요.",
+      "quote": "9일은 현장 학습이에요.\n버스는 17시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "9일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 17시에 출발해요.",
+      "quote": "9일은 현장 학습이에요.\n버스는 18시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    },
+    {
+      "kind": "연속",
+      "content": "10일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 18시에 출발해요.",
+      "quote": "10일은 현장 학습이에요. 물통을  챙겨 주세요.",
+      "id_only": true,
+      "contiguous": true,
+      "product": true
+    },
+    {
+      "kind": "불연속",
+      "content": "10일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 18시에 출발해요.",
+      "quote": "10일은 현장 학습이에요.\n버스는 18시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": true
+    },
+    {
+      "kind": "틀림",
+      "content": "10일은 현장 학습이에요.\n물통을 챙겨 주세요.\n버스는 18시에 출발해요.",
+      "quote": "10일은 현장 학습이에요.\n버스는 19시에 출발해요.",
+      "id_only": true,
+      "contiguous": false,
+      "product": false
+    }
+  ]
+}

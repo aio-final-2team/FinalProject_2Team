@@ -202,7 +202,7 @@ def test_replay(seeded_db, monkeypatch, tmp_path, measurements, case, parallel):
         codes = conn.scalars(text("SELECT code FROM agent_holds WHERE dispatch_id=ANY(:ids)"),
                              dict(ids=[r["id"] for r in rows])).all()
         code = {"correction": "H1", "uncertain": "H6"}.get(case, case)
-        assert codes == ([code] if code in ("H1", "H2", "H3", "H4", "H5", "H6", "H7") and case != "H6" else [])
+        assert codes == ([code] if code in ("H1", "H3", "H4", "H5", "H6", "H7") and case != "H6" else [])
         if case == "H2":
             assert ports.reply.draft_answer.call_count == 2 and not record["combined"]["items"][0]["reports"]
         if case in ("H6", "H7"):
@@ -214,7 +214,12 @@ def test_replay(seeded_db, monkeypatch, tmp_path, measurements, case, parallel):
         if case == "mixed":
             assert reviews[0][0]["card_id"] and not reviews[1][0]["card_id"] and not rows[1]["followup_request_id"]
         for job, group in zip(jobs, reviews, strict=True):
-            if (case == "H2" and job == "inquiry") or (code == "H1" and job == "event_check"):
+            if case == "H2" and job == "inquiry":
+                # 답 작성이 실패해도 담임에게 한 건만 남고 함께 적은 상담은 그대로 간다.
+                draft, = group
+                assert (draft["kind"], draft["purpose"], draft["assignee_id"]) == ("reply_draft", "manual", seed.TEACHER)
+                assert draft["card_id"] and rows[0]["status"] == "failed"
+            elif code == "H1" and job == "event_check":
                 assert len(group) == 1 and group[0]["kind"] == "director_report"
                 if case != "correction":
                     assert group[0]["purpose"] == job and not group[0]["card_id"]

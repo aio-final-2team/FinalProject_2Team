@@ -9,9 +9,12 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent, ConsultationNoteOut
 from app.core import media
 from app.core.config import settings
+from app.core.consents import complete, require_complete
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS, MAX_AUDIO_BYTES
+from app.core.consultation_video import closes_at, recording_since
 from app.core.errors import ApiError
 from app.core.schedule import KST
+from app.modules.consultations import audit
 
 JOB_TIMEOUT = timedelta(minutes=5)
 
@@ -26,7 +29,7 @@ def inspect(data):
     elif data.startswith(b"RIFF") and data[8:12] == b"WAVE":
         extension = "wav"
     else:
-        raise ApiError(422, "VALIDATION_FAILED", field="file", problem="mp3·m4a·wav 가상 음성만 올려 주세요.")
+        raise ApiError(422, "VALIDATION_FAILED", field="file", problem="mp3·m4a·wav 음성만 올려 주세요.")
     return {"extension": extension}
 
 
@@ -35,21 +38,58 @@ def _repo():
     return backend.consultation_notes
 
 
-def upload(user, booking_id, data, virtual):
+def consent_problem(guardian, is_complete, action="상담 녹음을 올릴"):
+    """업로드·녹음 시작·대본 입력과 분석 직전이 같은 이유로 보호자 동의를 확인해요."""
+    if guardian is None:
+        return f"보호자가 AI 처리에 동의해야 {action} 수 있어요."
+    if not is_complete(guardian):
+        return f"보호자가 필수 항목을 모두 확인·동의해야 {action} 수 있어요."
+    return None
+
+
+def require_transcript_consent(guardians, is_complete=complete):
+    """대본에는 예약이 없어 신청 보호자 대신 그 아이의 보호자를 봐요. 한 명이라도 동의를 마쳤으면 받아요."""
+    guardian = next(filter(is_complete, guardians), guardians[0] if guardians else None)
+    if problem := consent_problem(guardian, is_complete, "상담 대본을 넣을"):
+        raise ApiError(422, "VALIDATION_FAILED", field="child_id", problem=problem)
+
+
+def _require_recordable(user, box):
+    """녹음을 켤 때와 음성을 올릴 때의 같은 조건이에요."""
+    require_complete(user)
+    if box["booking"]["status"] != "confirmed":
+        raise ApiError(409, "INVALID_TRANSITION")  # 끝났거나 취소된 상담에는 새 음성을 받지 않아요.
+    problem = consent_problem(box["guardian"] if box["guardian_ai_consent"] else None, complete)
+    if problem:
+        raise ApiError(422, "VALIDATION_FAILED", field="booking_id", problem=problem)
+
+
+def set_recording(user, booking_id, recording):
+    """담임이 녹음을 켜고 끈 것을 두 참여자 화면에 알려요. 끄는 것은 보호자가 동의를 거둔 뒤에도 돼요."""
+    with _repo().edit(user, booking_id, for_upload=True) as box:
+        booking, note, now = box["booking"], box["note"], datetime.now(KST)
+        if recording:
+            _require_recordable(user, box)
+        if booking["status"] != "confirmed" or (recording and now > closes_at(booking)):
+            raise ApiError(409, "INVALID_TRANSITION")
+        since = recording_since(booking, now, note and note["created_at"])
+        if recording != (since is not None):
+            since = box["recording_started_at"] = now if recording else None
+        return {"recording_started_at": since}
+
+
+def upload(user, booking_id, data, _previous_flag=None):
+    """이전 호출의 네 번째 인자는 무시하고 예약 담임과 현재 동의로만 판단해요."""
     saved, previous = None, None
     try:
-        with _repo().edit(user, booking_id) as box:
-            if virtual is not True:
-                raise ApiError(422, "VALIDATION_FAILED", field="virtual", problem="가상 음성임을 확인해 주세요. 실제 녹음은 올릴 수 없어요.")
+        with _repo().edit(user, booking_id, for_upload=True) as box:
+            _require_recordable(user, box)
             old = box["note"]
             if old and old["status"] != "failed" and not (
                 old["status"] in ("pending", "processing") and old["updated_at"] < datetime.now(KST)-JOB_TIMEOUT
             ):
                 raise ApiError(409, "INVALID_TRANSITION")
             metadata = inspect(data)
-            if analysis.registered(data) is None:
-                raise ApiError(422, "VALIDATION_FAILED", field="file",
-                               problem="등록된 가상 상담 음성만 올릴 수 있어요. 실제 녹음은 받지 않아요.")
             saved = media.save(data, metadata, file_id=f"consultations/{uuid4()}", mock=_repo().is_mock)
             now = datetime.now(KST)
             box["note"] = {"id": uuid4(), "org_id": user.org_id, "booking_id": booking_id,
@@ -103,13 +143,15 @@ def update(user, booking_id, body):
 def analyze(note, *, check_injection=False):
     """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
     stub = settings.consultation_analyzer == "stub"
-    transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
+    with audit.model_run(note, "transcribe"):
+        transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
     if not transcript.strip():
         raise ValueError("빈 받아쓰기예요.")
     if check_injection and suspicious_chunk(transcript):
         raise ValueError("대본 확인이 필요해요.")
-    content = ConsultationContent.model_validate(analysis.summarize(
-        transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
+    with audit.model_run(note, "summary"):
+        content = ConsultationContent.model_validate(analysis.summarize(
+            transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
     return dict(ai_original={"transcript": transcript, "content": content}, content=content)
 
 
@@ -118,21 +160,29 @@ def run(note_id):
     note = repo.claim(UUID(str(note_id)))
     if note is None:
         return
+    # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
+    problem = consent_problem(repo.guardian_of(note), complete)
+    if problem:
+        repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=problem)
+        return
     try:
         repo.finish(note["id"], status="draft", **analyze(note), failure_reason=None)
     except Exception as error:
         # 모델·파일 오류 본문에는 대화나 키가 들어갈 수 있어 종류만 남겨요.
-        repo.finish(note["id"], status="failed", ai_original=None, content=None,
-                    failure_reason=f"음성 분석 실패: {type(error).__name__}. 가상 음성을 다시 올려 주세요.")
+        reason = f"음성 분석 실패: {type(error).__name__}. 음성을 다시 올려 주세요."
+        if (settings.consultation_analyzer == "stub" and isinstance(error, ValueError)
+                and error.args == (analysis.STUB_AUDIO_ERROR,)):
+            reason = analysis.STUB_AUDIO_ERROR
+        repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=reason)
 
 
 def expire_unconfirmed():
     """확정하지 않은 상담은 올린 지 7일 뒤 음성·받아쓴 글·초안을 지워요. 담임은 음성을 다시 올릴 수 있어요."""
-    names = _repo().expire(datetime.now(KST) - timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS))
+    names = _repo().expire(timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS))
     media.remove_files(names)
     return len(names)
 
 
 def queue_failed(note_id):
     _repo().finish(UUID(str(note_id)), status="failed", ai_original=None, content=None,
-                   failure_reason="분석 작업을 전달하지 못했어요. 가상 음성을 다시 올려 주세요.", pending=True)
+                   failure_reason="분석 작업을 전달하지 못했어요. 음성을 다시 올려 주세요.", pending=True)

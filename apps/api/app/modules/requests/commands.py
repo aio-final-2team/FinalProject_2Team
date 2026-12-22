@@ -7,6 +7,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.modules.consultations import slot_audit
+from app.modules.orchestration import flow_audit
 from app.api.schemas.actions import MessageIn
 from app.api.schemas.requests import RequestCreateIn
 from app.core import config, scope, users
@@ -18,16 +20,17 @@ from app.core.request_id import active_trace_id
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident
 from app.modules.orchestration.scope import build_scope
+from app.modules.requests import audit
 from app.modules.requests import care as care_service
 from app.modules.requests.events import record, set_status
 from app.modules.requests.ports import care, get_request, group_inquiries, messages
 
 __all__ = ["care", "get_request", "group_inquiries", "messages", "create_request", "append_message",
-           "save_classification", "update_care", "create_followup"]
+           "save_classification", "update_care", "followup_allowed", "create_followup"]
 
 
-def _user(org_id, user_id, *roles):
-    user = users.get_user(user_id)
+def _user(conn, org_id, user_id, *roles):
+    user = users.get_user(user_id, conn)
     if not user or not user.is_active or user.org_id != org_id or user.role not in roles:
         raise ApiError(403, "FORBIDDEN_ROLE")
     return user
@@ -64,9 +67,9 @@ def assigned_teacher(conn, req, *, lock=False):
 
 def _enqueue(conn, req, message_id, trace_id, teacher_id):
     org = req["org_id"]
-    parent = _user(org, req["requester_id"], "parent")
+    parent = _user(conn, org, req["requester_id"], "parent")
     target = build_scope(conn, org, parent, classroom_id=req["classroom_id"], child_id=req["child_id"],
-                         request_id=req["id"], teacher=users.get_user(teacher_id) if teacher_id else None)
+                         request_id=req["id"], teacher=users.get_user(teacher_id, conn) if teacher_id else None)
     store.enqueue(conn, org, Incident(org, req["id"], "request", req["id"], message_id, req["type"],
                                      target, trace_id or str(uuid4())))
 
@@ -87,7 +90,7 @@ def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: 
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
-           pickup_guardian_id=None, source_note_id=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, **care_fields):
     from app.modules.daily_notes.notes import request_received
 
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
@@ -95,7 +98,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
     old = conn.execute(existing, values).mappings().one_or_none()
     if old is not None:
         scope.request_in_scope(user, old["id"], connection=conn)
-        require_complete(user)
+        require_complete(user, conn)
         return old, False
     child = scope.child_in_scope(user, child_id, connection=conn)
     if source_note_id is not None:
@@ -108,17 +111,19 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         prev = scope.request_in_scope(user, previous_request_id, connection=conn)
         if prev["status"] not in ("completed", "rejected"):
             raise ApiError(409, "INVALID_TRANSITION")
-    require_complete(user)
+    require_complete(user, conn)
     missing = care_view([], type, detail)["missing_fields"] if type in CARE_REQUEST_TYPES else []
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
-                              previous_request_id,missing_fields,care_detail,source_note_id,intent)
-        VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent)
+                              previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode)
+        VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent,:consult_mode)
         ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
     """), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
            "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
-           "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing)}).mappings().one_or_none()
+           "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing),
+           "consult_mode": consult_mode}).mappings().one_or_none()
     if row is None:
+        slot_audit.conflict("intake", "23505")
         old = conn.execute(existing, values).mappings().one()
         scope.request_in_scope(user, old["id"], connection=conn)
         return old, False
@@ -136,7 +141,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
 
 
 def create_request(conn: Connection, org_id: UUID, requester_id: UUID, data: dict) -> UUID:
-    parent = _user(org_id, requester_id, "parent")
+    parent = _user(conn, org_id, requester_id, "parent")
     req, _ = intake(conn, parent, **RequestCreateIn.model_validate(data).model_dump(), design=config.settings.agent_design,
                     source_note_id=data.get("source_note_id"), trace_id=data.get("trace_id") or active_trace_id.get())
     return req["id"]
@@ -167,12 +172,12 @@ def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: 
     req = get_request(conn, org_id, request_id, lock=True)
     if sender_id == req["requester_id"]:
         from app.modules.requests.requests import parent_message
-        parent = _user(org_id, sender_id, "parent")
+        parent = _user(conn, org_id, sender_id, "parent")
         msg, _ = parent_message(conn, parent, request_id, MessageIn(body=body).body)
         return msg["id"]
     if req["status"] != "approved":
         raise ApiError(409, "INVALID_TRANSITION")
-    staff = _user(org_id, sender_id, "teacher", "director")
+    staff = _user(conn, org_id, sender_id, "teacher", "director")
     scope.request_in_scope(staff, request_id, connection=conn)
     return _insert_message(conn, req, sender_id, body)["id"]
 
@@ -184,7 +189,7 @@ def assign(conn, org_id, request_id, assignee_id):
 
 def reclassify_risk(conn, org_id, request_id, risk_level, risk_category):
     conn.execute(text("""
-        UPDATE requests SET risk_level=:risk,risk_category=:category WHERE org_id=:org AND id=:id RETURNING id
+        UPDATE requests SET risk_level=:risk,risk_category=:category,risk_reason=NULL WHERE org_id=:org AND id=:id RETURNING id
     """), dict(org=org_id, id=request_id, risk=risk_level, category=risk_category)).scalar_one()
 
 
@@ -193,16 +198,18 @@ def save_fields(conn, org_id, request_id, fields):
     if req["status"] in ("completed", "rejected"):
         raise ApiError(409, "INVALID_TRANSITION")
     values = {k: fields.get(k, req[k]) for k in ("topic_key", "urgency", "risk_level", "risk_category", "intent")}
+    values["risk_reason"] = audit.reason(fields) if "risk_level" in fields else req["risk_reason"]
     conn.execute(text("""
         UPDATE requests SET topic_key=:topic_key,urgency=:urgency,risk_level=:risk_level,
-          risk_category=:risk_category,intent=:intent WHERE org_id=:org AND id=:id
-    """), dict(values, org=org_id, id=request_id))
+          risk_category=:risk_category,intent=:intent,risk_reason=CAST(:reason AS jsonb) WHERE org_id=:org AND id=:id
+    """), dict(values, org=org_id, id=request_id, reason=values["risk_reason"] and json.dumps(values["risk_reason"])))
     return req | values
 
 
 def save_classification(conn: Connection, org_id: UUID, request_id: UUID, fields: dict) -> None:
     req = save_fields(conn, org_id, request_id, fields)
-    actor = dict(actor_type="agent", agent_name="supervisor")
+    actor = dict(actor_type="agent", agent_name="supervisor",
+                 **audit.classification(fields), **flow_audit.classification(fields, {"risk_level": fields.get("proposed_risk_level")}))
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("on_hold", "escalated", "sent_or_booked"):
         record(conn, req, "classified", **actor)
         return
@@ -264,6 +271,10 @@ def confirm(conn, req, user):
         record(conn, req, "parent_confirmed", actor_type="user", actor_id=user.id)
 
 
+def followup_allowed(request_type, work_type):
+    return request_type is not None and work_type in ("inquiry", "consultation") and work_type != request_type
+
+
 def followup_body(dialogue, item):
     # 감독 입력은 메시지 ID 순으로 원문을 줄바꿈 하나로 잇는다. 교사의 답을 보호자 글로 옮기지 않는다.
     start, end = item["evidence_start"], item["evidence_end"]
@@ -281,16 +292,16 @@ def followup_body(dialogue, item):
 
 
 def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed_by: UUID) -> UUID:
-    teacher = _user(org_id, confirmed_by, "teacher")
+    teacher = _user(conn, org_id, confirmed_by, "teacher")
     item = store.get_dispatch(conn, org_id, dispatch_id)
     if item["source_kind"] != "request" or item["seq"] is None:
         raise ApiError(409, "INVALID_TRANSITION")
     req = get_request(conn, org_id, UUID(item["source_id"]), lock=True)
     item = store.get_dispatch(conn, org_id, dispatch_id, lock=True)
-    if ({req["type"], item["work_type"]} != {"inquiry", "consultation"}
+    if (not followup_allowed(req["type"], item["work_type"])
             or (req["child_id"], req["classroom_id"]) != (item["child_id"], item["classroom_id"])):
         raise ApiError(409, "INVALID_TRANSITION")
-    parent = _user(org_id, req["requester_id"], "parent")
+    parent = _user(conn, org_id, req["requester_id"], "parent")
     build_scope(conn, org_id, parent, classroom_id=req["classroom_id"], child_id=req["child_id"],
                 teacher=teacher, request_id=req["id"])
     if item["followup_request_id"]:
