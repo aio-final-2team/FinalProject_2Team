@@ -437,6 +437,79 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 - 서버와 NFS 사이는 암호화되지 않아요. 같은 VPC 안에서만 써요.
 - 모니터링 프로필(`monitoring`)은 안쪽 DB·Redis를 보도록 되어 있어 `db`·`redis`와 같이 켤 수 없어요.
 
+### 5-10. 바쁠 때만 추가 서버 켜기
+
+평소에는 기본 서버 한 대로 돌고, 바빠지면 꺼 둔 추가 서버(`yuchion-node`)를 켜서 API와 worker를 나눠 맡겨요. DB·Redis·사진 폴더는 기본 서버 것을 사설 주소로 같이 써요. `NODE_IP`를 비워 두면 아무것도 바뀌지 않아요.
+
+| 언제 | 무엇을 |
+|---|---|
+| 최근 1분 평균 CPU가 `NODE_START_AT`(70%)을 넘거나, 문의·알림장 줄이 `NODE_QUEUE_AT`(20건) 이상 밀릴 때 | 추가 서버를 켜요. 준비가 끝나면 앞단이 5초 안에 알아채고 요청을 나눠 보내요 |
+| CPU가 `NODE_STOP_BELOW`(35%) 아래로 `NODE_STOP_AFTER`(600초) 이어질 때 | 추가 서버를 꺼요. 하던 일을 마친 뒤 꺼져요 |
+| 하루에 켜 둔 시간이 `NODE_DAILY_MINUTES`(240분)를 넘을 때 | 끄고, 다음 날까지 켜지 않아요 |
+| 배포할 때 | 추가 서버를 멈춘 뒤 DB를 새 판으로 올려요. 그다음 한 번 켜서 새 이미지를 미리 만들고, 한가하면 꺼요 |
+
+- **추가 서버가 없어도 서비스는 돌아요.** 못 켜지거나 도중에 죽으면 앞단이 기본 서버로만 보내요.
+- **켜진 채로 남지 않아요.** 기본 서버가 10분 동안 안 보이면 추가 서버가 스스로 꺼져요.
+- **판이 어긋나지 않아요.** 추가 서버는 기본 서버가 배포를 마치고 내보낸 코드와 설정만 써요.
+
+**① 서버 만들기.** 기본 서버와 같은 서브넷에 Ubuntu 24.04 `m7i.xlarge`를 `yuchion-node` 이름으로 만들고 Docker를 깔아요. 스스로 꺼질 때 동작은 `stop`이에요. 보안그룹은 새로 만들어요.
+
+| 보안그룹 | 열 포트 | 들어올 수 있는 곳 |
+|---|---|---|
+| 기본 서버 | 5432 · 6379 · 2049 | 추가 서버의 보안그룹 |
+| 추가 서버 | 18000 | 기본 서버의 보안그룹 |
+
+기본 서버의 IAM 역할에는 [`policy.json`](gpu-worker/policy.json)의 `Resource`에 추가 서버를 한 줄 더해요. 켜고 끄는 권한만 있으면 돼요.
+
+**② 기본 서버에서 내보내기.** `.env.server`에 `GPU_LINK_IP`(기본 서버의 사설 주소), `NODE_IP`(추가 서버의 사설 주소), `NODE_INSTANCE_ID`를 적어요. `GPU_LINK_IP`는 GPU 서버를 안 쓰더라도 적어요. DB·Redis를 이 주소로 열어요.
+
+```bash
+cd "$CHECKOUT_DIR"; NODE_IP=$(sed -n 's/^NODE_IP=//p' infra/team-server/.env.server)
+sudo apt-get install -y nfs-kernel-server
+sudo mkdir -p /etc/exports.d /srv/yuchion-gpu /srv/yuchion-node && sudo chown "$USER" /srv/yuchion-gpu /srv/yuchion-node
+media=$(sudo docker volume inspect -f '{{.Mountpoint}}' yuchion-server_media_data)
+printf '%s\n' "/srv/yuchion-node $NODE_IP(ro,sync,no_subtree_check,no_root_squash)" \
+  "$media $NODE_IP(rw,sync,no_subtree_check,no_root_squash)" | sudo tee /etc/exports.d/yuchion-node.exports
+sudo exportfs -ra
+infra/team-server/deploy.sh   # DB·Redis 컨테이너가 새로 만들어져서 잠깐 끊겨요
+```
+
+**③ 추가 서버 준비.** 여기까지 하면 추가 서버가 스스로 코드를 받아 이미지를 만들고 떠요. 첫 번은 몇 분 걸려요.
+
+```bash
+# 추가 서버. BASE_IP는 기본 서버의 사설 주소예요.
+sudo apt-get install -y nfs-common rsync
+echo "BASE_IP=$BASE_IP" | sudo tee /etc/yuchion-node.env
+sudo mkdir -p /mnt/yuchion-node && sudo mount -t nfs4 -o ro "$BASE_IP:/srv/yuchion-node" /mnt/yuchion-node
+sudo install -m 755 /mnt/yuchion-node/app/infra/scale/node.sh /usr/local/bin/yuchion-node
+sudo install -m 644 /mnt/yuchion-node/app/infra/scale/yuchion-node.service /etc/systemd/system/
+sudo systemctl enable --now yuchion-node
+journalctl -fu yuchion-node   # "api·worker를 띄웠어요"가 나오면 준비된 거예요
+```
+
+**④ 앞단과 스위치.** 기본 서버의 Caddy에서 API 주소 블록을 5-9의 ③처럼 바꾸고, 스위치를 켜요. 추가 서버가 꺼져 있을 때도 주소를 그대로 둬요. 답이 없는 서버는 앞단이 빼고 보내요.
+
+```bash
+curl -fsS "http://$NODE_IP:18000/health"      # 추가 서버가 답하는지 먼저 봐요
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+sudo install -m 644 infra/scale/yuchion-node-switch.service /etc/systemd/system/
+sudo systemctl enable --now yuchion-node-switch
+```
+
+**확인.** 언제 켜고 껐는지는 기본 서버의 `journalctl -u yuchion-node-switch`에 남아요. `NODE_START_AT` 같은 값을 바꾸면 `sudo systemctl restart yuchion-node-switch`로 다시 읽게 해요.
+
+**떼기.** 아래 순서로 하면 요청이 끊기지 않아요. 저장소를 옮긴 적이 없어서 자료는 그대로예요.
+
+1. `sudo systemctl disable --now yuchion-node-switch`
+2. Caddy의 API 주소 블록을 예전 한 줄(`reverse_proxy 127.0.0.1:18000`)로 되돌리고 `sudo systemctl reload caddy`
+3. 추가 서버를 꺼요. 하던 일을 마치고 꺼져요.
+4. `.env.server`의 `NODE_IP`·`NODE_INSTANCE_ID`를 비우고 배포해요. GPU 서버도 안 쓰면 `GPU_LINK_IP`도 비워요.
+5. `/etc/exports.d/yuchion-node.exports`를 지우고 `sudo exportfs -ra`, 보안그룹의 세 포트도 닫아요.
+
+**롤백·복원 전에는 1번과 3번부터 해요.** 그래야 추가 서버가 옛 판으로 DB에 쓰지 않아요. 끝난 뒤 배포를 한 번 하고 스위치를 다시 켜요.
+
+**AWS Auto Scaling과 비교.** 지금은 추가 서버가 한 대라 켜고 끄는 스크립트 하나로 충분하고, 꺼 둔 동안에는 디스크 값만 들어요. 추가 서버가 세 대를 넘거나 기본 서버까지 여러 대로 두게 되면 5-9처럼 저장소를 밖으로 빼고 Auto Scaling과 로드밸런서로 옮겨요.
+
 ## 6. 배포 확인
 
 API 기준 주소를 `API_BASE_URL`, 웹 주소를 `WEB_BASE_URL`로 정해요.
