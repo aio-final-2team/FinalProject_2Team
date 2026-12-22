@@ -23,7 +23,7 @@ def test_urgent_report_visible_in_teacher_review_without_decision(
     def api(route):
         req = route.request
         url = urlsplit(req.url)
-        if url.path.endswith("/stream"):
+        if url.path.endswith(("/stream", "/telemetry/screens")):
             return route.fulfill(status=204)
         response = client.request(req.method, url.path + "?" + url.query, content=req.post_data,
                                   headers={"Authorization": req.headers.get("authorization", ""),
@@ -70,7 +70,7 @@ def test_reply_hides_same_request_report_in_list_and_other_tab_count(
     def api(route):
         req = route.request
         url = urlsplit(req.url)
-        if url.path.endswith("/stream"):
+        if url.path.endswith(("/stream", "/telemetry/screens")):
             return route.fulfill(status=204)
         response = client.request(req.method, url.path + "?" + url.query, content=req.post_data,
                                   headers={"Authorization": req.headers.get("authorization", ""),
