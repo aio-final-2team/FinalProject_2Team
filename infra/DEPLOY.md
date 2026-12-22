@@ -412,7 +412,7 @@ sudo install -m 644 infra/gpu-worker/yuchion-gpu-switch.service /etc/systemd/sys
 sudo systemctl daemon-reload && sudo systemctl enable --now yuchion-gpu-switch
 ```
 
-사진 폴더를 따로 둔 공유 저장소로 옮겼다면 GPU 서버의 `/etc/yuchion-gpu.env`에 `MEDIA_SOURCE`로 그 경로를 적어요. GPU 서버가 같이 정리할 사진 수는 같은 파일의 `GPU_WORKER_CONCURRENCY`(기본 8)예요.
+사진 폴더를 따로 둔 공유 저장소로 옮겼다면 GPU 서버의 `/etc/yuchion-gpu.env`에 `MEDIA_SOURCE`로 그 경로를 적어요. GPU 서버가 같이 정리할 사진 수는 같은 파일의 `GPU_WORKER_CONCURRENCY`(기본 4)예요. `g4dn.xlarge`는 GPU보다 CPU(4코어)가 먼저 차서, 4장보다 늘려도 빨라지지 않아요.
 
 **첫 켜기 확인.** 일꾼이 뜨면 GPU 서버를 한 번 껐다가 다시 켜 봐요. 켠 뒤 1분 안에 `docker logs yuchion-gpu-worker-media-1`에 `ready`가 새로 찍혀야 해요. 디스크를 안 채운 서버는 처음 켤 때 2분 46초가 걸렸어요. 몰린 사진을 기본 서버가 다 끝낸 뒤에야 GPU 서버가 준비될 수 있어요.
 
@@ -807,3 +807,4 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 5-10에 바쁠 때만 추가 서버를 켜고 끄는 법, 붙이기·떼기, AWS Auto Scaling과의 비교를 더했어요. `NODE_IP`를 비우면 전과 같아요. |
 | 2026-12-23 | 태웅 | 5-8 붙이기에 GPU 서버를 만드는 명령(디스크를 AWS가 미리 채우게 하는 값)과 첫 켜기 확인을 더했어요. Redis도 DB처럼 끊긴 연결을 빨리 버려요. |
 | 2026-12-23 | 태웅 | 5-11에 API를 둘 띄우고 하나씩 바꿔서 끊기지 않게 배포하는 법을 더했어요. `COMPOSE_PROFILES`에 `api2`가 없으면 전과 같아요. |
+| 2026-12-23 | 태웅 | 5-8의 GPU 서버가 같이 정리하는 사진 수 기본값을 8장에서 4장으로 바꿨어요. |
