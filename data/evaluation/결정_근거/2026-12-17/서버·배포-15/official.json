@@ -1,0 +1,10 @@
+{
+  "url": "https://github.com/pgvector/pgvector#hnsw",
+  "checked_date": "2026-12-17",
+  "observations": [
+    "정확 검색과 근사 색인을 구분해요.",
+    "검색 후보 기본값은 40이라고 설명해요.",
+    "근사 색인의 필터가 결과 수를 줄일 수 있어요."
+  ],
+  "applicability": "공식 설명은 실제 문서 벡터의 상위 5건 일치율이나 이 제품의 시간 측정을 대신하지 않아요."
+}

@@ -1,0 +1,77 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "sources": [
+    {
+      "path": "apps/api/app/worker.py",
+      "sha256": "1ced7d5890b81f6f99ec7cdbf6b4fd9817b8a214f9189074c8b9c3006b27810e",
+      "hits": [
+        {
+          "line": 22,
+          "text": "        \"missing-cards-and-drafts\": {\"task\": \"yuchion.sweep\", \"schedule\": 300.0,"
+        },
+        {
+          "line": 23,
+          "text": "                                     \"options\": {\"expires\": 290}},"
+        },
+        {
+          "line": 24,
+          "text": "        \"notifications\": {\"task\": \"yuchion.deliver_notifications\", \"schedule\": 60.0,"
+        },
+        {
+          "line": 25,
+          "text": "                          \"options\": {\"expires\": 55}},"
+        },
+        {
+          "line": 26,
+          "text": "        \"consultation-reminders\": {\"task\": \"yuchion.consultation_reminders\", \"schedule\": 60.0,"
+        },
+        {
+          "line": 27,
+          "text": "                                   \"options\": {\"expires\": 55}},"
+        },
+        {
+          "line": 28,
+          "text": "        \"request-expiry\": {\"task\": \"yuchion.expire_requests\", \"schedule\": 60.0,"
+        },
+        {
+          "line": 29,
+          "text": "                           \"options\": {\"expires\": 55}},"
+        },
+        {
+          "line": 30,
+          "text": "        \"bus-auto-end\": {\"task\": \"yuchion.bus_auto_end\", \"schedule\": 60.0,"
+        },
+        {
+          "line": 31,
+          "text": "                         \"options\": {\"expires\": 55}},"
+        }
+      ]
+    }
+  ],
+  "public": [
+    {
+      "url": "https://docs.celeryq.dev/en/v5.6.0/userguide/calling.html",
+      "status": 200,
+      "checked_at": "2026-12-17T11:09:59.739314+00:00",
+      "bytes": 75262,
+      "sha256": "d4a15a78c2daaac1819de48c56014604a0e28e6589f273e5aba86eb7d93a82c9",
+      "terms_found": {
+        "Expiration": true,
+        "REVOKED": true
+      }
+    },
+    {
+      "url": "https://docs.celeryq.dev/en/v5.6.0/userguide/periodic-tasks.html",
+      "status": 200,
+      "checked_at": "2026-12-17T11:09:59.796556+00:00",
+      "bytes": 45888,
+      "sha256": "17bc1cc0a10e36548a7cc194b8f945c4701d78dce822d8fa7c4c5b9697070202",
+      "terms_found": {
+        "overlap": true,
+        "locking": true
+      }
+    }
+  ],
+  "queue_backlog_run": false,
+  "scope": "만료와 실행 중 겹침의 범위를 대조해요. 290·55초가 최적인지 확인하지 않았어요."
+}

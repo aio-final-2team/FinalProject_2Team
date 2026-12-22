@@ -1,0 +1,10 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_at": "2026-12-17",
+  "strength": "측정(실제 경로)",
+  "execution": "shared isolated test database",
+  "backend": "db",
+  "model_network_calls": 0,
+  "source": "A `apps/api/app/maintenance/purge_org.py:20-76`",
+  "limitations": "조건마다 원 두 곳을 새로 만들고 급식 사진 파일 경로와 계정을 4개씩 지정했어요. 공유 계정 ID와 남은 파일 경로 자체도 대조했어요. 예상·실제 삭제 표별 건수와 삭제 이력이 일치했어요. 모든 파일 종류의 조합, 실행 중 다른 원이 새로 연결되는 동시성, 전체 계정 인증 기록은 범위 밖이에요."
+}

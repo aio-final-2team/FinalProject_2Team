@@ -1,0 +1,539 @@
+{
+  "commit": "ad2958df",
+  "strength": "측정(가상 분포)",
+  "input": {
+    "days": 31,
+    "records_per_day": 6,
+    "care_per_day": 7
+  },
+  "cases": [
+    {
+      "window": 7,
+      "allowed_days": 8,
+      "records": 24,
+      "care": 40,
+      "days": [
+        {
+          "lag": 0,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 1,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 2,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 3,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 4,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 5,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 6,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 7,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 8,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 9,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 10,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 11,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 12,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 13,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 14,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 15,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 16,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 17,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 18,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 19,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 20,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 21,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 22,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 23,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 24,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 25,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 26,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 27,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 28,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 29,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 30,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        }
+      ]
+    },
+    {
+      "window": 14,
+      "allowed_days": 15,
+      "records": 45,
+      "care": 75,
+      "days": [
+        {
+          "lag": 0,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 1,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 2,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 3,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 4,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 5,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 6,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 7,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 8,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 9,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 10,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 11,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 12,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 13,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 14,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 15,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 16,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 17,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 18,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 19,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 20,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 21,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 22,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 23,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 24,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 25,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 26,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 27,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 28,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 29,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        },
+        {
+          "lag": 30,
+          "records": 0,
+          "care": 0,
+          "rejected": true
+        }
+      ]
+    },
+    {
+      "window": 30,
+      "allowed_days": 31,
+      "records": 93,
+      "care": 155,
+      "days": [
+        {
+          "lag": 0,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 1,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 2,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 3,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 4,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 5,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 6,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 7,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 8,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 9,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 10,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 11,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 12,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 13,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 14,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 15,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 16,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 17,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 18,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 19,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 20,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 21,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 22,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 23,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 24,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 25,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 26,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 27,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 28,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 29,
+          "records": 3,
+          "care": 5
+        },
+        {
+          "lag": 30,
+          "records": 3,
+          "care": 5
+        }
+      ]
+    }
+  ]
+}
