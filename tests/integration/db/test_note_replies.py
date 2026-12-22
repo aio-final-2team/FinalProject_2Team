@@ -7,6 +7,7 @@ from alembic import command
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.field_crypto import encrypt
 from app.mock import seed
 from tests.integration.db.test_migrations import schema_dump
 
@@ -35,7 +36,7 @@ def test_note_replies_0019_round_trip_defaults_foreign_key_and_retention(seeded_
         foreign_user = uuid4()
         connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"), {"id": foreign})
         connection.execute(text("""INSERT INTO users(id,org_id,role,login_id,display_name,password_hash)
-            VALUES (:id,:org,'parent','test-foreign','[TEST] 보호자','test')"""), {"id": foreign_user, "org": foreign})
+            VALUES (:id,:org,'parent','test-foreign',:_pii_name,'test')"""), {**({"id": foreign_user, "org": foreign}), '_pii_name': encrypt('[TEST] 보호자', field='users.display_name')})
         for note_id, org in ((uuid4(), seed.ORG), (note["id"], foreign)):
             with pytest.raises(IntegrityError) as error, connection.begin_nested():
                 connection.execute(text("""INSERT INTO requests(org_id,requester_id,client_request_id,type,body,source_note_id)

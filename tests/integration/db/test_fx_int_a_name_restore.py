@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from agents.graphs import answer as writing
 from app.core import users
+from app.core.pii_fields import write_row
 from app.mock import seed
 from app.modules.documents import answer, reply_service as reply
 from app.modules.orchestration.interfaces import Incident, WorkItem
@@ -25,8 +26,9 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
     prefix = design == "collaboration_prefix"
     if prefix:
         with seeded_db.begin() as conn:
-            conn.execute(text("UPDATE children SET display_name='가온이' WHERE id=:id"), dict(id=seed.CHILD))
-            conn.execute(text("UPDATE children SET display_name='가온' WHERE id=:id"), dict(id=seed.CHILD_OTHER))
+            for child, name in ((seed.CHILD, "가온이"), (seed.CHILD_OTHER, "가온")):
+                conn.execute(text("UPDATE children SET display_name=:display_name WHERE id=:id"),
+                             write_row(dict(id=child, display_name=name), "children"))
         content = f"[TEST] {EVENT}에서 가온이가 가온과 블록 놀이를 했어요."
     upload(content)
     seen = []

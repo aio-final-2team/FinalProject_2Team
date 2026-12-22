@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_row
 from app.core import class_photos as class_photo_rules, config, feed as rules, feed_ai, media
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
@@ -40,7 +41,7 @@ def deny(user, resource_id, status=403):
 
 
 def context(connection, user, lane, target_id):
-    children = {r["id"]: dict(r) for r in connection.execute(text("""
+    children = {r["id"]: read_row(r, "children") for r in connection.execute(text("""
         SELECT c.*, coalesce(array_agg(g.user_id) FILTER (WHERE g.user_id IS NOT NULL), '{}') AS guardian_ids,
           EXISTS(SELECT 1 FROM child_guardians o JOIN user_consents s ON (s.user_id,s.org_id)=(o.user_id,o.org_id)
                  WHERE (o.child_id,o.org_id)=(c.id,c.org_id) AND s.item='neighborhood_share'
@@ -147,8 +148,8 @@ def like(user, post_id, value):
 
 
 def comment_view(connection, user, post, comment):
-    author = connection.execute(text("SELECT u.display_name,o.name FROM users u "
-        "JOIN organizations o ON o.id=u.org_id WHERE u.id=:id"), {"id": comment["author_id"]}).mappings().one()
+    author = read_row(connection.execute(text("SELECT u.display_name,o.name FROM users u "
+        "JOIN organizations o ON o.id=u.org_id WHERE u.id=:id"), {"id": comment["author_id"]}).mappings().one(), "users")
     return rules.comment_view(user, post, comment, author["display_name"], author["name"])
 
 

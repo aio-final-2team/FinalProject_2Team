@@ -6,6 +6,8 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import index_value
 from app import backend
 from app.core import media, users
 from app.core.auth import issue_token
@@ -53,7 +55,7 @@ def test_signup_lifecycle_withdrawal_failure_rolls_back_all_membership_changes(s
     accounts.start_phone(account.phone)
     with seeded_db.begin() as connection:
         user = connection.scalar(text("""INSERT INTO users(org_id,role,display_name,account_id)
-            VALUES (:org,'parent','[가상] 보호자',:account) RETURNING id"""), {"org": seed.ORG, "account": account.id})
+            VALUES (:org,'parent',:_pii_name,:account) RETURNING id"""), {**({"org": seed.ORG, "account": account.id}), '_pii_name': encrypt('[가상] 보호자', field='users.display_name')})
         connection.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:child,:org,:user,'mother')"),
                            {"child": seed.CHILD, "org": seed.ORG, "user": user})
     before = snapshot(seeded_db)
@@ -65,7 +67,7 @@ def test_signup_lifecycle_withdrawal_failure_rolls_back_all_membership_changes(s
     assert accounts.get_account(account.id) == account and users.get_user(user).is_active
     assert snapshot(seeded_db) == before
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone}) == 1
+        assert connection.scalar(text("SELECT count(*) FROM phone_verifications WHERE phone_index=:phone"), {"phone": index_value(account.phone, "phone_verifications.phone")}) == 1
 
 
 def test_sweep_lists_only_orphans_and_deletes_them_only_with_apply(media_root, seeded_db, tmp_path):
@@ -158,7 +160,7 @@ def test_withdraw_without_other_work_records_first_time_and_restores_it(media_ro
     from app.maintenance import after_restore
     with seeded_db.begin() as connection:
         child = connection.scalar(text("""INSERT INTO children(org_id,classroom_id,display_name)
-            VALUES (:org,:room,'[TEST] 연결 없음') RETURNING id"""), {"org": seed.ORG, "room": seed.CLASS_STAR})
+            VALUES (:org,:room,:_pii_name) RETURNING id"""), {**({"org": seed.ORG, "room": seed.CLASS_STAR}), '_pii_name': encrypt('[TEST] 연결 없음', field='children.display_name')})
         since = connection.scalar(text("SELECT now()"))
     assert withdraw_child.pending(withdraw_child.withdraw(child))
     withdraw_child.withdraw(child, apply=True)

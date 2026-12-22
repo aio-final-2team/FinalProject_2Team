@@ -33,7 +33,7 @@ def locked(video_id):
 
 
 def sources(row, viewer=None):
-    author = backend.users.get_user(row["requester_id"])
+    author = backend.users.get_member(row["requester_id"])
     if author is None or not author.is_active or author.org_id != row["org_id"]:
         raise ApiError(404, "NOT_FOUND")
     backend.feed.guardian_check(author, row["child_id"])

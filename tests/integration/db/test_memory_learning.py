@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from agents.graphs import answer, daily_note
 from app.core import users
 from app.core.auth import issue_token
@@ -111,7 +112,7 @@ def test_daily_note_payload_and_owner_scope(db_client, monkeypatch):
                             [{"kind": "tone", "content": "[TEST] 다른 담임 말투"}], [])
         org = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
         foreign = connection.scalar(text("""INSERT INTO users(org_id,role,login_id,password_hash,display_name)
-            VALUES (:org,'teacher','[TEST]foreign','unused','[TEST]담임') RETURNING id"""), {"org": org})
+            VALUES (:org,'teacher','[TEST]foreign','unused',:_pii_name) RETURNING id"""), {**({"org": org}), '_pii_name': encrypt('[TEST]담임', field='users.display_name')})
         memories.save_tones(connection, SimpleNamespace(org_id=org, id=foreign), {"id": None, "version": 1},
                             [{"kind": "tone", "content": "[TEST] 다른 원 말투"}], [])
         entry = {"id": "[TEST]", "org_id": seed.ORG, "classroom_id": seed.CLASS_STAR, "author_id": seed.TEACHER,

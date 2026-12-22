@@ -18,6 +18,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_rows
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope
@@ -120,16 +121,16 @@ def _payload(connection, entry):
     values = {"org": entry["org_id"], "class": entry["classroom_id"], "date": entry["note_date"]}
     target = entry.get("target")
     if target:
-        from app.core.users import get_user
-        room = scope.classroom_in_scope(get_user(target.teacher_id), target.classroom_id, connection=connection)
+        from app.core.users import get_member
+        room = scope.classroom_in_scope(get_member(target.teacher_id), target.classroom_id, connection=connection)
         classroom = {k: room[k] for k in ("id", "name")}
     else:
         classroom = connection.execute(text("SELECT id, name FROM classrooms WHERE id=:class AND org_id=:org"),
                                        values).mappings().one()
-    children = connection.execute(text("""
+    children = read_rows(connection.execute(text("""
         SELECT id, display_name FROM children WHERE org_id=:org AND classroom_id=:class
         ORDER BY created_at, id
-    """), values).mappings().all()
+    """), values).mappings().all(), "children")
     if target:
         requests = [dict(r, org_id=target.org_id, request_id=r["id"], text=r["body"])
                     for r in care_requests(connection, target, entry["note_date"])]
@@ -139,7 +140,8 @@ def _payload(connection, entry):
     memos = {m["child_id"]: m["memo"] for m in entry["child_memos"]}
     memos = with_record_memos(connection, entry, memos)
     # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 모델 사본의 이름 가림에만 쓰고, 다른 아이 언급 검사는 반 명부 그대로다.
-    names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), values).all()
+    names = [r["display_name"] for r in read_rows(connection.execute(
+        text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), values).mappings().all(), "children")]
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"], prompt_limits=bool(target)),
             "activities": entry["activities"], "supplies": entry["supplies"],

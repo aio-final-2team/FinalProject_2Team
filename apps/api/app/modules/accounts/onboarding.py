@@ -5,6 +5,8 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import read_row, write_row
 from app.core import onboarding as rules, scope
 from app.core.config import settings
 from app.core.db import transaction
@@ -56,7 +58,7 @@ def open_director(account, body):
         member = connection.execute(text("""
             INSERT INTO users(org_id,role,title,display_name,account_id)
             VALUES (:org,'director','원장',:name,:account) RETURNING id,org_id
-        """), {"org": org_id, "name": account.display_name, "account": account.id}).mappings().one()
+        """), {"org": org_id, "name": encrypt(account.display_name, field="users.display_name"), "account": account.id}).mappings().one()
         from types import SimpleNamespace
         _event(connection, SimpleNamespace(**member), "director_verified", directory_id=body.directory_id,
                method=settings.business_verifier)
@@ -118,10 +120,10 @@ def _roster_classroom(connection, user, classroom_id):
 def create_child(user, body):
     with transaction() as connection:
         _roster_classroom(connection, user, body.classroom_id)
-        row = connection.execute(text("""
+        row = read_row(connection.execute(text("""
             INSERT INTO children(org_id,classroom_id,display_name,birth_date,is_virtual)
             SELECT :org,:classroom_id,:display_name,:birth_date,is_virtual FROM organizations WHERE id=:org RETURNING *
-        """), {"org": user.org_id, **body.model_dump()}).mappings().one()
+        """), {"org": user.org_id, **write_row(body.model_dump(), "children")}).mappings().one(), "children")
         _event(connection, user, "child_registered", child_id=row["id"], classroom_id=row["classroom_id"])
         return dict(row)
 
@@ -137,9 +139,9 @@ def patch_child(user, child_id, body):
         if "classroom_id" in values:
             _roster_classroom(connection, user, values["classroom_id"])
         updated = {**row, **values}
-        saved = connection.execute(text("""
+        saved = read_row(connection.execute(text("""
             UPDATE children SET classroom_id=:classroom_id,display_name=:display_name,birth_date=:birth_date
             WHERE id=:id AND org_id=:org_id RETURNING *
-        """), updated).mappings().one()
+        """), write_row(updated, "children")).mappings().one(), "children")
         _event(connection, user, "child_updated", child_id=child_id, fields=sorted(values))
         return dict(saved)

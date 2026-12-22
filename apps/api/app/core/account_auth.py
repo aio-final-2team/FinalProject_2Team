@@ -62,8 +62,8 @@ def read_refresh_token(token: str):
         user_id = UUID(claims["sub"]) if "sub" in claims else None
     except (ValueError, TypeError, AttributeError):
         raise ApiError(401, "UNAUTHENTICATED") from None
-    account = backend.accounts.get_account(account_id) if account_id else None
-    user = backend.users.get_user(user_id) if user_id else None
+    account = backend.accounts.get_profile(account_id) if account_id else None
+    user = backend.users.get_member(user_id) if user_id else None
     if (not (account_id or user_id)
             or (account_id and (account is None or not account.is_active or account.phone is None
                 or type(claims.get("account_ver")) is not int or claims["account_ver"] != account.token_version))
@@ -119,9 +119,9 @@ def current_account(request: Request,
         raise ApiError(401, "UNAUTHENTICATED") from None
     if "kind" not in claims:
         user = current_user(request, cred)
-        membership = backend.users.get_user(user.id)
+        membership = backend.users.get_member(user.id)
         account_id = membership.account_id if membership else None
-    account = backend.accounts.get_account(account_id) if account_id else None
+    account = backend.accounts.get_profile(account_id) if account_id else None
     if (account is None or not account.is_active or account.phone is None
             or (claims.get("kind") == "account" and claims["ver"] != account.token_version)):
         raise ApiError(401, "UNAUTHENTICATED")
@@ -142,6 +142,6 @@ def withdrawal_account(request: Request,
     except ApiError as error:
         if error.status == 401 and cred is not None:
             user = current_user(request, cred)
-            if backend.users.get_user(user.id).account_id is None:
+            if backend.users.get_member(user.id).account_id is None:
                 raise ApiError(409, "DEMO_ACCOUNT", "시연 계정은 탈퇴할 수 없어요.") from None
         raise

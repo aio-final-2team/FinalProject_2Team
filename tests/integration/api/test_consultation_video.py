@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core import consultation_video as rules
 from app.core.auth import CurrentUser, current_user
@@ -73,9 +74,7 @@ def test_join_participants_denials_and_foreign_org_audit(video, client, teacher,
     if video.engine:
         with video.engine.begin() as c:
             c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"), {"id": foreign})
-            c.execute(text("INSERT INTO users(id,org_id,role,display_name,login_id,password_hash) "
-                           "VALUES (:id,:org,'teacher','[TEST] 교사',:login,'[TEST]')"),
-                      {"id": foreign, "org": foreign, "login": str(foreign)})
+            c.execute(text("INSERT INTO users(id,org_id,role,display_name,login_id,password_hash) VALUES (:id,:org,'teacher',:_pii_name,:login,'[TEST]')"), {**({"id": foreign, "org": foreign, "login": str(foreign)}), '_pii_name': encrypt('[TEST] 교사', field='users.display_name')})
     app.dependency_overrides[current_user] = lambda: CurrentUser(id=foreign, org_id=foreign, role="teacher")
     try:
         for path in (bid, uuid4()):

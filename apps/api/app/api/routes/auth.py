@@ -60,7 +60,7 @@ def account_login(account, user_id=None) -> LoginOut:
     member = None
     if user_id:
         backend.accounts.select_membership(account.id, user_id)
-        member = backend.users.get_user(user_id)
+        member = backend.users.get_member(user_id)
         detail = _me(member).model_dump()
         access_token = issue_token(member)
     if member is None:
@@ -125,12 +125,12 @@ def refresh(body: RefreshIn) -> LoginOut:
 @router.post("/auth/switch", response_model=LoginOut, responses=errors(401, 404, 422),
              summary="내 다른 소속으로 들어가요")
 def switch(body: SwitchIn, account: CurrentAccount = Depends(current_account)):
-    return account_login(backend.accounts.get_account(account.id), body.user_id)
+    return account_login(backend.accounts.get_profile(account.id), body.user_id)
 
 
 @router.get("/me", response_model=MeOut, responses=errors(401), summary="내 정보 (FR-01)")
 def me(user: CurrentUser = Depends(current_user)) -> MeOut:
-    return _me(backend.users.get_user(user.id))
+    return _me(backend.users.get_member(user.id))
 
 
 @router.get("/auth/kakao/authorize-url", response_model=KakaoAuthorizeOut, responses=errors(422),

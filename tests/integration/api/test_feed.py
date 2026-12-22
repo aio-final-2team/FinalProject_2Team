@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core import config, media
 from app.core.constants import CONSENT_VERSION, MAX_PHOTO_BYTES, MAX_POST_BYTES
@@ -136,8 +137,8 @@ def test_foreign_organization_is_404_even_for_real_post_photo_child_and_class(cl
             connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 외부')"), {"id": foreign})
             connection.execute(text("""
                 INSERT INTO users(id,org_id,role,login_id,display_name,password_hash)
-                VALUES (:id,:org,'parent',:login,'[TEST] 외부','unused')
-            """), {"id": user_id, "org": foreign, "login": str(user_id)})
+                VALUES (:id,:org,'parent',:login,:_pii_name,'unused')
+            """), {**({"id": user_id, "org": foreign, "login": str(user_id)}), '_pii_name': encrypt('[TEST] 외부', field='users.display_name')})
     headers = {"Authorization": "Bearer " + issue_token(backend.users.get_user(user_id))}
     for path in (CLASS + "/posts", CLASS + "/albums", ORG + "/posts", ORG + "/albums",
                  f"{BASE}/posts/{own['id']}", own["photos"][0]["file_url"]):

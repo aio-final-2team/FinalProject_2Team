@@ -8,6 +8,8 @@ import jwt
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import read_row, write_row
 from app import backend
 from app.core import account_auth, signup
 from app.core.account_auth import issue_kakao_link_token, issue_phone_token
@@ -84,8 +86,8 @@ def verification(account_backend):
         return max(store.state().phone_verifications.values(), key=lambda r: r.created_at)
     from app.core.db import transaction
     with transaction() as connection:
-        return signup.PhoneVerification(**connection.execute(text(
-            "SELECT * FROM phone_verifications ORDER BY created_at DESC LIMIT 1")).mappings().one())
+        return signup.PhoneVerification(**read_row(connection.execute(text(
+            "SELECT id,phone,code_hash,expires_at,created_at,purpose,attempts,verified_at FROM phone_verifications ORDER BY created_at DESC LIMIT 1")).mappings().one(), "phone_verifications"))
 
 
 def member(account_backend, account_id, role="teacher", *, other_org=False, active=True):
@@ -101,8 +103,8 @@ def member(account_backend, account_id, role="teacher", *, other_org=False, acti
                 connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[가상] 다른 원')"), {"id": org_id})
             connection.execute(text("""
                 INSERT INTO users(id,org_id,role,display_name,account_id,is_active)
-                VALUES (:id,:org,:role,'[가상] 소속',:account,:active)
-            """), {"id": user_id, "org": org_id, "role": role, "account": UUID(account_id), "active": active})
+                VALUES (:id,:org,:role,:_pii_name,:account,:active)
+            """), {**({"id": user_id, "org": org_id, "role": role, "account": UUID(account_id), "active": active}), '_pii_name': encrypt('[가상] 소속', field='users.display_name')})
     return str(user_id)
 
 
@@ -252,9 +254,9 @@ def test_signup_accounts_pending_invites_excludes_used_revoked_expired_and_other
             from app.core.db import transaction
             with transaction() as connection:
                 connection.execute(text("""
-                    INSERT INTO invites(id,org_id,kind,phone,code_hash,expires_at,created_by,used_at,revoked_at)
-                    VALUES (:id,:org,'teacher',:phone,:hash,:expires_at,:teacher,:used_at,:revoked_at)
-                """), {**row, "org": seed.ORG, "hash": str(row["id"]), "teacher": seed.DIRECTOR})
+                    INSERT INTO invites(id,org_id,kind,phone,phone_index,code_hash,expires_at,created_by,used_at,revoked_at)
+                    VALUES (:id,:org,'teacher',:phone,:phone_index,:hash,:expires_at,:teacher,:used_at,:revoked_at)
+                """), {**write_row(row, "invites"), "org": seed.ORG, "hash": str(row["id"]), "teacher": seed.DIRECTOR})
     assert register(client)["pending_invites"] == 1
 
 

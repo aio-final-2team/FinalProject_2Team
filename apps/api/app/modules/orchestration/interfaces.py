@@ -213,7 +213,7 @@ class ReplyPorts(Protocol):
 EXISTING_FUNCTIONS = {
     "app.core.scope": ("classroom_in_scope", "child_in_scope", "request_in_scope", "card_in_scope",
                        "note_input_in_scope", "note_in_scope"),
-    "app.core.users": ("get_user", "classroom_ids_of", "children_of", "teachers_of"),
+    "app.core.users": ("get_member", "classroom_ids_of", "children_of", "teachers_of"),
     "app.modules.requests.events": ("record", "set_status"),
     "app.modules.notifications.notifications": ("enqueue", "notify_event"),
     "app.modules.notifications.delivery": ("deliver_pending",),

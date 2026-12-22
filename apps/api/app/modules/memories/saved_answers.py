@@ -6,6 +6,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_value
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.constants import SAVED_ANSWER_MIN_SIMILARITY
 from app.core.db import transaction
@@ -19,8 +20,8 @@ log = logging.getLogger(__name__)
 
 def masked(org_id, value):
     with transaction() as connection:
-        names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"),
-                                        {"org": org_id}))
+        names = [read_value(value, "children.display_name") for value in list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"),
+                                        {"org": org_id}))]
     return mask_sensitive(mask_child_names(value, names))
 
 

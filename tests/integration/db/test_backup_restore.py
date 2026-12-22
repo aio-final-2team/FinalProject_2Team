@@ -9,6 +9,8 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import read_value, write_row
 from app import backend
 from app.core import media, users
 from app.core.auth import issue_token
@@ -37,7 +39,7 @@ def state(engine, post_id, memory_id, extra=None):
             "post_photos": one("SELECT count(*) FROM feed_photos WHERE post_id=:id", id=post_id),
             "comment": one("SELECT body FROM feed_comments WHERE id=:id", id=extra["comment"]),
             "record": one("SELECT body FROM daily_records WHERE id=:id", id=extra["record"]),
-            "account_phone": one("SELECT phone FROM accounts WHERE id=:id", id=extra["account"]),
+            "account_phone": read_value(one("SELECT phone FROM accounts WHERE id=:id", id=extra["account"]), "accounts.phone"),
             "account_memory": one("SELECT content FROM memories WHERE id=:id", id=extra["account_memory"]),
             "account_rules": one("SELECT count(*) FROM memory_rules WHERE owner_id=:id", id=seed.TEACHER_AIDE),
         }
@@ -82,8 +84,8 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         extra["record"] = connection.scalar(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
             VALUES (:org,:class,:child,current_date,'[TEST] 지울 관찰 기록',:author) RETURNING id"""),
             {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "author": seed.TEACHER})
-        extra["account"] = connection.scalar(text("""INSERT INTO accounts(phone,phone_verified_at,display_name,kakao_id)
-            VALUES ('01099990001',now(),'[TEST] 탈퇴할 사람','[TEST] restore') RETURNING id"""))
+        extra["account"] = connection.scalar(text("""INSERT INTO accounts(phone,phone_index,phone_verified_at,display_name,kakao_id,kakao_id_index)
+            VALUES (:phone,:phone_index,now(),:_pii_name,:kakao_id,:kakao_id_index) RETURNING id"""), {'_pii_name': encrypt('[TEST] 탈퇴할 사람', field='accounts.display_name'), **write_row({'phone': '01099990001', 'kakao_id': '[TEST] restore'}, 'accounts')})
         connection.execute(text("UPDATE users SET account_id=:account WHERE id=:user"),
                            {"account": extra["account"], "user": seed.TEACHER_AIDE})
         extra["account_memory"] = connection.scalar(text("""

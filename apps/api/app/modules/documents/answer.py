@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 from sqlalchemy import text
+from app.core.pii_fields import read_value
 from app.core.db import transaction
 from app.core import config, users
 from app.core.constants import REJECTION_REASON_LABELS
@@ -90,8 +91,9 @@ def record_chunks(req, days):
 
 def other_child_names(connection, req):
     """기록·요청에 함께 적힌 다른 아이 이름은 이 학부모 초안·외부 모델로 넘기지 않아요(기억 저장과 같은 가림)."""
-    roster = connection.execute(text("SELECT display_name,id=:child AS own FROM children WHERE org_id=:org"),
-                                {"org": req["org_id"], "child": req["child_id"]}).all()
+    rows = connection.execute(text("SELECT display_name,id=:child AS own FROM children WHERE org_id=:org"),
+                              {"org": req["org_id"], "child": req["child_id"]}).all()
+    roster = [(read_value(name, "children.display_name"), is_own) for name, is_own in rows]
     own = {name for name, is_own in roster if is_own}
     return [name for name, is_own in roster if not is_own and name not in own]
 
@@ -112,8 +114,8 @@ def request_who(req):
     name = req.get("child_name")
     if name is None and req.get("child_id"):
         with transaction() as connection:
-            name = connection.scalar(text("SELECT display_name FROM children WHERE org_id=:org AND id=:child"),
-                                     {"org": req["org_id"], "child": req["child_id"]})
+            name = read_value(connection.scalar(text("SELECT display_name FROM children WHERE org_id=:org AND id=:child"),
+                                     {"org": req["org_id"], "child": req["child_id"]}), "children.display_name")
     return {"role": "학부모(이 요청을 낸 보호자)", "child": name}
 
 

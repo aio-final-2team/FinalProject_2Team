@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import text
 
 from app.core import media
+from app.core.pii_fields import read_value, write_row
 from app.core.constants import CONSENT_VERSION
 from app.core.consents import required_items
 from app.core.qa_orgs import QA_ORGS, qa_id
@@ -80,7 +81,8 @@ def test_existing_qa_org_fills_only_missing_values(seeded_db, monkeypatch, tmp_p
                       cards=[r for r in source["cards"] if r["subject_type"] != "daily_note_batch"])
         qa_orgs.populate(c, org, legacy)
         c.execute(text("UPDATE children SET birth_date=NULL WHERE org_id=:org"), args)
-        c.execute(text("UPDATE children SET birth_date='2022-12-25' WHERE id=:child"), args)
+        c.execute(text("UPDATE children SET birth_date=:birth_date WHERE id=:child"),
+                  args | write_row({"birth_date": "2022-12-25"}, "children"))
         c.execute(text("UPDATE memories SET structured=(structured-'category') || '{\"keep\": true}'::jsonb "
                        "WHERE org_id=:org AND kind='care_note'"), args)
         c.execute(text("DELETE FROM staff_busy_blocks WHERE org_id=:org"), args)
@@ -93,7 +95,8 @@ def test_existing_qa_org_fills_only_missing_values(seeded_db, monkeypatch, tmp_p
         assert c.scalar(text("SELECT count(*) FROM class_photos WHERE org_id=:org"), args) == len(source["class_photos"])
         assert c.scalar(text("SELECT count(*) FROM staff_busy_blocks WHERE org_id=:org"), args) == 40
         assert c.scalar(text("SELECT count(*) FROM children WHERE org_id=:org AND birth_date IS NULL"), args) == 0
-        assert c.scalar(text("SELECT birth_date='2022-12-25' FROM children WHERE id=:child"), args)
+        assert read_value(c.scalar(text("SELECT birth_date FROM children WHERE id=:child"), args),
+                          "children.birth_date").isoformat() == "2022-12-25"
         assert c.scalar(text("SELECT count(*) FROM memories WHERE org_id=:org AND structured ? 'keep' "
                              "AND structured->>'category'='알레르기'"), args) == 12
         assert c.scalar(text("SELECT count(*) FROM memories WHERE org_id=:org"), {"org": seed.ORG}) == 0

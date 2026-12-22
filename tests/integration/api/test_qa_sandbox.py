@@ -1,5 +1,9 @@
 """[TEST] QA 원의 격리·재시드·트랜잭션과 안전한 진단 계약."""
 
+from app.core.pii_fields import read_row
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import index_value, read_value, write_row
+
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -61,7 +65,7 @@ def login(client, tag="sj", role="teacher01"):
 def snapshot(org):
     # access_logs는 이 시험이 보내는 읽기·초기화 요청 자신이 남기는 서비스 기록이라 견본·복원 비교에서 빼요.
     with transaction() as connection:
-        return {table: sorted([dict(row) for row in connection.execute(text(f"SELECT * FROM {table} WHERE org_id=:org"),
+        return {table: sorted([read_row(row, table if table in ("users", "children") else None) for row in connection.execute(text(f"SELECT * FROM {table} WHERE org_id=:org"),
                 {"org": org}).mappings()], key=lambda row: str(sorted(row.items())))
                 for table in qa_orgs.DELETE_ORDER if table != "access_logs"}
 
@@ -103,8 +107,7 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         assert {t: stable(rows) for t, rows in current.items()} == {t: stable(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
         assert {u["display_name"] for u in current["users"] if u["account_id"] is None} == {u["display_name"] for u in demo["users"]}
     with transaction() as connection:
-        connection.execute(text("UPDATE children SET display_name='[TEST] 유지' WHERE id=:id"),
-                           {"id": qa_id("sj", seed.CHILD)})
+        connection.execute(text('UPDATE children SET display_name=:_pii_name WHERE id=:id'), {**({"id": qa_id("sj", seed.CHILD)}), '_pii_name': encrypt('[TEST] 유지', field='children.display_name')})
     before = snapshot(qa_id("sj", seed.ORG))
     with transaction() as connection:
         qa_orgs.seed_qa_orgs(connection)
@@ -344,7 +347,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0049"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0052"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -419,14 +422,14 @@ def test_qa_reset_signup_rows_orphan_accounts_and_shared_account_isolation(clien
     with transaction() as connection:
         for account, org_id in ((only, org), (shared, org), (shared, other)):
             connection.execute(text("""INSERT INTO users(org_id,role,display_name,account_id)
-                VALUES (:org,'teacher','[가상] QA 가입 선생님',:account)"""), {"org": org_id, "account": account.id})
+                VALUES (:org,'teacher',:_pii_name,:account)"""), {**({"org": org_id, "account": account.id}), '_pii_name': encrypt('[가상] QA 가입 선생님', field='users.display_name')})
         connection.execute(text("UPDATE accounts SET join_failures=ARRAY[now()] WHERE id=ANY(:ids)"),
                            {"ids": [only.id, pending.id, shared.id]})
         for account, tag, kind in ((only, "sj", "teacher"), (pending, "sj", "guardian"), (shared, "ym", "guardian")):
-            invite_id = connection.scalar(text("""INSERT INTO invites(org_id,kind,phone,child_id,relation,code_hash,
-                expires_at,created_by,used_by_account,used_at) VALUES (:org,:kind,:phone,:child,:relation,:hash,
+            invite_id = connection.scalar(text("""INSERT INTO invites(org_id,kind,phone,phone_index,child_id,relation,code_hash,
+                expires_at,created_by,used_by_account,used_at) VALUES (:org,:kind,:phone,:phone_index,:child,:relation,:hash,
                 now()+interval '7 days',:creator,:used_by,:used_at) RETURNING id"""),
-                {"org": qa_id(tag, seed.ORG), "kind": kind, "phone": account.phone,
+                {"org": qa_id(tag, seed.ORG), "kind": kind, **write_row({"phone": account.phone}, "invites"),
                  "child": qa_id(tag, seed.CHILD) if kind == "guardian" else None,
                  "relation": "mother" if kind == "guardian" else None, "hash": str(uuid4()),
                  "creator": qa_id(tag, seed.TEACHER), "used_by": only.id if kind == "teacher" else None,
@@ -452,7 +455,7 @@ def test_qa_reset_signup_rows_orphan_accounts_and_shared_account_isolation(clien
     assert accounts.get_account(unrelated.id) == unrelated
     assert snapshot(other) == other_before
     with transaction() as connection:
-        phones = set(connection.scalars(text("SELECT phone FROM phone_verifications")))
+        phones = {read_value(value, "phone_verifications.phone") for value in connection.scalars(text("SELECT phone FROM phone_verifications"))}
         assert only.phone not in phones and pending.phone not in phones
         assert {shared.phone, unrelated.phone} <= phones
 
@@ -521,8 +524,8 @@ def test_reset_restores_signup_states_and_fixed_codes_work(client, qa_db):
     with transaction() as connection:
         assert connection.scalar(text("""SELECT count(*) FROM notifications WHERE org_id=:org AND kind='join_requested'
             AND recipient_id=:teacher"""), {"org": org, "teacher": teacher.id}) == 2
-        assert connection.scalar(text("SELECT count(*) FROM accounts WHERE kakao_id=:kakao AND password_hash IS NULL"),
-                                 {"kakao": signup_states.kakao_id("sj")}) == 1
+        assert connection.scalar(text("SELECT count(*) FROM accounts WHERE kakao_id_index=:kakao AND password_hash IS NULL"),
+                                 {"kakao": index_value(signup_states.kakao_id("sj"), "accounts.kakao_id")}) == 1
     # 안내 표의 번호·코드·생년월일로 실제 가입 길을 탈 수 있어요. 비밀번호는 QA 비밀번호예요.
     father = accounts.by_phone(signup_states.phone("sj", 3))
     assert users.password_matches(father.password_hash, qa_sandbox.settings.qa_password)

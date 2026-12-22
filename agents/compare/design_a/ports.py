@@ -10,6 +10,7 @@ from typing import Literal, Protocol
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_rows
 from agents import dates
 from agents.graphs import answer
 from agents.guardrails.injection import suspicious_chunk
@@ -230,7 +231,7 @@ class Ports:
         return self._collect(picked)
 
     def _mask(self, body, *, all_names=False):
-        roster = self._rows("SELECT display_name,id=:child AS own FROM public.children WHERE org_id=:org")
+        roster = read_rows(self._rows("SELECT display_name,id=:child AS own FROM public.children WHERE org_id=:org"), "children")
         own = {r["display_name"] for r in roster if r["own"] and not all_names}
         return mask_child_names(body, [r["display_name"] for r in roster if r["display_name"] not in own])
 
@@ -499,8 +500,8 @@ class Ports:
     def note_payload(self, supplies):
         s = self.s
         classroom = self._rows("SELECT id,name FROM public.classrooms WHERE org_id=:org AND id=:class")[0]
-        roster = self._rows("""SELECT id AS child_id,display_name FROM public.children
-            WHERE org_id=:org AND classroom_id=:class ORDER BY created_at,id""")
+        roster = read_rows(self._rows("""SELECT id AS child_id,display_name FROM public.children
+            WHERE org_id=:org AND classroom_id=:class ORDER BY created_at,id"""), "children")
         requests = defaultdict(list)
         for r in self._rows("""
             SELECT r.id AS request_id,r.child_id,r.type,r.body AS text,r.care_detail,r.care_history

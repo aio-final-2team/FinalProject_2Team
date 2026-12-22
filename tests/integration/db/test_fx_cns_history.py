@@ -26,7 +26,10 @@ def test_same_thirty_comparison_records_have_no_omissions(db_engine, monkeypatch
     start = datetime(2026, 12, 14, 16, tzinfo=KST)
     history = [dict(id=key, request_id=key, start=start, end=start + timedelta(minutes=30),
                     status="confirmed", expected_end_at=None) for key in (booking, prior)]
-    monkeypatch.setattr(prep.records.users, "get_user", lambda _: actor)
+    monkeypatch.setattr(prep.records.users, "get_member", lambda _: actor)
+    # 임시 표의 가상 주체는 public.users에 없으므로 감사 저장 경계도 대역으로 받아요.
+    accesses = []
+    monkeypatch.setattr(prep.access_log, "record_access", lambda **fields: accesses.append(fields))
     monkeypatch.setattr(prep.records, "build_scope", lambda *a, **kw: None)
     monkeypatch.setattr(prep.ports, "consult_history", lambda *a: history)
     monkeypatch.setattr(prep.records, "care", lambda *a: [])
@@ -74,6 +77,9 @@ def test_same_thirty_comparison_records_have_no_omissions(db_engine, monkeypatch
                   missing=sum(r["missing"] for r in cases), other_denied=30)
     print("[TEST] comparison_sample=" + json.dumps(result, ensure_ascii=False))
     assert result["missing"] == 0, f"comparison omissions={result['missing']}/30"
+    assert [(entry["user"].id, entry.get("result", "ok")) for entry in accesses] == [
+        pair for _ in range(30) for pair in ((teacher, "ok"), (room, "denied"))
+    ]
 
 
 def test_range_keeps_date_boundaries_and_legacy_daily_limit(seeded_db, monkeypatch):

@@ -12,6 +12,7 @@ from PIL import Image
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from agents.photos.faces import Face
 from agents.photos import org_model
 from app import backend
@@ -223,9 +224,7 @@ def test_class_photo_permissions_cover_every_read_and_write(photo_env):
         foreign = uuid4()
         with transaction() as connection:
             connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"), {"id": foreign})
-            connection.execute(text("INSERT INTO users(id,org_id,role,login_id,display_name,password_hash) "
-                                    "VALUES (:id,:org,'director',:login,'[TEST] 원장','unused')"),
-                               {"id": foreign, "org": foreign, "login": str(foreign)})
+            connection.execute(text("INSERT INTO users(id,org_id,role,login_id,display_name,password_hash) VALUES (:id,:org,'director',:login,:_pii_name,'unused')"), {**({"id": foreign, "org": foreign, "login": str(foreign)}), '_pii_name': encrypt('[TEST] 원장', field='users.display_name')})
     assert client.get(photo["file_url"], headers=auth(seed.DIRECTOR if photo_env[0] == "mock" else foreign)).status_code == 404
 
 

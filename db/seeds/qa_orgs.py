@@ -8,6 +8,7 @@ from uuid import UUID
 from argon2 import PasswordHasher
 from sqlalchemy import text
 
+from app.core.pii_fields import FIELDS
 from app.core import media
 from app.core.consultation_video import new_room
 from app.core.config import settings
@@ -61,13 +62,15 @@ def signup_accounts(connection, org_id):
 
 
 def remove_signup_orphans(connection, account_ids):
+    from db.seeds.pii import phone_lookup, phone_value
     for account_id in account_ids:
         phone = connection.scalar(text("""DELETE FROM accounts a WHERE id=:id
             AND NOT EXISTS(SELECT 1 FROM users WHERE account_id=a.id)
             AND NOT EXISTS(SELECT 1 FROM join_requests WHERE account_id=a.id)
             AND NOT EXISTS(SELECT 1 FROM invites WHERE used_by_account=a.id) RETURNING phone"""), {"id": account_id})
         if phone:
-            connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": phone})
+            column, value = phone_lookup(connection, phone_value(connection, phone), "phone_verifications")
+            connection.execute(text(f"DELETE FROM phone_verifications WHERE {column}=:phone"), {"phone": value})
 
 
 def template(connection):
@@ -133,6 +136,9 @@ def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False
         rows = []
         for original in source.get(table, []):
             row = convert(original)
+            for field in FIELDS:
+                if not field.index_only and field.table == table and field.column in original:
+                    row[field.column] = original[field.column]
             if table == "organizations":
                 row["name"] = org["name"]
                 row["region"] = f"가상동네:{tag}"

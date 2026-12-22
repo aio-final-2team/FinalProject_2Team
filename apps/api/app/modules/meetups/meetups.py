@@ -2,6 +2,7 @@
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_value
 from app.core import meetups as rules
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -16,8 +17,8 @@ def render(connection, user, meetup, children):
     meetup["slots"] = [dict(s) for s in connection.execute(text(
         "SELECT id,start_at,end_at FROM class_meetup_slots WHERE meetup_id=:id ORDER BY start_at,id"),
         {"id": meetup["id"]}).mappings()]
-    users = dict(connection.execute(text("SELECT id,display_name FROM users WHERE org_id=:org AND is_active"),
-                                    {"org": user.org_id}).all())
+    users = {key: read_value(value, "users.display_name") for key, value in (dict(connection.execute(text("SELECT id,display_name FROM users WHERE org_id=:org AND is_active"),
+                                    {"org": user.org_id}).all())).items()}
     rsvps = dict(connection.execute(text("SELECT guardian_id,attendance FROM class_meetup_rsvps WHERE meetup_id=:id"),
                                     {"id": meetup["id"]}).all())
     return rules.view(meetup, children, users, rsvps)

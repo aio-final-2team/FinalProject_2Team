@@ -15,6 +15,9 @@ def get_account(account_id):
     return store.state().accounts.get(account_id)
 
 
+get_profile = get_account
+
+
 def by_phone(phone):
     return next((a for a in store.state().accounts.values() if a.phone == phone and a.is_active), None)
 

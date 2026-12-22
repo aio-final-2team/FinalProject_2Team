@@ -5,6 +5,7 @@ from collections import defaultdict
 from sqlalchemy import text
 
 from app.core.care import care_view
+from app.core.pii_fields import read_rows
 from app.modules.daily_notes import review
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.runner import care_requests
@@ -42,12 +43,13 @@ def for_class(conn, user, room, day):
     """), values).mappings().one_or_none()
     if not entry or not review.active(conn, entry["id"]):
         return {}
-    children = conn.scalars(text("""
-        SELECT c.id FROM children c LEFT JOIN daily_notes n
+    children = sorted(read_rows(conn.execute(text("""
+        SELECT c.id,c.display_name FROM children c LEFT JOIN daily_notes n
           ON (n.org_id,n.input_id,n.child_id)=(c.org_id,:input,c.id)
         WHERE c.org_id=:org AND c.classroom_id=:room AND (n.status<>'sent' OR (:failed AND n.id IS NULL))
-        ORDER BY c.display_name,c.id
-    """), dict(values, input=entry["id"], failed=entry["draft_status"] == "failed")).all()
+        ORDER BY c.id
+    """), dict(values, input=entry["id"], failed=entry["draft_status"] == "failed")).mappings(), "children"),
+                      key=lambda child: (child["display_name"], child["id"]))
     if not children:
         return {}
     target = review.user_scope(conn, user, room)
@@ -58,7 +60,8 @@ def for_class(conn, user, room, day):
         requests[r["child_id"]].append({"type": r["type"], "care": state})
     pictured = _photographed(conn, target, day)
     gaps = {}
-    for key in children:
+    for child_row in children:
+        key = child_row["id"]
         child = {"memo": memos.get(str(key)), "requests": requests[key]}
         if fields := note_fields(entry, child, key in pictured):
             gaps[key] = fields

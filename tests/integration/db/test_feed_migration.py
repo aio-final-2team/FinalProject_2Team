@@ -7,6 +7,7 @@ from alembic import command
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.pii_fields import read_row
 from app.mock import seed
 from db.seeds.demo import seed_demo
 from tests.integration.db.test_migrations import HEAD_CATALOG, HEAD_REVISION, catalog, schema_dump
@@ -24,8 +25,8 @@ def test_feed_revision_backfill_constraints_and_previous_revision_roundtrip(db_e
     with db_engine.begin() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == HEAD_REVISION
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert dict(connection.execute(text("SELECT * FROM children WHERE id=:id"),
-                                       {"id": seed.CHILD}).mappings().one()) == {
+        assert read_row(connection.execute(text("SELECT * FROM children WHERE id=:id"),
+                                       {"id": seed.CHILD}).mappings().one(), "children") == {
             **original, "profile_photo_path": None, "birth_date": None, "withdrawn_at": None}
         assert not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM information_schema.columns "
                                           "WHERE table_name='children' AND column_name='photo_scope')"))

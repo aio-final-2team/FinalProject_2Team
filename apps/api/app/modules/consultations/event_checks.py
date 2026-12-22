@@ -37,7 +37,7 @@ def _assigned_incident(conn, incident, dispatch):
     doc = ports.document_row(conn, org, incident.source_id)
     if not doc or doc["classroom_ids"] or doc["uploaded_by"] != scope.actor_id:
         return incident
-    uploader = users.get_user(scope.actor_id)
+    uploader = users.get_member(scope.actor_id)
     if not uploader or uploader.role != "teacher" or not uploader.is_active or uploader.org_id != org:
         return incident
     actor = dispatch["teacher_id"] or conn.scalar(text("""
@@ -48,7 +48,7 @@ def _assigned_incident(conn, incident, dispatch):
 
 def _target(conn, org, incident, event_key):
     scope = incident.scope
-    actor = users.get_user(scope.actor_id)
+    actor = users.get_member(scope.actor_id)
     if (org != incident.org_id or incident.request_type or scope.guardian_id or not actor
             or actor.role not in ("teacher", "director") or not isinstance(incident.source_id, UUID)
             or incident.source_kind not in ("event_check", "daily_note")

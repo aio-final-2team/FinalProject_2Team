@@ -3,6 +3,8 @@
 from argon2 import PasswordHasher
 from sqlalchemy import text
 
+
+from db.seeds.pii import name_value
 from app.core.constants import CONSENT_VERSION
 from app.core.consents import required_items
 from app.mock import seed
@@ -17,12 +19,14 @@ def seed_neighborhood(connection, org=seed.ORG, convert=lambda value: value, *, 
                                                        seed.NEIGHBORHOOD_PARENT, seed.NEIGHBORHOOD_CHILD))
     args = {"org": neighbor, "class": classroom, "parent": parent, "child": child, "name": name, "region": region,
             "login": prefix + seed.NEIGHBORHOOD_USER["login_id"], "hash": PasswordHasher().hash(password)}
+    args.update(parent_name=name_value(connection, "새싹 보호자", "users.display_name"),
+                child_name=name_value(connection, "새싹", "children.display_name"))
     for sql in (
         "INSERT INTO organizations(id,name,region,is_virtual) VALUES (:org,:name,:region,true) ON CONFLICT DO NOTHING",
         "INSERT INTO classrooms(id,org_id,name,age_group,school_year) VALUES (:class,:org,'새싹반',4,2026) ON CONFLICT DO NOTHING",
         """INSERT INTO users(id,org_id,role,login_id,display_name,password_hash)
-           VALUES (:parent,:org,'parent',:login,'새싹 보호자',:hash) ON CONFLICT DO NOTHING""",
-        """INSERT INTO children(id,org_id,classroom_id,display_name,is_virtual) VALUES (:child,:org,:class,'새싹',true)
+           VALUES (:parent,:org,'parent',:login,:parent_name,:hash) ON CONFLICT DO NOTHING""",
+        """INSERT INTO children(id,org_id,classroom_id,display_name,is_virtual) VALUES (:child,:org,:class,:child_name,true)
            ON CONFLICT DO NOTHING""",
         """INSERT INTO child_guardians(child_id,org_id,user_id,relation) SELECT :child,:org,:parent,'other'
            WHERE NOT EXISTS(SELECT 1 FROM events WHERE org_id=:org AND action='photo_scope_changed'
@@ -32,7 +36,7 @@ def seed_neighborhood(connection, org=seed.ORG, convert=lambda value: value, *, 
     if connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
             WHERE table_schema='public' AND table_name='children' AND column_name='birth_date')""")):
         connection.execute(text("UPDATE children SET birth_date=:birth WHERE id=:child AND birth_date IS NULL"),
-                           {"child": child, "birth": seed.CHILDREN[0]["birth_date"]})
+                           {"child": child, "birth": name_value(connection, seed.CHILDREN[0]["birth_date"], "children.birth_date")})
     for item in required_items("parent"):
         connection.execute(text("""INSERT INTO user_consents(org_id,user_id,item,terms_version)
             VALUES (:org,:parent,:item,:version) ON CONFLICT DO NOTHING"""),

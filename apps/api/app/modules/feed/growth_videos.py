@@ -4,14 +4,15 @@ from contextlib import contextmanager
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_row
 from app.core.db import transaction
 
 
 @contextmanager
 def session(child_id):
     with transaction() as connection:
-        child = connection.execute(text("SELECT * FROM children WHERE id=:id FOR UPDATE"),
-                                   {"id": child_id}).mappings().one_or_none()
+        child = read_row(connection.execute(text("SELECT * FROM children WHERE id=:id FOR UPDATE"),
+                                   {"id": child_id}).mappings().one_or_none(), "children")
         yield Videos(connection, child)
 
 

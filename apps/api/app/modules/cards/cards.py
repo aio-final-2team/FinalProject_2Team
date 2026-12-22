@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.orchestration import flow_audit
+from app.core.pii_fields import read_row
 from app.core import scope
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -690,12 +691,12 @@ def reassign(user, card_id, body):
         raise ApiError(403, "FORBIDDEN_ROLE")
     with locked(user, card_id) as (connection, card, req):
         target = (
-            connection.execute(
+            read_row(connection.execute(
                 text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org AND role='teacher' AND is_active FOR SHARE"),
                 {"id": body.assignee_id, "org": user.org_id},
             )
             .mappings()
-            .one_or_none()
+            .one_or_none(), "users")
         )
         if target is None:
             scope._checked(user, None, False, "assignee", body.assignee_id)

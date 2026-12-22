@@ -2,6 +2,7 @@
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_rows
 from app.core import scope
 from app.core.care import care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
@@ -25,11 +26,11 @@ def view(connection, req):
 
 
 def _guardians(connection, org_id, child_id):
-    return [dict(row) for row in connection.execute(text("""
+    return sorted(read_rows(connection.execute(text("""
         SELECT u.id,u.display_name,g.relation FROM child_guardians g JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
         WHERE g.org_id=:org AND g.child_id=:child AND u.role='parent' AND u.is_active
-        ORDER BY u.display_name,u.id
-    """), {"org": org_id, "child": child_id}).mappings()]
+        ORDER BY u.id
+    """), {"org": org_id, "child": child_id}).mappings(), "users"), key=lambda row: (row["display_name"], row["id"]))
 
 
 def guardians(user, child_id):
@@ -125,7 +126,7 @@ def listing(user, classroom_id, status, page, size, sort):
     with transaction() as connection:
         if classroom_id:
             scope.classroom_in_scope(user, classroom_id, connection=connection)
-        rows = connection.execute(text("""
+        rows = read_rows(connection.execute(text("""
             SELECT r.*,c.display_name AS child_name FROM requests r
             JOIN children c ON (c.id,c.org_id)=(r.child_id,r.org_id)
             WHERE r.org_id=:org AND r.type IN ('medication','pickup')
@@ -137,7 +138,7 @@ def listing(user, classroom_id, status, page, size, sort):
                   AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)))
             ORDER BY r.created_at DESC,r.id DESC
         """), {"org": user.org_id, "class": classroom_id, "status": status,
-               "user": user.id, "director": user.role == "director"}).mappings().all()
+               "user": user.id, "director": user.role == "director"}).mappings().all(), child_name="children.display_name")
         rows = sorted(rows, key=lambda r: (r[sort.lstrip("-")], str(r["id"])), reverse=sort.startswith("-"))
         return {"items": [{**{k: r[k] for k in ("id", "type", "title", "status", "created_at", "updated_at", "child_id", "child_name")},
                            "status_label": staff_label(r["status"], r["type"],

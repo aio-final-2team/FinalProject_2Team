@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.core.pii_fields import read_row
 from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, consents, users
 from app.core.constants import CONSENT_VERSION
@@ -26,7 +27,7 @@ def lock_org(connection, org_id):
 
 
 def context(connection, org_id):
-    children = {r["id"]: dict(r) for r in connection.execute(text("""
+    children = {r["id"]: read_row(r, "children") for r in connection.execute(text("""
         SELECT c.*, ARRAY(SELECT g.user_id FROM child_guardians g
           WHERE (g.child_id,g.org_id)=(c.id,c.org_id)) AS guardian_ids FROM children c WHERE c.org_id=:org
     """), {"org": org_id}).mappings()}
@@ -111,7 +112,7 @@ def _save(conn, photo, children, consented, score, faces):
 
 
 def _check_scope(conn, org_id, scope):
-    actor = users.get_user(scope.actor_id)
+    actor = users.get_member(scope.actor_id)
     if scope.org_id != org_id or scope.guardian_id or not actor or actor.role not in ("teacher", "director"):
         raise PermissionError("같은 원 교직원 전용")
     build_scope(conn, org_id, actor, classroom_id=scope.classroom_id, child_id=scope.child_id)

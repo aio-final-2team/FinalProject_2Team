@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import index_value
 
 from app.core import access_log, config, log_policy, users
 from app.mock import seed
@@ -54,7 +55,7 @@ def test_auth_limits(db_client, seeded_db):
         assert db_client.post(url + "start", json={"phone": PHONE}).status_code == 202
     for values, status in [("expires_at=now()", 422), ("attempts=5", 429)]:
         with seeded_db.begin() as c:
-            c.execute(text(f"UPDATE phone_verifications SET {values} WHERE phone=:phone"), dict(phone=PHONE))
+            c.execute(text(f"UPDATE phone_verifications SET {values} WHERE phone_index=:phone"), dict(phone=index_value(PHONE, "phone_verifications.phone")))
         assert db_client.post(url + "verify", json=dict(phone=PHONE, code="555555")).status_code == status
     rows = audit(seeded_db)
     assert [r.result for r in rows] == ["ok", "reissued", "CODE_EXPIRED", "LOCKED"]

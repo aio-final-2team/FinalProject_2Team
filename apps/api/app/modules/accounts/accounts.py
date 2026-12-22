@@ -8,6 +8,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.core import access_log, media, signup, sms
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import index_value, read_row, read_rows, write_row
 from app.core.constants import CONSENT_VERSION, SIGNUP_PHONE_MESSAGE, SIGNUP_PHONE_WINDOW_SECONDS
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -15,39 +17,52 @@ from app.core.log_policy import row_counts
 from app.core.signup import Account
 
 
+# 일반 계정 조회에는 비밀번호 해시를 넣지 않아요. 인증 조회만 명시적으로 더해요.
+PROFILE_COLUMNS = "id,phone,display_name,kakao_id,token_version,is_active,phone_verified_at,created_at,deleted_at,join_failures"
+
+
+def _account(connection, where, params, *, credentials=False, lock=False):
+    columns = PROFILE_COLUMNS + (",password_hash" if credentials else "")
+    row = read_row(connection.execute(text(f"SELECT {columns} FROM accounts WHERE {where}" +
+                         (" FOR UPDATE" if lock else "")), params).mappings().one_or_none(), "accounts")
+    return Account(**row) if row else None
+
+
 def get_account(account_id):
+    """자격 정보를 확인할 때만 쓰는 인증 전용 조회예요."""
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM accounts WHERE id=:id"),
-                                 {"id": account_id}).mappings().one_or_none()
-        return Account(**row) if row else None
+        return _account(connection, "id=:id", {"id": account_id}, credentials=True)
+
+
+def get_profile(account_id):
+    with transaction() as connection:
+        return _account(connection, "id=:id", {"id": account_id})
 
 
 def by_phone(phone):
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM accounts WHERE phone=:phone AND is_active"),
-                                 {"phone": phone}).mappings().one_or_none()
-        return Account(**row) if row else None
+        return _account(connection, "phone_index=:phone AND is_active",
+                        {"phone": index_value(signup.normalize_phone(phone), "accounts.phone")}, credentials=True)
 
 
 def by_kakao(kakao_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM accounts WHERE kakao_id=:kakao AND is_active"),
-                                 {"kakao": kakao_id}).mappings().one_or_none()
-        return Account(**row) if row else None
+        return _account(connection, "kakao_id_index=:kakao AND is_active",
+                        {"kakao": index_value(kakao_id, "accounts.kakao_id")})
 
 
-def _locked_account(connection, account_id):
-    row = connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
-                             {"id": account_id}).mappings().one_or_none()
-    return signup.active_account(Account(**row) if row else None)
+def _locked_account(connection, account_id, *, credentials=False):
+    return signup.active_account(_account(connection, "id=:id", {"id": account_id},
+                                         credentials=credentials, lock=True))
 
 
 def link_kakao(account_id, kakao_id):
     try:
         with transaction() as connection:
             _locked_account(connection, account_id)
-            connection.execute(text("UPDATE accounts SET kakao_id=:kakao WHERE id=:id"),
-                               {"id": account_id, "kakao": kakao_id})
+            connection.execute(text("UPDATE accounts SET kakao_id=:kakao,kakao_id_index=:kakao_index WHERE id=:id"),
+                               {"id": account_id, "kakao": encrypt(kakao_id, field="accounts.kakao_id"),
+                                "kakao_index": index_value(kakao_id, "accounts.kakao_id")})
     except IntegrityError as exc:
         if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) != "accounts_kakao_id_key":
             raise
@@ -56,8 +71,8 @@ def link_kakao(account_id, kakao_id):
 
 def unlink_kakao(account_id):
     with transaction() as connection:
-        signup.check_unlink(_locked_account(connection, account_id))
-        connection.execute(text("UPDATE accounts SET kakao_id=NULL WHERE id=:id"), {"id": account_id})
+        signup.check_unlink(_locked_account(connection, account_id, credentials=True))
+        connection.execute(text("UPDATE accounts SET kakao_id=NULL,kakao_id_index=NULL WHERE id=:id"), {"id": account_id})
 
 
 def _delete_content(connection, member):
@@ -93,10 +108,10 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
     from app.modules.feed.feed import record
     from app.modules.photos.class_photos import lock_org
     names = []
-    account = _locked_account(connection, account_id)
+    account = _locked_account(connection, account_id, credentials=check)
     key = {"account": account_id}
-    members = list(connection.execute(text("SELECT * FROM users WHERE account_id=:account ORDER BY org_id,id"),
-                                      key).mappings())
+    members = read_rows(connection.execute(text("SELECT id,org_id,role,display_name,account_id,is_active,token_version FROM users WHERE account_id=:account ORDER BY org_id,id"),
+                                      key).mappings(), "users")
     # 같은 원 원장들의 동시 탈퇴와 사진 작업을 원 순서대로 잠가요.
     for org in sorted({m["org_id"] for m in members}):
         connection.execute(text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"), {"org": org})
@@ -116,9 +131,9 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
                    videos=f"growth_videos WHERE requester_id IN {mine}", consents=f"user_consents WHERE user_id IN {mine}",
                    guardians=f"child_guardians WHERE user_id IN {mine}", rules=f"memory_rules WHERE owner_id IN {mine}",
                    memories=f"memories WHERE owner_id IN {mine} AND (content<>'' OR structured<>'{{}}'::jsonb)",
-                   joins="join_requests WHERE account_id=:account", phones="phone_verifications WHERE phone=:phone",
+                   joins="join_requests WHERE account_id=:account", phones="phone_verifications WHERE phone_index=:phone",
                    identity="accounts WHERE id=:account AND (phone IS NOT NULL OR kakao_id IS NOT NULL OR password_hash IS NOT NULL)")
-    params = dict(key, phone=account.phone)
+    params = dict(key, phone=index_value(account.phone, "phone_verifications.phone"))
     before = row_counts(connection, targets, params)
     for member in members:
         names.extend(_delete_content(connection, member))
@@ -138,7 +153,7 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
     connection.execute(text("UPDATE users SET is_active=false,token_version=token_version+1,last_used_at=NULL WHERE account_id=:account"), key)
     connection.execute(text("DELETE FROM join_requests WHERE account_id=:account"), key)
     connection.execute(text("""UPDATE invites SET revoked_at=coalesce(revoked_at,now()) WHERE used_at IS NULL AND
-        (phone=:phone OR created_by IN (SELECT id FROM users WHERE account_id=:account))"""), {**key, "phone": account.phone})
+        (phone_index=:phone OR created_by IN (SELECT id FROM users WHERE account_id=:account))"""), {**key, "phone": index_value(account.phone, "invites.phone")})
     auto_tags = 0
     for child in children:
         agreed = connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM child_guardians g
@@ -154,10 +169,10 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
             left = row_counts(connection, source, child)
             if tagged and left:
                 auto_tags += tagged["n"] - left["n"]
-    connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone})
-    connection.execute(text("""UPDATE accounts SET phone=NULL,password_hash=NULL,kakao_id=NULL,phone_verified_at=NULL,
-        display_name='탈퇴한 사용자',is_active=false,deleted_at=now(),token_version=token_version+1,join_failures='{}'
-        WHERE id=:account"""), key)
+    connection.execute(text("DELETE FROM phone_verifications WHERE phone_index=:phone"), {"phone": index_value(account.phone, "phone_verifications.phone")})
+    connection.execute(text("""UPDATE accounts SET phone=NULL,phone_index=NULL,password_hash=NULL,kakao_id=NULL,kakao_id_index=NULL,phone_verified_at=NULL,
+        display_name=:gone_name,is_active=false,deleted_at=now(),token_version=token_version+1,join_failures='{}'
+        WHERE id=:account"""), {**key, "gone_name": encrypt("탈퇴한 사용자", field="accounts.display_name")})
     for member in members:
         record(connection, SimpleNamespace(**member), "member_withdrawn")
     after = row_counts(connection, targets, params)
@@ -174,32 +189,36 @@ def _phone_lock(connection, phone):
 
 
 def start_phone(phone):
+    phone = signup.normalize_phone(phone)
+    phone_index = index_value(phone, "phone_verifications.phone")
     with transaction() as connection:
-        _phone_lock(connection, phone)
+        _phone_lock(connection, phone_index)
         count = connection.scalar(text("""
-            SELECT count(*) FROM phone_verifications WHERE phone=:phone AND purpose='signup' AND created_at>:since
-        """), {"phone": phone, "since": signup.now() - timedelta(seconds=SIGNUP_PHONE_WINDOW_SECONDS)})
+            SELECT count(*) FROM phone_verifications WHERE phone_index=:phone AND purpose='signup' AND created_at>:since
+        """), {"phone": phone_index, "since": signup.now() - timedelta(seconds=SIGNUP_PHONE_WINDOW_SECONDS)})
         row, code = signup.phone_challenge(phone, count)
         sms.send(phone, SIGNUP_PHONE_MESSAGE.format(code=code))
-        connection.execute(text("UPDATE phone_verifications SET expires_at=least(expires_at,:at) WHERE phone=:phone"),
-                           {"phone": phone, "at": row.created_at})
+        connection.execute(text("UPDATE phone_verifications SET expires_at=least(expires_at,:at) WHERE phone_index=:phone"),
+                           {"phone": phone_index, "at": row.created_at})
         connection.execute(text("""
-            INSERT INTO phone_verifications(id,phone,purpose,code_hash,expires_at,created_at)
-            VALUES (:id,:phone,'signup',:code_hash,:expires_at,:created_at)
-        """), vars(row))
+            INSERT INTO phone_verifications(id,phone,phone_index,purpose,code_hash,expires_at,created_at)
+            VALUES (:id,:phone,:phone_index,'signup',:code_hash,:expires_at,:created_at)
+        """), write_row(vars(row), "phone_verifications"))
         if count:
             access_log.mark(result="reissued")
         return code
 
 
 def verify_phone(phone, code):
+    phone = signup.normalize_phone(phone)
+    phone_index = index_value(phone, "phone_verifications.phone")
     with transaction() as connection:
-        _phone_lock(connection, phone)
+        _phone_lock(connection, phone_index)
         found = connection.execute(text("""
-            SELECT * FROM phone_verifications WHERE phone=:phone AND purpose='signup' AND verified_at IS NULL
+            SELECT id,phone,purpose,code_hash,expires_at,created_at,attempts,verified_at FROM phone_verifications WHERE phone_index=:phone AND purpose='signup' AND verified_at IS NULL
             ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE
-        """), {"phone": phone}).mappings().one_or_none()
-        row = signup.PhoneVerification(**found) if found else None
+        """), {"phone": phone_index}).mappings().one_or_none()
+        row = signup.PhoneVerification(**read_row(found, "phone_verifications")) if found else None
         error = signup.check_phone_code(row, code)
         if row:
             connection.execute(text("UPDATE phone_verifications SET attempts=:attempts,verified_at=:verified_at WHERE id=:id"),
@@ -209,18 +228,18 @@ def verify_phone(phone, code):
 
 
 def create_account(phone, display_name, password_hash, kakao_id):
+    values = write_row({"phone": signup.normalize_phone(phone), "display_name": display_name,
+                        "kakao_id": kakao_id, "password": password_hash, "at": signup.now()}, "accounts")
     try:
         with transaction() as connection:
-            connection.execute(text("UPDATE accounts SET phone=NULL WHERE phone=:phone AND NOT is_active"), {"phone": phone})
+            connection.execute(text("UPDATE accounts SET phone=NULL,phone_index=NULL WHERE phone_index=:phone_index AND NOT is_active"), values)
             if kakao_id:
-                connection.execute(text("UPDATE accounts SET kakao_id=NULL WHERE kakao_id=:kakao AND NOT is_active"),
-                                   {"kakao": kakao_id})
-            row = connection.execute(text("""
-                INSERT INTO accounts(phone,display_name,password_hash,kakao_id,phone_verified_at)
-                VALUES (:phone,:name,:password,:kakao,:at) RETURNING *
-            """), {"phone": phone, "name": display_name, "password": password_hash,
-                   "kakao": kakao_id, "at": signup.now()}).mappings().one()
-            return Account(**row)
+                connection.execute(text("UPDATE accounts SET kakao_id=NULL,kakao_id_index=NULL WHERE kakao_id_index=:kakao_id_index AND NOT is_active"), values)
+            account_id = connection.scalar(text("""
+                INSERT INTO accounts(phone,phone_index,display_name,password_hash,kakao_id,kakao_id_index,phone_verified_at)
+                VALUES (:phone,:phone_index,:display_name,:password,:kakao_id,:kakao_id_index,:at) RETURNING id
+            """), values)
+            return _account(connection, "id=:id", {"id": account_id}, credentials=True)
     except IntegrityError as exc:
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
         if constraint == "accounts_phone_key":
@@ -233,8 +252,8 @@ def create_account(phone, display_name, password_hash, kakao_id):
 def pending_invites(phone):
     with transaction() as connection:
         return connection.scalar(text("""
-            SELECT count(*) FROM invites WHERE phone=:phone AND expires_at>:now AND used_at IS NULL AND revoked_at IS NULL
-        """), {"phone": phone, "now": signup.now()})
+            SELECT count(*) FROM invites WHERE phone_index=:phone AND expires_at>:now AND used_at IS NULL AND revoked_at IS NULL
+        """), {"phone": index_value(signup.normalize_phone(phone), "invites.phone"), "now": signup.now()})
 
 
 def memberships(account_id, *, user_id=None):

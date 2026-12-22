@@ -44,7 +44,7 @@ def join(body: JoinIn, response: Response, account: CurrentAccount = Depends(sig
     if request:
         response.status_code = 202
         return {"join_request": request}
-    return account_login(backend.accounts.get_account(account.id), user_id)
+    return account_login(backend.accounts.get_profile(account.id), user_id)
 
 
 @router.get("/join-requests", response_model=JoinRequestList, responses=errors(401, 403))

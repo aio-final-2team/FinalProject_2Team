@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from agents.photos.org_model import forget
 from app.core.db import transaction
+from app.core.pii_fields import index_value, read_value
 from app.maintenance.withdraw_child import remove_files
 from app.modules.photos.class_photos import lock_org
 from db.seeds.qa_orgs import DELETE_ORDER, remove_signup_orphans, signup_accounts
@@ -50,15 +51,16 @@ def purge(org_id, apply=False):
             EXCEPT SELECT path FROM files WHERE org_id<>:org
         """), key))
         # 공용 계정과 인증 기록은 미리보기에서도 빼요.
-        exclusive = connection.execute(text("""
-            WITH orphan_accounts AS (SELECT a.phone
+        orphan_phones = connection.scalars(text("""SELECT a.phone
             FROM accounts a WHERE a.id=ANY(:accounts)
             AND NOT EXISTS(SELECT 1 FROM users WHERE account_id=a.id AND org_id<>:org)
             AND NOT EXISTS(SELECT 1 FROM join_requests WHERE account_id=a.id AND org_id<>:org)
-            AND NOT EXISTS(SELECT 1 FROM invites WHERE used_by_account=a.id AND org_id<>:org))
-            SELECT (SELECT count(*) FROM orphan_accounts),
-                   (SELECT count(*) FROM phone_verifications WHERE phone IN (SELECT phone FROM orphan_accounts))
-        """), {**key, "accounts": accounts}).one()
+            AND NOT EXISTS(SELECT 1 FROM invites WHERE used_by_account=a.id AND org_id<>:org)
+        """), {**key, "accounts": accounts}).all()
+        phone_indices = [index_value(read_value(phone, "accounts.phone"), "phone_verifications.phone")
+                         for phone in orphan_phones if phone is not None]
+        exclusive = (len(orphan_phones), connection.scalar(text(
+            "SELECT count(*) FROM phone_verifications WHERE phone_index=ANY(:phones)"), {"phones": phone_indices}))
         if apply:
             counts = delete_in(connection, org_id, accounts)
         else:

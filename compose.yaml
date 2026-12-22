@@ -45,6 +45,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-32-bytes-min}
       JWT_ACCESS_TTL_HOURS: ${JWT_ACCESS_TTL_HOURS:-12}
       JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-30}
+      PII_KEYS: ${PII_KEYS:-}
+      PII_ACTIVE_KEY: ${PII_ACTIVE_KEY:-}
+      PII_INDEX_KEY: ${PII_INDEX_KEY:-}
       SMS_PROVIDER: ${SMS_PROVIDER:-mock}
       BUSINESS_VERIFIER: ${BUSINESS_VERIFIER:-mock}
       NTS_API_KEY: ${NTS_API_KEY:-}

@@ -16,7 +16,7 @@ def test_develop_and_enrollment_upgrade_downgrade_upgrade(db_engine, alembic_con
     command.upgrade(alembic_config, "head")
     face_schema = schema_dump()
     with db_engine.connect() as conn:
-        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0049"
+        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0052"
         assert conn.scalar(text("SELECT count(*) FROM pg_trigger WHERE tgname='face_enrollment_consent_revoked'")) == 1
     command.downgrade(alembic_config, "0047")
     assert schema_dump() == prior_schema

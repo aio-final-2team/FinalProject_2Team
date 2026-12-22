@@ -12,6 +12,7 @@ from typing import Annotated, Literal, Protocol
 from pydantic import ConfigDict, Field, create_model
 from sqlalchemy import text
 
+from app.core.pii_fields import read_rows
 from agents import consultations, dates
 from agents.graphs import answer, daily_note, gather
 from agents.guardrails.injection import suspicious_chunk
@@ -272,7 +273,7 @@ class Toolbox:
         return self.s.day(value, before=DAYS_BEFORE)
 
     def _mask(self, body, *, all_names=False):
-        names = self._rows("SELECT display_name,id=:child AS own FROM public.children WHERE org_id=:org")
+        names = read_rows(self._rows("SELECT display_name,id=:child AS own FROM public.children WHERE org_id=:org"), "children")
         own = {r["display_name"] for r in names if r["own"] and not all_names}
         return mask_child_names(body, [r["display_name"] for r in names if r["display_name"] not in own])
 

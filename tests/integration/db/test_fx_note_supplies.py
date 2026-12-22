@@ -14,6 +14,7 @@ from sqlalchemy import text
 from app.api.schemas import actions
 from app.api.schemas.actions import NoteDraftIn
 from app.core import config, schedule, users
+from app.core.pii_fields import write_row
 from app.mock import seed
 from app.modules.daily_notes import notes, review, runner, stub_writer
 from app.modules.documents.parsing import parse_document
@@ -87,7 +88,9 @@ def test_blank_supplies_preserves_confirmed_notice_for_every_child(seeded_db, mo
     with seeded_db.begin() as conn:
         if room == seed.CLASS_SUN:
             conn.execute(text("""INSERT INTO children(org_id,classroom_id,display_name)
-                SELECT :org,:room,'[TEST] 아이 ' || i FROM generate_series(1,19) i"""), dict(org=seed.ORG, room=room))
+                VALUES (:org,:room,:display_name)"""),
+                [write_row(dict(org=seed.ORG, room=room, display_name=f"[TEST] 아이 {i}"), "children")
+                 for i in range(1, 20)])
         key = upload(conn, "\n\n".join(c.content for c in parsed.chunks), room,
                      title=parsed.meta.title, effective=parsed.meta.effective_from)
     run = start(monkeypatch, day, room)

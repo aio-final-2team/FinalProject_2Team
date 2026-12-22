@@ -7,8 +7,10 @@ from datetime import timedelta
 from uuid import uuid5
 
 from sqlalchemy import text
+
 from sqlalchemy.exc import IntegrityError
 
+from db.seeds.pii import contact_values, contacts_schema, name_value, phone_lookup
 from app.core import signup
 from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
@@ -48,6 +50,7 @@ def kakao_id(tag):
 
 def seed_signup_states(connection, org, password):
     tag, at = org["tag"], signup.now()
+    encrypted = contacts_schema(connection)
     org_id = qa_id(tag, seed.ORG)
     director = qa_id(tag, next(u["id"] for u in seed.USERS if u["role"] == "director"))
     children = {c["display_name"]: c for c in seed.CHILDREN}
@@ -58,26 +61,28 @@ def seed_signup_states(connection, org, password):
     def account(slot, name, *, password_hash=password, kakao=None, active=True, days=7):
         from db.seeds.qa_orgs import remove_signup_orphans
         account_id, number_ = new_id("account", slot), phone(tag, slot)
+        phone_column, phone_key = phone_lookup(connection, number_, "accounts")
         # 탈퇴 뒤 같은 번호로 새로 가입하고 어디에도 들어가지 않은 계정은 비워 자리를 돌려놓아요.
         remove_signup_orphans(connection, connection.scalars(text(
-            "SELECT id FROM accounts WHERE phone=:phone AND id<>:id"), {"phone": number_, "id": account_id}).all())
-        connection.execute(text("""
-            INSERT INTO accounts(id,phone,phone_verified_at,display_name,password_hash,kakao_id,is_active,created_at,deleted_at)
-            VALUES (:id,:phone,:verified,:name,:password,:kakao,:active,:created,:deleted)
+            f"SELECT id FROM accounts WHERE {phone_column}=:phone AND id<>:id"), {"phone": phone_key, "id": account_id}).all())
+        connection.execute(text(f"""
+            INSERT INTO accounts(id,phone,phone_verified_at,display_name,password_hash,kakao_id,is_active,created_at,deleted_at{",phone_index,kakao_id_index" if encrypted else ""})
+            VALUES (:id,:phone,:verified,:name,:password,:kakao_id,:active,:created,:deleted{",:phone_index,:kakao_id_index" if encrypted else ""})
             ON CONFLICT (id) DO UPDATE SET phone=excluded.phone,phone_verified_at=excluded.phone_verified_at,
                 display_name=excluded.display_name,password_hash=excluded.password_hash,kakao_id=excluded.kakao_id,
-                is_active=excluded.is_active,deleted_at=excluded.deleted_at,join_failures='{}',
+                is_active=excluded.is_active,deleted_at=excluded.deleted_at,join_failures='{{}}',
                 token_version=accounts.token_version+1
-        """), {"id": account_id, "phone": number_ if active else None, "verified": at - timedelta(days=days) if active else None,
-               "name": name, "password": password_hash if active else None, "kakao": kakao, "active": active,
-               "created": at - timedelta(days=days), "deleted": None if active else at - timedelta(days=days - 2)})
+                {",phone_index=excluded.phone_index,kakao_id_index=excluded.kakao_id_index" if encrypted else ""}
+        """), contact_values(connection, {"id": account_id, "phone": number_ if active else None, "verified": at - timedelta(days=days) if active else None,
+               "name": name_value(connection, name, "accounts.display_name"), "password": password_hash if active else None, "kakao_id": kakao, "active": active,
+               "created": at - timedelta(days=days), "deleted": None if active else at - timedelta(days=days - 2)}, "accounts"))
         return account_id
 
     def member(account_id, name, role, *, org=org_id, key="member", active=True):
         return connection.scalar(text("""
             INSERT INTO users(id,account_id,org_id,role,display_name,is_active) VALUES (:id,:account,:org,:role,:name,:active)
             ON CONFLICT (account_id,org_id,role) DO UPDATE SET is_active=excluded.is_active RETURNING id
-        """), {"id": new_id(key, account_id), "account": account_id, "org": org, "role": role, "name": name, "active": active})
+        """), {"id": new_id(key, account_id), "account": account_id, "org": org, "role": role, "name": name_value(connection, name, "users.display_name"), "active": active})
 
     def person(slot, kind, child_name, relation, label, days, name, state):
         child = children[child_name] if child_name else None
@@ -94,11 +99,11 @@ def seed_signup_states(connection, org, password):
                   "revoked": created + timedelta(days=1) if state == "revoked" else None,
                   "used_by": account_id if state in ("approved", "joined") else None,
                   "used": created + timedelta(days=1) if state in ("approved", "joined") else None}
-        connection.execute(text("""
+        connection.execute(text(f"""
             INSERT INTO invites(id,org_id,kind,phone,child_id,relation,code_hash,expires_at,created_by,
-                used_by_account,used_at,revoked_at,created_at)
-            VALUES (:id,:org,:kind,:phone,:child,:relation,:hash,:expires,:by,:used_by,:used,:revoked,:created)
-        """), invite)
+                used_by_account,used_at,revoked_at,created_at{",phone_index" if encrypted else ""})
+            VALUES (:id,:org,:kind,:phone,:child,:relation,:hash,:expires,:by,:used_by,:used,:revoked,:created{",:phone_index" if encrypted else ""})
+        """), contact_values(connection, invite, "invites"))
         _event(connection, org_id, inviter, "invite_created", invite_id=invite["id"], kind=kind)
         if state == "joined":
             # 이 원 선생님이면서 이웃 원 보호자인 계정이에요. 소속 바꾸기를 볼 수 있어요.
