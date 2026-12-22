@@ -1,7 +1,7 @@
 """보호자가 지금 볼 수 있는 앨범 사진으로만 성장 영상을 만들어요."""
 
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 import logging
 import subprocess
@@ -18,6 +18,8 @@ PHOTO_SECONDS, TRANSITION_SECONDS, MAX_PHOTOS = 2.5, 0.5, 12
 THREADS = str(max(1, int(os.getenv("GROWTH_VIDEO_THREADS", "1"))))
 EXPIRED = "사진이 지워졌거나 볼 수 없게 됐어요. 영상을 다시 만들어 주세요."
 FAILED = "영상을 만들지 못했어요. 다시 만들어 주세요."
+# 만들다가 일꾼이 꺼지면 상태가 그대로 남아요. 줄에서 기다리는 시간에 인코딩 상한(180초)을 더해도 넉넉한 때부터 다시 만들게 해요.
+STUCK_AFTER = timedelta(minutes=15)
 log = logging.getLogger(__name__)
 
 
@@ -52,6 +54,11 @@ def sources(row, viewer=None):
 
 def refresh(videos, row, viewer=None):
     if row["status"] in ("expired", "failed"):
+        return
+    # 보호자가 볼 때만 바꿔요. 일꾼이 아직 만드는 중이었다면 끝낸 파일을 버리고, 보호자는 새로 만들 수 있어요.
+    if viewer is not None and row["status"] != "done" and datetime.now(timezone.utc) - row["created_at"] > STUCK_AFTER:
+        row.update(status="failed", error=FAILED)
+        videos.save(row)
         return
     try:
         sources(row, viewer)

@@ -1,0 +1,18 @@
+# 켜진 지 3분이면 꺼지게 하고, 꺼질 때마다 다시 켜기(3회)
+05:32:23 1번째 켜짐
+05:35:47 1번째 스스로 꺼짐: Client.InstanceInitiatedShutdown: Instance initiated shutdown
+05:36:07 2번째 켜짐
+05:39:30 2번째 스스로 꺼짐: Client.InstanceInitiatedShutdown: Instance initiated shutdown
+05:39:51 3번째 켜짐
+05:43:15 3번째 스스로 꺼짐: Client.InstanceInitiatedShutdown: Instance initiated shutdown
+
+# 5분으로 걸고, 꺼지기 직전에 사진 700장을 올리기. "남은 줄 A/B"는 기다리는 사진 / 하고 있는 사진
+[TEST] 사진 700장 올림, 받은 것 700, 실패 0, 16초 []
+05:55:27 == 올림, 남은 줄 613/9
+05:55:56 == 꺼지기 직전 남은 줄 181/10
+05:55:58 == 남은 줄/하는 중 146/10
+05:56:00 == 남은 줄/하는 중 112/9
+05:56:03 == 남은 줄/하는 중 77/10
+05:56:05 == 남은 줄/하는 중 68/2
+05:56:07 == 남은 줄/하는 중 60/2
+05:56:35 == 다 끝남: 상태 ready 700,얼굴 겹침 0 · 남은 줄 0/0

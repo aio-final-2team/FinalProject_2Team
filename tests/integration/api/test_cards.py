@@ -644,7 +644,7 @@ def test_card_requester_without_child_and_bulk_list_query(client, parent, teache
     for row in (listed, detail(client, teacher, cid)["request"]):
         assert row["child_id"] is row["child_name"] is None and row["requester_name"] == "하늘이 보호자"
     if card_backend == "db":
-        assert len([s for s in statements if "AS requester_name" in s]) == 2
+        assert len([s for s in statements if "AS requester_name" in s]) == 1
         assert not any("FROM users u LEFT JOIN children" in s for s in statements)
     change_request(card_backend, rid, classroom_id=None)
     response = client.get(BASE + "/requests?size=100", headers=director)

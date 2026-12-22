@@ -7432,6 +7432,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/class-photos/{photo_id}:
+    delete:
+      tags:
+      - 교사 사진 정리
+      summary: Remove
+      description: 보낸 사진도 한 장씩 내려요. 가정 앨범·원본·알림장 대표 사진에서 함께 빠지고, 알림장 글은 그대로예요.
+      operationId: remove_api_v1_class_photos__photo_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      responses:
+        '204':
+          description: Successful Response
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/class-photos:
     get:
       tags:

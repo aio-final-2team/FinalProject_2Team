@@ -4,7 +4,7 @@
 두 스크립트는 저장소 루트로 옮겨 가서 실행되고, 환경 파일과 Compose 파일은 배포 스크립트(`infra/team-server/deploy.sh`)와 같은 것을 기본값으로 써요.
 정기 실행은 아직 예약해 두지 않았어요. 주기와 보관 개수가 정해지면 여기에 적을게요.
 
-아래 예시의 `compose`는 `docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml`을 줄여 쓴 거예요.
+아래 예시의 `compose`는 `infra/team-server/compose.sh`를 줄여 쓴 거예요.
 
 ## 백업
 
@@ -62,6 +62,7 @@ compose exec -T api python -m app.maintenance.after_restore apply - < reapply.js
 | --- | --- |
 | 지운 글 | `feed_posts.deleted_at` |
 | 숨긴 글 | `feed_post_hidden` 이력 |
+| 선생님이 내린 반 사진 | `detail.removed`가 있는 `photo_scope_changed` 이력 |
 | 지운 기억 | `memories.deleted_at` |
 | 퇴소 | `detail.withdrawn`이 있는 `photo_scope_changed` 이력 |
 | 피드 이력 행 | 위 세 종류의 이력 행 그대로 |
@@ -78,8 +79,13 @@ compose exec -T api python -m app.maintenance.media_sweep            # 목록만
 compose exec -T api python -m app.maintenance.media_sweep --apply    # 지워요
 ```
 
-`MEDIA_DIR`에 있는 파일 가운데, 지우지 않은 글의 `feed_photos.storage_path` 어디에도 없는 파일을 고아로 봐요.
-피드 사진은 사진 폴더 바로 아래에만 저장돼서, 그 자리의 파일만 봐요. 모의 모드의 `mock/`이나 다른 기능이 쓰는 하위 폴더(예: 성장 영상 `videos/`)는 들여다보지 않고, 링크도 건너뛰어요. 생긴 지 10분이 안 된 파일도 건너뛰는데, 올리는 중인 사진을 지우지 않으려고 그래요. 이 기준은 `--min-age`로 정하고 단위는 초예요.
+`MEDIA_DIR`에 있는 파일 가운데, DB의 어떤 행도 가리키지 않는 파일을 고아로 봐요. 보는 자리는 세 곳이에요.
+
+- 사진 폴더 바로 아래: 지우지 않은 글의 피드 사진과 내리지 않은 반 사진
+- `profiles/`: 아이 프로필 사진
+- `videos/`: 성장 영상
+
+모의 모드의 `mock/`과 급식 참고 사진 `meals/`는 들여다보지 않고, 링크도 건너뛰어요. 생긴 지 10분이 안 된 파일도 건너뛰는데, 올리는 중인 사진을 지우지 않으려고 그래요. 이 기준은 `--min-age`로 정하고 단위는 초예요.
 지울 경로가 `MEDIA_DIR` 밖을 가리키면 지우지 않고 거부해요.
 
 ## 퇴소 관리 작업

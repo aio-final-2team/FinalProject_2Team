@@ -30,6 +30,7 @@ from app.modules.memories.records import draft_run
 from app.modules.consultations.event_checks import CalendarEvent, review_payload
 from app.modules.orchestration import flow_audit, store
 from app.modules.orchestration.interfaces import CardDraft, HoldCode, Incident, OwnerPorts, Report, RoleResult, WorkItem
+from app.modules.orchestration.recovery import AUTO_RETRY_LIMIT
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import audit, commands, supervisor
 from app.modules.requests.events import record, set_status
@@ -804,7 +805,68 @@ def _first_requeue_attempt(conn, row):
     """), dict(org=row["org_id"], key=str(row["id"])))
 
 
+def _record_recheck_failure(dispatch_id, expected_attempt, error):
+    key, _, number = str(dispatch_id).partition(":")
+    if number:
+        if expected_attempt is not None and int(number) != expected_attempt:
+            return False
+        expected_attempt = int(number)
+    with transaction() as conn:
+        row = conn.execute(text("""
+            SELECT * FROM agent_dispatch WHERE id=:id AND status='open' AND lease_until IS NULL
+              AND source_kind IN ('photo','daily_note') AND seq IS NOT NULL FOR UPDATE SKIP LOCKED
+        """), {"id": key}).mappings().one_or_none()
+        if not row or (expected_attempt is not None and row["attempt"] != expected_attempt):
+            return False
+        count = conn.scalar(text("""
+            SELECT count(*) FROM events WHERE org_id=:org AND action='checked'
+              AND detail->>'dispatch_id'=:key AND detail->>'recheck_failed'='true'
+              AND id>coalesce((SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+                AND detail->>'dispatch_id'=:key AND detail->>'retry_reset'='true'),0)
+        """), {"org": row["org_id"], "key": key}) + 1
+        record(conn, {"org_id": row["org_id"], "id": None}, "checked", dispatch_id=key,
+               recheck_failed=True, error_type=type(error).__name__, retry_count=count-1)
+        if count <= AUTO_RETRY_LIMIT:
+            return False
+        return _finish_recheck_handoff(conn, row)
+
+
+def _finish_recheck_handoff(conn, row):
+    claim = store.claim(conn, row["org_id"], row["id"], datetime.now(KST) + INTERVAL)
+    if claim is None:
+        return False
+    summary = ("사진" if row["source_kind"] == "photo" else "알림장 마감") + " 재점검이 여러 번 실패했어요. 직접 확인해 주세요."
+    store.complete(conn, row["org_id"], claim, RoleResult(_item(row), reports=(Report(summary),)))
+    reset_id = conn.scalar(text("""
+        SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+          AND detail->>'dispatch_id'=:key AND detail->>'retry_reset'='true'
+    """), {"org": row["org_id"], "key": str(row["id"])})
+    cards.save_review(conn, row["org_id"], row["id"], CardDraft("director_report", "human",
+                      {"summary": summary, "evidence_ids": [reset_id] if reset_id else []}))
+    return True
+
+
+def _expired_recheck_limit(conn, row):
+    return conn.scalar(text("""
+        SELECT coalesce((detail->>'retry_exhausted')::boolean,false) FROM events
+        WHERE org_id=:org AND action='checked' AND detail->>'dispatch_id'=:key
+          AND detail->>'retry_expired'='true'
+          AND id>coalesce((SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+            AND detail->>'dispatch_id'=:key AND detail->>'retry_reset'='true'),0)
+        ORDER BY id DESC LIMIT 1
+    """), {"org": row["org_id"], "key": str(row["id"])}) or False
+
+
 def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
+    try:
+        return _run_dispatch_once(dispatch_id, handoff=handoff, expected_attempt=expected_attempt, inputs=inputs)
+    except Exception as error:
+        if _record_recheck_failure(dispatch_id, expected_attempt, error):
+            return
+        raise
+
+
+def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
     from app.modules.requests import runner
 
     if expected_attempt is None and isinstance(dispatch_id, str) and ":" in dispatch_id:
@@ -821,6 +883,8 @@ def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=No
             return
         if row["source_kind"] in _RECHECK_SOURCES and row["seq"] is not None and row["attempt"] > 1:
             if _lock_attempt(conn, row):
+                if handoff and _expired_recheck_limit(conn, row):
+                    return _finish_recheck_handoff(conn, row)
                 return _recheck(conn, row)
             return
         if row["source_kind"] not in SOURCES:
@@ -1072,11 +1136,20 @@ def sweep(now, mode):
                 rid = row["source_id"] if row["source_kind"] == "request" else None
                 record(conn, {"org_id": org, "id": rid}, "agent_requeued", dispatch_id=str(key),
                        trace_id=row["trace_id"], attempt=row["attempt"], requeued_at=now.isoformat())
-            pending.append((key, row["attempt"], bool(last), requeued_before))
-    for key, attempt, exhausted, requeued_before in pending:
-        if mode == "worker" and not exhausted:
+            retry_exhausted = conn.scalar(text("""
+                SELECT coalesce((detail->>'retry_exhausted')::boolean,false) FROM events
+                WHERE org_id=:org AND action='checked' AND detail->>'dispatch_id'=:key
+                  AND detail->>'retry_expired'='true'
+                  AND id>coalesce((SELECT max(id) FROM events WHERE org_id=:org AND action='checked'
+                      AND detail->>'dispatch_id'=:key AND detail->>'retry_reset'='true'),0)
+                ORDER BY id DESC LIMIT 1
+            """), dict(org=org, key=str(key))) or False
+            pending.append((key, row["attempt"], bool(last), requeued_before, retry_exhausted))
+    for key, attempt, exhausted, requeued_before, retry_exhausted in pending:
+        if mode == "worker" and not exhausted and not retry_exhausted:
             # 같은 배정의 다음 재전달부터는 이전 큐 작업과 구별되는 ID를 쓴다.
             publish("agent_dispatch", f"{key}:{attempt}" if requeued_before else key)
         else:
-            isolated_step("agent_dispatch", lambda: run_dispatch(key, handoff=exhausted, expected_attempt=attempt))
+            isolated_step("agent_dispatch", lambda: run_dispatch(
+                key, handoff=exhausted or retry_exhausted, expected_attempt=attempt))
     return len(pending)

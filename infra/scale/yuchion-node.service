@@ -1,0 +1,19 @@
+# 추가 서버의 /etc/systemd/system/에 둬요.
+[Unit]
+Description=Yuchion extra api and worker
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/yuchion-node
+# 꺼질 때 새 요청은 받지 않고 하던 일을 마쳐요. 앞단은 연결이 안 되면 바로 기본 서버로 보내요.
+ExecStop=-/usr/local/bin/yuchion-node stop
+# 붙여 둔 폴더를 먼저 떼요. 네트워크가 먼저 끊기면 떼기를 90초 기다리느라 늦게 꺼져요.
+ExecStopPost=-/bin/umount -l /mnt/yuchion-node
+TimeoutStopSec=90
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

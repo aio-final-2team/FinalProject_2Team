@@ -1,0 +1,50 @@
+# GPU 서버에서 도는 사진 일꾼이에요. worker.sh가 띄워요. 이 폴더는 기본 서버가 내보낸 것(share.sh)이라 읽기만 해요.
+name: yuchion-gpu
+services:
+  worker-media:
+    image: yuchion-api:gpu
+    pull_policy: never
+    restart: "no"
+    mem_limit: 12g
+    stop_grace_period: 60s
+    # 기본 서버의 환경 값 중 사진 정리에 필요한 것만 있어요. 주소의 db·redis는 기본 서버를 가리켜요.
+    env_file: ../../gpu.env
+    extra_hosts:
+      - "db:${BASE_IP:?BASE_IP를 설정해 주세요}"
+      - "redis:${BASE_IP}"
+    environment:
+      PHOTO_INFER_DEVICE: cuda
+      PHOTO_INFER_CONCURRENCY: ${GPU_WORKER_CONCURRENCY:-4}
+      PHOTO_INFER_THREADS: 1
+      DB_POOL_SIZE: 6 # 한 장이 연결을 2개까지 겹쳐 써요. 몰리면 10개를 더 빌려서 동시 8장까지는 모자라지 않아요
+      # 큰 사진을 풀 때마다 메모리를 돌려주고 새로 받으면 CPU를 많이 써요. 받은 메모리를 들고 있다가 다시 써요.
+      MALLOC_MMAP_THRESHOLD_: 33554432
+      MALLOC_TRIM_THRESHOLD_: 1073741824
+      MALLOC_TOP_PAD_: 67108864
+      OPENBLAS_NUM_THREADS: 1 # compose.yaml과 같은 이유예요
+      LD_LIBRARY_PATH: /usr/local/lib/python3.12/site-packages/nvidia/cudnn/lib:/usr/local/lib/python3.12/site-packages/nvidia/cu13/lib
+    entrypoint: ["celery"]
+    # 성장 영상(video)은 결과 파일을 써야 해서 기본 서버만 해요. 여기서는 사진 폴더를 읽기만 해요.
+    command: ["-A", "app.worker:celery_app", "worker", "-n", "gpu@%h", "-Q", "media", "--pool=threads", "--concurrency=${GPU_WORKER_CONCURRENCY:-4}", "--loglevel=INFO"]
+    healthcheck:
+      disable: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    volumes:
+      # 코드를 폴더로 붙여서 배포한 판과 늘 같아요. 이미지는 라이브러리가 바뀔 때만 다시 만들어요.
+      - ../../apps/api/app:/app/app:ro
+      - ../../agents:/app/agents:ro
+      - ../../tools:/app/tools:ro
+      - ../../data:/app/data:ro
+      # 사진 폴더를 공유 저장소로 옮긴 서버는 MEDIA_SOURCE에 그 경로를 적어요. 비우면 기본 서버의 사진 폴더예요.
+      - ${MEDIA_SOURCE:-/mnt/yuchion/media}:/media:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
