@@ -115,6 +115,7 @@
 | `GPU_WORKER_CONCURRENCY` | GPU 서버가 사진을 몇 장까지 같이 정리할지 | 기본 8 | 서버 `.env.server` |
 | `GROWTH_VIDEO_THREADS` | 성장 영상 하나를 만들 때 쓸 스레드 수 | 기본 1 | 서버 `.env.server` |
 | `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5. 몰릴 때는 10개를 더 빌려서 최대 15개예요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(100)를 넘지 않게 해요 | 서버 `.env.server` |
+| `SCALE_OUT`·`MEDIA_NFS_HOST`·`NODE_IP` | DB·Redis·사진 폴더를 서버 밖으로 빼거나 서버를 늘릴 때 | 비우면 서버 한 대로 다 돌아요. 5-9 | 서버 `.env.server` |
 | `OMP_NUM_THREADS` | 자료 검색 모델(bge-m3)이 쓸 스레드 수 | 비우면 물리 코어 수. 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
 | `API_CPUS`·`WORKER_CPUS`·`MEDIA_WORKER_CPUS` | 컨테이너별 CPU 한도 | 기본 1.0·2.0·2.0 | 서버 `.env.server` |
 | `API_MEM_LIMIT`·`WORKER_MEM_LIMIT`·`MEDIA_WORKER_MEM_LIMIT` | 컨테이너별 메모리 한도 | 기본 2304m·2560m·2304m. 셋의 합이 서버 메모리에서 DB·화상·OS 몫을 뺀 값을 넘지 않게 해요 | 서버 `.env.server` |
@@ -222,7 +223,7 @@ DB 모드는 설정 검사 → `alembic upgrade head` → 데모 시드 → API 
 ### 5-3. 주의
 - 루트 `compose.yaml`에 `infra/team-server/compose.server.yaml`을 겹쳐 api·web·db를 실행해요. 서버 설정은 API·웹을 loopback 포트에서만 받고 DB 호스트 포트를 없애요.
 - 기존 80/443 앞단·인증서는 스크립트가 바꾸지 않아요. 앞단이 `/health`·`/api/v1/...`를 그대로 API에 전달하도록 연결해요. 앞단이 별도 컨테이너라면 그 컨테이너의 localhost와 호스트가 다르므로 연결 방식을 먼저 확인해요.
-- API는 한 프로세스·한 컨테이너로 유지해요. 팀 서버는 `COMPOSE_PROFILES=worker`로 worker·worker-media·redis·beat를 함께 띄우고, `RUN_IN=worker`로 요청 처리와 알림장 초안 작업을 worker에 넘겨요.
+- API는 서버마다 한 프로세스·한 컨테이너로 유지해요(서버를 늘리는 법은 5-9). 팀 서버는 `COMPOSE_PROFILES=worker`로 worker·worker-media·redis·beat를 함께 띄우고, `RUN_IN=worker`로 요청 처리와 알림장 초안 작업을 worker에 넘겨요.
 - `db` 데이터는 `postgres_data` 볼륨에 저장됩니다. `docker compose down -v`는 **DB 데이터를 삭제**하므로 운영에서 사용 금지.
 - 자료 검색 모델(bge-m3, 약 4GB)은 처음 쓸 때 받아서 `hf_cache` 볼륨에 둬요. api·worker·worker-media가 이 볼륨을 같이 써서 배포 때마다 다시 받지 않아요. 볼륨이 없던 서버는 첫 배포 뒤 한 번만 받아요.
 
@@ -380,6 +381,61 @@ sudo systemctl enable --now yuchion-gpu-switch
 **떼기.** `sudo systemctl disable --now yuchion-gpu-switch`로 멈추고 GPU 서버를 끈 뒤, `.env.server`의 `GPU_LINK_IP`를 비우고 배포해요.
 
 **롤백·복원 전에는 GPU 서버부터 꺼요.** GPU 서버는 이미지가 아니라 작업 폴더의 코드를 읽어서, `:prev` 이미지로만 되돌리면 두 서버의 코드가 달라져요. `sudo systemctl stop yuchion-gpu-switch`로 멈추고 GPU 서버를 끈 다음 7장을 따라요. 7장의 Compose 명령에는 `-f infra/gpu-worker/compose.link.yaml`을 더해야 GPU 서버를 다시 쓸 수 있어요.
+
+### 5-9. 서버를 늘릴 때
+
+평소에는 꺼 둬요. `SCALE_OUT`이 비어 있으면 지금처럼 서버 한 대로 돌고 비용도 늘지 않아요. 순서는 **① 저장소를 밖으로 → ② 추가 서버 → ③ 앞단 목록**이에요. ①만 켜도 돼요.
+
+| `SCALE_OUT`에 적는 말 | 바뀌는 것 | 같이 적는 값 |
+|---|---|---|
+| `db` | 서버 안 DB를 띄우지 않아요 | `DATABASE_URL=postgresql://…/yuchion?sslmode=require` |
+| `redis` | 서버 안 Redis를 띄우지 않아요 | `CELERY_BROKER_URL=rediss://…:6379/0?ssl_cert_reqs=required` |
+| `media` | 사진 폴더를 여러 서버가 같이 쓰는 NFS로 바꿔요 | `MEDIA_NFS_HOST` |
+| `node` | **추가 서버에만** 적어요. 마이그레이션·시드·주기 작업(beat)·화면은 띄우지 않아요 | `NODE_IP`(그 서버의 사설 주소), `COMPOSE_PROFILES`(`api`, `worker`, `api,worker` 중 하나) |
+
+**① 저장소를 밖으로.** RDS PostgreSQL 16, ElastiCache Redis(클러스터 모드 끔, TLS 켬), EFS를 같은 VPC에 만들고 보안그룹에서 우리 서버만 5432·6379·2049에 들어오게 해요. 옮기는 동안 서비스가 멈춰요.
+
+```bash
+cd "$CHECKOUT_DIR"
+E=infra/team-server/.env.server; P=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' $E)
+C="docker compose --env-file $E -f compose.yaml -f infra/team-server/compose.server.yaml"
+infra/backup/backup.sh                          # 옮기기 전 백업
+$C stop api worker worker-media beat            # 새 글이 들어오지 않게 멈춰요
+# .env.server에 SCALE_OUT="db redis media"와 위 표의 주소를 적어요.
+$C exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' |
+  docker run --rm -i pgvector/pgvector:pg16 psql "$(sed -n 's/^DATABASE_URL=//p' $E)" -v ON_ERROR_STOP=1 --single-transaction -q
+$C -f infra/scale/media.yaml create worker-media   # 공유 사진 볼륨을 만들어요
+docker run --rm -v ${P}_media_data:/from:ro -v ${P}_media_shared:/to --entrypoint cp pgvector/pgvector:pg16 -a /from/. /to/
+infra/team-server/deploy.sh
+$C stop db redis                                # 안쪽 DB·Redis를 꺼요. 볼륨은 되돌릴 때를 위해 남겨 둬요.
+```
+
+**② 추가 서버.** 같은 커밋을 받고 기본 서버의 `.env.server`를 그대로 복사한 뒤 네 줄만 바꿔요. 배포는 늘 기본 서버가 먼저예요. 기본 서버가 DB를 새 판으로 올린 다음 추가 서버를 올려요.
+
+```bash
+# 추가 서버의 .env.server
+SCALE_OUT="db redis media node"
+COMPOSE_PROFILES=api,worker
+NODE_IP=<추가 서버의 사설 주소>
+infra/team-server/deploy.sh                     # 기본 서버와 같은 명령이에요
+```
+
+DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 늘릴 때마다 전체 합이 DB 한도를 넘지 않는지 봐요.
+
+**③ 앞단 목록.** 기본 서버의 Caddy에서 API 주소 블록을 [`infra/scale/Caddyfile`](scale/Caddyfile) 모양으로 바꾸고 `API_UPSTREAMS="127.0.0.1:18000 <추가 서버 사설 주소>:18000"`을 적어요. 추가 서버의 API 포트는 보안그룹에서 기본 서버만 들어오게 해요. 답이 없는 서버는 빼고 보내요.
+
+**되돌리기**
+
+- 추가 서버: `API_UPSTREAMS`에서 주소를 빼고 앞단을 다시 읽힌 다음, 추가 서버에서 `docker stop --time 120 $(docker ps -q)`로 하던 일을 마치게 하고 꺼요.
+- 저장소: 위 ①을 거꾸로 해요. api·worker를 멈추고, 밖의 DB를 `pg_dump`로 받아 비운 안쪽 DB에 넣고, `_media_shared`를 `_media_data`로 복사한 뒤 `SCALE_OUT=`으로 비우고 배포해요. 안쪽에 남은 볼륨은 옮기던 날의 자료라서 그대로 켜면 그 뒤의 글이 없어요.
+
+**알아 둘 것**
+
+- `SCALE_OUT`을 켜면 `infra/backup/backup.sh`는 멈춰요. 안쪽에 남은 옛 자료를 받고 백업됐다고 알지 않게 하려는 거예요. DB는 RDS 자동 백업, 사진은 EFS 백업을 켜요.
+- HTTPS 앞단·화상 상담·주기 작업은 기본 서버에 하나만 있어요. 이 서버가 멈추면 서비스가 멈춰요.
+- 서버마다 따로 기억하는 값이 두 가지 있어요. QA 오류 목록은 요청을 받은 서버에만 보여요. 정리하다 실패한 사진은 다른 서버가 한 번 더 해 볼 수 있지만 사진마다 DB 잠금이 있어 두 번 저장되지 않아요.
+- 서버와 NFS 사이는 암호화되지 않아요. 같은 VPC 안에서만 써요.
+- 모니터링 프로필(`monitoring`)은 안쪽 DB·Redis를 보도록 되어 있어 `db`·`redis`와 같이 켤 수 없어요.
 
 ## 6. 배포 확인
 
@@ -559,3 +615,4 @@ npx cap sync ios
 | 2026-12-22 | 태웅 | 4장 표에 서버 코어·메모리에 맞추는 값(작업 동시 수, 얼굴 찾기 동시 수·스레드, 영상·검색 모델 스레드, DB 연결 수, 컨테이너 CPU·메모리 한도)을 더했어요. 비워 두면 전과 같아요. |
 | 2026-12-22 | 태웅 | 5-6에 성장 영상 줄 `video`와 되돌릴 때 비울 줄을 적었어요. |
 | 2026-12-23 | 태웅 | 5-8에 사진이 몰릴 때만 GPU 서버를 켜고 끄는 법, 붙이기·떼기, 롤백 전에 할 일을 더했어요. `GPU_LINK_IP`를 비우면 전과 같아요. |
+| 2026-12-23 | 태웅 | 5-9에 DB·Redis·사진 폴더를 밖으로 빼고 서버를 늘리는 법과 되돌리는 법을 더했어요. 켜지 않으면 전과 같아요. |
