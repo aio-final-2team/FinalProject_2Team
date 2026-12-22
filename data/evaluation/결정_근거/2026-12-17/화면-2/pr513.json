@@ -1,0 +1,10 @@
+{
+  "body": "## 변경 내용\n\n- 교사 받은함 상세에서 질문이 달린 알림장 날짜를 강조하고, 지난 날짜의 원본도 열 수 있게 했습니다.\n- 학부모 요청 상세와 유치온 친구의 대화 주소에서 같은 원본 알림장 날짜를 표시합니다.\n- `Docs/Feedback/sungju/FB-033-3.md`에 확인 범위와 남은 사항을 기록했습니다.\n\n## WBS 작업\n\n- T28 교직원 받은함·카드 상세 화면, FR-09·FR-14\n\n## 확인 사항\n\n- [x] 관련 확인 결과를 기록했습니다.\n- [x] 비밀값이나 실제 원아 정보가 포함되지 않았습니다.\n\n## 확인 방법\n\n- `apps/web`에서 `npm run build` 통과.\n- #506 브랜치와 `git merge-tree --write-tree` 충돌 없음.\n\n## 남은 문제\n\n- 실계정으로 질문 등록 → 교사 답변 → 학부모 수신까지는 확인하지 않았습니다.\n- 받은함 목록 API에는 원본 알림장 정보가 없어 카드 상세에서 표시합니다.\n",
+  "headRefOid": "5a8b6020ad1e6a99f0cbe690eef1fa3d3ebee8bb",
+  "mergedAt": null,
+  "number": 513,
+  "state": "OPEN",
+  "title": "fix(web): FB-033-3 알림장 질문의 원본 연결 표시",
+  "url": "https://github.com/aio-final-2team/FinalProject_2Team/pull/513",
+  "checked_on": "2026-12-17"
+}

@@ -10,7 +10,7 @@ type ApiRequestType = "inquiry" | "consultation" | "complaint";
 type ApiInboxFilter = "unassigned" | "needs_review" | "uncertain" | "on_hold" | "in_progress" | "done";
 type Person = { id: string; display_name: string };
 type Period = { start: string; end: string };
-type CardItem = {
+export type CardItem = {
   id: string; kind: string; status: string; status_label: string; version: number;
   request_id: string | null; request_type: ApiRequestType | null; title: string;
   urgency: string | null; risk_level: string | null; risk_category: string | null; is_urgent: boolean;
@@ -35,7 +35,7 @@ type CardDetail = {
   rule?: null | { id: string; reason_code: string; rule_text: string; status: string };
   parent_choices: Array<{ slot_id: number; period: Period; room: string; chosen_at: string; hold_expires_at: string }>;
   director_instruction: null | { text: string; by: Person; at: string };
-  timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string }>;
+  timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string; detail?: { dispatch_id?: string; hold_id?: string; code?: string } }>;
 };
 
 /** 서버의 위험 분류 코드를 교사가 읽는 말로 바꾼다 (API RiskCategory) */
@@ -56,10 +56,16 @@ const statusFromItem = (item: CardItem, filter: InboxFilter): Status => {
   return item.risk_level === "urgent" ? "escalated" : "awaiting_review";
 };
 
+export const cardHeading = (item: CardItem) => ({
+  title: item.title || term(item.status_label),
+  childName: item.child_name ?? "",
+  requesterName: item.requester_name ?? undefined,
+});
+
 const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
   id: item.id, version: item.version, kind: item.kind, inboxFilter: filter,
   requestId: item.request_id ?? "-", type: requestType(item.request_type), status: statusFromItem(item, filter), risk: risk(item.risk_level),
-  urgentReason: riskLabel(item.risk_category), title: item.title || term(item.status_label), childName: item.child_name ?? "", guardianName: item.requester_name ?? "보호자", requesterName: item.requester_name ?? undefined,
+  urgentReason: riskLabel(item.risk_category), ...cardHeading(item), guardianName: item.requester_name ?? "보호자",
   className: item.classroom.name, classroomId: item.classroom.id, createdAt: item.due_at ?? new Date().toISOString(), original: item.title, sources: [],
   check: item.check ? { passed: item.check.passed, note: item.check.issue_count ? `확인 항목 ${item.check.issue_count}개` : undefined } : undefined,
   repeatCount: item.repeat_count ?? undefined, escalated: item.risk_level === "urgent" || item.kind === "director_report",
@@ -79,7 +85,22 @@ const ACTION_LABEL: Record<string, string> = { created: "접수", classified: "�
 const actionLabel = (a: string) => ACTION_LABEL[a] ?? "처리 기록";
 
 /** 판단 필요 카드에는 감독 AI가 쓴 이유 한 줄(card.draft.risk_reason)이 올 수 있다. 없으면 화면이 기본 문구를 쓴다 */
-export type CardWithReason = Card & { riskReason?: string };
+export type CardWithReason = Card & { riskReason?: string; hasDispatch: boolean; riskReleased: boolean };
+
+// 검토 목록에서 빠진 것만으로 해제를 판단하지 않는다. 요청 이력에서 같은 H6 보류의 해제를 확인한다.
+function riskReleased(timeline: CardDetail["timeline"]) {
+  const pending = new Set<string>();
+  let held = false;
+  for (const { action, detail } of timeline) {
+    if (action === "held" && detail?.code === "H6") {
+      if (!detail.hold_id) return false;
+      held = true;
+      pending.add(detail.hold_id);
+    }
+    if (action === "resumed" && detail?.hold_id) pending.delete(detail.hold_id);
+  }
+  return held && !pending.size;
+}
 
 const cardFromDetail = (data: CardDetail): CardWithReason => {
   const req = data.request;
@@ -98,6 +119,8 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
     previousText: typeof data.card.draft.previous_text === "string" && data.card.draft.previous_text ? data.card.draft.previous_text : undefined,
     check: data.card.check_result ? { passed: !!data.card.check_result.passed, note: data.card.check_result.note, issues: (data.card.check_result.issues ?? []).map(issueText).filter(Boolean), attempt: data.card.check_result.attempt } : undefined,
     warnings: data.warnings ?? [], noEvidence: !!data.card.draft?.no_evidence,
+    hasDispatch: data.timeline.some((e) => !!e.detail?.dispatch_id),
+    riskReleased: data.card.kind === "consult_slots" && riskReleased(data.timeline),
     riskReason: typeof data.card.draft.risk_reason === "string" && data.card.draft.risk_reason.trim() ? data.card.draft.risk_reason.trim() : undefined,
     repeatCount: req?.repeat_count ?? undefined, escalated: req?.status === "escalated" || data.card.kind === "director_report",
     assigned: true, parentConfirmedAt: req?.parent_confirmed_at ?? undefined, slots, directorNote: data.director_instruction?.text, history,
@@ -111,13 +134,14 @@ export const useCards = (filter: InboxFilter, type: TypeFilter = "all") => {
     queryKey: ["cards", "list", filter, type, role],
     queryFn: async (): Promise<CardsResult> => {
       const apiFilter = UI_TO_API_FILTER[filter];
-      /* 교사는 원장 보고 카드를 처리하지 못한다(API 403). 같은 요청의 답장 카드와 겹쳐 두 줄로 보이므로 목록에서 뺀다.
-         빼고 나면 서버가 준 종류별 숫자가 맞지 않아서, 교사는 종류 없이 받아 온 뒤 화면에서 나누고 숫자도 다시 센다 */
+      /* 교사는 원장 보고 카드도 읽는다. 문의·규칙 제안 분류에 맞춰 종류별 숫자를 다시 센다 */
       const result = await api<CardList>(`/api/v1/cards?filter=${apiFilter}&size=100${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
       const counts = Object.fromEntries(Object.entries(result.counts).map(([key, value]) => [API_TO_UI_FILTER[key as ApiInboxFilter], value])) as Record<InboxFilter, number>;
       const typeCounts = { all: 0, complaint: 0, consultation: 0, inquiry: 0, rule: 0, ...((result as { type_counts?: Partial<Record<TypeFilter, number>> }).type_counts ?? {}) };
       if (!teacher) return { items: result.items.map((item) => cardFromItem(item, filter)), counts, typeCounts };
-      const own = result.items.filter((item) => item.kind !== "director_report");
+      // 같은 목록에 답장 등 다른 카드가 없는 요청만 원장 보고로 보여 중복을 막는다.
+      const teacherItems = (items: CardItem[]) => items.filter((item) => item.kind !== "director_report" || !item.request_id || !items.some((other) => other.kind !== "director_report" && other.request_id === item.request_id));
+      const own = teacherItems(result.items);
       /* 규칙 제안 카드는 학부모 문의가 아니라서 문의·상담·민원 숫자에 넣지 않고 따로 센다 */
       const isRule = (item: CardItem) => item.kind === "rule_proposal";
       /* 화면은 민원·상담이 아닌 요청을 모두 문의로 보여 주므로(requestType) 숫자도 같은 기준으로 센다 */
@@ -125,11 +149,11 @@ export const useCards = (filter: InboxFilter, type: TypeFilter = "all") => {
       const byType = (t: Exclude<TypeFilter, "all" | "rule">) => own.filter((item) => !isRule(item) && typeOf(item) === (t === "consultation" ? "consult" : t)).length;
       const recount = { all: own.length, complaint: byType("complaint"), consultation: byType("consultation"), inquiry: byType("inquiry"), rule: own.filter(isRule).length };
       const shown = type === "all" ? own : type === "rule" ? own.filter(isRule) : own.filter((item) => !isRule(item) && typeOf(item) === (type === "consultation" ? "consult" : type));
-      /* 서버가 주는 상태별 숫자는 원장 보고 카드를 포함한다. 교사 목록과 맞도록 다른 상태도 같은 기준으로 다시 센다 */
+      /* 다른 상태도 표시한 카드 수로 센다 */
       const others = await Promise.all(
         ALL_FILTERS.filter((f) => f !== filter).map((f) =>
           api<CardList>(`/api/v1/cards?filter=${UI_TO_API_FILTER[f]}&size=100`)
-            .then((r) => [f, r.items.filter((item) => item.kind !== "director_report").length] as const)
+            .then((r) => [f, teacherItems(r.items).length] as const)
             .catch(() => [f, counts[f]] as const),
         ),
       );
@@ -152,7 +176,13 @@ export const useAllCards = () => {
 
 export const useCard = (id: string | undefined) => {
   useLiveStream(id ? `/api/v1/cards/${id}/stream` : undefined, ["cards", "detail", id]);
-  return useQuery({ queryKey: ["cards", "detail", id], queryFn: () => api<CardDetail>(`/api/v1/cards/${id}`).then(cardFromDetail), enabled: !!id });
+  return useQuery({
+    queryKey: ["cards", "detail", id],
+    queryFn: () => api<CardDetail>(`/api/v1/cards/${id}`).then(cardFromDetail),
+    enabled: !!id,
+    refetchOnMount: ({ state: { data } }) =>
+      data?.kind === "consult_slots" && data.hasDispatch && data.risk === "judge" ? "always" : true,
+  });
 };
 /** 검사 결과 issues는 서버에서 [{field, problem}]로 온다 (field: 출처·날짜·대상·누락·민감정보). 옛 모양(문자열·message·text)도 읽는다. */
 function issueText(i: unknown): string {

@@ -61,54 +61,76 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
         raise ApiError(404, "NOT_FOUND")  # 다른 기관 자료는 있다고도 알리지 않는다
     if doc_type not in DOC_TYPES or not query.strip() or not 1 <= top_k <= 20:
         raise ApiError(422, "VALIDATION_FAILED")
-    words = terms(query)
     today = on_date or datetime.now(KST).date()
-    parent = user.role == "parent"
-    query_vector = embedding.embed([query]) if embedding.enabled() else []
-    vector = "[" + ",".join(map(str, query_vector[0])) + "]" if query_vector and len(query_vector[0]) == 1024 else None
+    vector = query_vector(query)
     with transaction() as connection:
-        if parent:
-            if classroom_id is not None:
-                try:
-                    classroom_id = UUID(str(classroom_id))
-                except ValueError as error:
-                    raise ApiError(404, "NOT_FOUND") from error
-            allowed_classes = set(connection.scalars(text("""
-                SELECT c.classroom_id FROM child_guardians cg
-                JOIN children c ON (c.id, c.org_id)=(cg.child_id, cg.org_id)
-                WHERE cg.org_id=:org AND cg.user_id=:user
-            """), {"org": user.org_id, "user": user.id}))
-            if classroom_id is not None and classroom_id not in allowed_classes:
-                raise ApiError(404, "NOT_FOUND")
-        rows = connection.execute(text("""
-            SELECT ch.id AS chunk_id, d.title AS document_title, ch.location, d.effective_from, ch.content,
-                   CASE WHEN CAST(:vector AS vector) IS NOT NULL AND ch.embedding_version = :version
-                        THEN 1 - (ch.embedding <=> CAST(:vector AS vector)) ELSE NULL END AS vector_score
-            FROM document_chunks ch JOIN documents d ON (d.id, d.org_id) = (ch.document_id, ch.org_id)
-            WHERE d.org_id = :org AND d.doc_type = :doc_type AND d.status = 'active' AND d.ingest_status = 'succeeded'
-              -- 시행 전 문서(미리 공지한 12월 일정 등)도 찾는다. 기간이 끝난 문서만 뺀다. 같은 점수면 지금 시행 중인 문서가 앞.
-              AND (d.effective_to IS NULL OR d.effective_to >= :today)
-              AND (NOT :parent OR d.visibility IN ('parents', 'all'))
-              AND (NOT :parent OR NOT EXISTS (SELECT 1 FROM document_classrooms dc
-                                  WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id))
-                   OR EXISTS (SELECT 1 FROM document_classrooms dc
-                              WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id)
-                                AND dc.classroom_id = ANY(CAST(:allowed_classes AS uuid[]))))
-              AND (CAST(:classroom AS uuid) IS NULL
-                   OR NOT EXISTS (SELECT 1 FROM document_classrooms dc
-                                  WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id))
-                   OR EXISTS (SELECT 1 FROM document_classrooms dc
-                              WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id)
-                                AND dc.classroom_id = CAST(:classroom AS uuid)))
-        """), {"org": user.org_id, "doc_type": doc_type, "today": today, "parent": parent,
-               "allowed_classes": list(allowed_classes) if parent else [],
-               "classroom": str(classroom_id) if classroom_id else None,
-               "vector": vector, "version": embedding.VERSION}).mappings().all()
+        rows = active_chunks(connection, user.org_id, [doc_type], classroom_id, today,
+                             guardian=user.id if user.role == "parent" else None, vector=vector)
+    return {"chunks": rank(rows, query, today, top_k, allowed_chunk_ids)}
+
+
+def query_vector(query, *, strict=False):
+    if not embedding.enabled():
+        return None
+    vectors = embedding.embed([query])
+    if vectors and len(vectors[0]) == 1024:
+        return "[" + ",".join(map(str, vectors[0])) + "]"
+    if strict:
+        raise RuntimeError("문서 검색 벡터를 만들지 못했어요")
+
+
+def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=None, vector=None, ids=None, lock=False):
+    """검색·달력·인용 재검사에 같은 공개 범위와 적용 반을 사용한다."""
+    parent = guardian is not None
+    allowed_classes = []
+    if parent:
+        if classroom_id is not None:
+            try:
+                classroom_id = UUID(str(classroom_id))
+            except ValueError as error:
+                raise ApiError(404, "NOT_FOUND") from error
+        allowed_classes = list(connection.scalars(text("""
+            SELECT c.classroom_id FROM child_guardians cg
+            JOIN children c ON (c.id, c.org_id)=(cg.child_id, cg.org_id)
+            WHERE cg.org_id=:org AND cg.user_id=:user
+        """), {"org": org_id, "user": guardian}))
+        if classroom_id is not None and classroom_id not in allowed_classes:
+            raise ApiError(404, "NOT_FOUND")
+    sql = """
+        SELECT d.id AS document_id, d.doc_type AS source, ch.id AS chunk_id, d.title AS document_title,
+               ch.location, d.effective_from, ch.content,
+               CASE WHEN CAST(:vector AS vector) IS NOT NULL AND ch.embedding_version = :version
+                    THEN 1 - (ch.embedding <=> CAST(:vector AS vector)) ELSE NULL END AS vector_score
+        FROM document_chunks ch JOIN documents d ON (d.id, d.org_id) = (ch.document_id, ch.org_id)
+        WHERE d.org_id = :org AND d.doc_type = ANY(:types) AND d.status = 'active' AND d.ingest_status = 'succeeded'
+          -- 시행 전 문서(미리 공지한 12월 일정 등)도 찾는다. 기간이 끝난 문서만 뺀다. 같은 점수면 지금 시행 중인 문서가 앞.
+          AND (d.effective_to IS NULL OR d.effective_to >= :today)
+          AND (NOT :parent OR d.visibility IN ('parents', 'all'))
+          AND (CAST(:ids AS bigint[]) IS NULL OR ch.id = ANY(CAST(:ids AS bigint[])))
+          AND (NOT :parent OR NOT EXISTS (SELECT 1 FROM document_classrooms dc
+                              WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id))
+               OR EXISTS (SELECT 1 FROM document_classrooms dc
+                          WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id)
+                            AND dc.classroom_id = ANY(CAST(:allowed_classes AS uuid[]))))
+          AND (CAST(:classroom AS uuid) IS NULL
+               OR NOT EXISTS (SELECT 1 FROM document_classrooms dc
+                              WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id))
+               OR EXISTS (SELECT 1 FROM document_classrooms dc
+                          WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id)
+                            AND dc.classroom_id = CAST(:classroom AS uuid)))
+        ORDER BY ch.id
+    """
+    params = dict(ids=ids, org=org_id, types=list(types), today=today, parent=parent, allowed_classes=allowed_classes,
+                  classroom=str(classroom_id) if classroom_id else None, vector=vector, version=embedding.VERSION)
+    rows = connection.execute(text(sql + (" FOR SHARE OF d, ch" if lock else "")), params).mappings().all()
+    return [row for row in rows if not suspicious_chunk(row["content"])]
+
+
+def rank(rows, query, today, top_k, allowed_chunk_ids=None):
+    words = terms(query)
     ranked = []
     for row in rows:
         if allowed_chunk_ids is not None and row["chunk_id"] not in allowed_chunk_ids:
-            continue
-        if suspicious_chunk(row["content"]):
             continue
         lexical = score(words, row["document_title"], row["location"] or "", row["content"])
         value = round(0.5 * lexical + 0.5 * max(0.0, row["vector_score"]), 3) if row["vector_score"] is not None else lexical
@@ -140,4 +162,4 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
         picked.append(row)
         if len(picked) == top_k:
             break
-    return {"chunks": picked}
+    return picked

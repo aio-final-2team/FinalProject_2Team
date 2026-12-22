@@ -1,0 +1,201 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "kind": "notifications",
+      "cap": 50,
+      "processed": 50,
+      "ms": 220.6218249993981
+    },
+    {
+      "kind": "notifications",
+      "cap": 50,
+      "processed": 50,
+      "ms": 518.6159879995103
+    },
+    {
+      "kind": "notifications",
+      "cap": 50,
+      "processed": 50,
+      "ms": 580.6803569976182
+    },
+    {
+      "kind": "notifications",
+      "cap": 50,
+      "processed": 50,
+      "ms": 913.1926369991561
+    },
+    {
+      "kind": "notifications",
+      "cap": 50,
+      "processed": 30,
+      "ms": 286.8852790015808
+    },
+    {
+      "kind": "notifications",
+      "cap": 50,
+      "processed": 10,
+      "after_unlock": true,
+      "remaining_while_locked": 10
+    },
+    {
+      "kind": "notifications",
+      "cap": 100,
+      "processed": 100,
+      "ms": 983.3836860016163
+    },
+    {
+      "kind": "notifications",
+      "cap": 100,
+      "processed": 100,
+      "ms": 1174.1444850013067
+    },
+    {
+      "kind": "notifications",
+      "cap": 100,
+      "processed": 30,
+      "ms": 288.30652900069254
+    },
+    {
+      "kind": "notifications",
+      "cap": 100,
+      "processed": 10,
+      "after_unlock": true,
+      "remaining_while_locked": 10
+    },
+    {
+      "kind": "notifications",
+      "cap": 200,
+      "processed": 200,
+      "ms": 1655.6906570003775
+    },
+    {
+      "kind": "notifications",
+      "cap": 200,
+      "processed": 30,
+      "ms": 127.07267099904129
+    },
+    {
+      "kind": "notifications",
+      "cap": 200,
+      "processed": 10,
+      "after_unlock": true,
+      "remaining_while_locked": 10
+    },
+    {
+      "kind": "notes",
+      "cap": 50,
+      "processed": 50,
+      "ms": 10.09577000149875
+    },
+    {
+      "kind": "notes",
+      "cap": 50,
+      "processed": 50,
+      "ms": 5.779331997473491
+    },
+    {
+      "kind": "notes",
+      "cap": 50,
+      "processed": 50,
+      "ms": 5.421164998551831
+    },
+    {
+      "kind": "notes",
+      "cap": 50,
+      "processed": 50,
+      "ms": 13.410812000074657
+    },
+    {
+      "kind": "notes",
+      "cap": 50,
+      "processed": 30,
+      "ms": 17.815095001424197
+    },
+    {
+      "kind": "notes",
+      "cap": 50,
+      "processed": 10,
+      "after_unlock": true,
+      "remaining_while_locked": 10
+    },
+    {
+      "kind": "notes",
+      "cap": 100,
+      "processed": 100,
+      "ms": 19.272447003459092
+    },
+    {
+      "kind": "notes",
+      "cap": 100,
+      "processed": 100,
+      "ms": 14.013307001732755
+    },
+    {
+      "kind": "notes",
+      "cap": 100,
+      "processed": 30,
+      "ms": 7.671041999856243
+    },
+    {
+      "kind": "notes",
+      "cap": 100,
+      "processed": 10,
+      "after_unlock": true,
+      "remaining_while_locked": 10
+    },
+    {
+      "kind": "notes",
+      "cap": 200,
+      "processed": 200,
+      "ms": 7.505552002839977
+    },
+    {
+      "kind": "notes",
+      "cap": 200,
+      "processed": 30,
+      "ms": 5.783666998468107
+    },
+    {
+      "kind": "notes",
+      "cap": 200,
+      "processed": 10,
+      "after_unlock": true,
+      "remaining_while_locked": 10
+    }
+  ],
+  "summary": {
+    "notifications:50": {
+      "processed": 240,
+      "batches": 5,
+      "total_ms": 2519.996
+    },
+    "notifications:100": {
+      "processed": 240,
+      "batches": 3,
+      "total_ms": 2445.835
+    },
+    "notifications:200": {
+      "processed": 240,
+      "batches": 2,
+      "total_ms": 1782.763
+    },
+    "notes:50": {
+      "processed": 240,
+      "batches": 5,
+      "total_ms": 52.522
+    },
+    "notes:100": {
+      "processed": 240,
+      "batches": 3,
+      "total_ms": 40.957
+    },
+    "notes:200": {
+      "processed": 240,
+      "batches": 2,
+      "total_ms": 13.289
+    }
+  },
+  "limits": "각 240행·잠금 10행인 가상 대기열이에요. ms는 공유 시험 서버에서 한 번 관찰한 값이며 최적 단위나 운영 처리량을 뜻하지 않아요."
+}

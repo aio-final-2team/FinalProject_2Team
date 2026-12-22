@@ -89,6 +89,22 @@ def alternatives(connection, booking, until, now):
     return result[:3]
 
 
+def _recipient(connection, booking):
+    """기존 예약은 접수를 기준으로 알리고 A 예약만 슬롯 카드 연결을 확인한다."""
+    from app.modules.cards.ports import get_card
+    from app.modules.orchestration.store import started_design
+    from app.modules.requests.ports import get_request
+
+    org, rid = booking["org_id"], booking["request_id"]
+    req = get_request(connection, org, rid)
+    if booking["card_id"] and started_design(connection, "request", rid) == "a":
+        card = get_card(connection, org, booking["card_id"])
+        if card["request_id"] != rid or card["kind"] != "consult_slots":
+            return None
+    if req["type"] == "consultation" and req["status"] == "sent_or_booked":
+        return req["requester_id"]
+
+
 def sweep_consultation_notifications(now=None, *, teacher_id=None, day=None):
     now = (now or datetime.now(KST)).astimezone(KST)
     filters, params = "", {"now": now}
@@ -104,14 +120,17 @@ def sweep_consultation_notifications(now=None, *, teacher_id=None, day=None):
         # 중복 Beat·수동 재실행과 지연 수정을 같은 자문 잠금으로 맞춰요.
         if not connection.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended('consult:reminders',0))")):
             return 0
-        rows = [dict(row) for row in connection.execute(text("""
+        rows = []
+        for row in connection.execute(text("""
             SELECT b.*,lower(b.period) AS start,coalesce(b.expected_end_at,upper(b.period)) AS end,
-                   upper(b.period) AS scheduled_end,r.requester_id
-            FROM consultation_bookings b JOIN requests r ON (r.id,r.org_id)=(b.request_id,b.org_id)
-            WHERE b.status='confirmed' AND r.status='sent_or_booked' AND r.type='consultation'
+                   upper(b.period) AS scheduled_end,s.card_id
+            FROM consultation_bookings b LEFT JOIN consultation_slots s ON (s.id,s.org_id)=(b.slot_id,b.org_id)
+            WHERE b.status='confirmed'
               AND (upper(b.period)>:now OR b.expected_end_at>:now)
               AND lower(b.period)<:now+interval '1 day'
-        """ + filters + " ORDER BY b.id"), params).mappings()]
+        """ + filters + " ORDER BY b.id"), params).mappings():
+            if recipient := _recipient(connection, row):
+                rows.append(dict(row, requester_id=recipient))
         due = list(alerts(rows, now))
         delayed = {b["id"]: [notification_key(b, kind, until, recipient)
                               for recipient in (b["teacher_id"], b["requester_id"])]

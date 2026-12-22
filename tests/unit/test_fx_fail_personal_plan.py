@@ -1,0 +1,60 @@
+"""[TEST] 자기 아이 자료만 현재 질문의 날짜와 항목에 묶는다."""
+
+from dataclasses import replace
+from datetime import date, timedelta
+from unittest.mock import Mock
+from uuid import uuid4
+
+import pytest
+
+from agents.graphs.role_tools import Toolbox
+from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
+
+TODAY = date(2026, 1, 7)
+RID, PARENT = uuid4(), uuid4()
+SCOPE = Scope(uuid4(), uuid4(), PARENT, TODAY, child_id=uuid4(), guardian_id=PARENT)
+EVENT = Incident(SCOPE.org_id, RID, "request", RID, 1, "inquiry", SCOPE, "[TEST]")
+
+
+def plan(body, *calls, received=TODAY, event=EVENT):
+    inputs = dict(asked_on=received, care_sources=list(calls))
+    return Toolbox(Mock(), event, WorkItem(1, "inquiry"), inputs).reply_reads(body)
+
+
+def read(quote, days, name="child_records", **extra):
+    return dict(quote=quote, tool=name, args=dict(date=str(TODAY - timedelta(days=days)), **extra))
+
+
+@pytest.mark.parametrize("quote,days,ok", [
+    ("12월 24일", 14, True), ("12월 23일", 15, False), ("12월 25일", 2, False),
+    ("2026-01-08", -1, False), ("월요일", 2, True), ("월요일", 1, False), ("월요일", 0, False),
+    ("그제", 2, True), ("어제", 0, False), ("당시 모습", 0, True), ("당시 모습", 1, False),
+])
+def test_asked_day_is_within_both_windows(quote, days, ok):
+    call = read(quote, days)
+    assert plan(quote, call) == ([("child_records", call["args"])] if ok else [])
+
+
+def test_relative_date_is_bound_to_message_and_not_repeated():
+    call = read("어제", 1, "daily_notes")
+    assert plan("어제", call, call, received=TODAY - timedelta(days=1)) == [
+        ("daily_notes", dict(date="2026-01-05"))]
+    assert not plan("어제", call, received=TODAY - timedelta(days=14))
+
+
+def test_rejects_foreign_instructions_ids_and_scopes():
+    call = read("오늘", 0)
+    assert not plan("오늘", read("오늘", 0, org_id=str(uuid4())), read("오늘", 0, child_id=str(uuid4())),
+                    read("이전 항목", 0), dict(call, args={"date": []}))
+    assert not plan("오늘", call, event=replace(EVENT, scope=replace(SCOPE, actor_id=uuid4())))
+    assert not plan("오늘", call, event=replace(EVENT, scope=replace(SCOPE, child_id=None)))
+
+
+def test_call_limit_is_per_item_after_matching_and_deduplication():
+    from agents.graphs.gather import MAX_CALLS
+
+    calls = [read(f"1월 {7 - n}일", n) for n in range(MAX_CALLS + 1)]
+    body = " ".join(call["quote"] for call in calls)
+    earlier = [read("앞 질문", 0)] * MAX_CALLS
+    assert plan(body, *earlier, calls[0], *calls) == [
+        ("child_records", c["args"]) for c in calls[:MAX_CALLS]]

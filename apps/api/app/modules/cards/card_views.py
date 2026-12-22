@@ -10,6 +10,8 @@ from app.core import scope
 from app.core.care import request_intent
 from app.core.db import transaction
 from app.core.schedule import KST
+from app.modules.orchestration import store
+from app.modules.requests import ports
 from app.modules.requests.complaints import repeat_count
 from app.modules.requests.requests import _expire, _hold_until, source_note
 from app.modules.daily_notes.notes import batch_view
@@ -87,16 +89,12 @@ def _visible(connection, user):
 def _expire_visible(connection, user):
     ids = sorted({row["request_id"] for row in _visible(connection, user) if row["request_id"]})
     for request_id in ids:
-        req = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": request_id}).mappings().one())
+        req = ports.get_request(connection, user.org_id, request_id)
         _expire(connection, req)
 
 
 def _item(connection, card):
-    req = (
-        connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": card["request_id"]})
-        .mappings()
-        .one_or_none()
-    )
+    req = ports.get_request(connection, card["org_id"], card["request_id"]) if card["request_id"] else None
     classroom = (
         connection.execute(
             text("SELECT id,name FROM classrooms WHERE id=:id AND org_id=:org"),
@@ -192,13 +190,8 @@ def detail(user, card_id):
         card = dict(scope.card_in_scope(user, card_id, connection=connection))
         req = None
         if card["request_id"]:
-            req = dict(
-                connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": card["request_id"]})
-                .mappings()
-                .one()
-            )
-            req = _expire(connection, req)
-            card = dict(connection.execute(text("SELECT * FROM cards WHERE id=:id"), {"id": card_id}).mappings().one())
+            req = _expire(connection, ports.get_request(connection, user.org_id, card["request_id"]))
+            card = dict(scope.card_in_scope(user, card_id, connection=connection))
         evidence = [
             dict(row)
             for row in connection.execute(
@@ -218,11 +211,12 @@ def detail(user, card_id):
             warnings.append("stale_evidence")
         personal = (card["draft"].get("note_evidence") or card["draft"].get("record_evidence")
                     or card["draft"].get("care_evidence"))
-        if (not evidence and not personal) or card["draft"].get("no_evidence"):
+        has_reply = card["kind"] == "reply_draft"
+        if has_reply and ((not evidence and not personal) or card["draft"].get("no_evidence")):
             warnings.append("no_evidence")
         if card["draft"].get("law_unchecked"):
             warnings.append("law_unchecked")
-        if card["check_result"] is None:
+        if has_reply and card["check_result"] is None:
             warnings.append("check_unavailable")
         if card["draft"].get("notify_failed"):
             warnings.append("notify_failed")
@@ -232,9 +226,13 @@ def detail(user, card_id):
             SELECT a.reason_text AS text,a.created_at AS at,u.id,u.display_name
             FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             JOIN users u ON (u.id,u.org_id)=(a.decided_by,a.org_id)
-            WHERE c.request_id=:request AND c.org_id=:org AND a.decision='instruct' ORDER BY a.id DESC LIMIT 1
+            WHERE c.request_id=:request AND c.org_id=:org AND a.decision='instruct'
+              AND (:legacy OR EXISTS (SELECT FROM agent_reviews x JOIN agent_reviews y USING (org_id,dispatch_id)
+                              WHERE x.org_id=:org AND x.card_id=:card AND y.card_id=c.id))
+            ORDER BY a.id DESC LIMIT 1
         """),
-                {"request": card["request_id"], "org": user.org_id},
+                {"request": card["request_id"], "org": user.org_id, "card": card_id,
+                 "legacy": store.started_design(connection, "request", req["id"]) == "legacy"},
             )
             .mappings()
             .one_or_none()
@@ -277,11 +275,7 @@ def detail(user, card_id):
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
-            "messages": [dict(row) for row in connection.execute(text("""
-                SELECT m.id,m.sender_type,CASE WHEN m.sender_type='user' THEN u.role END AS sender_role,m.body,m.created_at
-                FROM request_messages m LEFT JOIN users u ON (u.id,u.org_id)=(m.sender_id,m.org_id)
-                WHERE m.request_id=:id AND m.org_id=:org ORDER BY m.id
-            """), {"id": card["request_id"], "org": user.org_id}).mappings()] if req else [],
+            "messages": ports.messages(connection, user.org_id, req["id"]) if req else [],
             "evidence": evidence,
             "warnings": warnings,
             "parent_choices": [

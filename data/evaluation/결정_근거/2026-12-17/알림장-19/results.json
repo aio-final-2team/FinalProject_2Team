@@ -1,0 +1,1280 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "version_supplied": true,
+      "pair": 1,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 2,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 3,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 4,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 5,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 6,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 7,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 8,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 9,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 10,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 11,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 12,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 13,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 14,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 15,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 16,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 17,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 18,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 19,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": true,
+      "pair": 20,
+      "results": [
+        {
+          "status": 409,
+          "code": "CARD_VERSION_CONFLICT"
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 2
+      },
+      "overwritten_accepted_updates": 0
+    },
+    {
+      "version_supplied": false,
+      "pair": 1,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 2,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 3
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 3,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 3
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 4,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 5,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 6,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 7,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 3
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 8,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 3
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 9,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 10,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 11,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 3
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 12,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 3
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 13,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 14,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 15,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 16,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 17,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 18,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 19,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 2
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 3
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 2",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    },
+    {
+      "version_supplied": false,
+      "pair": 20,
+      "results": [
+        {
+          "status": 200,
+          "value": "[TEST] 화면 1",
+          "version": 3
+        },
+        {
+          "status": 200,
+          "value": "[TEST] 화면 2",
+          "version": 2
+        }
+      ],
+      "stored": {
+        "content": {
+          "items": [
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "[TEST] 화면 1",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ]
+        },
+        "version": 3
+      },
+      "overwritten_accepted_updates": 1
+    }
+  ],
+  "summary": {
+    "True": {
+      "pairs": 20,
+      "success": 20,
+      "conflicts": 20,
+      "overwrites": 0
+    },
+    "False": {
+      "pairs": 20,
+      "success": 40,
+      "conflicts": 0,
+      "overwrites": 20
+    }
+  }
+}

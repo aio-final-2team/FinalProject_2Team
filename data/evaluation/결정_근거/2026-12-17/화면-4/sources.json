@@ -1,0 +1,78 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_date": "2026-12-17",
+  "excerpts": [
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/app/Providers.tsx",
+      "start": 12,
+      "end": 14,
+      "lines": [
+        "export function Providers({ children }: { children: ReactNode }) {",
+        "  const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }));",
+        "  return ("
+      ],
+      "sha256": "4b633815b4cfa92e51911f1d9627c6a884152d222d3485126a703364879d3051"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/api/classPhotos.ts",
+      "start": 10,
+      "end": 25,
+      "lines": [
+        "export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[] };",
+        "",
+        "/** 담임이 별도로 공개한 반 사진. 서버가 보호자 권한으로 볼 수 있는 사진만 돌려준다. */",
+        "export function useFamilyClassPhotos(enabled = true) {",
+        "  return useQuery({ queryKey: [\"family-class-photos\"], queryFn: () => api<{ items: FamilyClassPhoto[] }>(\"/api/v1/class-photos\").then(r => r.items), enabled, retry: false });",
+        "}",
+        "",
+        "export function useClassPhotos(cid: string, date: string) {",
+        "  const qc = useQueryClient();",
+        "  const key = [\"class-photos\", cid, date];",
+        "  const path = `/api/v1/classrooms/${cid}/class-photos`;",
+        "  const refresh = () => qc.invalidateQueries({ queryKey: key });",
+        "  const day = useQuery({ queryKey: key, enabled: !!cid, retry: false,",
+        "    queryFn: () => api<PhotoDay>(`${path}?taken_on=${date}`),",
+        "    refetchInterval: (q) => q.state.data?.items.some(p => p.status === \"processing\") ? 2500 : false });",
+        "  const upload = useMutation({ mutationFn: (files: File[]) => {"
+      ],
+      "sha256": "e4d5c38005271612dfb8611711c5c2c06ec4d803aec82e7e740659617859135f"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/features/parent/ParentHome.tsx",
+      "start": 160,
+      "end": 170,
+      "lines": [
+        "  return <Link to={to} className=\"flex min-h-28 flex-col justify-between rounded-2xl bg-card p-4 shadow-card active:scale-[.98]\">",
+        "    <span aria-hidden className=\"grid size-9 place-items-center rounded-xl bg-tint text-accent-ink\"><Icon name={icon} className=\"size-5\" /></span>",
+        "    <span><b className=\"block font-display text-callout\">{title}</b><span className=\"mt-0.5 block text-footnote text-ink2\">{sub}</span></span>",
+        "  </Link>;",
+        "}",
+        "",
+        "/** 하원 버스 카드: 운행 전에도 자리를 지킨다(12/03 버스 B). 남은 정류장 수만 오므로 점은 '지금 위치 → 우리 정류장'까지만 그린다 */",
+        "function BusCard({ childId }: { childId: string }) {",
+        "  const bus = useQuery({ queryKey: [\"parent-bus\", childId], queryFn: () => api<BusState>(`/api/v1/children/${childId}/bus`), refetchInterval: 30_000, retry: false });",
+        "  if (bus.isError || !bus.data) return null;",
+        "  const b = bus.data;"
+      ],
+      "sha256": "bab841ff4f08208531b3587c3e354d3572f56126828445bc737e02001cc7b9c9"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/TanStack/query/v5.76.1/docs/framework/react/guides/important-defaults.md",
+      "checked_date": "2026-12-17",
+      "snapshot": "important-defaults.md",
+      "sha256": "460325851ead406d81fdd6fdf1da0522214b129625b2bbb3658e7b439a1e64a6"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/TanStack/query/v5.76.1/docs/framework/react/reference/useQuery.md",
+      "checked_date": "2026-12-17",
+      "snapshot": "useQuery.md",
+      "sha256": "ed1eef31a7530b4148f0769ebba764f12df1dd872171810303c2b4c571473383"
+    }
+  ],
+  "version": "5.76.1"
+}

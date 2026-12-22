@@ -1,17 +1,15 @@
 """공공 API에서 가져온 법령·예보를 자료로 저장하고 답변 근거로 돌려준다(T52, FR-27)."""
 
-import hashlib
 import json
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
-
-from sqlalchemy import text
 
 from agents.graphs.answer import gather_on
 from app.core.db import transaction
-from app.core.schedule import KST
-from tools.public_apis.law import get_law_article
+from app.modules.cards import commands as cards
+from app.modules.documents.documents import store_public
+from tools.public_apis.common import PublicApiError
 from tools.public_apis.weather import WeatherClient
 
 # 저장소에서는 apps/api/app/… 다섯 단계 위, 이미지에서는 /app 아래에 data/external이 있다. 위로 올라가며 찾는다.
@@ -49,38 +47,27 @@ def law_rule_key(topic_key, risk_category, body):
     return None
 
 
-def store_public(connection, org_id, doc_type, title, source_url, fetched_at, location, text_body,
-                 effective_to=None):
-    """공공 자료 한 건을 documents와 조각 1개로 저장하고 chunk_id를 돌려준다. 같은 내용이면 같은 조각이다."""
-    digest = hashlib.sha256((title + text_body).encode("utf-8")).hexdigest()
-    params = {"org": org_id, "type": doc_type, "title": title, "url": source_url, "at": fetched_at,
-              "today": datetime.now(KST).date(), "to": effective_to, "sha": digest}
-    connection.execute(text("""
-        INSERT INTO documents (org_id,title,doc_type,visibility,source,source_url,api_called_at,effective_from,
-                               effective_to,status,ingest_status,content_sha256,is_virtual)
-        VALUES (:org,:title,:type,'all','public_api',:url,CAST(:at AS timestamptz),:today,:to,'active','succeeded',
-                :sha,false)
-        ON CONFLICT (org_id, content_sha256) DO NOTHING
-    """), params)
-    document = connection.scalar(text("SELECT id FROM documents WHERE org_id=:org AND content_sha256=:sha"), params)
-    connection.execute(text("""
-        INSERT INTO document_chunks (document_id,org_id,chunk_index,location,content)
-        VALUES (:doc,:org,0,:location,:content) ON CONFLICT (document_id, chunk_index) DO NOTHING
-    """), {"doc": document, "org": org_id, "location": location, "content": text_body})
-    return connection.scalar(text("SELECT id FROM document_chunks WHERE document_id=:doc AND chunk_index=0"),
-                             {"doc": document})
+def _public_data(call, *args, **kwargs):
+    """A 도구 한 번의 조회. 정상 미발견만 비우고 전송 장애는 감독이 구별할 수 있게 한다."""
+    try:
+        return call(*args, **kwargs)
+    except PublicApiError as error:
+        if error.code == "NOT_FOUND":
+            return None
+        if error.transport:
+            raise error.transport(error.message) from None
+        raise
 
 
 def fetch_law(topic_key, client=None):
-    """법령표에 있는 규칙(topic_key)의 법령 조문을 가져온다. DB를 쓰지 않으니 트랜잭션 밖에서 불러야 한다.
-    표에 없으면 None, 못 가져오면 {"unchecked": True}."""
+    """법령표 키에 해당하는 현행 조문만 조회한다. 장애는 호출자에게 전달한다."""
+    from tools.public_apis.law import LawClient
+
     topic = law_topics().get(topic_key)
     if topic is None:
         return None
-    result = get_law_article(topic["law_name"], topic["article"], client=client)
-    if not result["ok"]:
-        return {"unchecked": True}
-    return {"topic": topic, "data": result["data"]}
+    data = _public_data((client or LawClient()).get_article, topic["law_name"], topic["article"])
+    return {"topic": topic, "data": data} if data is not None else None
 
 
 def law_evidence(connection, org_id, topic_key, client=None, fetched=None):
@@ -111,58 +98,54 @@ def forecast_line(day, forecast):
 
 
 def fetch_forecast(day, client=None):
-    """그날 예보를 가져온다. DB를 쓰지 않으니 트랜잭션 밖에서 불러야 한다. 못 가져오면 None."""
-    try:
-        return (client or WeatherClient()).get_daily_forecast(day=day)
-    except Exception:  # 예보 실패가 문의 답변을 막지 않는다
-        return None
+    """예보가 없는 날만 None. API 오류를 빈 예보로 처리하지 않는다."""
+    return _public_data((client or WeatherClient()).get_daily_forecast, day=day)
 
 
 def forecast_evidence(connection, org_id, day, client=None, forecast=None):
-    """그날 예보를 저장한다. forecast(fetch_forecast 결과)가 있으면 다시 부르지 않는다. 못 하면 None."""
-    try:
-        forecast = forecast or fetch_forecast(day, client)
-        if not forecast:
-            return None
-        line = forecast_line(day, forecast)
-        title = f"기상청 단기예보 {day}"
-        chunk_id = store_public(connection, org_id, "public_data", title, forecast["source_url"],
-                                forecast["fetched_at"], str(day), line, effective_to=day)
-    except Exception:
+    """그날 예보를 저장한다. forecast(fetch_forecast 결과)가 있으면 다시 부르지 않는다. 예보가 없으면 None."""
+    forecast = fetch_forecast(day, client) if forecast is None else forecast
+    if not forecast:
         return None
+    line = forecast_line(day, forecast)
+    title = f"기상청 단기예보 {day}"
+    chunk_id = store_public(connection, org_id, "public_data", title, forecast["source_url"],
+                            forecast["fetched_at"], str(day), line, effective_to=day)
     return {"chunk_id": chunk_id, "quote": line[:QUOTE_LENGTH], "score": 1.0,
             "document_title": title, "location": str(day), "content": line, "effective_from": None}
 
 
 def stored_forecast(org_id, day):
     """그날 예보를 가져와 공공 자료 조각으로 저장한다. 외부 API는 트랜잭션 밖에서 부르고 저장만 자기 트랜잭션에서 한다.
-    못 하면 None."""
+    예보가 없으면 None."""
     fetched = fetch_forecast(day)
     if not fetched:
         return None
+    with transaction() as connection:
+        return forecast_evidence(connection, org_id, day, forecast=fetched)
+
+
+def legacy_source(call, *args):
+    """기존 질문 도구만 공공 자료 장애 시 다른 자료로 답변을 계속한다."""
     try:
-        with transaction() as connection:
-            return forecast_evidence(connection, org_id, day, forecast=fetched)
-    except Exception:  # 예보 저장 실패가 답변을 막지 않는다
+        return call(*args)
+    except Exception:
         return None
 
 
 def question_forecast(org_id, question, today):
     """고정 검색 대역: 질문 낱말·날짜(event_day)가 가리키는 날의 예보. 자료 찾는 AI는 forecast 도구로 부른다."""
     day = event_day(question, today)
-    return stored_forecast(org_id, day) if day else None
+    return legacy_source(stored_forecast, org_id, day) if day else None
 
 
 def stored_law(org_id, key):
-    """법령표 키의 조문을 가져와 저장하고 근거 조각으로 돌려준다(외부 API는 트랜잭션 밖). 못 가져오면 None."""
-    try:
-        fetched = fetch_law(key)
-        if not fetched or fetched.get("unchecked"):
-            return None
-        with transaction() as connection:
-            item = law_evidence(connection, org_id, key, fetched=fetched)
-    except Exception:  # 법령 실패는 카드에 law_unchecked로만 남긴다
+    """법령표 키의 조문을 가져와 저장하고 근거 조각으로 돌려준다(외부 API는 트랜잭션 밖). 일치하는 조문이 없으면 None."""
+    fetched = fetch_law(key)
+    if not fetched or fetched.get("unchecked"):
         return None
+    with transaction() as connection:
+        item = law_evidence(connection, org_id, key, fetched=fetched)
     topic = fetched["topic"]
     return {"chunk_id": item["chunk_id"], "document_title": f"{topic['law_name']} {topic['article']}",
             "location": topic["article"], "content": fetched["data"]["text"], "score": 1.0, "effective_from": None}
@@ -175,14 +158,11 @@ def prefetch_public(request_type, body, topic_key, today, with_forecast=True, ri
     found = {}
     rule_key = law_rule_key(topic_key, risk_category, body) if request_type == "complaint" else None
     if rule_key:
-        try:
-            found["law"] = (rule_key, fetch_law(rule_key))
-        except Exception:
-            found["law"] = (rule_key, {"unchecked": True})
+        found["law"] = (rule_key, legacy_source(fetch_law, rule_key) or {"unchecked": True})
     if request_type == "inquiry" and with_forecast and not gather_on():
         day = event_day(body, today)
         if day:
-            found["forecast"] = (day, fetch_forecast(day))
+            found["forecast"] = (day, legacy_source(fetch_forecast, day))
     return found
 
 
@@ -204,7 +184,30 @@ def event_day(question, today):
     return None
 
 
-def attach_law_evidence(connection, card, req, prefetched=None, answer=None):
+def attach_law_evidence(connection, card, req, prefetched=None, answer=None, *, scope=None):
+    """A는 트랜잭션 밖에서 조회한 법령과 답변의 전체 근거를 함께 검사해 교체한다."""
+    if scope is None:
+        return _legacy_law(connection, card, req, prefetched, answer)
+
+    from .ports import replace_evidence, save_public_source
+
+    org_id = req["org_id"]
+    if (card["org_id"] != org_id or card["request_id"] != req["id"] or req["type"] != "complaint"
+            or (org_id, req["classroom_id"], req["requester_id"], req["child_id"]) !=
+            (scope.org_id, scope.classroom_id, scope.guardian_id, scope.child_id)):
+        raise PermissionError("민원 대상과 카드가 달라요")
+    if not answer or not isinstance(answer.get("evidence"), list):
+        raise ValueError("교체할 전체 근거 목록이 필요해요")
+    evidence = answer["evidence"].copy()
+    if prefetched is not None:
+        if prefetched.get("doc_type") != "law":
+            raise ValueError("법령 자료가 필요해요")
+        chunk_id = save_public_source(connection, org_id, prefetched)
+        evidence.append(dict(chunk_id=chunk_id, quote=prefetched["content"][:QUOTE_LENGTH], score=1.0))
+    replace_evidence(connection, org_id, scope, "complaint", card["id"], evidence)
+
+
+def _legacy_law(connection, card, req, prefetched, answer):
     """민원 답변 카드에 법령 근거를 붙인다. 실패해도 카드 처리는 계속한다.
     자료 찾는 AI가 모은 근거로 쓴 초안(answer["gathered"])이면 AI가 law_article로 받아 인용한 조문만 save_evidence로
     근거에 들어가고, 여기서는 아동 안전 선만 지킨다(AI가 안 불러도 아동복지법 조문을 붙임, 원장 보고와 같은 급).
@@ -222,19 +225,10 @@ def attach_law_evidence(connection, card, req, prefetched=None, answer=None):
                 found = law_evidence(connection, req["org_id"], rule_key,
                                      fetched=fetched if prefetched_key == rule_key else None)
                 if found and found.get("chunk_id"):
-                    # AI가 같은 조문을 이미 인용했으면 그 근거 그대로 둔다
-                    rank = connection.scalar(text("SELECT coalesce(max(rank),0)+1 FROM card_evidence WHERE card_id=:id"),
-                                             {"id": card["id"]})
-                    connection.execute(text("""
-                        INSERT INTO card_evidence(card_id, org_id, chunk_id, rank, score, quote)
-                        VALUES (:card, :org, :chunk, :rank, :score, :quote) ON CONFLICT (card_id, chunk_id) DO NOTHING
-                    """), {"card": card["id"], "org": card["org_id"], "chunk": found["chunk_id"], "rank": rank,
-                           "score": found["score"], "quote": found["quote"]})
+                    cards.append_legacy_law(connection, card, found)
                 elif found:
                     item = found
     except Exception:
         item = {"unchecked": True}
     if item and item.get("unchecked"):
-        connection.execute(text("""
-            UPDATE cards SET draft = draft || CAST(:flag AS jsonb) WHERE id=:id
-        """), {"id": card["id"], "flag": json.dumps({"law_unchecked": True})})
+        cards.mark_legacy_law_unchecked(connection, card)

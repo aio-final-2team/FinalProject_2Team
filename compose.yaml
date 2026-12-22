@@ -10,6 +10,7 @@ services:
         INSTALL_PHOTO_AI: ${INSTALL_PHOTO_AI:-1}
     environment: &api-environment
       MEDIA_DIR: ${MEDIA_DIR:-/media}
+      AGENT_DESIGN: ${AGENT_DESIGN:-a}
       DATA_BACKEND: ${DATA_BACKEND:-mock}
       VIDEO_PROVIDER: ${VIDEO_PROVIDER:-mock}
       JITSI_URL: ${JITSI_URL:-https://meet.jit.si}

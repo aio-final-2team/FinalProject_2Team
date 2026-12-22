@@ -78,11 +78,18 @@ def request_agent(request_id):
         run_request(request_id)
 
 
+@celery_app.task(name="yuchion.agent_dispatch")
+def agent_dispatch(dispatch_id):
+    if enabled():
+        from app.modules.orchestration.entry import run_dispatch
+        run_dispatch(dispatch_id)
+
+
 @celery_app.task(name="yuchion.consultation_note")
 def consultation_note(note_id):
     if enabled():
-        from app.core.consultation_notes import run
-        run(note_id)
+        from app.core.jobs import run_consultation_note
+        run_consultation_note(note_id)
 
 
 @celery_app.task(name="yuchion.request_redraft")
@@ -111,6 +118,7 @@ def growth_video(video_id):
 def sweep():
     if enabled():
         from app.core.consultation_notes import expire_unconfirmed
+        from app.maintenance.purge_withdrawn import purge_due
         from app.core.jobs import isolated_step, publish
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
         from app.modules.memories.memories import expire_care_candidates
@@ -124,6 +132,7 @@ def sweep():
         for photo_id in isolated_step("class_photos", pending) or []:
             publish("class_photo", photo_id)
         isolated_step("consultation_drafts", expire_unconfirmed)
+        isolated_step("withdrawn_children", purge_due)
         isolated_step("care_candidates", expire_care_candidates)
         return count or 0
     return 0

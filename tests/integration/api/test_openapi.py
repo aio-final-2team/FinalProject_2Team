@@ -35,3 +35,56 @@ def test_all_documented_endpoints_exist(client):
     for path in contract["paths"]:
         if path.endswith("/stream"):
             assert "text/event-stream" in contract["paths"][path]["get"]["responses"]["200"]["content"]
+
+
+def test_request_and_card_contract_for_existing_clients():
+    schemas = app.openapi()["components"]["schemas"]
+    for name in ("RequestCreateIn", "RequestItem", "StaffRequestItem", "RequestView"):
+        assert schemas[name]["properties"]["type"]["enum"] == [
+            "inquiry", "consultation", "complaint", "medication", "pickup"]
+    for name in ("CardItem", "CardView"):
+        assert schemas[name]["properties"]["kind"]["enum"] == [
+            "reply_draft", "consult_slots", "director_report", "needs_info", "daily_note", "rule_proposal"]
+
+    required = {
+        "RequestCreateIn": {"client_request_id", "type", "body", "child_id"},
+        "RequestAcceptedOut": {"request"},
+        "RequestAccepted": {"id", "status", "stream_url"},
+        "RequestList": {"total", "page", "size", "items"},
+        "RequestItem": {"id", "type", "title", "status", "status_label", "updated_at", "next_action"},
+        "RequestDetailOut": {"request", "messages", "timeline"},
+        "RequestView": {"id", "type", "title", "status", "status_label", "missing_fields", "created_at", "updated_at"},
+        "CardList": {"total", "page", "size", "items", "counts", "type_counts"},
+        "CardDetail": {"card", "request", "messages", "evidence", "warnings", "parent_choices", "rule",
+                       "director_instruction", "timeline"},
+        "CardItem": {"id", "kind", "status", "status_label", "version", "request_id", "child_id", "child_name",
+                     "requester_name", "request_type", "title", "urgency", "risk_level", "risk_category", "is_urgent",
+                     "repeat_count", "check", "parent_choice_count", "classroom", "assignee", "due_at", "is_delayed",
+                     "hold_until"},
+        "CardView": {"id", "status", "version", "kind", "summary", "draft", "check_result", "check_attempts"},
+    }
+    required["StaffRequestList"] = required["RequestList"]
+    required["StaffRequestItem"] = required["RequestItem"] | {
+        "classroom_id", "child_id", "child_name", "requester_name", "answered_by"}
+    for name, fields in required.items():
+        assert set(schemas[name]["required"]) == fields, name
+
+
+def test_staff_reviews_use_separate_schemas():
+    paths = app.openapi()["paths"]
+    schemas = app.openapi()["components"]["schemas"]
+    listing = paths["/api/v1/staff/reviews"]["get"]
+    decision = paths["/api/v1/staff/reviews/{id}/decisions"]["post"]
+    assert set(listing["responses"]) == {"200", "401", "403", "422"}
+    assert set(decision["responses"]) == {"200", "401", "403", "404", "409", "422"}
+    for body, name in ((listing["responses"]["200"], "ReviewList"), (decision["requestBody"], "ReviewDecision"),
+                       (decision["responses"]["200"], "ReviewResult")):
+        assert body["content"]["application/json"]["schema"] == {"$ref": f"#/components/schemas/{name}"}
+    assert schemas["ReviewList"]["properties"]["items"]["items"] == {"$ref": "#/components/schemas/StaffReview"}
+    assert set(schemas["StaffReview"]["required"]) == {"id", "version", "kind", "reason", "target", "allowed_actions"}
+    assert {"child_name", "request_preview", "event_check"} <= set(schemas["StaffReview"]["properties"])
+    assert schemas["StaffReview"]["properties"]["event_check"]["anyOf"][0] == {"$ref": "#/components/schemas/EventReview"}
+    assert set(schemas["EventReview"]["required"]) == {"document_id", "document_title", "conflicts"}
+    assert set(schemas["ReviewDecision"]["required"]) == {"version", "action"}
+    assert schemas["ReviewDecision"]["properties"]["action"]["enum"] == ["confirm", "recheck", "create_followup"]
+    assert set(schemas["ReviewResult"]["required"]) == {"id", "version", "action", "followup_request_id"}

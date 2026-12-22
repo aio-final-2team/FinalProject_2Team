@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.auth import issue_token
 from app.mock import seed, store
 from app.mock.records import Evidence
+from tests.integration.api.test_fx_qa24_fixtures import draft_with_check
 from tests.integration.api.helpers import BASE, create, decision, err
 
 
@@ -31,7 +32,7 @@ def upload(client, headers, filename="새 안내.txt", content=b"new notice", **
 
 
 def test_notes_batch_blocks_all_then_sends_once(client, teacher, parent, parent_other, director):
-    created = draft(client, teacher)
+    created = draft_with_check(client, teacher)
     assert created.status_code == 202 and created.json()["draft_status"] == "succeeded"
     iid = created.json()["input_id"]
     status = client.get(f"{BASE}/daily-notes/drafts/{iid}", headers=teacher)
@@ -70,7 +71,7 @@ def test_notes_batch_blocks_all_then_sends_once(client, teacher, parent, parent_
 
 
 def test_patch_is_atomic_and_requires_all_checks(client, teacher, parent, teacher_other):
-    assert draft(client, teacher).status_code == 202
+    assert draft_with_check(client, teacher).status_code == 202
     assert client.get(BASE + "/daily-notes", headers=parent, params={"date": store.now().date().isoformat()}).json()["items"] == []
     n = next(n for n in note_list(client, teacher).json()["items"]
              if any(check["kind"] == "date_check" for check in n["open_checks"]))

@@ -1,0 +1,735 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "card": "eebdf197-9a6e-4b5c-a9a7-0ee885fe03a0",
+      "events": [
+        {
+          "id": 1,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 2,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 3,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 4,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "e5156e3c-a5c1-4dda-aeb9-3083408a1443",
+      "events": [
+        {
+          "id": 5,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 6,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 7,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 8,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "ac5c571a-07c3-4693-8f02-f154e27f8e60",
+      "events": [
+        {
+          "id": 9,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 10,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 11,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 12,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "3cda01a3-1fa9-47bc-89e5-970c177018ab",
+      "events": [
+        {
+          "id": 13,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 14,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 15,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 16,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "e31501ab-5c8b-4cf8-826c-0e286978f567",
+      "events": [
+        {
+          "id": 17,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 18,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 19,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 20,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "5b28c747-bf7d-4c95-925b-05285c599dcd",
+      "events": [
+        {
+          "id": 21,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 22,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 23,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 24,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "903f7c40-64c0-4653-8733-60f45ac8994c",
+      "events": [
+        {
+          "id": 25,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 26,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 27,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 28,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "7dd97ce7-df2a-4bd5-a926-4d4b879e608e",
+      "events": [
+        {
+          "id": 29,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 30,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 31,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 32,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "f2121e6f-b847-4509-a7f9-a48d2c44b69f",
+      "events": [
+        {
+          "id": 33,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 34,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 35,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 36,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "c0152928-b98c-4e67-a3ce-e9728c1cc585",
+      "events": [
+        {
+          "id": 37,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 38,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 39,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 40,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "75fe6e7a-2ac9-4151-8670-df16b3664eb3",
+      "events": [
+        {
+          "id": 41,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 42,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 43,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 44,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "18b030f8-5d5b-40fd-9fc3-a5e70af589f1",
+      "events": [
+        {
+          "id": 45,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 46,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 47,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 48,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "a05aed25-a942-48a3-b43f-d840ce0dda5b",
+      "events": [
+        {
+          "id": 49,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 50,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 51,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 52,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "e15ffd8c-d7d7-4a72-823c-9ff2a5d4db5c",
+      "events": [
+        {
+          "id": 53,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 54,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 55,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 56,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "190bd922-01ae-4192-a91c-4d9bdefb35a5",
+      "events": [
+        {
+          "id": 57,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 58,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 59,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 60,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "94dbd62d-f2d0-45eb-80e4-1189806aebc0",
+      "events": [
+        {
+          "id": 61,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 62,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 63,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 64,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "1d02d1c2-7bb3-4bef-97f3-cffcd6a4624b",
+      "events": [
+        {
+          "id": 65,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 66,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 67,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 68,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "f94eebbe-3840-4430-9011-4d98d1c3a1b3",
+      "events": [
+        {
+          "id": 69,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 70,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 71,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 72,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "6f1a270f-5da1-47fc-a18b-8bef6ac47161",
+      "events": [
+        {
+          "id": 73,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 74,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 75,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 76,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    },
+    {
+      "card": "b96959f4-c35f-4033-8f5a-9139b8cabbd0",
+      "events": [
+        {
+          "id": 77,
+          "action": "held",
+          "from_status": "awaiting_review",
+          "to_status": "on_hold"
+        },
+        {
+          "id": 78,
+          "action": "resumed",
+          "from_status": "on_hold",
+          "to_status": "awaiting_review"
+        },
+        {
+          "id": 79,
+          "action": "approved",
+          "from_status": "awaiting_review",
+          "to_status": "approved"
+        },
+        {
+          "id": 80,
+          "action": "sent",
+          "from_status": "approved",
+          "to_status": "sent_or_booked"
+        }
+      ],
+      "current": {
+        "status": "done",
+        "version": 4
+      },
+      "reconstructed": "done",
+      "matches": true,
+      "approvals": 3
+    }
+  ],
+  "summary": {
+    "cards": 20,
+    "events": 80,
+    "mismatches": 0,
+    "status_type": "text",
+    "invalid_status_sqlstate": "23514",
+    "history_update_allowed": true
+  },
+  "limits": "보류·재개·승인한 가상 카드 20장의 실제 저장 이력을 업무 동작으로 재구성했어요. DB 직접 수정은 허용됐으며 이력 불변 권한을 보장하지 않아요."
+}

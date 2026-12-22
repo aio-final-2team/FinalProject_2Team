@@ -133,7 +133,7 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         first = after_restore.apply(connection, exported)
     # 탈퇴한 사람의 기억은 탈퇴를 다시 돌릴 때 지워지니, 기억 건수는 직접 지운 1건만이다.
     assert first == {"posts_deleted": 1, "posts_hidden": 0, "withdrawn_children": 1, "memories_deleted": 2,
-                     "comments_deleted": 1, "records_deleted": 1, "accounts_withdrawn": 1, "events": 3}
+                     "comments_deleted": 1, "records_deleted": 1, "accounts_withdrawn": 1, "events": 3, "orgs_purged": 0}
     # 글 삭제·퇴소 이력을 되돌려 넣고 댓글·관찰 기록·탈퇴까지 다시 지워 복원 전과 같아진다.
     assert state(seeded_db, post["id"], memory, extra) == closed
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).status_code == 404

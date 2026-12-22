@@ -7,6 +7,7 @@ queued를 한 실행만 가져간다. writer는 트랜잭션 밖에서 호출하
 import json
 import logging
 from concurrent.futures import Future
+from dataclasses import replace
 from datetime import datetime, time, timedelta
 from importlib import import_module
 from threading import Thread
@@ -18,16 +19,22 @@ from sqlalchemy import text
 
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
+from app.core import scope, users
 from app.core.config import settings
-from app.core.care import sync_request_note
+from app.core.care import care_view as from_history, sync_request_note
 from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
-from app.modules.daily_notes.stub_writer import failed_child
-from app.modules.daily_notes.events import edited_child_ids, record
+from app.modules.cards import commands as card_commands
+from app.modules.daily_notes import review
+from app.modules.daily_notes.care_service import close_inputs
+from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
+from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_records.records import with_record_memos
+from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode
+from app.modules.requests import ports as requests_port
 
 log = logging.getLogger(__name__)
 
@@ -49,16 +56,18 @@ class _CurrentRunModel:
         return self.model.json(system, user)
 
 
-def _payload(connection, entry):
-    from app.modules.memories.memories import load_tones, load_child_notes
-    from app.modules.requests.care import view as care_view
-    values = {"org": entry["org_id"], "class": entry["classroom_id"], "date": entry["note_date"]}
-    classroom = connection.execute(text("SELECT id, name FROM classrooms WHERE id=:class AND org_id=:org"),
-                                   values).mappings().one()
-    children = connection.execute(text("""
-        SELECT id, display_name FROM children WHERE org_id=:org AND classroom_id=:class
-        ORDER BY created_at, id
-    """), values).mappings().all()
+def care_requests(connection, target, day):
+    rows = requests_port.care_requests(connection, target.org_id, target, day)
+    if not rows:
+        return []
+    guardians = set(connection.execute(text("""
+        SELECT child_id,user_id FROM child_guardians WHERE org_id=:org AND child_id=ANY(:ids)
+    """), dict(org=target.org_id, ids=[r["child_id"] for r in rows])))
+    return [r for r in rows
+            if (r["child_id"], r["requester_id"]) in guardians]
+
+
+def _legacy_materials(connection, entry, values):
     start = datetime.combine(entry["note_date"], time.min, KST)
     # 구조화 입력은 requests.care_detail, 확인·완료·취소·거절은 요청 이력에서 읽어요.
     requests = connection.execute(text("""
@@ -83,24 +92,58 @@ def _payload(connection, entry):
                OR EXISTS (SELECT 1 FROM document_classrooms dc
                           WHERE dc.document_id=d.id AND dc.org_id=d.org_id AND dc.classroom_id=:class))
         GROUP BY d.id
-        ORDER BY bool_or(c.content ~ ('\|\s*' || :mmdd || '([^0-9]|$)')) DESC,
+        ORDER BY bool_or(c.content ~ ('\\|\\s*' || :mmdd || '([^0-9]|$)')) DESC,
                  d.effective_from DESC NULLS LAST, d.created_at DESC, d.id LIMIT 1
     """), {**values, "mmdd": str(entry["note_date"])[5:10]}).mappings().one_or_none()
+    return requests, menu
+
+
+def _payload(connection, entry):
+    from app.modules.memories.memories import load_tones, load_child_notes
+    from app.modules.requests.care import view as care_view
+    values = {"org": entry["org_id"], "class": entry["classroom_id"], "date": entry["note_date"]}
+    target = entry.get("target")
+    if target:
+        from app.core.users import get_user
+        room = scope.classroom_in_scope(get_user(target.teacher_id), target.classroom_id, connection=connection)
+        classroom = {k: room[k] for k in ("id", "name")}
+    else:
+        classroom = connection.execute(text("SELECT id, name FROM classrooms WHERE id=:class AND org_id=:org"),
+                                       values).mappings().one()
+    children = connection.execute(text("""
+        SELECT id, display_name FROM children WHERE org_id=:org AND classroom_id=:class
+        ORDER BY created_at, id
+    """), values).mappings().all()
+    if target:
+        requests = [dict(r, org_id=target.org_id, request_id=r["id"], text=r["body"])
+                    for r in care_requests(connection, target, entry["note_date"])]
+        menu = review.menu(connection, target, entry["note_date"])
+    else:
+        requests, menu = _legacy_materials(connection, entry, values)
     memos = {m["child_id"]: m["memo"] for m in entry["child_memos"]}
     memos = with_record_memos(connection, entry, memos)
+    # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 모델 사본의 이름 가림에만 쓰고, 다른 아이 언급 검사는 반 명부 그대로다.
+    names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), values).all()
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"]),
             "activities": entry["activities"], "supplies": entry["supplies"],
             "activity_items": activity_evidence(entry.get("activity_items", [])),
-            "roster_names": [c["display_name"] for c in children],
+            "roster_names": [c["display_name"] for c in children], "mask_names": names,
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
                           "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"]),
                           "requests": [{**{k: r[k] for k in ("request_id", "type", "text")},
                                         "result_line": care["result_line"], "care": care}
                                        for r in requests if r["child_id"] == c["id"]
-                                       for care in (care_view(connection, r),)]} for c in children],
+                                       for care in (from_history(r["care_history"], r["type"], r["care_detail"])
+                                                    if target else care_view(connection, r),)]} for c in children],
             "menu": dict(menu) if menu is not None else None}
+    if target:
+        if payload["activity_items"]:
+            payload["activity_items"] = [i for i in payload["activity_items"] if i["confirmed"] and i["text"].strip()]
+            payload["activities"] = "\n".join(i["text"] for i in payload["activity_items"])
+        payload["activities"] = (payload["activities"] or "").strip()
+        payload["supplies"] = payload["supplies"] or ""
     return json.loads(json.dumps(payload, default=str))
 
 
@@ -181,10 +224,8 @@ def incident_state(connection, input_id):
 
 def requeued(connection, input_id, actor_type, actor_id=None):
     trigger = "teacher_regenerate" if actor_type == "user" else "auto_retry"
-    connection.execute(text("""
-        UPDATE cards SET draft=draft || jsonb_build_object('draft_trigger',CAST(:trigger AS text),'draft_queued_at',clock_timestamp())
-        WHERE subject_type='daily_note_batch' AND subject_id=:id
-    """), {"id": input_id, "trigger": trigger})
+    if not review.active(connection, input_id):
+        card_commands.requeue_legacy_note_batch(connection, input_id, trigger)
     batch_event(connection, input_id, "agent_requeued", actor_type, actor_id=actor_id,
                 selected_strategy="retry_by_teacher" if actor_type == "user" else "requeue_stale",
                 trigger=trigger, retry_count=incident_state(connection, input_id)[0] + int(actor_type == "system"))
@@ -193,13 +234,14 @@ def requeued(connection, input_id, actor_type, actor_id=None):
 def queue_failed(input_id):
     with transaction() as connection:
         failed = connection.execute(text("""
-            UPDATE daily_note_inputs SET draft_status='failed' WHERE id=:id AND draft_status='queued' RETURNING id
-        """), {"id": input_id}).one_or_none()
+            UPDATE daily_note_inputs SET draft_status='failed' WHERE id=:id AND draft_status='queued' RETURNING *
+        """), {"id": input_id}).mappings().one_or_none()
         if failed is not None:
-            trigger = connection.scalar(text("""
-                SELECT coalesce(draft->>'draft_trigger','initial') FROM cards
-                WHERE subject_type='daily_note_batch' AND subject_id=:id
-            """), {"id": input_id})
+            if review.active(connection, input_id):
+                trigger = run_state(connection, input_id).get("draft_trigger", "initial")
+                review.failed(connection, failed, "알림장 작업 전달 실패")
+            else:
+                trigger = review.batch(connection, input_id)["draft"].get("draft_trigger", "initial")
             batch_event(connection, input_id, "tool_failed", "system", detected_failure="queue_error",
                         retry_count=incident_state(connection, input_id)[0], detection_ms=0, fallback_used=False,
                         trigger=trigger, queue_wait_ms=0, validation_result="job_failed",
@@ -212,6 +254,9 @@ def requeue_daily_note_drafts(*, stale_only=False):
         moved = connection.scalars(text("""
             UPDATE daily_note_inputs i SET draft_status='queued' WHERE draft_status='running'
               AND (NOT :stale_only OR coalesce((
+                SELECT max(e.created_at) FROM events e WHERE e.org_id=i.org_id AND e.action='tool_called'
+                  AND e.card_id IS NOT NULL AND e.detail->>'incident_id'=i.id::text
+              ), (
                 SELECT (c.draft->>'draft_started_at')::timestamptz FROM cards c
                 WHERE c.subject_type='daily_note_batch' AND c.subject_id=i.id AND c.org_id=i.org_id
               ), i.created_at) < now()-make_interval(secs=>:timeout))
@@ -256,21 +301,32 @@ def run_daily_note_drafts(input_id):
             UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id AND draft_status='queued'
             RETURNING *, xmin::text AS run_token
         """), {"id": input_id}).mappings().one_or_none()
-        if entry is not None:
-            metadata = connection.execute(text("""
-                UPDATE cards SET draft=draft || jsonb_build_object(
-                    'queue_wait_ms', greatest(0,round(extract(epoch FROM clock_timestamp()-
-                        coalesce((draft->>'draft_queued_at')::timestamptz,:queued_at))*1000)),
-                    'draft_started_at', clock_timestamp())
-                WHERE subject_type='daily_note_batch' AND subject_id=:id AND org_id=:org RETURNING draft
-            """), {"id": input_id, "org": entry["org_id"], "queued_at": entry["created_at"]}).scalar_one()
-            retry_count, started = incident_state(connection, input_id)[0], monotonic()
-    if entry is None:
-        return
+        if entry is None:
+            return
+        is_a = review.active(connection, input_id)
+        if is_a:
+            metadata = run_state(connection, input_id)
+            wait = datetime.now(KST) - metadata.get("draft_queued_at", entry["created_at"])
+            metadata["queue_wait_ms"] = max(0, round(wait.total_seconds() * 1000))
+            batch_event(connection, input_id, "tool_called", "agent", tool="draft_daily_notes")
+        else:
+            metadata = card_commands.start_legacy_note_batch(connection, entry["org_id"], input_id, entry["created_at"])
+        retry_count, started = incident_state(connection, input_id)[0], monotonic()
     trigger, queue_wait_ms = metadata.get("draft_trigger", "initial"), metadata["queue_wait_ms"]
     try:
         with transaction() as connection:
+            target = hold = inputs = prepared = None
+            version = metadata.get("input_version", 1)
+            if is_a:
+                event, _ = review.enqueue(connection, entry, version)
+                target = event.scope
+                entry = dict(entry, target=target)
             payload = _payload(connection, entry)
+            if is_a:
+                inputs = close_inputs(payload)
+                if any(inputs):
+                    prepared, hold = review.supplies_lines(connection, target, entry["note_date"], entry["supplies"])
+                    payload["supplies"] = "\n\n".join(line["value"] for line in prepared)
             confirmed = set(connection.scalars(text("""
                 SELECT child_id::text FROM daily_notes WHERE input_id=:id AND status IN ('ready','sent')
             """), {"id": input_id}))
@@ -280,63 +336,54 @@ def run_daily_note_drafts(input_id):
             if not child["memo"].strip():
                 return None
             return NoteToolbox(entry["org_id"], entry["classroom_id"], child["child_id"], entry["note_date"],
-                               activity_items=entry["activity_items"])
+                               activity_items=entry["activity_items"],
+                               target=replace(target, child_id=UUID(child["child_id"])) if target else None)
 
-        rows = _validated(_write(payload, entry["run_token"], toolbox_for=toolbox_for), payload) if payload["children"] else []
+        rows = []
+        if payload["children"] and (not is_a or any(inputs)):
+            rows = _validated(_write(payload, entry["run_token"], toolbox_for=toolbox_for), payload)
         with transaction() as connection:
             current = connection.execute(text("SELECT xmin::text FROM daily_note_inputs WHERE id=:id FOR UPDATE"),
                                          {"id": input_id}).scalar_one_or_none()
             if current != entry["run_token"]:
                 return
-            edited = edited_child_ids(connection, input_id)
-            current_children = {c["child_id"]: c for c in _payload(connection, entry)["children"]}
-            input_children = {c["child_id"]: c for c in payload["children"]}
+            if is_a:
+                # 마지막 자료 조회부터 저장까지 관찰 삭제가 끼어들지 않게 한다.
+                connection.execute(text("""
+                    SELECT id FROM daily_records WHERE org_id=:org AND classroom_id=:room AND note_date=:day
+                      AND deleted_at IS NULL ORDER BY id FOR SHARE
+                """), dict(org=entry["org_id"], room=entry["classroom_id"], day=entry["note_date"]))
+            latest = _payload(connection, entry)
             counts = {"saved": 0, "needs_check": 0, "draft_failed": 0}
-            for row in rows:
-                previous = connection.execute(text("""
-                    SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child FOR UPDATE
-                """), {"input": input_id, "child": row["child_id"]}).mappings().one_or_none()
-                if previous is not None and (previous["status"] in ("ready", "sent") or row["child_id"] in edited):
-                    continue
-                # c1 같은 writer 내부 ID는 저장 전에 바꾼다. 아이별 실패 확인에도 같은 규칙을 쓴다.
-                checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")}
-                          for check in row["open_checks"]]
-                # 모델이 읽은 뒤 접수·수정·취소된 요청도 최신 줄과 확인으로 맞춘다. AI 원본은 보존한다.
-                original = json.dumps(row["content"], default=str)
-                known = {r["request_id"]: r for r in input_children[row["child_id"]]["requests"]}
-                for request in current_children.get(row["child_id"], {}).get("requests", []):
-                    if request != known.get(request["request_id"]):
-                        row["content"], checks = sync_request_note(row["content"], checks, request)
-                saved = connection.execute(text("""
-                    INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
-                    VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb))
-                    ON CONFLICT (child_id, note_date) DO UPDATE SET
-                        content=EXCLUDED.content, ai_original=EXCLUDED.ai_original,
-                        open_checks=EXCLUDED.open_checks, status=EXCLUDED.status
-                    WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
-                    RETURNING *
-                """), {"org": entry["org_id"], "input": input_id, "child": row["child_id"], "date": entry["note_date"],
-                       "status": "needs_check" if checks else "draft",
-                       "content": json.dumps(row["content"], default=str), "original": original,
-                       "checks": json.dumps(checks, default=str)}).mappings().one()
-                counts["saved"] += 1
-                counts["needs_check"] += int(saved["status"] == "needs_check")
-                counts["draft_failed"] += int(any(c["kind"] == "draft_failed" for c in checks))
-                record(connection, saved, "daily_note_drafted",
-                       from_status=previous["status"] if previous else None,
-                       draft_failed=any(c["kind"] == "draft_failed" for c in checks), open_check_count=len(checks),
-                       trigger=trigger,
-                       **({"regenerated_by": metadata["regenerated_by"]} if metadata.get("regenerated_by") else {}))
+            if is_a and any(inputs):
+                inputs = close_inputs(latest)
+                if not hold and any(inputs):
+                    fresh, hold = review.supplies_lines(connection, target, entry["note_date"], entry["supplies"], lock=True)
+                    if prepared and not fresh and not hold:
+                        hold = Hold(HoldCode.ANSWER_GAP, "준비물 원문을 다시 확인해 주세요.")
+                    prepared = fresh
+
+            def apply():
+                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared)
+
+            if is_a:
+                reason = review.NoteReview(connection, entry, apply, hold).finish(version, inputs)
+                if reason:
+                    connection.execute(text("UPDATE daily_note_inputs SET draft_status='failed' WHERE id=:id"), {"id": input_id})
+                    batch_event(connection, input_id, "held", "agent", failure_reason=reason)
+                    return
+            else:
+                apply()
             connection.execute(text("UPDATE daily_note_inputs SET draft_status='succeeded' WHERE id=:id"), {"id": input_id})
             # 대체 응답 = 아이별 초안이 실패해 반 공통 줄 템플릿과 draft_failed 확인으로 저장된 아이가 있음.
             passed, failed_ms = counts["saved"] - counts["draft_failed"], incident_state(connection, input_id)[1]
             outcome = {"fallback_used": counts["draft_failed"] > 0, "validation_result": (
                 "all_children_passed" if not counts["draft_failed"] else
                 "some_children_template" if passed else "all_children_template")}
-            connection.execute(text("""
-                UPDATE cards SET draft=draft || jsonb_build_object('validation_result',CAST(:validation AS text))
-                WHERE subject_type='daily_note_batch' AND subject_id=:id
-            """), {"id": input_id, "validation": outcome["validation_result"]})
+            if is_a:
+                review.update_batch(connection, review.batch(connection, input_id), validation_result=outcome["validation_result"])
+            else:
+                card_commands.merge_legacy_note_batch(connection, input_id, {"validation_result": outcome["validation_result"]})
             if failed_ms is not None:
                 outcome["recovery_status"] = ("recovered" if not counts["draft_failed"] else
                                               "fallback" if passed else "handed_off")
@@ -357,8 +404,87 @@ def run_daily_note_drafts(input_id):
             """), {"id": input_id, "token": entry["run_token"]}).one_or_none()
             # 다시 만들기에 밀린 옛 실행의 실패는 남기지 않는다.
             if failed is not None:
+                if is_a:
+                    try:
+                        with connection.begin_nested():
+                            review.failed(connection, entry, "알림장 작성 실패")
+                    except Exception as failure:
+                        log.error("알림장 보류 저장 실패 input_id=%s error_type=%s", input_id, type(failure).__name__)
                 batch_event(connection, input_id, "tool_failed", "system", retry_count=retry_count,
                             trigger=trigger, queue_wait_ms=queue_wait_ms,
                             detected_failure="writer_timeout" if isinstance(error, TimeoutError) else "writer_error",
                             detection_ms=round((monotonic() - started) * 1000), fallback_used=False,
                             validation_result="job_failed", recovery_status="pending" if trigger == "initial" else "handed_off")
+
+
+def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None):
+    input_id = entry["id"]
+    if not entry.get("target") and entry["supplies"].strip():
+        prepared, hold = review.supplies_lines(connection, review.user_scope(
+            connection, users.get_user(entry["author_id"]), entry["classroom_id"]), entry["note_date"], entry["supplies"])
+    edited = edited_child_ids(connection, input_id)
+    current_children = {c["child_id"]: c for c in latest["children"]}
+    input_children = {c["child_id"]: c for c in payload["children"]}
+    for row in rows:
+        previous = connection.execute(text("""
+            SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child FOR UPDATE
+        """), {"input": input_id, "child": row["child_id"]}).mappings().one_or_none()
+        if previous is not None and (previous["status"] in ("ready", "sent") or row["child_id"] in edited):
+            continue
+        child = input_children[row["child_id"]]
+        current = current_children.get(row["child_id"])
+        known = {r["request_id"]: r for r in child["requests"]}
+        if entry.get("target") and current and child["memo"] != current["memo"]:
+            # 지운 관찰이 원본이나 확인 문구에도 남지 않도록 이 아이만 공통 초안으로 돌린다.
+            row = failed_child(payload, current)
+            known = {}
+        # c1 같은 writer 내부 ID는 저장 전에 바꾼다. 아이별 실패 확인에도 같은 규칙을 쓴다.
+        checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")}
+                  for check in row["open_checks"]]
+        # 모델이 읽은 뒤 접수·수정·취소된 요청도 최신 줄과 확인으로 맞춘다. AI 원본은 보존한다.
+        original = json.dumps(row["content"], default=str)
+        for request in current["requests"] if current else ():
+            if request != known.get(request["request_id"]):
+                row["content"], checks = sync_request_note(row["content"], checks, request)
+        if entry.get("target") or entry["supplies"].strip():
+            if not prepared and not hold and entry["supplies"].strip() not in review.NO_SUPPLIES:
+                prepared, hold = review.supplies_lines(connection, entry.get("target") or review.user_scope(
+                    connection, users.get_user(entry["author_id"]), entry["classroom_id"]), entry["note_date"], entry["supplies"])
+                if not prepared and not hold:
+                    hold = Hold(HoldCode.ANSWER_GAP, "준비물 원문을 다시 확인해 주세요.")
+            # 작성기가 준비물 문구를 바꾸거나 추가해도 문서와 대조한 반 공통 줄만 허용한다.
+            items = row["content"]["items"]
+            items[:] = [line for line in items if line["key"] != "supplies"]
+            checks = [c for c in checks if c["item_key"] != "supplies"]
+            if prepared and not hold:
+                position = next((i for i, line in enumerate(items) if line["key"] == "meal"), len(items))
+                items[position:position] = prepared
+            if hold:
+                checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
+                                   problem=hold.reason, sentence=entry["supplies"], request_id=None))
+        if entry.get("target"):
+            data = dict(content=row["content"], open_checks=checks, original=original)
+            draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))
+            note_id = review.save_note(connection, entry["org_id"], entry["id"], entry["run_token"], draft)
+            saved = dict(id=note_id, org_id=entry["org_id"], status="needs_check" if checks else "draft")
+        else:
+            saved = connection.execute(text("""
+                INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
+                VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb))
+                ON CONFLICT (child_id, note_date) DO UPDATE SET
+                    content=EXCLUDED.content, ai_original=EXCLUDED.ai_original,
+                    open_checks=EXCLUDED.open_checks, status=EXCLUDED.status
+                WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
+                RETURNING *
+            """), {"org": entry["org_id"], "input": input_id, "child": row["child_id"], "date": entry["note_date"],
+                   "status": "needs_check" if checks else "draft",
+                   "content": json.dumps(row["content"], default=str), "original": original,
+                   "checks": json.dumps(checks, default=str)}).mappings().one()
+        counts["saved"] += 1
+        counts["needs_check"] += int(saved["status"] == "needs_check")
+        counts["draft_failed"] += int(any(c["kind"] == "draft_failed" for c in checks))
+        record(connection, saved, "daily_note_drafted",
+               from_status=previous["status"] if previous else None,
+               draft_failed=any(c["kind"] == "draft_failed" for c in checks), open_check_count=len(checks),
+               trigger=trigger,
+               **({"regenerated_by": metadata["regenerated_by"]} if metadata.get("regenerated_by") else {}))

@@ -40,7 +40,7 @@ def snapshot(engine):
     with engine.connect() as connection:
         return [connection.execute(text(sql)).all() for sql in (
             "SELECT child_id,user_id FROM child_guardians ORDER BY 1,2",
-            "SELECT id,profile_photo_path FROM children ORDER BY id",
+            "SELECT id,profile_photo_path,withdrawn_at FROM children ORDER BY id",
             "SELECT photo_id,child_id FROM feed_photo_children ORDER BY 1,2",
             "SELECT id,content,deleted_at FROM memories ORDER BY id",
             "SELECT count(*) FROM events",
@@ -152,6 +152,25 @@ def test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps(media_ro
     after = snapshot(seeded_db)
     assert not withdraw_child.pending(withdraw_child.withdraw(seed.CHILD, apply=True))
     assert snapshot(seeded_db) == after
+
+
+def test_withdraw_without_other_work_records_first_time_and_restores_it(media_root, seeded_db):
+    from app.maintenance import after_restore
+    with seeded_db.begin() as connection:
+        child = connection.scalar(text("""INSERT INTO children(org_id,classroom_id,display_name)
+            VALUES (:org,:room,'[TEST] 연결 없음') RETURNING id"""), {"org": seed.ORG, "room": seed.CLASS_STAR})
+        since = connection.scalar(text("SELECT now()"))
+    assert withdraw_child.pending(withdraw_child.withdraw(child))
+    withdraw_child.withdraw(child, apply=True)
+    withdraw_child.withdraw(child, apply=True)
+    with seeded_db.begin() as connection:
+        first = connection.scalar(text("SELECT withdrawn_at FROM children WHERE id=:id"), {"id": child})
+        data = after_restore.export(connection, since)
+        assert first and len(data["withdrawn_children"]) == 1
+        assert data["withdrawn_children"][0]["at"] == first
+        connection.execute(text("UPDATE children SET withdrawn_at=NULL WHERE id=:id"), {"id": child})
+        assert after_restore.apply(connection, data)["withdrawn_children"] == 1
+        assert connection.scalar(text("SELECT withdrawn_at FROM children WHERE id=:id"), {"id": child}) == first
 
 
 def test_demo_seed_does_not_bring_back_a_withdrawn_child(media_root, seeded_db):
