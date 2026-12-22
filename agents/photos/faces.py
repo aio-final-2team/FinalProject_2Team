@@ -68,11 +68,15 @@ def _load_model(model_dir):
 
         options = SessionOptions()
         options.intra_op_num_threads = _INFER_THREADS
-        for part in model.models.values():
+        for name, part in model.models.items():
             part.session = InferenceSession(part.model_file, options, providers=[_PROVIDER])
             # onnxruntime은 GPU를 못 쓰면 알리지 않고 CPU로 돌아요. 느린 채로 GPU 서버 값만 나가지 않게 멈춰요.
             if cuda and _PROVIDER not in part.session.get_providers():
                 raise RuntimeError("GPU로 얼굴 모델을 열지 못했어요.")
+            if cuda:
+                # GPU는 처음 한 번 돌릴 때 준비가 길어요. 빈 그림으로 미리 돌려서 첫 사진들이 기다리지 않게 해요.
+                size = audit.SIZE if name == "detection" else (112, 112)
+                part.session.run(None, {part.session.get_inputs()[0].name: np.zeros((1, 3, *size), "float32")})
     return model
 
 

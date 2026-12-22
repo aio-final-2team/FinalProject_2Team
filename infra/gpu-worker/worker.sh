@@ -22,7 +22,10 @@ start() {
         timeout 1800 docker build -q -f apps/api/Dockerfile --build-arg PHOTO_GPU=1 --label "deps=$deps" -t yuchion-api:gpu . || return
         docker image prune -f >/dev/null
     fi
-    docker compose -f infra/gpu-worker/compose.gpu.yaml up -d
+    docker compose -f infra/gpu-worker/compose.gpu.yaml up -d || return
+    # 켜진 직후에는 디스크에서 조금씩 읽느라 GPU 라이브러리를 여는 데 오래 걸려요. 통째로 먼저 읽어 두면 빨라요.
+    docker exec -d yuchion-gpu-worker-media-1 sh -c 'cd /usr/local/lib/python3.12/site-packages &&
+        cat onnxruntime/capi/*.so nvidia/cudnn/lib/*.so* nvidia/cu13/lib/libcu[br]*.so* >/dev/null'
 }
 
 log "켜짐 (부팅하고 $(cut -d. -f1 /proc/uptime)초)"
