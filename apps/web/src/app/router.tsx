@@ -68,6 +68,9 @@ const BusyV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.B
 const CalendarV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.CalendarV2 })));
 const NoticesV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NoticesV2 })));
 const ConsentsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.ConsentsV2 })));
+const ConsultsV2 = lazy(() => import("@/v2/live/ConsultV2").then((m) => ({ default: m.ConsultsV2 })));
+const ConsultV2 = lazy(() => import("@/v2/live/ConsultV2").then((m) => ({ default: m.ConsultV2 })));
+const FaceStatusV2 = lazy(() => import("@/v2/live/FaceStatusV2").then((m) => ({ default: m.FaceStatusV2 })));
 const JoinV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.JoinV2 })));
 const MealsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.MealsV2 })));
 const MeV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.MeV2 })));
@@ -169,6 +172,9 @@ export const router = createBrowserRouter([
       { path: "me", element: <V2Frame><MeV2 /></V2Frame> },
       { path: "old/notify-settings", element: <NotifySettingsPage /> },
       { path: "class-consents", element: <V2Frame><ConsentsV2 /></V2Frame> },
+      { path: "class-faces", element: <V2Frame><FaceStatusV2 /></V2Frame> }, /* 12/22 얼굴 등록 현황(#570 API) */
+      { path: "consults", element: <V2Frame><ConsultsV2 /></V2Frame> }, /* 12/22 상담 목록·상세 */
+      { path: "consults/:requestId", element: <V2Frame><ConsultV2 /></V2Frame> },
       { path: "old/class-consents", element: <ClassConsentsPage role="teacher" /> },
       { path: "join-requests", element: <V2Frame><JoinV2 /></V2Frame> },
       { path: "old/join-requests", element: <JoinRequestsPage /> },

@@ -17,7 +17,7 @@ import { AiNote, OnState, Who } from "./OnState";
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null };
-  request: { type: string; child_name: string } | null;
+  request: { id?: string; type: string; child_name: string } | null;
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
   parent_choices?: { slot_id: number; period: { start: string; end: string }; room: string }[];
@@ -99,7 +99,10 @@ export default function ThreadV2() {
     setBusy(true); setSendError("");
     try {
       await api(`/api/v1/cards/${cardId}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
-      done("상담 시간을 확정했어요");
+      /* 12/22 확정하면 그 상담 화면으로 이어진다(들어가기·늦어짐·녹음은 거기서) */
+      const rid = d.request?.id;
+      if (rid) { setSent("상담 시간을 확정했어요. 상담 화면으로 갈게요"); setTimeout(() => nav(`/teacher/consults/${rid}`), 1200); }
+      else done("상담 시간을 확정했어요");
     } catch (error) {
       setSendError(error instanceof ApiError && error.status === 409
         ? "상담 시간 후보가 바뀌었어요. 최신 내용을 다시 확인해 주세요."
@@ -179,6 +182,11 @@ export default function ThreadV2() {
           <span className="l2 hint">{hint}</span>
           {did && <span className="l2 src">{did}{n > 0 && <EvidenceChips items={d.evidence} />}</span>}
         </AiNote>
+        {consult && sentDone && d.request?.id && (
+          <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>
+            <span className="f1"><span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>확정된 상담 보기</span><span className="fn" style={{ display: "block" }}>화상 들어가기, 늦어짐 알리기, 녹음 올리기는 상담 화면에서 해요</span></span><Chev />
+          </Link>
+        )}
         {d.timeline.length > 0 && (
           <details style={{ marginTop: 2 }}>
             <summary className="fn" style={{ listStyle: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 2, minHeight: 32, fontWeight: 600 }}>AI가 한 과정 {d.timeline.length}단계<span className="chev" style={{ display: "inline-flex" }}><Chev /></span></summary>

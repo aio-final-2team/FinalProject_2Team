@@ -1,0 +1,85 @@
+/* 선생님 상담·얼굴 등록 현황 API (12/22).
+   상담: 목록 전용 API가 없어서 교직원 요청 목록(type=consultation)과 요청 상세의 예약(booking)을 모은다.
+   방식 바꾸기 PATCH mode, 화상 입장 POST join, 녹음 POST recordings, 상담 기록 GET·PATCH note는 모두 예약 담임 본인만.
+   얼굴 등록 현황: GET /classrooms/{id}/face-enrollments (태웅님 12/22 답, #570에 같이 들어감). 사진은 안 나오고 상태만. */
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError } from "./client";
+import type { RequestDetail, StaffRequest } from "./requests";
+
+export type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null };
+export type Join = { room_url: string; provider: string; opens_at: string; closes_at: string };
+export type NoteContent = { summary: string; parent_concerns: string[]; agreed_actions: string[]; sensitive_mentions: string[]; follow_up_date: string | null };
+export type ConsultNote = {
+  id: string; booking_id: string; status: "pending" | "processing" | "draft" | "confirmed" | "failed";
+  ai_original: NoteContent | null; content: NoteContent | null; failure_reason: string | null;
+  created_at: string; confirmed_at: string | null;
+};
+
+/** 상담 요청 목록 + 각 요청의 예약. 예약이 없으면 아직 시간을 정하는 중이다 */
+export const useConsultRequests = () => useQuery({
+  queryKey: ["consult-requests"],
+  queryFn: () => api<{ items: StaffRequest[] }>("/api/v1/requests?type=consultation&size=50&sort=-updated_at").then((r) => r.items),
+});
+
+export function useConsults() {
+  const list = useConsultRequests();
+  const details = useQueries({
+    queries: (list.data ?? []).map((r) => ({ queryKey: ["request", r.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${r.id}`), staleTime: 60_000 })),
+  });
+  const items = (list.data ?? []).map((r, i) => ({ req: r, booking: (details[i]?.data?.consultation?.booking ?? null) as Booking | null, loading: details[i]?.isLoading ?? true }));
+  return { ...list, items };
+}
+
+export function useConsult(requestId?: string) {
+  return useQuery({ queryKey: ["request", requestId], queryFn: () => api<RequestDetail>(`/api/v1/requests/${requestId}`), enabled: !!requestId });
+}
+
+export function useConsultMode(requestId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { bookingId: string; mode: "in_person" | "video" }) =>
+      api<{ id: string; mode: string }>(`/api/v1/consultations/${v.bookingId}/mode`, { method: "PATCH", body: JSON.stringify({ mode: v.mode }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["request", requestId] }),
+  });
+}
+
+export const useConsultJoin = () => useMutation({ mutationFn: (bookingId: string) => api<Join>(`/api/v1/consultations/${bookingId}/join`, { method: "POST" }) });
+
+/** 상담 기록. 아직 녹음을 올리지 않았으면 서버가 404를 준다 → null */
+export function useConsultNote(bookingId?: string, enabled = true) {
+  return useQuery({
+    queryKey: ["consult-note", bookingId],
+    enabled: !!bookingId && enabled,
+    queryFn: () => api<ConsultNote>(`/api/v1/consultations/${bookingId}/note`).catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
+    refetchInterval: (q) => (q.state.data && ["pending", "processing"].includes(q.state.data.status) ? 5_000 : false),
+  });
+}
+
+export function useUploadRecording(bookingId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return api<ConsultNote>(`/api/v1/consultations/${bookingId}/recordings`, { method: "POST", body: fd });
+    },
+    onSuccess: (n) => qc.setQueryData(["consult-note", bookingId], n),
+  });
+}
+
+export function useEditNote(bookingId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { content: NoteContent; confirm: boolean }) => api<ConsultNote>(`/api/v1/consultations/${bookingId}/note`, { method: "PATCH", body: JSON.stringify(v) }),
+    onSuccess: (n) => qc.setQueryData(["consult-note", bookingId], n),
+  });
+}
+
+export type FaceEnrollment = { child_id: string; display_name: string; status: "none" | "processing" | "ready" | "failed"; updated_at: string | null };
+export function useFaceEnrollments(classId: string) {
+  return useQuery({
+    queryKey: ["face-enrollments", classId],
+    queryFn: () => api<{ items: FaceEnrollment[] }>(`/api/v1/classrooms/${classId}/face-enrollments`).then((r) => r.items),
+    retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
+  });
+}

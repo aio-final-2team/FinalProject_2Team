@@ -407,6 +407,8 @@ export function NotificationsV2() {
   const open = (n: Notification) => {
     if (!n.read_at) read.mutate(n.id);
     if (n.kind === "care_requested" || n.kind === "cancelled") nav("/teacher/care");
+    /* 12/22 성주: 상담 종료 임박·늦어짐은 받은함이 아니라 상담 화면으로 */
+    else if ((n.kind === "consultation_ending" || n.kind === "consultation_delayed") && n.request_id) nav(`/teacher/consults/${n.request_id}`);
     else if (n.subject_type === "daily_note") nav("/teacher/notes/past");
     else if (n.subject_type === "card" && n.subject_id) nav(`/teacher/inbox/${n.subject_id}`);
     else nav("/teacher/inbox");

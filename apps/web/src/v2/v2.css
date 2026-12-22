@@ -100,7 +100,7 @@
 .v2 .chip.ok{background:var(--mint-tint);box-shadow:none;color:var(--ok)}
 .v2 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .v2 .pill{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--sep);font-size:14px;font-weight:600;white-space:nowrap}
-.v2 .pill.on{background:var(--ink);color:#fff;box-shadow:none}
+.v2 .pill.on{background:var(--ink);color:var(--card);box-shadow:none}
 .v2 .btn{height:44px;border-radius:12px;background:var(--btn2);color:var(--blue-ink);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px}
 /* 보조 버튼(12/21): 회색은 바탕과 섞여 경계가 안 보여서, 연한 파랑 바탕 + 파랑 글씨 하나로 */
 .v2 .btn.gray{background:var(--btn2);color:var(--blue-ink)}
@@ -367,3 +367,35 @@ html.v2-on [data-theme-toggle]{display:none}
 
 /* 12/22 가정통신문 원문: 목록 글머리가 카드 밖으로 나가지 않게 */
 .v2 .doc-md ul, .v2 .doc-md ol { padding-left: 20px; }
+/* 12/22 화상 상담 중에는 아래 탭 막대를 숨긴다(캔버스 Video-T) */
+html.v2-call [data-bottom-bar]{display:none}
+/* 12/22 상담·얼굴 등록 인터랙션. 상태가 바뀌는 순간에만 움직이고, 움직임 줄이기면 모두 멈춘다 */
+.v2 .cs-press{transition:transform .14s cubic-bezier(.22,1,.36,1),box-shadow .2s}
+.v2 .cs-press:active{transform:scale(.985)}
+.v2 .li.cs-press:active{transform:none;background:var(--tint)}
+.v2 .cs-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.22,1,.36,1),opacity .24s;opacity:0}
+.v2 .cs-fold.open{grid-template-rows:1fr;opacity:1}
+.v2 .cs-fold>*{min-height:0;overflow:hidden}
+.v2 .cs-in{animation:cs-in .26s cubic-bezier(.22,1,.36,1)}
+@keyframes cs-in{from{opacity:0;transform:translateY(-4px)}}
+.v2 .cs-bg{animation:cs-fade .2s ease-out}
+@keyframes cs-fade{from{opacity:0}}
+.v2 .cs-sheet{animation:cs-up .34s cubic-bezier(.22,1,.36,1)}
+@keyframes cs-up{from{transform:translateY(100%)}}
+.v2 .cs-live{position:relative;width:8px;height:8px;border-radius:50%;background:#fff;flex:none}
+.v2 .cs-live::after{content:"";position:absolute;inset:0;border-radius:50%;background:#fff;animation:cs-pulse 1.8s cubic-bezier(.22,1,.36,1) infinite}
+@keyframes cs-pulse{to{transform:scale(2.6);opacity:0}}
+.v2 .cs-grow{transform-origin:left;animation:cs-grow .7s cubic-bezier(.22,1,.36,1)}
+@keyframes cs-grow{from{transform:scaleX(0)}}
+.v2 .cs-pop{animation:cs-pop .36s cubic-bezier(.34,1.56,.64,1)}
+@keyframes cs-pop{from{transform:scale(.4);opacity:0}}
+.v2 .cs-drop{transition:background .18s,border-color .18s,color .18s}
+.v2 .cs-drop:hover,.v2 .cs-drop.over{background:var(--tint);border-color:var(--blue)!important}
+.v2 .cs-drop:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.v2 .seg button{transition:background .2s,color .2s,box-shadow .2s}
+.v2 .cs-opt{transition:box-shadow .16s,background .16s,color .16s,transform .14s}
+.v2 .cs-opt:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){
+  .v2 .cs-fold,.v2 .cs-press,.v2 .cs-opt,.v2 .cs-drop,.v2 .seg button{transition:none}
+  .v2 .cs-in,.v2 .cs-bg,.v2 .cs-sheet,.v2 .cs-grow,.v2 .cs-pop,.v2 .cs-live::after{animation:none}
+}

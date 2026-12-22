@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { SymbolMark } from "@/components/Brand";
+import { Chev } from "./Icons";
 
 /**
  * 선생님 화면 상태 표시(12/22 성주: 상태는 우리 캐릭터 '온'으로). 기초규칙 6.3 · 12/04 결정.
@@ -39,3 +41,12 @@ export function Who({ side, child }: { side: "p" | "t" | "a"; child?: string }) 
   if (side === "a") return <p className="who r"><img src="/v2/on.svg" alt="" />AI가 보호자에게 보냄</p>;
   return <p className="who r" style={{ color: "var(--blue-ink)" }}>나 · 선생님</p>;
 }
+
+/** 온 한 줄: AI가 한 일·하는 일을 한 문장으로(12/18 온 줄 규칙). to가 있으면 그 화면으로 */
+export function OnLine({ motion = "blink", to, children }: { motion?: "blink" | "scan" | "curious"; to?: string; children: ReactNode }) {
+  const body = <><SymbolMark motion={motion} className="size-[26px]" /><span className="f1">{children}</span>{to && <Chev />}</>;
+  return to
+    ? <Link to={to} className="ai cs-press cs-in" style={{ alignItems: "center" }}>{body}</Link>
+    : <div className="ai cs-in" role="status" style={{ alignItems: "center" }}>{body}</div>;
+}
+
