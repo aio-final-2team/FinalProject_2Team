@@ -112,6 +112,7 @@ def test_disabled_optional_cover_keeps_child_org_and_removed_scope(
     ("GET", "/classrooms/{id}/class-photos", "teacher"),
     ("PATCH", "/class-photos/{id}/faces/{id}", "teacher"),
     ("POST", "/classrooms/{id}/class-photos/publish", "teacher"),
+    ("DELETE", "/class-photos/{id}", "teacher"),
     ("GET", "/class-photos", "parent"),
     ("POST", "/consultations/{id}/recordings", "teacher"),
     ("GET", "/consultations/{id}/note", "teacher"),

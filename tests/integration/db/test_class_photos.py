@@ -984,6 +984,48 @@ def test_sent_cover_hides_only_from_revoked_family(photo_env, monkeypatch):
         assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
 
 
+def test_teacher_takes_down_one_sent_photo(photo_env):
+    client = photo_env[1]
+    kept, photo = created(photo_env), created(photo_env)
+    url = f"{BASE}/class-photos/{photo['id']}"
+    for item in (kept, photo):
+        assert assign(photo_env, item, seed.CHILD).status_code == 200
+    assert publish(photo_env, [kept["id"], photo["id"]]).status_code == 200
+    err(client.delete(url, headers=auth(seed.PARENT)), 403, "FORBIDDEN_ROLE")
+    err(client.delete(url, headers=auth(seed.TEACHER_OTHER)), 404, "NOT_FOUND")
+    assert client.get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 200
+    for actor in (seed.TEACHER, seed.DIRECTOR):  # 다시 눌러도 같아요.
+        assert client.delete(url, headers=auth(actor)).status_code == 204
+    assert [p["id"] for p in client.get(BASE + "/class-photos", headers=auth(seed.PARENT)).json()["items"]] == [kept["id"]]
+    assert [p["id"] for p in listing(photo_env)["items"]] == [kept["id"]]
+    for actor in (seed.PARENT, seed.TEACHER):
+        err(client.get(photo["file_url"], headers=auth(actor)), 404, "NOT_FOUND")
+    err(publish(photo_env, [photo["id"]]), 404, "NOT_FOUND")
+    if photo_env[0] == "mock":
+        events = [e.detail for e in store.state().events if e.action == "photo_scope_changed"]
+    else:
+        from app.maintenance import media_sweep
+        with transaction() as connection:
+            events = connection.scalars(text("SELECT detail FROM events WHERE action='photo_scope_changed'")).all()
+            path = connection.scalar(text("SELECT storage_path FROM class_photos WHERE id=:id"), {"id": photo["id"]})
+            assert media_sweep.orphans(connection, min_age=0) == [path]
+    assert [(e["photo_id"], e["removed"], e["before"]) for e in events] == [(photo["id"], True, "published")]
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+def test_taking_down_last_processing_photo_finishes_batch_review(photo_env, monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    monkeypatch.setattr(jobs, "dispatch", lambda *_: None)
+    photos = upload(photo_env, 2).json()["items"]
+    backend.class_photos.run(UUID(photos[0]["id"]))
+    by_status = {p["status"]: p for p in listing(photo_env)["items"]}
+    assert set(by_status) == {"ready", "processing"} and not any(reviews_of(p) for p in photos)
+    url = f"{BASE}/class-photos/{by_status['processing']['id']}"
+    assert photo_env[1].delete(url, headers=auth()).status_code == 204
+    row, = [r for p in photos for r in reviews_of(p)]
+    assert row["payload"]["evidence_ids"] == [by_status["ready"]["id"]]
+
+
 def test_mixed_upload_names_broken_file_and_saves_nothing(photo_env):
     response = photo_env[1].post(ROOT, params={"taken_on": DAY}, headers=auth(), files=[
         ("files", ("good.jpg", PHOTO, "image/jpeg")),

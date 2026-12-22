@@ -30,9 +30,10 @@ def check_access(user, classroom_id, connection=None):
     scope.classroom_in_scope(user, classroom_id, connection=connection)
 
 
-def checked(connection, user, photo_id, *, teacher=False):
-    row = connection.execute(text("SELECT * FROM class_photos WHERE id=:id AND org_id=:org AND status<>'removed'"),
-                             {"id": photo_id, "org": user.org_id}).mappings().one_or_none()
+def checked(connection, user, photo_id, *, teacher=False, removed=False):
+    row = connection.execute(text("""SELECT * FROM class_photos
+        WHERE id=:id AND org_id=:org AND (:removed OR status<>'removed')"""),
+        {"id": photo_id, "org": user.org_id, "removed": removed}).mappings().one_or_none()
     if row is None:
         raise ApiError(404, "NOT_FOUND")
     if teacher or user.role != "parent":
@@ -400,6 +401,21 @@ def publish(user, classroom_id, taken_on, photo_ids):
             {"user": user.id, "org": user.org_id, "ids": photo_ids})
         record(connection, user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
     return {"photo_ids": photo_ids}
+
+
+def remove(user, photo_id):
+    """사진 한 장을 모든 집과 교사 목록에서 내려요. 두 번 눌러도 이력은 한 줄이에요. 파일은 media_sweep이 지워요."""
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        photo = checked(connection, user, photo_id, teacher=True, removed=True)
+        if photo["status"] == "removed":
+            return
+        connection.execute(text("UPDATE class_photos SET status='removed' WHERE id=:id AND org_id=:org"),
+                           {"id": photo_id, "org": user.org_id})
+        record(connection, user, "photo_scope_changed", photo_id=str(photo_id), removed=True, before=photo["status"])
+        # 같이 올린 사진들이 이 사진의 정리만 기다리고 있었으면 여기서 검토를 이어 가요.
+        if photo["status"] == "processing" and review.batch_ready(connection, photo):
+            review.finish(connection, photo, user.id)
 
 
 def parent_list(user):

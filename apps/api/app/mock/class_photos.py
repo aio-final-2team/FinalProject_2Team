@@ -172,6 +172,17 @@ def publish(user, classroom_id, taken_on, photo_ids):
         return {"photo_ids": photo_ids}
 
 
+def remove(user, photo_id):
+    with store._lock:
+        photo = store.state().class_photos.get(photo_id)
+        if photo is None or photo["org_id"] != user.org_id:
+            raise ApiError(404, "NOT_FOUND")
+        check_access(user, photo["classroom_id"])
+        if photo["status"] != "removed":
+            record(user, "photo_scope_changed", photo_id=str(photo_id), removed=True, before=photo["status"])
+            photo["status"] = "removed"
+
+
 def parent_list(user):
     with store._lock:
         children, consented = context(user.org_id)
