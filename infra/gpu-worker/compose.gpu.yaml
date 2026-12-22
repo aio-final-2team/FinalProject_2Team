@@ -15,7 +15,7 @@ services:
       PHOTO_INFER_DEVICE: cuda
       PHOTO_INFER_CONCURRENCY: ${GPU_WORKER_CONCURRENCY:-8}
       PHOTO_INFER_THREADS: 1
-      DB_POOL_SIZE: 15
+      DB_POOL_SIZE: 6 # 몰리면 10개를 더 빌려 최대 16개 = 동시 8장 × 겹쳐 쓰는 연결 2개
       LD_LIBRARY_PATH: /usr/local/lib/python3.12/site-packages/nvidia/cudnn/lib:/usr/local/lib/python3.12/site-packages/nvidia/cu13/lib
     command: ["-A", "app.worker:celery_app", "worker", "-n", "gpu@%h", "-Q", "media", "--pool=threads", "--concurrency=${GPU_WORKER_CONCURRENCY:-8}", "--loglevel=INFO"]
     healthcheck:

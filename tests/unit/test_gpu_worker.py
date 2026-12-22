@@ -96,18 +96,20 @@ def test_only_a_gpu_worker_quits_before_taking_photos(monkeypatch, device):
         worker.warm_media_worker(sender)
 
 
-@pytest.mark.parametrize("counts,fails,expected", [
-    ([0, 99, 100, 300], False, ["start"]),       # 기준부터 켜고, 켠 뒤 1분 안에는 다시 보내지 않아요
-    ([100, 0, 0, 0], False, ["start", "stop"]),  # 다 끝나면 한 번만 꺼요
-    ([0, 0], False, ["stop"]),                   # 다시 시작했을 때 켜져 있던 서버도 꺼요
-    ([100, "없음", 50], True, ["start"]),         # 못 켜거나 줄을 못 읽어도 멈추지 않아요
+@pytest.mark.parametrize("servers,counts,fails,expected", [
+    ("i-1", [0, 99, 100, 300], False, ["start i-1"]),       # 기준부터 켜고, 켠 뒤 1분 안에는 다시 보내지 않아요
+    ("i-1", [100, 0, 0, 0], False, ["start i-1", "stop i-1"]),  # 다 끝나면 한 번만 꺼요
+    ("i-1", [0, 0], False, ["stop i-1"]),                   # 다시 시작했을 때 켜져 있던 서버도 꺼요
+    ("i-1", [100, "없음", 50], True, ["start i-1"]),         # 못 켜거나 줄을 못 읽어도 멈추지 않아요
+    ("i-1,i-2", [150, 200, 900], False, ["start i-1", "start i-1", "start i-2"]),   # 기준의 두 배면 두 번째까지
+    ("i-1,i-2", [100, 0, 0], False, ["start i-1", "stop i-1", "stop i-2"]),         # 끌 때는 모두
 ])
-def test_switch_turns_the_gpu_server_on_and_off(tmp_path, counts, fails, expected):
+def test_switch_turns_the_gpu_servers_on_and_off(tmp_path, servers, counts, fails, expected):
     fake = {
         # 잠깐 쉴 때마다 다음 값으로 넘어가고, 값이 떨어지면 끝나요. 숫자를 이름으로 써서 순서를 지켜요.
         "sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; [ -e "$T/count$n" ]',
         "docker": 'cat "$T/count$(cat "$T/n")"',
-        "aws": f'echo "$2" >> "$T/calls"; {"echo InsufficientInstanceCapacity >&2; exit 1" if fails else "echo stopped pending"}',
+        "aws": f'echo "${{2%-instances}} $4" >> "$T/calls"; {"echo InsufficientInstanceCapacity >&2; exit 1" if fails else "echo stopped pending"}',
     }
     for name, body in fake.items():
         (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
@@ -116,9 +118,9 @@ def test_switch_turns_the_gpu_server_on_and_off(tmp_path, counts, fails, expecte
         (tmp_path / f"count{number}").write_text(f"{count}\n")
     env_file = tmp_path / "server.env"
     # 꺼지는 때는 '잠잠해진 지 0초'로 줄여서 봐요. 아직 켜기 전인 줄에서는 끄기가 먼저 나가지 않게 큰 값을 써요.
-    stop_after = 0 if expected[-1] == "stop" else 999
-    env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nGPU_INSTANCE_ID=i-test\nGPU_START_AT=100\nGPU_STOP_AFTER={stop_after}\n")
+    stop_after = 0 if expected[-1].startswith("stop") else 999
+    env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nGPU_INSTANCE_ID={servers}\nGPU_START_AT=100\nGPU_STOP_AFTER={stop_after}\n")
     result = subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(env_file)], capture_output=True, text=True,
                             env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path)), timeout=30, check=False)
-    assert [call.removesuffix("-instances") for call in (tmp_path / "calls").read_text().split()] == expected, result.stdout + result.stderr
+    assert (tmp_path / "calls").read_text().splitlines() == expected, result.stdout + result.stderr
     assert ("기본 서버가 계속 정리해요" in result.stdout) == fails

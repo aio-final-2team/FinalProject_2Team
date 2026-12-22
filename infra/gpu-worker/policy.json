@@ -4,7 +4,9 @@
     {
       "Effect": "Allow",
       "Action": ["ec2:StartInstances", "ec2:StopInstances"],
-      "Resource": "arn:aws:ec2:ap-northeast-2:ACCOUNT_ID:instance/GPU_INSTANCE_ID"
+      "Resource": [
+        "arn:aws:ec2:ap-northeast-2:ACCOUNT_ID:instance/GPU_INSTANCE_ID"
+      ]
     }
   ]
 }
