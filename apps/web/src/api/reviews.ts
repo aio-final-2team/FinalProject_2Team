@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/app/session";
 import { cardHeading, type CardItem } from "./cards";
 import { api, ApiError } from "./client";
+import type { MissingField } from "@/domain/notes";
 import type { RequestType } from "./requests";
 
 export type ReviewAction = "confirm" | "recheck" | "create_followup";
@@ -10,6 +11,7 @@ export type StaffReview = {
   version: number;
   kind: "needs_info" | "daily_note" | "consult_slots" | "director_report" | "consult_summary" | "reply_draft";
   reason: string;
+  missing_fields?: MissingField[];
   child_name?: string | null;
   request_preview?: string | null;
   event_check?: { document_id: string | null; document_title: string; conflicts: {

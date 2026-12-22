@@ -34,7 +34,8 @@ def browser():
 @pytest.fixture
 def web(browser, client):
     page = browser.new_page(viewport={"width": 360, "height": 780}, reduced_motion="reduce")
-    writes, reads = [], []
+    page.set_default_timeout(15000)
+    writes, reads, telemetry = [], [], []
 
     def route(r):
         req = r.request
@@ -46,6 +47,9 @@ def web(browser, client):
         if not url.path.startswith("/api/"):
             asset = (DIST / url.path.lstrip("/")).resolve()
             return r.fulfill(path=asset) if asset.is_relative_to(DIST) and asset.is_file() else r.abort()
+        if req.method == "POST" and url.path == "/api/v1/telemetry/screens":
+            telemetry.append(req.post_data_json)
+            return r.fulfill(status=204)
         if req.method != "GET":
             writes.append((req.method, url.path, req.post_data_json))
         if not url.path.startswith(URL):
@@ -69,6 +73,16 @@ def web(browser, client):
     page.route("**/*", route)
     yield page, open_page, writes, reads
     page.close()
+    assert all(
+        isinstance(payload, dict)
+        and set(payload) <= {"platform", "route_kind", "failed", "overview"}
+        and payload.get("platform") == "web"
+        and isinstance(payload.get("route_kind"), list)
+        and all(type(code) is int for code in payload["route_kind"])
+        and type(payload.get("failed")) is bool
+        and type(payload.get("overview")) is bool
+        for payload in telemetry
+    ), "[TEST] 화면 진입 기록에는 플랫폼·화면 번호·성공 여부만 허용해요"
 
 
 def assert_review_reason(page, message, *private):
@@ -137,9 +151,9 @@ def test_allowed_actions_conflict_and_next(web, client, teacher):
     detail.get_by_text("읽기 전용", exact=True).wait_for()
     assert_review_reason(page, PHOTO_REASON, "H4", "[TEST] 보류")
     assert not detail.get_by_role("button").count() and len(writes) == 2
-    followup_row = rows.get_by_role("button", name="상담 · 시간 후보")
+    followup_row = rows.get_by_role("button", name="하늘 — [TEST] 상담도 해주세요")
     followup_row.click()
-    assert_review_reason(page, GENERAL_REASON, "상담도 해주세요")
+    assert_review_reason(page, GENERAL_REASON)
     detail.get_by_role("button", name="후속 요청 만들기", exact=True).click()
     page.get_by_text(GONE, exact=True).wait_for()
     page.get_by_text("목록에서 다음 항목을 골라 주세요.", exact=True).wait_for()

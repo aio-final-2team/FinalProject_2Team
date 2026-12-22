@@ -11,7 +11,7 @@ from sqlalchemy.engine import Connection
 from agents import consultations
 from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent
-from app.core import config, consultation_notes, users
+from app.core import access_log, config, consultation_notes, users
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.modules.consents import consents
@@ -34,7 +34,7 @@ def _scope(conn, org, booking_id, *, booking_only=False):
         # 담임 지시는 예약 대신 감독이 기록한 원래 배정으로 다시 검사한다.
         from app.modules.orchestration.staff_instructions import preparation_scope
         return preparation_scope(conn, org, booking_id)
-    teacher = users.get_user(booking.teacher_id) if booking else None
+    teacher = users.get_user(booking.teacher_id, conn) if booking else None
     if not teacher or teacher.role != "teacher":
         raise PermissionError("담임의 확정 예약이 필요해요")
     req = get_request(conn, org, booking.request_id)
@@ -56,11 +56,12 @@ def enqueue(conn, org_id, booking_id, *, note_id=None):
     return store.enqueue(conn, org_id, incident)
 
 
-def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, confirmed_by: UUID) -> UUID:
+def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, confirmed_by: UUID,
+              mode: str = "in_person") -> UUID:
     """A의 사람 예약 버튼에서 같은 트랜잭션에 준비를 등록한다."""
-    booking = commands.book_slot(conn, org_id, request_id, slot_id, confirmed_by)
+    booking = commands.book_slot(conn, org_id, request_id, slot_id, confirmed_by, mode)
     # 원장 인계로 받은 예약 권한은 원래 반의 비공개 기록 열람권을 포함하지 않는다.
-    if get_request(conn, org_id, request_id)["classroom_id"] in users.classroom_ids_of(confirmed_by):
+    if get_request(conn, org_id, request_id)["classroom_id"] in users.classroom_ids_of(confirmed_by, connection=conn):
         enqueue(conn, org_id, booking)
     return booking
 
@@ -72,6 +73,7 @@ def _check(incident, item, kind):
         raise PermissionError("담임 전용 상담 업무예요")
 
 
+@access_log.audit_memo
 def private_memo(conn, org_id, user, booking_id):
     scope = _scope(conn, org_id, booking_id)
     if not user or user.id != scope.teacher_id or user.org_id != org_id or user.role != "teacher" or not user.is_active:
@@ -196,6 +198,7 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
             notes.finish(key, status="failed", ai_original=None, content=None, failure_reason=problem)
             raise PermissionError(problem)
         try:
+            note.update(org_id=org, child_id=scope.child_id, trace_id=incident.trace_id)
             draft = consultation_notes.analyze(note, check_injection=True)
             with transaction() as conn:
                 if not _same_target(conn, org, booking, scope):

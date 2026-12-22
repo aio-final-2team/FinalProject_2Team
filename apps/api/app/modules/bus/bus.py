@@ -4,6 +4,7 @@ import json
 
 from sqlalchemy import text
 
+from app.modules.bus import run_audit
 from app.core import bus as rules
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -23,11 +24,16 @@ def positions(connection, run_id):
 def end(c, run, reason):
     if run["status"] != "running":
         return
+    run_audit.arrivals(c, run, stops)
     run.update(status="ended", ended_at=rules.now())
     c.execute(text("UPDATE bus_runs SET status='ended',ended_at=:ended_at WHERE id=:id"), run)
     c.execute(text("DELETE FROM bus_positions WHERE run_id=:id"), run)
-    c.execute(text("INSERT INTO events(org_id,actor_type,action,detail) VALUES (:org_id,'system','completed',"
-                   "CAST(:detail AS jsonb))"), run | {"detail": json.dumps({"run_id": str(run["id"]), "reason": reason})})
+    # 종료 이력의 기존 두 칸은 유지하고 같은 운행의 삭제 검사를 붙인다.
+    detail = json.dumps({"run_id": str(run["id"]), "reason": reason})
+    c.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
+        SELECT :org_id,'system','checked',CAST(:detail AS jsonb) || jsonb_build_object('remaining_position_count',count(*))
+        FROM bus_positions WHERE run_id=:id
+        UNION ALL SELECT :org_id,'system','completed',CAST(:detail AS jsonb)"""), run | {"detail": detail})
 
 
 def auto_end(org_id=None):
@@ -38,6 +44,7 @@ def auto_end(org_id=None):
             run = dict(row)
             if rules.idle(run, positions(c, run["id"])):
                 end(c, run, "idle")
+                run_audit.finished(c, run)
                 count += 1
     return count
 
@@ -108,6 +115,7 @@ def update(user, run_id, body=None):
                     {"child": inserted, "org": user.org_id}):
                     key = f"bus:{run_id}:{inserted}:{uid}"
                     enqueue(c, event, None, uid, "bus_arriving", dedupe_key=key)
+        run_audit.finished(c, run)
         return rules.summary(run)
 
 

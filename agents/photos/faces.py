@@ -13,6 +13,8 @@ from threading import Lock, Semaphore
 import numpy as np
 from PIL import Image, ImageOps
 
+from agents.photos import audit
+
 FIXTURE_DIR = Path(__file__).resolve().parents[2] / "data" / "fixtures" / "virtual_photos"
 DET_SCORE = 0.6
 _MODEL_LOCK = Lock()
@@ -49,14 +51,14 @@ def fixture_faces(image_bytes):
 @lru_cache(maxsize=1)
 def _load_model(model_dir):
     # 빠진 가중치를 실행 중에 내려받지 않아요. 빌드할 때 두 파일을 준비해요.
-    folder = Path(model_dir).expanduser() / "models" / "buffalo_l"
+    folder = Path(model_dir).expanduser() / "models" / audit.MODEL
     if not all((folder / name).is_file() for name in ("det_10g.onnx", "w600k_r50.onnx")):
         raise RuntimeError("얼굴 모델 두 파일을 PHOTO_MODEL_DIR/models/buffalo_l에 넣어 주세요.")
     from insightface.app import FaceAnalysis
 
-    model = FaceAnalysis(name="buffalo_l", root=model_dir, allowed_modules=["detection", "recognition"],
+    model = FaceAnalysis(name=audit.MODEL, root=model_dir, allowed_modules=["detection", "recognition"],
                          providers=["CPUExecutionProvider"])
-    model.prepare(ctx_id=-1, det_size=(640, 640))
+    model.prepare(ctx_id=-1, det_size=audit.SIZE)
     if _INFER_THREADS:
         # insightface 0.7.3은 sess_options를 알리지 않고 버려요. 스레드 수를 정한 세션으로 바꿔 끼워야 실제로 적용돼요.
         from onnxruntime import InferenceSession, SessionOptions
@@ -73,6 +75,7 @@ def _model(model_dir):
         return _load_model(model_dir)
 
 
+@audit.detection
 def detect(image_bytes):
     backend = os.getenv("PHOTO_AI_BACKEND", "fixture")
     if backend == "off":

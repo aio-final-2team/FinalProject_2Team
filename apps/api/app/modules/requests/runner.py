@@ -9,6 +9,7 @@ import logging
 
 from sqlalchemy import text
 
+from app.modules.orchestration import flow_audit
 from app.core.config import settings
 from app.core.db import transaction
 from app.core.request_rules import classify
@@ -16,6 +17,7 @@ from app.modules.consultations.slots import propose_slots
 from app.modules.requests.agent_stub import homeroom_teacher, new_card, save_fields
 from app.modules.orchestration import entry, store
 from app.modules.requests.events import record, set_status
+from app.modules.requests import audit
 
 log = logging.getLogger(__name__)
 AI_TIMEOUT_SECONDS = 180  # API 6.1·T14 6.1 ⑤: 요청 하나의 AI 처리 전체 3분
@@ -38,6 +40,7 @@ def _handoff(connection, req, reason):
     fields = classify(req["type"], req["body"])
     teacher = homeroom_teacher(connection, req)
     save_fields(connection, req, fields, teacher)
+    detail = audit.classification(fields)
     director = connection.scalar(text("""
         SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
     """), {"org": req["org_id"]})
@@ -50,20 +53,20 @@ def _handoff(connection, req, reason):
                 propose_slots(connection, req, card, teacher)
         except Exception:  # noqa: BLE001 - 후보 계산까지 실패하면 글로 답하는 카드로 넘겨요
             card = _empty_reply_card(connection, req, teacher, reason)
-            set_status(connection, req, "awaiting_review", action="checked", card=card, handoff_reason=reason)
+            set_status(connection, req, "awaiting_review", action="checked", card=card, handoff_reason=reason, **detail, **flow_audit.legacy(True))
         else:
-            set_status(connection, req, "needs_info", action="info_requested", card=card, handoff_reason=reason)
+            set_status(connection, req, "needs_info", action="info_requested", card=card, handoff_reason=reason, **detail, **flow_audit.legacy(True))
         if high_risk:
             # 요청 상태는 담임 흐름 그대로 둬요. escalated로 바꾸면 상담 카드가 없을 때 원장 지시로 풀 수 없어요.
             report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60]})
-            record(connection, req, "escalated", card=report, handoff_reason=reason, reason="risk")
+            record(connection, req, "escalated", card=report, handoff_reason=reason, reason="risk", **flow_audit.legacy(True))
         return
     card = _empty_reply_card(connection, req, teacher, reason)
     if high_risk:
         report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60]})
-        set_status(connection, req, "escalated", action="escalated", card=report, handoff_reason=reason, reason="risk")
+        set_status(connection, req, "escalated", action="escalated", card=report, handoff_reason=reason, reason="risk", **detail, **flow_audit.legacy(True))
     else:
-        set_status(connection, req, "awaiting_review", action="checked", card=card, handoff_reason=reason)
+        set_status(connection, req, "awaiting_review", action="checked", card=card, handoff_reason=reason, **detail, **flow_audit.legacy(True))
 
 
 def _start_agent(request_id):

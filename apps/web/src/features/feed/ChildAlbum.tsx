@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { ChildAvatar, type ProfilePhoto } from "@/components/ChildAvatar";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +26,7 @@ const title = (body: string) => body.split("\n")[0].slice(0, 22);
 
 /**
  * 우리 아이 (학부모 앨범). 반 소식 글 중에서 내 아이가 표시된 사진만 행사(글)별로 모아 보여 준다.
- * 아이 표시는 올린 사람이 직접 한다. 사진 AI가 붙기 전이라 '이 아이가 맞나요?'와 성장 앨범은 준비 중 칸으로만 둔다.
+ * 아이 표시는 올린 사람이 직접 한다. 포토 에이전트가 연결되기 전이라 '이 아이가 맞나요?'와 성장 앨범은 준비 중 칸으로만 둔다.
  */
 export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
   const { user } = useSession();
@@ -53,7 +54,7 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
 
   const total = album.data?.length ?? 0;
   const name = kid?.display_name ?? "아이";
-  const soon = (what: string) => toast({ kind: "ok", title: `${what} 준비 중이에요`, sub: "사진 AI가 연결되면 열려요" });
+  const soon = (what: string) => toast({ kind: "ok", title: `${what} 준비 중이에요`, sub: `${AGENT.photo}가 준비되면 열려요` });
 
   const actions = (<>
           <button type="button" aria-label="공유" onClick={() => soon("공유는")} className="grid size-11 place-items-center rounded-full text-ink active:scale-95">
@@ -115,9 +116,9 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
             ))}
           </dl>
 
-          <section aria-label="사진 AI 확인" className="mt-4 rounded-lg border-[1.5px] border-dashed border-line bg-card p-3">
+          <section aria-label="사진 속 아이 확인" className="mt-4 rounded-lg border-[1.5px] border-dashed border-line bg-card p-3">
             <p className="flex items-center gap-2 text-callout font-semibold"><Icon name="ai" className="size-5 text-accent" />이 아이, {nameI(name)} 맞나요?<span className="ml-auto rounded-full bg-fill px-2 py-0.5 text-caption font-semibold text-ink2">준비 중</span></p>
-            <p className="mt-1 text-footnote text-ink2">사진 AI가 연결되면 확실하지 않은 사진을 여기서 물어봐요.</p>
+            <p className="mt-1 text-footnote text-ink2">{AGENT.photo}가 준비되면 아이를 알아보기 어려운 사진은 여기서 물어봐요.</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" disabled className="h-10 rounded-md bg-fill text-footnote font-semibold text-ink2 opacity-60">맞아요</button>
               <button type="button" disabled className="h-10 rounded-md bg-fill text-footnote font-semibold text-ink2 opacity-60">아니에요</button>

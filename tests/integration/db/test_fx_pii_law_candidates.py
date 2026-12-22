@@ -1,7 +1,8 @@
 """[TEST] 문의 법령도 등록 원문으로 읽고 작성·검사·최종 인용을 통과해요."""
 
 import json
-from datetime import datetime
+from dataclasses import replace
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -21,6 +22,11 @@ QUOTE = "학교의 장은 감염병에 걸릴 우려가 있는 학생에게 등�
 QUESTION = "[TEST] 감염병에 걸릴 우려가 있을 때 등교 중지를 명하는 주체는 누구인가요?"
 
 
+@pytest.fixture
+def law_scope():
+    return replace(SCOPE, today=datetime.now(KST).date())
+
+
 def source(kind="law"):
     return dict(doc_type=kind, document_title="[TEST] 학교보건법 제8조", location="제8조",
                 content=QUOTE, source_url="https://www.law.go.kr/법령/학교보건법/제8조",
@@ -29,25 +35,25 @@ def source(kind="law"):
 
 @pytest.mark.parametrize("job", ["inquiry", "complaint"])
 @pytest.mark.parametrize("stored", [False, True])
-def test_law_candidate_matches_final_verifier(seeded_db, job, stored):
+def test_law_candidate_matches_final_verifier(seeded_db, job, stored, law_scope):
     with seeded_db.begin() as conn:
         law = source()
         if stored:
             ref = ports.save_public_source(conn, seed.ORG, law)
             law = dict(chunk_id=ref, content="[TEST] 전달한 본문을 신뢰하면 안 돼요", score=0.9)
-        chunks = reply._candidates(conn, SCOPE, dict(type=job), [law])
+        chunks = reply._candidates(conn, law_scope, dict(type=job), [law])
         assert len(chunks) == 1 and chunks[0]["content"] == QUOTE
         evidence = [dict(chunk_id=chunks[0]["chunk_id"], quote=QUOTE, score=0.9)]
-        assert reply._verify(conn, SCOPE, job, evidence) == evidence
+        assert reply._verify(conn, law_scope, job, evidence) == evidence
         assert chunks[0]["chunk_id"] > 0
 
 
-def test_law_reaches_writer_and_checker_then_is_revalidated(seeded_db, monkeypatch):
+def test_law_reaches_writer_and_checker_then_is_revalidated(seeded_db, monkeypatch, law_scope):
     with seeded_db.begin() as conn:
         req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
                                  body=QUESTION, client_request_id=str(uuid4()), trace_id="[TEST]", design="a")
         version = commands.messages(conn, seed.ORG, req["id"])[-1]["id"]
-    incident = Incident(seed.ORG, req["id"], "request", req["id"], version, "inquiry", SCOPE, "[TEST]")
+    incident = Incident(seed.ORG, req["id"], "request", req["id"], version, "inquiry", law_scope, "[TEST]")
     seen = []
 
     class Model:
@@ -78,23 +84,23 @@ def test_law_reaches_writer_and_checker_then_is_revalidated(seeded_db, monkeypat
         assert [m["body"] for m in commands.messages(conn, seed.ORG, req["id"])] == [QUESTION]
 
 
-def test_complaint_still_excludes_forecast(seeded_db):
+def test_complaint_still_excludes_forecast(seeded_db, law_scope):
     with seeded_db.begin() as conn:
         forecast = source("public_data")
         ref = ports.save_public_source(conn, seed.ORG, forecast)
         for supplied in (forecast, dict(chunk_id=ref)):
-            assert reply._candidates(conn, SCOPE, dict(type="complaint"), [supplied]) == []
-        assert reply._candidates(conn, SCOPE, dict(type="inquiry"), [dict(chunk_id=ref)])
+            assert reply._candidates(conn, law_scope, dict(type="complaint"), [supplied]) == []
+        assert reply._candidates(conn, law_scope, dict(type="inquiry"), [dict(chunk_id=ref)])
 
 
 @pytest.mark.parametrize("unusable", ["foreign_org", "staff", "superseded", "expired"])
-def test_law_id_does_not_bypass_source_scope(seeded_db, unusable):
+def test_law_id_does_not_bypass_source_scope(seeded_db, unusable, law_scope):
     with seeded_db.begin() as conn:
         org = seed.NEIGHBORHOOD_ORG if unusable == "foreign_org" else seed.ORG
         ref = ports.save_public_source(conn, org, source())
         if unusable != "foreign_org":
             changes = {"staff": "visibility='staff'", "superseded": "status='superseded'",
-                       "expired": "effective_from=NULL,effective_to=current_date-1"}
+                       "expired": "effective_from=NULL,effective_to=:end"}
             conn.execute(text("UPDATE documents SET " + changes[unusable] +
-                              " WHERE id=(SELECT document_id FROM document_chunks WHERE id=:id)"), dict(id=ref))
-        assert reply._candidates(conn, SCOPE, dict(type="inquiry"), [dict(chunk_id=ref)]) == []
+                              " WHERE id=(SELECT document_id FROM document_chunks WHERE id=:id)"), dict(id=ref, end=law_scope.today - timedelta(days=1)))
+        assert reply._candidates(conn, law_scope, dict(type="inquiry"), [dict(chunk_id=ref)]) == []

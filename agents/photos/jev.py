@@ -9,7 +9,10 @@ from uuid import uuid4
 import httpx
 from PIL import Image, ImageOps
 
+from agents.llm import model_call
 from agents.photos.quality import BLUR_THRESHOLD
+
+MODEL = "jev-1.14.0"
 
 
 def _jpeg(data):
@@ -30,7 +33,7 @@ def _jpeg(data):
 async def _ask(jpeg, key):
     ref = str(uuid4())
     question = {"type": "noul", "instructions": "흐리거나 흔들려서 아이 얼굴이나 활동을 알아보기 어려운 사진인가?"}
-    payload = {"state": {"photo": ref}, "model": "jev-1.14.0", "questions": {"answer": question},
+    payload = {"state": {"photo": ref}, "model": MODEL, "questions": {"answer": question},
                "assets": {ref: {"type": "image", "part": ref}}}
     files = {"request": (None, json.dumps(payload), "application/json"), ref: ("image.jpg", jpeg, "image/jpeg")}
     headers = {"Authorization": f"Bearer {key}", "TypeSafe-Danger-Zone-Images": "true"}
@@ -50,7 +53,9 @@ def blur_probability(data):
         return None
     start = monotonic()
     try:
-        return asyncio.run(_ask(_jpeg(data), key))
+        jpeg = _jpeg(data)
+        with model_call(MODEL, "PHOTO"):
+            return asyncio.run(_ask(jpeg, key))
     except Exception as error:
         logging.getLogger(__name__).warning("Jev %s %.3fs", type(error).__name__, monotonic() - start)
         return None

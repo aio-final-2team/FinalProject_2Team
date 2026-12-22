@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.modules.consultations import slot_audit
 from app.core.schedule import KST
 from app.modules.consultations import slots
 from app.modules.memories.memories import load_preferences
@@ -51,8 +52,9 @@ def available(conn, org_id, req, teacher, day, preferred_times):
            "end": datetime.combine(day + timedelta(days=1), datetime.min.time(), KST)}).all()
     excluded = [cid for cid in ids if get_card(conn, org_id, cid)["request_id"] == req["id"]]
     rows = slots.find_consult_slots(conn, teacher, day, org_id=org_id, now=now, preference=preference,
-                                    rules=slots.slot_rules(conn, org_id, teacher), exclude_cards=excluded)
-    return [dict(row, teacher_id=teacher) for row in rows]
+                                    rules=slots.slot_rules(conn, org_id, teacher), exclude_cards=excluded,
+                                    mode=req["consult_mode"])
+    return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in rows), explicit, preference)
 
 
 def consult_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:

@@ -46,13 +46,13 @@ def memory_kinds(agreed):
     return {"preference", "care_note"} if {"child_info", "child_health"} <= set(agreed) else {"preference"}
 
 
-def complete(user):
+def complete(user, connection=None):
     from app import backend
-    return backend.consents.get(user)["complete"]
+    return backend.consents.get(user, connection)["complete"]
 
 
-def require_complete(user):
-    if not complete(user):
+def require_complete(user, connection=None):
+    if not complete(user, connection):
         raise ApiError(403, "CONSENT_REQUIRED")
 
 

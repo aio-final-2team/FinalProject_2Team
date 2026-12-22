@@ -24,6 +24,20 @@ def resolve(expression: str, base: date) -> date:
     return monday + timedelta(days=(7 if week == "다음주" else 0) + WEEKDAYS.index(weekday))
 
 
+def nearest(month: int, day: int, base: date) -> date:
+    """연도 없는 날짜를 기준일에서 가장 가까운 해로 읽는다. 없는 날짜면 ValueError."""
+    year = min((base.year - 1, base.year, base.year + 1), key=lambda y: abs((date(y, month, min(day, 28)) - base).days))
+    return date(year, month, day)
+
+
+def without_year(month: int, day: int, today: date, since: date | None = None, weekday: str | None = None) -> date:
+    """문서의 날짜는 시행일 뒤로 읽고, 오늘과 가까운 해의 요일만 맞으면 그 해로 읽는다. 시행일이 없으면 오늘 기준."""
+    close = nearest(month, day, today)
+    if not since or WEEKDAYS[close.weekday()] == weekday:
+        return close
+    return date(since.year + (month < since.month), month, day)
+
+
 def date_facts(note_date: str, memo: str, draft: list[str], activities: str, supplies: str) -> list[str]:
     """상대 날짜가 있을 때만 메모·초안 해석과 일정의 명시 날짜를 전달한다."""
     base = date.fromisoformat(note_date)
@@ -36,14 +50,10 @@ def date_facts(note_date: str, memo: str, draft: list[str], activities: str, sup
     for label, value in (("활동", activities), ("준비물", supplies)):
         for match in ABSOLUTE.finditer(value or ""):
             month, day = map(int, match.groups())
-            candidates = []
-            for year in (base.year - 1, base.year, base.year + 1):
-                try:
-                    candidates.append(date(year, month, day))
-                except ValueError:
-                    continue
-            if candidates:
-                target = min(candidates, key=lambda candidate: abs((candidate - base).days))
-                context = value[max(0, match.start() - 18):min(len(value), match.end() + 24)].strip()
-                facts.append(f"{label}에 적힌 날짜 '{match.group().strip()}' = {dated(target)} · {context}")
+            try:
+                target = nearest(month, day, base)
+            except ValueError:
+                continue
+            context = value[max(0, match.start() - 18):min(len(value), match.end() + 24)].strip()
+            facts.append(f"{label}에 적힌 날짜 '{match.group().strip()}' = {dated(target)} · {context}")
     return facts

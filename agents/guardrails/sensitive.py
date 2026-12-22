@@ -1,6 +1,8 @@
 """모델 입력 가리기와 답변 초안 검사가 공유하는 민감정보 형식."""
 
+import logging
 import re
+from collections import Counter
 
 SENSITIVE = re.compile(
     r"(?P<phone>(?<!\d)01[016789][- .]?\d{3,4}[- .]?\d{4}(?!\d))"
@@ -18,8 +20,17 @@ REFERENCE_IDS = {"id", "request_id", "note_id", "record_id", "chunk_id", "docume
 
 def mask_sensitive(text: str) -> str:
     pieces = UUID.split(text)
-    return "".join(piece if index % 2 else SENSITIVE.sub(lambda match: f"[{LABELS[match.lastgroup]}]", piece)
-                   for index, piece in enumerate(pieces))
+    counts = Counter()
+
+    def mask(match):
+        counts[match.lastgroup] += 1
+        return f"[{LABELS[match.lastgroup]}]"
+
+    result = "".join(piece if index % 2 else SENSITIVE.sub(mask, piece) for index, piece in enumerate(pieces))
+    if counts or len(pieces) > 1:
+        damage = Counter(pieces[1::2]) - Counter(UUID.findall(result))
+        logging.getLogger(__name__).info("replaced_count=%s reference_damage_count=%d", dict(counts), damage.total())
+    return result
 
 
 def is_reference_key(key) -> bool:

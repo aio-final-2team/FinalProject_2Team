@@ -11,8 +11,10 @@ from app.core import media
 from app.core.config import settings
 from app.core.consents import complete, require_complete
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS, MAX_AUDIO_BYTES
+from app.core.consultation_video import closes_at, recording_since
 from app.core.errors import ApiError
 from app.core.schedule import KST
+from app.modules.consultations import audit
 
 JOB_TIMEOUT = timedelta(minutes=5)
 
@@ -36,13 +38,44 @@ def _repo():
     return backend.consultation_notes
 
 
-def consent_problem(guardian, is_complete):
-    """업로드와 분석 직전이 같은 이유로 보호자 동의를 확인해요."""
+def consent_problem(guardian, is_complete, action="상담 녹음을 올릴"):
+    """업로드·녹음 시작·대본 입력과 분석 직전이 같은 이유로 보호자 동의를 확인해요."""
     if guardian is None:
-        return "보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요."
+        return f"보호자가 AI 처리에 동의해야 {action} 수 있어요."
     if not is_complete(guardian):
-        return "보호자가 필수 항목을 모두 확인·동의해야 상담 녹음을 올릴 수 있어요."
+        return f"보호자가 필수 항목을 모두 확인·동의해야 {action} 수 있어요."
     return None
+
+
+def require_transcript_consent(guardians, is_complete=complete):
+    """대본에는 예약이 없어 신청 보호자 대신 그 아이의 보호자를 봐요. 한 명이라도 동의를 마쳤으면 받아요."""
+    guardian = next(filter(is_complete, guardians), guardians[0] if guardians else None)
+    if problem := consent_problem(guardian, is_complete, "상담 대본을 넣을"):
+        raise ApiError(422, "VALIDATION_FAILED", field="child_id", problem=problem)
+
+
+def _require_recordable(user, box):
+    """녹음을 켤 때와 음성을 올릴 때의 같은 조건이에요."""
+    require_complete(user)
+    if box["booking"]["status"] != "confirmed":
+        raise ApiError(409, "INVALID_TRANSITION")  # 끝났거나 취소된 상담에는 새 음성을 받지 않아요.
+    problem = consent_problem(box["guardian"] if box["guardian_ai_consent"] else None, complete)
+    if problem:
+        raise ApiError(422, "VALIDATION_FAILED", field="booking_id", problem=problem)
+
+
+def set_recording(user, booking_id, recording):
+    """담임이 녹음을 켜고 끈 것을 두 참여자 화면에 알려요. 끄는 것은 보호자가 동의를 거둔 뒤에도 돼요."""
+    with _repo().edit(user, booking_id, for_upload=True) as box:
+        booking, note, now = box["booking"], box["note"], datetime.now(KST)
+        if recording:
+            _require_recordable(user, box)
+        if booking["status"] != "confirmed" or (recording and now > closes_at(booking)):
+            raise ApiError(409, "INVALID_TRANSITION")
+        since = recording_since(booking, now, note and note["created_at"])
+        if recording != (since is not None):
+            since = box["recording_started_at"] = now if recording else None
+        return {"recording_started_at": since}
 
 
 def upload(user, booking_id, data, _previous_flag=None):
@@ -50,12 +83,7 @@ def upload(user, booking_id, data, _previous_flag=None):
     saved, previous = None, None
     try:
         with _repo().edit(user, booking_id, for_upload=True) as box:
-            require_complete(user)
-            if box["booking_status"] != "confirmed":
-                raise ApiError(409, "INVALID_TRANSITION")  # 끝났거나 취소된 상담에는 새 음성을 받지 않아요.
-            problem = consent_problem(box["guardian"] if box["guardian_ai_consent"] else None, complete)
-            if problem:
-                raise ApiError(422, "VALIDATION_FAILED", field="booking_id", problem=problem)
+            _require_recordable(user, box)
             old = box["note"]
             if old and old["status"] != "failed" and not (
                 old["status"] in ("pending", "processing") and old["updated_at"] < datetime.now(KST)-JOB_TIMEOUT
@@ -115,13 +143,15 @@ def update(user, booking_id, body):
 def analyze(note, *, check_injection=False):
     """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
     stub = settings.consultation_analyzer == "stub"
-    transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
+    with audit.model_run(note, "transcribe"):
+        transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
     if not transcript.strip():
         raise ValueError("빈 받아쓰기예요.")
     if check_injection and suspicious_chunk(transcript):
         raise ValueError("대본 확인이 필요해요.")
-    content = ConsultationContent.model_validate(analysis.summarize(
-        transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
+    with audit.model_run(note, "summary"):
+        content = ConsultationContent.model_validate(analysis.summarize(
+            transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
     return dict(ai_original={"transcript": transcript, "content": content}, content=content)
 
 

@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
@@ -55,7 +56,7 @@ export function FaceSheet({ cid, date, open, onClose }: { cid: string; date: str
             )}
           </div>
           {face.candidates.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="AI가 찾은 후보">
+            <ul className="flex flex-wrap gap-1.5" aria-label={`${AGENT.photo}가 찾은 후보`}>
               {face.candidates.slice(0, 3).map((c, i) => (
                 <li key={c.child_id} className={`rounded-full px-2.5 py-1 text-footnote font-semibold ${i === 0 ? "bg-tint text-accent-ink" : "bg-fill text-ink2"}`}>
                   {name(c.child_id)} {c.percent}%

@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.modules.consultations import slot_audit
 from app.core import scope, users
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -44,6 +45,7 @@ def _insert(conn, org_id, card_id, teacher, candidates, round_no=None):
             RETURNING id,status
         """), {"card": card_id, "org": org_id, "teacher": teacher, "room": candidate["room_id"],
                "start": candidate["start"], "end": candidate["end"], "round": round_no, "rank": rank}).mappings().one()))
+    slot_audit.proposed(conn, org_id, card_id, candidates)
     return saved
 
 
@@ -81,7 +83,7 @@ def save_slots(conn: Connection, org_id: UUID, card_id: UUID, slots: list[dict])
         raise ApiError(409, "INVALID_TRANSITION")
     bookings.lock_resources(conn, slots)
     rules = timetable.slot_rules(conn, org_id, teacher)
-    if not all(timetable.still_available(conn, card, row, rules) for row in slots):
+    if not all(timetable.still_available(conn, card, row, rules, mode=req["consult_mode"]) for row in slots):
         raise ApiError(409, "SLOT_TAKEN")
     return [s["id"] for s in _insert(conn, org_id, card_id, teacher, slots)]
 
@@ -153,7 +155,8 @@ def choose_slots(conn: Connection, org_id: UUID, card_id: UUID, slot_ids: list[i
     for row in chosen:
         if row["start"] <= datetime.now(KST):
             raise ApiError(409, "SLOT_PAST")
-        if row["teacher_id"] != teacher or not timetable.still_available(conn, card, row, rules):
+        if row["teacher_id"] != teacher or not timetable.still_available(
+                conn, card, row, rules, mode=req["consult_mode"]):
             raise ApiError(409, "SLOT_TAKEN")
     mark_chosen(conn, org_id, card_id, slot_ids)
 
@@ -207,10 +210,13 @@ def reassign_legacy_slots(connection, card):
                 WHERE b.org_id=s.org_id AND b.user_id=:teacher AND b.period && s.period)
              OR EXISTS (SELECT 1 FROM consultation_bookings b
                 WHERE b.org_id=s.org_id AND b.status='confirmed'
-                  AND (b.teacher_id=:teacher OR b.room_id=s.room_id)
+                  AND (b.teacher_id=:teacher OR (b.room_id=s.room_id AND b.mode='in_person'
+                       AND q.consult_mode IS DISTINCT FROM 'video'))
                   AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && s.period)
             ) AS conflicts
-        FROM consultation_slots s WHERE s.card_id=:id AND s.status IN ('proposed','chosen_by_parent')
+        FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
+        JOIN requests q ON (q.id,q.org_id)=(c.request_id,c.org_id)
+        WHERE s.card_id=:id AND s.status IN ('proposed','chosen_by_parent')
     """), {"id": card["id"], "teacher": card["assignee_id"]}).mappings().all()
     discarded = [s["id"] for s in slots if s["conflicts"]]
     reset = any(s["conflicts"] and s["status"] == "chosen_by_parent" for s in slots)
@@ -229,7 +235,7 @@ def reassign_slots(conn, org_id, card_id):
     current = _active(conn, org_id, card_id)
     bookings.lock_resources(conn, [dict(s, teacher_id=teacher) for s in current])
     rules = timetable.slot_rules(conn, org_id, teacher)
-    bad = [s for s in current if not timetable.still_available(conn, card, s, rules)]
+    bad = [s for s in current if not timetable.still_available(conn, card, s, rules, mode=req["consult_mode"])]
     reset = any(s["status"] == "chosen_by_parent" for s in bad)
     for row in bad:
         discard_slots(conn, org_id, card_id, slot_id=row["id"])
@@ -256,7 +262,8 @@ def finish_booking(conn, org_id, card_id, slot_id):
     """), {"org": org_id, "card": card_id, "slot": slot_id})
 
 
-def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, confirmed_by: UUID) -> UUID:
+def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, confirmed_by: UUID,
+              mode: str = "in_person") -> UUID:
     """H8. 카드 주인이 사람 버튼의 권한·편집판·보류를 확인한 뒤에만 호출한다."""
     card_id = conn.scalar(text("SELECT card_id FROM consultation_slots WHERE org_id=:org AND id=:id"),
                           {"org": org_id, "id": slot_id})
@@ -271,6 +278,7 @@ def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, co
     if confirmed_by != card["assignee_id"] or confirmed_by != slot["teacher_id"]:
         raise ApiError(403, "FORBIDDEN_ROLE")
     with conn.begin_nested():
-        booking = bookings.book_slot(conn, slot, request_id=request_id, confirmed_by=confirmed_by, card=card)
+        booking = bookings.book_slot(conn, slot, request_id=request_id, confirmed_by=confirmed_by, card=card,
+                                     mode=mode)
         finish_booking(conn, org_id, card_id, slot_id)
         return booking

@@ -8,8 +8,11 @@ from sqlalchemy import text
 from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
+from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
+from app.core.log_policy import visible_events
 from app.core.schedule import KST
+from app.modules.consultations.cancellation import is_cancelled
 from app.modules.orchestration import store
 from app.modules.requests import ports
 from app.modules.requests.complaints import repeat_count
@@ -49,7 +52,8 @@ def staff_request(connection, req, card_kind=None):
         **requester_fields(connection, req),
         "intent": request_intent(req["type"], req["intent"]),
         "repeat_count": repeat_count(connection, req),
-        "status_label": staff_label(req["status"], req["type"], card_kind=card_kind),
+        "status_label": staff_label(req["status"], req["type"], card_kind=card_kind,
+                                    consult_cancelled=is_cancelled(connection, req)),
         "hold_until": _hold_until(connection, req),
         "source_note": source_note(connection, req),
     }
@@ -61,7 +65,10 @@ def _visible(connection, user):
         dict(row)
         for row in connection.execute(
             text("""
-        SELECT c.*,i.inbox_filter,r.classroom_id AS request_classroom,n.classroom_id AS note_classroom,
+        SELECT c.*,CASE WHEN i.inbox_filter='in_progress' AND c.kind='director_report'
+                          AND r.type IN ('medication','pickup') THEN 'needs_review'
+                        ELSE i.inbox_filter END AS inbox_filter, -- 돌봄 접수는 보고 뒤에도 상태가 그대로라 뷰가 진행 중으로 본다
+               r.classroom_id AS request_classroom,n.classroom_id AS note_classroom,
                r.child_id,ch.display_name AS child_name,u.display_name AS requester_name,
                coalesce(r.classroom_id,n.classroom_id,owner_class.classroom_id) AS display_classroom
         FROM cards c JOIN staff_inbox i ON i.card_id=c.id
@@ -115,7 +122,8 @@ def _item(connection, card):
     note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
     return {k: card[k] for k in ("id", "kind", "status", "version", "request_id", "due_at", "hold_until")} | {
         **{k: card[k] for k in ("child_id", "child_name", "requester_name")},
-        "status_label": staff_label(req["status"], req["type"], card_kind=card["kind"])
+        "status_label": staff_label(req["status"], req["type"], card_kind=card["kind"],
+                                    consult_cancelled=is_cancelled(connection, req))
         if req
         else note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result"))
         if note_batch
@@ -128,7 +136,7 @@ def _item(connection, card):
         "urgency": req["urgency"] if req else None,
         "risk_level": req["risk_level"] if req else None,
         "risk_category": req["risk_category"] if req and req["risk_level"] == "urgent" else None,
-        "is_urgent": bool(req and req["risk_level"] == "urgent"),
+        "is_urgent": bool(req and "urgent" in (req["risk_level"], req["type"] in CARE_REQUEST_TYPES and req["urgency"])),
         "repeat_count": repeat_count(connection, req) if req else None,
         "check": {"passed": check["passed"], "issue_count": len(check.get("issues", []))} if check else None,
         "parent_choice_count": connection.scalar(
@@ -264,8 +272,8 @@ def detail(user, card_id):
         timeline = [
             dict(row)
             for row in connection.execute(
-                text("""SELECT * FROM events
-            WHERE org_id=:org AND (request_id=:request OR card_id=:id) ORDER BY id"""),
+                text(f"""SELECT * FROM events
+            WHERE org_id=:org AND (request_id=:request OR card_id=:id) AND {visible_events()} ORDER BY id"""),
                 {"org": user.org_id, "request": card["request_id"], "id": card_id},
             ).mappings()
         ]
@@ -288,6 +296,7 @@ def detail(user, card_id):
                 }
                 for row in choices
             ],
+            "requested_mode": req["consult_mode"] if req else None,
             "rule": dict(rule) if rule else None,
             "director_instruction": {
                 "text": instruction["text"],

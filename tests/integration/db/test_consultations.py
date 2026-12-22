@@ -10,8 +10,10 @@ import sys
 
 import pytest
 from sqlalchemy import event, text
+from sqlalchemy.exc import IntegrityError
 
 from app.core import schedule
+from app.core.consultation_video import new_room
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.mock import seed
@@ -42,17 +44,18 @@ def find(connection, day, **extra):
     return slots.find_consult_slots(connection, seed.TEACHER, day, org_id=seed.ORG, **extra)
 
 
-def add_booking(connection, teacher, room, start, end, status="confirmed"):
+def add_booking(connection, teacher, room, start, end, status="confirmed", mode="in_person"):
     rid = connection.scalar(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
         VALUES (:org,:class,:child,:parent,:key,'consultation','[TEST] 충돌 일정') RETURNING id
     """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
            "parent": seed.PARENT, "key": str(uuid4())})
     connection.execute(text("""
-        INSERT INTO consultation_bookings (org_id,request_id,teacher_id,room_id,period,confirmed_by,status)
-        VALUES (:org,:request,:teacher,:room,tstzrange(:start,:end,'[)'),:user,:status)
+        INSERT INTO consultation_bookings (org_id,request_id,teacher_id,room_id,period,confirmed_by,status,mode,video_room)
+        VALUES (:org,:request,:teacher,:room,tstzrange(:start,:end,'[)'),:user,:status,:mode,:video)
     """), {"org": seed.ORG, "request": rid, "teacher": teacher, "room": room,
-           "start": start, "end": end, "user": seed.TEACHER, "status": status})
+           "start": start, "end": end, "user": seed.TEACHER, "status": status, "mode": mode,
+           "video": new_room() if mode == "video" else None})
 
 
 def test_candidates_respect_work_hours_busy_blocks_half_open_bounds_and_limit(seeded_db, monkeypatch):
@@ -105,6 +108,20 @@ def test_room_and_teacher_bookings_filter_candidates_but_cancelled_does_not(seed
         result = find(connection, day)
         assert [s["start"] for s in result] == [at(day, 9), at(day, 10), at(day, 10, 30)]
         assert len({s["start"] for s in result}) == 3
+
+
+def test_video_bookings_share_one_room_but_not_one_teacher(seeded_db):
+    day = future_day()
+    start, end = at(day, 9), at(day, 9, 30)
+    with seeded_db.begin() as connection:
+        room = connection.scalar(text("SELECT id FROM rooms WHERE org_id=:org LIMIT 1"), {"org": seed.ORG})
+        # 한 상담실·한 시간에 화상 둘과 대면 하나까지 들어가요.
+        for teacher, mode in ((seed.TEACHER, "video"), (seed.TEACHER_OTHER, "video"), (seed.DIRECTOR, "in_person")):
+            add_booking(connection, teacher, room, start, end, mode=mode)
+        for teacher, mode, name in ((seed.PARENT, "in_person", "room_id"), (seed.TEACHER, "video", "teacher_id")):
+            with pytest.raises(IntegrityError) as error, connection.begin_nested():
+                add_booking(connection, teacher, room, start, end, mode=mode)
+            assert error.value.orig.diag.constraint_name == f"consultation_bookings_{name}_period_excl"
 
 
 def test_live_parent_hold_blocks_new_candidates_and_expires_without_booking(db_client, seeded_db):
@@ -324,7 +341,7 @@ def test_active_non_time_reason_and_malformed_rule_do_not_affect_proposals(db_cl
 @pytest.mark.parametrize("sqlstate", ["40P01", "23P01"])
 def test_booking_database_collision_errors_become_slot_taken_and_repropose(db_client, seeded_db, sqlstate):
     from psycopg.errors import DeadlockDetected, ExclusionViolation
-    from sqlalchemy.exc import OperationalError, IntegrityError
+    from sqlalchemy.exc import OperationalError
 
     rid, cid, slot = prepare_chosen(db_client)
 

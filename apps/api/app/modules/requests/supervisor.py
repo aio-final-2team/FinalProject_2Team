@@ -314,3 +314,9 @@ def scoped_proposal(proposal, target):
         whole.update(out_of_scope_kind=blocked[0][0], intent="ask")
         whole.pop("items", None)
     return whole
+
+
+# A 전용 입구만 감싸요. legacy의 classify_request·validate_proposal은 그대로예요.
+from app.core.memory_context import bounded_classifier as _bounded_classifier  # noqa: E402
+
+classify_items = _bounded_classifier(classify_items)

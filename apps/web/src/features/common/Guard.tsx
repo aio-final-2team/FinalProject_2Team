@@ -1,3 +1,4 @@
+import { useScreenEntry } from "./useScreenEntry";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import type { ReactNode } from "react";
 import type { Role } from "@/domain/types";
@@ -9,6 +10,7 @@ export function Guard({ allow, children, skipConsent = false }: { allow: Role[];
   const { role, user } = useSession();
   const nav = useNavigate();
   const loc = useLocation();
+  useScreenEntry(!role || !allow.includes(role) || (!skipConsent && user?.consents_complete === false));
   if (!role) return <Navigate to="/login" replace />;
   if (!allow.includes(role))
     return (
