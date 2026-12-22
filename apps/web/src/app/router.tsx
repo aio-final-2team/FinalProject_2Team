@@ -125,10 +125,6 @@ export const router = createBrowserRouter([
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
       { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 오늘 사진(팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
-      { path: "photos/tidy", element: <V2Screen name="V2T09Tidy" /> },
-      { path: "photos/tag", element: <V2Screen name="V2T09Tag" /> },
-      { path: "photos/post", element: <V2Screen name="V2T09Post" /> },
-      { path: "photos/view", element: <V2Screen name="V2T10Viewer" /> },
       { path: "reviews", element: <Navigate to="/teacher/inbox?tab=ai" replace /> }, /* 12/21 검토함은 받은함 'AI 요청' 탭으로(팀 화면은 old/reviews) */
       { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
       { path: "notes/:noteId", element: <NoteDetail /> },
@@ -158,7 +154,6 @@ export const router = createBrowserRouter([
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
       { path: "inbox", element: <V2Frame><InboxV2 /></V2Frame> },
       { path: "photos/faces", element: <V2Frame><FacesV2 /></V2Frame> },
-      { path: "inbox/thread", element: <V2Screen name="V2T13Thread" /> },
       { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
       { path: "inbox/:cardId", element: <V2Frame><ThreadV2 /></V2Frame> },
     ],

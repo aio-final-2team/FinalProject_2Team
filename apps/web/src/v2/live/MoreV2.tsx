@@ -5,13 +5,17 @@ import { Back, Check, Chev } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
+import { isDeletable, KIND_LABEL, REASON_LABEL, useDeleteMemory, useMemories } from "@/api/memory";
+import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
+import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
+import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import DocUploadSheet from "./DocUploadSheet";
 import { ALLERGY_RE, dayLong, dayShort, Face, MealImg, thisWeek, useAllergyNames, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
 
 /**
  * 캔버스 v2에 시안이 없던 '전체' 안 화면들(12/18 성주 "없는 내용은 만들어줘").
  * 생김새는 v2 부품(카드·목록 줄·칩·아래 버튼 막대), 기능·문구는 기존 화면(features/…) 것을 그대로 쓴다.
- * 내용은 목데이터(별빛반 20명, 캔버스와 같은 이름)이고, 누른 결과는 이 화면 안에서만 바뀐다(서버로 안 보냄).
+ * 12/22 데이터는 모두 팀 API(목데이터·예시 값 없음).
  */
 
 function Head({ title, sub, back = "전체", to = "/teacher/all", right }: { title: string; sub?: string; back?: string; to?: string; right?: React.ReactNode }) {
@@ -287,98 +291,102 @@ export function ConsentsV2() {
   );
 }
 
-/* ── 내 AI 기억 = 말투 기억 (기존 MemoryPage) ── */
+/* ── 내 AI 기억 = 말투 기억 (기존 MemoryPage). GET /memories, 지우기 DELETE /memories/{id} ── */
+const mdKst = (iso: string) => { const k = new Date(Date.parse(iso) + 9 * 3600_000); return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일`; };
 export function MemoryV2() {
-  const [items, setItems] = useState([
-    { id: 1, k: "말투", t: "보호자께는 '~해 주세요'보다 '~해 주시면 좋겠어요'로 써요.", d: "12월 9일" },
-    { id: 2, k: "말투", t: "아이 이름 뒤에는 '이가/가'를 붙여 불러요. (○○이가)", d: "12월 8일" },
-    { id: 3, k: "거절한 이유", t: "체육 수업 요일을 목요일로 적은 초안을 고쳤어요.", d: "12월 5일", r: "사실이 달라요" },
-    { id: 4, k: "돌봄 메모", t: "○○는 견과류 알레르기가 있어요.", d: "12월 1일" },
-  ]);
+  const q = useMemories();
+  const del = useDeleteMemory();
   const [toast, say] = useToast();
-  const kinds = [...new Set(items.map((i) => i.k))];
+  const items = q.data ?? [];
+  const kinds = [...new Set(items.map((i) => KIND_LABEL[i.kind] ?? "기억"))];
   return (
     <>
       <Head title="내 AI 기억" sub="아이 이름은 가려서 저장돼요" />
       <main className="main">
-        {items.length === 0 && <p className="cap">아직 기억한 내용이 없어요</p>}
+        {q.isError && <p className="cap">기억을 불러오지 못했어요</p>}
+        {q.isSuccess && items.length === 0 && <p className="cap">아직 기억한 내용이 없어요</p>}
         {kinds.map((k) => (
-          <Group key={k} title={`${k} ${items.filter((i) => i.k === k).length}`}>
+          <Group key={k} title={`${k} ${items.filter((i) => (KIND_LABEL[i.kind] ?? "기억") === k).length}`}>
             <section className="card flush"><div className="list">
-              {items.filter((i) => i.k === k).map((i) => (
-                <div key={i.id} className="li">
-                  <div className="f1">{i.r && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{i.r}</p>}<p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{i.t}</p><p className="m num">{i.d}</p></div>
-                  <button type="button" className="btn gray sm" onClick={() => { setItems((v) => v.filter((x) => x.id !== i.id)); say("기억을 지웠어요"); }}>지우기</button>
+              {items.filter((i) => (KIND_LABEL[i.kind] ?? "기억") === k).map((i) => (
+                <div key={String(i.id)} className="li">
+                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}<p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{i.title ?? i.content}</p><p className="m num">{mdKst(i.created_at)}</p></div>
+                  {isDeletable(i) && <button type="button" className="btn gray sm" disabled={del.isPending} onClick={() => del.mutate(i.id as number, { onSuccess: () => say("기억을 지웠어요"), onError: () => say("지우지 못했어요") })}>지우기</button>}
                 </div>
               ))}
             </div></section>
           </Group>
         ))}
-        <p className="cap">지우면 AI가 참고하지 않아요.</p>
+        {items.length > 0 && <p className="cap">지우면 AI가 참고하지 않아요.</p>}
       </main>
       {toast}
     </>
   );
 }
 
-/* ── 초대 · 가입 승인 = 보호자 연결 요청 (기존 JoinRequestsPage) ── */
+/* ── 초대 · 가입 승인 = 보호자 연결 요청 (기존 JoinRequestsPage). GET /join-requests, approve·reject ── */
 export function JoinV2() {
-  const [state, setState] = useState<"wait" | "ok" | "no">("wait");
+  const q = useJoinRequests();
+  const decide = useDecideJoinRequest();
   const [toast, say] = useToast();
+  const list = (q.data ?? []).filter((r) => r.status === "pending");
   return (
     <>
       <Head title="보호자 연결 요청" sub="아이 보호자가 맞는지 확인하고 연결해요." />
       <main className="main">
-        {state === "wait" ? (
-          <section className="card">
-            <div className="row" style={{ gap: 12 }}><span className="av">채</span><div className="f1"><p className="hl">채아 아빠</p><p className="fn num">채아 보호자로 요청했어요 · 09:40</p></div></div>
+        {q.isError && <p className="cap">요청을 불러오지 못했어요</p>}
+        {q.isSuccess && !list.length && <p className="cap">확인할 요청이 없어요.</p>}
+        {list.map((r) => (
+          <section key={r.id} className="card">
+            <div className="row" style={{ gap: 12 }}><span className="av">{r.child_name[0]}</span><div className="f1"><p className="hl">{r.child_name} {RELATION_LABEL[r.relation]} · {r.display_name}</p><p className="fn num">{r.child_name} 보호자로 요청했어요 · {kstHm(r.created_at)}</p></div></div>
             <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn gray f1" onClick={() => { setState("no"); say("연결을 거절했어요"); }}>거절</button>
-              <button type="button" className="btn pri f1" onClick={() => { setState("ok"); say("보호자로 연결했어요"); }}>연결하기</button>
+              <button type="button" className="btn gray f1" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: false }, { onSuccess: () => say("연결을 거절했어요"), onError: () => say("처리하지 못했어요") })}>거절</button>
+              <button type="button" className="btn pri f1" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: true }, { onSuccess: () => say("보호자로 연결했어요"), onError: () => say("처리하지 못했어요") })}>연결하기</button>
             </div>
           </section>
-        ) : (
-          <p className="cap">확인할 요청이 없어요.</p>
-        )}
+        ))}
       </main>
       {toast}
     </>
   );
 }
 
-/* ── 바쁜 시간 (기존 BusyPage) ── */
-const KINDS = ["수업", "회의", "당번", "쉬는 날", "기타"];
+/* ── 바쁜 시간 (기존 BusyPage). GET·POST·DELETE /staff/busy-blocks, 오늘부터 2주 ── */
+const BUSY_KINDS = Object.keys(BUSY_LABEL) as BusyKind[];
 export function BusyV2() {
-  const [list, setList] = useState([
-    { id: 1, d: "12월 11일 금요일", s: "10:00", e: "11:00", k: "수업" },
-    { id: 2, d: "12월 11일 금요일", s: "14:00", e: "15:00", k: "회의" },
-    { id: 3, d: "12월 14일 월요일", s: "09:00", e: "10:00", k: "당번" },
-  ]);
+  const today = kstDate();
+  const q = useBusyBlocks(today, kstDate(13));
+  const add = useCreateBusyBlock();
+  const del = useDeleteBusyBlock();
+  const [d, setD] = useState(today);
   const [s, setS] = useState("15:00");
   const [e, setE] = useState("16:00");
-  const [k, setK] = useState("회의");
+  const [k, setK] = useState<BusyKind>("meeting");
   const [toast, say] = useToast();
-  const bad = e <= s;
-  const days = [...new Set(list.map((b) => b.d))];
+  const bad = e <= s || !d;
+  const list = q.data ?? [];
+  const days = [...new Set(list.map((b) => kstDay(b.start_at)))].sort();
   return (
     <>
       <Head title="바쁜 시간" sub="상담을 받을 수 없는 시간" />
       <main className="main">
         <section className="card">
-          <div className="sh"><h2>바쁜 시간 등록</h2><span className="chip num">12월 11일 금요일</span></div>
+          <div className="sh"><h2>바쁜 시간 등록</h2></div>
+          <label><span className="cap">날짜</span><input type="date" className="field" style={{ width: "100%", marginTop: 4 }} min={today} value={d} onChange={(x) => setD(x.target.value)} /></label>
           <div className="row" style={{ gap: 8 }}>
             <label className="f1"><span className="cap">시작</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={s} onChange={(x) => setS(x.target.value)} /></label>
             <label className="f1"><span className="cap">끝</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={e} onChange={(x) => setE(x.target.value)} /></label>
           </div>
-          <div className="chips">{KINDS.map((x) => <button key={x} type="button" className={`pill${x === k ? " on" : ""}`} onClick={() => setK(x)}>{x}</button>)}</div>
-          {bad && <p className="cap" style={{ color: "var(--red, #D93A3A)" }}>끝나는 시간이 시작 시간보다 늦어야 해요</p>}
-          <button type="button" className={`b1${bad ? " off" : ""}`} disabled={bad} onClick={() => { setList((v) => [...v, { id: Date.now(), d: "12월 11일 금요일", s, e, k }]); say("바쁜 시간을 등록했어요"); }}>등록</button>
+          <div className="chips">{BUSY_KINDS.map((x) => <button key={x} type="button" className={`pill${x === k ? " on" : ""}`} onClick={() => setK(x)}>{BUSY_LABEL[x]}</button>)}</div>
+          {e <= s && <p className="cap" style={{ color: "var(--red, #D93A3A)" }}>끝나는 시간이 시작 시간보다 늦어야 해요</p>}
+          <button type="button" className={`b1${bad || add.isPending ? " off" : ""}`} disabled={bad || add.isPending} onClick={() => add.mutate({ date: d, start: s, end: e, kind: k }, { onSuccess: () => say("바쁜 시간을 등록했어요"), onError: () => say("등록하지 못했어요") })}>등록</button>
         </section>
-        {days.map((d) => (
-          <Group key={d} title={d}>
+        {q.isError && <p className="cap">바쁜 시간을 불러오지 못했어요</p>}
+        {days.map((day) => (
+          <Group key={day} title={dayLong(day)}>
             <section className="card flush"><div className="list">
-              {list.filter((b) => b.d === d).sort((a, b) => a.s.localeCompare(b.s)).map((b) => (
-                <div key={b.id} className="li"><div className="f1"><p className="t num">{b.s} ~ {b.e}</p><p className="m">{b.k}</p></div><button type="button" className="btn gray sm" aria-label={`${b.s} 바쁜 시간 지우기`} onClick={() => setList((v) => v.filter((x) => x.id !== b.id))}>지우기</button></div>
+              {list.filter((b) => kstDay(b.start_at) === day).sort((a, b) => a.start_at.localeCompare(b.start_at)).map((b) => (
+                <div key={b.id} className="li"><div className="f1"><p className="t num">{kstHm(b.start_at)} ~ {kstHm(b.end_at)}</p><p className="m">{BUSY_LABEL[b.kind]}</p></div><button type="button" className="btn gray sm" disabled={del.isPending} aria-label={`${kstHm(b.start_at)} 바쁜 시간 지우기`} onClick={() => del.mutate(b.id, { onError: () => say("지우지 못했어요") })}>지우기</button></div>
               ))}
             </div></section>
           </Group>
@@ -389,40 +397,52 @@ export function BusyV2() {
   );
 }
 
-/* ── 알림 (기존 NotificationList) ── */
+/* ── 알림 (기존 NotificationList). GET /notifications, 열면 읽음 POST /notifications/{id}/read. 가는 곳은 팀 알림 화면과 같은 규칙 ── */
 export function NotificationsV2() {
-  const [read, setRead] = useState<number[]>([1]);
-  const items = [
-    { id: 3, t: "건우 · 무릎 다친 일 문의", m: "원장님께도 함께 전달됐어요.", at: "11:42", to: "/teacher/inbox/thread" },
-    { id: 2, t: "하윤 · 내일 준비물 문의", m: "AI 초안이 준비됐어요.", at: "10:12", to: "/teacher/inbox/thread" },
-    { id: 1, t: "서준 · 상담 신청 (오늘 16:00)", m: "보호자가 시간을 골랐어요.", at: "08:50", to: "/teacher/inbox" },
-  ];
-  const unread = items.filter((i) => !read.includes(i.id)).length;
+  const q = useNotifications();
+  const read = useReadNotification();
+  const nav = useNavigate();
+  const items = q.data?.items ?? [];
+  const unread = items.filter((i) => !i.read_at).length;
+  const open = (n: Notification) => {
+    if (!n.read_at) read.mutate(n.id);
+    if (n.kind === "care_requested" || n.kind === "cancelled") nav("/teacher/care");
+    else if (n.subject_type === "daily_note") nav("/teacher/notes/past");
+    else if (n.subject_type === "card" && n.subject_id) nav(`/teacher/inbox/${n.subject_id}`);
+    else nav("/teacher/inbox");
+  };
   return (
     <>
-      <Head title="알림" sub={unread ? `${unread}개 안 읽음` : "새 알림이 없어요"} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />
+      <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />
       <main className="main">
-        <section className="card flush"><div className="list">
-          {items.map((i) => (
-            <Link key={i.id} to={i.to} className="li" onClick={() => setRead((v) => [...v, i.id])}>
-              <span style={{ width: 8, height: 8, borderRadius: 4, background: read.includes(i.id) ? "transparent" : "var(--blue)", flex: "none" }} />
-              <div className="f1"><p className="t" style={{ fontWeight: read.includes(i.id) ? 500 : 700 }}>{i.t}</p><p className="m">{i.m}</p></div>
-              <span className="cap num">{i.at}</span>
-            </Link>
-          ))}
-        </div></section>
+        {q.isError && <p className="cap">알림을 불러오지 못했어요</p>}
+        {items.length > 0 && (
+          <section className="card flush"><div className="list">
+            {items.map((i) => (
+              <button key={i.id} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => open(i)}>
+                <span style={{ width: 8, height: 8, borderRadius: 4, background: i.read_at ? "transparent" : "var(--blue)", flex: "none" }} />
+                <div className="f1"><p className="t" style={{ fontWeight: i.read_at ? 500 : 700 }}>{i.title}</p>{i.body && <p className="m">{i.body}</p>}</div>
+                <span className="cap num">{kstHm(i.deliver_after)}</span>
+              </button>
+            ))}
+          </div></section>
+        )}
         <p className="cap">퇴근 뒤에는 아이 안전 알림만 바로 와요.</p>
       </main>
     </>
   );
 }
 
-/* ── 알림 받는 시간 (기존 NotifySettingsPage) ── */
+/* ── 알림 받는 시간 (기존 NotifySettingsPage). GET·PATCH /me/notification-settings ── */
 export function NotifySettingsV2() {
-  const [s, setS] = useState("21:00");
-  const [e, setE] = useState("07:00");
+  const q = useNotificationSettings();
+  const save = useSaveNotificationSettings();
+  const [s, setS] = useState("");
+  const [e, setE] = useState("");
+  useEffect(() => { if (q.data) { setS(q.data.quiet_start ?? ""); setE(q.data.quiet_end ?? ""); } }, [q.data]);
   const [toast, say] = useToast();
   const same = s !== "" && s === e;
+  const half = (s === "") !== (e === "");
   return (
     <>
       <Head title="알림 받는 시간" back="알림" to="/teacher/notifications" />
@@ -433,10 +453,10 @@ export function NotifySettingsV2() {
             <label className="f1"><span className="cap">시작</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={s} onChange={(x) => setS(x.target.value)} /></label>
             <label className="f1"><span className="cap">끝</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={e} onChange={(x) => setE(x.target.value)} /></label>
           </div>
-          <p className="cap">{same ? "시작과 끝이 같을 수 없어요" : "이 시간 알림은 끝날 때 한 번에 와요. 아이 안전 알림은 바로 와요."}</p>
+          <p className="cap">{same ? "시작과 끝이 같을 수 없어요" : half ? "시작과 끝을 모두 정해 주세요" : "이 시간 알림은 끝날 때 한 번에 와요. 아이 안전 알림은 바로 와요."}</p>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn gray f1" onClick={() => { setS(""); setE(""); }}>비우기</button>
-            <button type="button" className="btn pri f1" disabled={same} onClick={() => say("저장했어요")}>저장</button>
+            <button type="button" className="btn pri f1" disabled={same || half || save.isPending} onClick={() => save.mutate({ quiet_start: s || null, quiet_end: e || null }, { onSuccess: () => say("저장했어요"), onError: () => say("저장하지 못했어요") })}>저장</button>
           </div>
         </section>
       </main>
@@ -449,15 +469,16 @@ export function NotifySettingsV2() {
 export function MeV2() {
   const { user, signOut } = useSession();
   const nav = useNavigate();
+  const quiet = useNotificationSettings().data;
   return (
     <>
-      <Head title="내 정보" sub="별빛반" />
+      <Head title="내 정보" />
       <main className="main">
         <section className="card">
-          <div className="row" style={{ gap: 12 }}><span className="av" style={{ width: 48, height: 48, fontSize: 18 }}>{(user?.display_name ?? "선생님")[0]}</span><div className="f1"><p className="hl">{user?.display_name ?? "선생님"}</p><p className="fn">선생님 · 별빛반</p></div></div>
+          <div className="row" style={{ gap: 12 }}><span className="av" style={{ width: 48, height: 48, fontSize: 18 }}>{(user?.display_name ?? "선생님")[0]}</span><div className="f1"><p className="hl">{user?.display_name ?? "선생님"}</p><p className="fn">선생님</p></div></div>
         </section>
         <section className="card flush"><div className="list">
-          <Row t="알림 받는 시간" m="21:00 ~ 07:00 · 아이 안전 알림은 바로 와요" to="/teacher/notify-settings" />
+          <Row t="알림 받는 시간" m={quiet?.quiet_start && quiet.quiet_end ? `${quiet.quiet_start} ~ ${quiet.quiet_end} · 아이 안전 알림은 바로 와요` : "정한 시간이 없어요"} to="/teacher/notify-settings" />
           <Row t="계정 관리" m="소속 · 카카오 연결 · 탈퇴" to="/account" />
         </div></section>
         <button type="button" className="btn gray" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
