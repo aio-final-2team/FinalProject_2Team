@@ -12,7 +12,7 @@ from time import monotonic
 log = logging.getLogger(__name__)
 MODEL = "buffalo_l"
 SIZE = (640, 640)
-_preview = ContextVar("photo_preview", default=False)
+_preview = ContextVar("photo_preview", default=None)
 
 
 def detection(detect):
@@ -30,18 +30,25 @@ def detection(detect):
 
 @contextmanager
 def preview():
-    """저장하지 않는 미리 판정은 건수에 넣지 않아 사진 한 장이 두 번 세지지 않게 한다."""
-    token = _preview.set(True)
+    """저장하지 않는 미리 판정은 건수에 넣지 않아 사진 한 장이 두 번 세지지 않게 한다. 그 결과를 그대로 저장하면 count로 센다."""
+    held = []
+    token = _preview.set(held)
     try:
-        yield
+        yield held
     finally:
         _preview.reset(token)
 
 
 def compare(probabilities, candidates, *, recalculated=False):
-    if candidates and not _preview.get():
-        log.info("recalculated=%s compared_count=1 top1_mismatch_count=%d", recalculated,
-                 max(probabilities, key=probabilities.get) != candidates[0][0])
+    if candidates:
+        row = recalculated, max(probabilities, key=probabilities.get) != candidates[0][0]
+        held = _preview.get()
+        count([row]) if held is None else held.append(row)
+
+
+def count(rows):
+    for recalculated, mismatch in rows:
+        log.info("recalculated=%s compared_count=1 top1_mismatch_count=%d", recalculated, mismatch)
 
 
 def bands(candidates, cosine, probability_cut, cosine_cut):

@@ -42,7 +42,7 @@ import json, secrets, sys
 env = json.load(sys.stdin)["services"]["worker-media"]["environment"]
 # 사진 정리가 읽는 값만 골라요. 로그인 키·OpenAI 키·QA 비밀번호는 나가지 않아요.
 names = """AGENT_DESIGN APP_ENV ALLOW_MOCK_SMS DATA_BACKEND DATABASE_URL CELERY_BROKER_URL RUN_IN MEDIA_DIR LOG_DETAIL
-    PHOTO_AI_BACKEND PHOTO_MODEL_DIR TYPESAFE_API_KEY LLM_PRICE_VERSION""".split()
+    PHOTO_AI_BACKEND PHOTO_MODEL_DIR PHOTO_HALF_OVER TYPESAFE_API_KEY LLM_PRICE_VERSION""".split()
 rows = {name: env[name] for name in names if env.get(name)}
 rows["JWT_SECRET"] = secrets.token_hex(32)  # 설정 검사만 통과하면 돼요. 이 일꾼은 로그인을 다루지 않아요.
 print("\n".join(f"{name}={value}" for name, value in rows.items()))' > "$new/gpu.env"

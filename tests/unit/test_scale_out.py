@@ -78,12 +78,24 @@ def test_node_runs_only_what_was_picked_and_never_migrates(profiles, expected):
     services = config(("db", "redis", "media", "node"), profiles)["services"]
     assert set(services) == expected
     assert not any("beat" in (service.get("command") or []) for service in services.values())
-    # 전원이 끊겼다 켜질 때 Docker가 옛 판을 먼저 띄우면 안 돼요. 새 판을 받은 뒤에 node.sh가 띄워요.
-    assert {service["restart"] for service in services.values()} == {"on-failure"}
     if "api" in expected:
         api = services["api"]
         assert api["entrypoint"] == ["uvicorn"] and api["command"][0] == "app.main:app"
         assert [(p["host_ip"], p["target"]) for p in api["ports"]] == [("10.0.0.5", 8000)]
+
+
+def test_node_first_kills_what_docker_brought_back_after_a_power_cut(tmp_path):
+    log = tmp_path / "calls"
+    (tmp_path / "docker").write_text(f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nif [[ $1 == ps ]]; then printf "%s\\n" $LEFT; fi\n')
+    # 정리한 다음 첫 할 일(폴더 붙이기)에 닿으면 멈춰요.
+    (tmp_path / "mountpoint").write_text(f'#!/usr/bin/env bash\necho mount >> "{log}"\nkill $PPID\n')
+    for name in ("docker", "mountpoint"):
+        (tmp_path / name).chmod(0o755)
+    for left, killed in (("old1 old2", ["kill old1 old2"]), ("", [])):
+        log.unlink(missing_ok=True)
+        subprocess.run(["bash", str(ROOT / "infra/scale/node.sh")], env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", LEFT=left),
+                       capture_output=True, timeout=20, check=False)
+        assert log.read_text().splitlines() == ["ps -q", *killed, "mount"]
 
 
 def test_backup_refuses_when_data_lives_outside(tmp_path):
@@ -133,6 +145,31 @@ def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
     assert "start-instances i-node" in (tmp_path / "calls").read_text()
 
 
+def node_switch(tmp_path, cpu, settings, api=10, queue=0, clock="2026-12-23 03:00"):
+    """5초마다 도는 스위치를 cpu 줄 수만큼 돌려요. 시험 시계는 한 번에 1분씩 가요. (끝난 결과, [(한 일, 시각)])을 돌려줘요."""
+    busy = idle = 0
+    for number, percent in enumerate(cpu, 1):
+        busy, idle = busy + percent, idle + 100 - percent
+        (tmp_path / f"stat{number}").write_text(f"cpu {busy} 0 0 {idle} 0 0 0 0 0 0\n")
+    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; i=0; for a in $API; do i=$((i + 1)); echo "usage_usec $((n * a * 50000))" > "$T/docker-abc$i.scope/cpu.stat"; done; '
+                                '[ -e "$T/stat$n" ] && cp "$T/stat$n" "$T/stat"',
+                       "date": 'n=$(cat "$T/n" 2>/dev/null || echo 0); [ "$1" = +%s%6N ] && echo "$((n * 5000000))" && exit; '
+                               'more=0; [ "$1" = -d ] && more=${2% minutes} && shift 2; /bin/date -d "$CLOCK $((n - 1 + more)) minutes" "$@"',
+                       "docker": f'[[ $1 == inspect ]] && echo abc1 abc2 && exit; [[ ${{!#}} == default ]] && echo {queue} || echo 0',
+                       "aws": 'echo "${2%-instances} $(date +%H:%M)" >> "$T/calls"; echo stopped pending'}.items():
+        (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    for number in (1, 2):
+        (tmp_path / f"docker-abc{number}.scope").mkdir()
+    (tmp_path / "calls").touch()
+    env_file = tmp_path / "server.env"
+    env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nNODE_INSTANCE_ID=i-1\n{settings}\n")
+    result = subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(env_file), "NODE"], timeout=60, check=False, capture_output=True, text=True,
+                            env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), API=str(api), CLOCK=clock, PROC_STAT=str(tmp_path / "stat"),
+                                     CGROUP=str(tmp_path), NODE_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path)))
+    return result, [tuple(line.split()) for line in (tmp_path / "calls").read_text().splitlines()]
+
+
 @pytest.mark.parametrize("cpu,api,queue,expected", [
     ([90] * 14, 10, 0, ["start"]),               # 1분 평균이 기준을 넘으면 켜요
     ([90] * 6 + [10] * 10, 10, 0, []),           # 잠깐 튄 것으로는 켜지 않아요
@@ -144,30 +181,35 @@ def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
     ([90] * 14 + [10] * 14, 10, 0, ["start", "stop"]),
 ])
 def test_node_switch_follows_one_minute_cpu_and_waiting_work(tmp_path, cpu, api, queue, expected):
-    busy = idle = 0
-    for number, percent in enumerate(cpu, 1):
-        busy, idle = busy + percent, idle + 100 - percent
-        (tmp_path / f"stat{number}").write_text(f"cpu {busy} 0 0 {idle} 0 0 0 0 0 0\n")
-    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; i=0; for a in $API; do i=$((i + 1)); echo "usage_usec $((n * a * 50000))" > "$T/docker-abc$i.scope/cpu.stat"; done; '
-                                '[ -e "$T/stat$n" ] && cp "$T/stat$n" "$T/stat"',
-                       "date": '[ "$1" = +%s%6N ] && echo "$(($(cat "$T/n") * 5000000))" || /bin/date "$@"',
-                       "docker": f'[[ $1 == inspect ]] && echo abc1 abc2 && exit; [[ ${{!#}} == default ]] && echo {queue} || echo 0',
-                       "aws": 'echo "${2%-instances}" >> "$T/calls"; echo stopped pending'}.items():
-        (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
-        (tmp_path / name).chmod(0o755)
-    for number in (1, 2):
-        (tmp_path / f"docker-abc{number}.scope").mkdir()
     (tmp_path / "ready").touch()
-    (tmp_path / "calls").touch()
-    env_file = tmp_path / "server.env"
     # 시계를 줄이려고 '잠잠한 지 0초'면 끄게 해요. 끄기를 보지 않는 줄에서는 큰 값을 써요.
-    env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nNODE_INSTANCE_ID=i-1\nNODE_STOP_AFTER={0 if 'stop' in expected else 999}\n")
-    subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(env_file), "NODE"], timeout=60, check=False, capture_output=True,
-                   env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), API=str(api), PROC_STAT=str(tmp_path / "stat"), CGROUP=str(tmp_path),
-                            NODE_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path)))
-    calls = (tmp_path / "calls").read_text().split()
+    _, calls = node_switch(tmp_path, cpu, f"NODE_STOP_AFTER={0 if 'stop' in expected else 999}", api, queue)
+    calls = [call for call, _ in calls]
     assert calls[-len(expected):] == expected if expected else not calls
     assert calls.count("start") <= 1
+
+
+@pytest.mark.parametrize("clock,used,ready,expected", [
+    ("2026-12-23 08:20", 0, True, [("start", "08:25")]),                      # 5분 앞서 켜서 08:30에는 이미 받아요
+    ("2026-12-23 18:22", 0, True, [("start", "18:22"), ("stop", "18:30")]),   # 한가해도 18:30까지는 안 꺼요
+    ("2026-12-26 12:00", 0, True, []),                                        # 토요일
+    ("2026-12-23 12:00", 240 * 60, True, [("start", "12:00")]),               # 하루 한도를 다 썼어도 켜고, 더 세지 않아요
+    ("2026-12-23 12:00", 0, False, []),                                       # 배포·복원 중
+])
+def test_node_stays_on_during_the_hours_we_set(tmp_path, clock, used, ready, expected):
+    if ready:
+        (tmp_path / "ready").touch()
+    seconds = tmp_path / clock[:10]
+    seconds.write_text(str(used))
+    stop_after = 0 if expected[-1:] and expected[-1][0] == "stop" else 999
+    _, calls = node_switch(tmp_path, [10] * 12, f'NODE_KEEP_ON="1-5 08:30-18:30"\nNODE_STOP_AFTER={stop_after}', clock=clock)
+    assert calls == expected
+    assert not used or seconds.read_text() == str(used)
+
+
+def test_node_switch_refuses_hours_it_cannot_read(tmp_path):
+    result, calls = node_switch(tmp_path, [10], "NODE_KEEP_ON=월-금 9시")
+    assert result.returncode == 1 and "1-5 08:30-18:30" in result.stderr and not calls
 
 
 @pytest.mark.parametrize("answers,code", [(False, 0), (True, 1)])

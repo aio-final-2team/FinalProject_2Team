@@ -321,3 +321,65 @@ def test_evaluation_reproduces_all_four_measured_rows():
         assert row["wrong"] <= wrong and row["tags"] == tags
         assert row["unknown_tags"] == 0
     print("[TEST] " + json.dumps(results, ensure_ascii=False))
+
+
+def test_fast_decode_gives_the_same_pixels_as_pillow():
+    cv2 = pytest.importorskip("cv2")
+    noise = np.random.default_rng(3).integers(0, 255, (31, 47, 3), dtype=np.uint8)
+    picture = Image.fromarray(noise).resize((470, 310))
+    for turn in range(1, 9):
+        exif, output = Image.Exif(), BytesIO()
+        exif[274] = turn
+        picture.save(output, "JPEG", quality=88, exif=exif.tobytes())
+        upright = ImageOps.exif_transpose(Image.open(BytesIO(output.getvalue()))).convert("RGB")
+        photo = quality.Photo(output.getvalue())
+        faces.decode(photo)
+        assert (photo.pixels is not None) == (turn in (1, 3, 6, 8))
+        if photo.pixels is not None:
+            assert np.array_equal(photo.pixels, cv2.cvtColor(np.asarray(upright), cv2.COLOR_RGB2BGR))
+        assert quality.blur_score(photo) == quality.blur_score(output.getvalue())
+    # 끝이 잘린 사진은 반쯤 풀린 그림으로 정리하지 않고 전처럼 오류로 남겨요
+    cut = quality.Photo(output.getvalue()[:-2000])
+    faces.decode(cut)
+    assert cut.pixels is None
+    with pytest.raises(OSError):
+        quality.blur_score(cut)
+
+
+
+@pytest.mark.parametrize("size,turn,seen_shape,times", [
+    ((2801, 1500), 1, (750, 1401, 3), 2), ((2801, 1500), 6, (1401, 750, 3), 2), ((1500, 2800), 8, (750, 1400, 3), 2),
+    ((2560, 1500), 1, (1500, 2560, 3), 1)])
+def test_big_photo_is_read_at_half_size_and_boxes_return_to_the_original(monkeypatch, size, turn, seen_shape, times):
+    pytest.importorskip("cv2")
+    from app.core import class_photos
+
+    exif, output = Image.Exif(), BytesIO()
+    exif[274] = turn
+    Image.new("RGB", size, (90, 120, 150)).save(output, "JPEG", exif=exif.tobytes())
+    seen = []
+    found = [SimpleNamespace(bbox=np.array([10., 20., 110., 140.]), det_score=0.9, normed_embedding=np.zeros(512))]
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=lambda image: seen.append(image.shape) or found))
+    _, [face] = class_photos.detect(output.getvalue())
+    assert seen == [seen_shape] and face.box == [10 * times, 20 * times, 110 * times, 140 * times]
+    # 기준 얼굴을 등록할 때와 값을 0으로 껐을 때는 원래 크기 그대로 읽어요
+    enrolled = faces.detect(output.getvalue())
+    monkeypatch.setattr(faces, "HALF_OVER", 0)
+    for face in enrolled + class_photos.detect(output.getvalue())[1]:
+        assert max(seen.pop()) == max(size) and face.box == [10, 20, 110, 140]
+
+
+def test_photos_sorted_together_learn_the_org_model_once(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from agents.photos import org_model
+
+    learned, learn = [], org_model._learn
+    monkeypatch.setattr(org_model, "_learn", lambda *args: learned.append(args[0]) or learn(*args))
+    gallery = {"a": [np.eye(512)[0]], "b": [np.eye(512)[1]]}
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            models = list(pool.map(lambda _: org_model.get_model("한 번만", gallery), range(8)))
+    finally:
+        org_model.forget("한 번만")
+    assert learned == ["한 번만"] and all(model is models[0] for model in models)

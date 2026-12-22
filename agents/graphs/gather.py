@@ -1,6 +1,6 @@
 """자료 찾는 AI. 범위가 정해진 도구를 골라 불러서 답변 근거 후보를 모은다. 답은 쓰지 않는다.
 
-toolbox는 specs()(도구 이름·설명·인자)와 call(name, args)(근거 조각 목록)를 가진다. 기관·아이·보호자 범위와
+toolbox는 specs()(도구 이름·설명·인자)와 call(name, args)(근거 조각 목록)를 가진다. prepare(calls)가 있으면 부르기 전에 한 번에 준비한다. 기관·아이·보호자 범위와
 인자 검사는 toolbox가 맡고, 잘못된 인자면 ValueError를 올린다. 여기서는 부르는 횟수 상한과 중복·주입 거르기만 한다.
 found 요약에는 조각마다 제목과 앞부분(head)을 줘서, 모은 자료로 답할 수 있는지 AI가 스스로 보고 끝내게 한다.
 같은 (도구, 인자) 호출은 다시 실행하지 않고 이미 불렀다고만 알린다(판단이 아니라 중복 제거).
@@ -80,6 +80,8 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
                 or ("done" in answer and not isinstance(answer["done"], bool))):
             trace.append("gather:failed")
             return gathered(toolbox, "reply", round_no, called, summary)
+        if hasattr(toolbox, "prepare"):
+            toolbox.prepare(calls[:MAX_CALLS])
         for call in calls[:MAX_CALLS]:
             name = call["tool"]
             args = call.get("args", {})

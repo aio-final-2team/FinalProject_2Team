@@ -109,6 +109,7 @@
 | `WORKER_CONCURRENCY`·`MEDIA_WORKER_CONCURRENCY` | 문의·알림장 작업과 사진·영상 작업을 몇 개까지 같이 할지 | 기본 4·1. 사진을 여러 장 같이 정리하려면 `PHOTO_INFER_CONCURRENCY`도 같이 올려요 | 서버 `.env.server` |
 | `PHOTO_INFER_CONCURRENCY` | 얼굴 찾기를 몇 장까지 같이 돌릴지 | 기본 1. 미디어 동시 수보다 크게 잡아도 더 빨라지지 않아요 | 서버 `.env.server` |
 | `PHOTO_INFER_THREADS` | 사진 한 장의 얼굴 찾기에 쓸 스레드 수 | 기본 0(물리 코어 수). 컨테이너 `cpus` 한도를 모르고 잡으니, 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
+| `PHOTO_HALF_OVER` | 긴 변이 이 픽셀보다 큰 사진은 절반 크기로 풀어서 얼굴을 찾아요 | 기본 2560. 0이면 늘 원래 크기로 풀어요. GPU 서버를 붙였다면 바꾼 뒤 5-8의 `pause`·`publish`도 실행해요 | 서버 `.env.server` |
 | `GPU_LINK_IP` | 이 서버의 사설 주소. 적으면 DB·Redis를 이 주소로도 열어 GPU 서버가 붙어요 | 비우면 GPU 서버를 쓰지 않고 지금과 똑같이 돌아요. 5-8 | 서버 `.env.server` |
 | `GPU_INSTANCE_ID` | 켜고 끌 GPU 서버. 여러 대면 쉼표로 이어요 | 기본 빈 값 | 서버 `.env.server` |
 | `GPU_START_AT`·`GPU_STOP_AFTER` | 사진이 몇 장 밀리면 켜고, 잠잠해진 뒤 몇 초 있다 끌지 | 기본 100·180 | 서버 `.env.server` |
@@ -117,7 +118,7 @@
 | `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5. 몰릴 때는 10개를 더 빌려서 최대 15개예요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(`DB_MAX_CONNECTIONS`)를 넘지 않게 해요 | 서버 `.env.server` |
 | `DB_MAX_CONNECTIONS` | DB가 동시에 받는 연결 수 | 기본 100. 추가 서버를 붙이면 200으로 올려요. 바꾸면 배포할 때 DB가 잠깐 다시 시작돼요 | 서버 `.env.server` |
 | `SCALE_OUT`·`MEDIA_NFS_HOST`·`NODE_IP` | DB·Redis·사진 폴더를 서버 밖으로 빼거나 서버를 늘릴 때 | 비우면 서버 한 대로 다 돌아요. 5-9 | 서버 `.env.server` |
-| `NODE_INSTANCE_ID`·`NODE_START_AT`·`NODE_STOP_BELOW`·`NODE_QUEUE_AT`·`NODE_STOP_AFTER`·`NODE_DAILY_MINUTES` | 바쁠 때만 추가 서버를 켤 때 | `NODE_IP`가 비어 있으면 읽지 않아요. 5-10 | 서버 `.env.server` |
+| `NODE_INSTANCE_ID`·`NODE_START_AT`·`NODE_STOP_BELOW`·`NODE_QUEUE_AT`·`NODE_STOP_AFTER`·`NODE_DAILY_MINUTES`·`NODE_KEEP_ON` | 바쁠 때만 추가 서버를 켤 때 | `NODE_IP`가 비어 있으면 읽지 않아요. 5-10 | 서버 `.env.server` |
 | `OMP_NUM_THREADS` | 자료 검색 모델(bge-m3)이 쓸 스레드 수 | 비우면 물리 코어 수. 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
 | `API_CPUS`·`WORKER_CPUS`·`MEDIA_WORKER_CPUS` | 컨테이너별 CPU 한도 | 기본 2·3·4 | 서버 `.env.server` |
 | `MEDIA_WORKER_CPU_SHARES` | 사진 일꾼이 문의·화면에 CPU를 얼마나 양보할지. CPU가 모자랄 때만 쓰이는 비율이에요 | 기본 0(똑같이 나눔). 코어가 적은 서버는 128 | 서버 `.env.server` |
@@ -416,9 +417,19 @@ sudo systemctl daemon-reload && sudo systemctl enable --now yuchion-gpu-switch
 
 **첫 켜기 확인.** 일꾼이 뜨면 GPU 서버를 한 번 껐다가 다시 켜 봐요. 켠 뒤 1분 안에 `docker logs yuchion-gpu-worker-media-1`에 `ready`가 새로 찍혀야 해요. 디스크를 안 채운 서버는 처음 켤 때 2분 46초가 걸렸어요. 몰린 사진을 기본 서버가 다 끝낸 뒤에야 GPU 서버가 준비될 수 있어요.
 
+**너무 오래 켜져 있으면 스스로 꺼지게 하기.** 스위치와 일꾼이 둘 다 고장 나도 요금이 계속 나가지 않게, GPU 서버 안에 시간 제한을 하나 더 둬요. 켤 때마다 처음부터 세요.
+
+```bash
+# GPU 서버. 저장소의 infra/aws/max-on.sh를 옮겨 와서 한 번만 실행해요.
+sudo bash max-on.sh 4h                              # 추가 서버(5-10)는 16h
+systemctl list-timers yuchion-max-on.timer          # 언제 꺼질지 나와요. 없애려면 sudo bash max-on.sh off
+```
+
+시간이 되면 하던 사진을 마치고 꺼지고, 남은 사진은 기본 서버가 이어서 정리해요. 사진 700장을 정리하는 도중에 꺼지게 해 봤을 때 잃거나 두 번 처리한 사진은 없었어요([잰 값](../Docs/Step4/T55_실행증거/자원/server_guard/README.md)). 이미지를 만드는 도중이면 거기서 멈추고, 다음에 켜질 때 다시 만들어요. 켜 둔 시간이 이미 제한을 넘었으면 실행하자마자 꺼져요. AWS CloudWatch 알람으로 끄는 방법은 쓰지 않아요. 알람은 상태가 바뀔 때만 서버를 꺼서, 꺼진 뒤 바로 다시 켜지면 두 번째부터 끄지 않았어요.
+
 **확인.** 언제 켜고 껐는지는 기본 서버의 `journalctl -u yuchion-gpu-switch`, 일꾼은 GPU 서버의 `journalctl -u yuchion-gpu-worker`에 남아요. `.env.server`에서 `GPU_START_AT` 같은 값을 바꾸면 `sudo systemctl restart yuchion-gpu-switch`로 다시 읽게 해요. `PHOTO_AI_BACKEND`처럼 사진 정리가 읽는 값을 바꿨다면 `infra/gpu-worker/share.sh pause`와 `publish`를 차례로 실행해야 GPU 일꾼에게도 전해져요.
 
-**기본 서버의 기종 바꾸기.** `infra/gpu-worker/resize.sh`가 기종과 환경 파일을 같이 바꿔요. 컨테이너 한도가 기종마다 달라서, 바꿀 기종에 맞춘 환경 파일(`.env.server.4core`처럼)을 먼저 서버에 만들어 둬요. 서비스가 몇 분 끊기고, 자리가 없는 기종이면 다음에 적은 기종으로 켜요.
+**기본 서버의 기종 바꾸기.** `infra/gpu-worker/resize.sh`가 기종과 환경 파일을 같이 바꿔요. 컨테이너 한도가 기종마다 달라서, 바꿀 기종에 맞춘 환경 파일(`.env.server.4core`처럼)을 먼저 서버에 만들어 둬요. 서비스가 몇 분 끊기고, 자리가 없는 기종이면 다음에 적은 기종으로 켜요. 끊지 않고 바꾸려면 5-12를 써요.
 
 **떼기.** `sudo systemctl disable --now yuchion-gpu-switch`로 멈추고 GPU 서버를 끈 뒤, `.env.server`의 `GPU_LINK_IP`를 비우고 배포해요. 그다음 `/etc/exports.d/yuchion.exports`를 지우고 `sudo exportfs -ra`, `sudo rm -rf /srv/yuchion-gpu`를 실행해요. 이 폴더가 남아 있으면 `restore.sh`가 계속 시작하지 않아요. IAM 역할과 보안그룹 규칙도 지워요.
 
@@ -488,6 +499,7 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 | 최근 1분 평균 CPU가 `NODE_START_AT`(70%)을 넘거나, 문의·알림장 줄이 `NODE_QUEUE_AT`(20건) 이상 밀릴 때 | 추가 서버를 켜요. 준비가 끝나면 앞단이 5초 안에 알아채고 요청을 나눠 보내요 |
 | CPU가 `NODE_STOP_BELOW`(30%) 아래로 `NODE_STOP_AFTER`(600초) 이어질 때 | 추가 서버를 꺼요. 하던 일을 마친 뒤 꺼져요 |
 | 하루에 켜 둔 시간이 `NODE_DAILY_MINUTES`(240분)를 넘을 때 | 끄고, 다음 날까지 켜지 않아요 |
+| `NODE_KEEP_ON`에 적은 요일과 시간 | 한가해도 켜 둬요. 아래 '정한 시간에는 켜 두기'를 봐요 |
 | 배포할 때 | 추가 서버가 하던 일을 마치고 DB 연결을 다 끊은 뒤에 DB를 새 판으로 올려요. 배포가 끝나면 새 판으로 다시 붙고, 한가하면 꺼요. 배포가 실패하면 빠진 채로 남아요 |
 
 기준을 이렇게 정한 근거와 잰 값은 [서버를 한 대 더 켜면](../Docs/Step4/T55_실행증거/자원/scale_out/README.md)에 있어요. 네 명이 화면을 열어 보는 정도(API CPU 8%)로는 켜지지 않아요.
@@ -495,8 +507,20 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 - **CPU는 두 가지를 보고 큰 쪽을 써요.** 하나는 기본 서버 전체, 하나는 API예요. API는 프로세스가 하나라 서버의 코어가 남아 있어도 한 코어를 다 쓰면 화면이 느려져요. 그래서 API는 한 코어를 100%로 봐요. API를 둘 띄웠으면(5-11) 둘의 평균이에요.
 - **끄는 기준은 켜는 기준의 절반보다 낮게 둬요.** 두 대가 나눠 받으면 한 대가 쓰는 CPU가 절반쯤으로 내려가요. 절반보다 높게 두면 켜자마자 끌 때가 돼서 켜기와 끄기를 되풀이해요.
 - **추가 서버가 없어도 서비스는 돌아요.** 못 켜지거나 도중에 죽으면 앞단이 기본 서버로만 보내요. 전원이 갑자기 끊기면 그 서버가 하던 문의와 사진은 잃지 않지만 10분쯤 늦을 수 있어요.
-- **켜진 채로 남지 않아요.** 기본 서버가 10분 동안 안 보이면 추가 서버가 스스로 꺼져요.
+- **켜진 채로 남지 않아요.** 기본 서버가 10분 동안 안 보이면 추가 서버가 스스로 꺼져요. 켜진 시간의 제한도 따로 둬요. `max-on.sh 16h`를 추가 서버에서 실행해요(5-8). 평일 켜 두는 시간(10시간 20분)과 하루 한도(4시간)를 더한 것보다 길게 잡은 값이에요.
 - **판이 어긋나지 않아요.** 추가 서버는 기본 서버가 배포를 마치고 내보낸 코드와 설정만 써요.
+
+**정한 시간에는 켜 두기.** 언제 바쁜지 알고 있으면 `.env.server`에 `NODE_KEEP_ON=1-5 08:30-18:30`처럼 적어요. 월요일이 1이고 한국 시각이에요. 비우면 바쁠 때만 켜요.
+
+- **적은 시각에는 이미 요청을 받고 있게 5분 앞서 켜요.** 켜기로 한 뒤 받기 시작하기까지 23초 걸렸어요.
+- **그 시간 안에는 한가해도 끄지 않고, 꺼져 있으면 1분 안에 다시 켜요.** 손으로 꺼 두려면 스위치부터 멈춰요.
+- **끝나는 시각이 지나면** 평소처럼 `NODE_STOP_AFTER`(600초) 동안 한가한지 보고 꺼요.
+- **하루 한도(`NODE_DAILY_MINUTES`)에 세지 않아요.** 그 밖의 시간에 바빠서 켠 시간만 세요.
+- 배포·복원하는 동안에는 이 시간이어도 켜지 않고, 끝나면 다시 켜요.
+- 공휴일은 따로 보지 않아서 평일이면 켜져요. 자정을 넘기는 시간은 적을 수 없어요.
+- 평일 10시간이면 한 달(22일)에 $55쯤이에요(`m7i.xlarge` 시간당 $0.2478로 계산).
+
+값을 바꾼 뒤에는 `sudo systemctl restart yuchion-node-switch`로 다시 읽게 하고 `journalctl -u yuchion-node-switch -n 3`을 봐요. 모양이 틀리면 스위치가 뜨지 않고 이유를 적어요.
 
 **① 서버 만들기.** 기본 서버와 같은 서브넷에 Ubuntu 24.04 `m7i.xlarge`를 `yuchion-node` 이름으로 만들고 Docker를 깔아요. 스스로 꺼질 때 동작은 `stop`이에요. 보안그룹은 새로 만들어요.
 
@@ -610,6 +634,67 @@ done
 **메모리와 DB 연결.** API가 하나 더 떠서 메모리를 그만큼 더 쓰고, DB 연결도 최대 `DB_POOL_SIZE` + 10개 늘어요.
 
 **끄기.** 켤 때의 반대 순서예요. 앞단에서 `127.0.0.1:18001`을 빼고 다시 읽힌 다음, `COMPOSE_PROFILES`에서 `api2`를 지우고 `docker stop -t 40 yuchion-server-api2-1 && docker rm yuchion-server-api2-1`을 실행해요.
+
+### 5-12. 기본 서버를 끊지 않고 바꾸기
+
+기본 서버의 기종을 바꾸거나 새 서버로 옮길 때 써요. **서버를 껐다 켜지 않고, 새 서버를 옆에 다 띄워 확인한 뒤 손님만 옮겨요.** 쓰는 사람에게는 딱 한 번, 옮기는 순간의 요청이 3~4초 늦게 답하는 것으로 보여요. 껐다 켜는 방법(5-8의 `resize.sh`)은 서비스가 1분 38초 끊겨서, 새 서버를 못 띄울 때만 써요.
+
+```text
+평소      손님 → 옛 앞단 → 옛 API → 옛 DB ──실시간 복제──▶ 새 DB(읽기만)   새 API는 미리 떠서 기다려요
+옮길 때   손님 → 옛 앞단(요청을 붙잡고 기다림)              새 DB가 주인이 돼요
+옮긴 뒤   손님 → 옛 앞단 → 새 API → 새 DB   그다음 공인 주소를 새 서버로   손님 → 새 앞단 → 새 API
+```
+
+**① 새 서버를 미리 준비해요.** 이때는 서비스에 아무 변화가 없어요.
+
+| 무엇을 | 어떻게 | 왜 |
+|---|---|---|
+| 서버 | 기본 서버의 이미지(AMI, 재부팅 없이)로 띄워요 | `.env.server`·인증서·화상·SSH 키가 똑같아요 |
+| 처음 켤 때 | Docker가 뜨기 전에 `yuchion-server-*` 컨테이너의 자동 시작을 꺼요. cloud-init의 `ssh_deletekeys`는 `false` | 이미지 속 beat·worker가 저절로 떠서 알림을 두 번 보내지 않게 해요 |
+| 디스크 | 띄울 때 `VolumeInitializationRate=300`을 줘요(1GB에 $0.0041) | 이미지로 만든 디스크는 처음 읽는 자리가 1초에 7MB로 느려요. 미리 채우면 2~3분이면 돼요 |
+| DB | `pg_basebackup -R -X stream -C -S`로 옛 DB의 실시간 복제본을 만들어요 | 옛 DB는 `pg_hba.conf` 한 줄과 reload만 있으면 되고 재시작하지 않아요 |
+| Redis | `REPLICAOF`로 옛 Redis를 따라가요 | 줄에 선 작업이 그대로 넘어와요 |
+| 사진 | `rsync -a --delete`를 되풀이해요. **방향은 늘 옛 서버에서 새 서버로** | 거꾸로 돌리면 방금 올린 사진이 지워져요 |
+| API | 복제본 위에 하나를 미리 띄워요(마이그레이션·시드 없이) | 정식 API는 시드 때문에 뜨는 데 30초쯤 걸려요 |
+
+복제본의 `DB_MAX_CONNECTIONS`는 옛 DB보다 작으면 뜨지 않아요. 두 서버의 커밋과 이미지도 같아야 해요. 옮기는 동안 자동 배포는 멈춰 둬요. **API를 둘 띄웠으면(5-11) `api2`를 먼저 끄고, 다 옮긴 뒤 새 서버에서 다시 켜요.** 둘째 API가 남아 있으면 옛 DB에 계속 써요.
+
+**② 옮겨요.**
+
+1. 옛 worker·beat를 정상 종료해요. 하던 일은 마치고, 새 일은 줄에 남아요.
+2. 앞단이 요청을 붙잡게 해요. 설정을 다시 읽히는 순간에 막 맺은 연결은 버려지니, 그 0.5초 동안 새 연결의 첫 패킷만 받지 않아요(손님 쪽이 1초 뒤 저절로 다시 보내요). Caddy의 API 줄에 `lb_try_duration 40s`를 넣고 아직 닫힌 새 서버 포트로 보내면, 오류를 내지 않고 열릴 때까지 기다려요.
+3. 받아 둔 요청이 끝나면 옛 API를 멈추고(`docker pause`) 옛 DB를 정상 종료해요. 두 DB가 같이 쓰는 순간이 없어요.
+4. 새 DB·Redis가 마지막 위치까지 따라온 것을 확인하고, 사진을 한 번 더 맞춘 뒤 `pg_promote`로 새 DB를 주인으로 만들어요.
+5. 새 API가 답하는지 보고 포트를 열어요. 붙잡혀 있던 요청이 여기서 답을 받아요.
+6. 공인 주소(EIP)를 새 서버로 옮겨요. 이때 오가던 연결이 끊기지 않게, 새 서버가 주소를 옮기기 전에 맺은 연결(SYN 없이 들어온 443 패킷)만 옛 서버로 건네줘요. 이것 없이 옮기면 그 순간 오가던 요청이 실패하거나 오래 멈춰요. 두 서버끼리만 통하는 임시 보안그룹이 필요하고, 새 서버의 source/dest check를 잠깐 꺼요. 끝나면 규칙을 지우고 다시 켜요.
+   새 서버가 밖에서 10초 안에 답하지 않으면 주소를 바로 되돌려요. 옛 앞단이 새 API로 넘겨 주고 있어서 그동안에도 서비스는 돼요.
+7. 새 서버에서 worker·beat와 정식 API를 띄우고, 다 뜬 뒤에만 앞단을 그쪽으로 돌려요. 뜨는 중인 컨테이너의 포트로 보내면 쓰기 요청이 502가 나요.
+
+**③ 되돌려요.**
+
+| 언제 | 어떻게 | 자료 |
+|---|---|---|
+| 새 API를 열기 전 | 새 API를 먼저 끄고, 옛 DB를 켜고 옛 API를 `docker unpause`해요. 붙잡힌 요청도 옛 서버가 답해요 | 새 API 기록에 `/api/` 요청이 한 줄도 없을 때만 돌아가요. 한 건이라도 답했으면 그 글은 새 DB에만 있어요 |
+| 새 API를 연 뒤 | 두 서버의 역할을 바꿔 ①과 ②를 똑같이 해요. 옛 서버가 새 서버의 복제본이 된 다음 옮겨요 | 새 서버에 쌓인 글·사진까지 옮겨져요. 옛 DB를 그냥 켜면 그 뒤의 글이 없어요 |
+
+옛 서버는 끄기만 하고, 며칠 지켜본 뒤에 지워요.
+
+**잰 결과** (m7i.xlarge 두 대, 1초에 읽기 4건·쓰기 1건을 계속 보내면서)
+
+| 방향 | 실패 | 가장 오래 기다린 요청 | 요청을 붙잡은 시간 | 유실 · 중복 |
+|---|---|---|---|---|
+| 옛 → 새 | 0 / 600건 | 2.9초 | 2.5초 | 0 · 0 |
+| 새 → 옛(되돌리기) | 0 / 720건 | 2.9초 | 2.7초 | 0 · 0 |
+| 옛 → 새, GPU 서버가 사진을 정리하는 도중 | 0 / 1,020건 | 2.9초 | 2.6초 | 0 · 0 (사진 435장) |
+
+팀 서버는 12/23 05:27에 이 방법으로 바꿨어요. 요청을 붙잡은 시간은 2.6초였고, 밖에서 보낸 읽기 290건 중 1건이 실패했어요. 잰 값과 근거, 그 1건의 이유는 [기본 서버를 끊지 않고 바꾸면](../Docs/Step4/T55_실행증거/자원/cutover/README.md)에 있어요.
+
+요청을 붙잡고 있는 동안 새 DB가 죽거나 새 API의 포트가 안 열리게도 해 봤어요. 둘 다 옛 서버가 이어받았고, 실패와 유실은 0건, 가장 오래 기다린 요청은 4.7초였어요.
+
+- **화상 상담 중에는 옮기지 않아요.** 영상이 끊겨요. 앞단의 화상 연결 수가 0인지 먼저 봐요.
+- 옮기는 순간 6초 넘게 올리고 있던 큰 파일은 실패할 수 있어요. 다시 올리면 돼요. 사람이 적은 시간에 해요.
+- 서버가 이미 느리면 붙잡힌 요청도 그만큼 오래 걸려요. 받은함 카드가 1,100개 쌓여 목록이 느려진 상태로 옮겼을 때는 23초까지 기다렸어요.
+- GPU 서버와 추가 서버(5-8, 5-10)는 새 서버의 사설 주소를 보도록 새로 붙여요. GPU 서버는 일꾼을 멈추고 `/mnt/yuchion` 아래 두 폴더를 뗀 다음 `/etc/yuchion-gpu.env`의 `BASE_IP`를 고쳐요. 폴더를 떼지 않으면 일꾼을 다시 띄워도 옛 서버의 폴더를 계속 봐요. IAM 역할과 스위치도 새 서버로 옮겨요.
 
 ## 6. 배포 확인
 
@@ -745,6 +830,60 @@ infra/backup/restore.sh backups/<시각> --yes
 # infra/backup/restore.sh backups/<시각> "$SERVER_ENV_FILE" --yes
 ```
 
+### 7-3. 매일 디스크 스냅샷 · 서버 고장 알람
+
+7-2의 백업은 같은 서버 디스크에 남아서, 디스크가 통째로 고장 나면 같이 없어져요. 그래서 AWS가 매일 새벽 04:30~05:30 사이에 기본 서버의 디스크를 통째로 찍어 7일 동안 보관하게 해요. 표 하나만 되살릴 때는 7-2가 편하니 둘 다 써요.
+
+**켜기.** AWS 관리 권한이 있는 컴퓨터에서 한 번만 실행해요. `BASE_ID`는 기본 서버의 인스턴스 ID예요.
+
+```bash
+# 1. AWS가 스냅샷을 찍을 때 쓰는 역할
+aws iam create-role --role-name yuchion-snapshot --assume-role-policy-document \
+  '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"dlm.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam attach-role-policy --role-name yuchion-snapshot \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AWSDataLifecycleManagerServiceRole
+# 2. 기본 서버의 디스크에 이름표. 이 이름표가 있는 디스크만 찍어요
+disk=$(aws ec2 describe-instances --instance-ids "$BASE_ID" --output text \
+  --query 'Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId')
+aws ec2 create-tags --resources "$disk" --tags Key=yuchion-backup,Value=daily
+# 3. 매일 찍고 7일 보관(시각은 UTC. 19:30이 한국 04:30)
+aws dlm create-lifecycle-policy --description "yuchion daily" --state ENABLED \
+  --execution-role-arn "$(aws iam get-role --role-name yuchion-snapshot --query Role.Arn --output text)" \
+  --policy-details '{"PolicyType":"EBS_SNAPSHOT_MANAGEMENT","ResourceTypes":["VOLUME"],
+    "TargetTags":[{"Key":"yuchion-backup","Value":"daily"}],
+    "Schedules":[{"Name":"daily","CreateRule":{"CronExpression":"cron(30 19 * * ? *)"},
+      "RetainRule":{"Interval":7,"IntervalUnit":"DAYS"},"TagsToAdd":[{"Key":"Name","Value":"yuchion-daily"}]}]}'
+# 4. 기본 서버의 AWS 상태 검사가 3분 내리 실패하면 울리는 알람
+aws cloudwatch put-metric-alarm --alarm-name yuchion-base-down --namespace AWS/EC2 --metric-name StatusCheckFailed \
+  --dimensions Name=InstanceId,Value="$BASE_ID" --statistic Maximum --period 60 --evaluation-periods 3 \
+  --threshold 1 --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data breaching
+```
+
+- **기본 서버를 바꾸면(5-12) 2번과 4번을 새 서버 ID로 다시 실행해요.** 저절로 넘어가지 않아요.
+- 알람은 AWS 콘솔의 CloudWatch에서 봐요. 따로 알려 주지는 않아요. 서버는 살아 있는데 API만 멈춘 것은 이 알람이 못 잡아요.
+- 스냅샷 값은 한 달에 $5.4쯤으로 계산했어요. 디스크 40GB와 하루에 바뀐 양(배포가 많던 밤에 8시간 동안 9.7GB)으로 어림한 값이라, 배포가 잦으면 더 나와요.
+
+**되살리기.** 스냅샷으로 새 디스크를 만들어 시험 서버에 붙이고, 그 안의 DB를 따로 띄워 확인해요. 기본 서버는 건드리지 않아요.
+
+```bash
+# AWS 관리 권한이 있는 컴퓨터. TEST_ID는 기본 서버와 같은 구역(AZ)에 있는 시험 서버예요
+aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Name,Values=yuchion-daily \
+  --query 'sort_by(Snapshots,&StartTime)[].[SnapshotId,StartTime]' --output text
+vol=$(aws ec2 create-volume --snapshot-id "$SNAPSHOT_ID" --availability-zone "$AZ" --volume-type gp3 \
+  --volume-initialization-rate 300 --query VolumeId --output text)
+aws ec2 wait volume-available --volume-ids "$vol"
+aws ec2 attach-volume --volume-id "$vol" --instance-id "$TEST_ID" --device /dev/sdf
+
+# 시험 서버. DISK는 lsblk에 새로 보이는 디스크의 첫 파티션이에요(예: /dev/nvme1n1p1)
+sudo mkdir -p /mnt/restore && sudo mount "$DISK" /mnt/restore
+docker run -d --name restore-db \
+  -v /mnt/restore/var/lib/docker/volumes/yuchion-server_postgres_data/_data:/var/lib/postgresql/data pgvector/pgvector:pg16
+docker exec restore-db psql -U yuchion -d yuchion -c 'select count(*) from requests'
+# 사진은 /mnt/restore/var/lib/docker/volumes/yuchion-server_media_data/_data에 있어요
+```
+
+글과 사진을 올리는 도중에 찍은 스냅샷으로 되살려 봤어요. DB가 스스로 복구하고 떴고, 문의 545건·카드 577장·사진 1,301장이 찍을 때와 같았어요. 사진은 파일 내용까지 모두 맞았어요. 스냅샷이 완성된 뒤 확인을 마치기까지 1분 16초 걸렸어요. 이 확인은 손으로 찍은 스냅샷으로 했고, 매일 자동으로 찍히는 스냅샷은 만들어지는 것까지 봤어요. 원본은 [잰 값](../Docs/Step4/T55_실행증거/자원/server_guard/README.md)에 있어요.
+
 ## 8. 모바일 앱 배포 (compose와 별개)
 
 > Capacitor 8.6.3과 `apps/web/android/` 프로젝트가 레포에 있습니다(앱 ID `kr.co.yuchion.app`, 최소 SDK 24, 목표 SDK 36, 자바 21). 빌드에는 Android Studio(Android SDK)가 필요합니다.
@@ -814,4 +953,10 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 5-10에 바쁠 때만 추가 서버를 켜고 끄는 법, 붙이기·떼기, AWS Auto Scaling과의 비교를 더했어요. `NODE_IP`를 비우면 전과 같아요. |
 | 2026-12-23 | 태웅 | 5-8 붙이기에 GPU 서버를 만드는 명령(디스크를 AWS가 미리 채우게 하는 값)과 첫 켜기 확인을 더했어요. Redis도 DB처럼 끊긴 연결을 빨리 버려요. |
 | 2026-12-23 | 태웅 | 5-11에 API를 둘 띄우고 하나씩 바꿔서 끊기지 않게 배포하는 법을 더했어요. `COMPOSE_PROFILES`에 `api2`가 없으면 전과 같아요. |
+| 2026-12-23 | 태웅 | 5-12에 기본 서버를 끊지 않고 새 서버로 바꾸는 법과 되돌리는 법, 잰 값을 더했어요. |
 | 2026-12-23 | 태웅 | 5-8의 GPU 서버가 같이 정리하는 사진 수 기본값을 8장에서 4장으로 바꿨어요. |
+| 2026-12-23 | 태웅 | 5-10에 정한 요일과 시간에는 추가 서버를 켜 두는 `NODE_KEEP_ON`을 더했어요. 비우면 전과 같아요. |
+| 2026-12-23 | 태웅 | GPU 서버의 사진 일꾼이 받은 메모리를 다시 쓰게 하고, 아이 분류기를 스레드 하나로 배우게 했어요. 따로 적을 환경 값은 없어요. |
+| 2026-12-23 | 태웅 | 5-10의 추가 서버가 전원이 갑자기 끊겼다 켜질 때, Docker가 먼저 띄운 옛 컨테이너를 바로 끄게 했어요. 따로 적을 환경 값은 없어요. |
+| 2026-12-23 | 태웅 | 7-3에 매일 디스크 스냅샷과 서버 고장 알람을 켜는 법·되살리는 법을, 5-8·5-10에 너무 오래 켜진 서버가 스스로 꺼지게 하는 `infra/aws/max-on.sh`를 더했어요. |
+| 2026-12-23 | 태웅 | 4장 표에 큰 사진을 절반 크기로 푸는 `PHOTO_HALF_OVER`를 더했어요. 0이면 전처럼 원래 크기로 풀어요. |

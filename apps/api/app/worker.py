@@ -3,6 +3,7 @@
 from datetime import datetime
 import logging
 import os
+from threading import Thread
 
 from celery import Celery
 from celery.signals import before_task_publish, task_prerun, worker_init, beat_init
@@ -83,6 +84,15 @@ def warm_media_worker(sender, **kwargs):
         if os.getenv("PHOTO_INFER_DEVICE") == "cuda":
             # GPU를 못 쓰는 일꾼이 사진을 가져가 실패만 남기지 않게 받기 전에 끝내요. 사진은 기본 서버가 계속 정리해요.
             raise SystemExit(1) from error
+
+
+@worker_init.connect
+def warm_search_model(sender, **kwargs):
+    """문의 일꾼이 새로 뜨면 자료 검색 모델을 미리 읽어, 배포한 뒤 첫 문의가 모델 읽기를 기다리지 않게 해요. 일은 읽는 동안에도 받아요."""
+    if not enabled() or getattr(sender, "app", None) is not celery_app or "default" not in sender.app.amqp.queues.consume_from:
+        return
+    from app.modules.documents import embedding
+    Thread(target=embedding.embed, args=(["준비"],), name="warm-search-model", daemon=True).start()
 
 
 @celery_app.task(name="yuchion.daily_note_drafts")
