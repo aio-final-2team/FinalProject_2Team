@@ -119,6 +119,45 @@ def check_no_children(photo, face_rows):
         raise ApiError(409, "INVALID_TRANSITION", problem="정리가 끝나고 얼굴을 찾지 못한 사진만 확인할 수 있어요.")
 
 
+def automatic_tags_trusted(roster, eligible, gallery_children):
+    return roster == eligible and roster.issubset(gallery_children)
+
+
+def classroom_teacher_ids(classroom_id, teachers):
+    return {t["id"] for t in teachers if any(str(c["id"]) == str(classroom_id) for c in t["classrooms"])}
+
+
+def teacher_decided(face, teacher_ids):
+    return face.get("decided_by") in teacher_ids
+
+
+def check_publish_faces(photos, face_rows, children, face_consented, gallery_children, teachers):
+    """기준 얼굴이 빠진 반의 자동 표시와 애매한 얼굴은 담당 교사가 먼저 정해요."""
+    blocked = []
+    references = set(face_consented).intersection(gallery_children)
+    for photo in photos:
+        if photo["status"] == "published":
+            continue
+        roster = {key for key, child in children.items() if child["classroom_id"] == photo["classroom_id"]}
+        trusted = automatic_tags_trusted(roster, roster.intersection(face_consented), gallery_children)
+        teacher_ids = classroom_teacher_ids(photo["classroom_id"], teachers)
+        for face in face_rows:
+            if face["photo_id"] != photo["id"] or teacher_decided(face, teacher_ids):
+                continue
+            linked = {UUID(str(c["child_id"])) for c in face["candidates"]}
+            if face["child_id"] is not None:
+                linked.add(face["child_id"])
+            if linked - references:
+                reason = "FACE_REFERENCE_MISSING"
+            elif face["decision"] == "ambiguous" or (face["child_id"] is not None and not trusted):
+                reason = "FACE_AUTO_UNCERTAIN"
+            else:
+                continue
+            blocked.append(dict(photo_id=photo["id"], face_id=face["id"], reason=reason))
+    if blocked:
+        raise ApiError(409, "INVALID_TRANSITION", "확인할 얼굴이 남아 있어요. 사진 속 아이를 먼저 확인해 주세요.", faces=blocked)
+
+
 def can_send_to_ai(faces, consented_children, *, classroom_children=(), gallery_children=(),
                    face_consented=(), teacher_ids=(), no_children_confirmed=False):
     """자동 표시는 우리 반 전원이 후보이고 전송에 동의했을 때만 믿어요."""
@@ -129,15 +168,15 @@ def can_send_to_ai(faces, consented_children, *, classroom_children=(), gallery_
     eligible = roster.intersection(face_consented, consented_children)
     if any(f["child_id"] is None or f["child_id"] not in eligible for f in faces):
         return False
-    if roster == eligible and roster.issubset(gallery_children):
+    if automatic_tags_trusted(roster, eligible, gallery_children):
         return True
-    return all(f.get("decided_by") in teacher_ids for f in faces)
+    return all(teacher_decided(f, teacher_ids) for f in faces)
 
 
 def photo_send_check(classroom_id, children, face_consented, ai_children, gallery_children, teachers, empty_by):
     """같은 반의 사진 묶음에 현재 명부·동의와 담당 교사를 한 번만 준비해요."""
     roster = {key for key, child in children.items() if child["classroom_id"] == classroom_id}
-    teacher_ids = {t["id"] for t in teachers if any(str(c["id"]) == str(classroom_id) for c in t["classrooms"])}
+    teacher_ids = classroom_teacher_ids(classroom_id, teachers)
 
     def allowed(photo_id, faces):
         return can_send_to_ai(faces, ai_children, classroom_children=roster, gallery_children=gallery_children,

@@ -340,11 +340,19 @@ def publish(user, classroom_id, taken_on, photo_ids):
         lock_org(connection, user.org_id)
         faces = ports.face_metadata(connection, user.org_id, photo_ids)
         _, _, check = ports.consent(connection, user.org_id)
+        photos = []
         for photo_id in photo_ids:
             photo = checked(connection, user, photo_id, teacher=True)
             if photo["classroom_id"] != classroom_id or photo["taken_on"] != taken_on:
                 raise ApiError(404, "NOT_FOUND")
-            if photo["status"] == "processing" or check(photo, faces[photo_id], for_family=True).consent_missing:
+            photos.append(photo)
+        children, face_consented = context(connection, user.org_id)
+        gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
+                                         {"org": user.org_id}))
+        rules.check_publish_faces(photos, faces_of(connection, user.org_id, photo_ids), children,
+                                  face_consented, gallery, teachers_of(user.org_id))
+        for photo in photos:
+            if photo["status"] == "processing" or check(photo, faces[photo["id"]], for_family=True).consent_missing:
                 raise ApiError(409, "INVALID_TRANSITION")
         connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),

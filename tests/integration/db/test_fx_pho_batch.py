@@ -11,6 +11,7 @@ from app.core.schedule import KST
 from app.mock import seed
 from app.modules.orchestration import entry
 from app.modules.photos import class_photos, review
+from tests.integration.db.test_class_photos import complete_photo_roster
 from tests.integration.db.test_pr2fix_b import DAY, analyze, design, revoke, teacher as teacher
 from tests.integration.db.test_r2fix_e import recheck, reviews_for
 from tools.eval_compare import real
@@ -58,6 +59,8 @@ def test_upload_batch_waits_for_members_and_excludes_separate_upload(teacher, se
     assert photo_reviews(seeded_db) == rows
     old, = reviews_for(teacher, first)
     recheck(teacher, old)
+    # 얼굴 확인 이력을 늘리지 않고 반 전원의 얼굴 동의를 갖춰요.
+    complete_photo_roster(("db", None))
     class_photos.publish(teacher, seed.CLASS_STAR, DAY, [second])
     assert entry.sweep(datetime.now(KST), "api") == 1
     current, = reviews_for(teacher, first)
@@ -69,6 +72,7 @@ def test_legacy_upload_batch_keeps_photo_responses_after_switch(teacher, seeded_
     design(monkeypatch, "a")
     for pid in (second, first):
         analyze(monkeypatch, teacher, pid, seed.CHILD)
+    complete_photo_roster(("db", None))
     assert class_photos.publish(teacher, seed.CLASS_STAR, DAY, [first, second]) == {"photo_ids": [first, second]}
     assert {p["id"] for p in class_photos.parent_list(users.get_user(seed.PARENT))["items"]} == {first, second}
     assert not photo_reviews(seeded_db)
@@ -86,6 +90,7 @@ def test_measurement_submits_one_selected_batch(teacher, seeded_db, monkeypatch,
     for pid in (*ids, separate):
         analyze(monkeypatch, teacher, pid, seed.CHILD)
     if published:
+        complete_photo_roster(("db", None))
         class_photos.publish(teacher, seed.CLASS_STAR, DAY, ids[:1])
     if blurry:
         with seeded_db.begin() as conn:
