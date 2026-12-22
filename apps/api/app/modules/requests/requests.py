@@ -76,10 +76,14 @@ def mixed_items(kind, body, proposal):
     if jobs <= {kind}:
         return whole, []
     if urgent:
-        # 원장은 글 전체를 첫 항목으로 보고받는다. 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
-        others = [(job, span, fields if fields["urgency"] == "urgent" else dict(fields, by_hand="urgent"))
-                  for job, span, fields in items if job != kind and not fields["out_of_scope_kind"]
-                  and (len(items) > 1 or fields["urgency"] != "urgent")]
+        # 원장은 글 전체를 첫 항목으로 한 번만 보고받는다. 한 항목에서만 드러난 위험도 그 보고에 올린다.
+        # 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
+        danger = next((c for p in parts if p.get("risk_level") == "urgent"
+                       and isinstance(c := p.get("risk_category"), str) and c in supervisor.RISK_CATEGORIES), None)
+        if danger and whole.get("risk_level", "urgent") != "urgent":
+            whole.update(risk_level="urgent", risk_category=danger, out_of_scope_kind=None)
+        others = [(job, span, dict(fields, by_hand="urgent", intent="ask"))
+                  for job, span, fields in items if job != kind and not fields["out_of_scope_kind"]]
         return whole, [(kind, (0, len(body)), whole), *others] if others else []
     if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in items):
         return whole, []

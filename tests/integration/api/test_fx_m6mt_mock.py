@@ -59,7 +59,8 @@ def test_confirmed_followup_only_contains_its_quote(client, parent, teacher, mon
 def test_urgent_text_reports_once_and_keeps_other_job(client, parent, teacher, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     parts = [dict(work_type="complaint", quote="[TEST] 친구가 밀어서 무릎을 다쳤어요."),
-             dict(work_type="consultation", quote="내일 면담도 신청합니다.")]
+             dict(work_type="consultation", quote="내일 면담도 신청합니다.", risk_level="urgent",
+                  risk_category="child_safety")]
     monkeypatch.setattr(store, "_mock_proposal", lambda _: {"items": parts})
     rid = client.post(BASE + "/requests", headers=parent, json=dict(
         client_request_id=str(uuid4()), type="complaint", child_id=str(seed.CHILD),

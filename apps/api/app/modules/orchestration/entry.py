@@ -536,9 +536,9 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 result = replace(result, cards=(CardDraft("needs_info", item.work_type, payload),), needs_info=())
             result, = self.ports.final_check(event, (result,))
             result = flow_audit.checked(result, self.ports.final_check)
+        result = stopped(result, stop)
         if fields.get("repeat"):
             result = replace(result, reports=(*result.reports, Report("반복 민원")))
-        result = stopped(result, stop)
         _save(self.ports, event, self.root, result, self.inputs)
         self.review_pending(self.root)
 
@@ -573,7 +573,10 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         """), dict(rid=req["id"], key=str(row["id"])))
         fields = supervisor.validate_proposal(item.work_type, part, {})
         fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
-        if req["urgency"] == "urgent" and fields.get("by_hand") != "urgent":
+        if fields.get("by_hand") == "urgent":
+            # 위험은 글 전체를 맡은 첫 항목이 보고한다. 함께 적은 요청은 다시 올리지 않고 담임에게 남긴다.
+            fields.update(urgency="normal", risk_level="normal")
+        elif req["urgency"] == "urgent":
             fields["urgency"] = "urgent"
         return fields, part
 

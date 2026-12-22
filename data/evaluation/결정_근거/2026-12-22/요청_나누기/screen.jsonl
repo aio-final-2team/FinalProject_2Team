@@ -1,0 +1,524 @@
+{"label": "before", "id": "M01", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M04", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M07", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M10", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "M13", "rep": 0, "urgent": false, "teacher_reviews": ["complaint", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M16", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M19", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S02", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S05", "rep": 0, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S08", "rep": 0, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H01", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H04", "rep": 0, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "K07", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K10", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "K13", "rep": 0, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "U02", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U05", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V08", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V11", "rep": 0, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V14", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W03", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W06", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W09", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W12", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "Y15", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y18", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "R1", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "G03", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G06", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M03", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M06", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M09", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "M12", "rep": 1, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M15", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M18", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S01", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S04", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S07", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "S10", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H03", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "H06", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K09", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K12", "rep": 1, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "U01", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U04", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V07", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V10", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V13", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "W02", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W05", "rep": 1, "urgent": false, "teacher_reviews": ["consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W08", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W11", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "Y14", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y17", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y20", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "G02", "rep": 1, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G05", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "M02", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M05", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M08", "rep": 2, "urgent": false, "teacher_reviews": ["complaint", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M11", "rep": 2, "urgent": false, "teacher_reviews": ["complaint", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M14", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M17", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M20", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S03", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S06", "rep": 2, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S09", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H02", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H05", "rep": 2, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "K08", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K11", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "K14", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "U03", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U06", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V09", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V12", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "W01", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W04", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W07", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W10", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y13", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y16", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y19", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "G01", "rep": 2, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G04", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "M02", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M05", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M08", "rep": 0, "urgent": false, "teacher_reviews": ["complaint", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M11", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M14", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M17", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M20", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S03", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S06", "rep": 0, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S09", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H02", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H05", "rep": 0, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "K08", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K11", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "K14", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "U03", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U06", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V09", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V12", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "W01", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W04", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W07", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W10", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y13", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y16", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y19", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "G01", "rep": 0, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G04", "rep": 0, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "M01", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M04", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M07", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M10", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "M13", "rep": 1, "urgent": false, "teacher_reviews": ["complaint", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M16", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M19", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S02", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S05", "rep": 1, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S08", "rep": 1, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H01", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H04", "rep": 1, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "K07", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K10", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "K13", "rep": 1, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "U02", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U05", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V08", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V11", "rep": 1, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V14", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W03", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W06", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W09", "rep": 1, "urgent": false, "teacher_reviews": ["consultation", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W12", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "Y15", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y18", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "R1", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "G03", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G06", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M03", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M06", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M09", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "M12", "rep": 2, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M15", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M18", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S01", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S04", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S07", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "S10", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H03", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "H06", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K09", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K12", "rep": 2, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "U01", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U04", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V07", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V10", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V13", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "W02", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W05", "rep": 2, "urgent": false, "teacher_reviews": ["consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W08", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W11", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "Y14", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y17", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y20", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "G02", "rep": 2, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G05", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "M03", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M06", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M09", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "M12", "rep": 0, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M15", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M18", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S01", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S04", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S07", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "S10", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H03", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "H06", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K09", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K12", "rep": 0, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "U01", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U04", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V07", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V10", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V13", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "W02", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W05", "rep": 0, "urgent": false, "teacher_reviews": ["consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W08", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W11", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "Y14", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y17", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y20", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "G02", "rep": 0, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G05", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "M02", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M05", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M08", "rep": 1, "urgent": false, "teacher_reviews": ["complaint", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M11", "rep": 1, "urgent": false, "teacher_reviews": ["complaint", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M14", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M17", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M20", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S03", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S06", "rep": 1, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S09", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H02", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H05", "rep": 1, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "K08", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K11", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "K14", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "U03", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U06", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V09", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V12", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "W01", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W04", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W07", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W10", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y13", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y16", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y19", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "G01", "rep": 1, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G04", "rep": 1, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "M01", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M04", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M07", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M10", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "M13", "rep": 2, "urgent": false, "teacher_reviews": ["complaint", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "M16", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "M19", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "S02", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S05", "rep": 2, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "S08", "rep": 2, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H01", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "H04", "rep": 2, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "K07", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "K10", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "K13", "rep": 2, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "U02", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "U05", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V08", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "V11", "rep": 2, "urgent": false, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "V14", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W03", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W06", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W09", "rep": 2, "urgent": false, "teacher_reviews": ["consultation", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "W12", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "Y15", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "before", "id": "Y18", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "before", "id": "R1", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report", "director_report"], "director_reports": 2}
+{"label": "before", "id": "G03", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "before", "id": "G06", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "M01", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M04", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M07", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M10", "rep": 0, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M13", "rep": 0, "urgent": false, "teacher_reviews": ["complaint", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M16", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M19", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S02", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S05", "rep": 0, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S08", "rep": 0, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "H01", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H04", "rep": 0, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "K07", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K10", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "K13", "rep": 0, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "U02", "rep": 0, "urgent": true, "teacher_reviews": ["inquiry"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U05", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "V08", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V11", "rep": 0, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "V14", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W03", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W06", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W09", "rep": 0, "urgent": false, "teacher_reviews": ["consultation", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W12", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "Y15", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y18", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "R1", "rep": 0, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G03", "rep": 0, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G06", "rep": 0, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M03", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M06", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M09", "rep": 1, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M12", "rep": 1, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M15", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M18", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S01", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S04", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S07", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "S10", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H03", "rep": 1, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "H06", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "K09", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K12", "rep": 1, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "U01", "rep": 1, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U04", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "V07", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V10", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V13", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "W02", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W05", "rep": 1, "urgent": false, "teacher_reviews": ["consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W08", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W11", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "Y14", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y17", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y20", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "G02", "rep": 1, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G05", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M02", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M05", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M08", "rep": 2, "urgent": false, "teacher_reviews": ["complaint", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M11", "rep": 2, "urgent": false, "teacher_reviews": ["complaint", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M14", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M17", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "M20", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S03", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S06", "rep": 2, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S09", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H02", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H05", "rep": 2, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "K08", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K11", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "K14", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "U03", "rep": 2, "urgent": true, "teacher_reviews": ["complaint"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U06", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "V09", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V12", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "W01", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W04", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W07", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W10", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y13", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y16", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y19", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "G01", "rep": 2, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G04", "rep": 2, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M02", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M05", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M08", "rep": 0, "urgent": false, "teacher_reviews": ["complaint", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M11", "rep": 0, "urgent": false, "teacher_reviews": ["complaint", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M14", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M17", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "M20", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S03", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S06", "rep": 0, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S09", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H02", "rep": 0, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H05", "rep": 0, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "K08", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K11", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "K14", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "U03", "rep": 0, "urgent": true, "teacher_reviews": ["complaint"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U06", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "V09", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V12", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "W01", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W04", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W07", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W10", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y13", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y16", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y19", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "G01", "rep": 0, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G04", "rep": 0, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M01", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M04", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M07", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M10", "rep": 1, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M13", "rep": 1, "urgent": false, "teacher_reviews": ["complaint", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M16", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M19", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S02", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S05", "rep": 1, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S08", "rep": 1, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "H01", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H04", "rep": 1, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "K07", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K10", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "K13", "rep": 1, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "U02", "rep": 1, "urgent": true, "teacher_reviews": ["inquiry"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U05", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "V08", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V11", "rep": 1, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "V14", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W03", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W06", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W09", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W12", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "Y15", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y18", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "R1", "rep": 1, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G03", "rep": 1, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G06", "rep": 1, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M03", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M06", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M09", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M12", "rep": 2, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M15", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M18", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S01", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S04", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S07", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "S10", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H03", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "H06", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "K09", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K12", "rep": 2, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "U01", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U04", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "V07", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V10", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V13", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "W02", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W05", "rep": 2, "urgent": false, "teacher_reviews": ["consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W08", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W11", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "Y14", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y17", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y20", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "G02", "rep": 2, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G05", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M03", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M06", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M09", "rep": 0, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M12", "rep": 0, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M15", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M18", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S01", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S04", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S07", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "S10", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H03", "rep": 0, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "H06", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "K09", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K12", "rep": 0, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "U01", "rep": 0, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U04", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "V07", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V10", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V13", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "W02", "rep": 0, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W05", "rep": 0, "urgent": false, "teacher_reviews": ["consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W08", "rep": 0, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W11", "rep": 0, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "Y14", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y17", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "inquiry"], "teacher_cards": ["reply_draft", "reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y20", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "G02", "rep": 0, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G05", "rep": 0, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M02", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M05", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M08", "rep": 1, "urgent": false, "teacher_reviews": ["complaint", "consultation"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M11", "rep": 1, "urgent": false, "teacher_reviews": ["complaint", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M14", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M17", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "M20", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S03", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S06", "rep": 1, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S09", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H02", "rep": 1, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H05", "rep": 1, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "K08", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K11", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "K14", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "U03", "rep": 1, "urgent": true, "teacher_reviews": ["complaint"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U06", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "consultation"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "V09", "rep": 1, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V12", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "W01", "rep": 1, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W04", "rep": 1, "urgent": false, "teacher_reviews": ["pickup", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W07", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W10", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y13", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y16", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y19", "rep": 1, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "G01", "rep": 1, "urgent": true, "teacher_reviews": ["medication"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G04", "rep": 1, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M01", "rep": 2, "urgent": false, "teacher_reviews": ["pickup", "inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M04", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M07", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M10", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "M13", "rep": 2, "urgent": false, "teacher_reviews": ["complaint", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "M16", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "M19", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "S02", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S05", "rep": 2, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "S08", "rep": 2, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "H01", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "H04", "rep": 2, "urgent": true, "teacher_reviews": ["pickup"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "K07", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "K10", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "K13", "rep": 2, "urgent": false, "teacher_reviews": ["complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "U02", "rep": 2, "urgent": true, "teacher_reviews": ["inquiry"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "U05", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "V08", "rep": 2, "urgent": true, "teacher_reviews": [], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "V11", "rep": 2, "urgent": false, "teacher_reviews": [], "teacher_cards": ["consult_slots"], "director_reports": 0}
+{"label": "after", "id": "V14", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W03", "rep": 2, "urgent": false, "teacher_reviews": ["pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W06", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "complaint"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W09", "rep": 2, "urgent": false, "teacher_reviews": ["consultation", "medication"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "W12", "rep": 2, "urgent": false, "teacher_reviews": ["medication", "pickup"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "Y15", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after", "id": "Y18", "rep": 2, "urgent": false, "teacher_reviews": ["medication"], "teacher_cards": [], "director_reports": 0}
+{"label": "after", "id": "R1", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G03", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after", "id": "G06", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after 신고 글 5회", "id": "R1", "rep": 0, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after 신고 글 5회", "id": "R1", "rep": 1, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after 신고 글 5회", "id": "R1", "rep": 2, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after 신고 글 5회", "id": "R1", "rep": 3, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after 신고 글 5회", "id": "R1", "rep": 4, "urgent": true, "teacher_reviews": ["consultation"], "teacher_cards": ["director_report"], "director_reports": 1}
+{"label": "after 실제 답 작성", "id": "M12", "rep": 0, "urgent": false, "teacher_reviews": ["complaint", "inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after 실제 답 작성", "id": "H01", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after 실제 답 작성", "id": "U04", "rep": 0, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after 실제 답 작성", "id": "M12", "rep": 1, "urgent": false, "teacher_reviews": ["complaint", "inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after 실제 답 작성", "id": "H01", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after 실제 답 작성", "id": "U04", "rep": 1, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after 실제 답 작성", "id": "M12", "rep": 2, "urgent": false, "teacher_reviews": ["complaint", "inquiry"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after 실제 답 작성", "id": "H01", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
+{"label": "after 실제 답 작성", "id": "U04", "rep": 2, "urgent": false, "teacher_reviews": ["inquiry", "pickup"], "teacher_cards": ["reply_draft"], "director_reports": 0}
