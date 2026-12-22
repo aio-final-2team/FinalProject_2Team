@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # 기본 서버에서 돌아요. 사진이 밀리면 GPU 서버를 켜고, 다 끝나고 잠잠하면 꺼요.
-# 두 번째 인자가 NODE면 본체 추가 서버를 맡아요. 이 서버의 1분 평균 CPU(%)가 높거나 문의·알림장 줄이 밀리면 켜요(DEPLOY.md 5-10).
+# 두 번째 인자가 NODE면 본체 추가 서버를 맡아요. 이 서버나 API의 1분 평균 CPU(%)가 높거나 문의·알림장 줄이 밀리면 켜요(DEPLOY.md 5-10).
 # 이 스크립트가 멈춰도 기본 서버는 사진을 계속 정리하고, GPU 서버는 10분 동안 할 일이 없으면 스스로 꺼져요(worker.sh).
 set -uo pipefail
 env_file=${1:?사용법: $0 <환경 파일> [NODE]} kind=${2:-GPU} state=${STATE_DIRECTORY:-/tmp}
 value() { sed -n "s/^$1=//p" "$env_file" | tail -1; }
 IFS=, read -ra ids <<< "$(value "${kind}_INSTANCE_ID")" # 쉼표로 여러 대를 적을 수 있어요
 start_at=$(value "${kind}_START_AT") stop_after=$(value "${kind}_STOP_AFTER") daily=$(value "${kind}_DAILY_MINUTES")
-redis=$(value COMPOSE_PROJECT_NAME)-redis-1
+project=$(value COMPOSE_PROJECT_NAME) redis=$(value COMPOSE_PROJECT_NAME)-redis-1
 if [[ $kind == NODE ]]; then
     share=${NODE_SHARE_DIR:-/srv/yuchion-node}
     : "${start_at:=70}" "${stop_after:=600}" "${daily:=240}"
     stop_below=$(value NODE_STOP_BELOW) queue_at=$(value NODE_QUEUE_AT)
-    : "${stop_below:=35}" "${queue_at:=20}"
+    : "${stop_below:=30}" "${queue_at:=20}"
 else
     share=${GPU_SHARE_DIR:-/srv/yuchion-gpu}
     : "${start_at:=100}" "${stop_after:=180}" "${daily:=240}"
@@ -41,13 +41,21 @@ length() { timeout 10 docker exec "$redis" redis-cli --raw LLEN "$1" 2>&1; }
 ticks=()
 load() { # n에 지금 부하를 적어요. GPU는 밀린 사진 수, NODE는 CPU %예요.
     if [[ $kind == GPU ]]; then n=$(length media); return; fi
-    local user nice system idle wait rest asks notes old
+    local user nice system idle wait rest asks notes old api old_api at old_at
     read -r _ user nice system idle wait rest < "${PROC_STAT:-/proc/stat}"
     read -ra rest <<< "$rest"
-    ticks+=("$((user + nice + system + rest[0] + rest[1] + rest[2])) $((idle + wait))")
+    # API는 프로세스 하나라 코어가 남아도 한 코어를 다 쓰면 화면이 밀려요. 그래서 한 코어를 100%로 따로 봐요.
+    api=$(timeout 10 docker inspect -f '{{.Id}}' "$project-api-1" 2>/dev/null)
+    api=$(sed -n 's/^usage_usec //p' "${CGROUP:-/sys/fs/cgroup/system.slice}/docker-$api.scope/cpu.stat" 2>/dev/null)
+    ticks+=("$((user + nice + system + rest[0] + rest[1] + rest[2])) $((idle + wait)) ${api:-0} $(date +%s%6N)")
     (( ${#ticks[@]} > 13 )) && ticks=("${ticks[@]:1}") # 5초마다 재서 1분이에요
-    read -r busy_now idle_now <<< "${ticks[-1]}"; read -r old idle <<< "${ticks[0]}"
-    n=$((busy_now + idle_now > old + idle && ${#ticks[@]} > 12 ? 100 * (busy_now - old) / (busy_now + idle_now - old - idle) : 0))
+    read -r busy_now idle_now api at <<< "${ticks[-1]}"; read -r old idle old_api old_at <<< "${ticks[0]}"
+    n=0
+    if (( ${#ticks[@]} > 12 && busy_now + idle_now > old + idle )); then
+        n=$((100 * (busy_now - old) / (busy_now + idle_now - old - idle)))
+        # 배포로 API가 새로 뜨면 값이 0부터 다시 올라요. 그 1분은 API를 빼고 봐요.
+        (( old_api && api > old_api && 100 * (api - old_api) / (at - old_at) > n )) && n=$((100 * (api - old_api) / (at - old_at)))
+    fi
     asks=$(length default) notes=$(length notes)
     if [[ $asks$notes =~ ^[0-9]+$ ]] && (( asks + notes >= queue_at )); then n=100; fi
 }

@@ -129,30 +129,34 @@ def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
     assert "start-instances i-node" in (tmp_path / "calls").read_text()
 
 
-@pytest.mark.parametrize("cpu,queue,expected", [
-    ([90] * 14, 0, ["start"]),                   # 1분 평균이 기준을 넘으면 켜요
-    ([90] * 6 + [10] * 10, 0, []),               # 잠깐 튄 것으로는 켜지 않아요
-    ([10] * 3, 20, ["start"]),                   # CPU가 낮아도 문의·알림장이 밀리면 켜요
-    ([90] * 14 + [50] * 14, 0, ["start"]),       # 켜는 기준과 끄는 기준 사이에서는 그대로 둬요
-    ([90] * 14 + [10] * 14, 0, ["start", "stop"]),
+@pytest.mark.parametrize("cpu,api,queue,expected", [
+    ([90] * 14, 10, 0, ["start"]),               # 1분 평균이 기준을 넘으면 켜요
+    ([90] * 6 + [10] * 10, 10, 0, []),           # 잠깐 튄 것으로는 켜지 않아요
+    ([10] * 14, 95, 0, ["start"]),               # 코어가 남아도 API가 한 코어를 다 쓰면 켜요
+    ([10] * 3, 10, 20, ["start"]),               # CPU가 낮아도 문의·알림장이 밀리면 켜요
+    ([90] * 14 + [50] * 14, 10, 0, ["start"]),   # 켜는 기준과 끄는 기준 사이에서는 그대로 둬요
+    ([90] * 14 + [10] * 14, 10, 0, ["start", "stop"]),
 ])
-def test_node_switch_follows_one_minute_cpu_and_waiting_work(tmp_path, cpu, queue, expected):
+def test_node_switch_follows_one_minute_cpu_and_waiting_work(tmp_path, cpu, api, queue, expected):
     busy = idle = 0
     for number, percent in enumerate(cpu, 1):
         busy, idle = busy + percent, idle + 100 - percent
         (tmp_path / f"stat{number}").write_text(f"cpu {busy} 0 0 {idle} 0 0 0 0 0 0\n")
-    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; [ -e "$T/stat$n" ] && cp "$T/stat$n" "$T/stat"',
-                       "docker": f'[[ ${{!#}} == default ]] && echo {queue} || echo 0',
+    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; echo "usage_usec $((n * API * 50000))" > "$T/docker-abc.scope/cpu.stat"; '
+                                '[ -e "$T/stat$n" ] && cp "$T/stat$n" "$T/stat"',
+                       "date": '[ "$1" = +%s%6N ] && echo "$(($(cat "$T/n") * 5000000))" || /bin/date "$@"',
+                       "docker": f'[[ $1 == inspect ]] && echo abc && exit; [[ ${{!#}} == default ]] && echo {queue} || echo 0',
                        "aws": 'echo "${2%-instances}" >> "$T/calls"; echo stopped pending'}.items():
         (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
         (tmp_path / name).chmod(0o755)
+    (tmp_path / "docker-abc.scope").mkdir()
     (tmp_path / "ready").touch()
     (tmp_path / "calls").touch()
     env_file = tmp_path / "server.env"
     # 시계를 줄이려고 '잠잠한 지 0초'면 끄게 해요. 끄기를 보지 않는 줄에서는 큰 값을 써요.
     env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nNODE_INSTANCE_ID=i-1\nNODE_STOP_AFTER={0 if 'stop' in expected else 999}\n")
     subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(env_file), "NODE"], timeout=60, check=False, capture_output=True,
-                   env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), PROC_STAT=str(tmp_path / "stat"),
+                   env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), API=str(api), PROC_STAT=str(tmp_path / "stat"), CGROUP=str(tmp_path),
                             NODE_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path)))
     calls = (tmp_path / "calls").read_text().split()
     assert calls[-len(expected):] == expected if expected else not calls
