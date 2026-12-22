@@ -57,6 +57,7 @@ services:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?VITE_API_BASE_URL을 설정해 주세요}
         VITE_OPTIONAL_FEATURES: ${OPTIONAL_FEATURES:-true}
         VITE_DEMO_ACCOUNTS: ${VITE_DEMO_ACCOUNTS:-true}
+        VITE_QA_TOOLS: ${QA_TOOLS:-false}
     ports: !override
       - "127.0.0.1:${SERVER_WEB_PORT:-15173}:80"
     depends_on:

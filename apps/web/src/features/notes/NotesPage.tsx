@@ -106,8 +106,8 @@ function Frame({ title = "알림장", sub, step, stage, back = false, head, chil
   );
 }
 
-/** 시연 계정이 켜진 빌드(QA·시연 서버)에서만 보인다. 최종 제출본(VITE_DEMO_ACCOUNTS=false)에서는 나오지 않는다 */
-const QA_TOOLS = import.meta.env.VITE_DEMO_ACCOUNTS !== "false";
+/** 서버 QA 도구(QA_TOOLS)가 켜진 빌드에서만 보인다. 서버 값이 웹 빌드의 VITE_QA_TOOLS로 같이 들어간다 */
+const QA_TOOLS = import.meta.env.VITE_QA_TOOLS === "true" || import.meta.env.VITE_QA_TOOLS === "1";
 
 /** QA 전용: 오늘 알림장을 모두 지우고 처음부터 다시 시험한다(API 71). 서버의 QA 도구가 꺼져 있으면 쓸 수 없다고 알려 준다 */
 function QaReset() {
