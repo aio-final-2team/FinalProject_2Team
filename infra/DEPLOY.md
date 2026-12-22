@@ -18,6 +18,9 @@
 [폰 앱 APK/IPA] ────┘      ├─ web        React + nginx      (컨테이너 :80)
                            ├─ api        FastAPI            (컨테이너 :8000)
                            └─ db         PostgreSQL+pgvector (컨테이너 :5432, 외부 비공개)
+                                  ▲
+                                  │ 같은 VPC의 사설 주소(DB·Redis·사진 폴더)
+                           [GPU 서버] 사진이 몰릴 때만 켜져서 worker-media를 하나 더 돌려요 (5-8)
 ```
 
 - 서버에서는 루트의 `compose.yaml`로 `web`, `api`, `db` 세 서비스를 띄웁니다. 원장 현황은 같은 React 앱의 역할별 화면에서 제공합니다.
@@ -61,6 +64,7 @@
 | 443 | 0.0.0.0/0 | HTTPS |
 | 8000 | `TODO` | 리버스 프록시 적용 전 임시 개방 여부 결정 |
 | **5432** | **열지 않음** | DB는 외부 노출 금지 |
+| 5432·6379·2049 | GPU 서버의 보안그룹만 | GPU 서버를 붙였을 때만. DB·Redis·사진 폴더(5-8) |
 
 ### 3-4. 도메인 · HTTPS (`TODO`)
 - iOS 앱은 `http://` 접속을 기본으로 막으므로 **HTTPS가 필수**입니다.
@@ -105,6 +109,10 @@
 | `WORKER_CONCURRENCY`·`MEDIA_WORKER_CONCURRENCY` | 문의·알림장 작업과 사진·영상 작업을 몇 개까지 같이 할지 | 기본 4·1. 사진을 여러 장 같이 정리하려면 `PHOTO_INFER_CONCURRENCY`도 같이 올려요 | 서버 `.env.server` |
 | `PHOTO_INFER_CONCURRENCY` | 얼굴 찾기를 몇 장까지 같이 돌릴지 | 기본 1. 미디어 동시 수보다 크게 잡아도 더 빨라지지 않아요 | 서버 `.env.server` |
 | `PHOTO_INFER_THREADS` | 사진 한 장의 얼굴 찾기에 쓸 스레드 수 | 기본 0(물리 코어 수). 컨테이너 `cpus` 한도를 모르고 잡으니, 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
+| `GPU_LINK_IP` | 이 서버의 사설 주소. 적으면 DB·Redis를 이 주소로도 열어 GPU 서버가 붙어요 | 비우면 GPU 서버를 쓰지 않고 지금과 똑같이 돌아요. 5-8 | 서버 `.env.server` |
+| `GPU_INSTANCE_ID` | 켜고 끌 GPU 서버. 여러 대면 쉼표로 이어요 | 기본 빈 값 | 서버 `.env.server` |
+| `GPU_START_AT`·`GPU_STOP_AFTER` | 밀린 일이 몇 개일 때 켜고, 다 끝난 뒤 몇 초 있다 끌지 | 기본 100·180 | 서버 `.env.server` |
+| `GPU_WORKER_CONCURRENCY` | GPU 서버가 사진을 몇 장까지 같이 정리할지 | 기본 8 | 서버 `.env.server` |
 | `GROWTH_VIDEO_THREADS` | 성장 영상 하나를 만들 때 쓸 스레드 수 | 기본 1 | 서버 `.env.server` |
 | `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5. 몰릴 때는 10개를 더 빌려서 최대 15개예요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(100)를 넘지 않게 해요 | 서버 `.env.server` |
 | `OMP_NUM_THREADS` | 자료 검색 모델(bge-m3)이 쓸 스레드 수 | 비우면 물리 코어 수. 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
@@ -331,6 +339,48 @@ worker-media는 시작할 때 모델을 한 번 읽어요. 실패하면 경고�
 
 모델 키 없음·30초 초과·잘못된 JSON/응답은 503 `AI_UNAVAILABLE`로 돌려주며 자동 재시도는 없어요. 30초가 지나면 API 대기는 끝나지만 이미 시작한 SDK 호출까지 강제 종료하지는 않아요. LangSmith에는 `알림장 활동 글 제안` 이름만 남기고 이미지·선생님 메모·관찰 본문·응답을 남기지 않아요. 성공 이력도 사진 수·후보 수·제공자만 담아요. 계약·예시는 [API 설계 3.65](../Docs/Step2/API_설계_문서.md#365-알림장-활동-글-제안--api-136)를 봐요. 검증은 mock·가짜 OpenAI 클라이언트로 하고 실제 외부 호출은 하지 않아요.
 
+### 5-8. 사진이 몰릴 때만 GPU 서버 켜기
+
+평소에는 기본 서버가 사진을 정리해요. 밀린 일이 `GPU_START_AT`개가 되면 꺼 둔 GPU 서버를 켜서 같이 정리하고, 다 끝나고 `GPU_STOP_AFTER`초가 지나면 꺼요. `GPU_LINK_IP`를 비워 두면 아무것도 바뀌지 않아요.
+
+- **GPU 서버가 없어도 사진은 정리돼요.** 못 켜지거나 도중에 죽어도 기본 서버의 worker-media가 남은 사진을 계속 가져가요. GPU 서버가 붙잡고 있던 사진은 잠금이 풀린 뒤 5분 주기 점검이 다시 보내요.
+- **켜진 채로 남지 않아요.** 10분 동안 끝낸 일이 없으면 GPU 서버가 스스로 꺼져요. 켜고 끄는 스크립트나 기본 서버가 멈췄을 때도 같아요.
+- **판이 어긋나지 않아요.** GPU 서버는 기본 서버의 작업 폴더와 `.env.server`를 읽기 전용으로 붙여서 써요. 라이브러리가 바뀐 배포 뒤 처음 켜질 때만 이미지를 다시 만들어서 몇 분 늦어요. 급하지 않을 때 한 번 켜 두면 스스로 만들고 꺼져요.
+- **사진 폴더는 기본 서버의 볼륨 그대로예요.** NFS로 보여 주기만 해서 백업 위치도 그대로예요.
+- **늘릴 때**는 GPU 서버를 하나 더 만들고 `GPU_INSTANCE_ID`에 쉼표로 이어 적어요. 밀린 일이 `GPU_START_AT`의 두 배가 되면 두 번째까지 켜요. `policy.json`의 대상과 아래 `yuchion.exports`에도 한 줄씩 더해요.
+
+**붙이기.** 기본 서버와 같은 서브넷에 `g4dn.xlarge`를 만들어요. 이미지는 `Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)`, 스스로 꺼질 때 동작은 `stop`이에요. 보안그룹은 새로 만들고, 기본 서버의 보안그룹에서 5432·6379·2049를 그 보안그룹에만 열어요.
+
+기본 서버에는 `infra/gpu-worker/policy.json`(GPU 서버 켜기·끄기만)을 넣은 IAM 역할을 붙이고 AWS CLI를 깔아요. 그다음 `.env.server`에 `GPU_LINK_IP`와 `GPU_INSTANCE_ID`를 적고 아래를 실행해요. 배포할 때 DB·Redis 컨테이너가 새로 만들어져서 잠깐 끊겨요.
+
+```bash
+# 기본 서버. GPU_IP는 GPU 서버의 사설 주소예요.
+sudo apt-get install -y nfs-kernel-server && sudo mkdir -p /etc/exports.d
+media=$(sudo docker volume inspect -f '{{.Mountpoint}}' yuchion-server_media_data)
+printf '%s\n' "$CHECKOUT_DIR $GPU_IP(ro,sync,no_subtree_check,no_root_squash)" \
+  "$media $GPU_IP(rw,sync,no_subtree_check,no_root_squash)" | sudo tee /etc/exports.d/yuchion.exports
+sudo exportfs -ra
+infra/team-server/deploy.sh
+
+# GPU 서버. BASE_IP는 기본 서버의 사설 주소, BASE_MEDIA는 위 media 값이에요.
+sudo apt-get install -y nfs-common
+printf '%s\n' "BASE_IP=$BASE_IP" "BASE_CHECKOUT=$CHECKOUT_DIR" "BASE_MEDIA=$BASE_MEDIA" | sudo tee /etc/yuchion-gpu.env
+sudo mkdir -p /mnt/yuchion/app && sudo mount -t nfs4 -o ro "$BASE_IP:$CHECKOUT_DIR" /mnt/yuchion/app
+sudo install -m 755 /mnt/yuchion/app/infra/gpu-worker/worker.sh /usr/local/bin/yuchion-gpu-worker
+sudo install -m 644 /mnt/yuchion/app/infra/gpu-worker/yuchion-gpu-worker.service /etc/systemd/system/
+sudo systemctl enable --now yuchion-gpu-worker   # 이미지를 만들고 일꾼을 띄운 뒤, 할 일이 없으면 10분 뒤 꺼져요
+
+# 다시 기본 서버. 켜고 끄기를 시작해요.
+sudo install -m 644 infra/gpu-worker/yuchion-gpu-switch.service /etc/systemd/system/
+sudo systemctl enable --now yuchion-gpu-switch
+```
+
+**확인.** 언제 켜고 껐는지는 기본 서버의 `journalctl -u yuchion-gpu-switch`, 일꾼은 GPU 서버의 `journalctl -u yuchion-gpu-worker`에 남아요. `.env.server`에서 `GPU_START_AT` 같은 값을 바꾸면 `sudo systemctl restart yuchion-gpu-switch`로 다시 읽게 해요.
+
+**떼기.** `sudo systemctl disable --now yuchion-gpu-switch`로 멈추고 GPU 서버를 끈 뒤, `.env.server`의 `GPU_LINK_IP`를 비우고 배포해요.
+
+**롤백·복원 전에는 GPU 서버부터 꺼요.** GPU 서버는 이미지가 아니라 작업 폴더의 코드를 읽어서, `:prev` 이미지로만 되돌리면 두 서버의 코드가 달라져요. `sudo systemctl stop yuchion-gpu-switch`로 멈추고 GPU 서버를 끈 다음 7장을 따라요. 7장의 Compose 명령에는 `-f infra/gpu-worker/compose.link.yaml`을 더해야 GPU 서버를 다시 쓸 수 있어요.
+
 ## 6. 배포 확인
 
 API 기준 주소를 `API_BASE_URL`, 웹 주소를 `WEB_BASE_URL`로 정해요.
@@ -507,3 +557,4 @@ npx cap sync ios
 | 2026-12-03 | 태웅 | 7-1에 새 판이 DB를 먼저 올려놓고 꺼졌을 때의 순서(앞으로 가기 / DB 내리고 `:prev` / 백업 복원)를 더했어요(#433). CI가 빌드한 이미지로 서버를 켜 보는 검사도 같이 넣었어요. |
 | 2026-12-09 | 태웅 | LangSmith 추적을 계정 여러 곳에 함께 쌓는 `LANGSMITH_RUNS_ENDPOINTS`를 Compose 공통 전달·환경값 표·5-5에 더했어요. |
 | 2026-12-22 | 태웅 | 4장 표에 서버 코어·메모리에 맞추는 값(작업 동시 수, 얼굴 찾기 동시 수·스레드, 영상·검색 모델 스레드, DB 연결 수, 컨테이너 CPU·메모리 한도)을 더했어요. 비워 두면 전과 같아요. |
+| 2026-12-23 | 태웅 | 5-8에 사진이 몰릴 때만 GPU 서버를 켜고 끄는 법, 붙이기·떼기, 롤백 전에 할 일을 더했어요. `GPU_LINK_IP`를 비우면 전과 같아요. |

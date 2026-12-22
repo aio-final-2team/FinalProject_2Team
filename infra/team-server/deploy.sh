@@ -40,11 +40,9 @@ while IFS= read -r image; do
         echo "직전 이미지를 남겼어요: ${image%:*}:prev"
     fi
 done <<< "$built"
+# 마이그레이션이 도는 동안 GPU 서버의 옛 일꾼이 DB에 쓰지 않게 먼저 멈춰요. 배포가 실패하면 멈춘 채로 두고 기본 서버가 사진을 정리해요.
+if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh pause; fi
 "${compose[@]}" up -d --build
-# 켜져 있던 GPU 서버의 일꾼은 옛 코드를 물고 있어요. 하던 사진을 마치고 끝내게 하면 worker.sh가 새 코드로 다시 띄워요.
-if [[ -n "$gpu" ]]; then
-    "${compose[@]}" exec -T worker python -c 'from app.worker import celery_app; celery_app.control.broadcast("shutdown", pattern="gpu@*", matcher="glob")' ||
-        echo "GPU 일꾼에게 알리지 못했어요. GPU 서버가 켜져 있으면 껐다 켜 주세요." >&2
-fi
+if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh publish "$env_file"; fi
 "${compose[@]}" ps
 echo '기동을 요청했어요. tools/smoke.sh "$API_BASE_URL"로 API 흐름을 확인해 주세요.'

@@ -8,7 +8,7 @@ Wants=network-online.target
 [Service]
 ExecStart=/usr/local/bin/yuchion-gpu-worker
 # 서버가 꺼질 때 하던 사진을 마치고 끝내요.
-ExecStop=-/usr/bin/docker stop -t 60 yuchion-server-worker-media-1
+ExecStop=-/bin/sh -c "docker ps -q --filter label=com.docker.compose.project=yuchion-gpu | xargs -r docker stop -t 60"
 TimeoutStopSec=90
 Restart=always
 RestartSec=10

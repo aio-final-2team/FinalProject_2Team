@@ -5,6 +5,8 @@ After=docker.service network-online.target
 Wants=network-online.target
 
 [Service]
+User=ubuntu
+StateDirectory=yuchion-gpu-switch
 ExecStart=/home/ubuntu/yuchion/infra/gpu-worker/switch.sh /home/ubuntu/yuchion/infra/team-server/.env.server
 Restart=always
 RestartSec=10
