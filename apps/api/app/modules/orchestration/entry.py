@@ -29,7 +29,7 @@ from app.modules.notifications.notifications import followup_event as _followup_
 from app.modules.memories.records import draft_run
 from app.modules.consultations.event_checks import CalendarEvent, review_payload
 from app.modules.orchestration import flow_audit, store
-from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, Report, RoleResult, WorkItem
+from app.modules.orchestration.interfaces import CardDraft, HoldCode, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import audit, commands, supervisor
 from app.modules.requests.events import record, set_status
@@ -455,12 +455,20 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 store.complete(conn, org, claim, RoleResult(result.item))
                 raise _Superseded
             verify = redraft.recheck_reply if result.item.work_type == req["type"] else _verified
-            checked = verify(conn, self.event.scope, result)
+            ready = _failed_to_teacher(result, req["type"])
+            checked = verify(conn, self.event.scope, ready)
             if checked is not result:
-                # 같은 선점과 트랜잭션에 보류한 결과만 저장하고 옛 문안 저장은 중단한다.
+                # 같은 선점과 트랜잭션에 바꾼 결과만 저장하고 원래 결과의 저장은 중단한다.
                 owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=store)
+                shared = None
+                if ready is not result:
+                    record(conn, req, "checked", handoff_reason="ai_failed", dispatch_id=str(claim.dispatch_id))
+                    owners = replace(owners, store=_Ports(store, complete=store.fail))
+                    if not ready.reports and (shared := _failed_card(conn, org, claim.dispatch_id)):
+                        owners = replace(owners, cards=_Ports(cards, save_card=lambda *_: shared))
                 _save(owners, self.event, claim, checked, self.inputs)
-                _advance(conn, req, claim, checked)
+                if not shared:
+                    _advance(conn, req, claim, checked)
                 raise _Superseded
             if result.item in self.timeouts:
                 record(conn, req, "checked", handoff_reason="ai_timeout", dispatch_id=str(claim.dispatch_id))
@@ -518,14 +526,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             if item.work_type == "consultation" and part != self.body:
                 self.ports = replace(self.ports, schedule=owner_ports(consult_body=part).schedule)
             if reason := BY_HAND.get(fields.get("by_hand")):
-                if item.work_type in ("inquiry", "complaint"):
-                    result = _manual(item, reason)
-                elif event.request_type == item.work_type:
-                    # 상담 접수의 공개 카드는 보호자에게 갈 글이라 문안을 비워 둔다.
-                    draft, = _manual(replace(item, work_type="inquiry"), reason).cards
-                    result = RoleResult(item, (replace(draft, kind="needs_info"),))
-                else:
-                    result = RoleResult(item, needs_info=(reason,))
+                result = _to_teacher(item, event.request_type, reason)
             else:
                 result, = run_worker(self.ports, event, [(item, part, fields)],
                                      dict(self.inputs, claims={item: self.root}), None)
@@ -633,6 +634,41 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 def _manual(item, problem):
     check = dict(passed=False, issues=[dict(field="출처", problem=problem)], attempt=0)
     return RoleResult(item, (CardDraft("reply_draft", "manual", {"check_result": check}),))
+
+
+def _to_teacher(item, request_type, reason):
+    """AI 초안 없이 담임이 직접 처리할 항목이다."""
+    if item.work_type in ("inquiry", "complaint"):
+        return _manual(item, reason)
+    if item.work_type == request_type:
+        # 상담 접수의 공개 카드는 보호자에게 갈 글이라 문안을 비워 둔다.
+        draft, = _manual(replace(item, work_type="inquiry"), reason).cards
+        return RoleResult(item, (replace(draft, kind="needs_info"),))
+    return RoleResult(item, needs_info=(reason,))
+
+
+def _failed_to_teacher(result, request_type):
+    """도구나 모델 장애로 끝난 회신·상담은 3분 초과와 같이 담임에게 넘긴다. 투약·귀가는 접수 화면에 이미 있다."""
+    rest = tuple(h for h in result.holds if h.code != HoldCode.TOOL_FAILURE)
+    if (result.item.work_type not in supervisor.RISK_TYPES or result.cards or result.needs_info
+            or len(rest) == len(result.holds)):
+        return result
+    from app.modules.requests.runner import HANDOFF_FACTS
+
+    empty = _to_teacher(result.item, request_type, HANDOFF_FACTS["ai_failed"])
+    # 장애 보류를 남기면 담임이 카드에서 답을 보낼 수 없다.
+    return replace(result, cards=empty.cards, needs_info=empty.needs_info, holds=rest)
+
+
+def _failed_card(conn, org, key):
+    """한 글의 문의 여럿이 함께 실패하면 먼저 만든 빈 답장 카드와 알림을 같이 쓴다."""
+    return conn.scalar(text("""
+        SELECT r.card_id FROM agent_dispatch d JOIN agent_dispatch s
+          ON (s.org_id,s.incident_id,s.input_version,s.work_type)=(d.org_id,d.incident_id,d.input_version,d.work_type)
+        JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(s.org_id,s.id)
+        WHERE d.org_id=:org AND d.id=:key AND s.id<>d.id AND s.status='failed' AND r.card_id IS NOT NULL
+          AND (r.kind,r.purpose,r.status)=('reply_draft','manual','pending') LIMIT 1
+    """), dict(org=org, key=key))
 
 
 def _item(row):
