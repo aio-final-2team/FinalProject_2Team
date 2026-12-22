@@ -557,7 +557,7 @@ def send(user, body):
         for note in selected:
             connection.execute(text("UPDATE daily_notes SET status='sent', sent_at=:now,content=CAST(:content AS jsonb) WHERE id=:id AND org_id=:org"),
                                {"id": note["id"], "org": user.org_id, "now": now, "content": json.dumps(note["content"])})
-            audit.sent(connection, note, user.id, now, snapshot)
+            audit.sent(connection, note, user.id, now, snapshot, entry["supplies"])
             _notify_guardians(connection, note, "note_sent", f"daily_note:{note['id']}", now)
         if not any(c["status"] != "sent" for c in batch_view(connection, entry["id"], user.org_id)["children"]):
             if review.active(connection, entry["id"]):
