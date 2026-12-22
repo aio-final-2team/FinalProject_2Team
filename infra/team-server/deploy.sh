@@ -45,7 +45,8 @@ done <<< "$built"
 if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh pause; fi
 # 추가 서버가 일꾼만 띄울 때도 이미지는 api에서 만들어요.
 if [[ -n "$node" ]]; then "${compose[@]}" build api; fi
-if "${compose[@]}" config --services | grep -qx api2; then
+services=$("${compose[@]}" config --services)
+if [[ " ${services//$'\n'/ } " == *" api2 "* ]]; then
     # API가 둘인 서버(DEPLOY.md 5-11). 옛 API가 새 DB에서도 도는 배포면 하나씩 바꿔요. 새것이 안 뜨면 여기서 멈추고 남은 옛것이 계속 답해요.
     "${compose[@]}" build
     if [[ $("${compose[@]}" ps --status running --services | grep -cE '^api2?$') == 2 ]] &&
