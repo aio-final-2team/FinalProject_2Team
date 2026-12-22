@@ -96,7 +96,8 @@ def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
     repo, node, share = (tmp_path / name for name in ("repo", "node", "share"))
     for path in (node, share):
         path.mkdir()
-    for name in ("compose.yaml", "infra/team-server/compose.server.yaml", "infra/gpu-worker/share.sh", "apps/api/Dockerfile"):
+    for name in ("compose.yaml", "infra/team-server/compose.server.yaml", "infra/team-server/compose.sh", "infra/gpu-worker/share.sh",
+                 "apps/api/Dockerfile"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name)
     for name in ("agents", "tools", "data", "db"):
@@ -112,11 +113,12 @@ def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
     (tmp_path / "aws").write_text(f'#!/bin/bash\necho "$2 $4" >> {tmp_path}/calls; echo 1\n')
     for name in ("docker", "aws"):
         (tmp_path / name).chmod(0o755)
-    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", GPU_SHARE_DIR=str(share), NODE_SHARE_DIR=str(node))
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", GPU_SHARE_DIR=str(share), NODE_SHARE_DIR=str(node),
+               SERVER_ENV_FILE=str(env_file))
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "t"]):
         subprocess.run([*git, *args], check=True)
-    subprocess.run(["bash", str(repo / "infra/gpu-worker/share.sh"), "publish", str(env_file)], env=env, check=True)
+    subprocess.run(["bash", str(repo / "infra/gpu-worker/share.sh"), "publish"], env=env, check=True)
     made = node / "app/infra/team-server/.env.server"
     values = dict(line.split("=", 1) for line in made.read_text().splitlines())
     assert made.stat().st_mode & 0o077 == 0 and (node / "ready").exists()
@@ -163,18 +165,16 @@ def test_node_switch_follows_one_minute_cpu_and_waiting_work(tmp_path, cpu, api,
     assert calls.count("start") <= 1
 
 
-@pytest.mark.parametrize("connections,code", [("3 1 0", 0), ("2", 1)])
-def test_deploy_waits_until_the_node_leaves_the_database(tmp_path, connections, code):
-    # 옛 코드로 돌던 추가 서버가 새 DB에 쓰지 않게, 연결이 다 끊긴 뒤에만 배포가 이어져요.
+@pytest.mark.parametrize("answers,code", [(False, 0), (True, 1)])
+def test_deploy_stops_while_the_node_still_answers(tmp_path, answers, code):
+    # 갑자기 꺼진 서버의 연결은 넘어가지만, 아직 답하는 추가 서버를 두고 가면 옛 코드가 새 DB에 써요.
     (tmp_path / "ready").touch()
-    (tmp_path / "left").write_text("\n".join(connections.split()) + "\n")
-    for name, body in {"sleep": "exit 0",
-                       "docker": 'head -1 "$T/left"; [ "$(wc -l < "$T/left")" -gt 1 ] && sed -i 1d "$T/left"; exit 0'}.items():
+    for name, body in {"docker": "exit 0", "curl": f"exit {0 if answers else 7}"}.items():
         (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
         (tmp_path / name).chmod(0o755)
     env_file = tmp_path / "server.env"
-    env_file.write_text("COMPOSE_PROJECT_NAME=test\nNODE_IP=10.0.0.5\n")
-    result = subprocess.run(["bash", str(ROOT / "infra/gpu-worker/share.sh"), "pause", str(env_file)], timeout=60, check=False,
-                            env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path),
+    env_file.write_text("COMPOSE_PROJECT_NAME=test\nNODE_IP=10.0.0.5\nSERVER_API_PORT=18000\n")
+    result = subprocess.run(["bash", str(ROOT / "infra/gpu-worker/share.sh"), "pause"], timeout=60, check=False,
+                            env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", SERVER_ENV_FILE=str(env_file),
                                      GPU_SHARE_DIR=str(tmp_path), NODE_SHARE_DIR=str(tmp_path)))
     assert result.returncode == code and not (tmp_path / "ready").exists()

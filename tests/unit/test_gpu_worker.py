@@ -64,7 +64,7 @@ def test_share_publishes_committed_code_and_only_the_values_photos_need(tmp_path
     repo, share = tmp_path / "repo", tmp_path / "share"
     share.mkdir()
     env_file = repo / "infra/team-server/.env.server"
-    for name in ("compose.yaml", "infra/team-server/compose.server.yaml", "infra/gpu-worker/share.sh", "apps/api/Dockerfile",
+    for name in ("compose.yaml", "infra/team-server/compose.server.yaml", "infra/team-server/compose.sh", "infra/gpu-worker/share.sh", "apps/api/Dockerfile",
                  "apps/api/requirements.txt", "agents/__init__.py", "tools/ci_tests.py", "data/fixtures/README.md", "db/__init__.py"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name) if (ROOT / name).exists() else (repo / name).touch()
@@ -185,7 +185,7 @@ def test_switch_does_not_start_while_paused_or_over_the_daily_limit(tmp_path, bl
     (tmp_path / "calls").touch()
     if blocked == "하루 한도":
         (tmp_path / "ready").touch()
-        today = subprocess.run(["date", "+%F"], capture_output=True, text=True, check=True).stdout.strip()
+        today = subprocess.run(["date", "+%F"], env=dict(os.environ, TZ="Asia/Seoul"), capture_output=True, text=True, check=True).stdout.strip()
         (tmp_path / today).write_text("600\n")
     env_file = tmp_path / "server.env"
     env_file.write_text("COMPOSE_PROJECT_NAME=test\nGPU_INSTANCE_ID=i-1\nGPU_START_AT=100\nGPU_DAILY_MINUTES=10\n")
@@ -193,3 +193,45 @@ def test_switch_does_not_start_while_paused_or_over_the_daily_limit(tmp_path, bl
                    env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path)))
     # 한도를 넘으면 켜진 셈 친 서버를 한 번 끄고, 그 뒤로는 켜지 않아요.
     assert (tmp_path / "calls").read_text().split() == (["stop-instances"] if blocked == "하루 한도" else [])
+
+
+def test_switch_keeps_the_server_on_while_a_new_image_is_built(tmp_path):
+    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; [ $n -le 3 ]',
+                       "docker": "echo 0", "aws": 'echo "$2" >> "$T/calls"; echo running stopping'}.items():
+        (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    for name in ("calls", "ready", "building"):
+        (tmp_path / name).touch()
+    env_file = tmp_path / "server.env"
+    env_file.write_text("COMPOSE_PROJECT_NAME=test\nGPU_INSTANCE_ID=i-1\nGPU_STOP_AFTER=0\n")
+
+    def run():
+        (tmp_path / "n").unlink(missing_ok=True)
+        subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(env_file)], timeout=30, check=False, capture_output=True,
+                       env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path)))
+        return (tmp_path / "calls").read_text().split()
+
+    assert run() == []
+    os.utime(tmp_path / "building", (0, 0))  # 오래된 표시는 무시하고 꺼요
+    assert run() == ["stop-instances"]
+
+
+@pytest.mark.parametrize("waits", [3, 0])
+def test_pause_waits_until_the_gpu_worker_is_disconnected(tmp_path, waits):
+    root = tmp_path / "repo"
+    for name in ("infra/gpu-worker/share.sh", "infra/team-server/compose.sh"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / name, root / name)
+    (root / "infra/team-server/.env.server").touch()
+    (tmp_path / "exports").write_text("/srv/yuchion-gpu 172.31.0.9(ro)\n/media 172.31.0.9(ro)\n")
+    (tmp_path / "ready").touch()
+    (tmp_path / "waited").touch()
+    (tmp_path / "docker").write_text('#!/bin/bash\n[[ "$*" == *redis-cli* ]] && echo "id=1 addr=172.18.0.4:5 name="\n'
+                                     f'[[ "$*" == *redis-cli* && $(wc -l < "$T/waited") -lt {waits} ]] && echo "id=2 addr=172.31.0.9:5 name="\nexit 0\n')
+    (tmp_path / "sleep").write_text('#!/bin/bash\necho >> "$T/waited"\n')
+    for name in ("docker", "sleep"):
+        (tmp_path / name).chmod(0o755)
+    subprocess.run(["bash", str(root / "infra/gpu-worker/share.sh"), "pause"], check=True, timeout=30,
+                   env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), GPU_EXPORTS=str(tmp_path / "exports")))
+    assert not (tmp_path / "ready").exists()
+    assert (tmp_path / "waited").read_text().count("\n") == waits

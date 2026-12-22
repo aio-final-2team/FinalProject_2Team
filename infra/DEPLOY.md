@@ -203,14 +203,11 @@ infra/team-server/deploy.sh
 # infra/team-server/deploy.sh "$SERVER_ENV_FILE"
 ```
 
-기동·상태 조회에 사용하는 Compose 옵션은 아래와 같아요. 이후 확인·백업·롤백에도 같은 옵션을 써요.
-GPU 서버를 붙인 서버(5-8)라면 `-f infra/gpu-worker/compose.link.yaml`도 더해요. 빼고 실행하면 GPU 서버가 DB·Redis에 붙지 못해요.
+기동·상태 조회는 `infra/team-server/compose.sh`로 해요. `.env.server`를 읽고 이 서버에 맞는 Compose 파일을 골라 `docker compose`를 불러요. 이후 확인·백업·롤백에도 같은 파일을 써요.
 
 ```bash
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml up -d --build
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml ps
+infra/team-server/compose.sh up -d --build
+infra/team-server/compose.sh ps
 ```
 
 **팀 서버 자동 반영.** `develop`에 PR이 머지되면 자동 배포가 그 커밋을 팀 서버에 `deploy.sh`로 올리고 디스코드 #일반에 결과를 알려요.
@@ -247,7 +244,7 @@ DB 모드는 설정 검사 → `alembic upgrade head` → 데모 시드 → API 
 **켜는 법.** `.env.server`에 `ANSWER_WRITER=graph`를 넣고 api·worker만 다시 만들어요. 이미지는 다시 빌드하지 않고 db·redis도 건드리지 않아요. beat는 정해진 시각에 작업을 넘기기만 하고 답변 초안을 쓰지 않아서, beat의 값은 옛것이어도 괜찮아요. 다만 api가 다시 뜨는 몇 초 동안은 요청이 실패할 수 있어요.
 
 ```bash
-compose=(docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml)
+compose=(infra/team-server/compose.sh)
 "${compose[@]}" up -d --no-build --no-deps api worker
 "${compose[@]}" exec worker printenv ANSWER_WRITER   # graph
 curl "$API_BASE_URL/health"
@@ -351,35 +348,42 @@ worker-media는 시작할 때 모델을 한 번 읽어요. 실패하면 경고�
 
 - **GPU 서버가 없어도 사진은 정리돼요.** 못 켜지거나 도중에 죽어도 기본 서버의 worker-media가 남은 사진을 계속 가져가요. GPU 서버가 붙잡고 있던 사진은 잠금이 풀린 뒤 5분 주기 점검이 다시 보내요.
 - **켜진 채로 남지 않아요.** 10분 동안 끝낸 일이 없으면 GPU 서버가 스스로 꺼져요. 하루에 켜 두는 시간도 `GPU_DAILY_MINUTES`분까지예요.
-- **끄는 중에는 다시 켤 수 없어요.** AWS가 GPU 서버를 다 끄는 데 8분쯤 걸리기도 해요. 그동안 또 몰리면 기본 서버가 먼저 정리하고, 다 꺼지면 다시 켜요.
+- **끄는 중에는 다시 켤 수 없어요.** AWS가 GPU 서버를 다 끄는 데 6분쯤 걸려요. 그동안 또 몰리면 기본 서버가 먼저 정리하고, 다 꺼지면 다시 켜요.
 - **배포한 판과 늘 같아요.** `deploy.sh`가 커밋된 코드와 사진 정리에 필요한 값만 `/srv/yuchion-gpu`에 내보내고, GPU 서버는 그 폴더를 읽기 전용으로 붙여요. `.env.server`와 백업은 보이지 않아요. 배포하는 동안에는 GPU 일꾼이 멈췄다가 끝나면 새 코드로 다시 떠요.
 - **라이브러리가 바뀐 배포**에서는 GPU 서버를 한 번 켜서 이미지를 미리 만들어요. 다 만들고 할 일이 없으면 스스로 꺼져요.
 - **사진 폴더는 기본 서버의 볼륨 그대로예요.** GPU 서버에는 읽기 전용으로 보여 주기만 해서 백업 위치도 그대로예요. 결과 파일을 쓰는 성장 영상은 기본 서버만 만들어요.
 - **늘릴 때**는 GPU 서버를 하나 더 만들고 `GPU_INSTANCE_ID`에 쉼표로 이어 적어요. 밀린 사진이 `GPU_START_AT`의 두 배가 되면 두 번째까지 켜요. `policy.json`의 대상과 아래 `yuchion.exports`에도 한 줄씩 더해요.
 
-**붙이기.** 기본 서버와 같은 서브넷에 `g4dn.xlarge`를 만들어요. 이미지는 `Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)`, 스스로 꺼질 때 동작은 `stop`이에요. 보안그룹은 새로 만들고, 기본 서버의 보안그룹에서 5432·6379·2049를 그 보안그룹에만 열어요.
+**붙이기.** 기본 서버와 같은 서브넷에 `g4dn.xlarge`를 만들어요. 이미지는 `Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)`, 디스크는 gp3 75GB, 스스로 꺼질 때 동작은 `stop`이에요. 보안그룹은 새로 만들고, 기본 서버의 보안그룹에서 5432·6379·2049를 그 보안그룹에만 열어요.
 
-기본 서버에는 `infra/gpu-worker/policy.json`(적어 둔 GPU 서버 켜기·끄기만)을 넣은 IAM 역할을 붙이고 AWS CLI를 깔아요. **역할을 붙이기 전에 메타데이터 홉 제한을 1로 바꿔요.** 2면 컨테이너 안에서도 역할의 열쇠를 가져갈 수 있어요. 그다음 `.env.server`에 `GPU_LINK_IP`와 `GPU_INSTANCE_ID`를 적고 아래를 실행해요. DB·Redis 컨테이너가 새로 만들어져서 잠깐 끊겨요.
+기본 서버에는 `infra/gpu-worker/policy.json`(적어 둔 GPU 서버 켜기·끄기만)을 넣은 IAM 역할을 붙여요. 파일의 `ACCOUNT_ID`와 `GPU_INSTANCE_ID` 두 곳을 실제 값으로 바꿔서 넣어요. **역할을 붙이기 전에 메타데이터 홉 제한을 1로 바꿔요.** 2면 컨테이너 안에서도 역할의 열쇠를 가져갈 수 있어요. 그다음 `.env.server`에 `GPU_LINK_IP`와 `GPU_INSTANCE_ID`를 적고 아래를 실행해요. DB·Redis 컨테이너가 새로 만들어져서 잠깐 끊겨요.
 
 ```bash
 # AWS 관리 권한이 있는 컴퓨터
 aws ec2 modify-instance-metadata-options --instance-id "$BASE_ID" --http-tokens required --http-put-response-hop-limit 1
 
-# 기본 서버. GPU_IP는 GPU 서버의 사설 주소예요.
-sudo apt-get install -y nfs-kernel-server
+# 기본 서버. GPU_IP는 GPU 서버의 사설 주소예요. 비어 있으면 폴더가 아무에게나 열리니 멈춰요.
+: "${GPU_IP:?GPU 서버의 사설 주소를 넣어 주세요}"
+sudo apt-get update -q && sudo apt-get install -y nfs-kernel-server unzip
+curl -fsSo /tmp/awscli.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+unzip -q /tmp/awscli.zip -d /tmp && sudo /tmp/aws/install --update   # /usr/local/bin/aws
+# 다시 켜질 때 사설 주소가 늦게 잡혀도 DB·Redis 컨테이너가 뜨게 해요. 없으면 서비스 전체가 못 뜰 수 있어요.
+echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-yuchion.conf && sudo sysctl -q --system
 sudo install -d -o ubuntu /srv/yuchion-gpu && sudo mkdir -p /etc/exports.d
 media=$(sudo docker volume inspect -f '{{.Mountpoint}}' yuchion-server_media_data)
 printf '%s\n' "/srv/yuchion-gpu $GPU_IP(ro,sync,no_subtree_check,no_root_squash)" \
-  "$media $GPU_IP(ro,sync,no_subtree_check)" | sudo tee /etc/exports.d/yuchion.exports
+  "${media:?} $GPU_IP(ro,sync,no_subtree_check)" | sudo tee /etc/exports.d/yuchion.exports
 sudo exportfs -ra
 infra/team-server/deploy.sh   # /srv/yuchion-gpu/app과 ready가 생겨요
 
 # GPU 서버. BASE_IP는 기본 서버의 사설 주소, BASE_MEDIA는 위 media 값이에요.
-sudo apt-get install -y nfs-common
+: "${BASE_IP:?기본 서버의 사설 주소를 넣어 주세요}" "${BASE_MEDIA:?위 media 값을 넣어 주세요}"
+sudo apt-get update -q && sudo apt-get install -y nfs-common
 printf '%s\n' "BASE_IP=$BASE_IP" "BASE_MEDIA=$BASE_MEDIA" | sudo tee /etc/yuchion-gpu.env
-sudo mkdir -p /mnt/yuchion/share && sudo mount -t nfs4 -o ro "$BASE_IP:/srv/yuchion-gpu" /mnt/yuchion/share
-sudo install -m 755 /mnt/yuchion/share/app/infra/gpu-worker/worker.sh /usr/local/bin/yuchion-gpu-worker
-sudo install -m 644 /mnt/yuchion/share/app/infra/gpu-worker/yuchion-gpu-worker.service /etc/systemd/system/
+sudo mount -t nfs4 -o ro "$BASE_IP:/srv/yuchion-gpu" /mnt   # 파일 두 개만 가져오고 바로 떼요
+sudo install -m 755 /mnt/app/infra/gpu-worker/worker.sh /usr/local/bin/yuchion-gpu-worker
+sudo install -m 644 /mnt/app/infra/gpu-worker/yuchion-gpu-worker.service /etc/systemd/system/
+sudo umount /mnt
 sudo systemctl daemon-reload && sudo systemctl enable --now yuchion-gpu-worker   # 이미지를 만들고 일꾼을 띄워요
 
 # 다시 기본 서버. 켜고 끄기를 시작해요.
@@ -389,13 +393,13 @@ sudo systemctl daemon-reload && sudo systemctl enable --now yuchion-gpu-switch
 
 사진 폴더를 따로 둔 공유 저장소로 옮겼다면 GPU 서버의 `/etc/yuchion-gpu.env`에 `MEDIA_SOURCE`로 그 경로를 적어요. GPU 서버가 같이 정리할 사진 수는 같은 파일의 `GPU_WORKER_CONCURRENCY`(기본 8)예요.
 
-**확인.** 언제 켜고 껐는지는 기본 서버의 `journalctl -u yuchion-gpu-switch`, 일꾼은 GPU 서버의 `journalctl -u yuchion-gpu-worker`에 남아요. `.env.server`에서 `GPU_START_AT` 같은 값을 바꾸면 `sudo systemctl restart yuchion-gpu-switch`로 다시 읽게 해요.
+**확인.** 언제 켜고 껐는지는 기본 서버의 `journalctl -u yuchion-gpu-switch`, 일꾼은 GPU 서버의 `journalctl -u yuchion-gpu-worker`에 남아요. `.env.server`에서 `GPU_START_AT` 같은 값을 바꾸면 `sudo systemctl restart yuchion-gpu-switch`로 다시 읽게 해요. `PHOTO_AI_BACKEND`처럼 사진 정리가 읽는 값을 바꿨다면 `infra/gpu-worker/share.sh pause`와 `publish`를 차례로 실행해야 GPU 일꾼에게도 전해져요.
 
 **기본 서버의 기종 바꾸기.** `infra/gpu-worker/resize.sh`가 기종과 환경 파일을 같이 바꿔요. 컨테이너 한도가 기종마다 달라서, 바꿀 기종에 맞춘 환경 파일(`.env.server.4core`처럼)을 먼저 서버에 만들어 둬요. 서비스가 몇 분 끊기고, 자리가 없는 기종이면 다음에 적은 기종으로 켜요.
 
-**떼기.** `sudo systemctl disable --now yuchion-gpu-switch`로 멈추고 GPU 서버를 끈 뒤, `.env.server`의 `GPU_LINK_IP`를 비우고 배포해요. IAM 역할과 보안그룹 규칙도 지워요.
+**떼기.** `sudo systemctl disable --now yuchion-gpu-switch`로 멈추고 GPU 서버를 끈 뒤, `.env.server`의 `GPU_LINK_IP`를 비우고 배포해요. 그다음 `/etc/exports.d/yuchion.exports`를 지우고 `sudo exportfs -ra`, `sudo rm -rf /srv/yuchion-gpu`를 실행해요. 이 폴더가 남아 있으면 `restore.sh`가 계속 시작하지 않아요. IAM 역할과 보안그룹 규칙도 지워요.
 
-**롤백·복원 전에는 GPU 일꾼부터 멈춰요.** `infra/gpu-worker/share.sh pause`를 실행하면 GPU 일꾼이 하던 사진을 마치고 멈추고, 다시 켜지지도 않아요. `restore.sh`는 이걸 안 하면 시작하지 않아요. 되돌린 판이 다 뜨면 `infra/gpu-worker/share.sh publish`로 그 판의 코드를 내보내요. 5-8이 없던 판으로 되돌릴 때는 publish 대신 '떼기'를 따라요.
+**롤백·복원 전에는 GPU 일꾼부터 멈춰요.** `infra/gpu-worker/share.sh pause`를 실행하면 GPU 일꾼이 하던 사진을 마치고 멈추고, 다시 켜지지도 않아요. `restore.sh`는 이걸 안 하면 시작하지 않아요. 커밋을 되돌렸거나 복원을 마쳤다면 다 뜬 뒤 `infra/gpu-worker/share.sh publish`로 그 판의 코드를 내보내요. `:prev`로 되돌린 때는 내보내지 않아요(7-1). 5-8이 없던 판으로 되돌릴 때는 publish 대신 '떼기'를 따라요.
 
 ### 5-9. 서버를 늘릴 때
 
@@ -602,13 +606,12 @@ DB 모드의 미구현 문의·카드·상담·알림 API는 아직 501일 수 �
 배포 담당자가 백업·마이그레이션 호환성을 확인한 뒤 진행해요.
 이미 스키마가 바뀌었다면 코드만 되돌려서 복구된다고 가정하지 않아요.
 롤백에서는 `git pull`을 하는 배포 스크립트 대신 같은 Compose 옵션으로 직접 기동해요.
-GPU 서버를 붙인 서버라면 먼저 `infra/gpu-worker/share.sh pause`를, 다 뜬 뒤 `publish`를 실행해요(5-8).
+GPU 서버를 붙인 서버라면(5-8) 먼저 `infra/gpu-worker/share.sh pause`를 실행해요. 아래처럼 커밋을 되돌린 때만 다 뜬 뒤 `share.sh publish`를 실행해요.
 
 ```bash
 git log --oneline -5           # 정상이던 커밋 확인
 git checkout <정상 커밋>
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml up -d --build
+infra/team-server/compose.sh up -d --build
 tools/smoke.sh "$API_BASE_URL"
 ```
 `TODO`: ECR 도입 시 이미지 태그 기준 롤백으로 변경
@@ -618,10 +621,19 @@ tools/smoke.sh "$API_BASE_URL"
 ```bash
 docker tag yuchion-api:prev yuchion-api:local
 docker tag yuchion-server-web:prev yuchion-server-web:latest
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml up -d --no-build
+infra/team-server/compose.sh up -d --no-build
 tools/smoke.sh "$API_BASE_URL"
 ```
+
+`:prev`로 되돌렸다면 `share.sh publish`를 실행하지 않아요. 작업 폴더에는 아직 새 판의 코드가 있어서 GPU 서버만 새 판으로 돌게 돼요. 멈춘 채로 두면 기본 서버가 사진을 정리하고, 다음에 정상으로 배포할 때 다시 켜져요.
+
+**성장 영상 줄 `video`가 없던 판으로 되돌릴 때.** 옛 일꾼은 `video` 줄을 보지 않아요. 아래를 `(nil)`이 나올 때까지 되풀이해서 남은 영상을 옛 줄로 옮겨요.
+
+```bash
+infra/team-server/compose.sh exec -T redis redis-cli LMOVE video media LEFT RIGHT
+```
+
+`infra/team-server/compose.sh`가 없던 판을 checkout했다면 같은 자리에 `docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml`을 써요.
 
 **새 판이 DB를 먼저 올려놓고 꺼졌을 때.** API는 켜질 때 마이그레이션 → 시드 → 서버 순서로 가요. 그래서 마이그레이션은 끝났는데 시드나 서버에서 꺼지면, DB는 이미 새 판이라 옛 이미지(`:prev`)가 그 판을 몰라서 못 떠요. 위의 `:prev` 되돌리기와 자동 배포의 '직전 이미지로 되돌리기'가 둘 다 안 통하는 경우예요(12/01 #433: DB가 0031까지 올라간 뒤 시드에서 꺼짐). 알아보는 법은 자동 배포 알림이 '복구 실패'이고 api 로그에 `Can't locate revision`이 보이는 거예요. 이때는 아래 순서로 해요.
 
@@ -632,9 +644,7 @@ tools/smoke.sh "$API_BASE_URL"
 ```bash
 # 2. 직전 판 번호 확인 → 새 이미지로 내리기 → :prev로 기동
 docker run --rm --entrypoint python yuchion-api:prev -m alembic -c apps/api/alembic.ini heads
-docker compose --env-file infra/team-server/.env.server \
-  -f compose.yaml -f infra/team-server/compose.server.yaml \
-  run --rm --no-deps -T --entrypoint python api -m alembic -c apps/api/alembic.ini downgrade <직전 판>
+infra/team-server/compose.sh run --rm --no-deps -T --entrypoint python api -m alembic -c apps/api/alembic.ini downgrade <직전 판>
 # 이어서 위 '바로 직전 판으로 되돌리기' 명령 네 줄
 ```
 

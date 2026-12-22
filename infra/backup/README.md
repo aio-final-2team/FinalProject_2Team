@@ -4,7 +4,7 @@
 두 스크립트는 저장소 루트로 옮겨 가서 실행되고, 환경 파일과 Compose 파일은 배포 스크립트(`infra/team-server/deploy.sh`)와 같은 것을 기본값으로 써요.
 정기 실행은 아직 예약해 두지 않았어요. 주기와 보관 개수가 정해지면 여기에 적을게요.
 
-아래 예시의 `compose`는 `docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml`을 줄여 쓴 거예요.
+아래 예시의 `compose`는 `infra/team-server/compose.sh`를 줄여 쓴 거예요.
 
 ## 백업
 

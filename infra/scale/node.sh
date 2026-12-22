@@ -4,8 +4,7 @@
 set -uo pipefail
 source /etc/yuchion-node.env # BASE_IP
 share=/mnt/yuchion-node app=/opt/yuchion
-compose=(docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml)
-for part in db redis media node; do compose+=(-f "infra/scale/$part.yaml"); done
+compose=(infra/team-server/compose.sh)
 log() { echo "$(date +%FT%T.%3N) $*"; }
 
 start() {

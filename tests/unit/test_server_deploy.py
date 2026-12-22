@@ -47,6 +47,18 @@ if [[ "$*" == *'config --quiet' && "$FAILURE" == config ]]; then exit 42; fi
     assert ("config --quiet" in calls) == (failure not in ("dirty", "pull"))
 
 
+@pytest.mark.parametrize("line,linked", [("GPU_LINK_IP=10.0.0.5", True), ("GPU_LINK_IP=", False), ("", False)])
+def test_every_compose_call_keeps_the_gpu_link_when_it_is_attached(tmp_path, line, linked):
+    env_file, docker = tmp_path / "server.env", tmp_path / "docker"
+    env_file.write_text(line + "\n")
+    docker.write_text('#!/bin/bash\necho "$*"\n')
+    docker.chmod(0o755)
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", SERVER_ENV_FILE=str(env_file))
+    result = subprocess.run([str(ROOT / "infra/team-server/compose.sh"), "up", "-d", "--no-build"], env=env, capture_output=True, text=True, check=True)
+    assert result.stdout.startswith(f"compose --env-file {env_file} -f compose.yaml ") and result.stdout.endswith(" up -d --no-build\n")
+    assert ("compose.link.yaml" in result.stdout) == linked
+
+
 @pytest.mark.parametrize("backend", [None, "mock", "db"])
 @pytest.mark.parametrize("override", [False, True])
 @pytest.mark.parametrize("worker_profile", [False, True])
