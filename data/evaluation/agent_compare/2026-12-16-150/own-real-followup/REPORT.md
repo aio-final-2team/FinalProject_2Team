@@ -87,6 +87,8 @@ C01 2회차는 후속 판에서 상담 배정은 있으나 카드·도구 호출
 | 실측 | A만 `AGENT_DESIGN=a`, `slot=A`. `F=data/evaluation/agent_compare/2026-12-16-150` 후 `i` 1~4로 `python -m tools.eval_compare.real --live --backend real --design A --folder "$F" --chunk "$i/4" --jobs 1 --output "$F/own-real-followup/raw/live-A-real.jsonl"`. legacy 원본은 `own-real/raw/live-B-real.jsonl`을 그대로 복사 |
 | 재채점 | `python -m tools.eval_compare.score --backend own --folder data/evaluation/agent_compare/2026-12-16-150 --run-dir data/evaluation/agent_compare/2026-12-16-150/own-real-followup` |
 
+측정 판 `69759e64`는 저장 경계 고침(`5c5043c7`·`0a9cd4c8`)과 #566 전이다.
+
 본측정 모델 호출: 머지 A 994회 → 후속 A 1004회. 감독 호출 오류 0→0건. 성공 응답 사용량 누락 0→0회. 자동 채점표의 확장 항목은 채점기 내장 배정표 기준이다.
 
 ## 6. 원본 보존 검증
