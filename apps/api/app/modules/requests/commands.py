@@ -98,7 +98,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
     old = conn.execute(existing, values).mappings().one_or_none()
     if old is not None:
         scope.request_in_scope(user, old["id"], connection=conn)
-        require_complete(user)
+        require_complete(user, conn)
         return old, False
     child = scope.child_in_scope(user, child_id, connection=conn)
     if source_note_id is not None:
@@ -111,7 +111,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         prev = scope.request_in_scope(user, previous_request_id, connection=conn)
         if prev["status"] not in ("completed", "rejected"):
             raise ApiError(409, "INVALID_TRANSITION")
-    require_complete(user)
+    require_complete(user, conn)
     missing = care_view([], type, detail)["missing_fields"] if type in CARE_REQUEST_TYPES else []
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,

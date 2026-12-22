@@ -528,7 +528,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
 
 def parent_message(connection, user, request_id, body):
     scope.request_in_scope(user, request_id, connection=connection)
-    require_complete(user)
+    require_complete(user, connection)
     req = _expire(connection, _lock(connection, request_id))
     msg, is_a = commands.add_message(connection, req, user, body)
     reopened = False

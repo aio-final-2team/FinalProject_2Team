@@ -24,10 +24,10 @@ from app.modules.photos import audit, ports, review
 from app.modules.photos.ports import context as context, lock_org
 
 
-def check_access(user, classroom_id):
+def check_access(user, classroom_id, connection=None):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")
-    scope.classroom_in_scope(user, classroom_id)
+    scope.classroom_in_scope(user, classroom_id, connection=connection)
 
 
 def checked(connection, user, photo_id, *, teacher=False):
@@ -36,7 +36,7 @@ def checked(connection, user, photo_id, *, teacher=False):
     if row is None:
         raise ApiError(404, "NOT_FOUND")
     if teacher or user.role != "parent":
-        check_access(user, row["classroom_id"])
+        check_access(user, row["classroom_id"], connection)
     return dict(row)
 
 
