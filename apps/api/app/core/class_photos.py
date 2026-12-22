@@ -48,7 +48,7 @@ def detect(data):
     """흐림 점수와 얼굴 찾기. 가장 무거운 일이라 원 잠금 밖에서 먼저 불러요."""
     photo = quality.Photo(data)
     if faces.real():
-        faces.decode(photo)
+        faces.decode(photo, half=True)
     return quality.blur_score(photo), faces.detect(photo)
 
 

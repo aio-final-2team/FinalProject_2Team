@@ -16,6 +16,7 @@ class Photo(bytes):
     """한 번 푼 그림을 들고 있는 사진이에요. 흐림 점수와 얼굴 찾기가 같이 써서 큰 사진을 두 번 풀지 않아요."""
 
     pixels = None  # 얼굴 모델이 받는 배열(파랑·초록·빨강 순서, 바로 세운 방향). faces.decode가 채워요.
+    times = 1  # 원본이 pixels보다 몇 배 큰지. 찾은 얼굴 자리를 원본 좌표로 돌려놓을 때 써요.
 
     @cached_property
     def image(self):
