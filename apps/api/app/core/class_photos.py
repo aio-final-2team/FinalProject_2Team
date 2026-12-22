@@ -44,11 +44,17 @@ def validate_image(data):
         raise ApiError(422, "VALIDATION_FAILED", field="files", problem="읽을 수 있는 사진을 올려 주세요.") from None
 
 
-def detect(data):
-    """흐림 점수와 얼굴 찾기. 가장 무거운 일이라 원 잠금 밖에서 먼저 불러요."""
+def opened(data, half=None):
+    """크기를 정하지 않으면 정리할 때 쓰는 크기로 풀어요. 큰 사진은 절반 크기예요."""
     photo = quality.Photo(data)
     if faces.real():
-        faces.decode(photo, half=True)
+        faces.decode(photo, half=faces.big(photo) if half is None else half)
+    return photo
+
+
+def detect(data):
+    """흐림 점수와 얼굴 찾기. 가장 무거운 일이라 원 잠금 밖에서 먼저 불러요."""
+    photo = opened(data)
     return quality.blur_score(photo), faces.detect(photo)
 
 
@@ -89,10 +95,18 @@ def erased(face):
 
 
 def face_embedding(data, box):
-    """특징값을 남기지 않은 얼굴을 선생님이나 보호자가 아이로 정할 때, 사진에서 그 자리의 얼굴만 다시 읽어요."""
-    found = max(faces.detect(data), key=lambda face: overlap(face.box, box), default=None)
-    score = overlap(found.box, box) if found is not None else None
-    result = pack(found.emb) if score is not None and score >= 0.5 else None
+    """특징값을 남기지 않은 얼굴을 선생님이나 보호자가 아이로 정할 때, 사진에서 그 자리의 얼굴만 다시 읽어요.
+    지금 정리하는 크기로 먼저 찾고, 없으면 다른 크기로 찾아요. 크기에 따라 찾히는 얼굴이 조금 다르고,
+    PHOTO_HALF_OVER를 바꾸기 전에 정리한 사진도 있어요."""
+    half = None
+    for _ in range(2):
+        photo = opened(data, half)
+        found = max(faces.detect(photo), key=lambda face: overlap(face.box, box), default=None)
+        score = overlap(found.box, box) if found is not None else None
+        result = pack(found.emb) if score is not None and score >= 0.5 else None
+        if result:
+            break
+        half = photo.times == 1
     audit.reread(score, None if result else "missing" if found is None else "low_overlap")
     return result
 
