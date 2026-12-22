@@ -70,7 +70,7 @@ def _visible(connection, user):
                         ELSE i.inbox_filter END AS inbox_filter, -- 돌봄 접수는 보고 뒤에도 상태가 그대로라 뷰가 진행 중으로 본다
                r.classroom_id AS request_classroom,n.classroom_id AS note_classroom,
                r.child_id,ch.display_name AS child_name,u.display_name AS requester_name,
-               coalesce(r.classroom_id,n.classroom_id,owner_class.classroom_id) AS display_classroom
+               room.id AS display_classroom,room.name AS classroom_name,person.display_name AS assignee_name
         FROM cards c JOIN staff_inbox i ON i.card_id=c.id
         LEFT JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
         LEFT JOIN children ch ON (ch.id,ch.org_id)=(r.child_id,r.org_id)
@@ -82,6 +82,8 @@ def _visible(connection, user):
               AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
               AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)
             ORDER BY s.created_at,s.classroom_id LIMIT 1) owner_class ON true
+        LEFT JOIN classrooms room ON (room.id,room.org_id)=(coalesce(r.classroom_id,n.classroom_id,owner_class.classroom_id),c.org_id)
+        LEFT JOIN users person ON (person.id,person.org_id)=(c.assignee_id,c.org_id)
         WHERE c.org_id=:org AND (:director OR c.assignee_id=:user OR EXISTS (
             SELECT 1 FROM classroom_staff s WHERE s.org_id=c.org_id AND s.user_id=:user
               AND s.classroom_id=coalesce(r.classroom_id,n.classroom_id)
@@ -96,44 +98,26 @@ def _visible(connection, user):
 def _expire_visible(connection, user):
     """기한이 지난 요청을 먼저 처리하고, 지금 보이는 카드를 돌려줘요."""
     cards = _visible(connection, user)
-    ids = sorted({row["request_id"] for row in cards if row["request_id"]})
-    # 만료할 것만 한 번에 골라요. 요청마다 물으면 카드가 쌓일수록 받은함이 느려져요.
-    due = _expire_due(connection, user.org_id, ids)
-    for request_id in ids:
-        if request_id in due:
-            _expire(connection, ports.get_request(connection, user.org_id, request_id))
+    due = _expire_due(connection, user.org_id, {row["request_id"] for row in cards if row["request_id"]})
+    for request_id in sorted(due):
+        _expire(connection, ports.get_request(connection, user.org_id, request_id))
     return _visible(connection, user) if due else cards
 
 
-def _related(connection, org_id, cards):
-    """목록의 카드들이 가리키는 행을 표마다 한 번씩만 읽어요."""
-    def rows(query, ids):
-        ids = {str(i) for i in ids if i}
-        return connection.execute(text(query), {"org": org_id, "ids": sorted(ids)}).mappings() if ids else ()
-
-    choices = {c["id"]: 0 for c in cards if c["kind"] == "consult_slots"}
-    choices.update((r["card_id"], r["n"]) for r in rows("""
-        SELECT card_id,count(*) AS n FROM consultation_slots
-        WHERE org_id=:org AND card_id=ANY(CAST(:ids AS uuid[])) AND status='chosen_by_parent' GROUP BY card_id
-    """, choices))
-    return {
-        "requests": {r["id"]: dict(r) for r in rows(
-            "SELECT * FROM requests WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))", [c["request_id"] for c in cards])},
-        "classrooms": {r["id"]: dict(r) for r in rows(
-            "SELECT id,name FROM classrooms WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))",
-            [c["display_classroom"] for c in cards])},
-        "people": {r["id"]: dict(r) for r in rows(
-            "SELECT id,display_name FROM users WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))",
-            [c["assignee_id"] for c in cards])},
-        "choices": choices,
-        "batches": batch_views(connection, {c["subject_id"] for c in cards if c["subject_type"] == "daily_note_batch"}, org_id),
-    }
+def _choice_counts(connection, org_id, cards):
+    """상담 시간 카드마다 보호자가 고른 시간 수. 카드 수만큼 묻지 않고 한 번에 읽어요."""
+    counts = {str(c["id"]): 0 for c in cards if c["kind"] == "consult_slots"}
+    if counts:
+        counts.update(connection.execute(text("""
+            SELECT card_id::text,count(*) FROM consultation_slots
+            WHERE org_id=:org AND card_id=ANY(CAST(:ids AS uuid[])) AND status='chosen_by_parent' GROUP BY card_id
+        """), {"org": org_id, "ids": list(counts)}).all())
+    return counts
 
 
-def _item(connection, card, related):
-    req = related["requests"][card["request_id"]] if card["request_id"] else None
+def _item(connection, card, req, batches, choices):
     check = card["check_result"]
-    note_batch = related["batches"].get(card["subject_id"]) if card["subject_type"] == "daily_note_batch" else None
+    note_batch = batches.get(card["subject_id"]) if card["subject_type"] == "daily_note_batch" else None
     return {k: card[k] for k in ("id", "kind", "status", "version", "request_id", "due_at", "hold_until")} | {
         **{k: card[k] for k in ("child_id", "child_name", "requester_name")},
         "status_label": staff_label(req["status"], req["type"], card_kind=card["kind"],
@@ -153,9 +137,9 @@ def _item(connection, card, related):
         "is_urgent": bool(req and "urgent" in (req["risk_level"], req["type"] in CARE_REQUEST_TYPES and req["urgency"])),
         "repeat_count": repeat_count(connection, req) if req else None,
         "check": {"passed": check["passed"], "issue_count": len(check.get("issues", []))} if check else None,
-        "parent_choice_count": related["choices"].get(card["id"]),
-        "classroom": related["classrooms"].get(card["display_classroom"]),
-        "assignee": related["people"].get(card["assignee_id"]),
+        "parent_choice_count": choices.get(str(card["id"])),
+        "classroom": {"id": card["display_classroom"], "name": card["classroom_name"]} if card["display_classroom"] else None,
+        "assignee": {"id": card["assignee_id"], "display_name": card["assignee_name"]} if card["assignee_name"] is not None else None,
         "is_delayed": bool(card["due_at"] and card["due_at"] < datetime.now(KST)),
         "note_batch": note_batch,
     }
@@ -163,10 +147,17 @@ def _item(connection, card, related):
 
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     with transaction() as connection:
-        cards = [card for card in _expire_visible(connection, user)
-                 if (not kind or card["kind"] == kind) and (not assignee or card["assignee_id"] == user.id)]
-        related = _related(connection, user.org_id, cards)
-        candidates = [(_item(connection, card, related), card["inbox_filter"]) for card in cards]
+        cards = [
+            card
+            for card in _expire_visible(connection, user)
+            if (not kind or card["kind"] == kind) and (not assignee or card["assignee_id"] == user.id)
+        ]
+        # 건수를 세려고 카드를 다 만들어요. 카드마다 요청을 따로 읽으면 사진이 몰려 CPU가 모자랄 때 받은함부터 느려져요.
+        requests = ports.get_requests(connection, user.org_id, {card["request_id"] for card in cards if card["request_id"]})
+        batches = batch_views(connection, {c["subject_id"] for c in cards if c["subject_type"] == "daily_note_batch"}, user.org_id)
+        choices = _choice_counts(connection, user.org_id, cards)
+        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), card["inbox_filter"])
+                      for card in cards]
         candidates = [(row, bucket) for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
         type_selected = (
             [(row, bucket) for row, bucket in candidates if bucket == filter]
