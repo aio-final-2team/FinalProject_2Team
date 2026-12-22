@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from agents.compare import holds
-from agents.graphs.dispatch import _review_pending, _save, dispatch
+from agents.graphs.dispatch import _save, dispatch
 from agents.graphs.role_tools import SourceClassifier, stopped
 from agents.graphs.role_worker import consultation_items, run_worker
 from agents.guardrails import refusal
@@ -540,7 +540,28 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             result = replace(result, reports=(*result.reports, Report("반복 민원")))
         result = stopped(result, stop)
         _save(self.ports, event, self.root, result, self.inputs)
-        _review_pending(self.ports, event, self.root, result)
+        self.review_pending(self.root)
+
+    def review_pending(self, claim):
+        """내부안만 남은 접수를 검토 대기로 바꾼다. 항목은 동시에 끝나므로 접수 종류의 항목이 닫힌 뒤에만 바꾼다.
+
+        먼저 바꾸면 카드 없는 알림이 나간 뒤 답장 카드 알림이 또 나간다. 접수 잠금 아래에서 마지막에 끝난 항목이 바꾼다.
+        """
+        event = self.event
+        if event.source_kind != "request":
+            return
+        with transaction() as conn:
+            req, _ = _request(conn, event, lock=True)
+            if not req or req["status"] != "classified":
+                return
+            waiting, internal = conn.execute(text("""
+                SELECT bool_or(d.work_type=:type AND d.status='open'),bool_or(d.work_type<>:type AND r.id IS NOT NULL)
+                FROM agent_dispatch d LEFT JOIN agent_reviews r
+                  ON (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind<>'director_report'
+                WHERE d.org_id=:org AND d.incident_id=:rid AND d.input_version=:version AND d.seq IS NOT NULL
+            """), dict(org=event.org_id, rid=event.incident_id, version=event.input_version, type=event.request_type)).one()
+            if internal and not waiting:
+                set_status(conn, req, "awaiting_review", action="checked", dispatch_id=str(claim.dispatch_id))
 
     def flags(self, conn, req, row, item):
         part = self.body[slice(*item.evidence_span)] if item.evidence_span else self.body
@@ -603,6 +624,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     self.remember_late(conn, claim, item)
                 if req:
                     _advance(conn, req, claim, result)
+            self.review_pending(claim)
 
 
 def _manual(item, problem):

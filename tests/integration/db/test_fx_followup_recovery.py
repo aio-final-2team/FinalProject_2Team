@@ -1,5 +1,6 @@
 """[TEST] A 재시도의 검토 상태와 새 입력별 카드·알림을 복구한다."""
 from datetime import datetime
+from threading import Barrier, Event, Lock
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -19,6 +20,36 @@ from tests.integration.db.test_r2fix_a import design_a as design_a
 from tests.integration.db.test_r3fix_b import parent_notices
 from tests.integration.db.test_r4fix_b import reported as reported
 from tests.integration.db.test_request_lock_timeout import cards_of
+
+
+def finish_last(monkeypatch, work_type, *, after=True):
+    """동시에 도는 항목 중 work_type 항목을 나머지가 모두 끝난 뒤에 저장한다. after=False면 나머지를 뒤로 미룬다."""
+    run_dispatch, save, done, lock, left = entry.run_dispatch, entry._save, Event(), Lock(), []
+
+    def is_last(kind):
+        return (kind == work_type) == after
+
+    def ordered(ports, event, claim, result, inputs):
+        if result.item.seq is not None and is_last(result.item.work_type):
+            assert done.wait(30), "[TEST] 먼저 끝날 항목이 끝나지 않음"
+        return save(ports, event, claim, result, inputs)
+
+    def tracked(key, **kwargs):
+        with entry.transaction() as conn:
+            row = conn.execute(text("""SELECT seq,work_type,(SELECT array_agg(work_type) FROM agent_dispatch s
+                WHERE s.incident_id=d.incident_id AND s.input_version=d.input_version AND s.seq IS NOT NULL) AS jobs
+                FROM agent_dispatch d WHERE id=:id"""), dict(id=key)).one()
+        try:
+            return run_dispatch(key, **kwargs)
+        finally:
+            if row.seq is not None and not is_last(row.work_type):
+                with lock:
+                    left.append(key)
+                    if len(left) == sum(not is_last(job) for job in row.jobs):
+                        done.set()
+
+    monkeypatch.setattr(entry, "_save", ordered)
+    monkeypatch.setattr(entry, "run_dispatch", tracked)
 
 
 def test_handoff_resume_reaches_review_without_public_card(seeded_db, monkeypatch):
@@ -112,7 +143,9 @@ def test_coalesced_followup_is_not_selected_again(seeded_db, reported):
         assert not [r for r in missing_followups(conn) if r.org_id == seed.ORG]
 
 
-def test_normal_mixed_request_notifies_only_public_card(seeded_db, evidence):
+@pytest.mark.parametrize("last", ["inquiry", "consultation"])
+def test_normal_mixed_request_notifies_only_public_card(seeded_db, evidence, monkeypatch, last):
+    """항목은 동시에 돌아서 어느 쪽이 먼저 끝나도 알림은 답장 카드 한 번이어야 한다."""
     appointment = "[TEST] 내일 담임과 만나고 싶어요."
     body = f"{appointment} {QUESTION}"
     classifier = SimpleNamespace(json=lambda *_: dict(items=[
@@ -121,6 +154,7 @@ def test_normal_mixed_request_notifies_only_public_card(seeded_db, evidence):
     ]))
     with seeded_db.begin() as conn:
         rid = start(conn, body=body)
+    finish_last(monkeypatch, last)
     run_all(seeded_db, rid, classifier)
     with seeded_db.connect() as conn:
         # 항목마다 따로 실행되고, 어느 항목도 사람 보고나 보류로 끝나지 않는다.
@@ -145,6 +179,59 @@ def test_normal_mixed_request_notifies_only_public_card(seeded_db, evidence):
             SELECT card_id,status FROM agent_reviews WHERE incident_id=:id AND kind='consult_slots'
         """), dict(id=rid)).all()
         assert review == (None, "pending")
+
+
+def new_cards(engine, rid):
+    with engine.connect() as conn:
+        return conn.execute(text("""
+            SELECT card_id FROM notifications WHERE request_id=:id AND recipient_id=:teacher AND kind='new_card'
+        """), dict(id=rid, teacher=seed.TEACHER)).scalars().all()
+
+
+def test_items_ending_together_open_review_once(seeded_db, evidence, monkeypatch):
+    """두 항목이 저장을 마치고 동시에 상태를 판정해도 검토 대기로 한 번만 바뀐다."""
+    appointment, notice = "[TEST] 내일 담임과 만나고 싶어요.", "물통은 가방에 넣었어요."
+    classifier = SimpleNamespace(json=lambda *_: dict(intent="notice", items=[
+        dict(work_type="consultation", quote=appointment, intent="ask"),
+        dict(work_type="inquiry", quote=notice, intent="notice"),
+    ]))
+    with seeded_db.begin() as conn:
+        rid = start(conn, body=f"{appointment} {notice}")
+    pending, together = entry._Run.review_pending, Barrier(2)
+
+    def meet(run, claim):
+        together.wait(30)
+        return pending(run, claim)
+
+    monkeypatch.setattr(entry._Run, "review_pending", meet)
+    run_all(seeded_db, rid, classifier)
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, rid)["status"] == "awaiting_review"
+    assert new_cards(seeded_db, rid) == [None]
+
+
+@pytest.mark.parametrize("last", ["own", "other"])
+@pytest.mark.parametrize("own,parts,alerts", [
+    ("inquiry", [("consultation", "ask"), ("inquiry", "notice")], 1),      # 접수 종류는 알림이라 카드가 없음
+    ("inquiry", [("consultation", "ask"), ("complaint", "ask")], 1),       # 고른 종류가 글에 없음(by_hand answered)
+    ("consultation", [("inquiry", "ask")], 1),                             # 고른 종류가 글에 없음(by_hand mismatch)
+    ("consultation", [("consultation", "ask"), ("inquiry", "ask")], 0),  # 보호자가 날짜를 고를 차례라 담임 알림은 없음
+])
+def test_mixed_request_never_stays_classified(seeded_db, evidence, monkeypatch, own, parts, alerts, last):
+    """접수 종류의 항목이 카드 없이 끝나거나 담임에게 맡겨져도, 어느 쪽이 나중이어도 분류 중에 머물지 않는다."""
+    quotes = dict(consultation="[TEST] 내일 담임과 만나고 싶어요.", inquiry=QUESTION, complaint="[TEST] 연락이 늦어 속상했어요.")
+    if ("inquiry", "notice") in parts:
+        quotes["inquiry"] = "물통은 가방에 넣었어요."
+    classifier = SimpleNamespace(json=lambda *_: dict(items=[
+        dict(work_type=job, quote=quotes[job], intent=intent) for job, intent in parts]))
+    with seeded_db.begin() as conn:
+        rid = start(conn, kind=own, body=" ".join(quotes[job] for job, _ in parts))
+    finish_last(monkeypatch, own, after=last == "own")
+    run_all(seeded_db, rid, classifier)
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, rid)["status"] in ("awaiting_review", "needs_info")
+        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE incident_id=:id AND status='open'"), dict(id=rid))
+    assert len(new_cards(seeded_db, rid)) == alerts
 
 
 def test_same_input_scope_fragments_share_confirmation(seeded_db, monkeypatch):
@@ -177,8 +264,9 @@ def test_same_input_scope_fragments_share_confirmation(seeded_db, monkeypatch):
         """), dict(id=rid, parent=seed.PARENT))
 
 
+@pytest.mark.parametrize("last", ["inquiry", "consultation"])
 @pytest.mark.parametrize("failed_kind", ["inquiry", "consultation"])
-def test_one_save_failure_full_runtime(seeded_db, evidence, failed_kind):
+def test_one_save_failure_full_runtime(seeded_db, evidence, monkeypatch, failed_kind, last):
     """[TEST] 한 항목 저장 실패는 내부 검토를 보존하고 오류 인계만 알린다."""
     from tests.integration.db.test_a_intake import dispatches
 
@@ -191,6 +279,7 @@ def test_one_save_failure_full_runtime(seeded_db, evidence, failed_kind):
     with seeded_db.begin() as conn:
         rid = start(conn, body=body)
         root = next(r for r in dispatches(conn, rid) if r["seq"] is None)
+    finish_last(monkeypatch, last)
     original = entry._Run.complete
     failures = []
 
