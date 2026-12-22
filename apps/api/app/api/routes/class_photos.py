@@ -31,6 +31,7 @@ MAX_BODY = MAX_CLASS_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024
                                "items": {"type": "string", "format": "binary"}}}}}}}})
 async def upload(classroom_id: UUID, taken_on: date, request: Request, background_tasks: BackgroundTasks,
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    """파일 오류는 details.filename·problem으로 알려요. 하나라도 실패하면 묶음 전체를 저장하지 않아요."""
     await run_in_threadpool(backend.class_photos.check_access, user, classroom_id)
     await run_in_threadpool(require_complete, user)
     received = 0
@@ -53,9 +54,15 @@ async def upload(classroom_id: UUID, taken_on: date, request: Request, backgroun
             files = form.getlist("files")
             if not 1 <= len(files) <= MAX_CLASS_PHOTOS or any(not hasattr(f, "file") for f in files):
                 raise ApiError(422, "VALIDATION_FAILED", field="files")
-            data = await run_in_threadpool(uploads, files, "[]", MAX_CLASS_PHOTOS)
-            for image, _, _ in data:
-                await run_in_threadpool(rules.validate_image, image)
+            data = []
+            for file in files:
+                try:
+                    batch = await run_in_threadpool(uploads, [file], "[]", MAX_CLASS_PHOTOS)
+                    await run_in_threadpool(rules.validate_image, batch[0][0])
+                    data.extend(batch)
+                except ApiError as exc:
+                    exc.details.update(filename=file.filename, problem=exc.details.get("problem") or exc.message)
+                    raise
             items = await run_in_threadpool(backend.class_photos.create, user, classroom_id, taken_on, data)
     except HTTPException:
         raise ApiError(413 if received > MAX_BODY else 422, "VALIDATION_FAILED", field="files") from None

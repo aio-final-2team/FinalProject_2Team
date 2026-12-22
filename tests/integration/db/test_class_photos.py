@@ -657,3 +657,16 @@ def test_revoked_sent_cover_cannot_bypass_file_check(photo_env, monkeypatch):
     for enabled in (True, False):
         monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=enabled))
         err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)), 404, "NOT_FOUND")
+
+
+def test_mixed_upload_names_broken_file_and_saves_nothing(photo_env):
+    response = photo_env[1].post(ROOT, params={"taken_on": DAY}, headers=auth(), files=[
+        ("files", ("good.jpg", PHOTO, "image/jpeg")),
+        ("files", ("broken.jpg", b"\xff\xd8\xffbroken", "image/jpeg")),
+    ])
+    err(response, 422, "VALIDATION_FAILED")
+    details = response.json()["error"]["details"]
+    assert details["filename"] == "broken.jpg"
+    assert details["problem"]
+    assert listing(photo_env)["items"] == []
+    assert upload(photo_env).status_code == 201
