@@ -5,7 +5,7 @@ from sqlalchemy import text
 from app.api.labels import parent_label
 from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
-                                consultation_booking_body, notification_title, rejection_body)
+                                care_report_body, consultation_booking_body, notification_title, rejection_body)
 from app.core.schedule import deliver_after
 from app.modules.notifications import audit
 
@@ -134,6 +134,15 @@ def notify_event(connection, event, req, card):
                 {"org": req["org_id"]})
             enqueue(connection, event, req, director, "care_requested", UNREGISTERED_PICKUP_CHECK,
                     dedupe_key=unregistered_pickup_key(req["id"], event["detail"].get("pickup_snapshot", {})))
+        elif action == "escalated" and card and card["kind"] == "director_report":
+            director = connection.scalar(text(
+                "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),
+                {"org": req["org_id"]})
+            urgent = req["urgency"] == "urgent"
+            # 돌봄 접수에는 위험 등급을 저장하지 않는다. 긴급이면 종류를 몰라도 아이 안전으로 보고 바로 보낸다.
+            source = dict(req, risk_level="urgent", risk_category="child_safety") if urgent else req
+            enqueue(connection, event, source, director, "director_report", care_report_body(req["type"], urgent),
+                    dedupe_key=f"care_report:{req['id']}:{'urgent' if urgent else 'check'}")
         elif event["detail"].get("care_message") or action == "care_updated":
             recipient = req["assignee_id"] or connection.scalar(text(
                 "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),

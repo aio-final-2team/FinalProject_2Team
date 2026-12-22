@@ -95,8 +95,8 @@ def request_input(conn, incident):
     if (req["type"], req["requester_id"], req["child_id"], req["classroom_id"]) != (
             incident.request_type, scope.guardian_id, scope.child_id, scope.classroom_id):
         raise PermissionError("접수와 배정 범위가 달라요")
-    parent = users.get_user(scope.actor_id)
-    teacher = users.get_user(scope.teacher_id) if scope.teacher_id else None
+    parent = users.get_user(scope.actor_id, conn)
+    teacher = users.get_user(scope.teacher_id, conn) if scope.teacher_id else None
     if not parent or parent.role != "parent" or (scope.teacher_id and not teacher):
         raise PermissionError("보호자와 담임을 확인해 주세요")
     build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id,

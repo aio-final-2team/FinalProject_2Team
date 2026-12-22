@@ -1055,7 +1055,7 @@ HTTP/1.1 200 OK
 | --- | --- | --- | --- | --- | --- | --- |
 | `filter`·`request_type`·`risk_level`·`kind`·`assignee`·`page`·`size` | 쿼리 | 3.7 참고 | 선택 | 생략 가능 | 3.7 참고 | 기본 size=20, 최대 100 |
 | `items[].id`·`kind`·`status`·`version`·`title` | 응답 | UUID·string·integer | 항상 | 불가 | 카드 종류 6개, version ≥ 1 | status는 카드 내부 값 |
-| `items[].status_label`·`request_type`·`urgency`·`is_urgent` | 응답 | string·boolean | 항상 | request_type은 `inquiry`·`consultation`·`complaint`·`medication`·`pickup`(투약·귀가는 원장 보고 카드), request_type·urgency는 null 가능 | is_urgent는 요청의 risk_level이 urgent인지 여부 | 표시 이름은 요청 상태 기준 |
+| `items[].status_label`·`request_type`·`urgency`·`is_urgent` | 응답 | string·boolean | 항상 | request_type은 `inquiry`·`consultation`·`complaint`·`medication`·`pickup`(투약·귀가는 원장 보고 카드), request_type·urgency는 null 가능 | is_urgent는 요청의 risk_level이 urgent인지 여부. 위험 등급이 없는 투약·귀가는 urgency로 봄 | 표시 이름은 요청 상태 기준 |
 | `items[].assignee`·`due_at`·`is_delayed`·`hold_until` | 응답 | object·datetime·boolean·date | 항상 | is_delayed 외 null 가능 | assignee={id, display_name}; due_at < 현재면 지연 | 화면용 더한 칸은 3.7 참고 |
 | `counts` | 응답 | object(integer) | 항상 | 불가 | 필터 6개를 모두 넣고 없으면 0 | 역할·risk_level·kind·assignee·request_type 조건 안에서, filter를 적용하기 전에 카드 수를 셈 |
 | `type_counts` | 응답 | object(integer) | 항상 | 불가 | all·complaint·consultation·inquiry | 역할·risk_level·kind·assignee·filter 조건 안에서, request_type을 적용하기 전에 셈 |

@@ -1,5 +1,6 @@
 """DB 계정과 내 정보. 표 정의는 DDL에만 두고 SQL 결과를 읽는다."""
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date, datetime
 from secrets import token_urlsafe
@@ -17,7 +18,10 @@ _passwords = PasswordHasher()
 _DUMMY_PASSWORD_HASH = _passwords.hash(token_urlsafe(32))
 
 
-def _transaction():
+def _transaction(connection=None):
+    # 부른 쪽이 이미 연결을 쥐고 있으면 그 연결로 읽어요. 하나를 더 빌리면 몰릴 때 서로 기다리다 멈춰요.
+    if connection is not None:
+        return nullcontext(connection)
     # 비밀번호 함수는 mock도 써요. DB 입구는 실제 조회할 때만 불러요.
     from app.core.db import transaction
     return transaction()
@@ -52,8 +56,8 @@ def _user(row):
     return User(**{name: row[name] for name in User.__dataclass_fields__}) if row else None
 
 
-def get_user(user_id: UUID) -> User | None:
-    with _transaction() as connection:
+def get_user(user_id: UUID, connection=None) -> User | None:
+    with _transaction(connection) as connection:
         return _user(connection.execute(text("SELECT * FROM users WHERE id=:id"),
                                         {"id": user_id}).mappings().one_or_none())
 
@@ -68,8 +72,8 @@ def authenticate(login_id: str, password: str) -> User | None:
     return user if active else None
 
 
-def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
-    with _transaction() as connection:
+def classroom_ids_of(teacher_id: UUID, on: date | None = None, connection=None) -> list[UUID]:
+    with _transaction(connection) as connection:
         return list(connection.scalars(text("""
             SELECT s.classroom_id FROM classroom_staff s
             JOIN users u ON (u.id, u.org_id)=(s.user_id, s.org_id)
@@ -80,9 +84,9 @@ def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
         """), {"id": teacher_id, "on": on or datetime.now(KST).date()}))
 
 
-def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
+def teachers_of(org_id: UUID, on: date | None = None, connection=None) -> list[dict]:
     """같은 기관의 활성 선생님과 오늘 맡은 반(70번 API). 연락처·로그인 ID는 넣지 않아요."""
-    with _transaction() as connection:
+    with _transaction(connection) as connection:
         rows = connection.execute(text("""
             SELECT u.id, u.display_name,
                    coalesce(json_agg(json_build_object('id', c.id, 'name', c.name) ORDER BY c.name COLLATE "C", c.id)
@@ -99,8 +103,8 @@ def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
         return [dict(row) for row in rows]
 
 
-def children_of(parent_id: UUID) -> list[SimpleNamespace]:
-    with _transaction() as connection:
+def children_of(parent_id: UUID, connection=None) -> list[SimpleNamespace]:
+    with _transaction(connection) as connection:
         rows = connection.execute(text("""
             SELECT c.id, c.display_name, c.classroom_id, c.birth_date, c.profile_photo_path FROM children c
             JOIN child_guardians g ON (g.child_id, g.org_id)=(c.id, c.org_id)

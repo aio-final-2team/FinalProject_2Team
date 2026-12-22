@@ -25,7 +25,7 @@ __all__ = ["child_records", "daily_notes", "care", "care_changed", "review_care"
 def _target(conn, org_id, scope, day):
     if scope.org_id != org_id or not scope.child_id or not 0 <= (scope.today - day).days <= DAYS_BEFORE:
         raise PermissionError("아이 또는 날짜 범위 밖이에요")
-    user = users.get_user(scope.actor_id)
+    user = users.get_user(scope.actor_id, conn)
     if not user or (user.id if user.role == "parent" else None) != scope.guardian_id:
         raise PermissionError("개인 근거 조회 주체가 달라요")
     build_scope(conn, org_id, user, classroom_id=scope.classroom_id, child_id=scope.child_id)

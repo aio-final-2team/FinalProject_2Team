@@ -121,7 +121,7 @@ def _payload(connection, entry):
     target = entry.get("target")
     if target:
         from app.core.users import get_user
-        room = scope.classroom_in_scope(get_user(target.teacher_id), target.classroom_id, connection=connection)
+        room = scope.classroom_in_scope(get_user(target.teacher_id, connection), target.classroom_id, connection=connection)
         classroom = {k: room[k] for k in ("id", "name")}
     else:
         classroom = connection.execute(text("SELECT id, name FROM classrooms WHERE id=:class AND org_id=:org"),
@@ -441,7 +441,7 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
     input_id = entry["id"]
     if not entry.get("target") and entry["supplies"].strip():
         prepared, hold = review.supplies_lines(connection, review.user_scope(
-            connection, users.get_user(entry["author_id"]), entry["classroom_id"]), entry["note_date"], entry["supplies"])
+            connection, users.get_user(entry["author_id"], connection), entry["classroom_id"]), entry["note_date"], entry["supplies"])
     edited = edited_child_ids(connection, input_id)
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
@@ -469,7 +469,7 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
         if entry.get("target") or entry["supplies"].strip():
             if not prepared and not hold and entry["supplies"].strip() not in review.NO_SUPPLIES:
                 prepared, hold = review.supplies_lines(connection, entry.get("target") or review.user_scope(
-                    connection, users.get_user(entry["author_id"]), entry["classroom_id"]), entry["note_date"], entry["supplies"])
+                    connection, users.get_user(entry["author_id"], connection), entry["classroom_id"]), entry["note_date"], entry["supplies"])
                 if not prepared and not hold:
                     hold = Hold(HoldCode.ANSWER_GAP, "준비물 원문을 다시 확인해 주세요.")
             # 작성기가 준비물 문구를 바꾸거나 추가해도 문서와 대조한 반 공통 줄만 허용한다.

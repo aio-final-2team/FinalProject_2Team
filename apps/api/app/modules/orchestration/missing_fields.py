@@ -19,7 +19,7 @@ def with_preparation_fields(conn, user, candidates, page):
                 if row["source_kind"] == row["work_type"] == row["purpose"] == "consult_prep" and row["child_id"]}
     for item in page["items"]:
         if item["id"] in bookings:
-            memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id), UUID(bookings[item["id"]]))
+            memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id, conn), UUID(bookings[item["id"]]))
             if fields := preparation_fields(memo):
                 item["missing_fields"] = fields
     return page

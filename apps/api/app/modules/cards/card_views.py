@@ -8,6 +8,7 @@ from sqlalchemy import text
 from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
+from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.log_policy import visible_events
 from app.core.schedule import KST
@@ -132,7 +133,7 @@ def _item(connection, card):
         "urgency": req["urgency"] if req else None,
         "risk_level": req["risk_level"] if req else None,
         "risk_category": req["risk_category"] if req and req["risk_level"] == "urgent" else None,
-        "is_urgent": bool(req and req["risk_level"] == "urgent"),
+        "is_urgent": bool(req and "urgent" in (req["risk_level"], req["type"] in CARE_REQUEST_TYPES and req["urgency"])),
         "repeat_count": repeat_count(connection, req) if req else None,
         "check": {"passed": check["passed"], "issue_count": len(check.get("issues", []))} if check else None,
         "parent_choice_count": connection.scalar(

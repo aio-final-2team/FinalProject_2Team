@@ -153,7 +153,7 @@ def test_independent_stops_and_partial_answers(seeded_db, monkeypatch, mode):
         assert len(rows) == (1 if mode == "notice" else 2)
         assert len({r.card_id for r in rows}) == len(rows)
         if mode in ("failure", "denied"):
-            assert rows[-1].kind == "director_report" and bool(rows[-1].card_id) == (mode == "denied")
+            assert rows[-1].card_id and rows[-1].kind == ("reply_draft" if mode == "failure" else "director_report")
 
 
 def test_stale_citation_only_holds_its_own_question(seeded_db, monkeypatch):

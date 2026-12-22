@@ -43,7 +43,7 @@ def suggest_activities(user, classroom_id, body):
             WHERE org_id=:org AND classroom_id=:class AND user_id=:user AND is_homeroom
               AND (valid_from IS NULL OR valid_from<=:today) AND (valid_to IS NULL OR valid_to>=:today))"""), values)
         note_activities.suggest_access(user.role, homeroom)
-        require_complete(user)
+        require_complete(user, connection)
         target = review.user_scope(connection, user, classroom_id)
         rows = []
         photos = photos_port.activity_photos(connection, user, target, body.photo_ids, record=rows.extend)
@@ -192,7 +192,7 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
     proposed = False
     with transaction() as connection:
         children = classroom_children(user, body.classroom_id, connection=connection)["items"]
-        require_complete(user)
+        require_complete(user, connection)
         target = review.close_scope(connection, user, body.classroom_id, child_id) if closing else None
         child_ids = {child["id"] for child in children}
         memos, items = ([], []) if empty else (body.child_memos, body.activity_items)
@@ -331,7 +331,7 @@ def view(note, *, connection=None, requests=None, photos=None, user=None):
 def regenerate(user, input_id, background_tasks):
     with transaction() as connection:
         input_in_scope(user, input_id, connection=connection)
-        require_complete(user)
+        require_complete(user, connection)
         values = {"id": input_id, "org": user.org_id}
         entry = connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org FOR UPDATE"),
                                    values).mappings().one()
@@ -557,7 +557,7 @@ def send(user, body):
         for note in selected:
             connection.execute(text("UPDATE daily_notes SET status='sent', sent_at=:now,content=CAST(:content AS jsonb) WHERE id=:id AND org_id=:org"),
                                {"id": note["id"], "org": user.org_id, "now": now, "content": json.dumps(note["content"])})
-            audit.sent(connection, note, user.id, now, snapshot)
+            audit.sent(connection, note, user.id, now, snapshot, entry["supplies"])
             _notify_guardians(connection, note, "note_sent", f"daily_note:{note['id']}", now)
         if not any(c["status"] != "sent" for c in batch_view(connection, entry["id"], user.org_id)["children"]):
             if review.active(connection, entry["id"]):

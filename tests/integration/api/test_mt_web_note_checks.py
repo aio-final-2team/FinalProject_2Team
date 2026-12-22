@@ -5,8 +5,9 @@ from uuid import UUID
 
 import pytest
 
+from app import backend
 from app.core import note_activities as rules
-from app.mock import store
+from app.mock import seed, store
 from tests.integration.api.helpers import BASE
 from tests.integration.api.test_daily_notes import batch, confirm_all, note_backend as note_backend
 from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
@@ -32,6 +33,8 @@ def notebook(web, client, note_photo_env):
     photo_id = file_photo(note_photo_env)
     if note_photo_env == "mock":
         store.state().class_photos[UUID(photo_id)]["blur_score"] = None
+    # 아이가 없는 사진은 교사가 확인해야 활동 찾기에 쓸 수 있다.
+    backend.class_photos.confirm_no_children(backend.users.get_user(seed.TEACHER), UUID(photo_id), True)
 
     def api(route):
         req = route.request

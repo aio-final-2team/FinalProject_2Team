@@ -219,7 +219,7 @@ def listing(user, kind, classroom_id, page, size):
             result = _prepare(dict(row), history.get(str(row["id"]), []), requests[key])
             if active(result) and row["child_id"] and row["work_type"] == row["purpose"] == "consult_prep":
                 try:
-                    memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id), UUID(row["source_id"]))
+                    memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id, conn), UUID(row["source_id"]))
                 except (ApiError, PermissionError, LookupError, ValueError):
                     result["stale"] = True
                 else:
