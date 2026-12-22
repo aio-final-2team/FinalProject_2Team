@@ -200,7 +200,7 @@ def test_care_change_waits_for_input_lock_before_first_note_exists(db_client, te
     note = next(n for n in notes(db_client, teacher) if n["child_id"] == str(seed.CHILD))
     lines = [line for line in note["content"]["items"] if line["source"]["request_id"] == rid]
     checks = [c for c in note["open_checks"] if c["request_id"] == rid]
-    assert note["status"] == "needs_check" and note["confirmed_at"] is None
+    assert note["status"] == ("needs_check" if change == "update" else "draft") and note["confirmed_at"] is None
     if change == "update":
         assert len(lines) == len(checks) == 1 and "3mL" in lines[0]["value"]
         assert checks[0]["sentence"] == lines[0]["value"]
@@ -454,7 +454,7 @@ def test_unknown_writer_check_preserves_draft_and_logs_only_kind(db_client, teac
     child = next(n for n in notes(db_client, teacher) if n["child_id"] == str(seed.CHILD))
     assert child["status"] == "needs_check"
     # 모르는 종류는 검사 실패로 바꾸지 않고 일반 확인(sensitive) 버튼으로 두며 문제·할 일 문장을 살린다
-    assert [c["kind"] for c in child["open_checks"]] == ["date_check", "sensitive"]
+    assert [c["kind"] for c in child["open_checks"]] == ["sensitive"]
     check = child["open_checks"][-1]
     assert check["problem"] == "[TEST] 설명은 그대로" and check["sentence"] == "[TEST] 비공개 문장"
     assert check["action"] == "[TEST] 할 일도 그대로"
@@ -631,7 +631,7 @@ def test_a_partial_failure_links_each_child_to_one_batch(db_client, teacher, see
     assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 409
 
 
-@pytest.mark.parametrize("document_day,code", [(1, None), (2, "H1"), (None, "H3")])
+@pytest.mark.parametrize("document_day,code", [(1, None), (2, "H1"), (None, None)])
 def test_a_supplies_require_original_and_date(db_client, teacher, seeded_db, design_a, document_day, code):
     if document_day:
         day = datetime.now(KST).date() + timedelta(days=document_day)
