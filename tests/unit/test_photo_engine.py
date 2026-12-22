@@ -346,6 +346,30 @@ def test_fast_decode_gives_the_same_pixels_as_pillow():
         quality.blur_score(cut)
 
 
+
+@pytest.mark.parametrize("size,turn,seen_shape,times", [
+    ((2801, 1500), 1, (750, 1401, 3), 2), ((2801, 1500), 6, (1401, 750, 3), 2), ((1500, 2800), 8, (750, 1400, 3), 2),
+    ((2560, 1500), 1, (1500, 2560, 3), 1)])
+def test_big_photo_is_read_at_half_size_and_boxes_return_to_the_original(monkeypatch, size, turn, seen_shape, times):
+    pytest.importorskip("cv2")
+    from app.core import class_photos
+
+    exif, output = Image.Exif(), BytesIO()
+    exif[274] = turn
+    Image.new("RGB", size, (90, 120, 150)).save(output, "JPEG", exif=exif.tobytes())
+    seen = []
+    found = [SimpleNamespace(bbox=np.array([10., 20., 110., 140.]), det_score=0.9, normed_embedding=np.zeros(512))]
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=lambda image: seen.append(image.shape) or found))
+    _, [face] = class_photos.detect(output.getvalue())
+    assert seen == [seen_shape] and face.box == [10 * times, 20 * times, 110 * times, 140 * times]
+    # 기준 얼굴을 등록할 때와 값을 0으로 껐을 때는 원래 크기 그대로 읽어요
+    enrolled = faces.detect(output.getvalue())
+    monkeypatch.setattr(faces, "HALF_OVER", 0)
+    for face in enrolled + class_photos.detect(output.getvalue())[1]:
+        assert max(seen.pop()) == max(size) and face.box == [10, 20, 110, 140]
+
+
 def test_photos_sorted_together_learn_the_org_model_once(monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from agents.photos import org_model
