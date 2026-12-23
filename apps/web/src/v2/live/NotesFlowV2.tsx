@@ -223,17 +223,13 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
     mutationFn: () => {
       if (redoInput) return api<DraftJob>(`/api/v1/daily-notes/drafts/${redoInput}/regenerate`, { method: "POST" });
       const supplies = loadSup(today);
-      const memo = new Map<string, string[]>();
-      for (const r of records.data ?? []) memo.set(r.child_id, [...(memo.get(r.child_id) ?? []), r.body]);
       const items = manualOpen ? [] : [...picked]
         .sort((a, b) => a - b)
         .map((index) => acts[index])
         .map(({ check_note: _checkNote, ...activity }) => ({ ...activity, cover_photo_id: coverOf(activity), text: activity.text.trim(), confirmed: true }));
       try { sessionStorage.setItem(PICK_KEY(today), JSON.stringify({ acts, picked })); } catch { /* 다음에 처음부터 고르면 된다 */ }
-      const child_memos = [...memo].flatMap(([child_id, lines]) => {
-        const memo = lines.join(" ").trim().slice(0, 500);
-        return memo ? [{ child_id, memo }] : [];
-      });
+      /* 아이별 관찰 기록은 서버가 날짜·반 기준으로 전부 읽어 쓴다(daily_records.with_record_memos). 웹이 이어 붙여 보내면 500자에서 잘려 서버가 읽은 전체 기록을 덮으므로 보내지 않는다 */
+      const child_memos: never[] = [];
       return api<DraftJob>("/api/v1/daily-notes/drafts", {
         method: "POST",
         body: JSON.stringify({
@@ -249,7 +245,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   });
   const working = !!inputId || create.isPending;
   const hint = err || (limit ? `활동은 6개, 대표 사진은 ${MAX_COVERS}장까지 골라 주세요.` : !manualOpen && acts.length && !picked.length ? "활동을 한 개 이상 골라 주세요." : "");
-  const canCreate = redoInput ? true : !records.isPending && !records.isError &&
+  const canCreate = redoInput ? true :
     (manualOpen ? !!manual.trim() : !!(picked.length && acts.length && editing === null));
   const photoOf = (id: string | null) => (photos.data?.items ?? []).find((p) => p.id === id)?.file_url;
   return (
@@ -259,9 +255,6 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
         <NoteSteps at={inputId ? 2 : 1} />
         {inputId && <DraftProgress inputId={inputId} />}
         {redoInput && !inputId && <AiLine who={AGENT.note}>처음에 쓴 활동과 관찰 기록, 준비물로 초안을 다시 만들어요. 문장을 바꾸려면 확인 화면의 아이별 알림장에서 고칠 수 있어요.</AiLine>}
-        {!redoInput && !inputId && records.isError && (
-          <button type="button" className="btn" onClick={() => void records.refetch()}>관찰 기록 다시 불러오기</button>
-        )}
         {!redoInput && !inputId && (
           <section className="card">
             <button type="button" className="ln" aria-expanded={manualOpen} disabled={working} onClick={() => setManualOpen((value) => !value)}>활동 직접 쓰기</button>
