@@ -11,7 +11,8 @@ from app.mock import seed
 from app.modules.cards import card_views, commands as cards
 from app.modules.documents import reply_service as reply
 from app.modules.orchestration import entry
-from app.modules.requests import care
+from app.modules.memories import saved_answers
+from app.modules.requests import care, commands
 from tests.integration.db.test_a_dispatch_store import ORG
 from tests.integration.db.test_a_reply import run, run_all, start
 from tests.integration.db.test_a_sources import EVENT, upload
@@ -101,7 +102,7 @@ def test_no_record_is_said_to_be_missing(seeded_db, sent):
     assert [h.code for h in result.holds] == ["H3"] and not sent
 
 
-def test_mixed_question_sends_only_the_other_part_to_models(seeded_db, sent):
+def test_mixed_question_sends_only_the_other_part_to_models(seeded_db, sent, monkeypatch):
     upload(f"{EVENT} 준비물은 물통")
     with seeded_db.begin() as conn:
         records(conn)
@@ -113,6 +114,13 @@ def test_mixed_question_sends_only_the_other_part_to_models(seeded_db, sent):
                                               dict(base, quote=second, topic_key="belongings", child_info=None)]}))
     with seeded_db.connect() as conn:
         texts = " ".join(conn.scalars(text("SELECT draft->>'text' FROM cards WHERE request_id=:r"), dict(r=rid)))
+        monkeypatch.setattr(saved_answers.embedding, "enabled", lambda: True)
+        monkeypatch.setattr(saved_answers.embedding, "embed", lambda _: pytest.fail("참고 답으로 저장하지 않는다"))
+        req = commands.get_request(conn, ORG, rid)
+        for card in conn.scalars(text("SELECT id FROM cards WHERE request_id=:r"), dict(r=rid)).all():
+            card = cards.get_card(conn, ORG, card)
+            plain = dict(card, draft={"text": card["draft"].get("text")}, check_result=None)
+            saved_answers.remember_answer(users.get_user(seed.TEACHER), plain, req, plain["draft"])
     assert "투약 요청은 아직 선생님 확인 전" in texts and "물통을 챙겨 주세요." in texts
     assert sent and not any(word in call for call in sent for word in ("해열제", "콧물", "견과류", "투약 요청은"))
 

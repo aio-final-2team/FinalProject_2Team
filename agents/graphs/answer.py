@@ -113,7 +113,7 @@ def with_care(result, chunks):
         note = "\n".join(filter(None, (own["text"], result.get("teacher_note"))))
         return {**result, "evidence": result["evidence"] + own["evidence"], "teacher_note": note}
     return {**result, "text": "\n".join(filter(None, (own["text"], card_text(result)))), "no_evidence": False, "partial": False,
-            "evidence": result["evidence"] + own["evidence"]}
+            "evidence": result["evidence"] + own["evidence"], "check_result": {**result["check_result"], "note": CARE_NOTE}}
 
 
 def fallback(trace, problem="자료 답변을 확인하지 못했어요."):
