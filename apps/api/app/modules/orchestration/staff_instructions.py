@@ -87,7 +87,7 @@ def _reply(owners, event, item, question):
                                                query[:tools.MAX_QUERY]))
 
     req = dict(org_id=event.org_id, child_id=event.scope.child_id)
-    writer, checker, gather = (supervisor.scoped_model(OpenAIModel(role), req) for role in ("DOCUMENT", "CHECKER", "GATHER"))
+    writer, checker, gather = (supervisor.scoped_model(answer.OpenAIModel(role), req) for role in ("DOCUMENT", "CHECKER", "GATHER"))
     draft = answer.draft_answer(question, search, writer, checker, gather_tools=_Sources(owners, event, item),
                                 gather_model=gather, today=event.scope.today,
                                 who={"role": "교직원"}, reply_card=True)
