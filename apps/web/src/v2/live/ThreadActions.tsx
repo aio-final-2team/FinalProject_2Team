@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useSheetBack } from "@/components/useSheetBack";
 
@@ -88,6 +89,7 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
   const [day, setDay] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const qc = useQueryClient();
   const freeRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (pick === "free" && kind !== "complete") freeRef.current?.focus(); }, [pick, kind]);
   const text = pick === "free" ? free.trim() : pick === null ? "" : s.choices[pick].label;
@@ -98,7 +100,11 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
     try {
       await onSubmit({ kind, code: pick === "free" || pick === null ? undefined : s.choices[pick].code, text, until: day });
     } catch (e) {
-      setErr(e instanceof ApiError && e.status === 409 ? "글 상태가 바뀌었어요. 화면을 닫고 다시 열어 주세요." : "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      /* 409면 최신 글을 새로 불러온다. 목록·글은 30초 동안 옛 판 번호를 쓰므로 닫고 다시 열기만 해서는 계속 막힌다 */
+      if (e instanceof ApiError && e.status === 409) {
+        void qc.invalidateQueries();
+        setErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 닫고 내용을 본 뒤 다시 해 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
+      } else setErr(e instanceof ApiError && e.message ? e.message : "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
       setBusy(false);
     }
   };

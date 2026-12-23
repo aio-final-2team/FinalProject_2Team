@@ -4,7 +4,7 @@ import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { Face, useKidPhotos } from "./media";
 import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
@@ -79,7 +79,13 @@ export default function InboxV2() {
     try {
       await api(`/api/v1/cards/${j.id}/reclassify`, { method: "POST", body: JSON.stringify({ version: j.version, risk_level: "normal", reason: "담임 판단" }) });
       settle(j.id);
-    } catch { setJudgeErr("정하지 못했어요. 글이 바뀌었을 수 있어요. 다시 눌러 주세요."); }
+    } catch (e) {
+      /* 409면 최신 글을 새로 불러온다(목록은 30초 동안 옛 판 번호를 쓰므로 다시 눌러도 계속 막힌다) */
+      if (e instanceof ApiError && e.status === 409) {
+        void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-card", j.id] });
+        setJudgeErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 내용을 보고 다시 눌러 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
+      } else setJudgeErr(e instanceof Error && e.message ? e.message : "정하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    }
   };
 
   if (ai) return <Navigate to="/teacher/checks" replace />; /* 12/22: AI 확인 요청은 홈 → 확인을 기다리는 일로 옮겼다 */
