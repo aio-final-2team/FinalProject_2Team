@@ -272,7 +272,7 @@ def _extra_reply(event, item, sources):
         req.update(body=body, type=item.work_type)
         candidates = reply_service._candidates(conn, event.scope, req, sources)
     draft = answer.write_answer(body, mask_nested(candidates), reply_service._Model("DOCUMENT"),
-                                reply_service._Model("CHECKER"), today=event.scope.today,
+                                reply_service._Model("CHECKER"), today=documents.asked_on(req),
                                 who=documents.request_who(req), reply_card=True)
     return RoleResult(item, (CardDraft("reply_draft", item.work_type, dict(draft, text=answer.card_text(draft))),))
 
@@ -493,7 +493,19 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 kind = event.request_type
                 planner = (SourceClassifier(self, kind, event.scope.today)
                            if kind in ("medication", *supervisor.RISK_TYPES) else self)
-                proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1], planner)
+                from app.modules.documents.answer import request_who
+
+                with transaction() as conn:
+                    request = commands.get_request(conn, event.org_id, event.source_id)
+                    messages = commands.messages(conn, event.org_id, event.source_id)
+                    current_message = next((message for message in messages
+                                            if message["id"] == event.input_version), None)
+                    asked = current_message["created_at"].astimezone(KST).date() if current_message else None
+                who = request_who(request)
+                if kind in ("medication", "pickup"):
+                    who = {key: who[key] for key in ("role", "child", "today")}
+                proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
+                                                       planner, asked, who)
                 whole, pieces = mixed_items(kind, self.body, proposal)
                 if whole["urgency"] == "urgent":
                     proposal = dict(proposal, urgency="urgent")

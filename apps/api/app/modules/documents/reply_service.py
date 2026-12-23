@@ -69,7 +69,7 @@ def legacy_answer(req, forecast=None):
     names = supervisor.request_names(req)
     who = answer.request_who(req)
     def factory(role):
-        return supervisor.RequestModel(writing.OpenAIModel(role), names, protected=(who.get("child"),))
+        return supervisor.RequestModel(writing.OpenAIModel(role), names, protected=answer.protected_names(who))
     # 비교판 tools._bind와 같은 명시적 의존성 주입이다. 공유 모듈의 전역은 바꾸지 않는다.
     draft = feature("문의 답변 초안")(bind(unwrap(writing.draft_answer), OpenAIModel=factory))
     # 기록 래퍼 바깥을 복제하면 실제 함수의 검색 모델은 바뀌지 않는다. 본체에 주입한 뒤 같은 기록을 감싼다.
@@ -229,7 +229,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
     who = answer.request_who(req)
 
     def model(role):
-        return observed_model(supervisor.RequestModel(_Model(role), names, protected=(who.get("child"),)),
+        return observed_model(supervisor.RequestModel(_Model(role), names, protected=answer.protected_names(who)),
                               role="checker" if role == "CHECKER" else "writer")
 
     if gather_first:
@@ -238,7 +238,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         # 못 모으면(None·빈 목록) 아래에서 질문 원문 고정 검색으로 간다. 모은 조각은 등록 자료에서 다시 읽는다.
         with audit.incident_run(incident, "gather"):
             found = gather(masked["body"], tools.RequestToolbox(masked),
-                           supervisor.RequestModel(OpenAIModel("GATHER"), names, protected=(who.get("child"),)),
+                           supervisor.RequestModel(OpenAIModel("GATHER"), names, protected=answer.protected_names(who)),
                            today=answer.asked_on(req), who=who)
         with transaction() as conn:
             candidates = _candidates(conn, scope, masked, found or [])
