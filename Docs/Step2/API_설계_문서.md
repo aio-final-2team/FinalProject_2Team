@@ -1683,7 +1683,7 @@ HTTP/1.1 200 OK
 | `items[].id`·`classroom_id` | 응답 | string(UUID) | 항상 | 불가 | 아이 ID·반 ID | id는 child_memos의 child_id로 보냄 |
 | `items[].display_name` | 응답 | string | 항상 | 불가 | 아이 표시 이름 | 목록에 보여 줄 이름 |
 | `items[].profile_photo` | 응답 | object 또는 null | 항상 | null 가능 | `{file_url}` | 아이 프로필 사진(API 75 주소). 내 정보·로그인의 `children[]`에도 같은 필드가 있다 |
-| `children[].classroom_name` | 응답(내 정보·로그인) | string 또는 null | 학부모만 | null 가능 | 반 이름 | 학부모 화면 머리에 아이 옆 반 이름을 써요(12/24 선택 칸 추가, 기존 칸은 그대로) |
+| `children[].classroom_name` | 응답(내 정보·로그인) | string | 학부모만 | 칸 자체가 빠짐 | 반 이름 | 학부모 화면 머리에 아이 옆 반 이름을 써요 |
 
 ```http
 GET /api/v1/classrooms/00000000-0000-4000-8000-000000000102/children

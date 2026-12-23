@@ -37,7 +37,7 @@ class ChildOut(BaseModel):
     classroom_id: UUID
     birth_date: date | None = None
     profile_photo: ProfilePhoto | None = Field(default=None, description="없으면 null. 화면은 이름 글자를 보여 줘요")
-    classroom_name: str | None = Field(default=None, description="아이가 속한 반 이름. 학부모 화면 머리에 써요")
+    classroom_name: str | None = Field(default=None, exclude_if=lambda value: value is None, description="아이가 속한 반 이름. 학부모 화면 머리에 써요")
 
 
 class ChildList(BaseModel):
