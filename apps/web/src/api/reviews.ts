@@ -6,6 +6,7 @@ import type { MissingField } from "@/domain/notes";
 import type { RequestType } from "./requests";
 
 export type ReviewAction = "confirm" | "recheck" | "create_followup";
+export type ReviewEventConflict = { kind?: string; date?: string; written?: string; weekday?: string; dates?: string[] };
 export type StaffReview = {
   id: string;
   version: number;
@@ -14,9 +15,7 @@ export type StaffReview = {
   missing_fields?: MissingField[];
   child_name?: string | null;
   request_preview?: string | null;
-  event_check?: { document_id: string | null; document_title: string; conflicts: {
-    kind: string; date?: string; written?: string; weekday?: string; dates?: string[];
-  }[] } | null;
+  event_check?: { document_id: string | null; document_title: string; conflicts: ReviewEventConflict[] } | null;
   target: {
     work_type: RequestType | "photo" | "daily_note" | "consult_prep" | "consult_summary" | "event_check" | "correction";
     source_kind: string;

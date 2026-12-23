@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useClassPhotos } from "@/api/classPhotos";
 import { PhotoProcessing } from "@/components/PhotoProcessing";
 import { AuthPhoto } from "@/components/AuthPhoto";
+import { ListRow } from "@/components/Card";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { FaceSheet } from "./FaceSheet";
@@ -42,11 +43,10 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
       {day.isError ? (
         <QueryErrorInline onRetry={() => void day.refetch()} text="사진을 불러오지 못했어요. 사진 없이 직접 적어도 돼요." />
       ) : items.length === 0 && !day.isLoading ? (
-        <div className="grid justify-items-center gap-0.5 rounded-2xl bg-page px-4 py-5 text-center">
-          <Icon name="photo" className="mb-1 size-6 text-ink2" />
-          <b className="text-callout">오늘 올린 사진이 없어요</b>
-          <span className="text-footnote text-ink2">사진 없이 아래 반 활동 한 줄로 써도 돼요.</span>
-          <div className="mt-1">{more}</div>
+        /* 12/18 v2: 카드 안 회색 칸을 한 겹 빼고 목록 줄 하나로 */
+        <div className="grid">
+          <ListRow icon="photo" title="오늘 올린 사진이 없어요" meta="사진 없이 아래 반 활동 한 줄로 써도 돼요." />
+          <div className="pl-11">{more}</div>
         </div>
       ) : (
         <>

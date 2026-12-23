@@ -17,19 +17,41 @@ export const useChildren = (classroomId?: string) =>
   });
 
 /** API 24: 날짜별 아이 알림장 (담임은 classroom_id 필수) */
-type NotePage = Page<DailyNote> & { missing_fields?: Record<string, MissingField[]> };
+export type NotePage = Page<DailyNote> & { missing_fields?: Record<string, MissingField[]> };
+
+/** 캐시에는 develop 모양(NotePage: items + missing_fields)으로 저장한다. 100개를 넘으면 쪽을 이어 받아 하나로 모은다 */
+async function fetchNotePage(classroomId?: string, date?: string): Promise<NotePage> {
+  const path = `/api/v1/daily-notes?classroom_id=${encodeURIComponent(classroomId ?? "")}&date=${date}&size=100&sort=created_at`;
+  const first = await api<NotePage>(`${path}&page=1`);
+  if (first.items.length === first.total) return first;
+  if (!first.items.length || !Number.isSafeInteger(first.size) || first.size < 1) throw new Error("알림장 목록을 모두 불러오지 못했어요.");
+  const byId = new Map(first.items.map((note) => [note.id, note]));
+  const missing = { ...first.missing_fields };
+  for (let page = 2; page <= Math.ceil(first.total / first.size); page++) {
+    const next = await api<NotePage>(`${path}&page=${page}`);
+    if (next.total !== first.total || next.page !== page) throw new Error("알림장 목록이 바뀌었어요.");
+    next.items.forEach((note) => byId.set(note.id, note));
+    Object.assign(missing, next.missing_fields);
+  }
+  if (byId.size !== first.total) throw new Error("알림장 목록을 모두 불러오지 못했어요.");
+  return { ...first, items: [...byId.values()], missing_fields: missing };
+}
 const noteQuery = (classroomId?: string, date?: string) => ({
   queryKey: ["notes", classroomId, date],
-  queryFn: () => api<NotePage>(`/api/v1/daily-notes?classroom_id=${classroomId}&date=${date}&size=100&sort=created_at`),
+  queryFn: () => fetchNotePage(classroomId, date),
   enabled: !!classroomId && !!date,
 });
 
+/** 목록만 쓰는 화면용: 같은 캐시에서 items만 꺼낸다 */
+export const notesQueryOptions = (classroomId?: string, date?: string) => ({ ...noteQuery(classroomId, date), select: (page: NotePage) => page.items });
+export const fetchNotes = (classroomId?: string, date?: string) => fetchNotePage(classroomId, date).then((page) => page.items);
 export const useNotePage = (classroomId?: string, date?: string) => useQuery(noteQuery(classroomId, date));
-export const useNotes = (classroomId?: string, date?: string) =>
-  useQuery({ ...noteQuery(classroomId, date), select: (page) => page.items });
+export const useNotes = (classroomId?: string, date?: string) => useQuery(notesQueryOptions(classroomId, date));
 
-const updateNote = (note: DailyNote) => (page?: NotePage) =>
+/** 캐시의 알림장 하나를 바꾼다(NotePage 모양 유지) */
+export const replaceNote = <T extends { id: string }>(note: T) => (page?: NotePage) =>
   page && { ...page, items: page.items.map((n) => n.id === note.id ? { ...n, ...note } : n) };
+const updateNote = (note: DailyNote) => replaceNote(note);
 
 /** API 22: 초안 만들기(202). child_memos는 v0.4에서 더해진 선택 칸 */
 export function useCreateDraft() {
