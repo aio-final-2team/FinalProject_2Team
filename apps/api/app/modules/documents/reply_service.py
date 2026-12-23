@@ -2,6 +2,7 @@
 
 from app.modules.memories.records import draft_run, dialogue_input, observed_model
 from app.modules.memories.prompt_policy import dialogue as compact_dialogue
+import logging
 from datetime import date
 
 from sqlalchemy import text
@@ -25,6 +26,8 @@ from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Inci
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests, redraft, supervisor
 from app.modules.requests import audit
+
+log = logging.getLogger(__name__)
 
 __all__ = ["calendar", "documents", "forecast", "law_article", "save_public_source", "draft_answer"]
 
@@ -262,10 +265,21 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         with transaction() as conn:
             candidates = _candidates(conn, scope, masked, [*sources, *(found or ())], box.care_days)
 
+    def more():
+        """질문 글로 이 업무에 허용된 모든 종류를 다시 찾아 새 조각만 준다. 앞서 고른 종류나 검색어가 빗나갔을 때 쓴다."""
+        seen, query = {c["chunk_id"] for c in candidates}, masked["body"].strip()[-tools.MAX_QUERY:]
+        try:
+            with transaction() as conn:
+                groups = [documents(conn, scope.org_id, scope, job, kind, query) for kind in tools.allowed_doc_types(job)]
+        except Exception as error:  # noqa: BLE001 - 덤으로 하는 찾기라, 실패하면 이미 쓴 답으로 끝낸다
+            log.warning("자료 다시 찾기 실패 error_type=%s", type(error).__name__)
+            return []
+        return mask_nested(pick_candidates([[c for c in group if c["chunk_id"] not in seen] for group in groups]))
+
     with audit.incident_run(incident, "writer"):
         result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
                                       **answer.references(req, prompt_limits=True), today=answer.asked_on(req),
-                                      who=who, reply_card=True)
+                                      who=who, reply_card=True, more=more)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
         if (not current_input(conn, current, incident.input_version) or current["intent"] == "notice"

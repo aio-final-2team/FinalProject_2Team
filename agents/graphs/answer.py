@@ -495,8 +495,9 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
 
 
 def write_answer(question, candidates, writer, checker, *, memories=(), prior_answer=None, preferences=(),
-                 today=None, who=None, explain_conflict=False, reply_card=False, trace=None, meta=None):
-    """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다."""
+                 today=None, who=None, explain_conflict=False, reply_card=False, trace=None, meta=None, more=None):
+    """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다.
+    more가 있으면 이어지는 사실이 없다는 답에만 한 번 불러, 처음에 없던 조각이 있을 때 다시 쓴다."""
     trace = [] if trace is None else trace
 
     care = [chunk for chunk in candidates or () if chunk.get("source") == "care_request" and chunk.get("line")]
@@ -539,6 +540,13 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         if misquoted and attempt < MAX_REWRITES:
             issues = [REQUOTE]
             continue
+        if (more and draft["no_evidence"] and not (draft["partial"] or draft["conflict"] or misquoted)
+                and attempt < MAX_REWRITES):
+            found, more = more(), None
+            if found:
+                candidates = [*candidates, *_model_candidates(found)]
+                trace.append("search:more")
+                continue
         if (draft["no_evidence"] and not draft["partial"]) or draft["conflict"]:
             problem = handoff_note(draft, misquoted)
             if explain_conflict and draft.get("conflict_text"):
