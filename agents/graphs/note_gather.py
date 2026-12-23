@@ -7,7 +7,7 @@ from pathlib import Path
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.graphs.search_audit import gathered
-from agents.llm import OpenAIModel
+from agents.ask import Door
 
 MAX_ROUNDS = 2
 MAX_CALLS = 3
@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=None, who=None):
     """아이 한 명의 날짜 범위 자료를 모은다. 실패하면 None, 성공하면 신뢰하지 않은 조각 목록."""
     trace = trace if trace is not None else []
-    model = model if model is not None else OpenAIModel("GATHER")
+    model = model if model is not None else Door("알림장 자료 찾기")
     try:
         specs = toolbox.specs()
     except Exception as error:  # noqa: BLE001 - 도구 목록 오류도 고정 입력으로 돌아간다

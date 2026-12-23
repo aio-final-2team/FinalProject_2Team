@@ -19,7 +19,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from agents import llm
+from agents import ask as ask_door, llm
 from app.core import config, media, users
 from app.core.db import transaction
 from app.mock import seed
@@ -57,6 +57,7 @@ UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
 # 받은 글을 그대로 넘기거나 가려서 넘기기만 하는 껍데기예요. 글을 새로 만들지 않아요.
 WRAPPERS = {
     ("agents/llm.py", "OpenAIModel._call"), ("agents/guardrails/child_names.py", "NameModel.json"),
+    ("agents/ask.py", "ask"), ("agents/ask.py", "Door.json"),
     ("agents/graphs/daily_note.py", "_ChildModel.ask"),
     ("agents/graphs/role_tools.py", "SourceClassifier.json"),
     (API + "core/memory_context.py", "bounded_classifier.classify.ObservedModel.json"),
@@ -68,7 +69,6 @@ WRAPPERS = {
     (API + "modules/orchestration/entry.py", "_Run.json"),
     (API + "modules/orchestration/staff_instructions.py", "_Planner.json"),
     (API + "modules/requests/supervisor.py", "classify_items.Planner.json"),
-    (API + "modules/requests/supervisor.py", "RequestModel.json"),
     (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
 }
 
@@ -433,6 +433,8 @@ def call_places():
     def visit(node, path, names):
         for child in ast.iter_child_nodes(node):
             inner = (*names, child.name) if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else names
+            if isinstance(child, ast.Call) and ast.unparse(child.func) == "ask" and path != "agents/ask.py" and child.args and isinstance(child.args[0], ast.Constant):
+                places[path, ".".join(inner)] += 1
             if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):
                 size, called = len(child.args) + len(child.keywords), ast.unparse(child.func)
                 if ((child.func.attr in ("json", "_call") or called.endswith(").ask")) and size == 2
@@ -463,3 +465,5 @@ def test_every_call_place_is_in_the_table():
     assert imports == {"agents/llm.py", "agents/consultations.py", "agents/photos/jev.py", API + "core/note_activities.py",
                        API + "core/kakao.py", API + "core/business_verifier.py", API + "modules/documents/reply_service.py"}
     assert {site for _, rules in ROUTES.values() for site in rules} == set(SITES)
+    # 글을 보내는 자리는 모두 입구의 표(agents/ask.py)에도 있어요. 사진과 소리는 글 입구를 지나지 않아요.
+    assert set(ask_door.SITES) == set(SITES) - {"사진 활동 글", "사진 흐림", "상담 받아쓰기"}

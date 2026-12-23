@@ -8,7 +8,8 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from agents.llm import ModelError, OpenAIModel, feature
+from agents.ask import Door
+from agents.llm import ModelError, feature
 from agents.situation import lines as situation_lines
 from agents.graphs.answer_audit import request_model
 from agents.guardrails.injection import suspicious_chunk
@@ -460,7 +461,7 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
     candidates = None
     if gather_tools is not None and gather_on():
         from agents.graphs.gather import gather
-        candidates = gather(question, gather_tools, gather_model or OpenAIModel("GATHER"), today=today, trace=trace, who=who) or None
+        candidates = gather(question, gather_tools, gather_model or Door("자료 찾기"), today=today, trace=trace, who=who) or None
     meta = {} if candidates is None else {
         "gathered": True, **({"law_unchecked": True} if getattr(gather_tools, "law_unchecked", False) else {})}
 
@@ -505,8 +506,8 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
     scoped = "classroom" in (who or {})
     if scoped:
         write_prompt = write_prompt.replace('{"text"', "{" + SCOPE_WRITE + '"text"', 1) + SCOPE_WRITE_RULE
-    writer = writer if writer is not None else OpenAIModel("DOCUMENT")
-    checker = checker if checker is not None else OpenAIModel("CHECKER")
+    writer = writer if writer is not None else Door("답 쓰기")
+    checker = checker if checker is not None else Door("답 검사")
     issues = []
     for attempt in range(MAX_REWRITES + 1):
         answer = _ask_writer(writer, write_prompt, {"question": mask_sensitive(question), "asked_on": day_label(today),

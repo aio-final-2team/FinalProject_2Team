@@ -40,7 +40,7 @@ def run_all(engine, rid, supervisor=None):
     with engine.connect() as conn:
         root = next(r for r in dispatches(conn, rid) if r["seq"] is None and r["status"] == "open")
     with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
-            patch.object(entry, "OpenAIModel", return_value=supervisor):
+            patch("agents.ask.OpenAIModel", return_value=supervisor):
         entry.run_dispatch(root["id"])
 
 
@@ -59,7 +59,7 @@ def run(engine, rid, supervisor=None):
     with patch.object(entry._Run, "execute", capture), patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
         if supervisor:
             with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
-                    patch.object(entry, "OpenAIModel", return_value=supervisor):
+                    patch("agents.ask.OpenAIModel", return_value=supervisor):
                 entry.run_dispatch(root["id"])
         else:
             entry.run_dispatch(root["id"])

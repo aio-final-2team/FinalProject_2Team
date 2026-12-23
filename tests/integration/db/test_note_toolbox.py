@@ -11,7 +11,6 @@ from sqlalchemy import text
 
 from agents import llm
 from agents.graphs import daily_note as graph
-from agents.graphs import note_gather
 from agents.graphs.note_gather import FixtureToolbox
 from app.api.schemas.actions import NoteLine
 from app.core import users
@@ -176,8 +175,7 @@ def models(monkeypatch):
             return {"child": "[TEST] 블록으로 탑을 쌓았어요.", "requests": [],
                     **({"photo_id": found[0]["photo_id"]} if found else {})}
 
-    monkeypatch.setattr(llm, "OpenAIModel", FakeModel)
-    monkeypatch.setattr(note_gather, "OpenAIModel", FakeModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", FakeModel)
     monkeypatch.setattr(runner, "settings", replace(runner.settings, daily_note_writer="graph"))
     return seen
 

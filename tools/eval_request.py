@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "apps/api"))
 if __name__ == "__main__":  # 기존 평가 CLI만 고정하고 import한 앱의 설정은 그대로 둔다.
     os.environ["AGENT_DESIGN"] = "legacy"
 
+from agents.ask import NO_PERSON, Door  # noqa: E402
 from agents.graphs import answer  # noqa: E402
 from agents.graphs.request import build_graph as build_old  # noqa: E402
 from agents.graphs.request_collaboration import build_graph as build_new  # noqa: E402
@@ -77,8 +78,8 @@ def candidates(chunks, case):
 
 
 def run_case(case, graph_kind, chunks, real=False):
-    model = answer.OpenAIModel("DOCUMENT") if real else FakeModel()
-    checker_model = answer.OpenAIModel("CHECKER") if real else FakeModel()
+    model = Door("답 쓰기", NO_PERSON) if real else FakeModel()
+    checker_model = Door("답 검사", NO_PERSON) if real else FakeModel()
     picked = candidates(chunks, case)
     high_risk = classify(case["request_type"], case["body"]).get("risk_level") in ("urgent", "uncertain")
     saved = {}

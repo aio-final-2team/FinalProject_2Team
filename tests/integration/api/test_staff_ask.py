@@ -71,7 +71,7 @@ def staff_ask_backend(request, monkeypatch, _reset_store):
     monkeypatch.setattr(backend, "users", users)
     monkeypatch.setattr(backend, "staff_ask", staff_ask)
     monkeypatch.setattr(backend, "consents", consents)
-    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     monkeypatch.setenv("ANSWER_GATHER", "fixed")  # 고정 검색과 자료·검사 두 모델 순서를 보는 시험이에요(자료 찾는 AI는 tests/unit/test_gather.py)
     monkeypatch.setattr("app.modules.documents.embedding.enabled", lambda: False)
     Model.calls, Model.bad = [], False
@@ -154,7 +154,7 @@ def test_staff_ask_conflict_explains_both_sources(client, teacher, staff_ask_bac
                     "evidence": [{"chunk_id": c["chunk_id"], "quote": c["content"]} for c in chunks]
                                 + [{"chunk_id": -1, "quote": "없는 자료"}]}
 
-    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", ConflictModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", ConflictModel)
     r = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "겨울방학"})
     assert r.status_code == 200, r.text
     # 자료끼리 다르면 AI가 두 자료가 어떻게 다른지 인용과 함께 설명하고, 검사 AI를 거쳐 돌려줘요.
@@ -190,7 +190,7 @@ def test_staff_ask_model_failure_is_503_and_recorded(client, teacher, staff_ask_
                     raise error
                 return super().json(system, user)
 
-        monkeypatch.setattr("agents.graphs.answer.OpenAIModel", FailedModel)
+        monkeypatch.setattr("agents.ask.OpenAIModel", FailedModel)
         trace = f"[TEST]-staff-ask-failed-{index}"
         r = client.post(BASE + "/staff/ask", headers={**teacher, "X-Request-ID": trace}, json={"question": "준비물"})
         err(r, 503, "UPSTREAM_UNAVAILABLE")
@@ -225,7 +225,7 @@ def test_staff_ask_format_error_retries_then_answers(client, teacher, staff_ask_
                         raise ModelError("[TEST] JSON이 아닌 답", format=True)
                 return super().json(system, user)
 
-        monkeypatch.setattr("agents.graphs.answer.OpenAIModel", RetryingModel)
+        monkeypatch.setattr("agents.ask.OpenAIModel", RetryingModel)
         r = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "준비물"})
         assert r.status_code == 200, r.text
         assert r.json() == {"answer": "준비물은 수건이에요.", "conflict": False, "evidence": [{"document_id": doc,
@@ -241,7 +241,7 @@ def test_staff_ask_no_evidence_is_distinct(client, teacher, staff_ask_backend, m
             self.calls.append(user)
             return {"text": "추측하지 않아요", "evidence": [], "no_evidence": True, "conflict": False}
 
-    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", NoEvidenceModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", NoEvidenceModel)
     r = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "준비물"})
     assert r.status_code == 200 and r.json() == {"answer": "자료에서 못 찾았어요", "evidence": [], "conflict": False}
     assert len(Model.calls) == 1
@@ -261,7 +261,7 @@ def test_staff_ask_does_not_return_partial_answer_to_staff(client, teacher, staf
                     "no_evidence": True, "conflict": False, "partial": True,
                     "unanswered": ["하원 시간 변경"]}
 
-    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", PartialModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", PartialModel)
     response = client.post(BASE + "/staff/ask", headers=teacher,
                            json={"question": "준비물과 하원 시간 변경을 알려주세요."})
     assert response.status_code == 200, response.text
@@ -299,7 +299,7 @@ def test_staff_ask_gathers_with_documents_tool_and_masks(client, teacher, staff_
                     "done": bool(payload["found"])}
 
     monkeypatch.setenv("ANSWER_GATHER", "agent")
-    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", Gather)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Gather)
     r = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "준비물 010-0000-0000"})
     assert r.status_code == 200 and r.json()["evidence"][0]["document_id"] == doc
     assert len(seen) == 2 and seen[1]["found"][0]["count"] == 1
@@ -320,7 +320,7 @@ def test_staff_ask_shows_answer_that_only_failed_the_check(client, teacher, staf
             return {"text": "[TEST] 준비물은 수건이에요.", "no_evidence": False, "conflict": False,
                     "evidence": [{"chunk_id": chunk["chunk_id"], "quote": "준비물은 수건입니다."}]}
 
-    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", RejectedModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", RejectedModel)
     response = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "준비물"})
     assert response.status_code == 200, response.text
     body = response.json()
@@ -342,7 +342,7 @@ def test_staff_ask_keeps_the_part_it_found(client, teacher, staff_ask_backend, m
             return {"text": "[TEST] 행사는 오전 10시에 시작해요.", "evidence": cite, "facts": [{"text": "[TEST] 행사는 오전 10시에 시작해요.", "evidence": cite}],
                     "no_evidence": True, "partial": True, "conflict": False, "unanswered": ["몇 시에 끝나나요?"]}
 
-    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", PartialModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", PartialModel)
     body = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "행사 준비물과 시작 시각, 몇 시에 끝나나요?"}).json()
     assert body["answer"] == ("[TEST] 행사는 오전 10시에 시작해요.\n"
                               "‘몇 시에 끝나나요?’에 대해서는 자료에서 다 확인하지 못했어요. 원에 한 번 더 확인해 주세요.")

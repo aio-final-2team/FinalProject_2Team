@@ -76,7 +76,7 @@ def test_eval_record_real_model_names_and_failed_scores(tool, seeded_db, monkeyp
     monkeypatch.setenv("LLM_MODEL_DOCUMENT", "[TEST] document-model")
     monkeypatch.setenv("LLM_MODEL_CHECKER", "[TEST] checker-model")
     if tool is eval_request:
-        monkeypatch.setattr(eval_request.answer, "OpenAIModel", lambda role: eval_request.FakeModel())
+        monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: eval_request.FakeModel())
         evaluate = tool.evaluate
 
         def failing(**kwargs):
@@ -87,9 +87,8 @@ def test_eval_record_real_model_names_and_failed_scores(tool, seeded_db, monkeyp
         monkeypatch.setattr(tool, "evaluate", failing)
         args = ["--real"]
     else:
-        from agents.graphs import daily_note
 
-        monkeypatch.setattr(daily_note, "OpenAIModel", lambda role: eval_daily_note.Echo())
+        monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: eval_daily_note.Echo())
         score = tool.score
 
         def failing(case, *args):

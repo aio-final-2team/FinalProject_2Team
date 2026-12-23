@@ -46,7 +46,7 @@ def test_notice_and_director_review(client, parent, director, monkeypatch, notic
 def test_mock_reports_before_reply_and_does_not_call_external_models(client, parent, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     model = Mock(side_effect=AssertionError("[TEST] mock은 모델을 부르지 않음"))
-    monkeypatch.setattr(refusal, "OpenAIModel", model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", model)
     compose = Mock(wraps=refusal.compose)
     monkeypatch.setattr(refusal, "compose", compose)
     _create(client, parent, type="inquiry", body="[TEST] 원비 결제해 주세요.")

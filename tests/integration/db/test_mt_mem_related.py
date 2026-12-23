@@ -179,7 +179,7 @@ def test_old_replacement_reaches_model_after_setting_flip_and_waits_for_confirma
         assert old in [m["id"] for m in payload["existing"]]
         return dict(candidates=[dict(kind="care_note", content=after, replaces=old)])
 
-    monkeypatch.setattr(memories, "OpenAIModel", lambda role: SimpleNamespace(json=extract))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=extract))
     memories.after_request(rid)
     assert len(seen) == 1
     with seeded_db.connect() as conn:

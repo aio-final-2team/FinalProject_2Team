@@ -4,11 +4,12 @@ import json
 from datetime import date
 from pathlib import Path
 
+from agents.ask import NO_PERSON, SITES
 from agents import consultations
 from agents.dates import date_facts
 from agents.graphs import answer, daily_note
 from agents.graphs.gather import gather
-from agents.situation import CARDS, MODEL_FILES, NO_CARD, pick
+from agents.situation import CARDS, NO_CARD, pick
 from app.core import staff_ask
 from app.modules.documents import answer as answer_api
 from app.modules.requests import supervisor
@@ -88,10 +89,9 @@ def test_card_table_and_every_model_file_have_a_declared_ai():
     model_files = {path.relative_to(root).as_posix() for base in (root / "agents", root / "apps/api/app")
                    for path in base.rglob("*.py") if "agents/compare/" not in path.relative_to(root).as_posix()
                    and "OpenAIModel(" in path.read_text(encoding="utf-8")}
-    assert model_files == set(MODEL_FILES)
-    assert all(ai in CARDS or ai in NO_CARD for ais in MODEL_FILES.values() for ai in ais)
-    assert MODEL_FILES["apps/api/app/modules/orchestration/entry.py"] == ("classify_care", "classify", "assignment")
-    assert MODEL_FILES["apps/api/app/modules/requests/supervisor.py"] == ("classify_care", "classify")
+    # 글을 보내는 AI는 모두 agents/ask.py를 지나요. 바깥 모델도 거기서만 만들어요.
+    assert model_files == {"agents/ask.py"}
+    assert all(site.card in CARDS or site.card in NO_CARD for site in SITES.values())
 
 
 def test_missing_required_fields_are_written_as_unknown():
@@ -113,8 +113,8 @@ def test_actual_product_calls_send_the_card_for_each_ai(monkeypatch):
     # classify_care은 분류 진입점에서 반·나이를 걸러낸다.
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "fixture")
     care_model, classify_model = Recorder({}), Recorder({})
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda *_: care_model)
-    monkeypatch.setattr(supervisor, "scoped_model", lambda *_: care_model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: care_model)
+    monkeypatch.setattr(supervisor, "about", lambda *_: NO_PERSON)
     monkeypatch.setattr(answer_api, "request_who", lambda _: who)
     monkeypatch.setattr(answer_api, "asked_on", lambda _: EVENT)
     supervisor.classify_scoped({"type": "pickup", "child_id": "c"}, "귀가 요청")
@@ -140,7 +140,7 @@ def test_actual_product_calls_send_the_card_for_each_ai(monkeypatch):
     staff_writer = Recorder({"text": "안내예요.", "evidence": [{"chunk_id": 1, "quote": "햇님반 안내"}],
                              "no_evidence": False, "conflict": False})
     staff_checker = Recorder({"passed": True, "issues": []})
-    monkeypatch.setattr(answer, "OpenAIModel", lambda *_: staff_gather)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: staff_gather)
     staff_ask.respond("질문", lambda *_: [chunk], {1: chunk}, staff_writer, staff_checker)
     systems["staff_gather"] = staff_gather.calls[-1]
     systems["staff_writer"] = staff_writer.calls[-1]
@@ -170,7 +170,7 @@ def test_actual_product_calls_send_the_card_for_each_ai(monkeypatch):
 
     consult_model = Recorder({"summary": "상담 내용", "parent_concerns": [], "agreed_actions": [],
                               "sensitive_mentions": [], "follow_up_date": None})
-    monkeypatch.setattr(consultations, "OpenAIModel", lambda *_: consult_model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: consult_model)
     consultations.summarize("대화", stub=False, day=EVENT, who=who)
     systems["consultation"] = consult_model.calls[-1]
 
@@ -199,7 +199,7 @@ def test_other_child_named_like_the_classroom_is_masked_in_notes_and_summaries(m
     note = Recorder({"checks": []})
     daily_note._ChildModel(note, payload, {"display_name": "새봄"}).ask("반: 바다", {"memo": "바다가 새봄을 도왔어요"})
     summary = Recorder({})
-    monkeypatch.setattr(consultations, "OpenAIModel", lambda *_: summary)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: summary)
     consultations.summarize("바다가 새봄을 도왔어요", stub=False, day=EVENT, names=["바다"],
                             who={"child": "새봄", "classroom": "바다", "age_group": 5})
     for system, user in (note.calls[0], summary.calls[0]):

@@ -11,11 +11,10 @@ from tests.integration.db.test_daily_notes_runner import BASE, draft, notes
 from tests.integration.db.test_a_reply import run, start
 from tests.integration.db.test_a_sources import EVENT, upload
 from tests.integration.db.test_cards import auth
-from agents.graphs import answer as writing
 from app.core import config, users
 from app.mock import seed
 from app.modules.documents import answer, reply_service as reply
-from app.modules.requests import commands, agent_stub, supervisor
+from app.modules.requests import commands, agent_stub
 
 
 @pytest.mark.parametrize('design', ['legacy', 'a'])
@@ -62,8 +61,7 @@ def test_reply_keeps_teacher_literal_in_saved_output(db_client, seeded_db, monke
     monkeypatch.setenv('ANSWER_GATHER', 'fixed')
     monkeypatch.setenv('ANSWER_WRITER', 'graph')
     monkeypatch.setenv('LLM_MODEL_SUPERVISOR', '[TEST]')
-    monkeypatch.setattr(writing, 'OpenAIModel', Model)
-    monkeypatch.setattr(supervisor, 'OpenAIModel', Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     monkeypatch.setattr(reply._Model, 'json', lambda self, system, user: Model(self.role).json(system, user))
     monkeypatch.setattr(answer, 'references', lambda req, **_: {})
     monkeypatch.setattr(agent_stub, 'prefetch_public', lambda *a, **kw: {})

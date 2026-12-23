@@ -27,7 +27,7 @@ def test_legacy_classification_keeps_develop_proposal_and_model_contract(monkeyp
 
     model = SimpleNamespace(json=respond)
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: model)
     monkeypatch.setattr(supervisor, "request_names", lambda _: ["긴바다"])
     monkeypatch.setattr(supervisor, "request_target", lambda req: targets.append(req) or dict(child_id="child"))
     # classify_request·validate_proposal은 사슬 바닥과 같은 기존 구현이에요.
@@ -55,7 +55,7 @@ def test_legacy_restores_original_quotes_without_a_scope_instructions(monkeypatc
         return dict(items=[dict(quote=data["body"], work_type="inquiry")])
 
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: SimpleNamespace(json=respond))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: SimpleNamespace(json=respond))
     monkeypatch.setattr(supervisor, "request_names", lambda _: ["긴바다"])
     monkeypatch.setattr(supervisor, "request_target", lambda _: {})
     result = supervisor.classify_scoped(dict(type="inquiry"), BODY)

@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 
 import agents.llm
-from agents.llm import ModelError, OpenAIModel
+from agents.ask import About, Door
+from agents.llm import ModelError
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.request_rules import RISK_TYPES, child_harm, classify, scope_kind
 
@@ -23,7 +24,7 @@ RISK_REASON_MAX = 80  # 카드에 한 줄로 보이는 판단 필요 이유
 def classify_request(request_type, body, writer=None, asked=None, who=None):
     if not os.getenv("LLM_MODEL_SUPERVISOR") and writer is None:
         return {}
-    model = writer or OpenAIModel("SUPERVISOR")
+    model = writer or Door("분류")
     from agents.graphs.answer import _common
 
     system = (_common(asked, who) + "\n" +
@@ -230,21 +231,7 @@ def request_names(req):
         return other_child_names(conn, req)
 
 
-class RequestModel:
-    """모델 사본만 가리고 감독·작성·검사의 모든 반환 글을 로컬에서 복원한다."""
-
-    def __init__(self, model, names, *, protected=()):
-        # names는 다른 아이 이름뿐이다. 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따른다.
-        self.model, self.names = model, names
-        self.protected = tuple(name for name in protected if name not in names)
-
-    def json(self, system, user):
-        from agents.guardrails.child_names import NameModel
-
-        return NameModel(self.model, self.names, protected=self.protected).json(system, user)
-
-
-def request_model(model, req):
+def request_model(req):
     from app.modules.documents.answer import request_who
 
     target = request_target(req)
@@ -253,14 +240,14 @@ def request_model(model, req):
         who_req = dict(org_id=req.org_id, child_id=req.scope.child_id,
                        classroom_id=getattr(req.scope, "classroom_id", None))
     classroom = request_who(who_req).get("classroom")
-    return SupervisorModel(model, request_names(req), target=target, classroom=classroom)
+    return SupervisorModel(None, request_names(req), target=target, classroom=classroom)
 
 
-def scoped_model(model, req, who=None):
-    """이 요청의 아이 이름과 반 이름은 두고 같은 원 다른 아이 이름만 가린 모델이에요."""
+def about(req, who=None):
+    """이 요청의 아이 이름과 반 이름은 두고 같은 원 다른 아이 이름만 가려요."""
     from app.modules.documents.answer import protected_names, request_who
 
-    return RequestModel(model, request_names(req), protected=protected_names(who or request_who(req)))
+    return About(request_names(req), protected_names(who or request_who(req)))
 
 
 def classify_scoped(req, body, classify_fn=None):
@@ -272,23 +259,23 @@ def classify_scoped(req, body, classify_fn=None):
         return classify_fn(req["type"], body)
     who = request_who(req)
     # 호출부는 기존 started_design 검사로 legacy 사건만 이 입구에 전달한다.
-    model = scoped_model(OpenAIModel("SUPERVISOR"), req, who)
+    model = Door("분류", about(req, who))
     if req["type"] in ("medication", "pickup"):
         who = pick("classify_care", who)
     return classify_fn(req["type"], body, model, asked_on(req), who)
 
 
-class SupervisorModel(RequestModel):
+class SupervisorModel:
     """A 감독 호출에서 위해 사실의 원문 근거도 받아 위험 분류와 별도로 검증한다."""
 
     def __init__(self, model, names, *, target=None, classroom=None):
-        super().__init__(model, names, protected=((target or {}).get("child_name"), classroom))
+        self.model = Door("분류", About(names, ((target or {}).get("child_name"), classroom)), model=model)
         self.target = dict(target or {})
 
     def json(self, system, user):
         data = json.loads(user)
         if data.get("request_type") not in RISK_TYPES or not isinstance(data.get("body"), str):
-            return super().json(system, user)
+            return self.model.json(system, user)
         system += """
 위험 등급과 별도로 harm_quote를 반환한다. 본문에 아이의 신체적 위해가 실제로 발생했다는
 명백한 진술이 있으면 그 사실을 드러내는 원문 전체 구절을 인용하고, 아니면 null로 둔다.
@@ -302,7 +289,7 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
 배경·이유·불만 진술은 독립 업무가 아니므로 independent=false로 둔다.
 별도로 답하거나 실행할 수 있는 정상 질문은 독립 업무로 남긴다."""
         data["verified_target"] = self.target
-        proposal = super().json(system, json.dumps(data, ensure_ascii=False))
+        proposal = self.model.json(system, json.dumps(data, ensure_ascii=False))
         if not isinstance(proposal, dict):
             return proposal
         quote = proposal.get("harm_quote")

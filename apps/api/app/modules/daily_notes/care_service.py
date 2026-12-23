@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from agents.ask import Door
 from agents.guardrails.injection import suspicious_chunk
 from app.core import users
 from app.core.care import care_view
@@ -72,8 +73,7 @@ def _proposal(kind, snapshot, target):
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
     if not fields or status != "received" or not body or suspicious_chunk(body) or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
-    model = care_read.OpenAIModel("SUPERVISOR", retry_delays=())
-    return care_read.propose(kind, body, fields, care_read.scoped_model(model, target))
+    return care_read.propose(kind, body, fields, Door("투약·귀가 읽기", care_read.about(target)))
 
 
 def _claimed(conn, org_id, incident, item):

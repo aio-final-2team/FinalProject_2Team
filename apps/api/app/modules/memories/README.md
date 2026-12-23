@@ -50,7 +50,7 @@ mock 상담 후보는 기존 평일 15시·16시 중 확정 예약·살아 있�
 
 `reply_draft` 수정 승인은 커밋 뒤 FastAPI BackgroundTasks에서 원 초안과 실제 발송문을
 비교해요. 초안을 덮어쓰기 전 복사하므로 승인 기록·공개 응답에 원문을 더 저장하지 않아요.
-`LLM_MODEL_MEMORY`가 비면 모델 호출·저장 없이 끝나요. 켜면 `OpenAIModel("MEMORY")`가
+`LLM_MODEL_MEMORY`가 비면 모델 호출·저장 없이 끝나요. 켜면 `agents/ask.py`의 `말투 기억`·`보호자 기억`·`거절 규칙` 자리가
 후보 0~2개를 내고, 코드가 tone·80자·한 문장·아이 이름 가림·민감정보 형식·숫자를 검사해요.
 같은 원·담임의 살아 있는 같은 문장은 건너뛰고, 12개를 넘으면 오래된 것부터 지워요.
 structured에는 source=edit_approve와 승인 전 card_version을 남겨요. 실패는 별도 트랜잭션의
