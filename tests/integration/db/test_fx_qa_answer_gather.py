@@ -48,7 +48,7 @@ def test_no_source_inquiry_gathers_tomorrow_menu(seeded_db, monkeypatch, a_mode)
         if data["round"] > 1:
             return dict(calls=[], done=True)
         query = f"{TOMORROW:%m-%d} 점심"
-        queries.append((data["today"], query))
+        queries.append((data["asked_on"], query))
         return dict(calls=[dict(tool="documents", args=dict(doc_type="menu", query=query))])
 
     seen = []

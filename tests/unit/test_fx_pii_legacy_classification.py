@@ -31,9 +31,11 @@ def test_legacy_classification_keeps_develop_proposal_and_model_contract(monkeyp
     monkeypatch.setattr(supervisor, "request_names", lambda _: ["긴바다"])
     monkeypatch.setattr(supervisor, "request_target", lambda req: targets.append(req) or dict(child_id="child"))
     # classify_request·validate_proposal은 사슬 바닥과 같은 기존 구현이에요.
-    expected = supervisor.classify_request("inquiry", BODY, model)
+    from app.modules.documents.answer import request_who
+    legacy_req = dict(type="inquiry")
+    expected = supervisor.classify_request("inquiry", BODY, model, None, request_who(legacy_req))
     baseline_system = seen.pop()[0]
-    actual = supervisor.classify_scoped(dict(type="inquiry"), BODY)
+    actual = supervisor.classify_scoped(legacy_req, BODY)
     assert actual == expected
     assert supervisor.validate_proposal("inquiry", BODY, actual) == supervisor.validate_proposal("inquiry", BODY, expected)
     token = seen[0][1]["body"].split("이가 ", 1)[1].split("에게", 1)[0]
