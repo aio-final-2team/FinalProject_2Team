@@ -415,6 +415,8 @@ html.v2-call [data-bottom-bar]{display:none}
   .v2.split .list{border-right:.5px solid var(--sep)}
   .v2.split .list .hd,.v2.split .list .under,.v2.split .list .main{max-width:none}
   .v2.split .detail .back{display:none}
+  .v2.split .pick-hint{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--ink3);font-size:15px}
+  .v2.split .pick-hint img{opacity:.55}
   .v2.split .rrow{border-radius:12px;transition:background-color .16s ease-out}
   .v2.split .rrow:hover{background:rgba(47,91,234,.05)}
   .v2.split .rrow[aria-current="page"]{background:rgba(47,91,234,.08)}
