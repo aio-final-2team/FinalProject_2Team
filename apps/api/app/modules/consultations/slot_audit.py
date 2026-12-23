@@ -42,10 +42,22 @@ class Candidates(list):
     def __init__(self, rows, explicit, preference):
         super().__init__(rows)
         self.source = "current" if explicit else "memory" if preference else "default"
+        self.wish = dict(explicit or {})
 
     def __getitem__(self, key):
         rows = super().__getitem__(key)
-        return Candidates(rows, self.source == "current", self.source == "memory") if isinstance(key, slice) else rows
+        return Candidates(rows, self.wish, self.source == "memory") if isinstance(key, slice) else rows
+
+
+def last_wish(conn, org, request_id, today):
+    """이 요청의 후보를 찾을 때 읽어 둔 희망 구조값. 기록이 없으면 None이고, 지난 날짜는 빼고 요일·시각만 돌려준다."""
+    wish = conn.scalar(text("""
+        SELECT detail->'wish' FROM events WHERE org_id=:org AND request_id=:id AND detail ? 'wish'
+        ORDER BY id DESC LIMIT 1
+    """), dict(org=org, id=request_id))
+    if wish and max(wish.get("date_from", ""), wish.get("date_to", ""), "") <= today.isoformat():
+        return {k: v for k, v in wish.items() if k not in ("date_from", "date_to")}
+    return wish
 
 
 def proposed(conn, org, card, candidates):
@@ -60,7 +72,8 @@ def proposed(conn, org, card, candidates):
             WHERE org_id=:org AND request_id=c.request_id AND action='rejected' ORDER BY id DESC LIMIT 1) last ON true
     """), dict(org=org, rid=get_card(conn, org, card)["request_id"])).one()
     comparable = reason == "slot_unavailable" and bool(periods)
+    wish = {"wish": candidates.wish} if isinstance(candidates, Candidates) else {}
     repeated = sum(any(row["start"] < p.upper and p.lower < row["end"] for p in periods) for row in candidates)
     record(conn, dict(id=rid, org_id=org), "checked", card=dict(id=card), feature="consultation_slots",
            preference_source=getattr(candidates, "source", "unknown"),
-           compared_count=len(candidates) if comparable else 0, repeated_condition_count=repeated if comparable else None, **RECORD_ONLY)
+           compared_count=len(candidates) if comparable else 0, repeated_condition_count=repeated if comparable else None, **wish, **RECORD_ONLY)

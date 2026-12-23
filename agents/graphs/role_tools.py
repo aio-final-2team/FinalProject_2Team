@@ -328,11 +328,14 @@ class Toolbox:
             if name == "consult_slots":
                 if not in_slot_window(s.today, day):
                     raise ValueError("상담 범위 밖")
-                rows = _response(p.schedule.consult_slots(*scope, day, event.source_id), list)
+                # 접수 때 뽑은 희망 시간 구절이 있으면 상담 사연이 든 글 전체 대신 그 구절만 넘긴다.
+                wanted = data.get("slot_wanted", {}).get(item)
+                rows = _response(p.schedule.consult_slots(*scope, day, event.source_id,
+                                                          **({"wanted": wanted} if wanted else {})), list)
                 if args.get("date"):
                     from app.core.schedule import KST
 
-                    rows = [r for r in rows if "start" not in r or r["start"].astimezone(KST).date() == day]
+                    rows[:] = [r for r in rows if "start" not in r or r["start"].astimezone(KST).date() == day]
                 self.candidates = rows[:3]
                 if question := slot_question(self.candidates):
                     return RoleResult(item, needs_info=(question,))

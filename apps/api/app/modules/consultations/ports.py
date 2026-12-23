@@ -13,7 +13,9 @@ from app.modules.memories.memories import load_preferences
 from app.modules.orchestration.interfaces import Scope
 
 
-def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, request_id: UUID) -> list[dict]:
+def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, request_id: UUID,
+                  wanted: str | None = None) -> list[dict]:
+    """wanted는 접수 때 뽑은 희망 시간 구절이다. 없을 때만 마지막 보호자 글 전체에서 읽는다."""
     from app.modules.requests.ports import get_request, messages
 
     if scope.org_id != org_id or not scope.child_id or not scope.today <= day <= scope.today + timedelta(days=14):
@@ -25,8 +27,8 @@ def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, reque
         raise PermissionError("상담 대상 불일치")
     if not scope.teacher_id:
         return []
-    body = next((m["body"] for m in reversed(messages(conn, org_id, request_id))
-                 if m["sender_role"] == "parent"), req["body"])
+    body = wanted or next((m["body"] for m in reversed(messages(conn, org_id, request_id))
+                           if m["sender_role"] == "parent"), req["body"])
     return available(conn, org_id, req, scope.teacher_id, day, body)
 
 
@@ -54,7 +56,10 @@ def available(conn, org_id, req, teacher, day, preferred_times):
     rows = slots.find_consult_slots(conn, teacher, day, org_id=org_id, now=now, preference=preference,
                                     rules=slots.slot_rules(conn, org_id, teacher), exclude_cards=excluded,
                                     mode=req["consult_mode"])
-    return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in rows), explicit, preference)
+    found = slot_audit.Candidates((dict(row, teacher_id=teacher) for row in rows), explicit, preference)
+    if not explicit.keys() & {"date_from", "date_to"}:  # 희망한 날은 조회한 날짜로 이미 정해졌어요.
+        found.wish.update(date_from=day.isoformat(), date_to=day.isoformat())
+    return found
 
 
 def consult_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:

@@ -44,7 +44,8 @@ def checked_preference(value):
     weekdays = value.get("weekdays") or []
     if not isinstance(weekdays, list) or any(type(day) is not int or not 0 <= day <= 6 for day in weekdays):
         raise ValueError("희망 요일 형식 오류")
-    if weekdays:
+    # 하루가 정해졌으면 요일은 날짜에 딸린 값이에요. AI가 요일을 잘못 옮겨 그날 후보가 사라지지 않게 날짜만 써요.
+    if weekdays and not ("date_from" in found and found["date_from"] == found.get("date_to")):
         found["weekdays"] = sorted(set(weekdays))
     if value.get("part_of_day") not in (None, "am", "pm"):
         raise ValueError("희망 시간대 형식 오류")

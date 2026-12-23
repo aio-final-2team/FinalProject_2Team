@@ -87,29 +87,36 @@ def _preference(body, today):
     return fields
 
 
-def _slot_quotes(items, fragments, today):
-    """상담 외의 배경 시각은 전체 항목의 인용과 실제 희망 조건을 확인한 경우만 제외한다."""
+def _slot_quote(row, item, part):
+    """접수 때 뽑은 희망 시간 구절. 희망이 없다고 답했으면 빈 글, 원문과 맞지 않아 믿을 수 없으면 None이다."""
     from app.modules.documents.conflicts import _FULL_KO, _ISO
     from app.modules.documents.public_sources import MONTH_DAY
 
+    if (not isinstance(row, dict) or row.get("work_type") not in (item.work_type, "consultation")
+            or "slot_quote" not in row):
+        return None
+    quote = row["slot_quote"]
+    if quote is None:
+        return ""
+    if not isinstance(quote, str) or not quote.strip() or part.count(quote) != 1:
+        return None
+    # 연도나 월의 앞자리만 잘라 낸 인용으로 원문 날짜를 바꾸지 않는다.
+    start = part.index(quote)
+    if any(m.start() < edge < m.end() for pattern in (_FULL_KO, _ISO, MONTH_DAY)
+           for m in pattern.finditer(part) for edge in (start, start + len(quote))):
+        return None
+    return quote
+
+
+def _slot_quotes(items, fragments, today):
+    """상담 외의 배경 시각은 전체 항목의 인용과 실제 희망 조건을 확인한 경우만 제외한다."""
     quoted = {}
     for item, part in fragments.items():
-        row = items[item.seq - 1] if item.seq <= len(items) else None
-        if (not isinstance(row, dict) or row.get("work_type") not in (item.work_type, "consultation")
-                or "slot_quote" not in row):
+        quote = _slot_quote(items[item.seq - 1] if item.seq <= len(items) else None, item, part)
+        fields = _preference(quote, today) if quote else {}
+        if quote is None or (quote and not fields):
             return {}
-        quote = row["slot_quote"]
-        if quote is None:
-            quoted[item] = {}
-        elif isinstance(quote, str) and quote.strip() and part.count(quote) == 1 and (fields := _preference(quote, today)):
-            # 연도나 월의 앞자리만 잘라 낸 인용으로 원문 날짜를 바꾸지 않는다.
-            start = part.index(quote)
-            if any(m.start() < edge < m.end() for pattern in (_FULL_KO, _ISO, MONTH_DAY)
-                   for m in pattern.finditer(part) for edge in (start, start + len(quote))):
-                return {}
-            quoted[item] = fields
-        else:
-            return {}
+        quoted[item] = fields
     return quoted if any(quoted.values()) else {}
 
 
@@ -126,28 +133,33 @@ def _compatible(first, second):
 
 
 def consultation_items(initial, body, today, latest, proposals, *, merge):
-    """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다."""
+    """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다.
+
+    항목별 희망 조건과, 시간을 다시 읽을 때 글 전체 대신 보낼 희망 시간 구절을 함께 돌려준다."""
     fragments = {item: body[max(item.evidence_span[0], latest):item.evidence_span[1]]
                  for item, fields in initial.items()
                  if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span
                  and not holds.classification(fields) and fields.get("intent") == "ask"}
     if not fragments:
-        return initial, {}
+        return initial, {}, {}
     quotes = _slot_quotes(proposals, fragments, today)
-    grouped, preferences, previous = {}, {}, None
+    grouped, preferences, wanted, previous = {}, {}, {}, None
     for item, fields in initial.items():
         if item not in fragments:
             grouped[item] = fields
             previous = None
             continue
         current = quotes[item] if quotes else _preference(fragments[item], today)
+        text = _slot_quote(proposals[item.seq - 1] if item.seq <= len(proposals) else None, item, fragments[item])
         if merge and previous and _compatible(preferences[previous], current):
             item = replace(previous, evidence_span=(previous.evidence_span[0], item.evidence_span[1]))
             fields = grouped.pop(previous)
             current = preferences.pop(previous) | current
-        grouped[item], preferences[item] = fields, current
+            before = wanted.pop(previous)
+            text = None if before is None or text is None else " ".join(filter(None, (before, text)))
+        grouped[item], preferences[item], wanted[item] = fields, current, text
         previous = item
-    return grouped, preferences
+    return grouped, preferences, {item: text for item, text in wanted.items() if text}
 
 
 def _slot_args(pref, today, args):

@@ -205,7 +205,7 @@ def 권한_밖_문의(app):
     handle("inquiry", f"{BODY} 원비 결제해 주세요.")
 
 
-@route(분류=WITH_CARD, 상담_희망_시간=Rule(("건강 이야기", "물어본 글"), 지금은_나감=("건강 이야기", "물어본 글")),
+@route(분류=WITH_CARD, 상담_희망_시간=Rule(("건강 이야기", "물어본 글")),
        답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
 def 보호자_상담에_섞인_문의(app):
     question, talk = BODY, f"{ILLNESS}을 받아서 상담하고 싶어요. 내일 오후 3시 이후요."
