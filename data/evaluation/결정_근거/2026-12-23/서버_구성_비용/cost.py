@@ -8,7 +8,9 @@ gp3 = next(float(r["PricePerUnit"]) for r in rows if "General Purpose (gp3)" in 
 MONTH, DAYS = 730, 730 / 24
 base, gpu, node, big = hour["m7i.xlarge"], hour["g4dn.xlarge"], hour["m7i.xlarge"], hour["c7i.2xlarge"]
 gpu_disk, node_disk = gp3 * 75, gp3 * 40
-idle = base * MONTH + gpu_disk + node_disk          # ⑥ 고른 구성: 기본 서버만 켜고 둘 다 꺼 둔 달
+snapshot = next(float(r["PricePerUnit"]) for r in rows if "snapshot data stored" in r["PriceDescription"])
+backup = snapshot * (40 + 9.7 * 7)                  # 매일 찍는 디스크 스냅샷 7일치(어림): 첫 장 40GB + 하루에 바뀐 9.7GB × 7
+idle = base * MONTH + gpu_disk + node_disk          # ⑥ 고른 구성: 기본 서버만 켜고 둘 다 꺼 둔 달(서버와 디스크)
 KEEP_HOURS = 10 * 22                                # 추가 서버를 평일 08:30~18:30에 켜 두기로 할 때, 한 달 22일
 BURST_MINUTES = 5                                   # 500장 몰림 한 번에 GPU 서버가 켜져 있는 시간
 BURST_NODE_MINUTES = 12                             # 같은 몰림에 추가 서버가 켜져 있는 시간(1분 반쯤 바쁘고, 한가하면 끄기까지 10분)
@@ -16,8 +18,8 @@ DEPLOY_MINUTES = (10, 35)                           # 배포 한 번에 추가 �
 
 
 def on_demand(gpu_hours=0.0, node_hours=0.0):
-    """GPU 서버와 추가 서버를 하루에 켠 시간을 받아 ⑥의 한 달 값을 내요."""
-    return idle + DAYS * (gpu_hours * gpu + node_hours * node)
+    """GPU 서버와 추가 서버를 하루에 켠 시간을 받아, 매일 백업까지 더한 ⑥의 한 달 값을 내요."""
+    return idle + backup + DAYS * (gpu_hours * gpu + node_hours * node)
 
 
 if __name__ == "__main__":
@@ -27,8 +29,9 @@ if __name__ == "__main__":
     print(f"④ m7i.xlarge + 몰릴 때만 GPU {base * MONTH + gpu_disk:.2f}")
     print(f"⑤ m7i.xlarge + GPU 늘 켬 {(base + gpu) * MONTH + gpu_disk:.2f}")
     print(f"⑥ 고른 구성 {idle:.2f} (GPU 디스크 {gpu_disk:.2f}, 추가 서버 디스크 {node_disk:.2f})")
-    print(f"⑥에서 추가 서버를 평일 낮에 켜 두면 {idle + KEEP_HOURS * node:.2f} (평일 낮 {KEEP_HOURS * node:.2f})")
-    gap = big * MONTH - idle
+    print(f"매일 백업 {backup:.2f}, 백업까지 더한 ⑥ {on_demand():.2f}")
+    print(f"⑥에서 추가 서버를 평일 낮에 켜 두면 {on_demand() + KEEP_HOURS * node:.2f} (평일 낮 {KEEP_HOURS * node:.2f})")
+    gap = big * MONTH - on_demand()
     print(f"⑥이 ①과 같아지는 GPU 시간: 한 달 {gap / gpu:.1f}시간, 하루 {gap / gpu / DAYS:.1f}시간")
     for n in (1, 5, 10):
         print(f"사진 몰림 하루 {n}번: GPU {n * BURST_MINUTES}분, 추가 서버 {n * BURST_NODE_MINUTES}분, 한 달 {on_demand(n * BURST_MINUTES / 60, n * BURST_NODE_MINUTES / 60):.2f}")
