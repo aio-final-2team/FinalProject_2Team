@@ -218,7 +218,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
           }
         />
         {teacher ? (
-          <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto border-b border-sep px-4 lg:mx-0 lg:px-0" role="tablist" aria-label="받은함 필터">
+          <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto [scrollbar-width:none] border-b border-sep px-4 lg:mx-0 lg:px-0" role="tablist" aria-label="받은함 필터">
             {TEACHER_TABS.map((f) => (
               <button key={f.key} role="tab" aria-selected={filter === f.key} onClick={() => { listScroll = 0; setParams({ filter: f.key }); }} className={`-mb-px h-11 shrink-0 whitespace-nowrap border-b-2 text-callout font-bold transition-colors ${filter === f.key ? "border-ink text-ink" : "border-transparent text-ink2"}`}>
                 {f.label}
