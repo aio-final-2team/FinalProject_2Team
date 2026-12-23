@@ -3,7 +3,7 @@
 import re
 from dataclasses import replace
 from datetime import date, datetime, timedelta
-from functools import cache
+from functools import cache, lru_cache
 from uuid import uuid5
 
 from agents.dates import dated
@@ -26,12 +26,16 @@ def parsed_document(doc):
                           tuple(Chunk(c["chunk_index"], c["location"] or "", c["content"]) for c in doc["chunks"]))
 
 
+@lru_cache(maxsize=256)
 def _dates(parsed):
+    """자료 글이 그대로면 답도 같아서, 달력을 열 때마다 다시 찾지 않고 기억해 둬요."""
     chunks = tuple(c for c in parsed.chunks if not suspicious_chunk(c.content))
+    found = []
     for fact in extract_facts(replace(parsed, chunks=chunks)):
         if fact.kind == "date":
             first, span, last = fact.value.partition("~")
-            yield fact, date.fromisoformat(first), date.fromisoformat(last) if span else None
+            found.append((fact, date.fromisoformat(first), date.fromisoformat(last) if span else None))
+    return tuple(found)
 
 
 def items(user, documents, start, end):

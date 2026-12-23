@@ -27,7 +27,7 @@ def test_active_rules_filter_before_limit(seeded_db):
         assert len(memories.active_rules(conn, ORG, seed.TEACHER)) == 100
 
 
-def test_categories_do_not_crowd_out_each_other_or_general_notes(seeded_db):
+def test_every_safety_note_is_sent_and_only_general_notes_are_limited(seeded_db):
     with seeded_db.begin() as conn:
         rid = start(conn, body=MESSAGE)
         grow(conn, rid, 0, 100)
@@ -45,12 +45,12 @@ def test_categories_do_not_crowd_out_each_other_or_general_notes(seeded_db):
             return next(c["care_notes"] for c in payload["children"] if c["child_id"] == str(seed.CHILD))
 
         selected = notes()
-        assert Counter(row.get("category") for row in selected) == {**dict.fromkeys(CARE_NOTE_CATEGORIES, 2), None: 5}
+        assert Counter(row.get("category") for row in selected) == {**dict.fromkeys(CARE_NOTE_CATEGORIES, 25), "귀가": 35, None: 5}
         assert [row["content"] for row in selected[:2]] == [MARKER + "20", MARKER + "19"]
         assert [row["content"] for row in selected[-5:]] == [MARKER + str(i) for i in range(10, 5, -1)]
         assert not memories.load_child_notes(conn, ORG, seed.CHILD, seed.PARENT_OTHER)
         entry.pop("target")
-        assert len(notes()) == 115
+        assert notes() == selected  # 관련 낱말이 없으면 이전 방식과 같은 입력이에요.
         assert conn.scalar(text("SELECT count(*) FROM memories WHERE kind='care_note'")) == 121
 
 

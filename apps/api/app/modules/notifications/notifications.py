@@ -109,6 +109,12 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, None, card["assignee_id"], "new_card")
         return
     to, action = event["to_status"], event["action"]
+    if req.get("type") == "consultation" and action == "cancelled":
+        # 상담 취소는 상태 알림(반려·정보 요청)과 겹치지 않게 취소 알림 하나만 보내요.
+        from app.modules.consultations import cancellation
+
+        cancellation.notify(connection, event, req)
+        return
     if req.get("type") == "consultation" and (
         (action == "created" and card and card["kind"] == "consult_slots" and not card["assignee_id"])
         or (action == "info_requested" and "preferred_times" in event["detail"])
@@ -205,13 +211,13 @@ def notify_event(connection, event, req, card):
         body = parent_label(to, req["type"], req["assignee_id"], req["parent_confirmed_at"])
         if to == "sent_or_booked" and req["type"] == "consultation":
             booking = connection.execute(text("""
-                SELECT lower(period) AS start,upper(period) AS end FROM consultation_bookings
+                SELECT lower(period) AS start,upper(period) AS end,mode FROM consultation_bookings
                 WHERE request_id=:id AND org_id=:org AND status='confirmed'
             """), {"id": req["id"], "org": req["org_id"]}).mappings().one_or_none()
             # 예약 없이 글로 답한 상담(예전 인계 카드)은 일반 회신 알림으로 보내요.
             if booking:
                 kind = "consultation_booked"
-                body = consultation_booking_body(booking["start"], booking["end"])
+                body = consultation_booking_body(**booking)
         if to == "on_hold":
             body += f" · 예정일 {card['hold_until']}"
         if action == "dismissed":

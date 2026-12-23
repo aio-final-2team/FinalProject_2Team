@@ -52,8 +52,9 @@ def test_stepwise_downgrade_and_upgrade(seeded_db, alembic_config):
                     conn.execute(text("""INSERT INTO events(org_id,actor_type,action)
                         VALUES (:org,'system',:action)"""), dict(org=seed.ORG, action=action))
             command.downgrade(alembic_config, module.down_revision)
-            previous = scripts.get_revision(module.down_revision).module
-            expected = names(previous.ACTIONS) if hasattr(previous, "ACTIONS") else fallback
+            # 0049처럼 사건 목록을 건드리지 않는 판은 건너뛰고, 목록이 있는 가장 가까운 아래 판과 비교한다.
+            older = (item.module for item in scripts.iterate_revisions(module.down_revision, "0035"))
+            expected = next((names(item.ACTIONS) for item in older if hasattr(item, "ACTIONS")), fallback)
             assert allowed(seeded_db) == expected
             with seeded_db.connect() as conn:
                 assert not conn.scalar(text("SELECT count(*) FROM events WHERE action=ANY(:actions)"),

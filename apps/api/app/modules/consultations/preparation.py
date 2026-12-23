@@ -56,9 +56,10 @@ def enqueue(conn, org_id, booking_id, *, note_id=None):
     return store.enqueue(conn, org_id, incident)
 
 
-def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, confirmed_by: UUID) -> UUID:
+def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, confirmed_by: UUID,
+              mode: str = "in_person") -> UUID:
     """A의 사람 예약 버튼에서 같은 트랜잭션에 준비를 등록한다."""
-    booking = commands.book_slot(conn, org_id, request_id, slot_id, confirmed_by)
+    booking = commands.book_slot(conn, org_id, request_id, slot_id, confirmed_by, mode)
     # 원장 인계로 받은 예약 권한은 원래 반의 비공개 기록 열람권을 포함하지 않는다.
     if get_request(conn, org_id, request_id)["classroom_id"] in users.classroom_ids_of(confirmed_by, connection=conn):
         enqueue(conn, org_id, booking)

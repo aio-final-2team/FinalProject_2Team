@@ -108,13 +108,15 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
   const { records } = useRecords(cid, date);
   const entries = records[note.child_id] ?? [];
 
-  const save = (body: Parameters<typeof patch.mutate>[0]["body"], done?: string) =>
+  /* 화면의 글은 저장된 뒤에만 바꾼다(after). 실패했는데 고친 글이 보이면 저장된 줄 알고 옛 글을 확인하게 된다 */
+  const save = (body: Parameters<typeof patch.mutate>[0]["body"], done?: string, after?: () => void) =>
     patch.mutate(
       { id: note.id, body },
       {
         onSettled: () => { lock.current = false; },
         onSuccess: () => {
           setErr("");
+          after?.();
           if (done) toast({ kind: "ok", title: done });
         },
         onError: (e) => setErr(e instanceof ApiError ? e.message : "저장하지 못했어요. 다시 눌러 주세요."),
@@ -125,8 +127,7 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
   const removeSentence = (c: OpenCheck) => {
     if (isCare(c)) return;
     const nextItems = items.map((it) => (it.key === c.item_key && c.sentence ? { ...it, value: it.value.replace(c.sentence, "").replace(/\s{2,}/g, " ").trim() } : it));
-    setItems(nextItems);
-    save({ content: { items: nextItems }, resolved_checks: [c.id] }, "문장을 뺐어요");
+    save({ content: { items: nextItems }, resolved_checks: [c.id] }, "문장을 뺐어요", () => setItems(nextItems));
   };
   const keep = (c: OpenCheck) => save({ resolved_checks: [c.id] }, "확인할 곳을 해결했어요");
   /* 짚은 줄을 고치기 상태로 열고 입력칸에 커서를 둔다(#407 '답 한 줄 쓰기' 동작). 아이 메모 줄이 빠졌으면 빈 줄을 하나 연다 */
@@ -149,6 +150,7 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
     if (added && editing !== null) setItems(items.filter((_, j) => j !== editing));
     setAdded(false);
     setEditing(null);
+    setErr("");
   };
   /* 빠진 보호자 요청은 요청 원문을 읽어 그 줄(귀가·투약·오늘 하루)로 넣는다 */
   const missed = open.find((c) => c.kind === "request_missed" && c.request_id);
@@ -162,15 +164,15 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
     if (!body) return;
     const label = c.item_key === "pickup" ? "귀가" : c.item_key === "medication" ? "투약" : "보호자 요청";
     const nextItems = [...items, { key: c.item_key, label, value: body, source: { type: "request" as const, request_id: c.request_id ?? null } }];
-    setItems(nextItems);
-    save({ content: { items: nextItems }, resolved_checks: [c.id] }, `${label} 줄을 넣었어요`);
+    save({ content: { items: nextItems }, resolved_checks: [c.id] }, `${label} 줄을 넣었어요`, () => setItems(nextItems));
   };
   const saveEdit = (i: number) => {
     const nextItems = items.map((it, j) => (j === i ? { ...it, value: draftText.trim() } : it));
-    setItems(nextItems);
-    setEditing(null);
-    setAdded(false);
-    save({ content: { items: nextItems }, resolved_checks: open.filter((c) => c.item_key === items[i].key).map((c) => c.id) }, "고친 내용을 저장했어요");
+    save({ content: { items: nextItems }, resolved_checks: open.filter((c) => c.item_key === items[i].key).map((c) => c.id) }, "고친 내용을 저장했어요", () => {
+      setItems(nextItems);
+      setEditing(null);
+      setAdded(false);
+    });
   };
   /* 확인·확인 취소·되돌리기가 같은 순간 두 번 눌려도 요청은 한 번만 보낸다(알림장 이력이 불어나지 않게) */
   const lock = useRef(false);
@@ -337,14 +339,16 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
                     onChange={(e) => setDraftText(e.target.value)}
                     rows={3}
                     autoFocus
+                    readOnly={patch.isPending}
                     aria-label={`${itemLabel(it)} 고치기`}
                     className="resize-none rounded-md border-[1.5px] border-accent bg-card px-3 py-2 text-body outline-none shadow-[0_0_0_3px_var(--tint)]"
                   />
+                  {err && <p role="alert" className="text-footnote font-medium text-danger">{err}</p>}
                   <div className="flex justify-end gap-2">
-                    <SubButton small tone="gray" onClick={cancelEdit}>
+                    <SubButton small tone="gray" onClick={cancelEdit} disabled={patch.isPending}>
                       취소
                     </SubButton>
-                    <SubButton small onClick={() => saveEdit(i)} disabled={!draftText.trim()}>
+                    <SubButton small onClick={() => saveEdit(i)} disabled={patch.isPending || !draftText.trim()}>
                       저장
                     </SubButton>
                   </div>
@@ -385,7 +389,7 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
         { who: "알림장 AI", did: <>관찰 기록으로 {name} 이야기 초안을 썼어요.</> },
         { who: "알림장 AI", did: open.some((c) => !isCare(c)) ? <>기록과 대조해 확인할 곳 {open.filter((c) => !isCare(c)).length}곳을 짚었어요.</> : <>기록과 대조해 검사를 마쳤어요.</> },
       ]} />
-      {err && (
+      {err && editing === null && (
         <p role="alert" className="mt-2 text-footnote font-medium text-danger">
           {err}
         </p>
@@ -399,13 +403,13 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
         </div>
       )}
       {!locked && (
-        <Dock reason={open.length ? `확인할 곳 ${open.length}개를 먼저 정리해 주세요` : note.status === "ready" ? "확인했어요. 반 전체를 보낼 때 함께 나가요" : undefined} reasonIcon={open.length ? "lock" : "check"}>
+        <Dock reason={open.length ? `확인할 곳 ${open.length}개를 먼저 정리해 주세요` : note.status === "ready" ? "확인했어요. 반 전체를 보낼 때 함께 나가요" : editing !== null ? "고치던 글을 먼저 저장하거나 취소해 주세요" : undefined} reasonIcon={open.length || note.status !== "ready" ? "lock" : "check"}>
           {note.status === "ready" ? (
             <SubButton tone="gray" className="h-[52px] w-full" disabled={patch.isPending} onClick={() => once(() => save({ confirm: false }, "확인을 취소했어요"))}>
               확인 취소하기
             </SubButton>
           ) : (
-            <PrimaryButton disabled={open.length > 0} loading={patch.isPending} onClick={confirm}>
+            <PrimaryButton disabled={open.length > 0 || editing !== null} loading={patch.isPending} onClick={confirm}>
               {next ? "확인하고 다음 아이" : "확인하기"}
             </PrimaryButton>
           )}

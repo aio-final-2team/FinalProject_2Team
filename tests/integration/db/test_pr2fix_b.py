@@ -106,7 +106,7 @@ def test_legacy_cover_survives_switch_to_a(teacher, monkeypatch, retry):
         assert not created and result["input_id"] == key
     else:
         with transaction() as conn:
-            cover, = notes.photos_by_input(conn, seed.ORG, [key])[key]
+            cover, = notes.photos_by_note(conn, seed.ORG, [dict(id=key, input_id=key, child_id=seed.CHILD)])[key]
             assert cover["photo_id"] == pid
 
 
@@ -118,7 +118,7 @@ def test_a_cover_still_excludes_processing_after_switch_to_legacy(teacher, monke
     design(monkeypatch, "legacy")
     with transaction() as conn:
         conn.execute(text("UPDATE class_photos SET status='processing' WHERE id=:pid"), dict(pid=pid))
-        assert notes.photos_by_input(conn, seed.ORG, [key])[key] == []
+        assert notes.photos_by_note(conn, seed.ORG, [dict(id=key, input_id=key, child_id=seed.CHILD)])[key] == []
     with pytest.raises(ApiError, match="VALIDATION_FAILED"):
         notes.draft(teacher, body, None)
 
@@ -135,14 +135,14 @@ def test_group_photo_after_class_transfer(teacher, monkeypatch, path):
         conn.execute(text("UPDATE children SET classroom_id=:room WHERE id=:child"),
                      dict(room=seed.CLASS_SUN, child=OTHER))
     design(monkeypatch, "a" if path == "legacy" else "legacy")
-    items = class_photos.parent_list(parent)["items"]
-    if path == "legacy":
-        assert [p["id"] for p in items] == [pid]
-        assert class_photos.file(parent, pid)["id"] == pid
-    else:
-        assert not items
-        with pytest.raises(ApiError, match="NOT_FOUND"):
-            class_photos.file(parent, pid)
+    # 같이 찍힌 아이가 반을 옮겨도 우리 집 앨범은 그대로예요. 옮긴 아이의 집은 사진을 시작한 경로의 규칙을 따라요.
+    for reader, shown in ((parent, True), (users.get_user(seed.PARENT_OTHER), path == "legacy")):
+        assert [p["id"] for p in class_photos.parent_list(reader)["items"]] == ([pid] if shown else [])
+        if shown:
+            assert class_photos.file(reader, pid)["id"] == pid
+        else:
+            with pytest.raises(ApiError, match="NOT_FOUND"):
+                class_photos.file(reader, pid)
 
 
 @pytest.mark.parametrize(("path", "count"), [("legacy", 0), ("a", 1)])

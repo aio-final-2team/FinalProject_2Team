@@ -113,7 +113,7 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
             <p className="cap">근거 자료</p>
             <p className="hl">{evTitle(open)}</p>
             <p className="cap num">{[open.location, evDate(open) && `${evDate(open)} 시행`].filter(Boolean).join(" · ")}</p>
-            {open.quote && <blockquote style={{ margin: 0, padding: "12px 14px", borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{open.quote}</blockquote>}
+            {open.quote && <blockquote style={{ margin: 0, whiteSpace: "pre-line", padding: "12px 14px", borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{open.quote}</blockquote>}
             <button type="button" className="btn gray" onClick={() => setOpen(null)}>닫기</button>
           </div>
         </>

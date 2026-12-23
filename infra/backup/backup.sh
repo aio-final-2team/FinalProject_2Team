@@ -24,7 +24,8 @@ trap 'rm -rf "$work"' ERR
 
 db_sh 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' | gzip > "$work/db.sql.gz"
 alembic=$(db_sh 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT version_num FROM alembic_version"')
-docker run --rm -v "$media_volume:/media:ro" --entrypoint tar "$tool_image" -C /media -czf - . > "$work/media.tar.gz"
+docker run --rm -v "$media_volume:/media:ro" --entrypoint tar "$tool_image" -C /media -czf - . > "$work/media.tar.gz" ||
+    [[ $? == 1 ]] # 묶는 사이에 사진이 올라오거나 지워지면 1이에요. 덤프보다 나중 일이라 그대로 써도 돼요. 못 읽거나 디스크가 차면 2예요
 sums=$(cd "$work" && sha256sum db.sql.gz media.tar.gz)
 python3 - "$work/meta.json" "$created_at" "$(git rev-parse HEAD)" "$alembic" "$project" "$sums" <<'PY'
 import json, sys

@@ -10,7 +10,7 @@ function Toasts({ children }: { children: ReactNode }) {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }));
+  const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, networkMode: "always", refetchOnReconnect: true }, mutations: { networkMode: "always" } } }));
   return (
     <QueryClientProvider client={qc}>
       <SessionProvider>

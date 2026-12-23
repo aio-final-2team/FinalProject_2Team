@@ -117,11 +117,11 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
 
     def snapshot():
         with seeded_db.connect() as connection:
-            # 0019의 빈 FK는 복원하고, 0022의 intent와 0040에서 교체한 빈 위험 칸은 비교에서 빼요.
+            # 0019의 빈 FK는 복원하고, 0022의 intent와 0040·0050의 빈 칸은 비교에서 빼요.
             # 0041의 검색 기록과 0046의 알림 보류 사건은 내릴 때 옛 action(checked)으로 바뀌어 남아요.
             # 0013의 업무 행 보존과 별도로 다루는 사건이라 처음 id로 비교에서 빼요.
             return {table: [{**({"source_note_id": None} if table == "requests" else {}),
-                             **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason")}}
+                             **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason", "consult_mode")}}
                             for row in connection.execute(text(f"SELECT * FROM {table}" +
                                 (f" WHERE id NOT IN ({','.join(map(str, renamed)) or 'NULL'})" if table == "events" else "") +
                                 " ORDER BY id")).mappings()]
@@ -490,3 +490,28 @@ def test_reassign_held_consultation_keeps_deadline_and_choices(db_client, seeded
         assert conn.execute(text("SELECT teacher_id,status FROM consultation_slots WHERE id=:id"),
                             dict(id=slot["id"])).one() == (seed.TEACHER_OTHER, "chosen_by_parent")
         assert not conn.scalar(text("SELECT count(*) FROM consultation_bookings WHERE request_id=:id"), dict(id=rid))
+
+
+def test_inbox_reads_the_same_number_of_times_however_many_cards_there_are(db_client, seeded_db):
+    # 카드마다 요청·반·담당자를 따로 읽으면 카드가 쌓일수록 받은함이 느려져요.
+    from sqlalchemy import event
+
+    def opened():
+        statements = []
+        capture = lambda c, cursor, statement, *args: statements.append(statement)  # noqa: E731
+        event.listen(seeded_db, "before_cursor_execute", capture)
+        try:
+            response = db_client.get(BASE + "/cards?size=100", headers=auth(seed.TEACHER))
+        finally:
+            event.remove(seeded_db, "before_cursor_execute", capture)
+        assert response.status_code == 200, response.text
+        return response.json(), [s for s in statements if "FROM requests WHERE org_id" in s or "FROM classrooms WHERE" in s or "FROM users WHERE id" in s or "hold_until<=CURRENT_DATE" in s]
+
+    for _ in range(2):
+        create(db_client, "inquiry")
+    few, before = opened()
+    for _ in range(4):
+        create(db_client, "inquiry")
+    many, after = opened()
+    assert many["total"] == few["total"] + 4
+    assert len(after) == len(before)

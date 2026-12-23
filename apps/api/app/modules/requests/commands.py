@@ -90,7 +90,7 @@ def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: 
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
-           pickup_guardian_id=None, source_note_id=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, **care_fields):
     from app.modules.daily_notes.notes import request_received
 
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
@@ -115,12 +115,13 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
     missing = care_view([], type, detail)["missing_fields"] if type in CARE_REQUEST_TYPES else []
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
-                              previous_request_id,missing_fields,care_detail,source_note_id,intent)
-        VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent)
+                              previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode)
+        VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent,:consult_mode)
         ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
     """), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
            "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
-           "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing)}).mappings().one_or_none()
+           "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing),
+           "consult_mode": consult_mode}).mappings().one_or_none()
     if row is None:
         slot_audit.conflict("intake", "23505")
         old = conn.execute(existing, values).mappings().one()

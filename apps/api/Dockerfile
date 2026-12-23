@@ -24,6 +24,11 @@ RUN if [ "$INSTALL_PHOTO_AI" = "1" ]; then \
         python -c 'from hashlib import sha256; from io import BytesIO; from pathlib import Path; import sys; from urllib.request import urlopen; from zipfile import ZipFile; root=Path("/opt/insightface/models/buffalo_l"); root.mkdir(parents=True); archive=ZipFile(BytesIO(urlopen("https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip", timeout=300).read())); hashes={"det_10g.onnx":"5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91", "w600k_r50.onnx":"4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43"}; models={name:archive.read(name) for name in hashes}; all(sha256(data).hexdigest() == hashes[name] for name,data in models.items()) or sys.exit("얼굴 모델 SHA-256이 달라요."); [(root / name).write_bytes(data) for name,data in models.items()]' && \
         apt-get purge -y --auto-remove g++ && rm -rf /var/lib/apt/lists/*; \
     fi
+# GPU 서버용 이미지에만 넣어요(infra/gpu-worker). CPU판과 같은 폴더를 쓰니 먼저 지우고 바꿔요.
+ARG PHOTO_GPU=0
+RUN if [ "$PHOTO_GPU" = "1" ]; then \
+        pip uninstall -y onnxruntime && pip install --no-cache-dir "onnxruntime-gpu[cuda,cudnn]==1.32.0"; \
+    fi
 COPY apps/api/app ./app
 COPY agents ./agents
 COPY tools/public_apis ./tools/public_apis
@@ -47,4 +52,5 @@ COPY apps/api/entrypoint.sh ./apps/api/entrypoint.sh
 
 EXPOSE 8000
 ENTRYPOINT ["bash", "/app/apps/api/entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 앞단(Caddy)은 논 연결을 2분 들고 있다가 다시 써요. API가 먼저 끊으면 그 순간의 요청이 실패해서 더 오래 들고 있어요.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "130"]

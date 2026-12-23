@@ -541,12 +541,21 @@ function Review({ notes }: { notes: DailyNote[] }) {
 
   /* 기록 없는 아이에게 한 줄을 쓰면 오늘 기록에도 남기고, 그 아이 알림장에 child 줄로 넣는다 */
   const writing = useRef(new Set<string>()); /* 같은 아이에게 한 줄이 두 번 들어가 오늘 기록이 겹쳐 쌓이지 않게 */
-  const writeLine = (n: DailyNote, text: string) => {
+  const writeLine = async (n: DailyNote, text: string) => {
     if (writing.current.has(n.id) || n.content.items.some((i) => i.key === "child")) return;
     writing.current.add(n.id);
-    add(n.child_id, text);
     const items: NoteItem[] = [...n.content.items, { key: "child", label: "아이 메모", value: text, source: { type: "teacher_input" } }];
-    patch.mutate({ id: n.id, body: { content: { items } } }, { onSettled: () => writing.current.delete(n.id), onSuccess: () => toast({ kind: "ok", title: `${nameI(names[n.child_id] ?? "아이")} 한 줄을 넣었어요` }) });
+    try {
+      /* 알림장에 들어간 뒤에 오늘 기록을 남긴다. 실패하고 다시 눌러도 기록이 두 번 쌓이지 않는다 */
+      await patch.mutateAsync({ id: n.id, body: { content: { items } } });
+    } catch (e) {
+      toast({ kind: "error", title: "한 줄을 넣지 못했어요", sub: "쓴 내용은 그대로 있어요.\n연결을 확인하고 다시 눌러 주세요" });
+      throw e;
+    } finally {
+      writing.current.delete(n.id);
+    }
+    add(n.child_id, text);
+    toast({ kind: "ok", title: `${nameI(names[n.child_id] ?? "아이")} 한 줄을 넣었어요` });
   };
 
   const sendLock = useRef(false); /* 같은 순간 두 번 눌려도 발송 요청은 한 번만 보낸다 */

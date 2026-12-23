@@ -94,8 +94,8 @@ export function PhotoPage() {
   };
   const choose = (files: File[]) => {
     if (!files.length) return;
-    if (files.length > MAX_FILES || files.some((f) => f.size > 5 * 1024 * 1024 || !TYPES.includes(f.type))) {
-      setMsg("JPEG·PNG·WebP 사진을 20장까지, 한 장에 5MB 이하로 골라 주세요.");
+    if (files.length > MAX_FILES || files.some((f) => !TYPES.includes(f.type))) {
+      setMsg("JPEG·PNG·WebP 사진을 20장까지 골라 주세요.");
       return;
     }
     setMsg("");

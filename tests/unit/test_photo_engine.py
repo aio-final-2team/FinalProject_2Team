@@ -6,7 +6,7 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 import pytest
 
 from agents.photos import decide, faces, org_model, quality
@@ -117,6 +117,85 @@ def test_insightface_sees_phone_photo_upright(tmp_path, monkeypatch):
     finally:
         faces._load_model.cache_clear()
     assert seen["shape"][:2] == (60, 40)
+
+
+@pytest.mark.parametrize("kind", ["phone", "gray", "transparent"])
+def test_insightface_gets_same_pixels_in_reversed_colour_order(monkeypatch, kind):
+    # 색 순서만 뒤집혀야 해요. 한 픽셀이라도 다르면 얼굴 벡터와 판정 선이 달라져요.
+    import cv2
+
+    pixels = np.random.default_rng(7).integers(0, 256, (300, 400, 4), np.uint8)
+    output, exif = BytesIO(), Image.Exif()
+    if kind == "phone":
+        exif[274] = 6
+        Image.fromarray(pixels[:, :, :3]).save(output, "JPEG", exif=exif.tobytes())
+    else:
+        Image.fromarray(pixels[:, :, 0] if kind == "gray" else pixels).save(output, "PNG")
+    seen = []
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=lambda image: seen.append(image) or []))
+    before = cv2.getNumThreads()
+    try:
+        cv2.setNumThreads(4)
+        assert faces.detect(output.getvalue()) == []
+        assert cv2.getNumThreads() == 1  # 색 순서를 바꾸는 일이 다른 코어로 번지지 않아요.
+    finally:
+        cv2.setNumThreads(before)
+    upright = ImageOps.exif_transpose(Image.open(BytesIO(output.getvalue()))).convert("RGB")
+    assert seen[0].shape == ((400, 300, 3) if kind == "phone" else (300, 400, 3))
+    assert np.array_equal(seen[0], np.asarray(upright)[:, :, ::-1])
+
+
+@pytest.mark.parametrize("orientation", [None, 3, 6, 8])
+def test_blur_and_faces_share_one_decoded_photo(monkeypatch, orientation):
+    # 큰 사진을 두 번 풀지 않되, 흐림 점수와 얼굴 모델이 받는 픽셀은 따로 풀 때와 완전히 같아야 해요.
+    from app.core import class_photos
+
+    exif = Image.Exif()
+    if orientation:
+        exif[274] = orientation
+    pixels, output = np.random.default_rng(3).integers(0, 256, (300, 400, 3), np.uint8), BytesIO()
+    Image.fromarray(pixels).save(output, "JPEG", exif=exif.tobytes())
+    seen, opened, open_image = [], [], Image.open
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=lambda image: seen.append(image) or []))
+    score = quality.blur_score(output.getvalue())
+    faces.detect(output.getvalue())
+    monkeypatch.setattr(Image, "open", lambda source: opened.append(source) or open_image(source))
+    assert class_photos.detect(output.getvalue()) == (score, [])
+    assert len(opened) == 1 and np.array_equal(seen[0], seen[1])
+
+
+@pytest.mark.parametrize("backend", ["fixture", "off"])
+def test_other_backends_run_without_opencv(monkeypatch, backend):
+    monkeypatch.setitem(sys.modules, "cv2", None)
+    monkeypatch.setenv("PHOTO_AI_BACKEND", backend)
+    assert faces.detect(image_bytes(Image.new("RGB", (16, 16)))) == []
+
+
+def test_org_cache_drops_face_features_by_itself(monkeypatch):
+    # forget은 부른 프로세스에서만 지워요. 다른 서버·일꾼에 남은 특징값도 정해진 시간이 지나면 없어져야 해요.
+    timers = []
+
+    class FakeTimer:
+        def __init__(self, seconds, function, args):
+            timers.append((seconds, function, args))
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(org_model, "Timer", FakeTimer)
+    a, b = np.eye(2, 512)
+    org_model.get_model("test-org-expire", {"a": [a], "b": [b]})
+    changed = org_model.get_model("test-org-expire", {"a": [b], "b": [a]})
+    (seconds, old, old_args), (_, new, new_args) = timers
+    assert seconds == 600
+    old(*old_args)  # 앞서 배운 것의 시간이 다 돼도 새로 배운 것은 지우지 않아요.
+    assert org_model._cache["test-org-expire"][1] is changed
+    new(*new_args)
+    assert "test-org-expire" not in org_model._cache
+    # 시계가 특징값을 쥐고 있으면 forget 뒤에도 메모리에 남아요. 판을 가리키는 짧은 값만 들려요.
+    assert all(isinstance(value, (str, bytes)) for value in new_args)
 
 
 def test_org_cache_is_separate_and_relearns_after_gallery_changes():
@@ -242,3 +321,93 @@ def test_evaluation_reproduces_all_four_measured_rows():
         assert row["wrong"] <= wrong and row["tags"] == tags
         assert row["unknown_tags"] == 0
     print("[TEST] " + json.dumps(results, ensure_ascii=False))
+
+
+def test_fast_decode_gives_the_same_pixels_as_pillow():
+    cv2 = pytest.importorskip("cv2")
+    noise = np.random.default_rng(3).integers(0, 255, (31, 47, 3), dtype=np.uint8)
+    picture = Image.fromarray(noise).resize((470, 310))
+    for turn in range(1, 9):
+        exif, output = Image.Exif(), BytesIO()
+        exif[274] = turn
+        picture.save(output, "JPEG", quality=88, exif=exif.tobytes())
+        upright = ImageOps.exif_transpose(Image.open(BytesIO(output.getvalue()))).convert("RGB")
+        photo = quality.Photo(output.getvalue())
+        faces.decode(photo)
+        assert (photo.pixels is not None) == (turn in (1, 3, 6, 8))
+        if photo.pixels is not None:
+            assert np.array_equal(photo.pixels, cv2.cvtColor(np.asarray(upright), cv2.COLOR_RGB2BGR))
+        assert quality.blur_score(photo) == quality.blur_score(output.getvalue())
+    # 끝이 잘린 사진은 반쯤 풀린 그림으로 정리하지 않고 전처럼 오류로 남겨요
+    cut = quality.Photo(output.getvalue()[:-2000])
+    faces.decode(cut)
+    assert cut.pixels is None
+    with pytest.raises(OSError):
+        quality.blur_score(cut)
+
+
+
+@pytest.mark.parametrize("size,turn,seen_shape,times", [
+    ((2801, 1500), 1, (750, 1401, 3), 2), ((2801, 1500), 6, (1401, 750, 3), 2), ((1500, 2800), 8, (750, 1400, 3), 2),
+    ((2560, 1500), 1, (1500, 2560, 3), 1)])
+def test_big_photo_is_read_at_half_size_and_boxes_return_to_the_original(monkeypatch, size, turn, seen_shape, times):
+    pytest.importorskip("cv2")
+    from app.core import class_photos
+
+    exif, output = Image.Exif(), BytesIO()
+    exif[274] = turn
+    Image.new("RGB", size, (90, 120, 150)).save(output, "JPEG", exif=exif.tobytes())
+    seen = []
+    found = [SimpleNamespace(bbox=np.array([10., 20., 110., 140.]), det_score=0.9, normed_embedding=np.zeros(512))]
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=lambda image: seen.append(image.shape) or found))
+    _, [face] = class_photos.detect(output.getvalue())
+    assert seen == [seen_shape] and face.box == [10 * times, 20 * times, 110 * times, 140 * times]
+    # 기준 얼굴을 등록할 때와 값을 0으로 껐을 때는 원래 크기 그대로 읽어요
+    enrolled = faces.detect(output.getvalue())
+    monkeypatch.setattr(faces, "HALF_OVER", 0)
+    for face in enrolled + class_photos.detect(output.getvalue())[1]:
+        assert max(seen.pop()) == max(size) and face.box == [10, 20, 110, 140]
+
+
+@pytest.mark.parametrize("half_over", [2560, 0])
+def test_face_found_at_either_size_can_be_read_again(monkeypatch, half_over):
+    # [TEST] 절반 크기에서만 찾힌 얼굴과 원래 크기에서만 찾힌 얼굴을 둘 다 나중에 아이로 정할 수 있어요.
+    # PHOTO_HALF_OVER를 0으로 되돌린 뒤에도, 절반 크기로 정리해 둔 사진의 얼굴을 정할 수 있어요.
+    pytest.importorskip("cv2")
+    from app.core import class_photos
+
+    output = BytesIO()
+    Image.new("RGB", (2800, 1500), (90, 120, 150)).save(output, "JPEG")
+    at = {1400: np.array([10., 10., 60., 60.]), 2800: np.array([900., 900., 1000., 1000.])}
+    seen = []
+
+    def get(image):
+        seen.append(image.shape[1])
+        return [SimpleNamespace(bbox=at[image.shape[1]], det_score=0.9, normed_embedding=np.full(512, image.shape[1]))]
+
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setattr(faces, "HALF_OVER", half_over)
+    monkeypatch.setattr(faces, "_model", lambda path: SimpleNamespace(get=get))
+    first, second = (1400, 2800) if half_over else (2800, 1400)
+    boxes = {1400: [20, 20, 120, 120], 2800: [900, 900, 1000, 1000]}
+    assert class_photos.face_embedding(output.getvalue(), boxes[first]) == class_photos.pack(np.full(512, first))
+    assert seen == [first]  # 바로 찾으면 한 번만 봐요
+    assert class_photos.face_embedding(output.getvalue(), boxes[second]) == class_photos.pack(np.full(512, second))
+    assert class_photos.face_embedding(output.getvalue(), [2000, 100, 2100, 200]) is None
+    assert seen == [first] + [first, second] * 2
+
+
+def test_photos_sorted_together_learn_the_org_model_once(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from agents.photos import org_model
+
+    learned, learn = [], org_model._learn
+    monkeypatch.setattr(org_model, "_learn", lambda *args: learned.append(args[0]) or learn(*args))
+    gallery = {"a": [np.eye(512)[0]], "b": [np.eye(512)[1]]}
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            models = list(pool.map(lambda _: org_model.get_model("한 번만", gallery), range(8)))
+    finally:
+        org_model.forget("한 번만")
+    assert learned == ["한 번만"] and all(model is models[0] for model in models)

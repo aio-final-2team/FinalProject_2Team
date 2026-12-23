@@ -96,6 +96,11 @@ def _upload_batch(conn, photo):
     return dict(rows[0], photo_ids=ids), rows[1:]
 
 
+def batch_ready(conn, photo):
+    """같이 올린 다른 사진이 있고 모두 정리가 끝났는지 본다."""
+    return bool(_upload_batch(conn, photo)[1])
+
+
 def finish(conn, photo, actor_id, version=1):
     if store.started_design(conn, "photo", photo["id"]) != "a":
         return
