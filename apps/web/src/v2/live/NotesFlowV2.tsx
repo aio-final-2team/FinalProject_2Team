@@ -25,7 +25,7 @@ import { noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
  */
 export type TodayNote = DailyNote;
 type Activity = ActivityItem;
-type Photo = { id: string; file_url: string; status?: string };
+type Photo = { id: string; file_url: string; status?: string; faces?: unknown[] };
 
 const TICK = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;
 const STEP_NAMES = ["자료", "활동", "초안", "확인", "보냄"];
@@ -187,6 +187,22 @@ const loadSup = (d: string) => { try { return sessionStorage.getItem(SUP_KEY(d))
 const PICK_KEY = (d: string) => `yuchion.v2.notePick.${d}`;
 const loadPick = (d: string): { acts: Activity[]; picked: number[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(d)) ?? "null"); } catch { return null; } };
 
+/** 얼굴을 못 찾아 AI에 못 보낸 사진: 선생님이 사진을 보고 '우리 반 아이가 없음'을 확인하면 보낼 수 있다(PUT /class-photos/{id}/no-children) */
+function NoChildPhoto({ photo, onDone }: { photo: Photo; onDone: () => void }) {
+  const url = usePhotoUrl(photo.file_url);
+  const confirm = useMutation({
+    mutationFn: () => api(`/api/v1/class-photos/${photo.id}/no-children`, { method: "PUT", body: JSON.stringify({ confirmed: true }) }),
+    onSuccess: onDone,
+  });
+  return (
+    <div className="row" style={{ gap: 10, alignItems: "center" }}>
+      {url.data ? <img src={url.data} alt="얼굴을 찾지 못한 사진" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 10 }} /> : <span style={{ width: 64, height: 64, borderRadius: 10, background: "var(--tint)" }} aria-busy />}
+      <button type="button" className="btn gray f1" disabled={confirm.isPending} onClick={() => confirm.mutate()}>{confirm.isPending ? "확인하는 중" : "우리 반 아이가 없는 사진이에요"}</button>
+      {confirm.isError && <span className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>저장하지 못했어요</span>}
+    </div>
+  );
+}
+
 function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   onBack: () => void;
   onStarted: (inputId: string) => void;
@@ -204,7 +220,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   /* 12/21 팀 규칙(#574): 확인할 얼굴이 남은 사진은 대표 사진으로 쓰지 않는다. 확인이 끝나면 다시 대표가 된다 */
   const pending = useMemo(() => new Set((photos.data?.review ?? []).map((r) => r.photo_id)), [photos.data]);
   const coverOf = (a?: Activity) => (a?.cover_photo_id && !pending.has(a.cover_photo_id) ? a.cover_photo_id : null);
-  const suggest = useMutation({ mutationFn: () => api<{ activities: Activity[] }>(`/api/v1/classrooms/${cls}/note-activities/suggest`, { method: "POST", body: JSON.stringify({ note_date: today, photo_ids: suggestionPhotos, teacher_text: null }) }) });
+  const suggest = useMutation({ mutationFn: () => api<{ activities: Activity[]; skipped_photos?: { photo_id: string; reason: string }[] }>(`/api/v1/classrooms/${cls}/note-activities/suggest`, { method: "POST", body: JSON.stringify({ note_date: today, photo_ids: suggestionPhotos, teacher_text: null }) }) });
   const saved = useMemo(() => loadPick(today), [today]);
   const [acts, setActs] = useState<Activity[]>(saved?.acts ?? []);
   const [picked, setPicked] = useState<number[]>(saved?.picked.filter((index) => !!saved.acts[index]) ?? [0]);
@@ -213,6 +229,9 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   const [err, setErr] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
   const [manual, setManual] = useState("");
+  /* 서버가 동의·교사 확인 때문에 AI에 못 보낸 사진(skipped_photos). 알려 주지 않으면 사진이 말없이 빠진다(옛 화면과 같은 안내) */
+  const skipped = suggest.data?.skipped_photos ?? [];
+  const skipNotice = skipped.length ? `사진 ${skipped.length}장은 동의·교사 확인이 필요해서 ${acts.length ? "빼고 찾았어요." : "활동 찾기에 쓰지 못했어요."} ${[...new Set(skipped.map((p) => p.reason))].join(" ")}` : "";
   const requestSuggestions = () => suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities) });
   useEffect(() => {
     if (!inputId && !redoInput && usable.length && !acts.length && !suggest.data && !suggest.isPending && !suggest.isError) {
@@ -262,13 +281,23 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
           </section>
         )}
         {suggest.isPending && <AiLine who={AGENT.photo}>오늘 사진으로 활동 후보를 찾고 있어요.</AiLine>}
+        {skipNotice && !redoInput && !manualOpen && <AiLine who={AGENT.photo} tone="warn">{skipNotice}</AiLine>}
+        {!redoInput && !manualOpen && (() => {
+          const empty = (photos.data?.items ?? []).filter((p) => skipped.some((x) => x.photo_id === p.id) && (p.faces ?? []).length === 0);
+          return empty.length > 0 && (
+            <section className="card" aria-label="얼굴을 찾지 못한 사진">
+              <p className="cap">사진을 보고 아이가 없으면 눌러 주세요. 그러면 활동 찾기에 쓸 수 있어요.</p>
+              {empty.map((p) => <NoChildPhoto key={p.id} photo={p} onDone={() => { void photos.refetch(); requestSuggestions(); }} />)}
+            </section>
+          );
+        })()}
         {suggest.isError && !redoInput && !manualOpen && <section className="card">
           <AiLine who={AGENT.photo} tone="warn">활동 후보를 찾지 못했어요.</AiLine>
           <button type="button" className="btn" onClick={requestSuggestions}>활동 다시 찾기</button>
         </section>}
         {!redoInput && !manualOpen && acts.length > 0 && (() => {
           /* 서버 문구가 아니라 suggest 응답(activities·사진)으로 만든 안내(가안) */
-          const used = new Set(acts.flatMap((a) => a.photo_ids));
+          const used = new Set([...acts.flatMap((a) => a.photo_ids), ...skipped.map((p) => p.photo_id)]);
           const left = suggestionPhotos.filter((id) => !used.has(id)).length;
           const recN = records.data?.length ?? 0;
           return <AiLine who={AGENT.photo}>오늘 사진 {suggestionPhotos.length}장{recN ? `과 관찰 기록 ${recN}개를` : "을"} 보고 반 활동 후보 {acts.length}개를 만들었어요. 활동마다 알림장에 넣을 문장과 대표 사진을 골라 두었어요.{left ? ` 맞는 활동이 없는 사진 ${left}장은 뺐어요.` : ""}</AiLine>;
