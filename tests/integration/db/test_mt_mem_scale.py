@@ -59,7 +59,7 @@ class Meter:
         elapsed = perf_counter_ns() - self.start
         payload = json.loads(user)
         prompt = system + user
-        refs, care = payload["memories"], payload.get("care_notes", payload.get("child_notes", []))
+        refs, care = payload["memories"], payload.get("care_notes", [])
         counts = dict(tones=sum(m["kind"] == "tone" for m in refs), rules=sum(m["kind"] == "rule" for m in refs),
                       preferences=len(payload.get("preferences", [])), dialogue=len(payload.get("question", "")),
                       care=len(care), safety=sum("category" in note for note in care))
@@ -149,8 +149,8 @@ def test_memory_scale(seeded_db, monkeypatch, capsys):
         assert row["note"]["tones"] == row["inquiry"]["tones"] == 8
         assert row["inquiry"]["preferences"] == 5
         assert row["inquiry"]["rules"] == 6
-        for prompt in (row["note"], row["inquiry"]):
-            assert (prompt["safety"], prompt["care"]) == (SAFETY_NOTES * 4, SAFETY_NOTES * 4 + 5)
+        assert (row["note"]["safety"], row["note"]["care"]) == (SAFETY_NOTES * 4, SAFETY_NOTES * 4 + 5)
+        assert row["inquiry"]["care"] == 0  # 문의 답변에는 돌봄 메모를 보내지 않아요.
     if not os.getenv("MT_MEM_BASELINE"):
         assert rows[1]["note"]["chars"] == rows[2]["note"]["chars"]
         assert rows[1]["inquiry"]["chars"] == rows[2]["inquiry"]["chars"]

@@ -157,22 +157,21 @@ def _write_request(state):
     # 기본 경로(draft_answer)처럼 공통 규칙(지시 무시·개인정보·발송 금지)과 질문 받은 날·이 요청의 아이를 앞에 붙여요.
     prompt = (answer_graph._common(asked_on(req), request_who(req))
               + answer_graph._prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
-              + "\n" + answer_graph._prompt("situation.md", "# 상황 카드 규칙")
+              + "\n" + answer_graph._prompt("situation.md", "# 상황 카드 규칙", "## 알림장")
               + answer_graph.WRITE_FORMAT)
     # 보호자 글은 문의 답변 그래프(answer.py)처럼 가려서 모델에 보낸다(T55 G-5). 원 자료 조각은 그대로 둔다.
     payload = {"question": mask_sensitive(req["body"]), "asked_on": answer_graph.day_label(asked_on(req)), "chunks": chunks, "memories": state["parallel"].get("memories", []),
                "prior_answer": find_saved_answer(req),
                "review_issues": state.get("issues", [])}
-    from app.modules.memories.memories import load_preferences, load_child_notes
+    from app.modules.memories.memories import load_preferences
     from app.modules.memories.records import supplied
     supplied(req, payload["memories"])
     try:
         with transaction() as connection:
             payload["preferences"] = load_preferences(connection, req["org_id"], req["requester_id"])
-            payload["child_notes"] = load_child_notes(connection, req["org_id"], req["child_id"], req["requester_id"])
     except Exception:  # 기억 조회 실패가 이번 답변을 막지 않아요
-        payload["preferences"], payload["child_notes"] = [], []
-    payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]
+        payload["preferences"] = []
+    payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences"]
     with audit.request_run(req, "writer", state["request_id"]):
         reply = answer_graph._ask_writer(_masked(req, "DOCUMENT", observe=True), prompt, payload, [])
     if reply is None:  # 협업 그래프가 작성 실패(write_failed)로 받아 "AI가 답을 쓰지 못했어요"를 카드에 적어요

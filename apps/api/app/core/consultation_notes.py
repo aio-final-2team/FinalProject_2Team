@@ -144,6 +144,10 @@ def update(user, booking_id, body):
 def analyze(note, *, check_injection=False):
     """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
     stub = settings.consultation_analyzer == "stub"
+    who = note.get("who") or {}
+    # 녹음은 상담 다음 날에도 올릴 수 있어요. '내일' 같은 말은 올린 날이 아니라 예약된 상담 날로 읽어요.
+    uploaded = note["created_at"].astimezone(KST).date()
+    day = min(uploaded, who.get("event_day") or uploaded)
     with audit.model_run(note, "transcribe"):
         transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
     if not transcript.strip():
@@ -151,8 +155,10 @@ def analyze(note, *, check_injection=False):
     if check_injection and suspicious_chunk(transcript):
         raise ValueError("대본 확인이 필요해요.")
     with audit.model_run(note, "summary"):
+        # 글로 붙여 넣은 대본 길(preparation.text_draft)처럼 다른 아이 이름은 모델에 보내기 전에 가려요.
         content = ConsultationContent.model_validate(analysis.summarize(
-            transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
+            transcript, stub=stub, day=day, who=who,
+            names=_repo().other_child_names(note))).model_dump(mode="json")
     return dict(ai_original={"transcript": transcript, "content": content}, content=content)
 
 

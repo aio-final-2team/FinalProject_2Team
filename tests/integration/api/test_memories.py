@@ -302,14 +302,9 @@ def test_personal_rule_inbox_uses_current_assignment_and_null_when_none(client, 
     assert classroom() is None
 
 
-@pytest.mark.parametrize("classroom_id,expected", [
-    (seed.CLASS_STAR, "[TEST] ○○이와 ○○이, 바다도 확인해 주세요"),
-    (seed.CLASS_SUN, "[TEST] 하늘이와 노을이, ○○도 확인해 주세요"),
-    (None, "[TEST] ○○이와 ○○이, ○○도 확인해 주세요"),
-])
-def test_rejection_memory_masks_names_from_source_request_classroom(
-    client, parent, teacher, memory_backend, classroom_id, expected
-):
+@pytest.mark.parametrize("classroom_id", [seed.CLASS_STAR, seed.CLASS_SUN, None])
+def test_rejection_memory_masks_every_child_of_the_organization(client, parent, teacher, memory_backend, classroom_id):
+    """요청이 어느 반 것이든 원 전체 아이 이름을 가려요."""
     rid, cid = create(client, parent, teacher, type="inquiry")
     if memory_backend == "mock":
         store.state().requests[UUID(rid)].classroom_id = classroom_id
@@ -320,7 +315,7 @@ def test_rejection_memory_masks_names_from_source_request_classroom(
     response = decision(client, teacher, cid, "reject", reason_code="other",
                         reason_text="[TEST] 하늘이와 노을이, 바다도 확인해 주세요")
     assert response.status_code == 200, response.text
-    assert memories(client, teacher)[0]["content"] == expected
+    assert memories(client, teacher)[0]["content"] == "[TEST] ○○이와 ○○이, ○○도 확인해 주세요"
 
 
 def test_rejection_memory_preserves_embedded_words_and_masks_names_with_particles(client, parent, teacher):
