@@ -17,7 +17,8 @@ start() {
     cmp -s infra/scale/node.sh "$0" || install -m 755 infra/scale/node.sh "$0" # 다음에 켜질 때 새 판으로 돌아요
     # 사진 정리는 이 서버 코어의 절반만 써요. 기본 서버보다 작은 기종이어도 화면이 밀리지 않아요.
     local half=$(($(nproc) / 2))
-    printf '%s\n' "MEDIA_WORKER_CONCURRENCY=$half" "PHOTO_INFER_CONCURRENCY=$half" "MEDIA_WORKER_CPUS=$half" >> infra/team-server/.env.server
+    # 추가 서버가 여러 대여도 같은 폴더를 받아요. 포트를 열 주소는 저마다 제 것으로 바꿔요.
+    printf '%s\n' "NODE_IP=$(ip -4 route get "$BASE_IP" | grep -oP 'src \K\S+')" "MEDIA_WORKER_CONCURRENCY=$half" "PHOTO_INFER_CONCURRENCY=$half" "MEDIA_WORKER_CPUS=$half" >> infra/team-server/.env.server
     # 바뀐 층만 다시 만들어요. 코드만 바뀌면 몇 초, 라이브러리가 바뀌면 몇 분이에요.
     timeout 1800 "${compose[@]}" build -q api || return
     # 자료 검색 모델(2GB)은 처음 한 번만 받아요. 바쁠 때 첫 문의가 내려받기를 기다리지 않게 띄우기 전에 받아 둬요.

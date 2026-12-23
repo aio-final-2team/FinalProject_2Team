@@ -179,13 +179,14 @@ def test_switch_turns_the_gpu_servers_on_and_off(tmp_path, servers, counts, fail
     assert ("기본 서버가 계속 정리해요" in result.stdout) == fails
 
 
-def run_switch(tmp_path, waiting, settings, broken="", new=(), hiccup=0):
+def run_switch(tmp_path, waiting, settings, broken="", new=(), hiccup=0, kind="GPU"):
     """밀린 사진 수(waiting)와 최근 1분에 온 사진 수(new)를 5초에 하나씩 보여 주며 스위치를 돌려요. 끈 서버는 390초 동안 꺼지는 중이라 그동안은 못 켜요."""
     (tmp_path / "waiting").write_text("\n".join(map(str, waiting)) + "\n")
     (tmp_path / "new").write_text("\n".join(map(str, new)) + "\n")
     (tmp_path / "ready").touch()
+    (tmp_path / "stat").write_text("cpu 0 0 0 100 0 0 0 0 0 0\n")  # CPU는 늘 한가해요
     (tmp_path / "server.env").write_text("COMPOSE_PROJECT_NAME=test\nGPU_START_AT=100\n" + settings)
-    (tmp_path / "docker").write_text('#!/bin/bash\nfile=waiting; [[ "$*" == *psql* ]] && file=new\nsed -n "$(($(cat "$T/now") / 5))p" "$T/$file"\n')
+    (tmp_path / "docker").write_text('#!/bin/bash\nfile=waiting; [[ "$*" == *psql* || "$*" == *" photos" ]] && file=new\n[[ $1 == inspect ]] && exit\necho "$*" >> "$T/docker-calls"\nsed -n "$(($(cat "$T/now") / 5))p" "$T/$file"\n')
     (tmp_path / "aws").write_text("""#!/bin/bash
 now=$(cat "$T/now") action=${2%-instances} id=$4 before=stopped after=pending
 [[ -e $T/on-$id ]] && before=running after=running
@@ -204,10 +205,11 @@ echo "$before $after"
 """)
     for name in ("aws", "docker"):
         (tmp_path / name).chmod(0o755)
-    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path), BROKEN=broken, HICCUP=str(hiccup))
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), NODE_SHARE_DIR=str(tmp_path),
+               STATE_DIRECTORY=str(tmp_path), BROKEN=broken, HICCUP=str(hiccup), PROC_STAT=str(tmp_path / "stat"))
     # 실제로 기다리지 않고 bash의 시계(SECONDS)만 5초씩 앞으로 옮겨요. unset하면 진짜 시간이 섞이지 않아요.
     env["BASH_FUNC_sleep%%"] = f'() {{ now=$((${{now:-0}} + 5)); unset SECONDS; SECONDS=$now; echo $now > "$T/now"; (( now <= {len(waiting) * 5} )); }}'
-    subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(tmp_path / "server.env")], timeout=60, check=False, capture_output=True, env=env)
+    subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(tmp_path / "server.env"), kind], timeout=60, check=False, capture_output=True, env=env)
     return (tmp_path / "calls").read_text().splitlines()
 
 
@@ -242,6 +244,36 @@ def test_switch_uses_the_servers_that_can_start(tmp_path, settings, again_after,
 ])
 def test_switch_stays_on_while_photos_keep_coming(tmp_path, new, expected):
     assert run_switch(tmp_path, [100, 100] + [0] * 140, TOGETHER, new=new) == expected
+
+
+def test_switch_works_the_same_with_the_stores_outside(tmp_path):
+    calls = run_switch(tmp_path, [100, 100] + [0] * 140, TOGETHER + 'SCALE_OUT="db redis media"\n', new=[50] * 40)
+    assert calls == ["5 start i-1", "5 start i-2", "380 stop i-2", "680 stop i-1"]
+    assert {call.split(" ", 2)[2] for call in (tmp_path / "docker-calls").read_text().splitlines()} == {
+        "test-api-1 python - waiting media", "test-api-1 python - photos"}
+
+
+def test_extra_servers_come_one_by_one_while_it_stays_busy(tmp_path):
+    # 문의가 계속 밀려요. 한 대가 나눠 받아도 2분 뒤에 여전히 밀리면 한 대 더 켜고, 한가해지면 모두 꺼요.
+    calls = run_switch(tmp_path, [20] * 30 + [0] * 130, "NODE_INSTANCE_ID=i-1,i-2\nNODE_STOP_AFTER=600\n", kind="NODE")
+    assert calls == ["5 start i-1", "125 start i-2", "750 stop i-1", "750 stop i-2"]
+
+
+def test_only_the_first_extra_server_stays_on_during_the_hours_we_set(tmp_path):
+    (tmp_path / "date").write_text('#!/bin/bash\nexec /bin/date -d "2026-12-23 12:00" "$@"\n')
+    (tmp_path / "date").chmod(0o755)
+    # 켜 두기로 한 시간에 바빠서 둘째를 켰어도, 한가해지면 둘째만 꺼요. 다시 바빠지면 또 켜요.
+    calls = run_switch(tmp_path, [20] * 30 + [0] * 200 + [20] * 5, 'NODE_INSTANCE_ID=i-1,i-2\nNODE_STOP_AFTER=600\nNODE_KEEP_ON="1-5 08:30-18:30"\n', kind="NODE")
+    assert calls == ["5 start i-1", "125 start i-2", "750 stop i-2", "1155 start i-2"]
+
+
+def test_switch_remembers_the_running_servers_after_a_restart(tmp_path):
+    assert run_switch(tmp_path, [100] * 5, TOGETHER) == ["5 start i-1", "5 start i-2"]
+    today = subprocess.run(["date", "+%F"], env=dict(os.environ, TZ="Asia/Seoul"), capture_output=True, text=True, check=True).stdout.strip()
+    (tmp_path / today).unlink()
+    # 두 대가 켜진 채 스위치만 다시 시작해도 180초에 한 대, 480초에 마지막 한 대를 끄고, 켠 시간도 두 대로 세요.
+    assert run_switch(tmp_path, [0] * 100, TOGETHER)[2:] == ["180 stop i-2", "480 stop i-1"]
+    assert int((tmp_path / today).read_text()) == 180 * 2 + 300
 
 
 def test_switch_goes_on_when_one_server_cannot_start(tmp_path):
