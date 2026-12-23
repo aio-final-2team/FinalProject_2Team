@@ -34,7 +34,7 @@ def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch):
                         ({'text':'','evidence':[]} if role=='DOCUMENT' else {'passed':True,'issues':[]})))
     state={'request_id':card['request_id'],'parallel':{'chunks':[],'memories':[]}}
     draft=graph_agent._write_request(state)['draft']
-    assert seen[-1][1]['child_notes']==[] and seen[-1][1]['preferences'][0]['content']==PREF['content']
+    assert seen[-1][1]['preferences'][0]['content']==PREF['content']
     entry={'id':'[TEST]','org_id':seed.ORG,'classroom_id':seed.CLASS_STAR,'author_id':seed.TEACHER,
            'note_date':datetime.now(KST).date(),'child_memos':[],'activities':'[TEST] 놀이','supplies':''}
     with transaction() as c:
@@ -42,7 +42,8 @@ def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch):
         assert all(child['care_notes']==[] for child in payload['children'])
         c.execute(text("UPDATE memories SET confirm_status='confirmed',confirmed_at=now() WHERE kind='care_note'"))
     graph_agent._write_request(state)
-    assert seen[-1][1]['child_notes']==[CARE]
+    assert 'child_notes' not in seen[-1][1] and CARE['content'] not in json.dumps(
+        {k:v for k,v in seen[-1][1].items() if k!='question'},ensure_ascii=False)
     graph_agent._check_request({**state,'draft':draft})
     assert all(key not in seen[-1][1] for key in ('preferences','child_notes','memories'))
     with transaction() as c:
@@ -140,7 +141,9 @@ def test_consultation_time_ai_value_reaches_slot_search(seeded_db,monkeypatch):
         json=lambda s,u: texts.append(json.loads(u)['text']) or {'weekdays':[3],'part_of_day':'pm'}))
     monkeypatch.setattr(slots,'find_consult_slots',lambda *a,**kw: seen.append(kw['preference']) or [])
     with transaction() as c:
-        slots.propose_slots(c,{**req,'body':'[TEST] 목요일 느지막이 뵙고 싶어요.'},{'id':None},seed.TEACHER)
+        asked={**req,'body':'[TEST] 목요일 느지막이 뵙고 싶어요.'}
+        wish=slots.read_preference(slots.wish_text(c,asked),datetime.now(KST))
+        slots.propose_slots(c,asked,{'id':None},seed.TEACHER,explicit=wish)
     assert texts==['[TEST] 목요일 느지막이 뵙고 싶어요.'] and seen[-1]=={'weekdays':[3],'part_of_day':'pm'}
 
 

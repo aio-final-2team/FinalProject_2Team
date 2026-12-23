@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from datetime import datetime
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -36,7 +37,6 @@ def test_inquiry_names_are_local_through_search_write_check_and_rewrite(seeded_d
         source, = reply.documents(conn, ORG, PARENT, "inquiry", "notice", EVENT)
     event = Incident(ORG, rid, "request", rid, version, "inquiry", PARENT, "[TEST]")
     references = dict(memories=[{"content": "노을과 바다에게 안내해요"}], preferences=[{"content": "하늘이의 선택"}],
-                      child_notes=[{"detail": {"text": "바다가 물었어요"}}],
                       prior_answer={"id": "노을", "question": question, "answer": "노을과 바다에게 알려요"})
     monkeypatch.setattr(answer, "references", lambda req, **_: references)
     calls, searches = [], []
@@ -72,7 +72,7 @@ def test_inquiry_names_are_local_through_search_write_check_and_rewrite(seeded_d
         if role == "DOCUMENT":
             assert data["prior_answer"]["id"] == "노을"
             assert "노을" not in data["prior_answer"]["question"] + data["prior_answer"]["answer"]
-            assert "⟪" in str(data["memories"] + data["child_notes"])
+            assert "⟪" in str(data["memories"])
     assert not any("노을" in query or "바다" in query for query in searches)
     assert references["prior_answer"]["question"] == question
     assert result.cards[0].payload["evidence"][0]["quote"] == QUOTE
@@ -166,13 +166,15 @@ def test_consultation_time_reading_hides_other_names(db_client, seeded_db, sent,
         conn.execute(text("UPDATE requests SET body=:body WHERE id=:id"), {"body": body, "id": rid})
         req = commands.get_request(conn, ORG, rid)
         if path == "slots":
-            rows = schedule.available(conn, ORG, req, seed.TEACHER, future_day(), body)
+            wish = slots.read_preference(slots.nameless(conn, req, body), datetime.now(KST))
+            rows = schedule.available(conn, ORG, req, seed.TEACHER, future_day(), wish)
             assert rows and all(row["start"].astimezone(KST).hour >= 12 for row in rows)
         elif path == "first_offer":
             card = conn.execute(text("INSERT INTO cards(org_id,request_id,kind,status,assignee_id,draft) "
                                      "VALUES (:org,:id,'consult_slots','pending',:teacher,'{}') RETURNING *"),
                                 dict(org=ORG, id=rid, teacher=seed.TEACHER)).mappings().one()
-            slots.propose_slots(conn, req, card, seed.TEACHER)
+            wish = slots.read_preference(slots.wish_text(conn, req), datetime.now(KST))
+            slots.propose_slots(conn, req, card, seed.TEACHER, explicit=wish)
     if path == "staff":
         monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
         sent.answer = lambda role, data: dict(jobs=["consultation"], part_of_day="pm")

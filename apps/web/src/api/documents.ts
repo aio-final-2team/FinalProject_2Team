@@ -47,3 +47,31 @@ export function useUploadDocument() {
     },
   });
 }
+
+/** 안내문 문장별 대상 확인 (장부 Y-430). AI가 제안하고 사람이 확인한 것만 답에 쓰인다 */
+export type AudienceTarget = { kind: "all" | "classrooms" | "age"; classroom_ids?: string[]; ages?: number[] };
+export type AudienceLine = { text: string; proposed: AudienceTarget | null; reason: string | null; confirmed: AudienceTarget | null; confirmed_at: string | null };
+export type Audience = {
+  document_id: string;
+  classrooms: { id: string; name: string; age_group: number | null }[];
+  chunks: { chunk_index: number; location: string | null; content: string; lines: AudienceLine[] }[];
+  confirmed_count: number;
+  proposed_count: number;
+  reconfirm_needed: boolean;
+};
+
+export const useAudience = (id?: string) =>
+  useQuery({ queryKey: ["audience", id], queryFn: () => api<{ audience: Audience }>(`/api/v1/documents/${id}/audience`).then((r) => r.audience), enabled: !!id, retry: false });
+
+export function useAudienceActions(id: string) {
+  const qc = useQueryClient();
+  const done = (r: { audience: Audience }) => qc.setQueryData(["audience", id], r.audience);
+  return {
+    suggest: useMutation({ mutationFn: () => api<{ audience: Audience }>(`/api/v1/documents/${id}/audience/suggestions`, { method: "POST" }), onSuccess: done }),
+    save: useMutation({
+      mutationFn: (lines: { chunk_index: number; text: string; target: AudienceTarget | null }[]) =>
+        api<{ audience: Audience }>(`/api/v1/documents/${id}/audience`, { method: "PUT", body: JSON.stringify({ lines }) }),
+      onSuccess: done,
+    }),
+  };
+}

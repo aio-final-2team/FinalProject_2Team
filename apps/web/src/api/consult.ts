@@ -6,12 +6,15 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { api, ApiError } from "./client";
 import type { RequestDetail, StaffRequest } from "./requests";
 
-export type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null };
+export type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null; recording_started_at?: string | null; expected_start_at?: string | null };
 export type Join = { room_url: string; provider: string; opens_at: string; closes_at: string };
-export type NoteContent = { summary: string; parent_concerns: string[]; agreed_actions: string[]; sensitive_mentions: string[]; follow_up_date: string | null };
+/** 서버 schemas/consultation_notes.py의 ConsultationContent와 같은 모양. 정하지 않은 누가·언제는 '미정'으로 온다 */
+export type NoteAction = { what: string; who: string; when: string };
+export type SensitiveMention = { kind: "health" | "family" | "other"; sentence: string };
+export type NoteContent = { summary: string; parent_concerns: string[]; agreed_actions: NoteAction[]; sensitive_mentions: SensitiveMention[]; follow_up_date: string | null };
 export type ConsultNote = {
   id: string; booking_id: string; status: "pending" | "processing" | "draft" | "confirmed" | "failed";
-  ai_original: NoteContent | null; content: NoteContent | null; failure_reason: string | null;
+  ai_original: { transcript: string; content: NoteContent } | null; content: NoteContent | null; failure_reason: string | null;
   created_at: string; confirmed_at: string | null;
 };
 
@@ -40,6 +43,16 @@ export function useConsultMode(requestId?: string) {
     mutationFn: (v: { bookingId: string; mode: "in_person" | "video" }) =>
       api<{ id: string; mode: string }>(`/api/v1/consultations/${v.bookingId}/mode`, { method: "PATCH", body: JSON.stringify({ mode: v.mode }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["request", requestId] }),
+  });
+}
+
+/** 녹음 켜고 끄기(담임만). 켜면 서버가 보호자에게도 알리고, 예약의 recording_started_at이 켠 시각이 된다 */
+/** 녹음 켜기·끄기. 끝나면 상담 자료를 새로 받아 다시 들어올 때 옛 값으로 시작하지 않게 한다(태웅 #681 재확인) */
+export function useRecordingStatus(bookingId: string, requestId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (recording: boolean) => api<{ recording_started_at: string | null }>(`/api/v1/consultations/${bookingId}/recording-status`, { method: "POST", body: JSON.stringify({ recording }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: requestId ? ["request", requestId] : ["request"] }),
   });
 }
 
@@ -94,4 +107,17 @@ export function useFaceEnrollments(classId: string) {
     queryFn: () => api<{ items: FaceEnrollment[] }>(`/api/v1/classrooms/${classId}/face-enrollments`).then((r) => r.items),
     retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
   });
+}
+
+/** 12/23 성주: 화상 중 마이크·카메라는 Jitsi 도구 막대로 끄고 켠다. 막대에는 마이크·카메라만 남기고(나가기·녹음은 우리 아래 막대),
+    늘 보이게 하고, 휴대폰에서 앱 설치 화면으로 넘어가지 않게 한다. Jitsi 주소 뒤 #config.* 값(서버 변경 없음) */
+export function jitsiRoomUrl(url: string) {
+  if (!/^https?:/.test(url) || url.includes("#")) return url;
+  const cfg: Record<string, unknown> = {
+    "config.toolbarButtons": ["microphone", "camera"],
+    "config.toolbarConfig.alwaysVisible": true,
+    "config.prejoinConfig.enabled": false,
+    "config.disableDeepLinking": true,
+  };
+  return `${url}#${Object.entries(cfg).map(([k, v]) => `${k}=${encodeURIComponent(JSON.stringify(v))}`).join("&")}`;
 }

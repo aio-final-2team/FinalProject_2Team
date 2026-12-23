@@ -7,6 +7,7 @@ import { Back, Check, Chev } from "./Icons";
 import { Face, useClassId, useKidPhotos } from "./media";
 import { Empty } from "./InboxV2";
 import { useSheetBack } from "@/components/useSheetBack";
+import { clockMinutes, isLate } from "./careClock";
 
 /**
  * 오늘 케어(v2). 흐름은 팀 프로토타입 tCare: 지금 챙길 일 · 다음 예정 → 줄을 누르면 아래 시트 → 완료·반려하면 '마친 일'로.
@@ -15,10 +16,6 @@ import { useSheetBack } from "@/components/useSheetBack";
  */
 export const CARE_TYPE = { medication: "투약", pickup: "하원 인계" } as const;
 const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16);
-const clockMinutes = (time: string | null) => {
-  const match = time?.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
-};
 const hm = (iso?: string | null) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16) : "");
 export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
 /* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 서버가 시간을 못 뽑았으면(missing_fields) '시간 확인' — 추측하지 않는다 */
@@ -77,7 +74,7 @@ export default function CareV2() {
   };
   const row = (c: CareItem) => (
     <button key={c.id} type="button" className="li" style={{ textAlign: "left", width: "100%" }} onClick={() => setSheet(c)}>
-      <span className="num s-now" style={{ width: 64, flex: "none", fontSize: careTimeOf(c) && clockMinutes(careTimeOf(c)) !== null ? 15 : 13, lineHeight: 1.3, wordBreak: "keep-all", color: careTimeOf(c) ? undefined : "var(--ink3)" }}>{careWhen(c)}</span>
+      <span className="num s-now" style={{ width: 64, flex: "none", fontSize: careTimeOf(c) && clockMinutes(careTimeOf(c)) !== null ? 15 : 13, lineHeight: 1.3, wordBreak: "keep-all", color: careTimeOf(c) ? undefined : "var(--ink3)" }}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</span>
       <Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={32} />
       <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {CARE_TYPE[c.type]}</p><p className="m" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title}</p></div>
       <span className="chev"><Chev /></span>

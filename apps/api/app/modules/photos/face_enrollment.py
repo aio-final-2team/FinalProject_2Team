@@ -54,10 +54,11 @@ class Repository:
         row = self.conn.execute(text(LATEST + "c.id=:child"), self.key).mappings().one_or_none()
         return row if row and row["id"] else None
 
-    def save(self, status, used, reason=None):
+    def save(self, status, used, reason=None, missing=None):
         return record(self.conn, self.user, "tool_called", feature="face_enrollment",
                       child_id=str(self.key["child"]), consent_id=self.consent, status=status,
-                      used=used, total=0 if status == "none" else 30, reason=reason)["id"]
+                      used=used, total=0 if status == "none" else 30, reason=reason,
+                      **({"missing": missing} if missing else {}))["id"]
 
     def gallery(self):
         return [unpack(v) for v in self.conn.scalars(text(

@@ -75,7 +75,7 @@ def test_mixed_parallel_check_and_unchanged_draft(p):
     barrier = Barrier(2, timeout=3)
     answer = p.reply.draft_answer.side_effect
     p.reply.draft_answer.side_effect = lambda *a: (barrier.wait(), answer(*a))[1]
-    p.schedule.consult_slots.side_effect = lambda *a: (barrier.wait(), [{"id": 1}])[1]
+    p.schedule.consult_slots.side_effect = lambda *a, **_: (barrier.wait(), [{"id": 1}])[1]
     check = Mock(wraps=p.final_check)
     model = Mock()
     model.json.return_value = {"items": [dict(quote="식단?", work_type="inquiry"),
@@ -91,7 +91,7 @@ def test_sequential_matches_parallel(p):
     expected = run(p, triggers=("consultation",))
     seen, answer = [], p.reply.draft_answer.side_effect
     p.reply.draft_answer.side_effect = lambda *a: (seen.append(("reply", get_ident())), answer(*a))[1]
-    p.schedule.consult_slots.side_effect = lambda *a: (seen.append(("schedule", get_ident())), [{"id": 1}])[1]
+    p.schedule.consult_slots.side_effect = lambda *a, **_: (seen.append(("schedule", get_ident())), [{"id": 1}])[1]
     assert run(p, triggers=("consultation",), parallel=False) == expected
     assert seen == [("reply", get_ident()), ("schedule", get_ident())]
 

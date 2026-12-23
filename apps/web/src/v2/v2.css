@@ -55,6 +55,7 @@
 .v2 .hl{font-size:16px;font-weight:700;line-height:1.4}
 .v2 .s-now{color:var(--blue-ink);font-weight:700}
 .v2 .s-ok{color:var(--ok);font-weight:700}
+.v2 .late{display:block;font-style:normal;font-size:11px;font-weight:700;line-height:14px;color:#B42318}
 .v2 .s-wait{color:var(--ink2);font-weight:600}
 .v2 .s-ai{color:var(--lav);font-weight:700}
 .v2 .row{display:flex;align-items:center;gap:8px}
@@ -562,3 +563,8 @@ html.v2-call [data-bottom-bar]{display:none}
 .v2 .ptag.mute{background:rgba(11,31,58,.62);color:#fff;box-shadow:none}
 .v2 .acount.dchip{height:20px;min-width:20px;padding:0 6px;font-size:11.5px}
 .v2 .acount.dchip.on{background:#fff;color:var(--blue-ink)}
+
+/* 12/23 화상 중 녹음 표시 점 */
+.v2 .rec-dot,.rec-dot{width:8px;height:8px;border-radius:50%;background:#FF6B70;animation:rec-blink 1.6s ease-in-out infinite}
+@keyframes rec-blink{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.rec-dot{animation:none}}

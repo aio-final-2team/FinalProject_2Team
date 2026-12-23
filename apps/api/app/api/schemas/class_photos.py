@@ -31,7 +31,7 @@ class ClassPhoto(BaseModel):
     id: UUID
     classroom_id: UUID
     taken_on: date
-    status: Literal["processing", "blurry", "ready", "published", "removed"]
+    status: Literal["processing", "blurry", "ready", "published", "removed", "failed"]
     media_type: str
     size_bytes: int
     blur_score: float | None

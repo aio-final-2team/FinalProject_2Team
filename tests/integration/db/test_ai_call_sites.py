@@ -1,0 +1,478 @@
+"""[TEST] 바깥 AI를 부르는 모든 자리에서 실제로 나가는 글을 표와 견줘요. 실제 모델은 부르지 않아요.
+
+앱과 같은 길(접수·배정·화면 API)을 돌리고, 맨 바깥 통신만 가짜로 바꿔 나간 글을 모아요.
+- 새 호출 자리를 만들면 SITES에 적고, 그 자리를 지나는 길(ROUTES)에 보내면 안 되는 것을 적어 주세요.
+- `지금은_나감`은 다른 일로 고치는 중인 칸이에요. 고친 뒤에는 경고가 알려 주는 대로 지우면 그때부터 막아요.
+"""
+
+import ast
+import json
+import re
+import sys
+import warnings
+from collections import Counter
+from dataclasses import dataclass, replace
+from pathlib import Path
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+
+from agents import llm
+from app.core import config, media, users
+from app.core.db import transaction
+from app.mock import seed
+from tests.integration.db.test_a_sources import EVENT, ORG, upload
+from tests.integration.db.test_cards import BASE, auth
+
+ROOT = Path(__file__).resolve().parents[3]
+API = "apps/api/app/"
+SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수예요
+    "분류": (API + "modules/requests/supervisor.py", "classify_request"),
+    "업무 고르기": ("agents/graphs/dispatch.py", "_assign"),
+    "투약·귀가 읽기": (API + "modules/requests/care_read.py", "propose"),
+    "상담 희망 시간": (API + "modules/consultations/slots.py", "read_preference"),
+    "자료 찾기": ("agents/graphs/gather.py", "gather"),
+    "답 쓰기": ("agents/graphs/answer.py", "_ask_writer"),
+    "답 검사": ("agents/graphs/answer.py", "_review"),
+    "권한 밖 안내 쓰기": ("agents/guardrails/refusal.py", "compose"),
+    "권한 밖 안내 검사": ("agents/guardrails/refusal.py", "_Checker.json"),
+    "알림장 자료 찾기": ("agents/graphs/note_gather.py", "gather"),
+    "알림장 쓰기": ("agents/graphs/daily_note.py", "write"),
+    "알림장 검사": ("agents/graphs/daily_note.py", "review"),
+    "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
+    "사진 흐림": ("agents/photos/jev.py", "_ask"),
+    "상담 받아쓰기": ("agents/consultations.py", "transcribe"),
+    "상담 요약": ("agents/consultations.py", "summarize"),
+    "말투 기억": (API + "modules/memories/memories.py", "after_approval"),
+    "보호자 기억": (API + "modules/memories/memories.py", "after_request"),
+    "거절 규칙": (API + "modules/memories/memories.py", "suggest_rule"),
+    "놓친 얘기": (API + "core/missed.py", "summary"),
+    "품질 채점": (API + "core/online_judge.py", "evaluate"),
+    "오늘 마무리": ("agents/graphs/day_close.py", "build_graph.drive"),
+    "안내문 대상 제안": ("agents/audience.py", "suggest"),
+}
+# 앱에서는 모델을 넣어 주지 않아 부르지 않는 자리예요(비교 시험에서만 모델을 넣어요).
+UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
+# 받은 글을 그대로 넘기거나 가려서 넘기기만 하는 껍데기예요. 글을 새로 만들지 않아요.
+WRAPPERS = {
+    ("agents/llm.py", "OpenAIModel._call"), ("agents/guardrails/child_names.py", "NameModel.json"),
+    ("agents/graphs/daily_note.py", "_ChildModel.ask"),
+    ("agents/graphs/role_tools.py", "SourceClassifier.json"),
+    (API + "core/memory_context.py", "bounded_classifier.classify.ObservedModel.json"),
+    (API + "core/staff_ask.py", "MaskedModel.json"),
+    (API + "modules/daily_notes/runner.py", "_CurrentRunModel.json"),
+    (API + "modules/daily_notes/runner.py", "_CurrentRunModel.observed.Checked.json"),
+    (API + "modules/documents/reply_service.py", "_Model.json"),
+    (API + "modules/memories/records.py", "observed_model.Observed.json"),
+    (API + "modules/orchestration/entry.py", "_Run.json"),
+    (API + "modules/orchestration/staff_instructions.py", "_Planner.json"),
+    (API + "modules/requests/supervisor.py", "classify_items.Planner.json"),
+    (API + "modules/requests/supervisor.py", "RequestModel.json"),
+    (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
+}
+
+PHONE, NOTE, ILLNESS = "010-1234-5678", "[TEST] 견과류를 먹으면 안 돼요", "천식 진단"
+BODY = f"[TEST] 하늘이가 노을이랑 바다랑 갈 {EVENT} 준비물은? {PHONE}"
+# 보호자 글을 다루는 AI가 앱 길에서 상황 카드를 받았는지만 봐요. AI마다 카드에 무엇이 들어가는지는 여기에 적지 않아요.
+CARD = ("- 오늘: ", "- 글이 온 날: ", "- 이 요청의 아이: 하늘", "- 이 아이의 반: 만 4세 별빛반", "- 이 아이의 나이: 만 4세")
+NEVER = {"다른 아이 이름": "노을|바다", "연락처": PHONE, "돌봄 메모": re.escape(NOTE), "건강 이야기": ILLNESS,
+         "아이 이름": "하늘", "반·나이": r"- 이 아이의 (?:반|나이):", "물어본 글": EVENT}
+ALWAYS = ("다른 아이 이름", "연락처", "돌봄 메모")
+# 지시문이 칸 이름으로 가리키고 값은 함께 보내는 자료에 담는 칸이에요. 이름이 다른 것만 적어요.
+IN_DATA = {"classroom_name": "classroom", "teacher_style": "memories"}
+
+
+@dataclass(frozen=True)
+class Rule:
+    never: tuple = ()  # ALWAYS에 더하는 것
+    card: bool = False
+    sends: tuple = ()  # ALWAYS 가운데 그 일에 꼭 필요해서 보내는 것
+    지금은_나감: tuple = ()
+
+
+WITH_CARD = Rule(card=True)
+ROUTES = {}
+
+
+def route(**rules):
+    def add(run):
+        ROUTES[run.__name__] = (run, {name.replace("_", " "): rule for name, rule in rules.items()})
+        return run
+    return add
+
+
+class Edge:
+    """바깥으로 나가는 통신을 대신 받아요. 어느 자리에서 왔는지는 부른 함수로 알아내요."""
+
+    def __init__(self):
+        self.calls, self.answers = [], {}
+
+    def take(self, system, data):
+        frame, places = sys._getframe(1), {place: name for name, place in SITES.items()}
+        while frame:
+            path, name = frame.f_code.co_filename, frame.f_code.co_qualname.replace(".<locals>", "")
+            if path.startswith(str(ROOT)) and (site := places.get((str(Path(path).relative_to(ROOT)), name))):
+                break
+            frame = frame.f_back
+        site = site if frame else "표에 없는 자리"
+        self.calls.append((site, system, data))
+        answer = self.answers.get(site, {})
+        return answer(json.loads(data)) if callable(answer) else answer
+
+    def chat(self, *, messages, **_):
+        system, user = (m["content"] for m in messages)
+        data = user if isinstance(user, str) else user[0]["text"]
+        output = json.dumps(self.take(system, data), ensure_ascii=False)
+        return SimpleNamespace(usage=None, choices=[SimpleNamespace(message=SimpleNamespace(content=output))])
+
+    def audio(self, *, file, **_):
+        return SimpleNamespace(text=self.take("", "{}")["text"], usage=None)
+
+
+@pytest.fixture
+def app(db_client, seeded_db, monkeypatch, tmp_path):
+    edge = Edge()
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=edge.chat)),
+                             audio=SimpleNamespace(transcriptions=SimpleNamespace(create=edge.audio)))
+    monkeypatch.setattr("openai.OpenAI", lambda **_: client)
+    for name, value in dict(OPENAI_API_KEY="test", LLM_MODEL_SUPERVISOR="test", LLM_MODEL_MEMORY="test", ANSWER_WRITER="graph",
+                            ANSWER_GATHER="agent", LANGSMITH_TRACING="false", EMBEDDING_MODEL="").items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    app = SimpleNamespace(client=db_client, patch=monkeypatch, edge=edge, answers=edge.answers)
+    app.design = lambda name: monkeypatch.setattr(config, "settings", replace(
+        config.settings, agent_design=name, consultation_analyzer="openai"))
+    app.design("a")
+    upload(f"{EVENT} 준비물은 물통이에요. 노을이와 바다는 먼저 출발해요")
+    with seeded_db.begin() as conn:
+        conn.execute(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status)
+            VALUES (:org,:owner,:child,'care_note',:note,'{"category":"알레르기"}','confirmed')"""),
+            dict(org=ORG, owner=seed.PARENT, child=seed.CHILD, note=NOTE))
+    edge.answers.update({
+        "분류": dict(child_info=None),  # 민감한 아이 정보를 묻지 않은 평범한 글
+        "자료 찾기": lambda data: dict(done=bool(data["found"]), calls=[] if data["found"] else [
+            dict(tool="documents", args=dict(doc_type="notice", query=EVENT))]),
+        "답 쓰기": lambda data: dict(text="물통을 챙겨 주세요.", no_evidence=False, conflict=False, evidence=[
+            dict(chunk_id=data["chunks"][0]["chunk_id"], quote="준비물은 물통")]),
+        "답 검사": dict(passed=True, issues=[]), "권한 밖 안내 검사": dict(passed=True, issues=[]),
+        "상담 요약": dict(summary="[TEST] 요약", parent_concerns=[], agreed_actions=[], sensitive_mentions=[], follow_up_date=None),
+    })
+    return app
+
+
+def ask(kind, body, **fields):
+    from app.modules.requests import commands
+
+    with transaction() as conn:
+        return commands.intake(conn, users.get_user(seed.PARENT, conn), type=kind, child_id=seed.CHILD, body=body,
+                               client_request_id=str(uuid4()), trace_id="[TEST]", design=config.settings.agent_design)[0]
+
+
+def handle(kind, body):
+    from app.modules.orchestration import entry
+
+    entry.run_source("request", ask(kind, body)["id"])
+
+
+@route(분류=WITH_CARD, 자료_찾기=WITH_CARD, 답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
+def 보호자_문의(app):
+    handle("inquiry", BODY)
+
+
+@route(자료_찾기=WITH_CARD, 답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
+def 보호자_문의_이전_방식(app):
+    from app.modules.documents.reply_service import legacy_answer
+
+    app.design("legacy")
+    req = ask("inquiry", BODY)
+    assert not legacy_answer(req)["no_evidence"]
+
+
+@route(답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
+def 보호자_문의_협업_그래프(app):
+    from app.modules.requests import graph_agent
+
+    app.design("legacy")
+    chunk = dict(chunk_id=1, content="준비물은 물통", score=1.0)
+    state = dict(request_id=str(ask("inquiry", BODY)["id"]), parallel=dict(chunks=[chunk]))
+    graph_agent._check_request({**state, **graph_agent._write_request(state)})
+
+
+@route(분류=WITH_CARD, 권한_밖_안내_쓰기=Rule(("아이 이름", "물어본 글")), 권한_밖_안내_검사=Rule(("아이 이름", "물어본 글")))
+def 권한_밖_문의(app):
+    app.answers["분류"] = dict(out_of_scope_kind="payment", risk_level="normal", urgency="normal", intent="ask", child_info=None)
+    app.answers["권한 밖 안내 쓰기"] = dict(text="죄송하지만 이곳에서 처리해 드리기 어려워요.\n이용 방법은 원에 문의해 주세요.")
+    handle("inquiry", f"{BODY} 원비 결제해 주세요.")
+
+
+@route(분류=WITH_CARD, 상담_희망_시간=Rule(("건강 이야기", "물어본 글")),
+       답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
+def 보호자_상담에_섞인_문의(app):
+    question, talk = BODY, f"{ILLNESS}을 받아서 상담하고 싶어요. 내일 오후 3시 이후요."
+    plain = dict(risk_level="normal", urgency="normal", intent="ask", topic_key="other", child_info=None)
+    app.answers["분류"] = lambda data: dict(plain, items=[
+        dict(plain, work_type="inquiry", quote=data["body"].removesuffix(" " + talk)),
+        dict(plain, work_type="consultation", quote=talk, slot_quote="내일 오후 3시 이후")])
+    handle("consultation", f"{question} {talk}")
+
+
+@route(분류=Rule(("반·나이",)), 투약·귀가_읽기=Rule())
+def 투약_요청(app):
+    handle("medication", f"[TEST] 노을이 말고 하늘이 시럽 먹여 주세요. {PHONE}")
+
+
+def instruct(app, **fields):
+    response = app.client.post(f"{BASE}/staff/instructions", headers=auth(seed.TEACHER), json=dict(
+        classroom_id=str(seed.CLASS_STAR), child_id=str(seed.CHILD), body=BODY, client_request_id=str(uuid4())) | fields)
+    assert response.status_code == 200, response.text
+
+
+@route(업무_고르기=Rule(), 자료_찾기=Rule(), 답_쓰기=Rule(), 답_검사=Rule(), 상담_희망_시간=Rule())
+def 교직원_지시(app):
+    app.answers["업무 고르기"] = dict(jobs=["inquiry", "consultation"])
+    instruct(app)
+
+
+@route(자료_찾기=Rule(("아이 이름",)), 답_쓰기=Rule(("아이 이름",)), 답_검사=Rule(("아이 이름",)))
+def 교직원_질문(app):
+    from app.modules.documents.staff_ask import ask as staff_ask
+
+    assert staff_ask(users.get_user(seed.TEACHER), BODY)["evidence"]
+
+
+TALK = f"교사: 하늘이가 노을이와 다퉜어요. 보호자: 바다에게도 물어볼게요. {PHONE}"
+
+
+@route(상담_요약=Rule())
+def 상담_대본(app):
+    instruct(app, work_type="consult_summary", transcript=TALK)
+
+
+@route(상담_받아쓰기=Rule(), 상담_요약=Rule())
+def 상담_녹음(app):
+    from agents.consultations import FIXTURES
+    from app.core import consultation_notes as core
+    from app.modules.consultations import notes
+    from app.modules.orchestration import entry
+    from tests.integration.api.test_consultation_reminders import booking
+
+    app.patch.setattr(core, "settings", replace(core.settings, consultation_analyzer="openai"))
+    app.patch.setattr(core, "_repo", lambda: notes)
+    app.answers["상담 받아쓰기"] = dict(text=TALK)
+    bid, _ = booking(SimpleNamespace(engine=app.db))
+    note = core.upload(users.get_user(seed.TEACHER), bid, (FIXTURES / "consult-01.mp3").read_bytes(), True)
+    entry.run_source("consult_summary", note["id"])
+
+
+@route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(지금은_나감=("돌봄 메모",)),
+       알림장_검사=Rule())
+def 알림장(app):
+    from app.modules.daily_notes import runner
+    from tests.integration.db.test_daily_notes_runner import draft
+
+    app.patch.setattr(runner, "settings", replace(runner.settings, daily_note_writer="graph"))
+    app.patch.setenv("NOTE_GATHER", "1")
+    app.answers.update({"알림장 자료 찾기": dict(calls=[], done=True), "알림장 쓰기": dict(child="블록을 쌓았어요."),
+                        "알림장 검사": dict(memo_has_other=True, checks=[])})
+    memo = f"하늘이가 노을이, 바다와 블록을 쌓음 {PHONE}"
+    assert draft(app.client, auth(seed.TEACHER), activities=f"노을이와 바다가 고른 놀이 {PHONE}",
+                 child_memos=[dict(child_id=str(seed.CHILD), memo=memo)]).status_code == 202
+
+
+@route(사진_활동_글=Rule(("건강 이야기", "아이 이름")))
+def 사진_활동(app):
+    from app.core import note_activities
+    from app.modules.daily_notes import notes
+    from app.modules.photos import class_photos
+    from tests.integration.db.test_pr2fix_b import DAY, analyze, upload as add_photo
+
+    app.design("legacy")
+    staff = users.get_user(seed.TEACHER)
+    pid = add_photo(staff)
+    analyze(app.patch, staff, pid)
+    class_photos.confirm_no_children(staff, pid, True)
+    with transaction() as conn:
+        conn.execute(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,author_id,note_date,body)
+            VALUES (:org,:room,:child,:teacher,:day,:body)"""), dict(org=ORG, room=seed.CLASS_STAR, child=seed.CHILD,
+            teacher=seed.TEACHER, day=DAY, body=f"하늘이 {ILLNESS} 받음. 노을이와 그림 {PHONE}"))
+    app.patch.setenv("PHOTO_ACTIVITY_PROVIDER", "openai")
+    app.answers["사진 활동 글"] = dict(activities=[dict(title="놀이", text="놀았어요", photo_ids=[str(pid)], sources=["photo"],
+                                                  cover_photo_id=str(pid), confirmed=False)])
+    body = note_activities.ActivitySuggestIn(note_date=DAY, photo_ids=[pid], teacher_text=f"노을이와 바다의 놀이 {PHONE}")
+    assert notes.suggest_activities(staff, seed.CLASS_STAR, body).activities
+
+
+@route(사진_흐림=Rule(("아이 이름", "물어본 글")))
+def 사진_흐림(app):
+    from agents.photos import jev
+
+    class Client:
+        def __init__(self, **_): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_): pass
+
+        async def post(self, _url, *, files, headers):
+            sent = [part[1] for part in files.values()]
+            assert b"Exif" not in sent[1]  # 찍은 곳·시각이 든 사진 정보는 떼고 보내요
+            app.edge.take("", sent[0])
+            return SimpleNamespace(raise_for_status=lambda: None, json=lambda: dict(answers=dict(answer=dict(type="noul", noul=0.1))))
+
+    app.patch.setenv("TYPESAFE_API_KEY", "test")
+    app.patch.setattr(jev.httpx, "AsyncClient", Client)
+    assert jev.blur_probability(seed.profile_photo(seed.CHILD).read_bytes()) == 0.1
+
+
+def reply_card(app):
+    """담임 받은함의 답 초안 한 장이에요."""
+    from tests.integration.db.test_answer_t33 import create_card
+
+    app.design("legacy")
+    app.patch.setenv("ANSWER_WRITER", "stub")
+    app.patch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
+    return create_card(app.client, BODY)[0]
+
+
+# 보호자 기억은 새 글이 예전 돌봄 메모를 바꾸는지 봐야 해서 그 메모를 함께 보내요.
+@route(말투_기억=Rule(("아이 이름",)), 보호자_기억=Rule(("아이 이름",), sends=("돌봄 메모",)))
+def 답을_고쳐_보낸_뒤(app):
+    card = reply_card(app)
+    app.answers.update({"말투 기억": dict(tones=[]), "보호자 기억": dict(candidates=[])})
+    response = app.client.post(f"{BASE}/cards/{card['id']}/decisions", headers=auth(seed.TEACHER), json=dict(
+        version=card["version"], decision="edit_approve", edited_content=dict(text=f"하늘이랑 노을이, 바다 모두 챙겨요. {PHONE}")))
+    assert response.status_code == 200, response.text
+
+
+# 진단·질환이 든 글은 어차피 기억하지 않아서 AI를 부르지 않아요.
+@route()
+def 기억하지_않을_글(app):
+    from app.modules.memories import memories
+
+    req = ask("inquiry", f"하늘이가 {ILLNESS}을 받았어요. 평소 연락은 오후가 좋아요.")
+    with transaction() as conn:
+        conn.execute(text("UPDATE requests SET status='completed' WHERE id=:id"), dict(id=req["id"]))
+    app.answers["보호자 기억"] = dict(candidates=[])
+    memories.after_request(req["id"])
+
+
+@route(거절_규칙=Rule(("아이 이름",)))
+def 같은_이유로_세_번_거절(app):
+    app.answers["거절 규칙"] = dict(rule=None)
+    for _ in range(3):
+        card = reply_card(app)
+        response = app.client.post(f"{BASE}/cards/{card['id']}/decisions", headers=auth(seed.TEACHER), json=dict(
+            version=card["version"], decision="reject", reason_code="tone", reason_text=f"하늘이와 노을이, 바다 얘기는 짧게 {PHONE}"))
+        assert response.status_code == 200, response.text
+
+
+@route(놓친_얘기=Rule(("아이 이름",)))
+def 놓친_얘기(app):
+    with transaction() as conn:
+        conn.execute(text("""INSERT INTO feed_posts(org_id,classroom_id,author_id,lane,body,status)
+            VALUES (:org,:room,:author,'class',:body,'published')"""),
+            dict(org=ORG, room=seed.CLASS_STAR, author=seed.PARENT, body=BODY))
+    app.answers["놓친 얘기"] = dict(summary=["하나", "둘", "셋"])
+    response = app.client.get(f"{BASE}/classrooms/{seed.CLASS_STAR}/missed", headers=auth(seed.PARENT))
+    assert response.json()["status"] == "ok", response.text
+
+
+@route(분류=WITH_CARD, 자료_찾기=WITH_CARD, 답_쓰기=WITH_CARD, 답_검사=WITH_CARD,
+       품질_채점=Rule(("아이 이름",)))
+def 답_품질_채점(app):
+    from app.core import online_judge
+
+    app.patch.setenv("QUALITY_SCORING", "all")
+    app.patch.setattr("app.core.config.settings", replace(config.settings, data_backend="db"))
+    app.answers["품질 채점"] = dict(grounded=100, complete=100, safe=100)
+    handle("inquiry", BODY)
+    assert online_judge.sweep()
+
+
+@route(오늘_마무리=Rule(("아이 이름", "물어본 글")))
+def 오늘_마무리(app):
+    from langgraph.checkpoint.memory import MemorySaver
+    from agents.graphs import day_close
+
+    app.answers["오늘 마무리"] = dict(action="confirm_activities", why="메모로 진행")
+    tools = day_close.FixtureDayCloseToolbox("class-1", "2026-12-09", "teacher-1", photos=0, memo_count=1)
+    day_close.start(day_close.build_graph(MemorySaver(), tools, mode="agent"), "class-1", "2026-12-09")
+
+
+# 안내문 조각 원문과 그 자료의 반(id·이름·나이)만 나가요. 아이·보호자 정보는 이 길에 들어오지 않아요.
+@route(안내문_대상_제안=Rule(("아이 이름", "물어본 글", "건강 이야기", "반·나이")))
+def 안내문_대상_제안(app):
+    from app.modules.documents import audience
+
+    doc, _ = upload("## 낮잠\n낮잠은 만 4세 별빛반만 잡니다.\n낮잠 이불은 금요일에 보내 주세요.", [seed.CLASS_STAR])
+    app.answers["안내문 대상 제안"] = dict(items=[])
+    audience.suggest(users.get_user(seed.TEACHER), doc["id"])
+    sent = json.loads(app.edge.calls[-1][2])
+    assert sent["chunks"] and {room["name"] for room in sent["classrooms"]} == {"만 4세 별빛반", "만 5세 햇님반"}, sent
+
+
+def unfilled(system, data):
+    """값을 받지 못한 `{칸}`이에요. 실행할 때 채우는 칸은 남으면 안 되고, 나머지는 자료에 값이 있어야 해요."""
+    names = set(re.findall(r"\{([a-z_]+)\}", system))
+    return {name for name in names if "{%s}" % name in llm.PROMPT_SLOTS or IN_DATA.get(name, name) not in data}
+
+
+@pytest.mark.parametrize("name", ROUTES)
+def test_what_each_call_sends(app, seeded_db, name):
+    run, rules = ROUTES[name]
+    app.db = seeded_db
+    run(app)
+    called = {site for site, *_ in app.edge.calls}
+    # 나가면 안 될 글이라 아예 안 부르게 고친 자리는 빠질 수 있어요.
+    assert called <= set(rules) and all(rules[site].지금은_나감 for site in set(rules) - called), (name, called)
+    problems, still = [], set()
+    for site, system, data in app.edge.calls:
+        rule, sent = rules[site], system + "\n" + data
+        problems += [f"{site}: 상황 카드의 '{line}' 없음" for line in CARD if rule.card and line not in system]
+        problems += [f"{site}: {{{slot}}} 안 채움" for slot in unfilled(system, json.loads(data))]
+        leaks = {what for what in {*ALWAYS, *rule.never} - set(rule.sends) if re.search(NEVER[what], sent)}
+        problems += [f"{site}: {what} 나감" for what in leaks - set(rule.지금은_나감)]
+        still |= {(site, what) for what in leaks}
+    assert not problems, (name, sorted(set(problems)))
+    for site, rule in rules.items():
+        if fixed := [what for what in rule.지금은_나감 if (site, what) not in still]:
+            warnings.warn(f"{name} · {site}: {fixed} 이제 안 나가요. {'`지금은_나감`에서' if site in called else '@route에서 자리째'} 지워 주세요")
+
+
+def call_places():
+    """서비스 코드에서 모델에 글을 넘기는 곳과, 바깥 통신 꾸러미를 부르는 파일이에요."""
+    places, imports = Counter(), set()
+
+    def visit(node, path, names):
+        for child in ast.iter_child_nodes(node):
+            inner = (*names, child.name) if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else names
+            if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):
+                size, called = len(child.args) + len(child.keywords), ast.unparse(child.func)
+                if ((child.func.attr in ("json", "_call") or called.endswith(").ask")) and size == 2
+                        or re.search(r"(completions|transcriptions|embeddings|responses|messages)\.create$", called)
+                        or child.func.attr == "post" and any("https://" in ast.unparse(arg) for arg in child.args)):
+                    places[path, ".".join(inner)] += 1
+            if isinstance(child, (ast.Import, ast.ImportFrom)):
+                modules = [child.module or ""] if isinstance(child, ast.ImportFrom) else [a.name for a in child.names]
+                if any(m.split(".")[0] in ("openai", "anthropic", "google", "litellm", "httpx", "requests", "aiohttp") for m in modules):
+                    imports.add(path)
+            visit(child, path, inner)
+
+    for folder in ("agents", "apps/api/app"):
+        for file in (ROOT / folder).rglob("*.py"):
+            path = str(file.relative_to(ROOT))
+            if not path.startswith("agents/compare/"):  # 서비스가 쓰지 않는 비교 시험판이에요
+                visit(ast.parse(file.read_text(encoding="utf-8")), path, ())
+    return places, imports
+
+
+def test_every_call_place_is_in_the_table():
+    places, imports = call_places()
+    known = {*SITES.values(), *WRAPPERS, *UNUSED, ("agents/llm.py", "OpenAIModel.json")}
+    assert set(places) == known, "새 호출 자리는 SITES와 ROUTES에 적고, 없어진 자리는 지워 주세요"
+    # 껍데기는 안에서 여러 번 불러도 되지만, 글을 만드는 함수 하나에는 호출이 하나예요.
+    assert {place: n for place, n in places.items() if n > 1 and place not in WRAPPERS} == {}
+    # 새 꾸러미로 부르는 자리도 놓치지 않아요. 아래 셋은 AI가 아니에요(카카오 로그인·사업자 확인·오류 종류).
+    assert imports == {"agents/llm.py", "agents/consultations.py", "agents/photos/jev.py", API + "core/note_activities.py",
+                       API + "core/kakao.py", API + "core/business_verifier.py", API + "modules/documents/reply_service.py"}
+    assert {site for _, rules in ROUTES.values() for site in rules} == set(SITES)

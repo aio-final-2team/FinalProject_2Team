@@ -18,7 +18,7 @@ from app.core.memory_context import dialogue_window
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
-from app.modules.documents import answer, ports, tools
+from app.modules.documents import answer, ports, private_reply, tools
 from app.modules.documents.ports import calendar, documents, forecast, law_article, save_public_source
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
@@ -125,13 +125,26 @@ def _personal(conn, scope, sources, *, lock=False):
                 yield chunk
 
 
-def _candidates(conn, scope, req, sources):
+def _unsearched(sources):
+    """비어 있던 조회와 예보·법령은 원 자료를 찾아본 것이 아니다. 그것뿐이면 자료 찾기를 건너뛰지 않는다."""
+    return all("tool" in s or s.get("doc_type") in ("law", "public_data") for s in sources)
+
+
+def _candidates(conn, scope, req, sources, care_days=()):
+    """투약·귀가 조회는 코드가 쓴 상태 줄로 바꿔 담는다. 이 줄은 작성 AI에게 가지 않는다."""
+    chunks = _searched(conn, scope, req, sources)
+    if req["type"] != "inquiry" or not scope.child_id:
+        return chunks
+    return [*private_reply.care_chunks(conn, scope, sources, care_days), *writing.without_care(chunks)]
+
+
+def _searched(conn, scope, req, sources):
     job, org = req["type"], scope.org_id
-    allowed = tools.allowed_doc_types(job)
-    if not sources:
+    allowed, groups = tools.allowed_doc_types(job), []
+    if _unsearched(sources):
         query = req["body"].strip()[-tools.MAX_QUERY:]
         groups = [documents(conn, org, scope, job, kind, query) for kind in allowed]
-        if job == "inquiry":
+        if job == "inquiry" and not sources:
             days = answer.asked_days(req["body"], answer.asked_on(req))
             for day in days:
                 if not 0 <= (scope.today - day).days <= tools.DAYS_BEFORE:
@@ -140,7 +153,6 @@ def _candidates(conn, scope, req, sources):
                     groups.append(notes.daily_notes(conn, org, scope, day))
                 if writing.child_about_question(req["body"]):
                     groups.append(notes.child_records(conn, org, scope, day))
-        return selected(conn, req, groups, pick_candidates(groups))
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
@@ -155,7 +167,8 @@ def _candidates(conn, scope, req, sources):
     chunks = [dict(row, score=scores[row["chunk_id"]]) for row in rows]
     if job == "inquiry":
         chunks.extend(_personal(conn, scope, sources))
-    return pick_candidates([chunks])
+    result = pick_candidates([chunks, *groups])
+    return selected(conn, req, groups, result) if groups else result
 
 
 def _verify(conn, scope, job, evidence):
@@ -219,9 +232,12 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         dialogue_input(req, body)
         names = ports.other_child_names(conn, req)
         req.update(body=body, type=job)
+        if (private := writing.child_info.get()) and scope.child_id:
+            result = private_reply.reply(conn, scope, req, *private, sources)
+            return _card(item, scope, req, result)
         masked = dict(req, body=supervisor.mask_request_names(body, names))
-        # 담당이 모은 근거가 없으면 legacy처럼 자료 찾는 AI가 검색어(날짜 포함)를 정한다. 모델은 트랜잭션 밖에서 부른다.
-        gather_first = not sources and writing.gather_on()
+        # 담당이 원 자료나 아이 기록을 하나도 못 모았으면 legacy처럼 자료 찾는 AI가 검색어(날짜 포함)를 정한다. 모델은 트랜잭션 밖에서 부른다.
+        gather_first = _unsearched(sources) and writing.gather_on()
         candidates = None if gather_first else _candidates(conn, scope, masked, sources)
 
     from agents.guardrails.sensitive import mask_nested
@@ -236,12 +252,15 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         from agents.graphs.gather import gather
 
         # 못 모으면(None·빈 목록) 아래에서 질문 원문 고정 검색으로 간다. 모은 조각은 등록 자료에서 다시 읽는다.
+        # 담당이 이미 조회한 질문이면 아이 기록은 그 결과로 끝낸다. 다른 날 기록이나 돌봄 신청을 새로 열지 않는다.
+        reader = dict(masked, child_id=None) if sources else masked
         with audit.incident_run(incident, "gather"):
-            found = gather(masked["body"], tools.RequestToolbox(masked),
+            box = tools.RequestToolbox(reader)
+            found = gather(masked["body"], box,
                            supervisor.RequestModel(OpenAIModel("GATHER"), names, protected=answer.protected_names(who)),
-                           today=answer.asked_on(req), who=who)
+                           today=answer.asked_on(req), who=who, empty=writing.empty_reads.get() or ())
         with transaction() as conn:
-            candidates = _candidates(conn, scope, masked, found or [])
+            candidates = _candidates(conn, scope, masked, [*sources, *(found or ())], box.care_days)
 
     with audit.incident_run(incident, "writer"):
         result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
@@ -256,12 +275,16 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             result["evidence"] = _verify(conn, scope, job, result["evidence"])
         except ValueError:
             result = writing.fallback(result["trace"], writing.MISQUOTED)
+    return _card(item, scope, req, result)
+
+
+def _card(item, scope, req, result):
     payload = {k: result[k] for k in ("no_evidence", "conflict", "partial", "evidence", "check_result", "teacher_note")
                if k in result}
     if "previous_text" in req:
         payload["previous_text"] = req["previous_text"]
     payload.update(text=writing.card_text(result), check_attempts=max(0, result["check_result"]["attempt"] - 1))
-    draft = CardDraft("reply_draft", job, payload, scope.child_id)
+    draft = CardDraft("reply_draft", item.work_type, payload, scope.child_id)
     return stopped(RoleResult(item, cards=(draft,)), answer_gap(payload))
 
 

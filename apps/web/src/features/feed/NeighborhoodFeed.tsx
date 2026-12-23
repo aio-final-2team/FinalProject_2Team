@@ -50,7 +50,7 @@ export function NeighborhoodFeed({ onOpenPhoto }: { onOpenPhoto: (photos: Photo[
   </section>;
 }
 
-function NeighborhoodActions({ post, page }: { post: NeighborhoodPost; page: number }) {
+export function NeighborhoodActions({ post, page }: { post: NeighborhoodPost; page: number }) {
   const queryClient = useQueryClient();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [body, setBody] = useState("");

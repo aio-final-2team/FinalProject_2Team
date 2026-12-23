@@ -24,9 +24,19 @@ from tests.integration.db.test_cards import auth
 BASE = "/api/v1"
 
 
+def answered(plan):
+    """접수 AI처럼 child_info까지 답한 것. 시험이 따로 적지 않으면 민감하지 않은 글(null)이다."""
+    if not isinstance(plan, dict):
+        return plan
+    plan = {"child_info": None, **plan}
+    if isinstance(plan.get("items"), list):
+        plan["items"] = [{"child_info": None, **p} if isinstance(p, dict) else p for p in plan["items"]]
+    return plan
+
+
 class Reader:
     def __init__(self, answer):
-        self.answer, self.calls = answer, 0
+        self.answer, self.calls = answered(answer), 0
 
     def json(self, system, user):
         self.calls += 1

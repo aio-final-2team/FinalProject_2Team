@@ -1,0 +1,16 @@
+photo 0 295 2
+photo 50 295 356
+photo 100 295 612
+photo 150 295 984
+photo 200 295 1162
+photo 250 295 1410
+[TEST] 점수 0.6 기준2: 찾음 159/221 71.9% 놓침 62 잘못 1(명단밖 0) {'그 밖': [106, 129], '옆얼굴': [13, 40], '작은 얼굴': [40, 52]}
+[TEST] 점수 0.6 기준2+확인4: 찾음 189/221 85.5% 놓침 32 잘못 1(명단밖 0) {'그 밖': [119, 129], '옆얼굴': [26, 40], '작은 얼굴': [44, 52]}
+[TEST] 점수 0.6 기준2+방향10: 찾음 187/221 84.6% 놓침 34 잘못 0(명단밖 0) {'그 밖': [114, 129], '옆얼굴': [28, 40], '작은 얼굴': [45, 52]}
+[TEST] 점수 0.6 기준2+방향10+확인4: 찾음 199/221 90.0% 놓침 22 잘못 2(명단밖 2) {'그 밖': [122, 129], '옆얼굴': [31, 40], '작은 얼굴': [46, 52]}
+[TEST] 점수 0.6 얼굴 아닌 것 118개 {'class_wide/class_wide-001.jpg': 11, 'class_wide/class_wide-002.jpg': 13, 'class_wide/class_wide-003.jpg': 15, 'class_wide/class_wide-004.jpg': 9, 'class_wide/class_wide-005.jpg': 3, 'class_wide/class_wide-006.jpg': 11, 'class_wide/class_wide-007.jpg': 9, 'class_wide/class_wide-008.jpg': 13, 'class_wide/class_wide-009.jpg': 11, 'class_wide/class_wide-010.jpg': 19, 'no_face/no_face-001.jpg': 3, 'scenes/small_group-001.jpg': 1} / 찾은 얼굴 581
+[TEST] 점수 0.7 기준2: 찾음 157/221 71.0% 놓침 64 잘못 1(명단밖 0) {'그 밖': [104, 129], '옆얼굴': [13, 40], '작은 얼굴': [40, 52]}
+[TEST] 점수 0.7 기준2+확인4: 찾음 184/221 83.3% 놓침 37 잘못 1(명단밖 0) {'그 밖': [115, 129], '옆얼굴': [25, 40], '작은 얼굴': [44, 52]}
+[TEST] 점수 0.7 기준2+방향10: 찾음 175/221 79.2% 놓침 46 잘못 0(명단밖 0) {'그 밖': [109, 129], '옆얼굴': [22, 40], '작은 얼굴': [44, 52]}
+[TEST] 점수 0.7 기준2+방향10+확인4: 찾음 188/221 85.1% 놓침 33 잘못 2(명단밖 2) {'그 밖': [116, 129], '옆얼굴': [27, 40], '작은 얼굴': [45, 52]}
+[TEST] 점수 0.7 얼굴 아닌 것 100개 {'class_wide/class_wide-001.jpg': 11, 'class_wide/class_wide-002.jpg': 13, 'class_wide/class_wide-003.jpg': 13, 'class_wide/class_wide-004.jpg': 7, 'class_wide/class_wide-005.jpg': 2, 'class_wide/class_wide-006.jpg': 11, 'class_wide/class_wide-007.jpg': 6, 'class_wide/class_wide-008.jpg': 11, 'class_wide/class_wide-009.jpg': 8, 'class_wide/class_wide-010.jpg': 17, 'no_face/no_face-001.jpg': 1} / 찾은 얼굴 533

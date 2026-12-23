@@ -35,9 +35,8 @@ def suggest_activities(user, classroom_id, body):
         allowed = class_photos.photo_send_check(user.org_id, classroom_id)
         skipped = note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id,
                                                state.class_photo_faces.values(), allowed)
-        records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]
         names = [c.display_name for c in state.children.values() if c.org_id == user.org_id]
-    result, provider = note_activities.suggest(body, photos, records, names, skipped)
+    result, provider = note_activities.suggest(body, photos, names, skipped)
     from app.mock.feed import record
     with store._lock:
         record(user, "note_activities_suggested", photo_count=len(photos) - len(skipped), activity_count=len(result.activities),
@@ -54,12 +53,12 @@ def note_in_scope(user, note_id):
     return note
 
 
-def reply(user, note_id, body, background_tasks, trace_id):
+def reply(user, note_id, body, background_tasks, trace_id, client_request_id=None):
     from app.mock.request_actions import create
 
     with store._lock:
         note = note_in_scope(user, note_id)
-        req, _ = create(user, background_tasks=background_tasks, client_request_id=str(uuid4()),
+        req, _ = create(user, background_tasks=background_tasks, client_request_id=client_request_id or str(uuid4()),
                         type="inquiry", body=body, child_id=note.child_id, previous_request_id=None,
                         trace_id=trace_id, source_note_id=note_id)
         return {"request_id": req["id"]}

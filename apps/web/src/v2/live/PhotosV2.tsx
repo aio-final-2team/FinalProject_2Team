@@ -9,6 +9,7 @@ import { fetchBlobUrl } from "@/api/client";
 import { Back, Check } from "./Icons";
 import { dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
+import { photoDate } from "@/features/notes/photos/photoDate";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import RecordSheet from "./RecordSheet";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -48,7 +49,7 @@ function PendingDays({ cls, today, sel, onPick }: { cls: string; today: string; 
 }
 
 /** 지난 6일 앨범(12/22 성주 B안). 날짜를 주는 API가 없어 하루씩 GET class-photos?taken_on=. 사진이 있는 날만 날짜 묶음으로 */
-function PastAlbum({ cls, today, skip, onOpen }: { cls: string; today: string; skip: string; onOpen: (photos: P[], i: number) => void }) {
+function PastAlbum({ cls, today, skip, onOpen }: { cls: string; today: string; skip: string; onOpen: (photos: P[], i: number, date: string) => void }) {
   const days = [1, 2, 3, 4, 5, 6].map((n) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86400_000).toISOString().slice(0, 10));
   const qs = useQueries({ queries: days.map((d) => ({ queryKey: ["class-photos", cls, d], enabled: !!cls, retry: false, staleTime: 60_000, queryFn: () => api<PhotoDay>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${d}`) })) });
   /* 다 보낸 날만 앨범으로. 아직 정리할 사진이 있는 날은 위 '정리할 날'에서 고른다 */
@@ -60,7 +61,7 @@ function PastAlbum({ cls, today, skip, onOpen }: { cls: string; today: string; s
         <div key={g.d} style={{ display: "grid", gap: 8 }}>
           <div className="sh"><h2 style={{ fontSize: 15 }}>{dayLong(g.d)}</h2><span className="cap num">{g.items.length}장</span></div>
           <div className="jrow">
-            {g.items.map((p, i) => <Thumb key={p.id} p={p} row onClick={() => onOpen(g.items, i)} />)}
+            {g.items.map((p, i) => <Thumb key={p.id} p={p} row tag={p.status === "failed" ? "정리 못함" : undefined} onClick={() => onOpen(g.items, i, g.d)} />)}
             <i aria-hidden className="jfill" />
           </div>
         </div>
@@ -109,11 +110,12 @@ export default function PhotosV2() {
   const { today } = thisWeek();
   /* 12/23 성주: 알림장은 그날 찍은 사진으로(서버 그대로). 지난 날 사진은 나중에 가정에 보내려고 고른다. 기본은 오늘 */
   const [sp, setSp] = useSearchParams();
-  const sel = sp.get("date") ?? today;
+  const sel = photoDate(sp.get("date"), today);
   const isToday = sel === today;
   const selLabel = isToday ? "오늘" : dayLong(sel).replace(/ [월화수목금토일]요일$/, "");
   const pickDay = (d: string) => { const n = new URLSearchParams(sp); if (d === today) n.delete("date"); else n.set("date", d); setSp(n, { replace: true }); };
   const { day, upload, publish, noChildren } = useClassPhotos(cls, sel);
+  const date = sel;
   /* 12/23 아이 없음 확인: 서버가 확인 여부를 돌려주지 않아 이 화면에서 누른 것만 기억한다(다시 눌러도 같은 결과) */
   const [empty, setEmpty] = useState<Record<string, boolean>>({});
   const [emptyErr, setEmptyErr] = useState("");
@@ -132,10 +134,9 @@ export default function PhotosV2() {
   const [done, setDone] = useState("");
   const [sendError, setSendError] = useState("");
   const [view, setView] = useState<number | null>(null);
-  const [q] = useSearchParams();
   const nav = useNavigate();
-  const fromFeed = q.get("feed") === "1";
-  const destinationStep = q.get("step") === "destination";
+  const fromFeed = false; /* 12/23 반 피드 올리기를 숨겨서 ?feed=1로 시트를 열지 않는다 */
+  const destinationStep = sp.get("step") === "destination";
   const destinationRef = useRef<HTMLElement>(null);
   useEffect(() => { void day.refetch(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- 얼굴 확인에서 돌아오면 새로 받는다
   useEffect(() => { if (destinationStep) destinationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [destinationStep]);
@@ -145,19 +146,20 @@ export default function PhotosV2() {
   const blurry = (d?.blurry ?? []).filter((id) => !back.includes(id));
   const review = (d?.review ?? []).filter((r) => r.decision === "ambiguous") as { id: string; photo_id: string }[];
   const groups = d?.children ?? [];
-  const [past, setPast] = useState<{ photos: P[]; i: number } | null>(null);
+  const [past, setPast] = useState<{ photos: P[]; i: number; date: string } | null>(null);
   const name = (id: string) => kids.data?.find((k) => k.id === id)?.display_name ?? "";
   const whoIn = (pid: string) => groups.filter((g) => g.photo_ids.includes(pid)).map((g) => name(g.child_id)).filter(Boolean);
   const tagOf = (p: P) => {
+    if (p.status === "failed") return { t: "정리 못함", q: "mute" as Tone };
     if (blurry.includes(p.id)) return { t: "흐림", q: "mute" as Tone };
     if (review.some((r) => r.photo_id === p.id)) return { t: "확인 필요", q: "q" as Tone };
     const w = whoIn(p.id);
     if (!w.length) return p.status === "processing" ? { t: "정리 중", q: "mute" as Tone } : isToday && faceless.some((x) => x.id === p.id) && empty[p.id] === undefined ? { t: "아이 있나요?", q: "ask" as Tone } : empty[p.id] ? { t: "아이 없음", q: "mute" as Tone } : undefined;
     return { t: w.length > 1 ? `${w[0]} 외 ${w.length - 1}` : w[0] };
   };
-  const usable = items.filter((p) => !blurry.includes(p.id));
+  const usable = items.filter((p) => p.status !== "failed" && !blurry.includes(p.id));
   /* 정리가 끝났는데 얼굴을 하나도 못 찾은 사진(서버 check_no_children 조건). 흐린 사진은 어차피 빼므로 묻지 않는다 */
-  const faceless = items.filter((p) => !blurry.includes(p.id) && p.status !== "processing" && p.status !== "removed" && !(p as { faces?: unknown[] }).faces?.length);
+  const faceless = items.filter((p) => !blurry.includes(p.id) && p.status !== "failed" && p.status !== "processing" && p.status !== "removed" && !(p as { faces?: unknown[] }).faces?.length);
   const markEmpty = async (id: string, confirmed: boolean) => {
     setEmptyErr(""); setEmpty((v) => ({ ...v, [id]: confirmed }));
     try { await noChildren.mutateAsync({ photo: id, confirmed }); }
@@ -167,6 +169,7 @@ export default function PhotosV2() {
   const sendable = usable.filter((p) => p.status !== "published" && whoIn(p.id).length > 0 && !review.some((r) => r.photo_id === p.id));
   const processing = items.some((p) => p.status === "processing");
   const currentStep = !items.length ? 1 : processing || review.length ? 2 : 3;
+  const failed = items.filter((p) => p.status === "failed");
   const sent = items.filter((p) => p.status === "published").length;
   const homes = new Set(groups.filter((g) => g.photo_ids.some((id) => sendable.some((p) => p.id === id && !off[id]))).map((g) => g.child_id)).size;
   const sendIds = sendable.filter((p) => !off[p.id]).map((p) => p.id);
@@ -174,8 +177,9 @@ export default function PhotosV2() {
   const openSheet = (s: "home" | "feed") => { setOff({}); setSendError(""); setStage("pick"); setDone(""); setSheet(s); };
   const closeSheet = () => (fromFeed && sheet === "feed" ? nav("/teacher/feed") : setSheet(null));
   useEffect(() => { if (fromFeed && day.data?.items.length) { setStage("pick"); setSheet((v) => v ?? "feed"); } }, [fromFeed, day.data?.items.length]);
-  const dayLine = notes.data?.flatMap((n) => n.content.items).find((x) => x.key === "day")?.value ?? "";
+  const dayLine = date === today ? notes.data?.flatMap((n) => n.content.items).find((x) => x.key === "day")?.value ?? "" : "";
   useEffect(() => { if (sheet === "feed") setText((t) => t || dayLine); }, [sheet, dayLine]);
+  const chosen = sheet === "home" ? sendable.filter((p) => !off[p.id]) : pick.map((id) => usable.find((p) => p.id === id)).filter((p): p is P => !!p);
 
   const doSend = async () => {
     const sentIds: string[] = [];
@@ -204,13 +208,18 @@ export default function PhotosV2() {
   };
   const doPost = async () => {
     setSendError("");
+    const postIds = chosen.map((p) => p.id);
+    if (!postIds.length) {
+      setSendError("올릴 사진을 다시 골라 주세요.");
+      return;
+    }
     try {
-      const files = await Promise.all(pick.map(async (id, i) => {
+      const files = await Promise.all(postIds.map(async (id, i) => {
         const p = items.find((x) => x.id === id)!;
         const blob = await (await fetch(await fetchBlobUrl(p.file_url))).blob();
         return new File([blob], `photo-${i + 1}.jpg`, { type: blob.type || "image/jpeg" });
       }));
-      await post.mutateAsync({ body: text.trim(), files, tags: pick.map((id) => groups.filter((g) => g.photo_ids.includes(id)).map((g) => g.child_id)) });
+      await post.mutateAsync({ body: text.trim(), files, tags: postIds.map((id) => groups.filter((g) => g.photo_ids.includes(id)).map((g) => g.child_id)) });
       setSheet(null); setPick([]);
       if (fromFeed) nav("/teacher/feed"); else setDone(`반 피드에 사진 ${files.length}장을 올렸어요.`);
     } catch {
@@ -221,9 +230,8 @@ export default function PhotosV2() {
   /* 맨 위: 사진 AI가 실제로 한 일(0인 항목은 빼고) + 지금 할 일 하나 */
   const aiDid = processing ? [] : [blurry.length ? `흐린 사진 ${blurry.length}장 뺌` : "", groups.length ? `아이별로 나눔 ${groups.length}명` : ""].filter(Boolean); /* 확인할 얼굴 수는 확인하기 단계에만 */
   const aiLine = !items.length ? "아직 살펴본 사진이 없어요." : processing ? `사진 ${items.length}장을 살펴보고 있어요.` : `${selLabel} 사진 ${items.length}장을 살펴봤어요.`;
-  const todo = !isToday ? (review.length ? "이름을 확인하면 가정에 보낼 수 있어요" : sendable.length ? "가정에 보낼 사진을 골라 주세요" : "가정에 보낼 사진이 없어요") : currentStep === 1 ? "사진을 올려 주세요" : processing ? "사진 정리가 끝나면 얼굴을 확인해 주세요" : review.length ? "사진 속 아이 이름을 확인해 주세요" : usable.length ? "보낼 곳을 골라 주세요" : "보낼 수 있는 사진이 없어요";
+  const todo = !isToday ? (review.length ? "이름을 확인하면 가정에 보낼 수 있어요" : failed.length && !sendable.length ? `정리하지 못한 사진 ${failed.length}장을 다시 올려 주세요` : sendable.length ? "가정에 보낼 사진을 골라 주세요" : "가정에 보낼 사진이 없어요") : currentStep === 1 ? "사진을 올려 주세요" : processing ? "사진 정리가 끝나면 얼굴을 확인해 주세요" : review.length ? "사진 속 아이 이름을 확인해 주세요" : failed.length ? `정리하지 못한 사진 ${failed.length}장을 다시 올려 주세요` : usable.length ? "보낼 곳을 골라 주세요" : "보낼 수 있는 사진이 없어요";
   const home = sheet === "home";
-  const chosen = home ? sendable.filter((p) => !off[p.id]) : pick.map((id) => items.find((p) => p.id === id)).filter((p): p is P => !!p);
   /* v2.css에 버튼 disabled 모양이 없어 흐리게만 */
   const dimIf = (ok: boolean) => (ok ? undefined : { opacity: 0.45 });
 
@@ -243,7 +251,7 @@ export default function PhotosV2() {
             <img src="/v2/on.svg" alt="" style={{ width: 26, height: 26, flex: "none" }} />
             <div className="f1" style={{ minWidth: 0 }}>
               <p className="hl">{todo}</p>
-              <p className="fn" style={{ marginTop: 2 }}><b>{AGENT.photo}</b> {aiLine}</p>
+              <p className="fn" style={{ marginTop: 2 }}><b>{AGENT.photo}</b> {aiLine}{failed.length > 0 && <> 이미 다시 올렸다면 그대로 두면 돼요.</>}</p>
             </div>
           </div>
           {aiDid.length > 0 && <div className="chips">{aiDid.map((t) => <span key={t} className="chip num">{t}</span>)}</div>}
@@ -252,6 +260,7 @@ export default function PhotosV2() {
         <section ref={destinationRef} className="card tight" aria-label="사진 올리는 순서" style={{ gap: 0, paddingTop: 2, paddingBottom: 2, scrollMarginTop: 12, boxShadow: destinationStep && currentStep === 3 ? "inset 0 0 0 2px var(--blue)" : undefined }}>
           <Step n={1} title="확인하기" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? (isToday ? "사진을 올리면 포토 에이전트가 아이별로 나눠요" : "사진을 올린 뒤 확인해요") : processing ? `${AGENT.photo}가 얼굴을 살펴보고 있어요` : review.length || faceless.length ? [review.length ? `이름 확인할 얼굴 ${review.length}개` : "", isToday && faceless.length ? `얼굴을 찾지 못한 사진 ${faceless.length}장` : ""].filter(Boolean).join(" · ") : "확인을 마쳤어요"} />
           {isToday && !items.length && <button type="button" className="b1" style={{ margin: "0 0 12px" }} onClick={() => setPickOpen(true)}>사진 올리기</button>}
+          {isToday && failed.length > 0 && !processing && <button type="button" className="btn" style={{ margin: "0 0 12px" }} onClick={() => setPickOpen(true)}>정리 못한 사진 다시 올리기</button>}
           {!processing && (review.length > 0 || (isToday && faceless.length > 0)) && (
             <div style={{ display: "grid", gap: 12, paddingBottom: 12 }}>
               {review.length > 0 && (
@@ -298,7 +307,7 @@ export default function PhotosV2() {
             <div role="group" aria-label="보낼 곳" style={{ display: "grid", gap: 8, paddingBottom: 12 }}>
               {([
                 { k: "home" as const, t: "가정에 보내기", who: "사진 속 아이 가정만 봐요", n: sendable.length ? `${sendable.length}장` : "사진 없음", ok: sendable.length > 0 },
-                { k: "feed" as const, t: "반 피드에 올리기", who: "반 보호자 모두 봐요", n: usable.length ? `${usable.length}장` : "사진 없음", ok: usable.length > 0 },
+                /* 12/23 반 피드는 보호자끼리만 보는 서버 규칙이라 선생님은 올릴 수 없다(403). 올리기 칸은 숨긴다 */
               ]).filter((o) => isToday || o.k === "home").map((o) => (
                 <button key={o.k} type="button" disabled={!o.ok} onClick={() => openSheet(o.k)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: "var(--card)", boxShadow: "inset 0 0 0 1.5px var(--btn2)", ...dimIf(o.ok) }}>
                   <div className="f1" style={{ minWidth: 0 }}>
@@ -323,12 +332,12 @@ export default function PhotosV2() {
             {upload.isPending && <span aria-busy style={{ aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
           </div> : !day.isLoading ? <p className="cap">{isToday ? "오늘 올린 사진이 여기에 모여요." : "이 날 올린 사진이 없어요."}</p> : null}
         </section>
-        <PastAlbum cls={cls} today={today} skip={sel} onOpen={(photos, i) => setPast({ photos, i })} />
+        <PastAlbum cls={cls} today={today} skip={sel} onOpen={(photos, i, albumDate) => setPast({ photos, i, date: albumDate })} />
       </main>
 
-      {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} />}
-      {pickOpen && <RecordSheet start="photo" onClose={() => setPickOpen(false)} />}
-      {past && <PhotoViewer photos={past.photos} start={past.i} onClose={() => setPast(null)} name={name} />}
+      {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} date={date === today ? undefined : date} />}
+      {pickOpen && <RecordSheet start="photo" date={date} onClose={() => setPickOpen(false)} />}
+      {past && <PhotoViewer photos={past.photos} start={past.i} onClose={() => setPast(null)} name={name} date={past.date} />}
       {sheet && (
         <>
           <div className="scrim" onClick={closeSheet} />
@@ -384,7 +393,7 @@ export default function PhotosV2() {
                 {sendError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{sendError}</p>}
                 {home
                   ? <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!sendIds.length && !publish.isPending) }} disabled={!sendIds.length || publish.isPending} onClick={doSend}>{publish.isPending ? "보내는 중" : `${sendIds.length}장 · ${homes}가정에 보내기`}</button>
-                  : <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!pick.length && !!text.trim() && !post.isPending) }} disabled={!pick.length || !text.trim() || post.isPending} onClick={doPost}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${pick.length}장 올리기`}</button>}
+                  : <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!chosen.length && !!text.trim() && !post.isPending) }} disabled={!chosen.length || !text.trim() || post.isPending} onClick={doPost}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${chosen.length}장 올리기`}</button>}
               </>
             )}
           </div>

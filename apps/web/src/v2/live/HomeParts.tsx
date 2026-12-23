@@ -4,11 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
-import { careOrder, careWhen } from "./CareV2";
+import { careOrder, careTimeOf, careWhen } from "./CareV2";
 import { Chev } from "./Icons";
 import { Face, dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
+import { isLate } from "./careClock";
 
 /**
  * 우리 반 홈의 데이터 부분(12/18 설계 1번).
@@ -42,7 +43,7 @@ export function HomeCare() {
       {!open.length && !care.isError && <p className="fn">{care.isPending ? "요청을 불러오고 있어요." : "지금 챙길 투약·귀가 요청이 없어요."}</p>}
       {open.length > 0 && <div className="care">
         {open.slice(0, 3).map((c, i) => (
-          <div key={c.id} className={i === 0 ? "on" : ""}><b style={careWhen(c).length > 6 ? { fontSize: 14 } : undefined}>{careWhen(c)}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
+          <div key={c.id} className={i === 0 ? "on" : ""}><b style={careWhen(c).length > 6 ? { fontSize: 14 } : undefined}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
         ))}
       </div>}
     </section>

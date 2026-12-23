@@ -418,6 +418,7 @@ def test_note_activity_suggest_openai_resizes_strips_metadata_masks_text_and_fil
         key = uuid4()
         records[key] = {"id": key, "org_id": seed.ORG, "classroom_id": seed.CLASS_STAR, "child_id": seed.CHILD,
                         "note_date": store.now().date(), "body": record_body, "deleted_at": None, "created_at": store.now()}
+        records[uuid4()] = {**records[key], "body": "[TEST] 우리 반 건강 기록"}
         records[uuid4()] = {**records[key], "body": "[TEST] 삭제된 비밀 기록", "deleted_at": store.now()}
         records[uuid4()] = {**records[key], "body": "[TEST] 다른 날짜 비밀 기록", "note_date": date(2020, 1, 1)}
         records[uuid4()] = {**records[key], "body": "[TEST] 다른 반 비밀 기록", "classroom_id": seed.CLASS_SUN}
@@ -425,6 +426,7 @@ def test_note_activity_suggest_openai_resizes_strips_metadata_masks_text_and_fil
         with transaction() as connection:
             for classroom, child, day, body, deleted in [
                 (seed.CLASS_STAR, seed.CHILD, store.now().date(), record_body, None),
+                (seed.CLASS_STAR, seed.CHILD, store.now().date(), "[TEST] 우리 반 건강 기록", None),
                 (seed.CLASS_STAR, seed.CHILD, store.now().date(), "[TEST] 삭제된 비밀 기록", store.now()),
                 (seed.CLASS_STAR, seed.CHILD, date(2020, 1, 1), "[TEST] 다른 날짜 비밀 기록", None),
                 (seed.CLASS_SUN, seed.CHILD_OTHER, store.now().date(), "[TEST] 다른 반 비밀 기록", None)]:
@@ -438,10 +440,11 @@ def test_note_activity_suggest_openai_resizes_strips_metadata_masks_text_and_fil
     assert seen["model"] == "[TEST] photo-model" and seen["response_format"] == {"type": "json_object"}
     content = seen["messages"][1]["content"]
     payload = json.loads(content[0]["text"])
-    assert payload["photo_ids"] == ids and len(payload["daily_records"]) == 1
+    # 반 공통 글이라 아이별 관찰 기록은 하나도 보내지 않아요(자리는 비워 두고 입력 모양은 그대로).
+    assert payload["photo_ids"] == ids and payload["daily_records"] == []
     assert name not in content[0]["text"] and "010-1234-5678" not in content[0]["text"]
-    assert "test@example.org" not in content[0]["text"]
-    assert "○○" in payload["teacher_text"] and "[전화번호]" in payload["daily_records"][0]
+    assert "test@example.org" not in content[0]["text"] and "[TEST] 우리 반 건강 기록" not in content[0]["text"]
+    assert "○○" in payload["teacher_text"]
     images = [part for part in content if part["type"] == "image_url"]
     assert len(images) == 2
     for part in images:

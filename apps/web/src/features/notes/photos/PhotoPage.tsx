@@ -15,6 +15,7 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { todayKST } from "@/domain/notes";
+import { photoDate } from "./photoDate";
 import { uploadError } from "./uploadError";
 import { FaceSheet } from "../compose/FaceSheet";
 
@@ -33,7 +34,7 @@ export function PhotoPage() {
   const fromNotes = params.get("return") === "notes";
   const { user } = useSession();
   const cid = user!.classroom_ids[0];
-  const date = todayKST();
+  const date = photoDate(params.get("date"), todayKST());
   const toast = useToast();
   const { day, upload, assign, publish } = useClassPhotos(cid, date);
   const kids = useChildren(cid).data ?? [];
@@ -61,7 +62,7 @@ export function PhotoPage() {
   const eligible = (p: ClassPhoto) => p.status === "ready" && !reviewPhotos.has(p.id) && (p.faces.some((f) => f.child_id) || (day.data?.children ?? []).some((c) => c.photo_ids.includes(p.id)));
   const ready = items.filter(eligible);
   const excluded = items.filter((p) => !eligible(p));
-  const whyOut = (p: ClassPhoto) => p.status === "published" ? "보냄" : p.status === "processing" ? "정리 중" : p.status === "blurry" ? "흐림" : reviewPhotos.has(p.id) ? "확인 필요" : "받는 아이 없음";
+  const whyOut = (p: ClassPhoto) => p.status === "published" ? "보냄" : p.status === "processing" ? "정리 중" : p.status === "failed" ? "정리 못함" : p.status === "blurry" ? "흐림" : reviewPhotos.has(p.id) ? "확인 필요" : "받는 아이 없음";
   /* 오늘 알림장을 모두 보냈는지: 보낸 뒤에는 아래 버튼이 [아이 사진 따로 보내기](B안 보완 4) */
   const todayNotes = useNotes(cid, date).data ?? [];
   const notesSent = todayNotes.length > 0 && todayNotes.every((n) => n.status === "sent");
@@ -70,6 +71,7 @@ export function PhotoPage() {
   const sorted = (day.data?.children ?? []).filter((c) => c.photo_ids.length).length;
   const processing = items.filter((p) => p.status === "processing").length;
   const blurryCount = items.filter((p) => p.status === "blurry").length;
+  const failedCount = items.filter((p) => p.status === "failed").length;
   const name = (id: string | null) => kids.find((k) => k.id === id)?.display_name;
   const reviewIds = new Set([...review.map((r) => r.id), ...blocked.map((r) => r.face_id)]);
   const openReview = () => {
@@ -134,13 +136,13 @@ export function PhotoPage() {
     const who = namesOf(p);
     return (
       <li key={p.id} className="relative">
-        <button type="button" onClick={() => { if (selecting && selectable && eligible(p)) toggle(p.id); else { setView(p.id); setSize(null); } }} aria-label={`사진 크게 보기${who.length ? `, ${who.join(", ")}` : ""}`} className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${on ? "ring-[3px] ring-accent ring-inset" : ""} ${reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}>
-          <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""} ${!selectable || (selecting && !eligible(p)) ? "opacity-50" : ""}`}>
+        <button type="button" onClick={() => { if (selecting && selectable && eligible(p)) toggle(p.id); else { setView(p.id); setSize(null); } }} aria-label={`${p.status === "failed" ? "정리하지 못한 사진, " : ""}사진 크게 보기${who.length ? `, ${who.join(", ")}` : ""}`} className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${on ? "ring-[3px] ring-accent ring-inset" : ""} ${reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}>
+          <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" || p.status === "failed" ? "grayscale" : ""} ${!selectable || (selecting && !eligible(p)) ? "opacity-50" : ""}`}>
             {p.status === "processing" && <PhotoProcessing />}
           </AuthPhoto>
-          {(who.length > 0 || p.status === "blurry" || !selectable || reviewPhotos.has(p.id)) && (
+          {(who.length > 0 || p.status === "blurry" || p.status === "failed" || !selectable || reviewPhotos.has(p.id)) && (
             <span className={`absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded-full px-1.5 py-0.5 text-caption font-bold text-card ${selectable && p.status !== "blurry" && reviewPhotos.has(p.id) ? "bg-lav" : "bg-ink/75"}`}>
-              {!selectable ? "가정에 보냄" : p.status === "blurry" ? "흐림" : reviewPhotos.has(p.id) ? "확인 필요" : who.length > 2 ? `${who.slice(0, 2).join("·")} 외 ${who.length - 2}` : who.join("·")}
+              {!selectable ? "가정에 보냄" : p.status === "failed" ? "정리 못함" : p.status === "blurry" ? "흐림" : reviewPhotos.has(p.id) ? "확인 필요" : who.length > 2 ? `${who.slice(0, 2).join("·")} 외 ${who.length - 2}` : who.join("·")}
             </span>
           )}
         </button>
@@ -204,9 +206,10 @@ export function PhotoPage() {
             <CheckLine who={AGENT.photo} motion={processing ? "scan2" : "blink"} className="mt-3"
               more={!processing && tab === "faces" && review.length > 0 ? <InlineAction onClick={() => setFaces(true)}>확인 ›</InlineAction> : undefined}>
               {processing ? "흐린 사진과 확인할 아이를 함께 살펴보고 있어요."
+                : tab === "faces" && review.length > 0 ? `사진 속 아이 ${sorted}명을 분류했어요. 누구인지 확인이 필요한 얼굴 ${review.length}개만 골라 주세요.`
+                : failedCount > 0 ? `정리하지 못한 사진이 ${failedCount}장 있어요. 다시 올려 주세요. 이미 올렸다면 그대로 두면 돼요.`
                 : items.length > 0 && blurryCount === items.length ? "올린 사진이 모두 흐려요. 다시 올려 주세요."
                 : tab === "upload" ? "사진을 올려 주세요. 흐린 사진과 확인할 아이를 함께 살펴봐요."
-                : review.length > 0 ? `사진 속 아이 ${sorted}명을 분류했어요. 누구인지 확인이 필요한 얼굴 ${review.length}개만 골라 주세요.`
                 : `모두 확인했어요.${blurryCount ? ` 흐린 사진 ${blurryCount}장은 알림장에서 빼요.` : ""}`}
             </CheckLine>
           )}
@@ -221,7 +224,7 @@ export function PhotoPage() {
             </div>
           ) : tab === "faces" && reviewPhotos.size === 0 ? null : (
             <h2 className="mb-2.5 mt-4 px-1 font-display text-[18px] font-bold">
-              {tab === "faces" ? "확인할 사진" : "오늘 올린 사진"} <span className="tabular-nums text-ink2">{tab === "faces" ? new Set(review.map((r) => r.photo_id)).size : items.length}</span>
+              {tab === "faces" ? "확인할 사진" : date === todayKST() ? "오늘 올린 사진" : `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일에 올린 사진`} <span className="tabular-nums text-ink2">{tab === "faces" ? new Set(review.map((r) => r.photo_id)).size : items.length}</span>
               {tab === "upload" && sent.length > 0 && <span className="ml-2 text-footnote font-semibold text-accent">가정에 보냄 {sent.length}</span>}
             </h2>
           )}
@@ -294,7 +297,7 @@ export function PhotoPage() {
               ))}
             </div>
             {viewing.faces.length === 0 ? (
-              <p className="text-footnote text-ink2">{viewing.status === "processing" ? "아이별로 정리하고 있어요." : "사진 속 아이를 찾지 못했어요. 아이가 정해지지 않은 사진은 어느 가정에도 보내지 않아요."}</p>
+              <p className="text-footnote text-ink2">{viewing.status === "failed" ? "사진을 정리하지 못했어요. 같은 사진을 다시 올려 주세요." : viewing.status === "processing" ? "아이별로 정리하고 있어요." : "사진 속 아이를 찾지 못했어요. 아이가 정해지지 않은 사진은 어느 가정에도 보내지 않아요."}</p>
             ) : (
               <>
                 {/* 12/08 성주 1-가: 확인할 얼굴만 보라 + 후보 버튼(누르면 바로 저장), 정해진 얼굴은 이름 + [바꾸기]. 확인 시트와 같은 방식 */}

@@ -7,7 +7,7 @@ from app.core.config import settings
 
 if settings.data_backend == "mock":
     from app.mock import note_delivery
-    from app.mock import accounts, onboarding, invites
+    from app.mock import accounts, onboarding, invites, refresh_tokens
     from app.mock import qa_reset
     from app.mock import cards, card_views, documents, memories, notes, notifications, request_actions, store
     from app.mock import consultation_reminders, consultation_cancellation
@@ -16,12 +16,12 @@ if settings.data_backend == "mock":
     from app.mock import feed, consents, busy_blocks, daily_records, calendar, notification_settings, staff_ask
     from app.mock import meetups, missed, bus
     from app.mock import photos, class_photos, face_enrollment
-    from app.mock import growth_videos
+    from app.mock import growth_videos, document_audience
     users = store
     document_search = documents
 else:
     from app.modules.daily_notes import delivery as note_delivery
-    from app.modules.accounts import accounts, onboarding, invites
+    from app.modules.accounts import accounts, onboarding, invites, refresh_tokens
     from app.modules.daily_notes import reset as qa_reset
     from app.modules.daily_records import records as daily_records
     from app.modules.consultations import busy_blocks
@@ -41,7 +41,7 @@ else:
     from app.core import users
     from app.modules.daily_notes import notes as daily_notes
     from app.modules.documents import documents, search as document_search
-    from app.modules.documents import calendar
+    from app.modules.documents import calendar, audience as document_audience
     from app.modules.documents import staff_ask
     from app.modules.memories import memories
     from app.modules.requests import requests

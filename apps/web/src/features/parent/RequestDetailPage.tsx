@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
+import { confirmedLine } from "@/v2/parent/consultTime";
 import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type RequestDetail } from "@/api/requests";
 import { ApiError } from "@/api/client";
 import { ConsultSlots } from "./ConsultSlots";
@@ -61,7 +62,7 @@ type Entry = { who: "me" | "buddy"; text: ReactNode; error?: boolean };
  * - 서버는 이런 안내 말을 대화에 넣지 않는다(서버 말 = 보호자·선생님 글, AI 범위 밖 안내). 버디 말은 상태를 보고 정한 문구다.
  * embedded: 유치온 친구 안에서 보낸 직후 이어 붙일 때(머리 제목·상태바 없음, 아래에 '다른 내용 새로 말하기').
  */
-export function RequestThread({ requestId, embedded, onNew }: { requestId?: string; embedded?: boolean; onNew?: () => void }) {
+export function RequestThread({ requestId, embedded, onNew, back, top }: { requestId?: string; embedded?: boolean; onNew?: () => void; back?: { to: string; label: string }; top?: ReactNode }) {
   const q = useRequest(requestId, true);
   const confirm = useConfirmRequest(requestId ?? "");
   const post = usePostMessage(requestId ?? "");
@@ -83,6 +84,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
   const care = d?.care ?? null;
   const careEditable = isCare && !!care && (r?.status === "received" || r?.status === "assigned");
   const cancelled = isCare && r?.status === "rejected" && term(r.status_label) === "취소함";
+  const consultCancel = d?.consultation?.cancellations?.at(-1);
   const chosen = d?.consultation?.slots.filter((x) => x.status === "chosen_by_parent") ?? [];
   const booking = d?.consultation?.booking ?? null;
   /* AI가 요청을 정리해 담임에게 넘기기 전(received·classified). 투약·귀가는 AI를 거치지 않는다 */
@@ -124,7 +126,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
 
   return (
     <div className={embedded ? "" : "mx-auto max-w-[680px] px-4 pb-[220px] lg:pb-44"}>
-      {!embedded && <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
+      {!embedded && <ScreenTop audience="parent" back={back ?? { to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
       <QueryState queries={[q]} skeleton={3} errorTitle="이 요청을 불러오지 못했어요">
       {r && d && (
         <>
@@ -138,6 +140,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
             ); })}
           </ol>}
 
+          {top}
           {!!d.memory_candidates?.length && <MemoryCandidates items={d.memory_candidates} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}
 
           {/* 대화 항목은 한 목록에 나란히 둔다(버디가 연달아 말하면 마지막에만 캐릭터 — chat.tsx 규칙) */}
@@ -188,12 +191,14 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
             {thinking && <BuddyThinking label="선생님께 전하고 있어요" />}
 
             {/* 처리할 수 없는 요청(보호자가 취소한 것 제외): 선생님이 남긴 이유를 그대로 전한다 */}
-            {r.status === "rejected" && !cancelled && <BuddyLine>선생님이 이 요청은 처리하기 어렵대요.{d.rejection?.reason_text ? <><br />“{d.rejection.reason_text}”</> : null}</BuddyLine>}
+            {/* #681 태웅님 4번: 취소한 상담은 서버가 주는 취소 이유(consultation.cancellations)를 그대로 보여 준다 */}
+            {r.status === "rejected" && !cancelled && consultCancel && <BuddyLine>{consultCancel.cancelled_by === "teacher" ? "선생님이 상담을 취소했어요." : "상담을 취소했어요."}{consultCancel.reason ? <><br />“{consultCancel.reason}”</> : null}</BuddyLine>}
+            {r.status === "rejected" && !cancelled && !consultCancel && <BuddyLine>선생님이 이 요청은 처리하기 어렵대요.{d.rejection?.reason_text ? <><br />“{d.rejection.reason_text}”</> : null}</BuddyLine>}
 
             {/* 상담: 시간 고르기는 칩, 고른 시간은 내 말풍선, 확정은 버디 */}
             {r.type === "consultation" && d.consultation && <ConsultSlots requestId={requestId ?? ""} status={r.status} consultation={d.consultation} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}
             {chosen.length > 0 && !booking && <BuddyLine>고른 시간을 선생님께 전했어요. 선생님이 하나로 확정하면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</BuddyLine>}
-            {booking && <BuddyLine>{slotLabel(booking.period)}{booking.room ? ` · ${booking.room}` : ""}로 상담이 확정됐어요.</BuddyLine>}
+            {booking && <BuddyLine>{confirmedLine(booking, slotLabel(booking.period))}</BuddyLine>}
 
             {/* 선생님이 더 알고 싶어 할 때(상담 시간 고르기 제외) */}
             {r.status === "needs_info" && !pickSlots && !post.isPending && <BuddyLine live>선생님이 더 알고 싶은 게 있어요. 아래에 이어서 적어 주세요.</BuddyLine>}
@@ -251,16 +256,17 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
 
           {/* 아래 고정: 민원 확인 버튼(대화 속 칩과 같은 동작) + 입력창. 고치는 중이면 입력창이 그 칸을 받는다 */}
           <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:left-[232px] lg:bottom-0 lg:border-0 lg:bg-transparent lg:bg-gradient-to-t lg:from-page lg:from-55% lg:to-transparent lg:px-6 lg:pb-7 lg:pt-10 lg:shadow-none lg:backdrop-blur-none">
-            <div className="mx-auto grid max-w-[680px] gap-2">
+            {/* #681 10번: 폭 360에서 입력 칸이 제 기본 폭(cols)만큼 버티며 보내기 버튼을 밀어내던 것. 칸을 화면 폭 안에 묶는다 */}
+            <div className="mx-auto grid max-w-[680px] grid-cols-[minmax(0,1fr)] gap-2">
               {canConfirm && <PrimaryButton loading={confirm.isPending} onClick={doConfirm}>확인했어요</PrimaryButton>}
               {embedded && onNew && (
                 <button type="button" onClick={onNew} className="mx-auto flex h-8 items-center gap-1 rounded-full bg-fill px-3 text-footnote font-semibold text-ink active:scale-[.97]"><Icon name="plus" className="size-3.5" />다른 내용 새로 말하기</button>
               )}
               {!closed && (
-                <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+                <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
                   <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} rows={1} maxLength={editField ? 100 : 2000} aria-label={editField ? `${editField.label} 고치기` : "이어서 말하기"}
                     placeholder={editField ? editField.placeholder : r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"}
-                    className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
+                    className="max-h-32 min-h-11 w-0 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
                   <button type="submit" aria-label="보내기" disabled={!text.trim() || post.isPending || patch.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40"><Icon name="chevR" className="size-5 -rotate-90" /></button>
                 </form>
               )}
