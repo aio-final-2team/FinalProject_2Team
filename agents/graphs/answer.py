@@ -412,6 +412,7 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
                  reply_card=False) -> dict:
     """gather_tools가 있고 ANSWER_GATHER가 agent(기본)면 자료 찾는 AI가 도구로 근거를 모은다.
     못 모았거나(None) 하나도 없으면([]) 아래 고정 검색 그대로 간다. 자료 찾는 AI가 모았으면 결과에 gathered가 붙는다.
+    교직원 질문에서 자료 찾는 AI가 업무 카드만 골랐으면 답을 쓰지 않고 {"tasks": [카드]}만 돌려준다.
     explain_conflict면 자료끼리 다를 때 AI가 쓴 차이 설명도 검사 AI를 거쳐 text로 돌려준다(교직원 질문).
     reply_card면 담임 카드로 갈 답이라, 근거가 없을 때 AI가 쓴 솔직한 답도 검사 AI를 거쳐 honest_text로 돌려준다."""
     trace = []
@@ -419,6 +420,8 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
     if gather_tools is not None and gather_on():
         from agents.graphs.gather import gather
         candidates = gather(question, gather_tools, gather_model or OpenAIModel("GATHER"), today=today, trace=trace, who=who) or None
+        if tasks := getattr(gather_tools, "tasks", None):
+            return {"tasks": tasks}
     meta = {} if candidates is None else {
         "gathered": True, **({"law_unchecked": True} if getattr(gather_tools, "law_unchecked", False) else {})}
 

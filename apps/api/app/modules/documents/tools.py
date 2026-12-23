@@ -24,6 +24,13 @@ CHILD_TOOLS = {
     "care": "그날 이 아이 보호자가 낸 투약·귀가 요청 글과 처리 상태(선생님 확인 대기·확인 완료·투약 완료·인계 완료·반려·취소)",
 }
 
+STAFF_TASKS = {
+    "today": "원 달력에서 오늘 날짜에 잡힌 일정의 제목. 오늘 하루만 나온다",
+    "left": "이 선생님이 확인할 받은함 글 전부(문의·민원·상담 요청)와 그 건수, 긴급 건수",
+    "notes": "이 반 아이들의 오늘 알림장 초안. 확인이 필요한 아이, 보낼 준비가 된 수, 보낸 수가 나온다",
+    "consult": "받은함 글 가운데 상담 요청과 상담 기록만",
+}
+
 
 def allowed_doc_types(work_type):
     return ("notice", "policy") if work_type == "complaint" else DOC_TYPES
@@ -70,13 +77,29 @@ class StaffToolbox:
 
     def __init__(self, search):
         self.search = search
+        self.searched, self.opened = False, set()
+
+    @property
+    def tasks(self):
+        """AI가 업무 카드만 골랐을 때 열 카드예요. 자료도 찾았으면 비워서 자료로 답하게 해요."""
+        return [] if self.searched else [task for task in STAFF_TASKS if task in self.opened]
 
     def specs(self):
-        return [documents_spec(DOC_TYPES)]
+        cards = "; ".join(f"{task}={shows}" for task, shows in STAFF_TASKS.items())
+        return [documents_spec(DOC_TYPES),
+                {"name": "open_task", "description": "이 앱에 지금 쌓여 있는 선생님 업무를 카드로 보여 줘요. 원이 올린 자료의 내용은 나오지 않아요.",
+                 "args": {"task": f"카드 하나. {cards}"}}]
 
     def call(self, name, args):
+        if name == "open_task":
+            _check_keys(args, ("task",))
+            if args["task"] not in list(STAFF_TASKS):
+                raise ValueError(f"task는 {'|'.join(STAFF_TASKS)} 중 하나예요")
+            self.opened.add(args["task"])
+            return []
         if name != "documents":
             raise ValueError("없는 도구예요")
+        self.searched = True
         return self.search(*_doc_args(args, DOC_TYPES))
 
 

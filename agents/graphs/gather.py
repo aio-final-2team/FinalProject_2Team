@@ -5,6 +5,7 @@ toolbox는 specs()(도구 이름·설명·인자)와 call(name, args)(근거 조
 found 요약에는 조각마다 제목과 앞부분(head)을 줘서, 모은 자료로 답할 수 있는지 AI가 스스로 보고 끝내게 한다.
 같은 (도구, 인자) 호출은 다시 실행하지 않고 이미 불렀다고만 알린다(판단이 아니라 중복 제거).
 후보 상한(MAX_CANDIDATES)은 호출마다 번갈아 채운다. 검색어가 다른 점수끼리 비교해 AI가 고른 호출을 버리지 않는다.
+toolbox.tasks(교직원 질문에서 AI가 고른 업무 카드)가 차면 더 찾지 않고 끝낸다.
 모델이나 도구가 실패하면 None을 돌려주고, 부른 쪽은 지금의 고정 검색으로 돌아간다.
 """
 
@@ -108,6 +109,6 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
             trace.append(f"gather:{name}")
             results.append(chunks)
             summary.append({"tool": name, "args": args, "count": len(chunks), "items": _items(chunks)})
-        if not calls or (isinstance(answer, dict) and answer.get("done") is True):
+        if not calls or (isinstance(answer, dict) and answer.get("done") is True) or getattr(toolbox, "tasks", None):
             break
     return gathered(toolbox, "reply", round_no, called, summary, pick_candidates(results))
