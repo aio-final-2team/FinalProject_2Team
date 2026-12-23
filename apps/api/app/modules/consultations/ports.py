@@ -56,7 +56,10 @@ def available(conn, org_id, req, teacher, day, preferred_times):
     rows = slots.find_consult_slots(conn, teacher, day, org_id=org_id, now=now, preference=preference,
                                     rules=slots.slot_rules(conn, org_id, teacher), exclude_cards=excluded,
                                     mode=req["consult_mode"])
-    return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in rows), explicit, preference)
+    found = slot_audit.Candidates((dict(row, teacher_id=teacher) for row in rows), explicit, preference)
+    if not explicit.keys() & {"date_from", "date_to"}:  # 희망한 날은 조회한 날짜로 이미 정해졌어요.
+        found.wish.update(date_from=day.isoformat(), date_to=day.isoformat())
+    return found
 
 
 def consult_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
