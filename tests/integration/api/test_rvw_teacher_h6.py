@@ -1,6 +1,7 @@
 """[TEST] 선생님 로그인부터 AI 확인 요청, 받은함 예약까지 빌드한 웹에서 확인한다."""
 
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
@@ -106,7 +107,10 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
         capture("0-thread")
         page.get_by_role("link", name="확인하러 가기").click()
     else:
-        page.get_by_role("region", name="AI 현황").get_by_role("link", name="스케줄 에이전트").click()
+        summary = page.get_by_role("region", name="AI 현황")
+        # 판단 필요 상담은 긴급인지 정할 글로 세지 않고, 스케줄 에이전트의 확인할 일로 센다
+        assert not summary.get_by_role("link", name=re.compile("긴급인지 정해 주실 글")).count()
+        summary.get_by_role("link", name=re.compile("판단할 상담 시간이 있어요")).click()
     page.wait_for_url("**/teacher/checks")
     row = page.get_by_role("button", name=REASON)
     row.wait_for()
