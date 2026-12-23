@@ -67,7 +67,8 @@ export function useSaveNotificationSettings() {
 /** 교직원 AI에게 묻기. 원 자료를 근거로 답하고, 근거 문서가 서로 다르면 conflict가 true다 */
 export type StaffEvidence = { document_id: string; title: string; location: string; effective_date: string | null };
 export type StaffAnswer = { answer: string; evidence: StaffEvidence[]; conflict?: boolean };
-export const useStaffAsk = () => useMutation({ mutationFn: (question: string) => api<StaffAnswer>("/api/v1/staff/ask", { method: "POST", body: JSON.stringify({ question }) }) });
+/* AI가 자료를 찾아 답하느라 20초를 넘길 때가 있어서 공통 제한(20초) 대신 90초를 기다린다 */
+export const useStaffAsk = () => useMutation({ mutationFn: (question: string) => api<StaffAnswer>("/api/v1/staff/ask", { method: "POST", signal: AbortSignal.timeout(90_000), body: JSON.stringify({ question }) }) });
 
 /** 재배정할 선생님 목록(원장 전용). 아직 맡은 카드가 없는 선생님과 반이 없는 보조 교사도 나온다 */
 export type TeacherItem = { id: string; display_name: string; classrooms: { id: string; name: string }[] };

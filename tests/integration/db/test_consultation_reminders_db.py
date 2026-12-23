@@ -38,11 +38,11 @@ def test_concurrent_sweeps_leave_one_notification_and_one_event(ctx):
                 assert pool.submit(reminders.sweep_consultation_notifications, NOW).result(3) == 0
             finally:
                 release.set()
-            assert first.result(5) == 1
+            assert first.result(5) == 2
     finally:
         event.remove(ctx.engine, "before_cursor_execute", pause)
     with ctx.engine.connect() as c:
-        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='consultation_ending'")) == 1
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='consultation_ending'")) == 2
         assert c.scalar(text("SELECT count(*) FROM events WHERE action='consultation_reminded'")) == 1
 
 
@@ -88,9 +88,9 @@ def test_alternatives_respect_busy_bookings_live_choice_and_approved_rules(ctx):
             FROM rooms WHERE org_id=:org LIMIT 1
         """), {"org": seed.ORG, "card": card, "teacher": seed.TEACHER, "now": NOW,
                "start": NOW.replace(hour=11, minute=30), "end": NOW.replace(hour=12, minute=0)})
-    assert reminders.sweep_consultation_notifications(NOW) == 2
+    assert reminders.sweep_consultation_notifications(NOW) == 3
     with ctx.engine.connect() as c:
-        bodies = c.scalars(text("SELECT body FROM notifications WHERE kind='consultation_delayed'")).all()
+        bodies = c.scalars(text("SELECT body FROM notifications WHERE request_id=:id"), {"id": rid}).all()
         assert len(bodies) == 2
         assert all("12:00~12:30" in body and "12:30~13:00" in body and "13:00~13:30" in body for body in bodies)
         assert c.scalar(text("SELECT count(*) FROM consultation_slots")) == 1
@@ -100,15 +100,15 @@ def test_alternatives_respect_busy_bookings_live_choice_and_approved_rules(ctx):
 @pytest.mark.parametrize("status", [None, "done", "cancelled"])
 def test_late_delivery_holds_ended_or_closed_booking(ctx, status):
     bid, _ = booking(ctx)
-    assert reminders.sweep_consultation_notifications(NOW) == 1
+    assert reminders.sweep_consultation_notifications(NOW) == 2
     if status:
         with ctx.engine.begin() as c:
             c.execute(text("UPDATE consultation_bookings SET status=:status WHERE id=:id"), {"id": bid, "status": status})
     assert delivery.deliver_pending(NOW+timedelta(minutes=10) if status is None else NOW) == 0
     with ctx.engine.connect() as c:
-        row = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().one()
-        assert row["status"] == "held" and row["last_error"] == "CONSULTATION_ENDED"
-        assert row["attempts"] == 0 and row["sent_at"] is None
+        rows = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().all()
+        assert len(rows) == 2 and all(row["status"] == "held" and row["last_error"] == "CONSULTATION_ENDED"
+                                      and row["attempts"] == 0 and row["sent_at"] is None for row in rows)
 
 
 def test_eager_task_creates_and_delivery_sends_app_notification(ctx, monkeypatch):
@@ -119,13 +119,14 @@ def test_eager_task_creates_and_delivery_sends_app_notification(ctx, monkeypatch
     bid, _ = booking(ctx)
     actual_sweep = reminders.sweep_consultation_notifications
     monkeypatch.setattr(reminders, "sweep_consultation_notifications", lambda: actual_sweep(NOW))
-    assert worker.consultation_reminders.apply().get(propagate=True) == 1
-    assert delivery.deliver_pending(NOW) == 1
+    assert worker.consultation_reminders.apply().get(propagate=True) == 2
+    assert delivery.deliver_pending(NOW) == 2
     assert worker.consultation_reminders.apply().get(propagate=True) == 0
     assert delivery.deliver_pending(NOW) == 0
     with ctx.engine.connect() as c:
-        row = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().one()
-        assert str(bid) in row["dedupe_key"] and row["status"] == "sent" and row["attempts"] == 1
+        rows = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().all()
+        assert len(rows) == 2 and all(str(bid) in row["dedupe_key"] and row["status"] == "sent"
+                                      and row["attempts"] == 1 for row in rows)
 
 
 def test_revision_round_trip_preserves_booking_old_notifications_and_old_events(ctx, alembic_config):
@@ -171,11 +172,11 @@ def test_evening_ending_notification_is_created_and_delivered_immediately(ctx):
     bid, _ = booking(ctx, NOW.replace(hour=17, minute=30))
     reminders.report_delay(user(), bid, NOW.replace(hour=18, minute=20), now=NOW.replace(hour=17, minute=50))
     now = NOW.replace(hour=18, minute=10)
-    assert reminders.sweep_consultation_notifications(now) == 1
-    assert delivery.deliver_pending(now) == 1
+    assert reminders.sweep_consultation_notifications(now) == 3
+    assert delivery.deliver_pending(now) == 3
     with ctx.engine.connect() as c:
-        n = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().one()
-        assert n["deliver_after"] == now and n["sent_at"] == now
+        rows = c.execute(text("SELECT * FROM notifications WHERE kind LIKE 'consultation_%'")).mappings().all()
+        assert len(rows) == 3 and all(n["deliver_after"] == now and n["sent_at"] == now for n in rows)
 
 
 def test_future_booking_lock_does_not_block_sweep(ctx):
@@ -184,7 +185,7 @@ def test_future_booking_lock_does_not_block_sweep(ctx):
     with ctx.engine.begin() as c:
         c.execute(text("SELECT id FROM consultation_bookings WHERE id=:id FOR UPDATE"), {"id": far})
         with ThreadPoolExecutor(1) as pool:
-            assert pool.submit(reminders.sweep_consultation_notifications, NOW).result(3) == 1
+            assert pool.submit(reminders.sweep_consultation_notifications, NOW).result(3) == 2
 
 
 def test_non_alert_booking_today_is_not_locked_by_sweep(ctx):
@@ -193,7 +194,7 @@ def test_non_alert_booking_today_is_not_locked_by_sweep(ctx):
     with ctx.engine.begin() as c:
         c.execute(text("SELECT id FROM consultation_bookings WHERE id=:id FOR UPDATE"), {"id": later})
         with ThreadPoolExecutor(1) as pool:
-            assert pool.submit(reminders.sweep_consultation_notifications, NOW).result(3) == 1
+            assert pool.submit(reminders.sweep_consultation_notifications, NOW).result(3) == 2
 
 
 def test_sweep_and_delay_update_are_serialized_without_stale_pending(ctx):
@@ -214,20 +215,20 @@ def test_sweep_and_delay_update_are_serialized_without_stale_pending(ctx):
                 assert not second.done()
             finally:
                 release.set()
-            assert first.result(5) == 1
+            assert first.result(5) == 2
             second.result(5)
     finally:
         event.remove(ctx.engine, "before_cursor_execute", pause)
-    assert notices(ctx)[0]["status"] == "held"
-    assert reminders.sweep_consultation_notifications(NOW+timedelta(minutes=20)) == 1
-    assert delivery.deliver_pending(NOW+timedelta(minutes=20)) == 1
+    assert {n["status"] for n in notices(ctx)} == {"held"}
+    assert reminders.sweep_consultation_notifications(NOW+timedelta(minutes=20)) == 3
+    assert delivery.deliver_pending(NOW+timedelta(minutes=20)) == 3
 
 
 
 def test_inactive_recipient_booking_is_not_locked_by_sweep(ctx):
     bid, _ = booking(ctx)
     with ctx.engine.begin() as c:
-        c.execute(text("UPDATE users SET is_active=false WHERE id=:id"), {"id": seed.TEACHER})
+        c.execute(text("UPDATE users SET is_active=false WHERE id=ANY(:ids)"), {"ids": [seed.TEACHER, seed.PARENT]})
     with ctx.engine.begin() as c:
         c.execute(text("SELECT id FROM consultation_bookings WHERE id=:id FOR UPDATE"), {"id": bid})
         with ThreadPoolExecutor(1) as pool:
@@ -263,4 +264,4 @@ def test_reminder_checks_slot_card_request_before_notifying(ctx, monkeypatch):
     linked = None
     assert reminders.sweep_consultation_notifications(NOW) == 0
     linked = rid
-    assert reminders.sweep_consultation_notifications(NOW) == 1
+    assert reminders.sweep_consultation_notifications(NOW) == 2

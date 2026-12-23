@@ -208,13 +208,17 @@ def request_model(model, req):
     return SupervisorModel(model, request_names(req), target=target)
 
 
-def classify_scoped(req, body, classify_fn=None):
+def scoped_model(model, req):
+    """이 요청의 아이 이름은 두고 같은 원 다른 아이 이름만 가린 모델이에요."""
     from app.modules.documents.answer import request_who
 
+    return RequestModel(model, request_names(req), protected=(request_who(req)["child"],))
+
+
+def classify_scoped(req, body, classify_fn=None):
     classify_fn = classify_fn or classify_request
     # 호출부는 기존 started_design 검사로 legacy 사건만 이 입구에 전달한다.
-    model = RequestModel(OpenAIModel("SUPERVISOR"), request_names(req),
-                         protected=(request_who(req)["child"],)) if os.getenv("LLM_MODEL_SUPERVISOR") else None
+    model = scoped_model(OpenAIModel("SUPERVISOR"), req) if os.getenv("LLM_MODEL_SUPERVISOR") else None
     return classify_fn(req["type"], body, model) if model else classify_fn(req["type"], body)
 
 

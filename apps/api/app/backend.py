@@ -10,7 +10,7 @@ if settings.data_backend == "mock":
     from app.mock import accounts, onboarding, invites
     from app.mock import qa_reset
     from app.mock import cards, card_views, documents, memories, notes, notifications, request_actions, store
-    from app.mock import consultation_reminders
+    from app.mock import consultation_reminders, consultation_cancellation
     from app.mock import consultation_video
     from app.mock import consultation_notes
     from app.mock import feed, consents, busy_blocks, daily_records, calendar, notification_settings, staff_ask
@@ -35,6 +35,7 @@ else:
     from app.modules.photos import class_photos
     from app.modules.photos import face_enrollment
     from app.modules.consultations import reminders as consultation_reminders
+    from app.modules.consultations import cancellation as consultation_cancellation
     from app.modules.consultations import video as consultation_video
     from app.modules.consultations import notes as consultation_notes
     from app.core import users

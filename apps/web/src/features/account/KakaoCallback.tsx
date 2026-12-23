@@ -5,7 +5,7 @@ import { HOME, useSession } from "@/app/session";
 import { LinkButton } from "@/components/Dock";
 import { useToast } from "@/components/Toast";
 import { AccountShell, FormError, errMsg } from "./ui";
-import { kakaoIntent } from "./kakao";
+import { appReturnUrl, kakaoIntent } from "./kakao";
 
 /** 카카오에서 돌아오는 곳. 로그인이면 로그인하고, 연결이면 내 계정에 붙이고, 처음 쓰는 카카오면 번호 확인으로 보낸다 */
 export function KakaoCallback() {
@@ -15,10 +15,15 @@ export function KakaoCallback() {
   const { acceptLogin } = useSession();
   const [err, setErr] = useState("");
   const ran = useRef(false);
+  const toApp = appReturnUrl(sp);
 
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
+    if (toApp) {
+      window.location.href = toApp;
+      return;
+    }
     const saved = kakaoIntent.read();
     const code = sp.get("code");
     const state = sp.get("state") ?? saved?.state;
@@ -46,7 +51,14 @@ export function KakaoCallback() {
         setErr(errMsg(e));
       }
     })();
-  }, [sp, nav, toast, acceptLogin]);
+  }, [sp, nav, toast, acceptLogin, toApp]);
+
+  if (toApp)
+    return (
+      <AccountShell title="유치온 앱으로 돌아가요" sub="앱이 열리지 않으면 아래 버튼을 눌러 주세요.">
+        <a href={toApp} className="flex h-[52px] w-full items-center justify-center rounded-md bg-brand-fill text-body font-semibold text-on-brand active:brightness-95">유치온 앱 열기</a>
+      </AccountShell>
+    );
 
   return (
     <AccountShell title={err ? "카카오로 들어가지 못했어요" : "카카오로 들어가는 중"} back={{ to: "/login", label: "로그인" }}>

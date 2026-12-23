@@ -127,6 +127,19 @@ class RequestToolbox:
             raise ValueError(f"date는 {since}~{until} 사이 YYYY-MM-DD예요")
         return day
 
+    def prepare(self, calls):
+        """이번 차례의 검색어를 한 번에 벡터로 바꿔 둬요. 하나씩 바꾸면 문의가 몰릴 때 검색마다 차례를 기다려요."""
+        from app.modules.documents import embedding
+        queries = []
+        for call in calls:
+            try:
+                if call["tool"] == "documents":
+                    queries.append(_doc_args(call.get("args", {}), self.doc_types)[1])
+            except ValueError:
+                pass  # 틀린 인자는 call에서 이유를 알려 줘요
+        if len(queries) > 1:
+            embedding.embed(queries)
+
     def call(self, name, args):
         from types import SimpleNamespace
 

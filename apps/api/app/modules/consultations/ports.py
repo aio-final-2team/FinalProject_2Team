@@ -37,7 +37,7 @@ def available(conn, org_id, req, teacher, day, preferred_times):
     if req["org_id"] != org_id:
         raise PermissionError("다른 원의 상담")
     now = datetime.now(KST)
-    explicit = slots.read_preference(preferred_times, now) or {}
+    explicit = slots.read_preference(slots.nameless(conn, req, preferred_times), now) or {}
     # 날짜가 명시된 요청에 모델이 다른 날을 넘겨도 그날의 후보를 내지 않는다.
     if (day.isoformat() < explicit.get("date_from", day.isoformat())
             or day.isoformat() > explicit.get("date_to", day.isoformat())
@@ -52,7 +52,8 @@ def available(conn, org_id, req, teacher, day, preferred_times):
            "end": datetime.combine(day + timedelta(days=1), datetime.min.time(), KST)}).all()
     excluded = [cid for cid in ids if get_card(conn, org_id, cid)["request_id"] == req["id"]]
     rows = slots.find_consult_slots(conn, teacher, day, org_id=org_id, now=now, preference=preference,
-                                    rules=slots.slot_rules(conn, org_id, teacher), exclude_cards=excluded)
+                                    rules=slots.slot_rules(conn, org_id, teacher), exclude_cards=excluded,
+                                    mode=req["consult_mode"])
     return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in rows), explicit, preference)
 
 

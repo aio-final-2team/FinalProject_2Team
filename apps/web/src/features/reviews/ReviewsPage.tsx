@@ -23,7 +23,7 @@ const KIND: Record<StaffReview["kind"], string> = {
   needs_info: "추가 확인", daily_note: "초안 검토", consult_slots: "시간 후보",
   director_report: "보고 내용", consult_summary: "요약 검토", reply_draft: "답장 초안",
 };
-const ACTION: Record<ReviewAction, { label: string; done: string }> = {
+export const ACTION: Record<ReviewAction, { label: string; done: string }> = {
   confirm: { label: "검토 확인", done: "검토를 확인했어요" },
   recheck: { label: "재점검", done: "다시 점검하도록 요청했어요" },
   create_followup: { label: "후속 요청 만들기", done: "후속 요청을 만들었어요" },
@@ -41,13 +41,13 @@ const REASONS = new Map([
   ["H7", "AI가 처리할 수 없는 요청이에요. 내용을 확인해 주세요."],
   ["H8", "최종 결정은 담당자가 직접 해 주세요."],
 ]);
-function reasonText(reason: string) {
+export function reasonText(reason: string) {
   const messages = reason.split(" / ").flatMap((part) =>
     REASONS.get(part) ?? part.split(" · ")[0].split(", ").map((code) => REASONS.get(code) ?? "선생님 확인이 필요해요"));
   return [...new Set(messages)].join(" ");
 }
 
-function title(r: StaffReview, cards: ReturnType<typeof useReviewConsultations>["data"]) {
+export function title(r: StaffReview, cards: ReturnType<typeof useReviewConsultations>["data"]) {
   if (r.kind === "consult_slots" && r.target.card_id) {
     const card = cards?.get(r.target.card_id);
     if (!card) return `상담 시간 확인 · 카드 ${r.target.card_id.slice(0, 8)}`;
@@ -63,7 +63,7 @@ const consultCard = (role: StaffRole, item: StaffReview) =>
   role === "teacher" && item.kind === "consult_slots" ? item.target.card_id ?? undefined : undefined;
 
 // 발송·공개·예약·기록 확정은 각 업무 화면에서만 한다. 요청 ID와 받은함 카드 ID는 다르다.
-function original(role: StaffRole, { target, kind, event_check }: StaffReview) {
+export function original(role: StaffRole, { target, kind, event_check }: StaffReview) {
   const { work_type: work, daily_note_id: note, card_id: card } = target;
   if (role === "teacher" && (note || work === "daily_note")) {
     return { to: note ? `/teacher/notes/${note}` : "/teacher/notes", label: "알림장" };

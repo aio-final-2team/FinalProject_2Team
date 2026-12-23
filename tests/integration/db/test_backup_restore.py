@@ -1,4 +1,4 @@
-"""백업 뒤에 지운 글·댓글·기억·관찰 기록, 퇴소, 탈퇴가 덤프 복원으로 되살아나고, after_restore로 다시 닫히는지 본다."""
+"""백업 뒤에 지운 글·댓글·기억·관찰 기록, 내린 반 사진, 퇴소, 탈퇴가 덤프 복원으로 되살아나고, after_restore로 다시 닫히는지 본다."""
 
 import json
 import os
@@ -16,6 +16,7 @@ from app.maintenance import after_restore, withdraw_child
 from app.modules.accounts import accounts as db_accounts
 from app.mock import seed
 from app.modules.feed import feed as db_feed
+from app.modules.photos import class_photos as db_class_photos
 
 BASE = "/api/v1"
 NOEUL, NOEUL_PHOTO = seed.demo_id("503"), seed.demo_id("f01")   # 백업 뒤에 퇴소하는 아이와 그 아이만 찍힌 사진
@@ -37,6 +38,7 @@ def state(engine, post_id, memory_id, extra=None):
             "post_photos": one("SELECT count(*) FROM feed_photos WHERE post_id=:id", id=post_id),
             "comment": one("SELECT body FROM feed_comments WHERE id=:id", id=extra["comment"]),
             "record": one("SELECT body FROM daily_records WHERE id=:id", id=extra["record"]),
+            "class_photo": one("SELECT status FROM class_photos WHERE id=:id", id=extra["class_photo"]),
             "account_phone": one("SELECT phone FROM accounts WHERE id=:id", id=extra["account"]),
             "account_memory": one("SELECT content FROM memories WHERE id=:id", id=extra["account_memory"]),
             "account_rules": one("SELECT count(*) FROM memory_rules WHERE owner_id=:id", id=seed.TEACHER_AIDE),
@@ -63,6 +65,7 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
     media_dir = tmp_path / "media"
     monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(media_dir)))
     monkeypatch.setattr(backend, "feed", db_feed)
+    monkeypatch.setattr(backend, "class_photos", db_class_photos)
     parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
     teacher = {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
     response = db_client.post(f"{BASE}/classrooms/{seed.CLASS_STAR}/posts", headers=parent,
@@ -89,6 +92,16 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         extra["account_memory"] = connection.scalar(text("""
             INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 탈퇴하면 지울 기억') RETURNING id
         """), {"org": seed.ORG, "owner": seed.TEACHER_AIDE})
+        # 하늘이 집에 보낸 반 사진. 백업 뒤에 선생님이 내린다.
+        data = seed.profile_photo(seed.CHILD).read_bytes()
+        metadata = media.inspect(data)
+        extra["class_photo"] = connection.scalar(text("""INSERT INTO class_photos
+            (org_id,classroom_id,uploaded_by,taken_on,status,storage_path,media_type,size_bytes,sha256)
+            VALUES (:org,:class,:teacher,current_date,'published',:path,:media_type,:size_bytes,:sha256) RETURNING id"""),
+            {**metadata, "org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER, "path": media.save(data, metadata)})
+        connection.execute(text("""INSERT INTO class_photo_faces(org_id,photo_id,child_id,box,det,decision)
+            VALUES (:org,:photo,:child,'[0,0,10,10]',1,'auto')"""),
+            {"org": seed.ORG, "photo": extra["class_photo"], "child": seed.CHILD})
         since = connection.scalar(text("SELECT now()"))
     dump = psql(container, "pg_dump", "-U", "yuchion", "-d", "yuchion_test")
     # DB와 함께 사진도 백업한다. 복원 뒤 파일이 실제로 있어도 API가 다시 막아야 한다.
@@ -99,12 +112,20 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
     meta.write_text(json.dumps({"created_at": since.isoformat()}))
     backed_up = state(seeded_db, post["id"], memory, extra)
 
+    def class_photo_seen():
+        items = db_client.get(f"{BASE}/class-photos", headers=parent).json()["items"]
+        file = db_client.get(f"{BASE}/class-photos/{extra['class_photo']}/file", headers=parent)
+        return [p["id"] for p in items], file.status_code
+
+    assert class_photo_seen() == ([str(extra["class_photo"])], 200)
+
     # 백업 뒤에 글과 기억을 지우고, 노을이를 퇴소 처리한다.
     assert db_client.delete(f"{BASE}/posts/{post['id']}", headers=parent).status_code == 204
     assert db_client.delete(f"{BASE}/memories/{memory}", headers=teacher).status_code == 204
     withdraw_child.withdraw(NOEUL, apply=True)
     assert db_client.delete(f"{BASE}/comments/{extra['comment']}", headers=parent).status_code == 204
     assert db_client.delete(f"{BASE}/records/{extra['record']}", headers=teacher).status_code == 204
+    assert db_client.delete(f"{BASE}/class-photos/{extra['class_photo']}", headers=teacher).status_code == 204
     db_accounts.withdraw(extra["account"])
     closed = state(seeded_db, post["id"], memory, extra)
     assert (closed["post_body"], closed["post_photos"], closed["comment"]) == ("(지운 글)", 0, "(지운 글)")
@@ -131,14 +152,17 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
     assert state(seeded_db, post["id"], memory, extra) == backed_up
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).json()["post"]["body"] == "[TEST] 지울 글"
     assert db_client.get(post["photos"][0]["file_url"], headers=parent).status_code == 200
+    assert class_photo_seen() == ([str(extra["class_photo"])], 200)
 
     with seeded_db.begin() as connection:
         first = after_restore.apply(connection, exported)
     # 탈퇴한 사람의 기억은 탈퇴를 다시 돌릴 때 지워지니, 기억 건수는 직접 지운 1건만이다.
     assert first == {"posts_deleted": 1, "posts_hidden": 0, "withdrawn_children": 1, "memories_deleted": 2,
-                     "comments_deleted": 1, "records_deleted": 1, "accounts_withdrawn": 1, "events": 3, "orgs_purged": 0}
+                     "comments_deleted": 1, "records_deleted": 1, "accounts_withdrawn": 1, "events": 4, "orgs_purged": 0,
+                     "class_photos_removed": 1}
     # 글 삭제·퇴소 이력을 되돌려 넣고 댓글·관찰 기록·탈퇴까지 다시 지워 복원 전과 같아진다.
     assert state(seeded_db, post["id"], memory, extra) == closed
+    assert class_photo_seen() == ([], 404)
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).status_code == 404
     assert post["id"] not in {p["id"] for p in db_client.get(
         f"{BASE}/classrooms/{seed.CLASS_STAR}/posts", headers=parent).json()["items"]}

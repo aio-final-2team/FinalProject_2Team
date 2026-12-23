@@ -1,10 +1,12 @@
 """[제안] T54·AC-06: 같은 HTTP 계약을 mock·임시 PostgreSQL에서 검사해요."""
 
 import json
+import re
 from io import BytesIO
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 from threading import Barrier
 from types import SimpleNamespace
@@ -840,6 +842,31 @@ def test_growth_video_concurrent_reuse_worker_dispatch_and_broker_failure(client
     assert not list(media.path("").rglob("*.mp4"))
 
 
+@pytest.mark.parametrize("status", ["queued", "running"])
+def test_growth_video_left_by_a_dead_worker_can_be_made_again(client, parent, video_queue, feed_backend, monkeypatch, status):
+    from app.core import growth_videos
+    post(client, parent, tags=[[seed.CHILD]] * 3)
+    stuck = client.post(VIDEO_CREATE, headers=parent).json()["id"]
+    with backend.growth_videos.session(seed.CHILD) as videos:
+        videos.save(videos.get(UUID(stuck)) | {"status": status})
+    url = f"{BASE}/growth-videos/{stuck}"
+    assert client.get(url, headers=parent).json()["status"] == status
+    assert client.post(VIDEO_CREATE, headers=parent).json()["id"] == stuck
+
+    monkeypatch.setattr(growth_videos, "STUCK_AFTER", timedelta(0))
+    # 상세를 열지 않고 바로 다시 눌러도 새 영상을 접수한다.
+    again = client.post(VIDEO_CREATE, headers=parent)
+    assert again.status_code == 202 and again.json()["id"] != stuck and again.json()["status"] == "queued"
+    assert client.get(url, headers=parent).json()["status"] == "failed"
+    assert [str(call[1]) for call in video_queue[0]] == [stuck, again.json()["id"]]
+
+    # 보는 사람이 없으면 바꾸지 않아서, 오래 기다린 영상도 일꾼은 끝까지 만든다.
+    monkeypatch.setattr(growth_videos, "encode", lambda paths, output: (output.parent.mkdir(parents=True, exist_ok=True),
+                                                                        output.write_bytes(b"[TEST]")))
+    growth_videos.run(again.json()["id"])
+    assert video_row(again.json()["id"])["status"] == "done"
+
+
 def test_growth_video_real_ffmpeg_private_file_and_other_guardian(client, parent, parent_other, teacher,
                                                                director, video_queue, feed_backend, monkeypatch):
     import subprocess
@@ -1294,7 +1321,11 @@ def test_missed_empty_range_masking_cache_and_separate_guardian_read(client, par
     assert result["post_count"] == 1 and result["status"] == "ok" and len(result["summary"]) == 3
     assert len(calls) == 1 and "아이 이름은 그대로" in calls[0][0] and "다른 집 사정" in calls[0][0]
     payload = calls[0][1]["posts"]
-    assert len(payload) == 1 and payload[0]["body"] == "[TEST] 하늘이 [전화번호] [이메일] [주민등록번호] [계좌번호]"
+    sent = payload[0]["body"]
+    if mode == "db":  # 실제 원 명부의 이름은 자리표로 바꿔 보내요.
+        assert "하늘" not in sent
+        sent = re.sub(r"⟪아이\d+⟫", "하늘", sent)
+    assert len(payload) == 1 and sent == "[TEST] 하늘이 [전화번호] [이메일] [주민등록번호] [계좌번호]"
     assert client.get(url, headers=parent).json() == result and len(calls) == 1
     missed_post(mode)
     assert client.get(url, headers=parent).json()["post_count"] == 2 and len(calls) == 2

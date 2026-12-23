@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client";
+import { ApiError, api } from "./client";
 import type { Role } from "@/domain/types";
 
 /**
@@ -45,7 +45,6 @@ export async function joinWithCode(code: string, childBirthDate: string | null, 
   });
   const body = await res.json().catch(() => null);
   if (!res.ok) {
-    const { ApiError } = await import("./client");
     throw new ApiError(res.status, body?.error?.message ?? "요청을 처리하지 못했어요.", body?.error?.code, body?.error?.details);
   }
   return res.status === 202 || body?.join_request ? { kind: "pending", request: body.join_request } : { kind: "joined", login: body as LoginOut };

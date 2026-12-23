@@ -87,17 +87,25 @@ def supplies_check(user, note_id):
 
 
 def batch_view(connection, input_id, org_id):
-    entry = connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org"),
-                               {"id": input_id, "org": org_id}).mappings().one_or_none()
-    if entry is None:
-        return None
-    children = connection.execute(text("""
-        SELECT c.id AS child_id,c.display_name,n.id AS note_id,coalesce(n.status,'missing') AS status
-        FROM children c LEFT JOIN daily_notes n
-          ON (n.child_id,n.org_id,n.input_id)=(c.id,c.org_id,:id)
-        WHERE c.org_id=:org AND c.classroom_id=:class ORDER BY c.display_name,c.id
-    """), {"id": input_id, "org": entry["org_id"], "class": entry["classroom_id"]}).mappings()
-    return {"input_id": input_id, "draft_status": entry["draft_status"], "children": [dict(c) for c in children]}
+    return batch_views(connection, [input_id], org_id).get(input_id)
+
+
+def batch_views(connection, input_ids, org_id):
+    """알림장 묶음마다 초안 상태와 반 아이들. 받은함은 묶음이 여럿이라 한 번에 읽어요."""
+    values = {"ids": sorted({str(i) for i in input_ids}), "org": org_id}
+    views = {entry["id"]: {"input_id": entry["id"], "draft_status": entry["draft_status"], "children": []}
+             for entry in connection.execute(text("""
+                 SELECT id,draft_status FROM daily_note_inputs WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))
+             """), values).mappings()}
+    if views:
+        for row in connection.execute(text("""
+            SELECT i.id,c.id AS child_id,c.display_name,n.id AS note_id,coalesce(n.status,'missing') AS status
+            FROM daily_note_inputs i JOIN children c ON (c.org_id,c.classroom_id)=(i.org_id,i.classroom_id)
+            LEFT JOIN daily_notes n ON (n.child_id,n.org_id,n.input_id)=(c.id,c.org_id,i.id)
+            WHERE i.org_id=:org AND i.id=ANY(CAST(:ids AS uuid[])) ORDER BY c.display_name,c.id
+        """), values).mappings():
+            views[row["id"]]["children"].append({k: row[k] for k in ("child_id", "display_name", "note_id", "status")})
+    return views
 
 
 def _sync_request(connection, note, req, change="received"):
@@ -259,9 +267,9 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
     return draft_view(entry), created or proposed
 
 
-def photos_by_input(connection, org_id, input_ids):
+def photos_by_note(connection, org_id, notes):
     entries = connection.execute(text("""SELECT id,classroom_id,note_date,activity_items FROM daily_note_inputs
-        WHERE org_id=:org AND id=ANY(:ids)"""), {"org": org_id, "ids": input_ids}).mappings().all()
+        WHERE org_id=:org AND id=ANY(:ids)"""), {"org": org_id, "ids": list({n["input_id"] for n in notes})}).mappings().all()
     covers = list({item["cover_photo_id"] for entry in entries for item in entry["activity_items"]
                    if item.get("cover_photo_id")})
     photos = photos_port.cover_photos(connection, org_id, covers)
@@ -269,8 +277,11 @@ def photos_by_input(connection, org_id, input_ids):
     result = {}
     for entry in entries:
         active = len(finished) != len(photos) and review.active(connection, entry["id"])
-        result[entry["id"]] = note_activities.note_photos(
-            entry["activity_items"], finished if active else photos, org_id, entry["classroom_id"], entry["note_date"])
+        for note in notes:
+            if note["input_id"] == entry["id"]:
+                result[note["id"]] = note_activities.note_photos(
+                    entry["activity_items"], finished if active else photos, org_id,
+                    entry["classroom_id"], entry["note_date"], note["child_id"])
     return result
 
 
@@ -318,7 +329,7 @@ def view(note, *, connection=None, requests=None, photos=None, user=None):
             if requests is None:
                 requests = _note_requests(connection, user, [note])
             if photos is None:
-                photos = photos_by_input(connection, note["org_id"], [note["input_id"]]).get(note["input_id"], [])
+                photos = photos_by_note(connection, note["org_id"], [note]).get(note["id"], [])
     result["photos"] = photos
     result["content"] = note_content(note["content"], {key: r for key, r in requests.items()
                                                     if r["child_id"] == note["child_id"]})
@@ -394,8 +405,8 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
                                    f" c.id {direction}, n.id {direction} LIMIT :limit OFFSET :offset"),
                                    values).mappings().all()
         requests = _note_requests(connection, user, items)
-        photos = photos_by_input(connection, user.org_id, list({row["input_id"] for row in items}))
-        return {"items": [{**view(row, requests=requests, photos=photos.get(row["input_id"], [])),
+        photos = photos_by_note(connection, user.org_id, items)
+        return {"items": [{**view(row, requests=requests, photos=photos.get(row["id"], [])),
                            "input_id": row["input_id"]} for row in items],
                 "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps}
 

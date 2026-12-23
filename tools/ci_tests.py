@@ -7,6 +7,7 @@
 순서를 섞지 않아요. 새 시험 파일은 자동으로 들어가고, tools/ci_seconds.json에 시간이 없으면 평균값으로 봐요.
 """
 
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
 SECONDS = ROOT / "tools/ci_seconds.json"
+NO_DB = "TEST_DATABASE_URL이 없어"  # tests/conftest.py의 db_engine이 건너뛸 때 쓰는 말이에요.
 
 
 def test_files(kind: str) -> list[str]:
@@ -27,6 +29,19 @@ def test_files(kind: str) -> list[str]:
         command = (ROOT / "tools/test_db.sh").read_text(encoding="utf-8").split("\nDATA_BACKEND=mock python -m pytest", 1)[1]
         return re.findall(r"tests/integration/api/\w+\.py", command)
     raise SystemExit(f"db나 http만 돼요: {kind}")
+
+
+@cache
+def files_with_database() -> frozenset[str]:
+    return frozenset(test_files("db") + test_files("http"))
+
+
+def missing_from_db_jobs(nodeid: str, reason: str) -> str | None:
+    """DB가 없어 건너뛴 시험인데 DB가 있는 CI 작업에서도 안 도는 파일이면 알려 줄 말을 돌려줘요."""
+    name = nodeid.split("::", 1)[0]
+    if NO_DB not in reason or name in files_with_database():
+        return None
+    return f"{name}은 DB가 필요한데 CI의 어느 DB 작업에서도 돌지 않아요. tools/test_db.sh의 공유 HTTP 목록에 적어 주세요."
 
 
 def split(files: list[str], seconds: dict[str, float], total: int) -> list[list[str]]:

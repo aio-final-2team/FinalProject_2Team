@@ -35,6 +35,7 @@ from app.modules.daily_notes.note_toolbox import NoteToolbox
 from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_records.records import with_record_memos
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode
+from app.modules.orchestration.recovery import AUTO_RETRY_LIMIT
 from app.modules.requests import ports as requests_port
 
 log = logging.getLogger(__name__)
@@ -70,6 +71,19 @@ class _CurrentRunModel:
                 return record.json(system, user)
 
         return Checked()
+
+
+def target_child_ids(connection, entry, *, exclude_protected=False):
+    """작업 당시 명단 기준 아이 ID만 반환한다. 기록에는 본문을 저장하지 않는다."""
+    ids = set(connection.scalars(text("""
+        SELECT id::text FROM children WHERE org_id=:org AND classroom_id=:class
+    """), {"org": entry["org_id"], "class": entry["classroom_id"]}))
+    if exclude_protected:
+        ids -= set(connection.scalars(text("""
+            SELECT child_id::text FROM daily_notes WHERE input_id=:id AND status IN ('ready','sent')
+        """), {"id": entry["id"]}))
+        ids -= edited_child_ids(connection, entry["id"])
+    return sorted(ids)
 
 
 def care_requests(connection, target, day):
@@ -126,10 +140,11 @@ def _payload(connection, entry):
     else:
         classroom = connection.execute(text("SELECT id, name FROM classrooms WHERE id=:class AND org_id=:org"),
                                        values).mappings().one()
+    roster_ids = target_child_ids(connection, entry)
     children = connection.execute(text("""
         SELECT id, display_name FROM children WHERE org_id=:org AND classroom_id=:class
-        ORDER BY created_at, id
-    """), values).mappings().all()
+          AND id::text=ANY(:ids) ORDER BY created_at,id
+    """), {**values, "ids": roster_ids}).mappings().all()
     if target:
         requests = [dict(r, org_id=target.org_id, request_id=r["id"], text=r["body"])
                     for r in care_requests(connection, target, entry["note_date"])]
@@ -240,13 +255,34 @@ def incident_state(connection, input_id):
     """), {"id": input_id}).one()
 
 
+def auto_retry_count(connection, input_id):
+    """교사의 마지막 다시 만들기 이후 시스템 재등록만 센다."""
+    return connection.scalar(text("""
+        WITH history AS (
+            SELECT e.id,e.actor_type,e.action FROM events e JOIN cards c ON (c.id,c.org_id)=(e.card_id,e.org_id)
+            WHERE c.subject_type='daily_note_batch' AND c.subject_id=:id
+        )
+        SELECT count(*) FROM history WHERE action='agent_requeued' AND actor_type='system'
+          AND id>coalesce((SELECT max(id) FROM history WHERE action='agent_requeued'
+            AND actor_type='user'),0)
+    """), {"id": input_id})
+
+
 def requeued(connection, input_id, actor_type, actor_id=None):
     trigger = "teacher_regenerate" if actor_type == "user" else "auto_retry"
     if not review.active(connection, input_id):
         card_commands.requeue_legacy_note_batch(connection, input_id, trigger)
-    batch_event(connection, input_id, "agent_requeued", actor_type, actor_id=actor_id,
-                selected_strategy="retry_by_teacher" if actor_type == "user" else "requeue_stale",
-                trigger=trigger, retry_count=incident_state(connection, input_id)[0] + int(actor_type == "system"))
+    detail = dict(selected_strategy="retry_by_teacher" if actor_type == "user" else "requeue_stale",
+                  trigger=trigger, retry_count=incident_state(connection, input_id)[0] + int(actor_type == "system"))
+    if actor_type == "system":
+        detail["target_child_ids"] = target_child_ids(
+            connection, _input_row(connection, input_id), exclude_protected=True)
+    batch_event(connection, input_id, "agent_requeued", actor_type, actor_id=actor_id, **detail)
+
+
+def _input_row(connection, input_id):
+    return connection.execute(text("SELECT id,org_id,classroom_id FROM daily_note_inputs WHERE id=:id"),
+                              {"id": input_id}).mappings().one()
 
 
 def queue_failed(input_id):
@@ -263,14 +299,15 @@ def queue_failed(input_id):
             batch_event(connection, input_id, "tool_failed", "system", detected_failure="queue_error",
                         retry_count=incident_state(connection, input_id)[0], detection_ms=0, fallback_used=False,
                         trigger=trigger, queue_wait_ms=0, validation_result="job_failed",
-                        recovery_status="pending" if trigger == "initial" else "handed_off")
+                        recovery_status="pending" if trigger == "initial" else "handed_off",
+                        target_child_ids=target_child_ids(connection, failed, exclude_protected=True))
 
 
 def requeue_daily_note_drafts(*, stale_only=False):
     """API 단독 실행은 시작 때 복구하고, worker 모드는 제한을 넘긴 실행만 복구해요."""
     with transaction() as connection:
-        moved = connection.scalars(text("""
-            UPDATE daily_note_inputs i SET draft_status='queued' WHERE draft_status='running'
+        stale = connection.execute(text("""
+            SELECT i.id FROM daily_note_inputs i WHERE draft_status='running'
               AND (NOT :stale_only OR coalesce((
                 SELECT max(e.created_at) FROM events e WHERE e.org_id=i.org_id AND e.action='tool_called'
                   AND e.card_id IS NOT NULL AND e.detail->>'incident_id'=i.id::text
@@ -278,10 +315,29 @@ def requeue_daily_note_drafts(*, stale_only=False):
                 SELECT (c.draft->>'draft_started_at')::timestamptz FROM cards c
                 WHERE c.subject_type='daily_note_batch' AND c.subject_id=i.id AND c.org_id=i.org_id
               ), i.created_at) < now()-make_interval(secs=>:timeout))
-            RETURNING i.id
-        """), {"stale_only": stale_only, "timeout": settings.daily_note_writer_timeout + 60}).all()
-        for input_id in moved:
-            requeued(connection, input_id, "system")
+            ORDER BY i.id FOR UPDATE OF i SKIP LOCKED
+        """), {"stale_only": stale_only, "timeout": settings.daily_note_writer_timeout + 60}).scalars().all()
+        for input_id in stale:
+            if auto_retry_count(connection, input_id) >= AUTO_RETRY_LIMIT:
+                failed = connection.execute(text("""
+                    UPDATE daily_note_inputs SET draft_status='failed' WHERE id=:id RETURNING *
+                """), {"id": input_id}).mappings().one()
+                if review.active(connection, input_id):
+                    trigger = run_state(connection, input_id).get("draft_trigger", "auto_retry")
+                    review.failed(connection, failed, "알림장 자동 재시도 한도 초과")
+                else:
+                    trigger = review.batch(connection, input_id)["draft"].get("draft_trigger", "auto_retry")
+                batch_event(connection, input_id, "tool_failed", "system",
+                            detected_failure="retry_exhausted", retry_count=AUTO_RETRY_LIMIT,
+                            trigger=trigger, validation_result="retry_exhausted",
+                            detection_ms=0, fallback_used=False, queue_wait_ms=0,
+                            recovery_status="handed_off",
+                            target_child_ids=target_child_ids(connection, failed, exclude_protected=True))
+            else:
+                connection.execute(text("""
+                    UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id
+                """), {"id": input_id})
+                requeued(connection, input_id, "system")
         return connection.scalars(text("""
             SELECT id FROM daily_note_inputs WHERE draft_status='queued' ORDER BY created_at, id
         """)).all()
@@ -434,7 +490,9 @@ def run_daily_note_drafts(input_id):
                             trigger=trigger, queue_wait_ms=queue_wait_ms,
                             detected_failure="writer_timeout" if isinstance(error, TimeoutError) else "writer_error",
                             detection_ms=round((monotonic() - started) * 1000), fallback_used=False,
-                            validation_result="job_failed", recovery_status="pending" if trigger == "initial" else "handed_off")
+                            validation_result="job_failed", recovery_status="pending" if trigger == "initial" else "handed_off",
+                            target_child_ids=target_child_ids(connection, _input_row(connection, input_id),
+                                                              exclude_protected=True))
 
 
 def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None):

@@ -1,0 +1,5 @@
+[TEST] aurora 1 1 명 {"n": 259, "p50": 92.4, "p95": 358.5, "max": 463.4, "per_s": 6.5, "bad": 0, "load": {"cpu": 9.1, "box": {"worker-media": 2, "worker": 2, "beat": 0, "api": 26, "web": 0}}}
+[TEST] aurora 1 48 명 {"n": 5292, "p50": 312.9, "p95": 616.7, "max": 3587.2, "per_s": 132.4, "bad": 0, "load": {"cpu": 37.9, "box": {"worker-media": 3, "worker": 4, "beat": 0, "api": 130, "web": 0}}}
+[TEST] aurora 2 1 명 {"n": 259, "p50": 141.3, "p95": 338.9, "max": 422.4, "per_s": 6.5, "bad": 0, "load": {"cpu": 8.7, "box": {"worker-media": 2, "worker": 2, "beat": 0, "api": 26, "web": 0}}}
+[TEST] aurora 2 48 명 {"n": 5317, "p50": 309.4, "p95": 628.5, "max": 3691.4, "per_s": 133.0, "bad": 0, "load": {"cpu": 37.9, "box": {"worker-media": 3, "worker": 6, "beat": 0, "api": 130, "web": 0}}}
+[TEST] 사진 20 장 201 올리기 1.5 정리 끝 22.4 초

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams, useSearchParams } from "react-router";
 import { DOC_TYPE_LABEL, useDocument, type Chunk } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
 import { QueryState } from "@/components/QueryState";
@@ -8,11 +8,16 @@ import { ScreenTop } from "@/components/ScreenTop";
 /** 통신문·식단표 본문 (API 29의 chunks). 의심 조각(suspicious)은 접어 두고 이유를 알려 준다 */
 export function DocumentPage() {
   const { id } = useParams();
+  const calendarDate = (useLocation().state as { calendarDate?: string } | null)?.calendarDate;
   const q = useDocument(id);
   const d = q.data;
+  const fromNotices = useSearchParams()[0].get("from") === "notices";
+  const back = fromNotices ? { to: "/teacher/notices", label: "가정통신문" } : calendarDate || d?.doc_type === "notice"
+    ? { to: calendarDate ? `/teacher/calendar?date=${encodeURIComponent(calendarDate)}` : "/teacher/calendar", label: "원 일정" }
+    : { to: "/teacher/class", label: "식단표" };
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
-      <ScreenTop back={d?.doc_type === "notice" ? { to: "/teacher/calendar", label: "원 일정" } : { to: "/teacher/class", label: "식단표" }} title={d?.title ?? "자료"} sub={d ? `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"} · ${d.effective_from}부터${d.effective_to ? ` ${d.effective_to}까지` : ""}` : undefined} />
+      <ScreenTop back={back} title={d?.title ?? "자료"} sub={d ? `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"} · ${d.effective_from}부터${d.effective_to ? ` ${d.effective_to}까지` : ""}` : undefined} />
       <QueryState queries={[q]} skeleton={3} errorTitle="자료를 불러오지 못했어요">
         {d && (
           <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3">

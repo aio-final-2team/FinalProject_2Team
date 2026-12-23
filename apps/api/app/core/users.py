@@ -57,7 +57,9 @@ def _user(row):
 
 
 def get_user(user_id: UUID, connection=None) -> User | None:
-    with _transaction(connection) as connection:
+    from app.core.db import single_read
+
+    with nullcontext(connection) if connection is not None else single_read() as connection:
         return _user(connection.execute(text("SELECT * FROM users WHERE id=:id"),
                                         {"id": user_id}).mappings().one_or_none())
 

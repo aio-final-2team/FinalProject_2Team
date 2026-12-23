@@ -1,0 +1,10 @@
+# Redis를 서버 밖(ElastiCache 등)으로 뺄 때 더해요. 주소는 CELERY_BROKER_URL에 적어요.
+services:
+  worker:
+    depends_on: !override {api: {condition: service_healthy}}
+  worker-media:
+    depends_on: !override {api: {condition: service_healthy}}
+  beat:
+    depends_on: !override {api: {condition: service_healthy}}
+  redis:
+    profiles: !override [off]
