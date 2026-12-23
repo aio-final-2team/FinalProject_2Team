@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
@@ -68,7 +69,7 @@ export function RecordsPage() {
         <div className="mt-2 flex gap-[3px]" aria-hidden>
           {all.map((k, i) => <i key={k.id} className={`h-1.5 flex-1 rounded-full ${i < recordedKids.length ? "bg-[var(--home-mint,#6fcfb0)]" : "bg-fill"}`} />)}
         </div>
-        <p className="mt-2 text-caption text-ink2">짧게 적어도 알림장 AI가 아이별 문장으로 다듬어요. 관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요. 보호자에게 바로 보이지 않아요.</p>
+        <p className="mt-2 text-caption text-ink2">짧게 적어도 {AGENT.note}가 아이별 문장으로 다듬어요. 관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요. 보호자에게 바로 보이지 않아요.</p>
       </div>
 
 
