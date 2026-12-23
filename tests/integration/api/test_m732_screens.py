@@ -2,8 +2,9 @@
 서버가 받는 상태에서만 열리고, 막히면 이유를 알리고 새로 불러오는지 본다."""
 
 import re
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -259,3 +260,57 @@ def test_bus_run_starts_and_ends_on_the_server(live, client, teacher):
     page.go_back()
     page.get_by_role("dialog", name="운행 끝내기").wait_for(state="detached")
     assert urlsplit(page.url).path == "/teacher/bus"
+
+
+# ── 지난 날 사진 가정에 보내기 ──
+
+def test_past_day_photos_go_home_with_that_day(live, client, teacher):
+    """지난 날을 고르면 그날 사진을 그날 날짜(taken_on)로 보낸다. 확인할 얼굴이 남은 사진은 빼고 이유를 알린다"""
+    page, open_page, writes = live
+    past, ok, held = "2026-12-21", str(uuid4()), str(uuid4())
+    face = lambda pid: dict(id=str(uuid4()), box=[0, 0, 1, 1], decision="auto", child_id=str(seed.CHILD), candidates=[])
+    day = dict(items=[dict(id=pid, status="ready", file_url=f"/api/v1/files/{pid}", faces=[face(pid)]) for pid in (ok, held)],
+               children=[dict(child_id=str(seed.CHILD), photo_ids=[ok, held])], blurry=[], review=[], unclassified=[])
+    sent = []
+
+    def photos(route):
+        url = route.request.url
+        if "/publish" in url:
+            sent.append((urlsplit(url).query, route.request.post_data_json))
+            if len(sent) == 1:
+                return route.fulfill(status=409, json={"error": {"code": "INVALID_TRANSITION", "message": "확인할 얼굴이 있어요.",
+                                                                  "details": {"faces": [{"photo_id": held}]}}})
+            return route.fulfill(json={"photo_ids": route.request.post_data_json["photo_ids"]})
+        return route.fulfill(json=day if f"taken_on={past}" in url else dict(day, items=[], children=[]))
+
+    page.route(re.compile(r"/api/v1/classrooms/[^/]+/class-photos(\?|/publish)"), photos)
+    page.route(re.compile(r"/api/v1/files/"), lambda r: r.fulfill(status=404))
+    open_page("teacher", f"/teacher/photos?date={past}")
+    page.get_by_role("group", name="보낼 곳").get_by_role("button", name=re.compile("가정에 보내기")).click()
+    page.get_by_role("dialog", name="가정에 보내기").get_by_role("button", name=re.compile("^다음 · 2장")).click()
+    page.get_by_role("button", name=re.compile(r"2장 · 1가정에 보내기")).click()
+    page.get_by_text("확인할 얼굴 1개가 있는 사진 1장은 제외했어요", exact=False).wait_for()
+    page.get_by_role("button", name=re.compile(r"1장 · 1가정에 보내기")).click()
+    page.get_by_text("1장을 1가정 앨범에 보냈어요.", exact=True).wait_for()
+    assert [q for q, _ in sent] == [f"taken_on={past}"] * 2
+    assert sent[0][1] == {"photo_ids": [ok, held]} and sent[1][1] == {"photo_ids": [ok]}
+    private(page)
+
+
+# ── 오늘 케어 시각 ──
+
+def test_care_time_is_shown_as_written_or_asked_to_check(live):
+    """보호자가 쓴 시각은 그대로, 서버가 시각을 못 뽑았으면 '시간 확인'(추측하지 않음). 홈과 케어 화면이 같은 말"""
+    page, open_page, _ = live
+    now = datetime.now(timezone.utc).isoformat()
+    base = dict(status="received", status_label="접수", updated_at=now, created_at=now, next_action="confirm", version=1,
+                unregistered_pickup=False, child_id=str(seed.CHILD), child_name="하늘", completed_at=None)
+    items = [dict(base, id=str(uuid4()), type="medication", title="[TEST] 감기약", medication_time=None, missing_fields=["medication_time"]),
+             dict(base, id=str(uuid4()), type="medication", title="[TEST] 해열제", medication_time="점심 식후", missing_fields=[])]
+    page.route(re.compile(r"/api/v1/care-requests\?"), lambda r: r.fulfill(json=dict(items=items, total=2)))
+    open_page("teacher", "/teacher/care")
+    page.get_by_text("시간 확인", exact=True).first.wait_for()
+    assert page.get_by_text("점심 식후", exact=True).first.is_visible()
+    private(page)
+    page.goto("http://localhost/teacher/home")
+    page.get_by_text("시간 확인", exact=False).first.wait_for()
