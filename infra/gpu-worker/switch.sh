@@ -27,6 +27,8 @@ else
     stop_below=$((start_at / 10))
 fi
 : "${ids[0]:?${kind}_INSTANCE_ID를 설정해 주세요}"
+last_after=$(value "${kind}_LAST_STOP_AFTER") # 마지막 한 대는 몇 초 뒤에 끌지. 안 적으면 다른 서버와 같아요
+: "${last_after:=$stop_after}"
 export AWS_REGION=${AWS_REGION:-ap-northeast-2} AWS_PAGER="" TZ=Asia/Seoul
 log() { echo "$(date +%FT%T.%3N) $*"; }
 
@@ -80,7 +82,9 @@ kept() {
 
 # 다시 시작했을 때 GPU 서버가 켜져 있을 수도 있어서 한 대는 켜진 셈 치고 시작해요.
 on=1 again=0 quiet=$SECONDS tick=$SECONDS
-log "$kind 시작: ${start_at}마다 한 대씩(최대 ${#ids[@]}대), ${stop_below} 아래로 ${stop_after}초 잠잠하면 끄고, 하루 ${daily}분까지${keep:+, ${keep}에는 켜 둬요}"
+up=() asked=0 # 켜 둔 서버와, 마지막으로 켜 달라고 한 대수
+[[ $kind == GPU ]] && how="${start_at}장부터 ${#ids[@]}대를 한꺼번에 켜고" || how="${start_at}마다 한 대씩(최대 ${#ids[@]}대)"
+log "$kind 시작: $how, ${stop_below} 아래로 ${stop_after}초(마지막 한 대는 ${last_after}초) 잠잠하면 끄고, 하루 ${daily}분까지${keep:+, ${keep}에는 켜 둬요}"
 while sleep 5; do
     load
     [[ $n =~ ^[0-9]+$ ]] || { log "밀린 일을 못 읽었어요: ${n:0:120}"; continue; }
@@ -95,19 +99,29 @@ while sleep 5; do
     [[ -n $(find "$share/building" -mmin -25 2>/dev/null) ]] && busy=1
     (( busy )) && quiet=$SECONDS
     want=$((n / start_at < ${#ids[@]} ? n / start_at : ${#ids[@]}))
+    # GPU 서버는 켜지는 데 45초쯤 걸려서, 더 밀린 뒤에 두 번째를 켜면 사진이 거의 끝난 때에 붙어요. 그래서 한꺼번에 켜요.
+    [[ $kind == GPU ]] && (( want )) && want=${#ids[@]}
     (( hold && ! want )) && want=1
     if [[ ! -e $share/ready ]]; then
         want=0 # 배포·복원 중에는 켜지 않아요
         [[ $kind == NODE ]] && on=1 quiet=$SECONDS # 배포가 끝나면 새 판을 만들려고 켜 두니, 한가해지면 꺼야 해요
     fi
-    if (( on && ! hold && used >= daily * 60 )) || (( on && ! busy && SECONDS - quiet >= stop_after )); then
+    calm=$((busy ? -1 : SECONDS - quiet))
+    if (( on && ! hold && used >= daily * 60 )) || (( on && calm >= stop_after && calm >= last_after )); then
         (( used < daily * 60 )) || log "오늘 켤 수 있는 ${daily}분을 다 썼어요. 내일까지 기본 서버가 정리해요"
-        on=0
+        on=0 asked=0 up=()
         for id in "${ids[@]}"; do switch stop "$id" || on=1; done
-    elif (( want && (hold || used < daily * 60) && (want > on || SECONDS >= again) )); then
+    elif (( on > 1 && calm >= stop_after )); then
+        # 곧 또 몰릴 때를 위해 한 대만 더 켜 둬요.
+        on=1 asked=1
+        for id in "${up[@]:1}"; do switch stop "$id" || on=2; done
+        (( on > 1 )) || up=("${up[0]}")
+    elif (( want && (hold || used < daily * 60) && (want > asked || SECONDS >= again) )); then
         # 밀려 있는 동안 1분마다 다시 보내요. 도중에 죽은 GPU 서버도 이때 다시 켜져요.
-        ok=0 again=$((SECONDS + 60))
-        for id in "${ids[@]:0:want}"; do switch start "$id" && ok=$((ok + 1)) || again=$((SECONDS + 10)); done
-        on=$((ok > on ? ok : on)) # 끄는 중이라 못 켠 서버는 켜 둔 시간에 넣지 않아요
+        # 꺼지는 중인 서버는 6분쯤 못 켜요. 켤 수 있는 서버로 먼저 정리하고, 못 켠 서버는 10초마다 다시 봐요.
+        asked=$want again=$((SECONDS + 60)) started=()
+        for id in "${ids[@]:0:want}"; do switch start "$id" && started+=("$id") || again=$((SECONDS + 10)); done
+        (( ${#started[@]} )) && up=("${started[@]}")
+        on=$((${#started[@]} > on ? ${#started[@]} : on)) # 못 켠 서버는 켜 둔 시간에 넣지 않아요
     fi
 done

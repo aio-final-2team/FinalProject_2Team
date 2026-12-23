@@ -151,9 +151,9 @@ def test_only_a_gpu_worker_quits_before_taking_photos(monkeypatch, device):
     ("i-1", [100, 0, 10, 0], False, ["start i-1", "stop i-1"]),  # 다 끝나면 한 번만 꺼요
     ("i-1", [0, 0], False, ["stop i-1"]),                   # 다시 시작했을 때 켜져 있던 서버도 꺼요
     ("i-1", [100, "없음", 50], True, ["start i-1"]),         # 못 켜거나 줄을 못 읽어도 멈추지 않아요
-    ("i-1,i-2", [150, 200, 900], False, ["start i-1", "start i-1", "start i-2"]),   # 기준의 두 배면 두 번째까지
+    ("i-1,i-2", [99, 100, 900], False, ["start i-1", "start i-2"]),   # 적힌 서버를 기준부터 한꺼번에 켜요
     ("i-1", [100, 11], False, ["start i-1"]),                    # 아직 기준의 10분의 1보다 많으면 안 꺼요
-    ("i-1,i-2", [100, 0, 0], False, ["start i-1", "stop i-1", "stop i-2"]),         # 끌 때는 모두
+    ("i-1,i-2", [100, 0, 0], False, ["start i-1", "start i-2", "stop i-1", "stop i-2"]),   # 끌 때도 모두
 ])
 def test_switch_turns_the_gpu_servers_on_and_off(tmp_path, servers, counts, fails, expected):
     fake = {
@@ -179,8 +179,73 @@ def test_switch_turns_the_gpu_servers_on_and_off(tmp_path, servers, counts, fail
     assert ("기본 서버가 계속 정리해요" in result.stdout) == fails
 
 
+def run_switch(tmp_path, waiting, settings, broken=""):
+    """밀린 사진 수를 5초에 하나씩 보여 주며 스위치를 돌려요. 끈 서버는 390초 동안 꺼지는 중이라 그동안은 못 켜요."""
+    (tmp_path / "waiting").write_text("\n".join(map(str, waiting)) + "\n")
+    (tmp_path / "ready").touch()
+    (tmp_path / "server.env").write_text("COMPOSE_PROJECT_NAME=test\nGPU_START_AT=100\n" + settings)
+    (tmp_path / "docker").write_text('#!/bin/bash\nsed -n "$(($(cat "$T/now") / 5))p" "$T/waiting"\n')
+    (tmp_path / "aws").write_text("""#!/bin/bash
+now=$(cat "$T/now") action=${2%-instances} id=$4 before=stopped after=pending
+[[ -e $T/on-$id ]] && before=running after=running
+(( now < $(cat "$T/off-$id" 2>/dev/null || echo 0) )) && before=stopping after=stopping
+if [[ $action == start ]]; then
+    [[ $before == stopping || $id == "$BROKEN" ]] && { echo "$now 못 켬 $id" >> "$T/calls"; echo IncorrectInstanceState >&2; exit 1; }
+    touch "$T/on-$id"
+elif [[ $before == running ]]; then
+    rm "$T/on-$id"; echo $((now + 390)) > "$T/off-$id"; after=stopping
+else
+    after=$before
+fi
+[[ $before == "$after" ]] || echo "$now $action $id" >> "$T/calls"
+echo "$before $after"
+""")
+    for name in ("aws", "docker"):
+        (tmp_path / name).chmod(0o755)
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path), BROKEN=broken)
+    # 실제로 기다리지 않고 bash의 시계(SECONDS)만 5초씩 앞으로 옮겨요. unset하면 진짜 시간이 섞이지 않아요.
+    env["BASH_FUNC_sleep%%"] = f'() {{ now=$((${{now:-0}} + 5)); unset SECONDS; SECONDS=$now; echo $now > "$T/now"; (( now <= {len(waiting) * 5} )); }}'
+    subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(tmp_path / "server.env")], timeout=60, check=False, capture_output=True, env=env)
+    return (tmp_path / "calls").read_text().splitlines()
+
+
+TOGETHER = "GPU_INSTANCE_ID=i-1,i-2\nGPU_STOP_AFTER=180\nGPU_LAST_STOP_AFTER=480\n"
+
+
+@pytest.mark.parametrize("settings,again_after,expected", [
+    # 한꺼번에 켜고, 한 대는 180초 뒤에, 마지막 한 대는 480초 뒤에 꺼요.
+    (TOGETHER, None, ["5 start i-1", "5 start i-2", "190 stop i-2", "490 stop i-1"]),
+    # 하나가 꺼지는 중에 또 몰리면 켜 둔 서버가 받고, 꺼지는 서버는 10초마다 다시 켜 봐요.
+    (TOGETHER, 250, ["5 start i-1", "5 start i-2", "190 stop i-2", "255 못 켬 i-2", "265 못 켬 i-2", "275 못 켬 i-2", "755 stop i-1"]),
+    # 둘 다 꺼지는 중이면 기본 서버가 정리하고, 먼저 꺼진 서버부터 켜요.
+    (TOGETHER, 560, ["5 start i-1", "5 start i-2", "190 stop i-2", "490 stop i-1", "565 못 켬 i-1", "565 못 켬 i-2", "575 못 켬 i-1", "575 못 켬 i-2", "585 못 켬 i-1", "585 start i-2", "1065 stop i-2"]),
+    # 한 대만 적으면 그 서버가 마지막 한 대예요.
+    ("GPU_INSTANCE_ID=i-1\nGPU_STOP_AFTER=180\nGPU_LAST_STOP_AFTER=480\n", None, ["5 start i-1", "490 stop i-1"]),
+    # 안 적으면 모두 같이 꺼요.
+    ("GPU_INSTANCE_ID=i-1,i-2\nGPU_STOP_AFTER=180\n", None, ["5 start i-1", "5 start i-2", "190 stop i-1", "190 stop i-2"]),
+])
+def test_switch_uses_the_servers_that_can_start(tmp_path, settings, again_after, expected):
+    waiting = [100, 100] + [0] * 110
+    if again_after:
+        waiting[again_after // 5:] = [100] * 5 + [0] * 110
+    assert run_switch(tmp_path, waiting, settings) == expected
+
+
+def test_switch_goes_on_when_one_server_cannot_start(tmp_path):
+    calls = run_switch(tmp_path, [100] * 5, "GPU_INSTANCE_ID=i-1,i-2\n", broken="i-1")
+    assert calls == ["5 못 켬 i-1", "5 start i-2", "15 못 켬 i-1", "25 못 켬 i-1"]
+    today = subprocess.run(["date", "+%F"], env=dict(os.environ, TZ="Asia/Seoul"), capture_output=True, text=True, check=True).stdout.strip()
+    assert int((tmp_path / today).read_text()) == 25  # 켜 둔 시간에는 켜진 한 대만 넣어요
+
+
+def test_switch_counts_the_daily_limit_for_every_server(tmp_path):
+    calls = run_switch(tmp_path, [100] * 40, "GPU_INSTANCE_ID=i-1,i-2\nGPU_DAILY_MINUTES=3\n")
+    assert calls == ["5 start i-1", "5 start i-2", "95 stop i-1", "95 stop i-2"]  # 두 대라 180초를 90초쯤에 다 써요
+
+
 @pytest.mark.parametrize("blocked", ["배포 중", "하루 한도"])
-def test_switch_does_not_start_while_paused_or_over_the_daily_limit(tmp_path, blocked):
+@pytest.mark.parametrize("servers", ["i-1", "i-1,i-2"])
+def test_switch_does_not_start_while_paused_or_over_the_daily_limit(tmp_path, blocked, servers):
     for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; [ $n -le 3 ]',
                        "docker": "echo 500", "aws": 'echo "$2" >> "$T/calls"; echo running stopping'}.items():
         (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
@@ -191,11 +256,11 @@ def test_switch_does_not_start_while_paused_or_over_the_daily_limit(tmp_path, bl
         today = subprocess.run(["date", "+%F"], env=dict(os.environ, TZ="Asia/Seoul"), capture_output=True, text=True, check=True).stdout.strip()
         (tmp_path / today).write_text("600\n")
     env_file = tmp_path / "server.env"
-    env_file.write_text("COMPOSE_PROJECT_NAME=test\nGPU_INSTANCE_ID=i-1\nGPU_START_AT=100\nGPU_DAILY_MINUTES=10\n")
+    env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nGPU_INSTANCE_ID={servers}\nGPU_START_AT=100\nGPU_DAILY_MINUTES=10\n")
     subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(env_file)], timeout=30, check=False, capture_output=True,
                    env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path)))
-    # 한도를 넘으면 켜진 셈 친 서버를 한 번 끄고, 그 뒤로는 켜지 않아요.
-    assert (tmp_path / "calls").read_text().split() == (["stop-instances"] if blocked == "하루 한도" else [])
+    # 한도를 넘으면 켜진 셈 친 서버를 한 번씩 끄고, 그 뒤로는 켜지 않아요.
+    assert (tmp_path / "calls").read_text().split() == (["stop-instances"] * len(servers.split(",")) if blocked == "하루 한도" else [])
 
 
 @pytest.mark.parametrize("waiting, started", [(69, False), (70, True)])
