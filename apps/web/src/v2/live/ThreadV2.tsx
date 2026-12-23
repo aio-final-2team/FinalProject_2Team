@@ -167,7 +167,7 @@ export default function ThreadV2() {
       refresh();
       if (ok) done(ok);
     } catch (error) {
-      setSendError(error instanceof ApiError && error.status === 409 ? "글 상태가 바뀌었어요. 화면을 다시 열어 주세요." : "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      failed(error, "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     } finally { setBusy(false); }
   };
   /* 온 줄: AI가 한 일 한 줄(맨 위 확인할 것 라벨은 붙이지 않는다, 12/21) */
@@ -202,13 +202,18 @@ export default function ThreadV2() {
   const booked = consultType && ["sent_or_booked", "completed"].includes(d.request?.status ?? "");
   /* 12/23 상태: 긴급인지 정하기(risk uncertain) · 보류 · 보낸 뒤 마무리(민원이거나 보호자가 읽음) · 긴급 */
   const risk = d.request?.risk_level ?? "";
-  const judge = risk === "uncertain" && !closed && !reported && !held; /* 원장님이 맡은 글은 원장님이 정한다 */
-  const onHold = d.card.status === "on_hold";
-  /* 담당이 아직 없는 답장도 보낼 수 없다(서버 규칙: 카드가 확인 필요일 때만) */
+  /* 서버는 문의·민원만 다시 분류한다(RECLASSIFY_TYPES). 그 밖의 글에 일반/긴급 버튼을 내면 늘 409 */
+  const judge = risk === "uncertain" && ["inquiry", "complaint"].includes(d.request?.type ?? "") && !closed && !reported && !held; /* 원장님이 맡은 글은 원장님이 정한다 */
+  /* 다시 보기(resume)는 글과 요청이 함께 보류일 때만 된다(서버 규칙). 검토가 걸어 둔 보류는 풀리기를 기다린다 */
+  const onHold = !closed && !reported && d.card.status === "on_hold" && d.request?.status === "on_hold";
+  /* 그 밖에 보류됐거나 담당이 아직 없는 답장도 보낼 수 없다(서버 규칙: 카드가 확인 필요일 때만) */
   const stopped = !closed && !reported && !held && !judge && !onHold && d.card.kind === "reply_draft" && ["on_hold", "unassigned"].includes(d.card.status) ? d.card.status : undefined;
+  /* 보류·거절·원장님께 보고·시간 거절은 확인 필요인 글에만 된다(서버 규칙) */
+  const decidable = ["pending", "in_review"].includes(d.card.status) && ["awaiting_review", "needs_info"].includes(d.request?.status ?? "");
   const holdUntil = holdQ.data?.find((x) => x.id === cardId)?.hold_until ?? null;
   const readAt = d.request?.parent_confirmed_at ?? null;
-  const wrap = !consultType && d.request?.status === "sent_or_booked" && (!!readAt || d.request?.type === "complaint");
+  /* 처리 완료(complete)는 보낸 민원 답장에만 된다(서버 규칙). 문의는 보내면 끝나 버튼을 내면 늘 409 */
+  const wrap = !consultType && d.request?.type === "complaint" && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
   const urgent = risk === "urgent";
   const escalated = d.request?.status === "escalated";
   const afterRead = !!readAt && d.messages.some((m) => m.sender_role === "parent" && m.created_at > readAt);
@@ -253,7 +258,7 @@ export default function ThreadV2() {
     : originalDraft ? "아래 입력창에서 바로 고칠 수 있고, 보내기를 눌러야 보호자에게 가요."
     : "아래 입력창에 쓰고 보내기를 누르면 보호자에게 가요.";
   /* ⋯ 메뉴: 끝난 글·마무리·긴급인지 정하기·보류 중·원장님이 맡은 글에는 없다 */
-  const menu = closed || wrap || judge || onHold || reported || held ? [] : choices.length || (consultType && !reply)
+  const menu = closed || wrap || judge || onHold || reported || held || !decidable ? [] : choices.length || (consultType && !reply)
     ? [
       ...(choices.length ? [{ label: "시간 거절", sub: "다른 시간을 다시 받아요", onClick: () => setSheet("reject_time" as const) }] : []),
       { label: "상담 거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet("consult_dismiss" as const) },
