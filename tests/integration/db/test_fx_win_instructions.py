@@ -27,9 +27,12 @@ def instruction(db_client, monkeypatch):
 
     def send(jobs, *, proposal=None, **changes):
         def model(self, system, user):
-            calls.append((self.role, json.loads(user)))
+            calls.append((self.role, system, json.loads(user)))
             if self.role == "SUPERVISOR":
                 return dict(jobs=jobs, **(proposal or {}))
+            if self.role == "DOCUMENT":
+                return {"summary": "[TEST] 상담 요약", "parent_concerns": [], "agreed_actions": [],
+                        "sensitive_mentions": [], "follow_up_date": None}
             return {}
         monkeypatch.setattr(llm.OpenAIModel, "json", model)
         payload = dict(body="[TEST] 회의 자료용 귀가 규정은? 010-1234-5678", classroom_id=str(seed.CLASS_STAR))
@@ -51,7 +54,22 @@ def test_free_question(instruction, seeded_db):
     assert response.status_code == 200, response.text
     assert assigned(seeded_db, response.json()["source_id"]) == [("inquiry", "reply", "reply_draft")]
     assert calls[0][0] == "SUPERVISOR" and "010-1234-5678" not in str(calls)
-    assert "pickup" not in calls[0][1]["jobs_available"]
+    assert "pickup" not in calls[0][2]["jobs_available"]
+
+
+def test_pasted_consultation_transcript_gets_database_situation_card(instruction, monkeypatch):
+    send, calls = instruction
+    monkeypatch.setattr(config, "settings", replace(config.settings, consultation_analyzer="openai"))
+    response = send(["consult_summary"], work_type="consult_summary", child_id=str(seed.CHILD),
+                    transcript="[TEST] 보호자: 다음 주 상담해 주세요")
+    assert response.status_code == 200, response.text
+    summary = next(call for call in calls if call[0] == "DOCUMENT")
+    system = summary[1]
+    assert "## 지금 상황" in system
+    assert "- 오늘:" in system and "- 상담한 날:" in system
+    assert "- 이 요청의 아이: 하늘" in system
+    assert "- 이 아이의 반: 만 4세 별빛반" in system
+    assert "- 이 아이의 나이: 만 4세" in system
 
 
 def test_schedule_and_memo(instruction, seeded_db, db_client):
@@ -97,7 +115,7 @@ def test_unauthorized_or_urgent_assignment(instruction, seeded_db):
     calls.clear()
     response = send(["inquiry"], proposal=dict(risk_level="urgent"))
     assert assigned(seeded_db, response.json()["source_id"]) == [("inquiry", "reply", "director_report")]
-    assert [role for role, _ in calls] == ["SUPERVISOR"]
+    assert [role for role, *_ in calls] == ["SUPERVISOR"]
     calls.clear()
     urgent = send(["inquiry"], body="[TEST] 아이가 다쳤어요")
     assert assigned(seeded_db, urgent.json()["source_id"]) == [("inquiry", "reply", "director_report")]
