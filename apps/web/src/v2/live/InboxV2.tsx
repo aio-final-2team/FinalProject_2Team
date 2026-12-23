@@ -123,7 +123,7 @@ export default function InboxV2() {
             ))}
           </section>
         )}
-        <Link to="/teacher/old/inbox?filter=review" className="txtbtn" style={{ alignSelf: "center", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 2, color: "var(--ink2)", fontSize: 14, fontWeight: 600 }}>판단 필요·보류한 글 보기<Chev /></Link>
+        <Link to="/teacher/old/inbox?filter=judge" className="txtbtn" style={{ alignSelf: "center", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 2, color: "var(--ink2)", fontSize: 14, fontWeight: 600 }}>판단 필요·보류한 글 보기<Chev /></Link>
       </main>
     </>
   );
