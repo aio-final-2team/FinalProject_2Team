@@ -36,4 +36,5 @@ UNIT
 systemctl daemon-reload
 systemctl enable $unit.timer
 systemctl restart $unit.timer
-systemctl list-timers $unit.timer --no-pager | head -2
+# head는 두 줄만 받고 먼저 닫아서, 타이머를 잘 걸고도 실패(141)로 끝날 때가 있어요. sed는 끝까지 읽어요.
+systemctl list-timers $unit.timer --no-pager | sed -n 1,2p
