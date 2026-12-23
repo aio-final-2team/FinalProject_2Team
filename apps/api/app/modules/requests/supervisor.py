@@ -16,6 +16,7 @@ LEVEL = {"normal": 0, "uncertain": 1, "urgent": 2}
 PROMPTS = Path(agents.llm.__file__).resolve().parent / "prompts"
 OUT_OF_SCOPE_KINDS = {"payment", "others_privacy", "other_family", "other_teacher", "harmful_request"}
 INTENTS = {"notice", "ask"}
+CHILD_INFO = {"medication", "pickup", "other"}  # 이 항목이 묻는 민감한 아이 정보. 기록은 코드가 연다
 RISK_REASON_MAX = 80  # 카드에 한 줄로 보이는 판단 필요 이유
 
 
@@ -28,7 +29,7 @@ def classify_request(request_type, body, writer=None, asked=None, who=None):
     system = (_common(asked, who) + "\n" +
               (PROMPTS / "supervisor.md").read_text(encoding="utf-8") +
               "\n분류 결과를 JSON으로 제안한다: topic_key, urgency, risk_level, risk_category, risk_reason, "
-              "out_of_scope_kind, intent. "
+              "out_of_scope_kind, intent, child_info. "
               "intent는 inquiry에서만 notice 또는 ask로 판단하고, 애매하거나 알림과 부탁이 섞이면 ask로 둔다. "
               "그 밖의 요청 유형 intent는 ask다. "
               "화면의 요청 유형은 바꾸지 않는다.")
@@ -75,6 +76,8 @@ def validate_proposal(request_type, body, proposal):
     if result.get("risk_level") in ("urgent", "uncertain"):
         result["out_of_scope_kind"] = None
     result["intent"] = ai.get("intent") if request_type == "inquiry" and ai.get("intent") in INTENTS else "ask"
+    if request_type in ("inquiry", "consultation") and ai.get("child_info") in CHILD_INFO:
+        result["child_info"] = ai["child_info"]
     return result
 
 
@@ -109,6 +112,10 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     mixed = ("inquiry", "consultation")
     allowed = mixed if kind in mixed else (kind,)
     items = proposal.get("items")
+    if isinstance(items, list) and kind == "inquiry" and "child_info" not in whole:
+        # 글을 항목으로 못 나누면 전체가 한 항목이다. 한 곳이라도 민감하면 전체를 코드가 맡는다.
+        whole.update(next(({"child_info": p["child_info"]} for p in items if isinstance(p, dict)
+                           and isinstance(p.get("child_info"), str) and p["child_info"] in CHILD_INFO), {}))
     if isinstance(items, list) and kind in RISK_TYPES:
         if any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in items):
             whole["urgency"] = "urgent"
