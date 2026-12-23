@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary } from "@/api/requests";
+import { RELATION_LABEL } from "@/api/account";
 import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
 import { noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
@@ -100,12 +101,12 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   /* 12/23 성주 A안: 하원·투약 두 칸은 요청이 없어도 늘 같은 자리에. 없으면 그 칸에서 바로 부탁한다 */
   return (
     <>
-      <section className={`grp ${className}`} aria-labelledby={id}>
+      <section className={`grp h-care ${className}`} aria-labelledby={id}>
         <h2 className="sec" id={id}>오늘 하원·투약</h2>
         <div className={`tiles care${rail ? " stack" : ""}`}>{(["pickup", "medication"] as const).map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>
       </section>
       {groups.size > 0 && (
-        <section className={`grp ${className}`} aria-labelledby={`${id}-req`}>
+        <section className={`grp h-req ${className}`} aria-labelledby={`${id}-req`}>
           <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
           <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>
         </section>
@@ -157,8 +158,8 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
   const care = useRequest(r.id).data?.care;
   /* 시간은 보호자가 쓴 그대로("점심 먹고" 같은 글도 있다). 시:분:초면 시:분까지만 */
   const t = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
-  const main = type === "pickup" ? care?.pickup_name || care?.pickup_relation : care?.medication_name;
-  const sub = [type === "pickup" ? t(care?.pickup_time) : t(care?.medication_time), type === "pickup" && care?.pickup_name ? care?.pickup_relation : null].filter(Boolean).join(" · ");
+  const main = type === "pickup" ? care?.pickup_name || rel(care?.pickup_relation) : care?.medication_name;
+  const sub = [type === "pickup" ? t(care?.pickup_time) : t(care?.medication_time), type === "pickup" && care?.pickup_name ? rel(care?.pickup_relation) : null].filter(Boolean).join(" · ");
   return (
     <Link className={`tile-line${statusKind(r) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
       <b>{main || r.title || `${TYPE_LABEL[r.type]} 요청`}</b>
@@ -169,6 +170,48 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
 }
 
 /** 웹 오른쪽 칸(1240px 이상): 확인할 일 + 다가오는 원 일정 3개 */
+/* 12/23 원 일정 한 줄(원 일정 화면·웹 홈 같이 씀): 날짜(숫자·요일) · 제목 · 기간 · 엇갈림 안내 · 남은 날 */
+const WDK = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
+function left(d: string, end?: string | null) {
+  const t = kstDate(0), n = dayDiff(t, d);
+  if (n <= 0 && end && end >= t && end !== d) return "진행 중";
+  return n === 0 ? "오늘" : n === 1 ? "내일" : `${n}일 뒤`;
+}
+export function SchedRow({ e }: { e: CalendarItem }) {
+  const range = e.end_date && e.end_date !== e.date;
+  const l = left(e.date, e.end_date);
+  const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
+  return (
+    <div className="rrow pnote sev">
+      <span className="pnote-d"><b>{Number(e.date.slice(8, 10))}</b><span>{WDK(e.date)}</span></span>
+      <span className="sev-m">
+        <b>{e.title}</b>
+        {range && <span className="sev-s">{Number(e.end_date!.slice(5, 7))}월 {Number(e.end_date!.slice(8, 10))}일({WDK(e.end_date!)})까지 · {dayDiff(e.date, e.end_date!) + 1}일간</span>}
+        {diff && <span className="sev-w">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
+      </span>
+      <span className={`sev-l${l === "오늘" || l === "진행 중" ? " now" : ""}`}>{l}</span>
+    </div>
+  );
+}
+
+/** 원 이름표가 영어로 보이지 않게: mother·father 같은 값은 보호자 관계 이름으로 */
+const rel = (r?: string) => (r ? (RELATION_LABEL as Record<string, string>)[r] ?? r : r);
+
+/** 웹 홈의 원 일정 미리보기(가까운 3개). 휴대폰 홈에는 없고 '전체 > 원 일정'에 있다 */
+export function HomeSchedule() {
+  const cal = useCalendar(kstDate(0), kstDate(30));
+  const soon = mergeEvents(cal.data ?? []).slice(0, 3);
+  return (
+    <section className="grp h-cal w-only" aria-labelledby="home-cal">
+      <div className="between"><h2 className="sec" id="home-cal">원 일정</h2><Link className="more" to="/parent/schedule">모두 보기</Link></div>
+      {soon.length ? (
+        <div className="card rlist pnotes">{soon.map((e) => <SchedRow key={`${e.date}-${e.title}`} e={e} />)}</div>
+      ) : <p className="rail-none">{cal.isPending ? "불러오는 중이에요" : cal.isError ? "일정을 불러오지 못했어요" : "앞으로 30일 안에 잡힌 일정이 없어요"}</p>}
+    </section>
+  );
+}
+
 export function WebRail() {
   const cal = useCalendar(kstDate(0), kstDate(30));
   const soon = mergeEvents(cal.data ?? []).slice(0, 3);

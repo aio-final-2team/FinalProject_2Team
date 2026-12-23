@@ -71,7 +71,8 @@ export function ParentV2Layout() {
   const isOn = (t: (typeof TABS)[number]) => t.on.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const buddy = TABS[2];
   /* 웹 오른쪽 칸은 홈에만(12/22 성주 A안: 요청·피드·전체는 본문만 넓게) */
-  const rail = pathname === "/parent/home";
+  const rail = false; /* 12/23 성주: 웹 홈도 오른쪽 칸 없이 가로로 펼친다 */
+  const homeWide = pathname === "/parent/home";
   const wide = ["/parent/feed", "/parent/requests", "/parent/all"].includes(pathname);
   /* 떠 있는 밝게·어둡게 버튼은 이 틀에서 숨긴다(아래 탭을 가린다) */
   useEffect(() => { document.documentElement.classList.add("pv2-on"); return () => document.documentElement.classList.remove("pv2-on"); }, []);
@@ -94,7 +95,7 @@ export function ParentV2Layout() {
   }, [pathname]);
   const scrolled = useScrolled(4);
   return (
-    <div ref={root} className={`pv2${rail ? " has-rail" : wide ? " wide" : ""}`}>
+    <div ref={root} className={`pv2${rail ? " has-rail" : homeWide ? " home-wide" : wide ? " wide" : ""}`}>
       {/* 맨 위 상태 막대 자리: 내용이 밑으로 지나가면 반투명 재질이 깔린다(앱에서만 높이가 있다) */}
       <div className={`edge${scrolled ? " on" : ""}`} aria-hidden="true" />
       {/* 넓은 화면(1024px 이상): 팀 서버 학부모 화면처럼 왼쪽 메뉴. 아래 탭과 같은 항목, 유치온 친구는 맨 아래 카드 */}

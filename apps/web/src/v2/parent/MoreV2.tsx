@@ -11,7 +11,7 @@ import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
-import { EventRow, mergeEvents } from "./Todo";
+import { SchedRow, mergeEvents } from "./Todo";
 
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
@@ -71,16 +71,27 @@ export function AllV2() {
 
 const TONE: Record<string, string> = { note_sent: "c5", note_corrected: "c5", bus_arriving: "c3" };
 
-/** 같은 제목·내용 알림이 이어지면 가장 최근 것 하나로 묶는다 */
-function bundle(items: Notification[]) {
-  const out: { n: Notification; more: number; unread: boolean }[] = [];
+/* 12/23 알림(벤치마킹: iOS 알림 묶음·토스 알림함). 학부모 알림은 모두 바로 오고(기획서 F2), 화면에서만 날짜별로 묶는다.
+   - 같은 날 버스 도착 알림은 한 줄로 합쳐 시각만 나열한다.
+   - 투약·귀가·요청 처리 알림은 합치지 않고 한 건씩(진행 상황은 홈 두 칸, 알림은 '선생님이 처리했어요' 결과). */
+type Line = { n: Notification; unread: boolean; times?: string[] };
+function lines(items: Notification[]): Line[] {
+  const out: Line[] = [];
+  let busLine: Line | undefined;
   for (const n of items) {
+    if (n.kind === "bus_arriving") {
+      if (!busLine) { busLine = { n, unread: !n.read_at, times: [] }; out.push(busLine); }
+      busLine.times!.push(hm(n.deliver_after));
+      if (!n.read_at) busLine.unread = true;
+      continue;
+    }
     const last = out[out.length - 1];
-    if (last && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "")) { last.more += 1; if (!n.read_at) last.unread = true; }
-    else out.push({ n, more: 0, unread: !n.read_at });
+    if (last && !last.times && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "")) { if (!n.read_at) last.unread = true; continue; }
+    out.push({ n, unread: !n.read_at });
   }
   return out;
 }
+const dayTitle = (d: string) => d === kstDate(0) ? "오늘" : d === kstDate(-1) ? "어제" : `${md(d)} (${"일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()]})`;
 
 export function AlertsV2() {
   const list = useNotifications();
@@ -88,17 +99,17 @@ export function AlertsV2() {
   const nav = useNavigate();
   const items = list.data?.items ?? [];
   const day = (n: Notification) => kstDay(n.deliver_after);
-  const groups = [
-    { name: "오늘", items: items.filter((n) => day(n) === kstDate(0)) },
-    { name: "어제", items: items.filter((n) => day(n) === kstDate(-1)) },
-    { name: "지난 알림", items: items.filter((n) => day(n) < kstDate(-1)) },
-  ].filter((g) => g.items.length);
-  const go = (n: Notification) => {
-    if (!n.read_at) read.mutate(n.id);
+  const groups: { d: string; items: Notification[] }[] = [];
+  for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }
+  const go = (l: Line) => {
+    const n = l.n;
+    if (l.times) items.filter((x) => x.kind === "bus_arriving" && day(x) === day(n) && !x.read_at).forEach((x) => read.mutate(x.id));
+    else if (!n.read_at) read.mutate(n.id);
     if (n.request_id) nav(`/parent/requests/${n.request_id}`);
     else if (n.subject_type === "daily_note" || n.kind.startsWith("note_")) nav(`/parent/notes/${day(n)}`);
     else if (n.kind === "bus_arriving") nav("/parent/bus");
   };
+  const title = (n: Notification) => n.kind === "note_sent" ? "알림장이 왔어요" : n.kind === "bus_arriving" ? "버스 도착 알림" : n.title;
   return (
     <>
       <BackTop to="/parent/home" label="홈" title="알림" />
@@ -106,21 +117,19 @@ export function AlertsV2() {
         {list.isPending ? <div className="skel" /> : list.isError ? (
           <BState face="sorry"><h3>알림을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => list.refetch()}>다시 불러오기</button></BState>
         ) : !groups.length ? <BState face="guide"><h3>아직 받은 알림이 없어요</h3></BState> : groups.map((g) => (
-          <section key={g.name} className="grp">
-            <p className="sec">{g.name}</p>
-            <div className="card" style={{ padding: "4px 16px" }}>
-              <div className="list">
-                {bundle(g.items).map(({ n, more, unread }) => (
-                  <button key={n.id} type="button" className="li" onClick={() => go(n)}>
-                    <Av size="sm" tone={TONE[n.kind] ?? "c2"}>{n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
-                    <div className="grow">
-                      <p className="t" style={{ fontWeight: unread ? 700 : 500 }}>{n.title}</p>
-                      <p className="d">{[n.body, g.name === "지난 알림" ? `${md(day(n))} ${hm(n.deliver_after)}` : hm(n.deliver_after), more ? `같은 알림 ${more + 1}번` : ""].filter(Boolean).join(" · ")}</p>
-                    </div>
-                    {unread && <span className="unread" aria-label="읽지 않음" />}
-                  </button>
-                ))}
-              </div>
+          <section key={g.d} className="pweek">
+            <p className="pweek-t">{dayTitle(g.d)}</p>
+            <div className="card rlist">
+              {lines(g.items).map((l) => (
+                <button key={l.n.id} type="button" className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
+                  <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
+                  <span className="rmain">
+                    <b>{title(l.n)}</b>
+                    <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  {l.unread ? <span className="unread" aria-label="읽지 않음" /> : <span />}
+                </button>
+              ))}
             </div>
           </section>
         ))}
@@ -129,22 +138,38 @@ export function AlertsV2() {
   );
 }
 
-/** 원 일정: 앞으로 30일, 가정통신문에서 나온 날짜 */
+/** 원 일정(12/23 벤치마킹: Google·Apple 캘린더 목록): 달별로 묶고, 줄은 날짜·제목·남은 날. 출처는 맨 아래 한 줄로 모은다 */
 export function ScheduleV2() {
   const cal = useCalendar(kstDate(0), kstDate(30));
   const items = mergeEvents(cal.data ?? []);
+  const thisYear = kstDate(0).slice(0, 4);
+  const months: { key: string; title: string; items: typeof items }[] = [];
+  for (const e of items) {
+    const key = e.date.slice(0, 7);
+    let m = months.find((x) => x.key === key);
+    if (!m) { m = { key, title: `${key.slice(0, 4) === thisYear ? "" : `${key.slice(0, 4)}년 `}${Number(key.slice(5, 7))}월`, items: [] }; months.push(m); }
+    m.items.push(e);
+  }
   return (
     <>
-      <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일, 가정통신문에서 나온 날짜예요" />
+      <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일" />
       <main className="body">
         {cal.isPending ? <div className="skel" /> : cal.isError ? (
           <BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></BState>
         ) : items.length === 0 ? (
           <BState face="guide"><h3>앞으로 30일 안에 잡힌 원 일정이 없어요</h3></BState>
         ) : (
-          <div className="card rlist">
-            {items.map((e) => <EventRow key={`${e.date}-${e.title}`} e={e} />)}
-          </div>
+          <>
+            {months.map((m) => (
+              <section key={m.key} className="pweek">
+                <p className="pweek-t">{m.title}</p>
+                <div className="card rlist pnotes">
+                  {m.items.map((e) => <SchedRow key={`${e.date}-${e.title}`} e={e} />)}
+                </div>
+              </section>
+            ))}
+            <p className="small" style={{ textAlign: "center", margin: "4px 0 0" }}>가정통신문에서 찾은 날짜예요</p>
+          </>
         )}
       </main>
     </>
