@@ -205,6 +205,9 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
                 if not _same_target(conn, org, booking, scope):
                     raise PermissionError("담임이 바뀌었어요")
                 save_summary(conn, org, booking, dict(draft, id=key, created_by=scope.teacher_id))
+        except consultation_notes.SummaryFailed as exc:
+            notes.finish(key, **exc.saved)
+            raise
         except Exception as exc:
             notes.finish(key, status="failed", ai_original=None, content=None,
                          failure_reason=f"음성 분석 실패: {type(exc).__name__}. 음성을 다시 올려 주세요.")

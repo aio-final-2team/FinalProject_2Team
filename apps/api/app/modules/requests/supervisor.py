@@ -97,11 +97,10 @@ def one_question(fields, text, parts):
 
 def safe_body(body):
     """가린 본문에서도 원문 문자 위치가 바뀌지 않게 한다."""
-    from agents.guardrails.injection import suspicious_chunk
+    from agents.guardrails.injection import hide_suspicious
     from agents.guardrails.sensitive import SENSITIVE
 
-    masked = SENSITIVE.sub(lambda m: "■" * len(m[0]), body)
-    return "■" * len(body) if suspicious_chunk(masked) else masked
+    return hide_suspicious(SENSITIVE.sub(lambda m: "■" * len(m[0]), body))
 
 
 def classify_items(kind, body, model):

@@ -28,7 +28,7 @@ export const ACTION: Record<ReviewAction, { label: string; done: string }> = {
   recheck: { label: "재점검", done: "다시 점검하도록 요청했어요" },
   create_followup: { label: "후속 요청 만들기", done: "후속 요청을 만들었어요" },
 };
-// reason은 보류별 "코드 · 사유" 또는 자유 형식이다. 원문과 내부 값은 노출하지 않는다.
+// reason은 보류별 "코드 · 사유" 또는 자유 형식이라 그대로 보이지 않는다. 담당이 쓴 까닭은 서버가 가려 준 reason_note로만 보인다.
 const REASONS = new Map([
   ["H1", "날짜와 요일이 맞는지 확인해 주세요."],
   ["H2", "AI가 작업을 마치지 못했어요. 다시 점검해 주세요."],
@@ -40,11 +40,16 @@ const REASONS = new Map([
   ["H6 · 긴급", "긴급한 요청이에요. 바로 확인해 주세요."],
   ["H7", "AI가 처리할 수 없는 요청이에요. 내용을 확인해 주세요."],
   ["H8", "최종 결정은 담당자가 직접 해 주세요."],
+  ["긴급", "긴급한 요청이에요. 바로 확인해 주세요."],
+  ["반복 민원", "같은 내용의 민원이 여러 번 들어왔어요."],
+  ["담당 결과 미완료", "AI가 작업을 마치지 못했어요. 내용을 직접 확인해 주세요."],
 ]);
-export function reasonText(reason: string) {
-  const messages = reason.split(" / ").flatMap((part) =>
-    REASONS.get(part) ?? part.split(" · ")[0].split(", ").map((code) => REASONS.get(code) ?? "선생님 확인이 필요해요"));
-  return [...new Set(messages)].join(" ");
+export function reasonText({ reason, reason_note }: Pick<StaffReview, "reason" | "reason_note">) {
+  const coded = reason.split(" / ").flatMap((part) =>
+    REASONS.get(part) ?? part.split(" · ")[0].split(", ").flatMap((code) => REASONS.get(code) ?? []));
+  const notes = (reason_note ?? "").split("\n").filter((line) => line.trim())
+    .map((line) => REASONS.get(line) ?? (/[.?!]$/.test(line.trim()) ? line.trim() : `${line.trim()}.`));
+  return [...new Set([...notes, ...coded])].join(" ") || "선생님 확인이 필요해요";
 }
 
 export function title(r: StaffReview, cards: ReturnType<typeof useReviewConsultations>["data"]) {
@@ -77,8 +82,9 @@ export function original(role: StaffRole, { target, kind, event_check }: StaffRe
       : { to: `/${role}/class-consents`, label: "보호자 동의 현황" };
   }
   if (work === "event_check" && role === "teacher") return { to: "/teacher/calendar", label: "원 일정" };
+  // 검토에는 상담 신청 번호가 없어서 상담 목록에서 고른다.
+  if (role === "teacher" && (work === "consult_prep" || work === "consult_summary")) return { to: "/teacher/consults", label: "상담에서 보기" };
   if (target.source_kind === "request") return { to: `/${role}/inbox`, label: "받은함" };
-  // shortcut: 상담 기록 상세 화면이 생기면 consultation_note_id로 연결한다.
 }
 
 function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
@@ -108,7 +114,7 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
         </li>)}
       </ul>}
       {card && <p className="mt-3 break-keep text-body">받은함에서 학부모의 상담 요청과 시간 선택 여부를 확인해 주세요.</p>}
-      <p className="mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere]">{reasonText(item.reason)}</p>
+      <p className="mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere]">{reasonText(item)}</p>
       {role === "teacher" && item.target.work_type === "consult_prep" && <MissingHint fields={item.missing_fields} consultation />}
       {link && (
         <Link className="mt-2 inline-flex min-h-11 items-center gap-1 text-callout font-semibold text-accent-ink" to={link.to}
@@ -244,7 +250,7 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
                       className="flex w-full items-center gap-3 py-3 pr-11 pl-4 text-left hover:bg-fill aria-[current=true]:bg-tint lg:pr-4">
                       <span className="min-w-0 flex-1">
                         <b className="block text-callout [overflow-wrap:anywhere]">{title(row, cards)}</b>
-                        <span className="mt-1 block truncate text-footnote text-ink2">{reasonText(row.reason)}</span>
+                        <span className="mt-1 block truncate text-footnote text-ink2">{reasonText(row)}</span>
                       </span>
                       {row.allowed_actions.length ? <Icon name="chevR" className="size-4 text-accent-ink" /> : <Pill>읽기 전용</Pill>}
                     </button>

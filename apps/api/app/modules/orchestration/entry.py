@@ -571,7 +571,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             if "care_spans" in fields and result.needs_info:
                 facts = " ".join(part[a:b] for a, b in fields["care_spans"])
                 label = "귀가 인계자와 시각" if item.work_type == "pickup" else "투약명과 용량"
-                payload = dict(text=f"{label} 확인 필요 {facts}".strip(), evidence_ids=[str(event.source_id)])
+                payload = dict(text=f"{label} 확인 필요 {facts}".strip(), reason=f"{label} 확인이 필요해요.", evidence_ids=[str(event.source_id)])
                 result = replace(result, cards=(CardDraft("needs_info", item.work_type, payload),), needs_info=())
             result, = self.ports.final_check(event, (result,))
             result = flow_audit.checked(result, self.ports.final_check)

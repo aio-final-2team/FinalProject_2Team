@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
 import { ACTION, original, reasonText, title } from "@/features/reviews/ReviewsPage";
+import { MissingHint } from "@/features/notes/MissingFields";
 import { Chev } from "./Icons";
 import { Empty } from "./InboxV2";
 
@@ -55,7 +56,7 @@ export default function ReviewsV2() {
                   <div className="f1" style={{ minWidth: 0 }}>
                     <p className="t">{r.child_name ? `${r.child_name} 보호자` : title(r, undefined)}</p>{/* 12/22: 팀 title()에 아이 이름·글이 이미 들어 있어 겹치지 않게, 글은 아래 줄에만 */}
                     {r.request_preview && <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4 }}>{r.request_preview}</p>}
-                    <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{reasonText(r.reason)}</p>
+                    <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{reasonText(r)}</p>
                     {r.event_check && <p className="cap" style={{ marginTop: 4 }}>{r.event_check.document_title}{eventLine ? ` · ${eventLine}` : " · 날짜 확인 필요"}</p>}
                   </div>
                   {!r.allowed_actions.length && <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink3)", whiteSpace: "nowrap", marginTop: 3 }}>다른 담당</span>}
@@ -63,6 +64,10 @@ export default function ReviewsV2() {
                 </button>
                 {on && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 16px 14px" }}>
+                    {r.target.work_type === "consult_prep" && <MissingHint fields={r.missing_fields} consultation />}
+                    {r.preparation && ([["이전 상담", r.preparation.summaries], ["요즘 관찰", r.preparation.observations]] as const).map(([name, rows]) => rows.length > 0 && (
+                      <div key={name}><p className="cap" style={{ fontWeight: 700 }}>{name}</p><ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.55 }}>{rows.map((x, i) => <li key={i} style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{x}</li>)}</ul></div>
+                    ))}
                     {go && <Link to={go.to.startsWith("/teacher/inbox/") ? `${go.to}${go.to.includes("?") ? "&" : "?"}from=ai` : go.to} style={{ color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>{go.label} ›</Link>}
                     {r.allowed_actions.length ? (
                       <div style={{ display: "flex", gap: 8 }}>

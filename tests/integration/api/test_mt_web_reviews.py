@@ -200,12 +200,12 @@ def test_director_card_link_and_read_only_list(web):
     page.set_viewport_size({"width": 1280, "height": 800})
     open_page("director")
     detail = page.get_by_role("article")
-    assert_review_reason(page, "요청의 위험도를 확인해 주세요.", "H6", "[TEST] 요지")
+    assert_review_reason(page, "[TEST] 요지. 요청의 위험도를 확인해 주세요.", "H6")
     assert page.get_by_role("link", name="검토함", exact=True).get_attribute("href") == "/director/reviews"
     assert detail.get_by_role("link").get_attribute("href") == f"/director/inbox/{card}"
     assert detail.get_by_role("button").all_text_contents() == ["검토 확인", "재점검"]
     page.get_by_role("button", name="활동 사진 · 추가 확인").click()
-    assert_review_reason(page, GENERAL_REASON, "H6", "[TEST] 요지")
+    assert_review_reason(page, "[TEST] 확인할 내용.", "H6")
     assert detail.get_by_text("읽기 전용", exact=True).is_visible()
     assert detail.get_by_role("button").count() == 0 and not writes
 

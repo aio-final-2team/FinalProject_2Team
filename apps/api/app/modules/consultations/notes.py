@@ -182,7 +182,7 @@ def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) 
           AND n.status='processing' AND n.created_at >= clock_timestamp()-:keep RETURNING n.id
     """), dict(org=org_id, booking=booking_id, id=draft["id"], teacher=draft["created_by"],
                keep=KEEP, content=json.dumps(content),
-               original=json.dumps(dict(transcript=original["transcript"], content=content))))
+               original=json.dumps(dict(original, content=content))))
     if not saved:
         raise ValueError("상담 초안을 적용할 수 없어요")
     return saved

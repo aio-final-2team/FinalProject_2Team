@@ -19,19 +19,8 @@ import { TYPE_LABEL } from "@/domain/status";
 import type { Card, CardAction, Role } from "@/domain/types";
 import { fmtDateTime } from "@/domain/datetime";
 import { dateLabel, todayKST } from "@/domain/notes";
+import { WARNING } from "@/domain/cardWarnings";
 import { BackLink } from "./InboxPage";
-
-/** API 3.7 warnings[] 코드를 교사가 읽는 말로 */
-const DRAFT_WARNING = {
-  no_evidence: "답변할 근거 자료를 찾지 못했어요. 직접 답을 써 주세요",
-  check_unavailable: `${AGENT.checker}가 이 초안을 확인하지 못했어요. 보내기 전에 직접 읽어 주세요`,
-};
-const WARNING: Record<string, string> = {
-  ...DRAFT_WARNING,
-  stale_evidence: "옛 판 자료가 근거에 섞여 있어요. 최신 자료와 맞는지 확인해 주세요",
-  law_unchecked: "법령 근거를 확인하지 못했어요. 법적 내용은 직접 확인해 주세요",
-  notify_failed: "이 카드의 알림 가운데 보내지 못한 것이 있어요. 받아야 할 분께 직접 알려 주세요",
-};
 
 /** 서버 카드 종류의 작성 담당. 보고처럼 담당을 특정할 수 없는 종류는 이름을 붙이지 않는다. */
 const DRAFT_AGENT = new Map([
@@ -301,7 +290,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
             <br />
             {/* 슈퍼바이저 에이전트가 준 이유 한 줄이 있으면 그 문장, 없으면 예전 기본 문구 */}
             {reviewConsult ? c.riskReason || "AI 판단이 확실하지 않아 선생님 확인이 필요해요" : (
-              <>{c.riskReason ? `${c.riskReason.replace(/[\s.!?]+$/, "")}.` : "교직원 비난인지 확신이 낮아요."} 일반이나 긴급으로 다시 분류해 주세요.</>
+              <>{c.riskReason ? `${c.riskReason.replace(/[\s.!?]+$/, "")}.` : "AI가 급한 일인지 정하지 못했어요."} 일반이나 긴급으로 다시 분류해 주세요.</>
             )}
           </p>
         </div>
