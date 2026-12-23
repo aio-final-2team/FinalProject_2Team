@@ -1149,7 +1149,7 @@ data: {"request_status": "awaiting_review"}
 | ⑤ 검증·권한 | 담임·원장만 호출할 수 있고, 원장 보고 카드는 원장만 다룬다. 요청은 문의·민원이면서 awaiting_review·escalated 상태여야 하고, 판도 확인한다. 다만 대상을 uncertain으로만 좁히지는 않는다. 상담은 담임이 시간을 확정하는 흐름이라 재분류하지 않는다. 상담을 재분류하려는 요청에는 409를 돌려준다. |
 | ⑥ 정상 응답 | 200 + 교직원용 request. 응답에 card가 없으니 새 판은 카드 상세에서 받는다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 일반으로 바꾸면 risk_category를 지운다. 열린 원장 보고 카드가 있을 때 담임이 호출하면 위험 등급만 바꾸고 escalated는 그대로 둔다. 원장이 일반으로 내리면 열린 원장 보고 카드를 done으로 닫고, risk_reclassified 이력에 그 카드 ID를 남긴 뒤 요청을 awaiting_review로 바꾼다. 이렇게 escalated에서 담임 회신 단계로 돌아오는 경우에는 회신 카드 담당자에게 그 회신 카드로 이어지는 new_card 알림을 한 번 남긴다. 열린 보고 카드가 없으면 일반은 awaiting_review로 바꾸고, 긴급은 원장 보고 카드를 확보한 뒤 escalated로 바꾼다. 공통으로 같은 요청 카드의 due_at을 접수 시각 기준으로 다시 계산하고, 호출한 카드와 이번에 닫은 보고 카드의 판을 각각 1 올린다. 일반·판단 필요에서 긴급으로 올리면 열린 reply_draft의 text를 비우고 check_result를 null로 지우며 그 회신 카드의 판도 1 올린다(호출 대상이면 한 번만). 완료·반려한 옛 회신은 보존한다. 초안은 새로 만들지 않으며, 그 밖의 재분류에서는 new_card 알림을 만들지 않는다. 사람이 올린 escalated 이력의 detail.reason은 manual이고, risk_reclassified.detail.reason에는 사람이 적은 이유를 그대로 남긴다. |
+| ⑧ 실행 규칙 | 일반으로 바꾸면 risk_category를 지운다. 열린 원장 보고 카드가 있을 때 담임이 호출하면 위험 등급만 바꾸고 escalated는 그대로 둔다. 담임 혼자 원장 단계를 건너뛰고 발송하는 일을 막기 위해서다(#284). 원장이 일반으로 내리면 열린 원장 보고 카드를 done으로 닫고, risk_reclassified 이력에 그 카드 ID를 남긴 뒤 요청을 awaiting_review로 바꾼다. 이렇게 escalated에서 담임 회신 단계로 돌아오는 경우에는 회신 카드 담당자에게 그 회신 카드로 이어지는 new_card 알림을 한 번 남긴다. 열린 보고 카드가 없으면 일반은 awaiting_review로 바꾸고, 긴급은 원장 보고 카드를 확보한 뒤 escalated로 바꾼다. 공통으로 같은 요청 카드의 due_at을 접수 시각 기준으로 다시 계산하고, 호출한 카드와 이번에 닫은 보고 카드의 판을 각각 1 올린다. 일반·판단 필요에서 긴급으로 올리면 열린 reply_draft의 text를 비우고 check_result를 null로 지우며 그 회신 카드의 판도 1 올린다(호출 대상이면 한 번만). 완료·반려한 옛 회신은 보존한다. 초안은 새로 만들지 않으며, 그 밖의 재분류에서는 new_card 알림을 만들지 않는다. 사람이 올린 escalated 이력의 detail.reason은 manual이고, risk_reclassified.detail.reason에는 사람이 적은 이유를 그대로 남긴다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1848,7 +1848,7 @@ CareOut은 version·pickup_guardian_id·pickup_name·pickup_relation·pickup_tim
 | ⑤ 검증·권한 | 칸 권한을 먼저 검사한다. 글쓴이는 자기 글 사진을 늘 보고, 동네 공개를 켠 글은 그 글을 볼 수 있는 사람이 사진을 전부 본다. 그 밖에는 교직원은 원 칸에서, 보호자는 붙은 아이 모두가 자녀와 같은 반일 때 사진을 본다. class 칸은 그 반 아이의 보호자만 읽고 쓴다. 교직원이나 다른 반 보호자가 접근하면 목록·상세·앨범·파일 모두 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. org 칸은 같은 기관의 교직원과, 지금 연결된 아이(`child_guardians`)가 하나라도 있는 보호자가 읽고 쓴다. 연결된 아이가 없는 보호자(퇴소 등)가 접근하면 목록·상세·앨범·파일·글 올리기 모두 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. 다른 기관이나 없는 자원은 404다. 남의 글을 삭제하거나, 원장이 아닌 사람이 숨기려 해도 403이다 |
 | ⑥ 정상 응답 | 글 생성 201과 상세/숨김 200은 {post: Post}, 목록·앨범은 {items,total,page,size}다. 삭제는 204다. 파일은 메타데이터를 지운 저장본의 형식·바이트 그대로 주며 Cache-Control: private, no-store·X-Content-Type-Options: nosniff·Content-Disposition: inline을 붙인다 |
 | ⑦ 오류 응답 | 공통 형식으로 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 422 VALIDATION_FAILED를 준다. 태그한 아이가 다른 반/원 아이이거나, 태그가 중복되거나, 배열 수가 맞지 않아도 422다. 업로드 몸통이 51MiB를 넘으면 413 VALIDATION_FAILED다 |
-| ⑧ 저장·이력 | feed_posts·feed_photos·feed_photo_children(0010)와 얼굴·확인 학습 자료(0028)를 쓴다. children.photo_scope는 0028에서 없앤다. 생성·삭제·숨김은 events에 feed_post_created·feed_post_deleted·feed_post_hidden으로 남기며 trace_id·대상 ID를 함께 적는다. 애매한 얼굴에는 photo_face_candidate 알림을 만들고, 보호자 확인은 feed_face_decided로 기록한다(3.52) |
+| ⑧ 저장·이력 | feed_posts·feed_photos·feed_photo_children(0010)와 얼굴·확인 학습 자료(0028)를 쓴다. children.photo_scope는 0028에서 없앤다(#422). 가정마다 공개 범위를 고르는 대신 아이 사진은 그 아이 반 안에서만 보이게 규칙을 하나로 정했기 때문이다(12/01 팀 결정). 생성·삭제·숨김은 events에 feed_post_created·feed_post_deleted·feed_post_hidden으로 남기며 trace_id·대상 ID를 함께 적는다. 애매한 얼굴에는 photo_face_candidate 알림을 만들고, 보호자 확인은 feed_face_decided로 기록한다(3.52) |
 
 Post는 id·lane(class/org)·classroom_id(org 칸은 null)·author_id·body·status(published/hidden)·created_at·photos·share_neighborhood(기본 false)·like_count·liked_by_me·comment_count를 준다. Photo는 id·post_id·media_type·size_bytes·created_at·file_url·blurry·similar_photo_ids를 준다. blurry는 흐림 점수 130 미만, similar_photo_ids는 같은 업로드 묶음 안의 비슷한 사진 중 현재 볼 수 있는 사진 ID다. 저장 경로·sha256·태그·숨은 사진 개수는 주지 않는다. file_url은 `/api/v1/photos/{photo_id}/file`이며 공개 정적 주소는 없다. media_type·size_bytes와 응답 Content-Type·Content-Length는 메타데이터를 지운 저장본의 형식·크기와 같다.
 
@@ -3298,7 +3298,7 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 | 대상 | 기준 | 넘으면 |
 | --- | --- | --- |
 | API 응답(조회·결정·접수) | 10초 | 503 `UPSTREAM_UNAVAILABLE` 또는 500. AI 처리는 202로 떼어 내므로 이 시간에 들지 않음 |
-| 모델 호출 1번 | 30초 | 재시도 대상(6.2) |
+| 모델 호출 1번 | 30초([2주 치 호출 시간](../../data/evaluation/결정_근거/2026-12-22/모델_호출_시간/README.md)) | 재시도 대상(6.2) |
 | 도구 호출 1번 | 30초(외부 법령·기상 API는 그 안에서 10초) | `TOOL_TIMEOUT`(`retryable` 참) |
 | 요청 하나의 AI 처리 전체(2~5단계) | 3분 | 처리를 멈추고 초안 없는 카드로 사람에게 넘김. 넘긴 이유(`ai_timeout`)는 이력 `events.detail.handoff_reason`에 남김 |
 | SSE 연결 | 처리 끝(`done`·`error`) 또는 5분 | 서버가 연결을 닫음. 화면은 상세를 다시 불러와 상태를 맞춤 |

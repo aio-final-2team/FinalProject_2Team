@@ -254,7 +254,7 @@ def normalize_suggestions(answer, payload):
     return ActivitySuggestions(activities=activities, unused_photo_ids=[p for p in payload["photo_ids"] if p not in used])
 
 
-def suggest(body, photos, records, names, skipped_photos=()):
+def suggest(body, photos, names, skipped_photos=()):
     requested_ids = body.photo_ids
     skipped_ids = {p.photo_id for p in skipped_photos}
     body = body.model_copy(update={"photo_ids": [p for p in body.photo_ids if p not in skipped_ids]})
@@ -268,7 +268,7 @@ def suggest(body, photos, records, names, skipped_photos=()):
 
     payload = {"note_date": body.note_date.isoformat(), "photo_ids": [str(p) for p in body.photo_ids],
                "teacher_text": masked(body.teacher_text or "").strip(),
-               "daily_records": [masked(value) for value in records if value.strip()]}
+               "daily_records": []}  # 반 공통 글이라 아이별 관찰 기록은 보내지 않아요(입력 모양은 그대로).
     provider = os.getenv("PHOTO_ACTIVITY_PROVIDER", "mock")
     try:
         if provider == "mock":
