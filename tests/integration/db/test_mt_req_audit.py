@@ -193,7 +193,7 @@ def test_staff_question_events(seeded_db, monkeypatch, design, failed):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     user = users.get_user(seed.TEACHER)
 
-    def respond(*args):
+    def respond(*args, **_):
         if failed:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE")
         return dict(answer=PRIVATE, evidence=[PRIVATE])
@@ -252,7 +252,7 @@ def test_legacy_followup_reason(db_client, seeded_db, monkeypatch):
 
 def test_staff_event_failure_does_not_hide_answer(seeded_db, monkeypatch, caplog):
     user = users.get_user(seed.TEACHER)
-    monkeypatch.setattr(staff_ask, "respond", lambda *args: dict(answer=PRIVATE, evidence=[]))
+    monkeypatch.setattr(staff_ask, "respond", lambda *args, **_: dict(answer=PRIVATE, evidence=[]))
     with seeded_db.begin() as conn:
         conn.execute(text("""ALTER TABLE events ADD CONSTRAINT test_record_failure
                           CHECK (detail->>'tool' IS DISTINCT FROM 'staff_ask') NOT VALID"""))

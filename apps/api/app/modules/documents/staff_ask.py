@@ -9,7 +9,7 @@ from app.modules.documents.answer import other_child_names
 from app.modules.documents.ask_audit import staff_question
 from app.modules.documents.documents import list_documents
 from app.modules.documents.search import search_documents
-from app.modules.requests.care import listing as care_requests
+from app.modules.requests.ports import open_care
 
 
 def ask(user, question, writer=None, checker=None):
@@ -31,9 +31,7 @@ def ask(user, question, writer=None, checker=None):
     result = None
     try:
         with ai_run("request", "gather", org_id=user.org_id, target_type="staff_ask"):
-            result = respond(question, search, sources, writer, checker, names,
-                             care=lambda: [row for status in ("received", "assigned")
-                                           for row in care_requests(user, None, status, 1, 100, "created_at")["items"]])
+            result = respond(question, search, sources, writer, checker, names, care=lambda: open_care(user))
         return result
     finally:
         staff_question(user, question, result)

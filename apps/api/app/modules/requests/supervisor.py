@@ -122,7 +122,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     masked = safe_body(body)
     proposal = classify_request(kind, masked, Planner()) if model else {}
     whole = checked(kind, body, proposal)
-    pieces, end = [], 0
+    pieces, answered = [], getattr(body, "answered", 0)
     mixed = ("inquiry", "consultation")
     allowed = mixed if kind in mixed else (kind,)
     items = proposal.get("items")
@@ -130,7 +130,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     private = any(isinstance(v := p.get("child_info"), str) and v in CHILD_INFO for p in (proposal, *parts))
     if model and kind == "inquiry":
         # 글을 항목으로 못 나누면 전체가 한 항목이다. 한 곳이라도 민감하면 전체를 코드가 맡는다.
-        asked = masked if covered(masked, parts) else masked[getattr(body, "latest_start", 0):]  # 이어진 대화는 마지막 글만 나눈다
+        asked = masked if covered(masked, parts) else masked[answered or getattr(body, "latest_start", 0):]  # 이어진 대화는 마지막 글만 나눈다
         found = [f["child_info"] for p in parts if "child_info" in (
             f := validate_proposal(p["work_type"] if p.get("work_type") in mixed else kind, "", p))]
         stated = proposal.get("child_info", "missing")
@@ -143,6 +143,9 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     if isinstance(items, list) and kind in RISK_TYPES:
         if any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in items):
             whole["urgency"] = "urgent"
+        # AI가 아직 답하지 않은 글만 인용했으면 거기서부터 맞춰 본다.
+        first = next((q for p in parts if isinstance(q := p.get("quote"), str) and q.strip()), None)
+        end = answered if first and masked.find(first, answered) >= 0 else 0
         # 민감한 질문이 섞였으면 이음말이 인용에서 빠졌다고 나눈 결과를 버리지 않는다. 나머지 질문의 답까지 비게 된다.
         for part in items:
             if not isinstance(part, dict) or part.get("work_type") not in allowed:
@@ -160,17 +163,20 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             pieces.append((job, (start, end), checked(job, body[start:end], part)))
             one_question(pieces[-1][2], masked[start:end], [part])
         else:
-            if len(pieces) > 1 and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
+            if len(pieces) > (0 if answered else 1) and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
                 for _, _, fields in pieces:
                     if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
                         fields["risk_level"] = "uncertain"
                 if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in pieces):
                     return whole, [(kind, (0, len(body)), whole)]
+                pieces = unanswered(kind, body, pieces)
                 whole["intent"] = "ask" if any(f["intent"] == "ask" for _, _, f in pieces) else "notice"
                 return whole, pieces
     from app.core.request_rules import RECLASSIFY_TYPES
 
     start = body.latest_start if isinstance(body, Dialogue) and not proposal and kind in RECLASSIFY_TYPES else 0
+    if answered and proposal and not parts:  # 인사뿐이라 AI가 할 일을 꼽지 않았다
+        start = answered
     if kind == "inquiry" and not proposal and not model and body.count("?", start) > 1:
         edges = [start, *(i + 1 for i, ch in enumerate(body[start:], start) if ch == "?"), len(body)]
         return whole, [(kind, (a, b), checked(kind, body[a:b], {}))
@@ -179,12 +185,37 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
 
 
 class Dialogue(str):
-    """위험 분류는 대화 전체로 하되 질문 범위는 실제 메시지 경계에서 시작한다."""
+    """위험 분류는 대화 전체로 하되 질문 범위는 실제 메시지 경계에서 시작한다.
+    reopened는 답을 다 받은 뒤 보호자가 이어 쓴 첫 글의 번호다. 그 앞의 질문은 이미 답했으므로 다시 할 일로 만들지 않는다."""
 
-    def __new__(cls, messages):
+    def __new__(cls, messages, reopened=None):
         body = super().__new__(cls, "\n".join(m["body"] for m in messages))
         body.latest_start = len(body) - len(messages[-1]["body"])
+        body.answered = sum(len(m["body"]) + 1 for m in messages if m["id"] < reopened) if reopened else 0
         return body
+
+
+# 이어 붙인 대화만 보면 AI는 어디까지 답이 끝났는지 알 수 없어, 이미 답한 질문을 다시 할 일로 꼽는다.
+OPEN_TEXT_RULE = """
+body는 답을 받은 뒤 이어진 대화다. open_text만 아직 답하지 않은 보호자 글이고, 그 앞은 이미 답이 끝났다.
+items, handoff, care_sources, child_info, intent는 open_text만 보고 정하며 quote도 open_text에서만 옮긴다.
+앞의 대화는 open_text의 뜻을 이해할 때만 쓴다. 위험 등급은 body 전체로 본다.
+고맙다는 인사나 알았다는 말뿐이면 intent는 notice다."""
+
+
+def open_text(body):
+    """아직 답하지 않은 글. 모델 입력은 끝에서부터 잘라 보내므로 같은 길이 안에서만 준다."""
+    from app.core.memory_context import dialogue_window
+
+    masked = safe_body(body)
+    return masked[max(body.answered, dialogue_window(masked)[0]):]
+
+
+def unanswered(kind, body, pieces):
+    """답을 다 받은 뒤 이어 쓴 글이면 앞의 질문 조각을 뺀다. 남는 것이 없거나 고른 종류가 사라지면 그대로 둔다."""
+    answered = getattr(body, "answered", 0)
+    left = [(job, (max(start, answered), end), fields) for job, (start, end), fields in pieces if end > answered]
+    return left if any(job == kind for job, *_ in left) else pieces
 
 
 def record_classification(conn, requests, incident, fields):
