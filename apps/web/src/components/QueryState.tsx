@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { HOME, useSession } from "@/app/session";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ApiError } from "@/api/client";
+import { ApiError, isServerDown } from "@/api/client";
 import { SkeletonRows, StateView, type Variant } from "./StateView";
 
 /**
@@ -23,6 +23,7 @@ export function errorText(error: unknown): { variant: Variant; title: string; su
     return { variant: "server", title: "불러오지 못했어요", sub: error.message };
   }
   if (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) return { variant: "timeout", title: "응답이 너무 늦어요", sub: "연결이 느린 것 같아요. 다시 시도해 주세요" };
+  if (isServerDown(error)) return { variant: "server", title: "서버가 잠시 응답하지 않아요", sub: "잠시 뒤 다시 시도해 주세요. 쓰던 내용은 그대로예요" };
   return { variant: "offline", title: "연결이 끊겼어요", sub: "네트워크를 확인하고 다시 시도해 주세요. 쓰던 내용은 그대로예요" };
 }
 

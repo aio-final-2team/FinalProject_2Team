@@ -142,7 +142,7 @@ export default function NoteCheckV2() {
             <section className="card" aria-labelledby="note-preparation-results">
               <h3 id="note-preparation-results" className="hl">초안 준비 결과</h3>
               <p className="cap" style={{ fontSize: 14, lineHeight: 1.5 }}>
-                {recorded ? `아이별 기록을 ${recorded}명 알림장에 반영했어요.` : "아이별 관찰 기록을 반영한 초안이 없어요."} {AGENT.note}가 확인이 필요한 문장을 골랐어요.
+                {recorded ? `아이별 기록을 ${recorded}명 알림장에 반영했어요.` : "아이별 관찰 기록을 반영한 초안이 없어요."} {AGENT.checker}가 확인이 필요한 문장을 골랐어요.
               </p>
               <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                 {results.map(({ label, count }) => (
@@ -161,7 +161,10 @@ export default function NoteCheckV2() {
                     <div className="f1" style={{ minWidth: 0 }}>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         <span className="t">{kid(n.child_id)?.display_name ?? "아이"}</span>
-                        <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />알림장 AI</span>
+                        {/* 투약·귀가 확인은 시스템이 보호자 요청으로 만든 것이라 체크 에이전트로 부르지 않는다 */}
+                        {n.open_checks[0].item_key === "medication" || n.open_checks[0].item_key === "pickup"
+                          ? <span className="chip">{n.open_checks[0].item_key === "pickup" ? "귀가 요청" : "투약 요청"}</span>
+                          : <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />{AGENT.checker}</span>}
                       </div>
                       <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>
                         {n.open_checks[0].problem}{n.open_checks.length > 1 && <span className="cap"> 외 {n.open_checks.length - 1}건</span>}
@@ -178,7 +181,7 @@ export default function NoteCheckV2() {
             </div></section>
           </>
         )}
-        {ready && <p className="cap num" role="status" style={{ fontWeight: 700, padding: "0 4px" }}>{AGENT.note}가 {total}명 초안을 모두 확인했어요.</p>}
+        {ready && <p className="cap num" role="status" style={{ fontWeight: 700, padding: "0 4px" }}>{AGENT.checker}가 {total}명 초안을 모두 확인했어요.</p>}
         {ready && <SendPreview notes={q.data ?? []} />}
       </main>
     </>

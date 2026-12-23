@@ -31,7 +31,7 @@ empty_reads = ContextVar("empty_reads", default=None)
 # 문서 조각이 아닌 아이 개인 근거. card_evidence 대신 카드 초안에 남기고 이 칸들로 원 후보와 대조해요.
 PERSONAL = {"daily_note": ("note_id", "note_date"), "daily_record": ("record_id", "record_date"),
             "care_request": ("request_id", "request_date")}
-WRITE_FORMAT += "\n입력의 today는 이 질문을 받은 날이다. 질문과 자료에 나오는 오늘·내일·이번 주는 today 기준 날짜로 바꿔 읽는다."
+WRITE_FORMAT += "\n입력의 asked_on은 이 질문을 받은 날이다. 질문과 자료에 나오는 오늘·내일·이번 주는 asked_on 기준 날짜로 바꿔 읽는다. 마감이 지났는지는 상황 카드의 오늘로 본다."
 
 
 def child_day_question(body):
@@ -157,14 +157,28 @@ def day_label(day=None):
 
 
 def _common(today=None, who=None):
-    """공통 규칙의 '지금 상황'을 채운다. 오늘을 비워 두면 모델이 '내일'을 자료 문구 그대로 믿는다.
-    who는 {"role": 질문한 사람, "child": 이 요청의 아이 이름}이고 없는 칸은 줄째 뺀다. 범위는 도구가 지킨다."""
-    lines = [f"- 오늘: {day_label(today)}"]
+    """실제 오늘과 글이 온 날, 요청의 질문자·아이 정보를 공통 상황에 채운다."""
+    card_today = (who or {}).get("today") or today
+    lines = [f"- 오늘: {day_label(card_today)}"]
+    if today is not None:
+        lines.append(f"- 글이 온 날: {day_label(today)}")
     if (who or {}).get("role"):
         lines.append(f"- 질문한 사람: {who['role']}")
     if (who or {}).get("child"):
         lines.append(f"- 이 요청의 아이: {who['child']} (요청한 보호자의 아이 1명)")
+    if "classroom" in (who or {}):
+        lines.append(f"- 이 아이의 반: {who['classroom'] or '모름'}")
+    if "age_group" in (who or {}):
+        # 보호자는 만 5세 반을 '7세 반'이라고도 불러요. 같은 반인 줄 모르면 다른 집 아이 이야기로 보고 막아요.
+        age = f"만 {who['age_group']}세(흔히 {who['age_group'] + 2}세 반이라고도 불러요)" if who["age_group"] is not None else "모름"
+        lines.append(f"- 이 아이의 나이: {age}")
     return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(lines))
+
+
+def _situation_rules(who):
+    """쓰기와 검사에 같은 규칙을 준다. 교직원 질문에는 아이가 없어 1번(이 아이의 반·나이) 규칙을 뺀다."""
+    rules = _prompt("situation.md", "# 상황 카드 규칙")
+    return rules if "classroom" in (who or {}) else re.sub(r"(?m)^1\. .*\n", "", rules)
 
 
 def _question_context(prompt, payload):
@@ -335,7 +349,8 @@ _MISSING_ANSWER = object()
 
 @request_model("checker")
 def _review(model, question, draft, candidates, attempt, trace, today=None, who=None):
-    prompt = _common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
+    prompt = (_common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다")
+              + "\n" + _situation_rules(who) + CHECK_FORMAT)
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."
     prompt += "\nsource=daily_record는 담임이 그 아이에 대해 남긴 관찰 기록이다. record_id와 record_date·quote를 대조하고 기록에 없는 일을 초안이 덧붙였는지 본다."
     prompt += "\nsource=care_request는 그 아이 보호자가 낸 투약·귀가 요청과 처리 상태다. request_id와 request_date·quote를 대조하고 요청·처리 상태에 없는 일을 초안이 덧붙였는지 본다."
@@ -350,7 +365,7 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                    "확인해서 알려 주겠다는 말만 있으면 통과다.")
     if draft.get("conflict"):
         prompt += "\nconflict=true인 draft는 질문의 답이 아니라 자료끼리 어떻게 다른지 쓴 설명이다. 자료마다 적힌 내용을 인용 그대로 옮겼는지 대조한다."
-    payload = {"question": mask_sensitive(question), "today": day_label(today), "draft": draft["text"],
+    payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "draft": draft["text"],
                "evidence": draft["evidence"],
                "chunks": candidates, "attempt": attempt, "partial": draft.get("partial", False),
                "conflict": bool(draft.get("conflict")), "no_evidence": bool(draft.get("no_evidence")),
@@ -439,12 +454,13 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         return fallback(trace, NOTHING_FOUND)
     candidates = _model_candidates(candidates)
     common = _common(today, who)
-    write_prompt = common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기") + WRITE_FORMAT
+    write_prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
+                    + "\n" + _situation_rules(who) + WRITE_FORMAT)
     writer = writer if writer is not None else OpenAIModel("DOCUMENT")
     checker = checker if checker is not None else OpenAIModel("CHECKER")
     issues = []
     for attempt in range(MAX_REWRITES + 1):
-        answer = _ask_writer(writer, write_prompt, {"question": mask_sensitive(question), "today": day_label(today),
+        answer = _ask_writer(writer, write_prompt, {"question": mask_sensitive(question), "asked_on": day_label(today),
                                                     "chunks": candidates,
                                                     "memories": mask_nested(list(memories)),
                                                     "prior_answer": mask_nested(prior_answer),

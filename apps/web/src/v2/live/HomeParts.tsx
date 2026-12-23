@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -96,12 +96,15 @@ export function HomeKids() {
 export function AddButton() {
   const [q, setQ] = useSearchParams();
   const [rec, setRec] = useState(q.get("record") === "1"); /* /teacher/records로 들어오면 홈에서 기록 시트를 바로 연다 */
+  /* 주소의 record는 열자마자 지운다. 남겨 두면 뒤로 갔을 때 닫은 시트가 다시 열린다 */
+  const asked = q.has("record");
+  useEffect(() => { if (asked) setQ({}, { replace: true }); }, [asked, setQ]);
   return (
     <>
       <button type="button" className="ib44 blue" aria-label="기록 남기기" aria-haspopup="dialog" onClick={() => setRec(true)}>
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
       </button>
-      {rec && <RecordSheet onClose={() => { setRec(false); if (q.has("record")) setQ({}, { replace: true }); }} />}
+      {rec && <RecordSheet onClose={() => setRec(false)} />}
     </>
   );
 }

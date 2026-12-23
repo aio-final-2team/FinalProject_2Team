@@ -11,6 +11,7 @@ import { dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import RecordSheet from "./RecordSheet";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * 사진(v2, 12/22 이름 바꿈 · 지난 6일 앨범 추가) · 12/21 성주: 올린 사진은 알림장·가정에 보내기·반 피드에 쓰인다. 한 화면에서 헷갈리지 않게, 페이지 이동은 줄인다.
@@ -179,6 +180,7 @@ export default function PhotosV2() {
   /* v2.css에 버튼 disabled 모양이 없어 흐리게만 */
   const dimIf = (ok: boolean) => (ok ? undefined : { opacity: 0.45 });
 
+  useSheetBack(!!sheet, closeSheet);
   return (
     <>
       <header className="hd">
@@ -190,7 +192,7 @@ export default function PhotosV2() {
         <section className="card" aria-label={`${AGENT.photo}가 한 일과 지금 할 일`} style={{ gap: 10 }}>
           <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
             <img src="/v2/on.svg" alt="" style={{ width: 22, height: 22, flex: "none", marginTop: 1 }} />
-            <p className="fn" style={{ margin: 0 }}><b>사진 AI</b> {aiLine}</p>
+            <p className="fn" style={{ margin: 0 }}><b>{AGENT.photo}</b> {aiLine}</p>
           </div>
           {aiDid.length > 0 && <div className="chips">{aiDid.map((t) => <span key={t} className="chip num">{t}</span>)}</div>}
           <div className="row" style={{ gap: 10, alignItems: "center", borderRadius: 12, padding: "10px 12px", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
@@ -260,7 +262,7 @@ export default function PhotosV2() {
             {stage === "pick" ? (
               <>
                 {home
-                  ? <p className="ai" style={{ flex: "none" }}><img src="/v2/on.svg" alt="" /><span><b>사진 AI</b> 이름이 확인된 사진 {sendable.length}장을 모두 골라 두었어요. 뺄 사진만 눌러 주세요.</span></p>
+                  ? <p className="ai" style={{ flex: "none" }}><img src="/v2/on.svg" alt="" /><span><b>{AGENT.photo}</b> 이름이 확인된 사진 {sendable.length}장을 모두 골라 두었어요. 뺄 사진만 눌러 주세요.</span></p>
                   : <p className="cap">올릴 사진을 순서대로 골라 주세요. 최대 10장이에요.</p>}
                 <div style={{ flex: "none", display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 4 }}>
                   {home

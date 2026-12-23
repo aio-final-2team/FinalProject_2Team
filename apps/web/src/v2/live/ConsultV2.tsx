@@ -15,11 +15,11 @@ import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsul
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { AiNote, OnLine, OnState } from "./OnState";
+import { useSheetBack } from "@/components/useSheetBack";
 
 const MIN = 60_000, DAY = 86_400_000;
 /* AI 이름(12/22): 상담 기록 초안은 서버 상담 분석(agents/consultations.py)이 만들고 팀 이름표에 따로 이름이 없어 'AI'.
-   스케줄 AI는 실제로 시간 후보를 고르는 곳(받은함 consult_slots, '맞는 시간 없음' 뒤 새 후보)에만 쓴다.
-   v2 다른 화면과 같이 '스케줄 AI'로 두고, #566(agentNames.ts)이 머지되면 전체를 AGENT 상수로 한 번에 바꾼다 */
+   스케줄 에이전트는 실제로 시간 후보를 고르는 곳(받은함 consult_slots, '맞는 시간 없음' 뒤 새 후보)에만 쓴다 */
 const NOTE_AGENT = "AI";
 const SCHEDULE_AGENT = AGENT.schedule;
 const DOW = "일월화수목금토";
@@ -215,9 +215,14 @@ export function ConsultV2() {
       <main className="main"><OnState mood="error" title="상담을 열지 못했어요" sub="잠시 뒤 다시 열어 주세요."><button type="button" className="btn" onClick={() => q.refetch()}>다시 열기</button></OnState></main></>
   );
   const sub = (x: string) => (child ? `${child} · ${x}` : x);
-  if (["rejected", "cancelled"].includes(d.request.status)) return (
-    <><Head title={title} sub={sub(d.request.status === "cancelled" ? "취소함" : "진행하지 않음")} {...back} /><main className="main"><OnState title={d.request.status === "cancelled" ? "취소한 상담이에요" : "진행하지 않는 상담이에요"} sub="취소 이유와 대화는 받은함에서 볼 수 있어요."><Link to="/teacher/inbox" className="btn">받은함 열기</Link></OnState></main></>
-  );
+  if (["rejected", "cancelled"].includes(d.request.status)) {
+    const cancels = d.consultation?.cancellations;
+    const last = cancels?.at(-1)?.rescheduled === false ? cancels.at(-1) : undefined;
+    return (
+      <><Head title={title} sub={sub(last ? "취소함" : "진행하지 않음")} {...back} />
+        <main className="main"><OnState title={last ? `${last.cancelled_by === "parent" ? "보호자가" : "선생님이"} 취소한 상담이에요` : "진행하지 않는 상담이에요"} sub={last ? `이유: ${last.reason}` : "대화는 받은함에서 볼 수 있어요."}><Link to="/teacher/inbox" className="btn">받은함 열기</Link></OnState></main></>
+    );
+  }
   if (!b) {
     const waiting = d.request.status === "needs_info";
     const pref = waiting ? preferred(requestId) : null;
@@ -358,7 +363,7 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
       <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={() => join.mutate(b.id, { onSuccess: onJoin })}>
         {now < opens ? `${hmShort(new Date(opens).toISOString())}에 열려요` : join.isPending ? "들어가는 중" : again ? "다시 들어가기" : "화상 들어가기"}
       </button>
-      {join.isError && !err && <p className="fn" role="alert">들어가지 못했어요. 잠시 뒤 다시 해 주세요.</p>}
+      {join.isError && <p className="fn" role="alert">들어가지 못했어요. 잠시 뒤 다시 해 주세요.</p>}
     </section>
   );
 }
@@ -432,6 +437,8 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
   const end = new Date(extendedTo ?? b.period.end).getTime();
   const left = Math.ceil((end - now) / MIN);
   const [sheet, setSheet] = useState<"delay" | "leave" | null>(null);
+  /* 뒤로: 열린 시트는 닫고, 없으면 나갈지 먼저 묻는다. 잘못 눌러 상담이 끊기지 않게 */
+  useSheetBack(true, () => setSheet((v) => (v ? null : "leave")), true);
   /* 녹음 안내(12/22 성주): 들어오면 처음에 띄운다. 보호자 화면에도 같은 안내가 뜬다(학부모 상담 방) */
   const [notice, setNotice] = useState(true);
   useEffect(() => { const h = setTimeout(() => setNotice(false), 12_000); return () => clearTimeout(h); }, []);
