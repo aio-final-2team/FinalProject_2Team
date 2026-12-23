@@ -77,7 +77,6 @@ def test_extra_reply_keeps_request_audit_context(monkeypatch):
         assert "[TEST] 문의" not in str(run.meta)
         return dict(text="[TEST] 초안")
 
-    monkeypatch.setattr(entry, "mask_nested", lambda value: value)
     monkeypatch.setattr(entry.supervisor, "about", lambda req: NO_PERSON)
     monkeypatch.setattr("agents.graphs.answer.write_answer", write)
     result = entry._extra_reply(event, WorkItem(1, "inquiry", (0, len(req["body"]))), [])

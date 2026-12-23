@@ -153,8 +153,9 @@ def test_sensitive_formats_negative(text):
 
 
 def test_code_sensitive_issue_even_when_model_passes():
-    chunk = {"chunk_id": 1, "content": "문의 답: 010-1234-5678", "score": 1}
-    writer = Fake({"text": "문의 답: 010-1234-5678", "evidence": [{"chunk_id": 1, "quote": "010-1234-5678"}]})
+    # 인용한 공식 자료에 있는 번호는 막지 않는다(test_official_phone). 자료에 없는 번호는 검사 AI가 놓쳐도 코드가 막는다.
+    chunk = {"chunk_id": 1, "content": "문의 답: 010-1111-2222", "score": 1}
+    writer = Fake({"text": "문의 답: 010-1234-5678", "evidence": [{"chunk_id": 1, "quote": "010-1111-2222"}]})
     checker = Fake({"passed": True, "issues": []})
     result = draft_answer("연락처", lambda kind, question: [chunk] if kind == "notice" else [], writer, checker)
     assert result["check_result"]["passed"] is False

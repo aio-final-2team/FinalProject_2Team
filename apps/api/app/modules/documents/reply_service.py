@@ -226,8 +226,6 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         gather_first = _unsearched(sources) and writing.gather_on()
         candidates = None if gather_first else _candidates(conn, scope, masked, sources)
 
-    from agents.guardrails.sensitive import mask_nested
-
     who = answer.request_who(req)
 
     about = About(names, answer.protected_names(who))
@@ -250,7 +248,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             candidates = _candidates(conn, scope, masked, [*sources, *(found or ())], box.care_days)
 
     with audit.incident_run(incident, "writer"):
-        result = writing.write_answer(body, mask_nested(candidates), model("답 쓰기"), model("답 검사"),
+        result = writing.write_answer(body, writing.masked_candidates(candidates), model("답 쓰기"), model("답 검사"),
                                       **answer.references(req, prompt_limits=True), today=answer.asked_on(req),
                                       who=who, reply_card=True)
     with transaction() as conn:
