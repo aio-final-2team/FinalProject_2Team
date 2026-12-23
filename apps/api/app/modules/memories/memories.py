@@ -136,11 +136,6 @@ def _child_note_rows(connection, org_id, child_id, reader_id):
     """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()}).mappings()
 
 
-def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False, query=""):
-    return records.read_memories(_child_note_rows(connection, org_id, child_id, reader_id), care=True,
-                                 child_id=child_id, query=query, prompt_limits=prompt_limits)
-
-
 def load_allergy_notes(connection, org_id, child_id, reader_id):
     """보호자가 확인한 지금 유효한 알레르기 메모의 글. 분류가 있으면 분류로, 없으면 낱말로 골라요."""
     return [row["content"] for row in _child_note_rows(connection, org_id, child_id, reader_id)

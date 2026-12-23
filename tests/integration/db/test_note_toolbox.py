@@ -63,7 +63,7 @@ def photos(seeded_db):
 def test_note_toolbox_fixture_contract_and_confirmed_auto_tags(photos):
     confirmed, auto = photos(confirmed=True), photos()
     tb = toolbox([activity(auto, confirmed)])
-    assert tb.specs() == FixtureToolbox().specs()[:1]
+    assert tb.specs() == FixtureToolbox().specs()
     result = tb.call("child_photos", {})
     assert result == [
         {"title": "[TEST] 블록 놀이", "content": "[TEST] 탑을 쌓았어요.", "photo_id": pid,

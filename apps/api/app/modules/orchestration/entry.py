@@ -120,7 +120,7 @@ def owner_ports(note_review=None, *, consult_body=None):
                       _Ports(notes, note_review or review, prepare_care=prepare_care, review_care=review_care),
                       _Ports(slots, schedule, preparation, event_checks, read_wish=read_wish, consult_slots=consult_slots),
                       _Ports(documents, reply_service), memories.load_tones, memories.load_preferences,
-                      memories.load_child_notes, saved_answers.find_saved_answer)
+                      saved_answers.find_saved_answer)
 
 
 def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_review=None):

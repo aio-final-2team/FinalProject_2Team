@@ -1,4 +1,4 @@
-"""[TEST] 아이별 기억은 기존 알림장 기록 맥락 안에서도 이어져요."""
+"""[TEST] 알림장에 쓴 말투 기억은 알림장 기록 맥락 안에서도 이어져요."""
 
 from dataclasses import replace
 
@@ -12,7 +12,7 @@ def test_selected_memory_ids_survive_existing_note_scope(monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, data_backend="db"))
     child = {"child_id": str(seed.CHILD)}
     batch = Batch({"input_id": "[TEST] batch"}, seed.ORG)
-    source_token = records._sources.set({"None": (1,), str(seed.CHILD): (2,)})
+    source_token = records._sources.set([1, 2])
 
     @records.note_child
     def write(payload, child):

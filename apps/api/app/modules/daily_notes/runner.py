@@ -132,7 +132,7 @@ def _legacy_materials(connection, entry, values):
 
 
 def _payload(connection, entry):
-    from app.modules.memories.memories import load_tones, load_child_notes
+    from app.modules.memories.memories import load_tones
     from app.modules.requests.care import view as care_view
     values = {"org": entry["org_id"], "class": entry["classroom_id"], "date": entry["note_date"]}
     target = entry.get("target")
@@ -165,8 +165,6 @@ def _payload(connection, entry):
             "roster_names": [c["display_name"] for c in children], "mask_names": names,
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
-                          "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"], prompt_limits=bool(target),
-                                                         query=(memos.get(str(c["id"])) or "")+"\n"+(entry["activities"] or "")),
                           "requests": [{**{k: r[k] for k in ("request_id", "type", "text")},
                                         "result_line": care["result_line"], "care": care}
                                        for r in requests if r["child_id"] == c["id"]

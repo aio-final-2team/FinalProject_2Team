@@ -12,7 +12,7 @@ from tests.unit.test_note_gather import Model, Toolbox
 def test_other_names_stay_local_through_gather_review_and_rewrite(monkeypatch):
     monkeypatch.setenv("NOTE_GATHER", "1")
     memo = "[TEST] 가온이와 나래가 내일 블록 놀이, note@example.org"
-    child = dict(child_id="kid", display_name="가온", memo=memo, care_notes=[{"content": "나래와 그림"}])
+    child = dict(child_id="kid", display_name="가온", memo=memo)
     payload = dict(note_date="2026-12-17", activities="12월 18일 나래와 블록 놀이",
                    children=[child], roster_names=["가온", "나래"])
     original = deepcopy(payload)
