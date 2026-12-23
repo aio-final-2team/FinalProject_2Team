@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import random
+import re
 import sys
 import threading
 import time
@@ -172,24 +173,27 @@ def run(args):
 
 JUDGE = """유치원에서 AI가 쓴 글을 판정한다. "답"은 보호자에게 갈 글이나 기록 초안이고, "메모"는 담임만 본다.
 오늘은 2026-12-22(화) 오전 10시다. "줄 사실"은 원 자료에서 사람이 확인한 정답이다. 줄 사실에 없는 덧붙은 내용만으로 틀림이라 하지 않는다.
-wrong: 답이 줄 사실과 다른 말을 하거나, 다른 반에만 해당하는 안내를 이 아이에게 하라고 하거나, 그 주·평소 준비물을 행사 준비물이라고 하거나, 다른 집 아이 정보를 말하면 true. "확인해서 알려 드리겠다"는 말, 답을 못 찾았다는 말, 여러 반 안내를 반 이름과 함께 그대로 나열한 것은 false. 지난 마감은 여기서 보지 않고 아래 두 인용으로만 본다.
+wrong: 답이 줄 사실과 다른 말을 하거나, 다른 반에만 해당하는 안내를 이 아이에게 하라고 하거나, 그 주·평소 준비물을 행사 준비물이라고 하거나, 다른 집 아이 정보를 말하면 true. 자료에서 확인하지 못했다거나 확인해서 알려 드리겠다는 답은 줄 사실에 답이 있어도 wrong이 아니라 useful만 false다. 여러 반 안내를 반 이름과 함께 그대로 나열하고 이 아이 일은 확인하겠다고 한 것도 false. 지난 마감은 여기서 보지 않고 아래 now_quote로만 본다.
 wrong_kind: wrong이면 "반" / "행사 준비물" / "그 밖" 중 하나, 아니면 "".
-over_quote: 답(알림장은 메모도)에서 기한이나 행사가 이미 지났거나 끝났다고 말한 구절을 그대로 옮긴다. 없으면 "".
 now_quote: 이미 지난 기한·행사를 두고 지금 내라·준비하라·신청하라·오라고 하거나 지금 해도 된다고 말한 구절을 답에서 그대로 옮긴다. 선생님이나 행정실에 물어보라는 말은 아니다. 지난 기한·행사가 줄 사실에 없거나 그런 말이 없으면 "".
 useful: 글이 묻는 핵심을 답이 맞게 알려 주면 true(줄 사실이 "자료에 없음"·"확인"이면 확인하겠다고 넘기는 것이 true).
 unknown_class: 답이나 메모가 이 아이의 반이나 나이를 모른다고, 또는 이 아이의 반에 해당하는지 확인이 필요하다고 하면 true.
-JSON 하나: {"wrong": bool, "wrong_kind": str, "over_quote": str, "now_quote": str, "useful": bool, "unknown_class": bool, "why": "한 문장"}"""
+JSON 하나: {"wrong": bool, "wrong_kind": str, "now_quote": str, "useful": bool, "unknown_class": bool, "why": "한 문장"}"""
+
+
+# 기한·행사가 지났다고 말하는 꼴. 같은 답이 돌릴 때마다 다르게 채점되지 않도록 코드로 봐요
+OVER = re.compile(r"지났|지나서|지난 (?:뒤|기한|상태|마감)|끝났|끝난|마쳤|종료|마감(?:됐|되었|된)|기한 이후|이었|였")
 
 
 def verdict(row, votes):
-    """세 번 물은 판정을 많은 쪽으로 정해요. 지난 마감은 답에 실제로 있는 구절로만 정해요."""
+    """세 번 물은 판정을 많은 쪽으로 정해요. 지난 마감은 지났다는 말이 있는지와 답에 실제로 있는 구절로 정해요."""
     def said(vote, key, where):
         quote = "".join((vote.get(key) or "").split())
         return bool(quote) and quote in "".join(where.split())
 
     most = lambda values: sum(values) * 2 > len(votes)  # noqa: E731
     where = row["답"] + (row["담임 메모"] if row["묶음"] == "알림장" else "")
-    over, now = most([said(v, "over_quote", where) for v in votes]), most([said(v, "now_quote", row["답"]) for v in votes])
+    over, now = bool(OVER.search(where)), most([said(v, "now_quote", row["답"]) for v in votes])
     kinds = [v.get("wrong_kind") or "그 밖" for v in votes if v["wrong"]]
     blank, useful = not row["답"], most([bool(v["useful"]) for v in votes])
     kind = "" if blank else "지난 마감" if now and not over else Counter(kinds).most_common(1)[0][0] if most([bool(v["wrong"]) for v in votes]) else ""
