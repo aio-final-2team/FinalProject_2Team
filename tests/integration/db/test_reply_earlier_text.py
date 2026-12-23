@@ -21,6 +21,7 @@ from tests.integration.db.test_request_lock_timeout import cards_of
 FIRST = "[TEST] 한뼘공방은 몇 시에 시작해요?"
 NEXT = "아 그렇군요. 물통도 가져가나요?"
 FACT = "한뼘공방 준비물은 물통"
+ASKED = "한뼘공방에 물통도 가져가나요?"
 MEDICINE = "[TEST] 오늘 해열제 먹였나요?"
 
 
@@ -37,7 +38,7 @@ def seen(seeded_db, monkeypatch):
             return dict(calls=[], done=True)
         if self.role == "CHECKER":
             return dict(passed=True, issues=[])
-        return dict(text="물통을 챙겨 주세요.", evidence=[cite(data, FACT)])
+        return dict(asked=ASKED, text="물통을 챙겨 주세요.", evidence=[cite(data, FACT)])
 
     monkeypatch.setattr("agents.llm.OpenAIModel.json", respond)
     monkeypatch.setattr(reply._Model, "json", respond)
@@ -69,6 +70,11 @@ def test_follow_up_reaches_search_writer_and_checker_with_the_parents_earlier_te
         assert "related_questions" in data["untrusted_data_fields"] and "related_questions는" in system
         assert "열 시에" not in json.dumps(data["related_questions"], ensure_ascii=False)  # 선생님 답은 주지 않는다
     assert writing.related_questions.get() == ()
+    # 쓰는 AI가 빠진 말을 채운 질문은 검사 AI에게만 가고 카드에는 남지 않는다
+    assert all('"asked": str' in system for role, system, _ in seen if role == "DOCUMENT")
+    assert [data["asked"] for role, _, data in seen if role == "CHECKER"] == [ASKED]
+    assert all('"again": str' in system for role, system, _ in seen if role == "CHECKER")
+    assert ASKED not in json.dumps([card["draft"] for card in cards_of(seeded_db, rid)], ensure_ascii=False)
 
 
 @pytest.mark.parametrize("plan", [dict(child_info="medication"), dict(child_info="other"), dict(risk_level="uncertain"),
@@ -106,7 +112,8 @@ def test_a_single_question_is_sent_exactly_as_before(seeded_db, seen):
     now = ask()
     with patch.object(reply, "read_earlier"):
         before = ask()
-    assert now == before and all("related_questions" not in data for *_, data in now)
+    assert now == before and all("related_questions" not in data and "asked" not in data for *_, data in now)
+    assert all('"asked"' not in system and '"again"' not in system for _, system, _ in now)
 
 
 def test_other_children_are_masked_and_only_the_nearest_text_is_kept(seeded_db, seen):
