@@ -65,11 +65,20 @@ def test_parent_action_matches_consultation_card(db_client, seeded_db):
     proposal, _, _ = prepare(seeded_db, "consultation")
     assert decide(db_client, cid).json()["request"]["status"] == "needs_info"
     parent = auth(seed.PARENT)
-    assert db_client.get(f"{BASE}/requests/{question}", headers=parent).json()["consultation"]["slots"] == []
+    detail = db_client.get(f"{BASE}/requests/{question}", headers=parent).json()
+    assert detail["consultation"]["slots"] == []
     listing = db_client.get(f"{BASE}/requests?status=needs_info", headers=parent).json()
     actions = {row["id"]: row["next_action"] for row in listing["items"]}
     assert actions[str(proposal)] == "시간을 골라 주세요"
     assert actions[str(question)] == "정보를 더 알려 주세요"
+    # 고를 시간이 없으면 상세·처리 단계·목록·알림이 모두 시간을 고르라고 하지 않는다.
+    labels = {row["id"]: row["status_label"] for row in listing["items"]}
+    assert (labels[str(proposal)], labels[str(question)]) == ("시간을 골라 주세요", "정보가 더 필요해요")
+    assert detail["request"]["status_label"] == detail["timeline"][-1]["label"] == "정보가 더 필요해요"
+    with seeded_db.connect() as conn:
+        # 되묻는 글을 보냈을 때 나간 알림을 본다.
+        assert conn.scalar(text("SELECT body FROM notifications WHERE request_id=:id AND kind='needs_info' ORDER BY id DESC LIMIT 1"),
+                           dict(id=question)) == "정보가 더 필요해요"
 
 
 def test_director_can_recheck_after_committed_check(seeded_db):
