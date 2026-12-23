@@ -30,6 +30,14 @@ STAFF_RULES = [{"kind": "rule", "content": rule} for rule in (
     "자료에 표시나 언급이 없다고 답할 때는 표시가 없다는 것까지만 쓴다. 적히지 않았을 수도 있으니 원에 한 번 더 확인해 달라고 덧붙인다.")]
 UNCHECKED_NOTE = "(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)"
 
+# 카드로 가는 답이에요. 화면(AskV2.tsx)이 버튼 이름으로 같은 문장을 만들어 견주고, 같으면 글 대신 카드를 보여 줘요.
+TASK_LABELS = {"today": "오늘 일정", "left": "남은 업무", "notes": "알림장 준비", "consult": "상담 준비"}
+
+
+def task_answer(tasks):
+    buttons = ", ".join(f"'{TASK_LABELS[task]}'" for task in tasks)
+    return f"위의 {buttons} 버튼에서 바로 볼 수 있어요."
+
 
 def respond(question, search, sources, writer=None, checker=None, names=()):
     def safe_search(kind, query):
@@ -46,6 +54,8 @@ def respond(question, search, sources, writer=None, checker=None, names=()):
         raise
     except Exception as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
+    if draft.get("tasks"):
+        return {"answer": task_answer(draft["tasks"]), "evidence": [], "conflict": False}
     evidence = [sources[e["chunk_id"]] for e in draft["evidence"] if e["chunk_id"] in sources]
     if draft["conflict"]:
         # 두 자료가 어떻게 다른지 AI가 인용과 함께 쓴 글. 글이 비었거나 검사를 통과 못 하면 고정 안내로 대신해요.
