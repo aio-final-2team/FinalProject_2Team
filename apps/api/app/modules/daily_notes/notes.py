@@ -62,11 +62,11 @@ def suggest_activities(user, classroom_id, body):
     return result
 
 
-def reply(user, note_id, body, background_tasks, trace_id):
+def reply(user, note_id, body, background_tasks, trace_id, client_request_id=None):
     from app.modules.requests.requests import create
 
     note = scope.note_in_scope(user, note_id)
-    req, _ = create(user, background_tasks=background_tasks, client_request_id=str(uuid4()),
+    req, _ = create(user, background_tasks=background_tasks, client_request_id=client_request_id or str(uuid4()),
                     type="inquiry", body=body, child_id=note["child_id"], previous_request_id=None,
                     trace_id=trace_id, source_note_id=note_id)
     return {"request_id": req["id"]}

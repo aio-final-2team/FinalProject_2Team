@@ -1977,11 +1977,11 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ① 호출 목적 | 발송된 알림장의 답장을 새 문의로 접수하고(API 62), 준비물을 챙겼음을 표시한다(API 68). 별도 답장 표는 만들지 않는다. |
 | ② 요청 헤더 | Authorization 필수, X-Request-ID 권장. 답장은 Content-Type: application/json. |
 | ③ 경로 | POST `/api/v1/daily-notes/{note_id}/replies`, POST `/api/v1/daily-notes/{note_id}/supplies-check`. note_id는 UUID다. |
-| ④ 요청 본문 | 답장 `{"body":"내일 준비물은 무엇인가요?"}`. 기존 문의와 같은 1~2000자 문자열이다. 준비물 확인은 본문이 없다. |
+| ④ 요청 본문 | 답장 `{"body":"내일 준비물은 무엇인가요?"}`. 기존 문의와 같은 1~2000자 문자열이다. 선택 칸 `client_request_id`(8~64자, 화면이 만든 UUID 권장)를 함께 보내면 같은 답장을 두 번 받지 않는다. 준비물 확인은 본문이 없다. |
 | ⑤ 검증·권한 | 해당 아이의 현재 보호자만 호출한다. 교직원은 403 FORBIDDEN_ROLE. 다른 아이·기관·없는 알림장·발송 전 알림장은 404 NOT_FOUND로 숨기고 permission_denied 이력을 남긴다. 준비물 줄(key=supplies)이 없거나 값이 빈 문자열·공백뿐이면 409 INVALID_TRANSITION이다. 답장은 기존 문의 생성의 필수 동의 검사도 적용한다. |
-| ⑥ 정상 응답 | 답장 202 `{"request_id":"00000000-0000-0000-0000-000000000901"}`. 준비물 확인 200 `{"supplies_checked_at":"2026-11-26T18:00:00+09:00"}`. 다시 누르거나 동시에 눌러도 첫 확인 시각을 돌려준다. |
+| ⑥ 정상 응답 | 답장 202 `{"request_id":"00000000-0000-0000-0000-000000000901"}`. 준비물 확인 200 `{"supplies_checked_at":"2026-11-26T18:00:00+09:00"}`. 다시 누르거나 동시에 눌러도 첫 확인 시각을 돌려준다. 같은 `client_request_id`로 답장을 다시 보내면 202와 처음 만든 `request_id`를 돌려준다. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED, 404 NOT_FOUND, 409 INVALID_TRANSITION, 422 VALIDATION_FAILED. |
-| ⑧ 실행 규칙 | 답장은 API 3의 요청 생성 함수를 그대로 호출하여 type=inquiry·source_note_id를 함께 저장한다. 이후 분류·근거 검색·담임 카드·알림·사람 승인은 기존 문의 흐름을 따른다. 호출마다 새 요청이며 별도 분류 로직은 없다. |
+| ⑧ 실행 규칙 | 답장은 API 3의 요청 생성 함수를 그대로 호출하여 type=inquiry·source_note_id를 함께 저장한다. 이후 분류·근거 검색·담임 카드·알림·사람 승인은 기존 문의 흐름을 따른다. 같은 보호자가 같은 `client_request_id`로 다시 보내면 새로 접수하지 않고, 키가 없으면 호출마다 새 요청이다. 별도 분류 로직은 없다. |
 
 응답은 기존 칸을 유지하고 다음 칸만 더한다.
 
