@@ -326,3 +326,25 @@ def test_staff_ask_shows_answer_that_only_failed_the_check(client, teacher, staf
     body = response.json()
     assert body["answer"].startswith("[TEST] 준비물은 수건이에요.") and "검사 AI가 확인을 마치지 못한 답" in body["answer"]
     assert [e["document_id"] for e in body["evidence"]] == [doc] and body["conflict"] is False
+
+
+def test_staff_ask_keeps_the_part_it_found(client, teacher, staff_ask_backend, monkeypatch):
+    """일부만 답한 글을 "못 찾았어요"로 바꾸면 찾은 사실까지 사라져요. 찾은 것과 못 찾은 것을 함께 보여 줘요."""
+    doc = add_doc(staff_ask_backend, "행사는 오전 10시에 시작합니다. 준비물은 수건입니다.")
+    seen = []
+
+    class PartialModel(Model):
+        def json(self, system, user):
+            if self.role == "CHECKER":
+                return {"passed": True, "issues": []}
+            seen.append(json.loads(user))
+            cite = [{"chunk_id": seen[-1]["chunks"][0]["chunk_id"], "quote": "행사는 오전 10시에 시작합니다."}]
+            return {"text": "[TEST] 행사는 오전 10시에 시작해요.", "evidence": cite, "facts": [{"text": "[TEST] 행사는 오전 10시에 시작해요.", "evidence": cite}],
+                    "no_evidence": True, "partial": True, "conflict": False, "unanswered": ["몇 시에 끝나나요?"]}
+
+    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", PartialModel)
+    body = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "행사 준비물과 시작 시각, 몇 시에 끝나나요?"}).json()
+    assert body["answer"] == ("[TEST] 행사는 오전 10시에 시작해요.\n"
+                              "‘몇 시에 끝나나요?’에 대해서는 자료에서 다 확인하지 못했어요. 원에 한 번 더 확인해 주세요.")
+    assert [e["document_id"] for e in body["evidence"]] == [doc] and body["conflict"] is False
+    assert any("표시가 없다는 것까지만" in m["content"] for m in seen[0]["memories"])

@@ -76,3 +76,43 @@ export function AiName({ children, motion = "curious" }: { children: ReactNode; 
     </span>
   );
 }
+
+/**
+ * 12/18 성주: 에이전트 내용을 나열하지 않는다.
+ * ④ 맨 위 '확인할 것' 한 문장: '온' + 선생님이 정확히 확인할 곳 하나. AI 이름은 쓰지 않는다
+ */
+export function CheckLine({ who, children, more, motion = "curious", className = "" }: { who?: string; children: ReactNode; more?: ReactNode; motion?: Motion; className?: string }) {
+  /* 캔버스 v2 AI 칸: 연보라 바탕 + '온' + (맡은 AI 이름) + 한 문장. 문장은 '선생님이 확인할 것' 하나 */
+  return (
+    <div className={`flex items-start gap-2.5 rounded-[14px] bg-lav-tint px-3.5 py-3 ${className}`}>
+      <SymbolMark motion={motion} className="mt-0.5 size-6 shrink-0" />
+      <div className="min-w-0">
+        {who && <p className="text-footnote font-bold text-lav">{who}</p>}
+        <p className="text-callout text-ink text-pretty">{children}</p>
+        {more}
+      </div>
+    </div>
+  );
+}
+
+/** ⑤ 맨 아래 접힌 'AI가 한 일': 펼치면 어떤 AI가 무엇을 했는지 순서대로(서버가 준 사실만) */
+export function AiLog({ steps, className = "", defaultOpen = false }: { steps: { who: string; did: ReactNode }[]; className?: string; defaultOpen?: boolean }) {
+  if (!steps.length) return null;
+  return (
+    <details open={defaultOpen} className={`group rounded-[14px] bg-card/70 px-3.5 ${className}`}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-footnote font-semibold text-ink2 [&::-webkit-details-marker]:hidden">
+        AI가 한 일 · {steps.length}단계
+        <span className="font-medium text-ink3 group-open:hidden">펼치기 ›</span>
+        <span className="hidden font-medium text-ink3 group-open:inline">접기</span>
+      </summary>
+      <ol className="grid gap-2 pb-3">
+        {steps.map((s, i) => (
+          <li key={i} className="grid grid-cols-[76px_1fr] gap-2 text-footnote leading-[19px] text-ink2">
+            <b className="flex items-center gap-1 text-lav"><SymbolMark motion="blink2" className="size-3.5 shrink-0" />{s.who}</b>
+            <span>{s.did}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}

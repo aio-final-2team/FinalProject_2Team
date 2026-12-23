@@ -17,9 +17,8 @@ import { useCareRequests } from "@/api/care";
 import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type MissingField, type NoteItem, type OpenCheck } from "@/domain/notes";
 import { MissingHint } from "./MissingFields";
 import { NotePhotos } from "./NotePhotos";
-import { SymbolMark } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
-import { AiName, SourceChips } from "@/components/AiNote";
+import { AiLog, CheckLine, SourceChips } from "@/components/AiNote";
 
 /** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '체크 에이전트'로 부르지 않는다 */
 const isCare = (c: OpenCheck) => c.item_key === "medication" || c.item_key === "pickup";
@@ -28,7 +27,7 @@ const isCare = (c: OpenCheck) => c.item_key === "medication" || c.item_key === "
 function lineSource(it: NoteItem): { source?: string; ai?: string } {
   if (it.source.type === "document") return { source: it.source.document_title ?? "원 자료" };
   if (it.source.type === "request") return { source: "보호자 요청" };
-  if (it.key === "child") return { source: "관찰 기록", ai: AGENT.note };
+  if (it.key === "child") return { source: "관찰 기록" }; /* 12/18: 줄마다 AI 이름은 붙이지 않고 맨 아래 접은 기록에서 보여 준다 */
   if (COMMON_KEYS.includes(it.key)) return { source: "반 공통" };
   return { source: "선생님 입력" };
 }
@@ -294,14 +293,11 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
 
       {open.length > 0 && (
         <section className="mb-4 grid gap-2">
-          <div className="flex items-end justify-between gap-3 px-1">
-            <h2 className="shrink-0 font-display text-[18px] font-bold">{open.every(isCare) ? "선생님 확인" : `${AGENT.checker}가 짚은 곳`}</h2>
-            <span className="truncate text-footnote font-semibold text-ink2">{open.length}개 남음{open.length > topChecks.length ? ` · 본문에 ${open.length - topChecks.length}개 표시` : ""}</span>
-          </div>
+          {/* 12/18 성주: 맨 위는 확인할 것 한 문장만(AI 이름 없이). 어떤 AI가 짚었는지는 맨 아래 접은 기록 */}
+          <CheckLine>{open.every(isCare) ? "보호자 요청과 처리 상태를 확인해 주세요." : `표시한 문장 ${open.length}곳을 확인해 주세요.`}{open.length > topChecks.length ? ` 본문에 ${open.length - topChecks.length}곳 더 있어요.` : ""}</CheckLine>
           {topChecks.map((c) => (
             <div key={c.id} className="grid gap-2 rounded-[22px] bg-card p-3 shadow-card">
               <div className="flex gap-2">
-                {!isCare(c) && <SymbolMark motion="blink2" className="mt-0.5 size-6 shrink-0" />}
                 <div className="grid min-w-0 flex-1 gap-2">
                   {isCare(c) && <span className="inline-flex h-5 w-fit items-center gap-1 rounded-[6px] bg-g pl-1 pr-1.5 text-caption font-bold text-ink2"><Icon name={c.item_key === "pickup" ? "handover" : "medication"} className="size-3.5" />{c.item_key === "pickup" ? "귀가 요청" : "투약 요청"}</span>}
                   {checkBody(c)}
@@ -314,10 +310,6 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
 
       <h2 className="mb-2.5 px-1 font-display text-[18px] font-bold">보호자에게 이렇게 보여요</h2>
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
-        <div className="flex flex-wrap items-center gap-2 text-footnote text-ink2">
-          <AiName>{AGENT.note}</AiName>
-          <span>아이별 글 초안을 준비했어요</span>
-        </div>
         <NotePhotos photos={note.photos} teacher preview />
         {!!note.photos?.length && <p className="mb-2 text-caption text-ink2">{notes.length}가정 알림장에 같이 들어가는 대표 사진이에요.</p>}
         {items.map((it, i) => {
@@ -367,7 +359,6 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
                   <p className="mt-0.5 text-body">{marked(noMd(it.value), open.filter((c) => c.item_key === it.key && c.sentence && it.value.includes(c.sentence)).map((c) => noMd(c.sentence!)))}</p>
                   {open.filter((c) => c.item_key === it.key && inline(c)).map((c) => (
                     <div key={c.id} className="relative mt-2 grid gap-2 rounded-xl bg-lav-tint p-3 before:absolute before:-top-1.5 before:left-5 before:size-3 before:rotate-45 before:bg-lav-tint">
-                      {!isCare(c) && <AiName motion="blink2">{AGENT.checker}</AiName>}
                       {checkBody(c)}
                     </div>
                   ))}
@@ -394,6 +385,11 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
           )}
         </div>
       </details>
+      <AiLog className="mt-3" steps={[
+        ...(note.photos?.length ? [{ who: AGENT.photo, did: <>반 활동 대표 사진 {note.photos.length}장을 골랐어요.</> }] : []),
+        { who: AGENT.note, did: <>관찰 기록으로 {name} 이야기 초안을 썼어요.</> },
+        { who: AGENT.checker, did: open.some((c) => !isCare(c)) ? <>기록과 대조해 확인할 곳 {open.filter((c) => !isCare(c)).length}곳을 짚었어요.</> : <>기록과 대조해 검사를 마쳤어요.</> },
+      ]} />
       {err && editing === null && (
         <p role="alert" className="mt-2 text-footnote font-medium text-danger">
           {err}

@@ -196,6 +196,10 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
         # 답변 뒤 대화가 이어져도 한 번 답한 이력을 유지해요.
         agents = {e.request_id for e in store.state().events if e.org_id == user.org_id and e.action == "out_of_scope_answered"}
         staff = {e.request_id for e in store.state().events if e.org_id == user.org_id and e.to_status in ("sent_or_booked", "completed")}
+        # A는 안내를 checked 이력에 남겨요. 담임이 처리할 카드가 따로 있으면 그 카드에서 찾게 두고 여기선 빼요.
+        notified = ({e.request_id for e in store.state().events if e.org_id == user.org_id
+                     and e.action == "checked" and "scope_notice_kind" in e.detail}
+                    - {c.request_id for c in store.state().cards.values() if c.kind != "director_report"})
         # 다른 반 요청도 카드를 재배정받았으면 보여요(상세 request_in_scope와 같은 예외, 기획서 2.4).
         mine = {c.request_id for c in store.state().cards.values() if c.assignee_id == user.id}
         rows = []
@@ -205,7 +209,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                     or (classroom_id is not None and req.classroom_id != classroom_id)
                     or (type is not None and req.type != type) or (status is not None and req.status != status)):
                 continue
-            answer = "agent" if req.id in agents else "staff" if req.id in staff or req.status in ("sent_or_booked", "completed") else None
+            answer = "agent" if req.id in agents else "staff" if req.id in staff or req.status in ("sent_or_booked", "completed") else "agent" if req.id in notified else None
             if answered_by is None or answer == answered_by:
                 rows.append((req, answer))
         rows.sort(key=lambda pair: (getattr(pair[0], sort.lstrip("-")), str(pair[0].id)), reverse=sort.startswith("-"))

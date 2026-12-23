@@ -210,7 +210,9 @@ class RequestModel:
     """모델 사본만 가리고 감독·작성·검사의 모든 반환 글을 로컬에서 복원한다."""
 
     def __init__(self, model, names, *, protected=()):
-        self.model, self.names, self.protected = model, names, protected
+        # names는 다른 아이 이름뿐이다. 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따른다.
+        self.model, self.names = model, names
+        self.protected = tuple(name for name in protected if name not in names)
 
     def json(self, system, user):
         from agents.guardrails.child_names import NameModel

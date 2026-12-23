@@ -1,52 +1,88 @@
 import { createBrowserRouter, Navigate } from "react-router";
+import { lazy } from "react";
 import { HOME, useSession } from "@/app/session";
 import { Guard } from "@/features/common/Guard";
 import { RoleLayout } from "@/layouts/RoleLayout";
-import { ClassConsentsPage } from "@/features/consent/ClassConsentsPage";
-import { InboxPage } from "@/features/inbox/InboxPage";
-import { ReviewsPage } from "@/features/reviews/ReviewsPage";
-import { AiAnsweredPage } from "@/features/inbox/AiAnsweredPage";
-import { LoginPage } from "@/features/login/LoginPage";
-import { NoteDetail } from "@/features/notes/NoteDetail";
-import { TeacherHome } from "@/features/teacher/TeacherHome";
-import { SoonPage } from "@/features/teacher/SoonPage";
-import { PhotoPage } from "@/features/notes/photos/PhotoPage";
+const ClassConsentsPage = lazy(() => import("@/features/consent/ClassConsentsPage").then((m) => ({ default: m.ClassConsentsPage })));
+const InboxPage = lazy(() => import("@/features/inbox/InboxPage").then((m) => ({ default: m.InboxPage })));
+const ReviewsPage = lazy(() => import("@/features/reviews/ReviewsPage").then((m) => ({ default: m.ReviewsPage })));
+const AiAnsweredPage = lazy(() => import("@/features/inbox/AiAnsweredPage").then((m) => ({ default: m.AiAnsweredPage })));
+const LoginPage = lazy(() => import("@/features/login/LoginPage").then((m) => ({ default: m.LoginPage })));
+const NoteDetail = lazy(() => import("@/features/notes/NoteDetail").then((m) => ({ default: m.NoteDetail })));
+const TeacherHome = lazy(() => import("@/features/teacher/TeacherHome").then((m) => ({ default: m.TeacherHome })));
+const SoonPage = lazy(() => import("@/features/teacher/SoonPage").then((m) => ({ default: m.SoonPage })));
+const PhotoPage = lazy(() => import("@/features/notes/photos/PhotoPage").then((m) => ({ default: m.PhotoPage })));
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
-import { CarePage } from "@/features/care/CarePage";
-import { ClassPage } from "@/features/teacher/ClassPage";
-import { FeedScreen } from "@/features/feed/FeedScreen";
-import { ConsentsPage } from "@/features/consent/ConsentsPage";
-import { ConsentAgreePage } from "@/features/consent/ConsentAgreePage";
+const CarePage = lazy(() => import("@/features/care/CarePage").then((m) => ({ default: m.CarePage })));
+const ClassPage = lazy(() => import("@/features/teacher/ClassPage").then((m) => ({ default: m.ClassPage })));
+const FeedScreen = lazy(() => import("@/features/feed/FeedScreen").then((m) => ({ default: m.FeedScreen })));
+const ConsentsPage = lazy(() => import("@/features/consent/ConsentsPage").then((m) => ({ default: m.ConsentsPage })));
+const ConsentAgreePage = lazy(() => import("@/features/consent/ConsentAgreePage").then((m) => ({ default: m.ConsentAgreePage })));
 import { RouteError } from "@/components/RouteError";
-import { OverviewPage } from "@/features/director/OverviewPage";
-import { DocumentPage } from "@/features/teacher/DocumentPage";
-import { MemoryPage } from "@/features/teacher/MemoryPage";
-import { CalendarPage } from "@/features/teacher/CalendarPage";
-import { BusyPage } from "@/features/teacher/BusyPage";
-import { AskPage } from "@/features/teacher/AskPage";
-import { NotifySettingsPage } from "@/features/teacher/NotifySettingsPage";
-import { TeacherNotifications } from "@/features/common/NotificationList";
-import { NotebookPage } from "@/features/notes/notebook";
-import { RecordsPage } from "@/features/records/RecordsPage";
-import { ParentHome } from "@/features/parent/ParentHome";
-import { FaceEnrollment } from "@/features/face/FaceEnrollment";
-import { NewRequestPage } from "@/features/parent/NewRequestPage";
-import { NotificationsPage } from "@/features/parent/NotificationsPage";
-import { RequestDetailPage } from "@/features/parent/RequestDetailPage";
-import { RequestsPage } from "@/features/parent/RequestsPage";
+const OverviewPage = lazy(() => import("@/features/director/OverviewPage").then((m) => ({ default: m.OverviewPage })));
+const DocumentPage = lazy(() => import("@/features/teacher/DocumentPage").then((m) => ({ default: m.DocumentPage })));
+const MemoryPage = lazy(() => import("@/features/teacher/MemoryPage").then((m) => ({ default: m.MemoryPage })));
+const CalendarPage = lazy(() => import("@/features/teacher/CalendarPage").then((m) => ({ default: m.CalendarPage })));
+const BusyPage = lazy(() => import("@/features/teacher/BusyPage").then((m) => ({ default: m.BusyPage })));
+const AskPage = lazy(() => import("@/features/teacher/AskPage").then((m) => ({ default: m.AskPage })));
+const NotifySettingsPage = lazy(() => import("@/features/teacher/NotifySettingsPage").then((m) => ({ default: m.NotifySettingsPage })));
+const TeacherNotifications = lazy(() => import("@/features/common/NotificationList").then((m) => ({ default: m.TeacherNotifications })));
+const NotebookPage = lazy(() => import("@/features/notes/notebook").then((m) => ({ default: m.NotebookPage })));
+const RecordsPage = lazy(() => import("@/features/records/RecordsPage").then((m) => ({ default: m.RecordsPage })));
+const ParentHome = lazy(() => import("@/features/parent/ParentHome").then((m) => ({ default: m.ParentHome })));
+const NewRequestPage = lazy(() => import("@/features/parent/NewRequestPage").then((m) => ({ default: m.NewRequestPage })));
+const NotificationsPage = lazy(() => import("@/features/parent/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
+const RequestDetailPage = lazy(() => import("@/features/parent/RequestDetailPage").then((m) => ({ default: m.RequestDetailPage })));
+const RequestsPage = lazy(() => import("@/features/parent/RequestsPage").then((m) => ({ default: m.RequestsPage })));
+const FaceEnrollment = lazy(() => import("@/features/face/FaceEnrollment").then((m) => ({ default: m.FaceEnrollment })));
 import { ParentLayout } from "@/layouts/ParentLayout";
 import { StaffLayout } from "@/layouts/StaffLayout";
-import { StateView } from "@/components/StateView";
-import { AccountPage } from "@/features/account/AccountPage";
-import { DirectorSignup } from "@/features/account/DirectorSignup";
-import { InvitesPage } from "@/features/account/InvitesPage";
-import { JoinPage } from "@/features/account/JoinPage";
-import { JoinRequestsPage } from "@/features/account/JoinRequestsPage";
-import { KakaoCallback } from "@/features/account/KakaoCallback";
-import { SetupPage } from "@/features/account/SetupPage";
-import { SignupFlow } from "@/features/account/SignupFlow";
-import { StartPage } from "@/features/account/StartPage";
-import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
+const StateView = lazy(() => import("@/components/StateView").then((m) => ({ default: m.StateView })));
+const AccountPage = lazy(() => import("@/features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
+const DirectorSignup = lazy(() => import("@/features/account/DirectorSignup").then((m) => ({ default: m.DirectorSignup })));
+const InvitesPage = lazy(() => import("@/features/account/InvitesPage").then((m) => ({ default: m.InvitesPage })));
+const JoinPage = lazy(() => import("@/features/account/JoinPage").then((m) => ({ default: m.JoinPage })));
+const JoinRequestsPage = lazy(() => import("@/features/account/JoinRequestsPage").then((m) => ({ default: m.JoinRequestsPage })));
+const KakaoCallback = lazy(() => import("@/features/account/KakaoCallback").then((m) => ({ default: m.KakaoCallback })));
+const SetupPage = lazy(() => import("@/features/account/SetupPage").then((m) => ({ default: m.SetupPage })));
+const SignupFlow = lazy(() => import("@/features/account/SignupFlow").then((m) => ({ default: m.SignupFlow })));
+const StartPage = lazy(() => import("@/features/account/StartPage").then((m) => ({ default: m.StartPage })));
+const V2App = lazy(() => import("@/v2/V2App").then((m) => ({ default: m.V2App })));
+const V2Frame = lazy(() => import("@/v2/V2Screen").then((m) => ({ default: m.V2Frame })));
+const V2Screen = lazy(() => import("@/v2/V2Screen").then((m) => ({ default: m.V2Screen })));
+const DocumentV2 = lazy(() => import("@/v2/live/DocumentV2"));
+const CareV2 = lazy(() => import("@/v2/live/CareV2"));
+const AskV2 = lazy(() => import("@/v2/live/AskV2"));
+const InboxV2 = lazy(() => import("@/v2/live/InboxV2"));
+const ThreadV2 = lazy(() => import("@/v2/live/ThreadV2"));
+const AiAnsweredV2 = lazy(() => import("@/v2/live/AiAnsweredV2"));
+const ChecksV2 = lazy(() => import("@/v2/live/ChecksV2"));
+const FacesV2 = lazy(() => import("@/v2/live/FacesV2"));
+const PhotosV2 = lazy(() => import("@/v2/live/PhotosV2"));
+const FeedV2 = lazy(() => import("@/v2/live/FeedV2"));
+const ChildV2 = lazy(() => import("@/v2/live/ChildV2"));
+const NoteCheckV2 = lazy(() => import("@/v2/live/NoteCheckV2"));
+const NoteRouteResolver = lazy(() => import("@/v2/live/NoteRouteResolver"));
+const NotesFlowV2 = lazy(() => import("@/v2/live/NotesFlowV2"));
+const SentV2 = lazy(() => import("@/v2/live/NotesFlowV2").then((m) => ({ default: m.SentV2 })));
+const BusyV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.BusyV2 })));
+const CalendarV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.CalendarV2 })));
+const NoticesV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NoticesV2 })));
+const ConsentsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.ConsentsV2 })));
+const ConsultsV2 = lazy(() => import("@/v2/live/ConsultV2").then((m) => ({ default: m.ConsultsV2 })));
+const ConsultV2 = lazy(() => import("@/v2/live/ConsultV2").then((m) => ({ default: m.ConsultV2 })));
+const FaceStatusV2 = lazy(() => import("@/v2/live/FaceStatusV2").then((m) => ({ default: m.FaceStatusV2 })));
+const JoinV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.JoinV2 })));
+const MealsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.MealsV2 })));
+const MeV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.MeV2 })));
+const MemoryV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.MemoryV2 })));
+const NotificationsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NotificationsV2 })));
+const NotifySettingsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NotifySettingsV2 })));
+const PastList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.PastList })));
+const SentList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentList })));
+const SentOne = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentOne })));
+const ParentBusPage = lazy(() => import("@/features/parent/ParentFeaturePages").then((m) => ({ default: m.ParentBusPage })));
+const ParentConsultationsPage = lazy(() => import("@/features/parent/ParentFeaturePages").then((m) => ({ default: m.ParentConsultationsPage })));
 
 function RootEntry() {
   const { role, account } = useSession();
@@ -55,6 +91,9 @@ function RootEntry() {
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
+  /* 12/18 캔버스 v2 새 뼈대(기존 화면과 분리). 데이터 연결 전 가짜 내용 */
+  { path: "/t2", element: <V2App />, errorElement: <RouteError /> },
+  { path: "/t2/:screen", element: <V2App />, errorElement: <RouteError /> },
   { path: "/", element: <RootEntry /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
   /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */
@@ -86,30 +125,70 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <Navigate to="home" replace /> },
-      { path: "home", element: <TeacherHome /> },
-      { path: "reviews", element: <ReviewsPage role="teacher" /> },
-      { path: "records", element: <RecordsPage /> },
-      { path: "notifications", element: <TeacherNotifications /> },
-      { path: "notes", element: <NotebookPage /> },
-      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <PhotoPage /> : <Navigate to="/teacher/notes" replace /> },
-      { path: "notes/:noteId", element: <NoteDetail /> },
+      /* 12/18 리뉴얼: 틀(StaffLayout)은 그대로, 안 페이지는 캔버스 v2 화면(가짜 내용, 데이터 연결 전) */
+      { path: "home", element: <V2Screen name="V2T01Busy" /> },
+      { path: "child", element: <V2Frame><ChildV2 /></V2Frame> }, /* 12/21 v2 아이 한 명 */
+      /* 리뉴얼 전 화면(비교용, 메뉴에는 안 보임) */
+      { path: "old/home", element: <TeacherHome /> },
+      { path: "old/notes", element: <NotebookPage /> },
+      { path: "old/records", element: <RecordsPage /> },
+      { path: "old/photos", element: <PhotoPage /> },
+      { path: "old/ask", element: <AskPage /> },
+      { path: "all", element: <V2Screen name="V2T22All" /> },
+      { path: "records", element: <Navigate to="/teacher/home?record=1" replace /> }, /* 12/21 기록은 시트 하나로(RecordSheet). 팀 화면은 old/records */
+      { path: "notifications", element: <V2Frame><NotificationsV2 /></V2Frame> },
+      { path: "old/notifications", element: <TeacherNotifications /> },
+      { path: "notes", element: <V2Frame><NotesFlowV2 /></V2Frame> },
+      { path: "notes/activity", element: <Navigate to="/teacher/notes" replace /> },
+      { path: "notes/check", element: <V2Frame><NoteCheckV2 /></V2Frame> },
+      { path: "notes/send", element: <Navigate to="/teacher/notes/check" replace /> },
+      { path: "notes/sent", element: <V2Frame><SentV2 /></V2Frame> },
+      { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
+      { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
+      { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
+      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
+      { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
+      { path: "reviews", element: <Navigate to="/teacher/checks" replace /> }, /* 12/22 검토함은 홈 → 확인을 기다리는 일(팀 화면은 old/reviews) */
+      { path: "checks", element: <V2Frame><ChecksV2 /></V2Frame> },
+      { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
+      { path: "notes/:noteId", element: <NoteRouteResolver /> },
+      { path: "old/notes/:noteId", element: <NoteDetail /> },
       { path: "soon/:key", element: <SoonPage /> },
-      { path: "class", element: <ClassPage /> },
-      { path: "class/:id", element: <DocumentPage /> },
-      { path: "care", element: <CarePage /> },
-      { path: "feed", element: <FeedScreen role="teacher" /> },
-      { path: "memory", element: <MemoryPage /> },
-      { path: "calendar", element: <CalendarPage /> },
-      { path: "busy", element: <BusyPage /> },
-      { path: "ask", element: <AskPage /> },
-      { path: "notify-settings", element: <NotifySettingsPage /> },
-      { path: "class-consents", element: <ClassConsentsPage role="teacher" /> },
-      { path: "join-requests", element: <JoinRequestsPage /> },
+      { path: "class", element: <V2Frame><MealsV2 /></V2Frame> },
+      { path: "old/class", element: <ClassPage /> },
+      { path: "class/:id", element: <V2Frame><DocumentV2 /></V2Frame> }, /* 12/22 v2 가정통신문 원문(팀 화면은 old/class/:id) */
+      { path: "old/class/:id", element: <DocumentPage /> },
+      { path: "care", element: <V2Frame><CareV2 /></V2Frame> },
+      { path: "old/care", element: <CarePage /> },
+      { path: "feed", element: <V2Frame><FeedV2 /></V2Frame> }, /* 12/21 v2 반 피드 */
+      { path: "memory", element: <V2Frame><MemoryV2 /></V2Frame> },
+      { path: "old/memory", element: <MemoryPage /> },
+      { path: "calendar", element: <V2Frame><CalendarV2 /></V2Frame> },
+      { path: "notices", element: <V2Frame><NoticesV2 /></V2Frame> }, /* 12/21 가정통신문: 자료 올리는 단 한 곳 */
+      { path: "old/calendar", element: <CalendarPage /> },
+      { path: "busy", element: <V2Frame><BusyV2 /></V2Frame> },
+      { path: "old/busy", element: <BusyPage /> },
+      { path: "ask", element: <V2Frame><AskV2 /></V2Frame> },
+      { path: "notify-settings", element: <V2Frame><NotifySettingsV2 /></V2Frame> },
+      { path: "me", element: <V2Frame><MeV2 /></V2Frame> },
+      { path: "old/notify-settings", element: <NotifySettingsPage /> },
+      { path: "class-consents", element: <V2Frame><ConsentsV2 /></V2Frame> },
+      { path: "class-faces", element: <V2Frame><FaceStatusV2 /></V2Frame> }, /* 12/22 얼굴 등록 현황(#570 API) */
+      { path: "consults", element: <V2Frame><ConsultsV2 /></V2Frame> }, /* 12/22 상담 목록·상세 */
+      { path: "consults/:requestId", element: <V2Frame><ConsultV2 /></V2Frame> },
+      { path: "old/class-consents", element: <ClassConsentsPage role="teacher" /> },
+      { path: "join-requests", element: <V2Frame><JoinV2 /></V2Frame> },
+      { path: "old/join-requests", element: <JoinRequestsPage /> },
       { path: "invites", element: <InvitesPage /> },
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
-      { path: "inbox", element: <InboxPage role="teacher" /> },
-      { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
-      { path: "inbox/:cardId", element: <InboxPage role="teacher" /> },
+      { path: "inbox", element: <V2Frame><InboxV2 /></V2Frame> },
+      { path: "photos/faces", element: <V2Frame><FacesV2 /></V2Frame> },
+      { path: "inbox/ai/:requestId", element: <V2Frame><AiAnsweredV2 /></V2Frame> }, /* 12/22 AI가 바로 답한 문의(v2) */
+      { path: "inbox/:cardId", element: <V2Frame><ThreadV2 /></V2Frame> },
+      /* 12/22 태웅님 #569 점검: 새 받은함에 없는 판단 필요·보류·거절은 옛 받은함에서 */
+      { path: "old/inbox", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
+      { path: "old/inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
+      { path: "old/inbox/:cardId", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
     ],
   },
   {

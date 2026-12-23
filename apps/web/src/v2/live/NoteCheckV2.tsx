@@ -1,0 +1,189 @@
+import { AGENT } from "@/domain/agentNames";
+import { useRef, useState } from "react";
+import { Navigate, useLocation } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { loadInputId, notesQueryOptions, replaceNote, type NotePage } from "@/api/notes";
+import { Chev } from "./Icons";
+import { EditField, Face, thisWeek, useClassId, useKids } from "./media";
+import { Empty } from "./InboxV2";
+import { NoteSteps, NotesHeader, SendPreview, useTodayNotes, type TodayNote } from "./NotesFlowV2";
+import { COMMON_KEYS } from "./SentNotesV2";
+
+/**
+ * 오늘 알림장 · ④ 확인(v2, 캔버스 V2T07Check). 12/18 설계 5·6번.
+ * 데이터: GET /daily-notes?date&classroom_id (status needs_check, open_checks[], content.items[] NoteLine).
+ * 확인할 아이는 접힌 목록에서 골라 펼친다.
+ * 처리: PATCH /daily-notes/{id} — 그대로 확정(resolved_checks + confirm) 또는 고친 문장(content)으로 확정.
+ * 모두 끝나면 공통 알림장 미리보기와 발송 버튼을 보여 준다.
+ */
+type Check = { id: string; item_key?: string; kind?: string; problem: string; action?: string | null; sentence?: string | null; request_id?: string | null };
+type Note = Omit<TodayNote, "open_checks"> & { open_checks: Check[] };
+
+export default function NoteCheckV2() {
+  const kids = useKids();
+  const q = useTodayNotes();
+  const qc = useQueryClient();
+  const cls = useClassId();
+  const { today } = thisWeek();
+  const saving = useRef(false);
+  const [pending, setPending] = useState(false);
+  const location = useLocation();
+  const [pick, setPick] = useState<string | null>(() => (location.state as { noteId?: string } | null)?.noteId ?? null);
+  const [edit, setEdit] = useState<string[] | null>(null);
+  const [err, setErr] = useState("");
+  const [undo, setUndo] = useState<Record<string, true>>({});
+  if (q.isLoading) return <NotesHeader />;
+  const notes = (q.data ?? []) as Note[];
+  const queryKey = notesQueryOptions(cls, today).queryKey;
+  if (!q.isError && notes.length === 0) return <Navigate to="/teacher/notes" replace />;
+  if (notes.some((n) => n.status === "sent")) return <Navigate to="/teacher/notes/sent" replace />;
+  const left = notes.filter((n) => n.status === "needs_check" && n.open_checks.length > 0);
+  const cur = left.find((n) => n.id === pick);
+  const recorded = notes.filter((n) => n.content.items.some((line) => line.key === "child")).length;
+  const commonOnly = notes.filter((n) =>
+    (n.status === "draft" || n.status === "ready") && n.open_checks.length === 0 &&
+    n.content.items.every((line) => COMMON_KEYS.includes(line.key))
+  ).length;
+  const results = [
+    { label: "검사 통과", count: notes.length - left.length - commonOnly },
+    { label: "먼저 확인", count: left.length },
+    { label: "반 활동만", count: commonOnly },
+  ];
+  const kid = (id: string) => kids.data?.find((k) => k.id === id);
+  const patch = async (n: Note, body: Record<string, unknown>) => {
+    if (saving.current) return;
+    saving.current = true;
+    setPending(true);
+    setErr("");
+    try {
+      const { note } = await api<{ note: Note }>(`/api/v1/daily-notes/${n.id}`, { method: "PATCH", body: JSON.stringify({ version: n.version, resolved_checks: n.open_checks.map((c) => c.id), confirm: true, ...body }) });
+      qc.setQueryData<NotePage>(queryKey, replaceNote(note));
+      setPick(null);
+      setEdit(null);
+      void qc.invalidateQueries({ queryKey });
+    } catch {
+      setErr("저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      void qc.invalidateQueries({ queryKey });
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
+  };
+  /* AI가 고칠 문장(sentence)을 낸 확인은 미리 고쳐 둔 채로 보여 준다(12/21). 선생님은 읽고 [확인했어요]만, 원하면 되돌린다 */
+  const fixesOf = (n: Note) => n.open_checks.flatMap((c) => {
+    if (!c.sentence || c.kind !== "care") return [];
+    const targets = n.content.items.flatMap((line, at) => {
+      const source = line.source as { type?: string; request_id?: string } | undefined;
+      if (c.request_id) return source?.type === "request" && source.request_id === c.request_id ? [at] : [];
+      return line.key === c.item_key || source?.type === "request" ? [at] : [];
+    });
+    return targets.length === 1 ? [{ at: targets[0], c }] : [];
+  });
+  const shown = (n: Note) => {
+    const fx = fixesOf(n).filter((f) => !undo[f.c.id]);
+    return n.content.items.map((l, i) => fx.find((f) => f.at === i)?.c.sentence ?? l.value);
+  };
+  const total = notes.length;
+  const ready = total > 0 && left.length === 0 && !q.isError;
+  const checkDetails = cur && (
+    <section className="card flush" style={{ padding: "0 16px 16px" }}>
+    {(() => {
+      const fx = fixesOf(cur); const vals = shown(cur);
+      return (
+        <>
+          {cur.content.items.map((l, i) => {
+            const f = fx.find((x) => x.at === i); const fixed = f && !undo[f.c.id];
+            return (
+              <div key={l.key + i} className="col" style={{ gap: 6, ...(i ? { borderTop: ".5px solid var(--sep)", paddingTop: 10 } : {}) }}>
+                <div className="chips"><span className="chip">{l.label}</span>{fixed && <span className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>{AGENT.note}가 고친 문장</span>}{(l.source as { type?: string })?.type === "document" && l.key === "supplies" && <span className="cap">{AGENT.note}가 {(l.source as { document_title?: string }).document_title?.split(" — ")[0] ?? "가정통신문"}에서 가져왔어요</span>}</div>
+                {edit ? (
+                  <EditField label={`${l.label} 문장`} value={edit[i]} onChange={(t) => setEdit((v) => v!.map((x, j) => (j === i ? t : x)))} />
+                ) : (
+                  <p className="bd15">{vals[i]}</p>
+                )}
+                {f && !edit && (
+                  <button type="button" className="cap" style={{ alignSelf: "flex-end", color: "var(--blue)", fontWeight: 700 }} onClick={() => setUndo((v) => { const n = { ...v }; if (n[f.c.id]) delete n[f.c.id]; else n[f.c.id] = true; return n; })}>{fixed ? "원래 문장으로" : "AI가 고친 문장으로"}</button>
+                )}
+              </div>
+            );
+          })}
+          {cur.open_checks.length > 1 && (
+            <ul className="col" aria-label="추가 확인 사유" style={{ gap: 4 }}>
+              {cur.open_checks.slice(1).map((check) => <li key={check.id} className="cap">{check.problem}</li>)}
+            </ul>
+          )}
+        </>
+      );
+    })()}
+    {err && <p className="cap" style={{ color: "var(--ink)" }}>{err}</p>}
+    {edit ? (
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn gray f1" onClick={() => setEdit(null)}>취소</button>
+        <button type="button" className={`btn pri f1${edit.some((v) => !v.trim()) ? " off" : ""}`} style={{ flex: 2 }} disabled={pending || edit.some((v) => !v.trim())} onClick={() => patch(cur, { content: { items: cur.content.items.map((l, i) => ({ ...l, value: edit[i].trim() })) } })}>고친 대로 저장</button>
+      </div>
+    ) : (
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn gray f1" onClick={() => setEdit(shown(cur))}>고치기</button>
+        <button type="button" className="btn pri f1" style={{ flex: 2 }} disabled={pending} onClick={() => { const v = shown(cur); patch(cur, v.some((x, i) => x !== cur.content.items[i].value) ? { content: { items: cur.content.items.map((l, i) => ({ ...l, value: v[i] })) } } : {}); }}>확인했어요</button>
+      </div>
+    )}
+    </section>
+  );
+  return (
+    <>
+      <NotesHeader back={loadInputId(cls, today) || notes.some((note) => note.input_id) ? { to: "/teacher/notes?step=activity", label: "초안 다시 만들기" } : undefined} />
+      <main className="main bb">
+        <NoteSteps at={3} />
+        {q.isError && <Empty title="알림장을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
+        {left.length > 0 && (
+          <>
+            <h2 className="gt">먼저 확인할 아이 <span className="s-now num">{left.length}명</span></h2>
+            <section className="card" aria-labelledby="note-preparation-results">
+              <h3 id="note-preparation-results" className="hl">초안 준비 결과</h3>
+              <p className="cap" style={{ fontSize: 14, lineHeight: 1.5 }}>
+                {recorded ? `아이별 기록을 ${recorded}명 알림장에 반영했어요.` : "아이별 관찰 기록을 반영한 초안이 없어요."} {AGENT.checker}가 확인이 필요한 문장을 골랐어요.
+              </p>
+              <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+                {results.map(({ label, count }) => (
+                  <div key={label} style={{ padding: "10px 4px", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", textAlign: "center" }}>
+                    <dt className="cap">{label}</dt>
+                    <dd className="hl dp num" style={{ margin: "3px 0 0", fontSize: 20 }}>{count}명</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <section className="card flush" aria-label="아이별 확인 사유"><div className="list">
+              {left.map((n) => (
+                <div key={n.id}>
+                  <button type="button" className="li" aria-expanded={n.id === pick} disabled={pending} style={{ width: "100%", textAlign: "left" }} onClick={() => { setPick(n.id === pick ? null : n.id); setEdit(null); }}>
+                    <Face name={kid(n.child_id)?.display_name ?? "?"} photo={kid(n.child_id)?.profile_photo} size={32} />
+                    <div className="f1" style={{ minWidth: 0 }}>
+                      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                        <span className="t">{kid(n.child_id)?.display_name ?? "아이"}</span>
+                        {/* 투약·귀가 확인은 시스템이 보호자 요청으로 만든 것이라 체크 에이전트로 부르지 않는다 */}
+                        {n.open_checks[0].item_key === "medication" || n.open_checks[0].item_key === "pickup"
+                          ? <span className="chip">{n.open_checks[0].item_key === "pickup" ? "귀가 요청" : "투약 요청"}</span>
+                          : <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />{AGENT.checker}</span>}
+                      </div>
+                      <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>
+                        {n.open_checks[0].problem}{n.open_checks.length > 1 && <span className="cap"> 외 {n.open_checks.length - 1}건</span>}
+                      </p>
+                    </div>
+                    <span className="row s-now" style={{ flexShrink: 0, gap: 3, fontSize: 13 }}>
+                      {n.id === pick ? "접기" : "확인"}
+                      <span className="chev" style={{ transform: n.id === pick ? "rotate(90deg)" : undefined }}><Chev /></span>
+                    </span>
+                  </button>
+                  {n.id === pick && checkDetails}
+                </div>
+              ))}
+            </div></section>
+          </>
+        )}
+        {ready && <p className="cap num" role="status" style={{ fontWeight: 700, padding: "0 4px" }}>{AGENT.checker}가 {total}명 초안을 모두 확인했어요.</p>}
+        {ready && <SendPreview notes={q.data ?? []} />}
+      </main>
+    </>
+  );
+}

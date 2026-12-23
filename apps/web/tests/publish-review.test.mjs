@@ -20,7 +20,7 @@ test('[TEST] 공개 거절의 얼굴 수를 보여 주고 기존 아이 지정�
       export const useNotes=()=>({data:[{status:'sent'}]});`,
     '@/app/session': `export const useSession=()=>({user:{classroom_ids:['class']}});`,
     '@/components/ScreenTop': `export const ScreenTop=()=>null;`,
-    '@/components/AiNote': `export const AiLine=()=>null;`,
+    '@/components/AiNote': `export const AiLine=()=>null; export const CheckLine=()=>null;`,
     '@/features/notes/compose/ui': `export const AddPhotoTile=()=>null,InlineAction=()=>null;`,
     '@/components/AuthPhoto': `export const AuthPhoto=()=>null;`,
     '@/components/Dock': `export const Dock=()=>null,PrimaryButton=()=>null,SubButton=()=>null,BackRow=()=>null;`,
