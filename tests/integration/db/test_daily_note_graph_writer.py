@@ -124,7 +124,7 @@ def test_graph_stores_unique_check_ids_then_resolves_and_sends(db_client, teache
     inputs = models["DOCUMENT"].inputs
     expected_children = {str(seed.CHILD), str(seed.demo_id("503"))}
     assert len(inputs) == len(models["CHECKER"].inputs) == len(expected_children)
-    assert all(v["classroom"]["id"] == str(seed.CLASS_STAR) and v["note_date"] == batch()["note_date"] for v in inputs)
+    assert all(v["classroom"] == "만 4세 별빛반" and v["note_date"] == batch()["note_date"] for v in inputs)
     assert {r["request_id"] for v in inputs for r in v["requests"]} == set()
     with seeded_db.connect() as connection:
         stored = connection.execute(text("SELECT open_checks FROM daily_notes WHERE status='needs_check'"))

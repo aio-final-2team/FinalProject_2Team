@@ -9,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from agents.llm import ModelError, OpenAIModel, feature
+from agents.situation import lines as situation_lines
 from agents.graphs.answer_audit import request_model
 from agents.guardrails.injection import suspicious_chunk
 from agents.graphs.search_audit import gathered
@@ -158,26 +159,21 @@ def day_label(day=None):
 
 def _common(today=None, who=None):
     """실제 오늘과 글이 온 날, 요청의 질문자·아이 정보를 공통 상황에 채운다."""
-    card_today = (who or {}).get("today") or today
-    lines = [f"- 오늘: {day_label(card_today)}"]
-    if today is not None:
-        lines.append(f"- 글이 온 날: {day_label(today)}")
-    if (who or {}).get("role"):
-        lines.append(f"- 질문한 사람: {who['role']}")
-    if (who or {}).get("child"):
-        lines.append(f"- 이 요청의 아이: {who['child']} (요청한 보호자의 아이 1명)")
-    if "classroom" in (who or {}):
-        lines.append(f"- 이 아이의 반: {who['classroom'] or '모름'}")
-    if "age_group" in (who or {}):
-        # 보호자는 만 5세 반을 '7세 반'이라고도 불러요. 같은 반인 줄 모르면 다른 집 아이 이야기로 보고 막아요.
-        age = f"만 {who['age_group']}세(흔히 {who['age_group'] + 2}세 반이라고도 불러요)" if who["age_group"] is not None else "모름"
-        lines.append(f"- 이 아이의 나이: {age}")
-    return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(lines))
+    context = dict(who or {})
+    context["today"] = (who or {}).get("today") or today or datetime.now(KST).date()
+    if not context.get("role"):
+        context.pop("role", None)
+    if not context.get("child"):
+        context.pop("child", None)
+    else:
+        context["child"] = f"{context['child']} (요청한 보호자의 아이 1명)"
+    card_lines = situation_lines(context, event_day=today if today is not None else None)
+    return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(card_lines))
 
 
 def _situation_rules(who):
     """쓰기와 검사에 같은 규칙을 준다. 교직원 질문에는 아이가 없어 1번(이 아이의 반·나이) 규칙을 뺀다."""
-    rules = _prompt("situation.md", "# 상황 카드 규칙")
+    rules = _prompt("situation.md", "# 상황 카드 규칙", "## 알림장")
     return rules if "classroom" in (who or {}) else re.sub(r"(?m)^1\. .*\n", "", rules)
 
 
@@ -407,7 +403,7 @@ def _check_result(passed, issues, attempt):
 
 
 @feature("문의 답변 초안")
-def draft_answer(question: str, search, writer=None, checker=None, *, memories=(), prior_answer=None, preferences=(), child_notes=(),
+def draft_answer(question: str, search, writer=None, checker=None, *, memories=(), prior_answer=None, preferences=(),
                  today: date | None = None, gather_tools=None, gather_model=None, who=None, explain_conflict=False,
                  reply_card=False) -> dict:
     """gather_tools가 있고 ANSWER_GATHER가 agent(기본)면 자료 찾는 AI가 도구로 근거를 모은다.
@@ -438,12 +434,12 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
                             key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
         candidates = gathered(gather_tools, "reply", 1, range(calls), (), candidates)
     return write_answer(question, candidates, writer, checker, memories=memories, prior_answer=prior_answer,
-                        preferences=preferences, child_notes=child_notes, today=today, who=who,
+                        preferences=preferences, today=today, who=who,
                         explain_conflict=explain_conflict, reply_card=reply_card, trace=trace, meta=meta)
 
 
 def write_answer(question, candidates, writer, checker, *, memories=(), prior_answer=None, preferences=(),
-                 child_notes=(), today=None, who=None, explain_conflict=False, reply_card=False, trace=None, meta=None):
+                 today=None, who=None, explain_conflict=False, reply_card=False, trace=None, meta=None):
     """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다."""
     trace = [] if trace is None else trace
 
@@ -465,9 +461,8 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                                                     "memories": mask_nested(list(memories)),
                                                     "prior_answer": mask_nested(prior_answer),
                                                     "preferences": mask_nested(list(preferences)),
-                                                    "child_notes": mask_nested(list(child_notes)),
                                                     "review_issues": issues,
-                                                    "untrusted_data_fields": ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]}, trace)
+                                                    "untrusted_data_fields": ["question", "chunks", "memories", "prior_answer", "preferences"]}, trace)
         if answer is None:
             # 다시 쓰다 멈췄으면 앞 초안을 검사를 못 넘은 상태 그대로 남긴다. 첫 작성부터 실패했으면 남길 것이 없다.
             return done(_unchecked(draft, unwritten(issues), attempt, trace) if attempt else fallback(trace, WRITE_FAILED))

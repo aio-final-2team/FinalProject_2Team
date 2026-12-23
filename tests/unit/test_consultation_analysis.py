@@ -37,7 +37,8 @@ def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
     monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
     monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(
         claim=lambda _: {"id": uuid4(), "audio_path": path.name, "created_at": datetime.now(KST)},
-        finish=lambda *args, **kwargs: writes.append(kwargs), guardian_of=lambda _: SimpleNamespace(role="parent")))
+        finish=lambda *args, **kwargs: writes.append(kwargs), guardian_of=lambda _: SimpleNamespace(role="parent"),
+        other_child_names=lambda _: []))
     monkeypatch.setattr(notes, "complete", lambda guardian: True)
     monkeypatch.delenv("LLM_MODEL_TRANSCRIBE", raising=False)
     notes.run(uuid4())
@@ -49,6 +50,51 @@ def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
     assert calls[-1]["model"] == "[TEST] custom-transcriber"
 
 
+def test_analyze_stub_runs_without_a_situation_card(monkeypatch):
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="stub"))
+    monkeypatch.setattr(notes, "media", SimpleNamespace(path=lambda _: "fixture-audio"))
+    monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(other_child_names=lambda _: []))
+    monkeypatch.setattr(analysis, "transcribe", lambda path, *, stub: "담임: [TEST] 상담 대화")
+    observed = []
+
+    def summarize(transcript, *, stub, day, who=None, names=()):
+        observed.append((stub, who))
+        return {"summary": "요약", "parent_concerns": [], "agreed_actions": [],
+                "sensitive_mentions": [], "follow_up_date": None}
+
+    monkeypatch.setattr(analysis, "summarize", summarize)
+    monkeypatch.setattr(notes.audit, "model_run", lambda *_: nullcontext())
+    result = notes.analyze({"id": uuid4(), "audio_path": "fixture", "created_at": datetime.now(KST)})
+    assert result["content"]["summary"] == "요약"
+    assert observed == [(True, {})]
+
+
+def test_summary_reads_relative_dates_from_the_booked_day_not_the_upload_day(monkeypatch):
+    """22일 상담의 녹음을 23일에 올려도 '내일'은 23일이에요. 예약보다 먼저 올리면 올린 날을 써요."""
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="stub"))
+    monkeypatch.setattr(notes, "media", SimpleNamespace(path=lambda _: "fixture-audio"))
+    monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(other_child_names=lambda _: []))
+    monkeypatch.setattr(analysis, "transcribe", lambda path, *, stub: "담임: [TEST] 내일 연락드릴게요")
+    monkeypatch.setattr(notes.audit, "model_run", lambda *_: nullcontext())
+    days = []
+
+    def summarize(transcript, *, stub, day, who=None, names=()):
+        days.append(day)
+        return {"summary": "요약", "parent_concerns": [], "agreed_actions": [],
+                "sensitive_mentions": [], "follow_up_date": None}
+
+    monkeypatch.setattr(analysis, "summarize", summarize)
+    uploaded = datetime(2026, 12, 23, 9, tzinfo=KST)
+    for booked in (22, 24):
+        notes.analyze({"id": uuid4(), "audio_path": "fixture", "created_at": uploaded,
+                       "who": {"event_day": uploaded.date().replace(day=booked)}})
+    assert [day.day for day in days] == [22, 23]
+
+
 def test_direct_consultation_summary_masks_transcript(monkeypatch):
     sent = []
 
@@ -57,9 +103,11 @@ def test_direct_consultation_summary_masks_transcript(monkeypatch):
             assert role == "DOCUMENT"
 
         def json(self, system, user):
-            sent.append(json.loads(user))
+            sent.append((system, json.loads(user)))
             return {"summary": "가상 요약"}
 
     monkeypatch.setattr(analysis, "OpenAIModel", Summary)
     analysis.summarize("보호자 010-1234-5678", stub=False, day=datetime.now(KST).date())
-    assert sent[0]["transcript"] == "보호자 [전화번호]"
+    system, user = sent[0]
+    assert user["transcript"] == "보호자 [전화번호]"
+    assert "- 상담한 날:" in system and "- 글이 온 날:" not in system

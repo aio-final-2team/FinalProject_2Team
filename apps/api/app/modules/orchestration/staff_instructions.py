@@ -23,7 +23,7 @@ from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.accounts.onboarding import _roster_classroom
 from app.modules.consents import consents
-from app.modules.consultations import notes, preparation, slots
+from app.modules.consultations import audit, notes, preparation, slots
 from app.modules.documents import ports, reply_service, tools
 from app.modules.orchestration import entry, store
 from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, WorkItem
@@ -208,7 +208,9 @@ def _run(owners, event, data, draft):
     available = _schedule(supervisor.mask_request_names(body, names), scope.today) if "consultation" in jobs else None
 
     def summarize(incident, item):
-        draft.update(preparation.text_draft(data.transcript, scope.today, names=names))
+        with transaction() as conn:
+            who = audit.situation_card(conn, event.org_id, scope.child_id, scope.classroom_id)
+        draft.update(preparation.text_draft(data.transcript, scope.today, names=names, who=who))
         return preparation.summary_review(incident, item)
 
     schedule = SimpleNamespace(consult_prep=_prepare, consult_slots=available, summarize_consultation=summarize)
