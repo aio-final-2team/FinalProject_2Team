@@ -274,7 +274,7 @@ def test_graph_timeout_keeps_children_that_finished(db_client, teacher, graph_mo
 
 
 def test_graph_leaves_family_only_memo_to_teacher_after_one_rewrite(db_client, teacher, graph_models):
-    """가정사만 적힌 메모를 규칙대로 비우면 실패가 아니라 검사 AI가 남긴 확인으로 간다. 다시 쓰기는 한 번만(AUDIT 12번)."""
+    """가정사만 적힌 메모를 규칙대로 비우면 다시 쓰기는 한 번만 하고, 옮기지 않았다는 것을 선생님에게 함께 알린다."""
     def writer(value):
         return {"child": None, "requests": []}
 
@@ -286,7 +286,8 @@ def test_graph_leaves_family_only_memo_to_teacher_after_one_rewrite(db_client, t
     listed = notes(db_client, teacher, draft(db_client, teacher, [{"child_id": str(seed.CHILD), "memo": "[TEST] 집에 일이 있대요"}]))
     child = next(n for n in listed if n["child_id"] == str(seed.CHILD))
     assert child["status"] == "needs_check"
-    assert [c["kind"] for c in child["open_checks"]] == ["sensitive"]
+    assert [c["kind"] for c in child["open_checks"]] == ["sensitive", "return_limit"]
+    assert child["open_checks"][1]["problem"] == "선생님 메모를 알림장에 옮기지 않았어요."
     assert sum(v["child_memo"] == "[TEST] 집에 일이 있대요" for v in models["DOCUMENT"].inputs) == 2
 
 
@@ -311,7 +312,7 @@ def test_family_only_memo_does_not_hide_medication_check_from_teacher(db_client,
     assert target["status"] == "needs_check"
     kinds = {(c["item_key"], c["kind"]) for c in target["open_checks"]}
     assert ("child", "sensitive") in kinds and any(key == "medication" for key, _ in kinds)
-    assert not any(kind in ("return_limit", "draft_failed") for _, kind in kinds)
+    assert ("child", "return_limit") in kinds and not any(kind == "draft_failed" for _, kind in kinds)
     assert sum(v["child_memo"] == "[TEST] 집에 일이 있대요" for v in models["DOCUMENT"].inputs) <= 2
 
 

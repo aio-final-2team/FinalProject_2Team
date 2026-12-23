@@ -52,6 +52,7 @@ PROBLEM = {
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
     "return_limit": "AI가 두 번 고쳐도 남은 문제가 있어요.",
     "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+    "return_limit_held": "선생님 메모를 알림장에 옮기지 않았어요.",
     "request_missed": "보호자 요청이 초안에 없어요.",
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
@@ -69,6 +70,7 @@ ACTION = {
     "check_failed": "직접 읽고 확인해 주세요.",
     "return_limit": "직접 확인해 주세요.",
     "return_limit_memo": "메모를 보고 직접 넣어 주세요.",
+    "return_limit_held": "보호자에게 알릴 내용이면 직접 써 주세요.",
     "request_missed": "요청 내용을 넣어 주세요.",
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
@@ -329,10 +331,9 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         if care_memo and not memo_has_other and not memo_has_other_code:
             missing_memo = False
         found = unique(found)
-        # 검사 AI가 이 아이 메모에 까닭이 있는 확인(가정사·혼자 보는 메모 등)을 남겼는데 한 번 다시 써도 아이 줄이 빈 채면,
-        # 규칙대로 비운 것이다. 실패(다시 쓰기 한도)로 보지 않고 그 확인을 선생님에게 넘긴다(AUDIT 12번).
-        if missing_memo and attempt >= 1 and any(f["item_key"] == "child" and f["kind"] in MODEL_KINDS for f in found):
-            missing_memo = False
+        # 검사 AI가 까닭이 있는 확인(가정사·다친 일 등)을 남겼는데 한 번 다시 써도 아이 줄이 비면 일부러 비운 것으로 보고 그만 쓴다.
+        # 선생님이 모르고 지나치지 않게, 메모가 알림장에 안 들어갔다는 것은 꼭 함께 알린다.
+        held = missing_memo and attempt >= 1 and any(f["item_key"] == "child" and f["kind"] in MODEL_KINDS - RETURN_KINDS for f in found)
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
             issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
@@ -346,8 +347,9 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
             return result(child, common, own, found, trace, "handoff", "check_failed")
         if not issues:
             return result(child, common, own, found, trace, "needs_check" if found else "done")
-        if attempt == MAX_RETURNS:
-            found.append(new_check("child", "return_limit", why="return_limit_memo" if missing_memo else None))
+        if attempt == MAX_RETURNS or (held and len(issues) == 1):
+            why = "return_limit_held" if held else "return_limit_memo" if missing_memo else None
+            found.append(new_check("child", "return_limit", why=why))
             return result(child, common, own, found, trace, "handoff", "return_limit")
         trace.append({"step": "return", "attempt": attempt, "kinds": [f["kind"] for f in issues]})
     raise AssertionError("unreachable")
