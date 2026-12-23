@@ -2891,6 +2891,8 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | `items[].target` | 응답 | object | 항상 | 불가 | work_type·source_kind·source_id와 card_id·daily_note_id·consultation_note_id(null 가능) | 검토가 가리키는 업무와 원본 |
 | `items[].allowed_actions` | 응답 | string[] | 항상 | 빈 목록 가능 | action과 같은 값 | 지금 이 사람이 할 수 있는 동작 |
 | `items[].child_name`·`request_preview` | 응답 | string 또는 null | 항상 | null 가능 | request_preview는 첫 줄 40자까지, 민감정보를 가림 | 아이 이름과 요청 요지 |
+| `items[].reason_note` | 응답 | string | 있을 때만 | 칸 자체가 빠짐 | 내부 코드·보호자 글·답장 초안은 빼고, 다른 아이 이름과 번호는 가림 | 담당 에이전트가 적은 확인 이유. 화면은 `reason` 대신 이 글을 보여 줌 |
+| `items[].preparation` | 응답 | object | 상담 준비이고 자료가 있을 때만 | 칸 자체가 빠짐 | `{summaries[],observations[]}`, 지금 예약 담임만 | 상담 준비로 모은 이전 상담 요약과 요즘 관찰 |
 | `items[].event_check` | 응답 | object 또는 null | 항상 | null 가능 | `{document_id,document_title,conflicts[]}` | 행사 날짜 충돌을 원장에게 보고할 때만 |
 | `followup_request_id` | 응답 | UUID 또는 null | 항상 | null 가능 | create_followup 때만 값이 있음 | 새로 만든 요청 |
 

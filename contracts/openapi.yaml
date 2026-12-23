@@ -14481,6 +14481,25 @@ components:
       - size
       - items
       title: ReviewList
+    ReviewPreparation:
+      properties:
+        summaries:
+          items:
+            type: string
+          type: array
+          title: Summaries
+          description: 이전에 확정한 상담 요약
+        observations:
+          items:
+            type: string
+          type: array
+          title: Observations
+          description: 요즘 관찰 기록
+      type: object
+      required:
+      - summaries
+      - observations
+      title: ReviewPreparation
     ReviewResult:
       properties:
         id:
@@ -15384,6 +15403,11 @@ components:
           type: array
           title: Missing Fields
           description: 상담 준비의 빈 입력 코드(현재 예약 담임만). 원문은 포함하지 않아요
+        preparation:
+          anyOf:
+          - $ref: '#/components/schemas/ReviewPreparation'
+          - type: 'null'
+          description: 상담 준비로 모은 자료(현재 예약 담임만). 다른 아이 이름과 번호는 가려요
         child_name:
           anyOf:
           - type: string
@@ -15395,6 +15419,12 @@ components:
           - type: 'null'
           title: Request Preview
           description: 접수 글의 맡은 구간 또는 정정 초안 첫 줄을 가린 뒤 40자로 자른 요지
+        reason_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason Note
+          description: 담당이 남긴 확인 이유. 내부 코드·보호자 글·답장 초안은 빼고 다른 아이 이름과 번호는 가려요
         event_check:
           anyOf:
           - $ref: '#/components/schemas/EventReview'
