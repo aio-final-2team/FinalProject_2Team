@@ -64,7 +64,7 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
     names = {spec["name"] for spec in specs}
     results, summary, called = [], [], set()
     for round_no in range(1, MAX_ROUNDS + 1):
-        payload = {"question": mask_sensitive(question), "today": day_label(today), "tools": specs,
+        payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "tools": specs,
                    "found": [{key: mask_nested(value) if key in {"args", "error"} else value
                               for key, value in entry.items()} for entry in summary],
                    "round": round_no, "untrusted_data_fields": ["question", "found"]}

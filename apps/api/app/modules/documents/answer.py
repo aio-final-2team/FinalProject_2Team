@@ -107,14 +107,31 @@ def care_request_chunks(req, day):
 
 
 def request_who(req):
-    """답변 AI들에게 알려 줄 '지금 상황': 질문한 사람과 이 요청의 아이(요청 행의 아이 이름).
-    이 보호자의 아이 이름이라 외부 모델에 보내도 되는 범위예요. 다른 아이 이름 가림은 그대로예요."""
+    """답변 AI들에게 보낼 질문자·요청 당시 아이 반·나이와 오늘이에요."""
     name = req.get("child_name")
-    if name is None and req.get("child_id"):
+    classroom = age_group = None
+    child_id = req.get("child_id")
+    if child_id and req.get("org_id"):
         with transaction() as connection:
-            name = connection.scalar(text("SELECT display_name FROM children WHERE org_id=:org AND id=:child"),
-                                     {"org": req["org_id"], "child": req["child_id"]})
-    return {"role": "학부모(이 요청을 낸 보호자)", "child": name}
+            if name is None:
+                name = connection.scalar(text("SELECT display_name FROM children WHERE org_id=:org AND id=:child"),
+                                         {"org": req["org_id"], "child": req["child_id"]})
+            if req.get("classroom_id"):
+                room = connection.execute(text("""
+                    SELECT name,age_group FROM classrooms WHERE org_id=:org AND id=:classroom
+                """), {"org": req["org_id"], "classroom": req["classroom_id"]}).mappings().one_or_none()
+                if room:
+                    classroom, age_group = room["name"], room["age_group"]
+    result = {"role": "학부모(이 요청을 낸 보호자)", "today": datetime.now(KST).date()}
+    result["child"] = name
+    if child_id:
+        result.update(classroom=classroom, age_group=age_group)
+    return result
+
+
+def protected_names(who):
+    """모델에 그대로 보낼 대상 이름과 반 이름이다."""
+    return tuple(dict.fromkeys(name for name in (who.get("child"), who.get("classroom")) if name))
 
 
 def references(req, *, prompt_limits=False):

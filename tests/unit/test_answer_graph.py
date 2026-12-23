@@ -488,8 +488,8 @@ def test_writer_and_checker_get_the_day_the_question_was_asked():
     for system, payload in [*writer.seen, *checker.seen]:
         assert "{today}" not in system
         assert "오늘: 2026-11-18(수)" in system
-        assert payload["today"] == "2026-11-18(수)"
-    assert "today 기준 날짜로 바꿔 읽는다" in writer.seen[0][0]
+        assert payload["asked_on"] == "2026-11-18(수)"
+    assert "asked_on은 이 질문을 받은 날이다" in writer.seen[0][0]
 
 
 def test_today_defaults_to_korea_date(monkeypatch):

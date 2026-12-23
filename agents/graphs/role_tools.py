@@ -130,12 +130,14 @@ def _asked_date(quote, day, today, received, *, forecast=False):
     if explicit and day != explicit:
         return None
     if not explicit and not weekdays:
-        # 분류 시각에 환산한 상대 날짜를 실제 질문을 받은 한국 날짜로 되돌린다.
+        # '어제' 같은 말은 상황 카드의 글이 온 날로 읽는다. 모델이 처리하는 날로 환산했으면 글이 온 날로 되돌린다.
         offsets = {-n for word, n in RELATIVE_DAYS if word in quote}
         offsets.update(n for word, n in public_sources.RELATIVE_DAYS.items() if word in quote)
-        if (day - today).days not in (offsets or {0}):
-            return None
-        day = received + (day - today)
+        offsets = offsets or {0}
+        if (day - received).days not in offsets:
+            if (day - today).days not in offsets:
+                return None
+            day = received + (day - today)
     return day if since <= day <= until else None
 
 
