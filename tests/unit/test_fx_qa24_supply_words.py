@@ -23,6 +23,8 @@ COMMON = [
     "좋아하는 그림책 한 권을 가져와 주세요", "마스크 두 장을 가방에 넣어 주세요", "비 오는 날을 대비해 우산을 챙겨 주세요",
     "수건 한 장을 보내 주세요", "간식 도시락을 준비해 주세요", "양치 도구를 챙겨 보내 주세요",
 ]
+# 문서에서 행사 날짜와 같은 줄에 있지만 다른 문장에 적힌 준비물
+OTHER_SENTENCE = ["내일 물통", "내일 실내화 가방", "크리스마스 행사에 쓸 양말", "내일 원 가방", "내일 흰 양말"]
 
 
 def lookup_for(room):
@@ -48,7 +50,14 @@ def test_common_supply_sentences_have_no_date_check(room):
 
 
 @pytest.mark.parametrize("room", ROOMS.values(), ids=ROOMS.keys())
-@pytest.mark.parametrize("sentence", ["12월 19일 재롱잔치 의상", "12월 22일 크리스마스 선물"])
+@pytest.mark.parametrize("sentence", OTHER_SENTENCE)
+def test_item_beside_event_date_has_no_check(room, sentence):
+    assert teacher_supplies_check(DAY, sentence, lookup_for(room)) is None
+
+
+@pytest.mark.parametrize("room", ROOMS.values(), ids=ROOMS.keys())
+@pytest.mark.parametrize("sentence", ["12월 19일 재롱잔치 의상", "12월 22일 크리스마스 선물", "12/23(목) 크리스마스 선물",
+                                      "내일 김장 체험", "12월 19일 재롱잔치 흰 양말"])
 def test_real_date_conflict_still_held(room, sentence):
     hold = teacher_supplies_check(DAY, sentence, lookup_for(room))
     assert hold and hold.code.value == "H1"

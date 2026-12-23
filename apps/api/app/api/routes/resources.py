@@ -7,12 +7,15 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, Response, UploadFile
 
 from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn
+from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionResponse
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
                                   MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse)
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
+from app.core.access_log import viewed
+from app.core import config
 from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
 from app.core.errors import ApiError
 from app.core.features import optional_feature
@@ -59,6 +62,42 @@ def draft_notes(body: NoteDraftIn, response: Response, background_tasks: Backgro
     return result
 
 
+def closing_teacher(user: CurrentUser = Depends(note_roles("teacher"))):
+    # mock에는 마감·정정 저장소가 없다. 실제 DB 창구만 연다.
+    if config.settings.data_backend != "db":
+        raise ApiError(404, "NOT_FOUND")
+    return user
+
+
+@router.post("/daily-notes/close", status_code=202, response_model=DraftResponse,
+             responses={200: {"model": DraftResponse}, **errors(401, 403, 404, 409, 422)},
+             description="A 전용 빈 마감 신호. child_id를 생략하면 반 전체를 마감하며 같은 신호는 200으로 답해요.")
+def close_notes(body: NoteCloseIn, response: Response, background_tasks: BackgroundTasks,
+                user: CurrentUser = Depends(closing_teacher)):
+    result, created = backend.notes.draft(user, body, background_tasks, closing=True, child_id=body.child_id)
+    if not created:
+        response.status_code = 200
+    return result
+
+
+@router.post("/daily-notes/revisions", status_code=202, response_model=DraftResponse,
+             responses={200: {"model": DraftResponse}, **errors(401, 403, 404, 409, 422)},
+             description="A 전용 활동 접수. 이미 발송한 날이면 비공개 정정 후보만 만들며 발송본은 바꾸지 않아요.")
+def propose_note_revision(body: NoteRevisionIn, response: Response, background_tasks: BackgroundTasks,
+                          user: CurrentUser = Depends(closing_teacher)):
+    result, created = backend.notes.draft(user, body, background_tasks, closing=True, child_id=body.child_id)
+    if not created:
+        response.status_code = 200
+    return result
+
+
+@router.get("/daily-notes/revisions/{review_id}", response_model=NoteRevisionResponse,
+            responses=errors(401, 403, 404, 422),
+            description="담당 교사만 최신 근거로 정정 후보를 읽어요. 설정을 끈 뒤에도 기존 후보는 조회할 수 있어요.")
+def note_revision(review_id: UUID, user: CurrentUser = Depends(closing_teacher)):
+    return backend.notes.revision(user, review_id)
+
+
 @router.get("/daily-notes/drafts/{input_id}", response_model=DraftResponse, responses=errors(401, 403, 404, 422))
 def draft_status(input_id: UUID, user: CurrentUser = Depends(note_roles("teacher"))):
     return backend.notes.draft_view(backend.notes.input_in_scope(user, input_id))
@@ -99,7 +138,7 @@ def saved_answer_status(answer_id: UUID, body: SavedAnswerStatusIn,
 @router.get("/daily-notes", response_model=NoteList, responses=errors(401, 403, 404, 422))
 def note_list(date: Date, classroom_id: UUID | None = None, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
               sort: Sort = "-created_at", user: CurrentUser = Depends(note_user)):
-    return backend.notes.list_notes(user, date, classroom_id, page, size, sort)
+    return viewed("daily_note", backend.notes.list_notes(user, date, classroom_id, page, size, sort))
 
 
 @router.patch("/daily-notes/{note_id}", response_model=NoteResponse, responses=errors(401, 403, 404, 409, 422))

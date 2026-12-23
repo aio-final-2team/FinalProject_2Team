@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AGENT } from "@/domain/agentNames";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { useClassPhotos, type PhotoDay } from "@/api/classPhotos";
@@ -186,7 +187,7 @@ export default function PhotosV2() {
       </header>
       <main className="main">
         {done && <p className="ai" role="status"><img src="/v2/on.svg" alt="" /><span>{done}</span></p>}
-        <section className="card" aria-label="사진 AI가 한 일과 지금 할 일" style={{ gap: 10 }}>
+        <section className="card" aria-label={`${AGENT.photo}가 한 일과 지금 할 일`} style={{ gap: 10 }}>
           <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
             <img src="/v2/on.svg" alt="" style={{ width: 22, height: 22, flex: "none", marginTop: 1 }} />
             <p className="fn" style={{ margin: 0 }}><b>사진 AI</b> {aiLine}</p>
@@ -205,7 +206,7 @@ export default function PhotosV2() {
         <section ref={destinationRef} className="card tight" aria-label="사진 올리는 순서" style={{ gap: 0, paddingTop: 2, paddingBottom: 2, scrollMarginTop: 12, boxShadow: destinationStep && currentStep === 3 ? "inset 0 0 0 2px var(--blue)" : undefined }}>
           <Step n={1} title="사진 올리기" state={items.length ? "done" : "now"} note={items.length ? `오늘 ${items.length}장 올렸어요` : "한 번에 20장까지 올릴 수 있어요"} />
           <div style={{ height: 1, background: "var(--sep)" }} />
-          <Step n={2} title="사진 속 아이 확인" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? "사진을 올린 뒤 확인해요" : processing ? "사진 AI가 얼굴을 살펴보고 있어요" : review.length ? `이름을 확인할 얼굴 ${review.length}개` : "확인을 마쳤어요"} />
+          <Step n={2} title="사진 속 아이 확인" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? "사진을 올린 뒤 확인해요" : processing ? `${AGENT.photo}가 얼굴을 살펴보고 있어요` : review.length ? `이름을 확인할 얼굴 ${review.length}개` : "확인을 마쳤어요"} />
           <div style={{ height: 1, background: "var(--sep)" }} />
           <Step n={3} title="보낼 곳 선택" state={currentStep === 3 ? "now" : "wait"} note={currentStep < 3 ? "얼굴 확인을 마치면 고를 수 있어요" : "고른 곳에 맞는 사진만 보여 드려요"} />
           {currentStep === 3 && (

@@ -32,11 +32,12 @@ def guardian_of(note):
 @contextmanager
 def edit(user, booking_id, *, for_upload=False):
     with store._lock:
-        _, req = _booking(user, booking_id)
+        booking, req = _booking(user, booking_id)
         state = store.state()
         original = state.consultation_notes.get(booking_id)
         box = {"note": deepcopy(original)}
         if for_upload:
+            box["booking_status"] = booking.status
             parent = state.users.get(req.requester_id)
             box["guardian_ai_consent"] = _consented(state, req, user.org_id, parent)
             box["guardian"] = parent
@@ -61,7 +62,8 @@ def finish(note_id, *, pending=False, **changes):
             note.update(deepcopy(changes), updated_at=datetime.now(KST))
 
 
-def expire(before):
+def expire(keep):
+    before = datetime.now(KST) - keep
     with store._lock:
         notes = store.state().consultation_notes
         old = [key for key, note in notes.items() if note["status"] != "confirmed" and note["created_at"] < before]

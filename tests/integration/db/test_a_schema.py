@@ -12,10 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from agents.graphs.role_policy import ReviewKind
 from agents.graphs.work_types import ROUTES, Role, WorkType
 from app.mock import seed
+from app.modules.notifications import audit as notification_audit
 from app.modules.orchestration.interfaces import HoldCode
 from db.seeds.consultations import seed_consultations
 from db.seeds.demo import seed_demo
-from tests.integration.db.test_migrations import HEAD_CATALOG, catalog, schema_dump
+from tests.integration.db.test_migrations import CATALOG_0037, CATALOG_0038, HEAD_CATALOG, catalog, schema_dump
 
 WORK = {"agent_dispatch", "agent_holds"}
 REVIEWS = {"agent_reviews", "event_checks"}
@@ -40,19 +41,33 @@ def test_empty_round_trip(db_engine, alembic_config):
     after = schema_dump()
     with db_engine.connect() as conn:
         assert tables(conn) == original | WORK | REVIEWS
+        assert dict(catalog(conn)) == CATALOG_0037
+    command.upgrade(alembic_config, "0038")
+    transcripts = schema_dump()
+    with db_engine.connect() as conn:
+        assert dict(catalog(conn)) == CATALOG_0038
+    command.upgrade(alembic_config, "head")
+    latest = schema_dump()
+    with db_engine.connect() as conn:
         assert dict(catalog(conn)) == HEAD_CATALOG
+    command.downgrade(alembic_config, "0038")
+    assert schema_dump() == transcripts
+    command.downgrade(alembic_config, "0037")
+    assert schema_dump() == after
     command.downgrade(alembic_config, "0036")
     assert schema_dump() == middle
     command.downgrade(alembic_config, "0035")
     assert schema_dump() == before
     command.upgrade(alembic_config, "head")
-    assert schema_dump() == after
+    assert schema_dump() == latest
 
 
-def test_existing_rows_unchanged(db_engine, alembic_config):
+def test_existing_rows_unchanged(db_engine, alembic_config, monkeypatch):
     def counts(conn):
         return {name: conn.scalar(select(func.count()).select_from(table(name))) for name in tables(conn)}
 
+    # [TEST] 0035 스키마에는 알림 미룸 사건(0046)이 없어요. 근무 시간 밖에 시드를 넣어도 옛 판에 그 기록을 쓰지 않게 해요.
+    monkeypatch.setattr(notification_audit, "deferred", lambda *_, **__: None)
     command.downgrade(alembic_config, "base")
     command.upgrade(alembic_config, "0035")
     with db_engine.begin() as conn:

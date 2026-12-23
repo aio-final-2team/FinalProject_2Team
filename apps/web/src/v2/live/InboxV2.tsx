@@ -20,7 +20,7 @@ type CardItem = { id: string; status: string; status_label: string; child_name: 
 const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.request_type === "consultation" ? "시간 확정" : "답장 확인");
 const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
 type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
-const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원" };
+const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
 const TABS = [
   { k: "needs_review", label: "선생님 차례", cls: "s-now" },
   { k: "in_progress", label: "대기 중", cls: "s-wait" },
@@ -123,6 +123,7 @@ export default function InboxV2() {
             ))}
           </section>
         )}
+        <Link to="/teacher/old/inbox?filter=review" className="txtbtn" style={{ alignSelf: "center", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 2, color: "var(--ink2)", fontSize: 14, fontWeight: 600 }}>판단 필요·보류한 글 보기<Chev /></Link>
       </main>
     </>
   );

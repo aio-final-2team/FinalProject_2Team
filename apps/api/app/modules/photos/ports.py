@@ -111,7 +111,7 @@ def _save(conn, photo, children, consented, score, faces):
 
 
 def _check_scope(conn, org_id, scope):
-    actor = users.get_user(scope.actor_id)
+    actor = users.get_user(scope.actor_id, conn)
     if scope.org_id != org_id or scope.guardian_id or not actor or actor.role not in ("teacher", "director"):
         raise PermissionError("같은 원 교직원 전용")
     build_scope(conn, org_id, actor, classroom_id=scope.classroom_id, child_id=scope.child_id)
@@ -188,12 +188,14 @@ def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple
     return _results(conn, org_id, scope, ids=photo_ids)
 
 
-def activity_photos(conn, user, scope, photo_ids):
+def activity_photos(conn, user, scope, photo_ids, record=None):
     """활동 제안에 쓸 수 있는 사진을 교사가 고른 순서대로 읽는다."""
     from app.modules.photos.class_photos import checked
 
     rows = photo_results(conn, user.org_id, scope, tuple(photo_ids))
     by_id = {r["id"]: checked(conn, user, r["id"]) for r in rows}
+    if record:
+        record(rows)
     return [by_id[key] for key in photo_ids if key in by_id]
 
 

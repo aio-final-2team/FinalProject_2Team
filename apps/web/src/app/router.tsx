@@ -34,6 +34,7 @@ const NewRequestPage = lazy(() => import("@/features/parent/NewRequestPage").the
 const NotificationsPage = lazy(() => import("@/features/parent/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
 const RequestDetailPage = lazy(() => import("@/features/parent/RequestDetailPage").then((m) => ({ default: m.RequestDetailPage })));
 const RequestsPage = lazy(() => import("@/features/parent/RequestsPage").then((m) => ({ default: m.RequestsPage })));
+const FaceEnrollment = lazy(() => import("@/features/face/FaceEnrollment").then((m) => ({ default: m.FaceEnrollment })));
 import { ParentLayout } from "@/layouts/ParentLayout";
 import { StaffLayout } from "@/layouts/StaffLayout";
 const StateView = lazy(() => import("@/components/StateView").then((m) => ({ default: m.StateView })));
@@ -184,6 +185,9 @@ export const router = createBrowserRouter([
       { path: "photos/faces", element: <V2Frame><FacesV2 /></V2Frame> },
       { path: "inbox/ai/:requestId", element: <V2Frame><AiAnsweredV2 /></V2Frame> }, /* 12/22 AI가 바로 답한 문의(v2) */
       { path: "inbox/:cardId", element: <V2Frame><ThreadV2 /></V2Frame> },
+      /* 12/22 태웅님 #569 점검: 새 받은함에 없는 판단 필요·보류·거절은 옛 받은함에서 */
+      { path: "old/inbox", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
+      { path: "old/inbox/:cardId", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
     ],
   },
   {
@@ -222,6 +226,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="home" replace /> },
       { path: "home", element: <ParentHome /> },
+      { path: "children/:childId/face-enrollment", element: <FaceEnrollment /> },
       { path: "notifications", element: <NotificationsPage /> },
       { path: "memory", element: <MemoryPage role="parent" /> },
       { path: "feed", element: <FeedScreen role="parent" /> },

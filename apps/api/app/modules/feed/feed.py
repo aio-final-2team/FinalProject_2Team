@@ -10,6 +10,7 @@ from app.core import class_photos as class_photo_rules, config, feed as rules, f
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.access_log import mark
 from app.core.request_id import active_trace_id
 from app.modules.notifications.notifications import enqueue
 
@@ -268,7 +269,8 @@ def create(user, lane, target_id, body, uploads):
             detected = [class_photo_rules.detect(data) for data, _, _ in uploads]
             engine.lock_org(connection, user.org_id)
             _, consented = engine.context(connection, user.org_id)
-            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org "
+                                              "AND source IS DISTINCT FROM 'enrollment' ORDER BY id"),
                                          {"org": user.org_id}).mappings().all()
             post = dict(connection.execute(text("""
                 INSERT INTO feed_posts(org_id,lane,classroom_id,author_id,body)
@@ -299,7 +301,7 @@ def create(user, lane, target_id, body, uploads):
                     connection.execute(text("""
                         INSERT INTO feed_photo_children(photo_id,org_id,child_id) VALUES (:photo,:org,:child)
                     """), {"photo": photo_id, "org": user.org_id, "child": child_id})
-            event = record(connection, user, "feed_post_created", post_id=str(post["id"]))
+            event = record(connection, user, "feed_post_created", post_id=str(post["id"]), similar_pairs=grouped.pairs)
             for group in grouped:
                 for i in group:
                     connection.execute(text("UPDATE feed_photos SET similar_photo_ids=:ids WHERE id=:id"),
@@ -337,10 +339,14 @@ def album(user, lane, target_id, child_id, page, size, sort):
 
 def file(user, photo_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT post_id,org_id FROM feed_photos WHERE id=:id"),
+        row = connection.execute(text("""SELECT f.post_id,f.org_id,p.lane FROM feed_photos f
+            JOIN feed_posts p ON (p.org_id,p.id)=(f.org_id,f.post_id) WHERE f.id=:id"""),
                                  {"id": photo_id}).mappings().one_or_none()
         if row is None:
+            mark(resource="feed_photo")
             deny(user, photo_id, 404)
+        lane = "neighborhood" if row["org_id"] != user.org_id else row["lane"]
+        mark(resource=f"feed_photo.{lane}", result="denied")
         if row["org_id"] != user.org_id:
             region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
             if not config.settings.optional_features or user.role != "parent" or not region or not region.strip():

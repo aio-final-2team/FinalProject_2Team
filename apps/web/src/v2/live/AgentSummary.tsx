@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -13,7 +14,7 @@ import { SymbolMark } from "@/components/Brand";
  * 숫자는 팀 API: 알림장 확인 필요(daily-notes status), 답장 초안(cards needs_review), 얼굴 확인·정리 중(class-photos), 일정 확인(calendar conflict).
  */
 type Row = { who: string; line: string; wait: number; ready: number; working?: boolean; to: string };
-const WAIT_OF: Record<StaffReview["kind"], string> = { reply_draft: "답변 AI", needs_info: "답변 AI", daily_note: "알림장 AI", consult_slots: "스케줄 AI", consult_summary: "AI", director_report: "AI" };
+const WAIT_OF: Record<StaffReview["kind"], string> = { reply_draft: AGENT.reply, needs_info: AGENT.reply, daily_note: AGENT.note, consult_slots: AGENT.schedule, consult_summary: "AI", director_report: "AI" };
 const rank = (r: Row) => (r.wait ? 0 : r.ready ? 1 : r.working ? 2 : 3);
 
 function Chip({ r }: { r: Row }) {
@@ -39,14 +40,14 @@ export function AgentSummary() {
   const wait = (who: string) => reviews.filter((r) => WAIT_OF[r.kind] === who).length;
   const n = { notes: notes.data ?? 0, cards: cards.data ?? 0, faces: photos.data?.faces ?? 0, cal: cal.data ?? 0 };
   const rows: Row[] = [
-    { who: "답변 AI", wait: wait("답변 AI"), ready: n.cards, to: "/teacher/inbox",
-      line: wait("답변 AI") ? "판단할 답장이 있어요" : n.cards ? `답장 초안 ${n.cards}개를 써 뒀어요` : "새로 쓸 답장이 없어요" },
-    { who: "알림장 AI", wait: wait("알림장 AI"), ready: n.notes, to: "/teacher/notes/check",
-      line: wait("알림장 AI") ? "판단할 알림장이 있어요" : n.notes ? `알림장 초안 ${n.notes}개를 써 뒀어요` : "확인할 알림장이 없어요" },
-    { who: "사진 AI", wait: 0, ready: n.faces, working: photos.data?.working, to: "/teacher/photos/faces",
+    { who: AGENT.reply, wait: wait(AGENT.reply), ready: n.cards, to: "/teacher/inbox",
+      line: wait(AGENT.reply) ? "판단할 답장이 있어요" : n.cards ? `답장 초안 ${n.cards}개를 써 뒀어요` : "새로 쓸 답장이 없어요" },
+    { who: AGENT.note, wait: wait(AGENT.note), ready: n.notes, to: "/teacher/notes/check",
+      line: wait(AGENT.note) ? "판단할 알림장이 있어요" : n.notes ? `알림장 초안 ${n.notes}개를 써 뒀어요` : "확인할 알림장이 없어요" },
+    { who: AGENT.photo, wait: 0, ready: n.faces, working: photos.data?.working, to: "/teacher/photos/faces",
       line: n.faces ? `이름 확인할 얼굴 ${n.faces}개` : photos.data?.working ? "사진을 아이별로 나누는 중" : "확인할 얼굴이 없어요" },
-    { who: "스케줄 AI", wait: wait("스케줄 AI"), ready: n.cal, to: "/teacher/calendar",
-      line: wait("스케줄 AI") ? "판단할 상담 시간이 있어요" : n.cal ? `날짜 확인할 일정 ${n.cal}개` : "이번 달 일정에 겹치는 날이 없어요" },
+    { who: AGENT.schedule, wait: wait(AGENT.schedule), ready: n.cal, to: "/teacher/calendar",
+      line: wait(AGENT.schedule) ? "판단할 상담 시간이 있어요" : n.cal ? `날짜 확인할 일정 ${n.cal}개` : "이번 달 일정에 겹치는 날이 없어요" },
     ...(wait("AI") ? [{ who: "그 밖의 확인", wait: wait("AI"), ready: 0, to: "/teacher/checks", line: "상담 요약·원장 보고 확인" }] : []),
   ].map((r) => (r.wait ? { ...r, to: "/teacher/checks" } : r)).sort((a, b) => rank(a) - rank(b));
   const waitAll = reviews.length;
@@ -64,7 +65,7 @@ export function AgentSummary() {
         <div className="list">
           {busy.map((r) => (
             <Link key={r.who} to={r.to} className="li" style={{ padding: "0 16px", minHeight: 44, gap: 10 }}>
-              <b style={{ flex: "none", width: 68, fontSize: 14 }}>{r.who}</b>
+              <b style={{ flex: "none", width: 98, fontSize: 14, whiteSpace: "nowrap" }}>{r.who}</b>
               <p className="m f1" style={{ minWidth: 0, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(r.wait ? { color: "var(--blue-ink)", fontWeight: 600 } : {}) }}>{r.line}</p>
               <Chip r={r} />
             </Link>

@@ -266,7 +266,7 @@ def state() -> _State:
 
 # ---------- 사람·범위 ----------
 
-def get_user(user_id: UUID) -> User | None:
+def get_user(user_id: UUID, connection=None) -> User | None:
     return _state.users.get(user_id)
 
 
@@ -279,11 +279,11 @@ def authenticate(login_id: str, password: str) -> User | None:
     return user if user and user.is_active and user.password == password else None
 
 
-def children_of(parent_id: UUID) -> list[Child]:
+def children_of(parent_id: UUID, connection=None) -> list[Child]:
     return [c for c in _state.children.values() if parent_id in c.guardian_ids]
 
 
-def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
+def classroom_ids_of(teacher_id: UUID, on: date | None = None, connection=None) -> list[UUID]:
     """오늘 볼 수 있는 반. 대체 담임은 valid_from~valid_to 안에서만(T04 7.1)."""
     on = on or now().date()
     out = []
@@ -296,7 +296,7 @@ def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
     return out
 
 
-def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
+def teachers_of(org_id: UUID, on: date | None = None, connection=None) -> list[dict]:
     """같은 기관의 활성 선생님과 오늘 맡은 반(70번 API). 연락처·로그인 ID는 넣지 않아요."""
     teachers = sorted((u for u in _state.users.values() if u.org_id == org_id and u.role == "teacher" and u.is_active),
                       key=lambda u: (u.display_name, u.id))
@@ -416,8 +416,7 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
                   **({"fields": list(detail)} if type in CARE_REQUEST_TYPES else {}))
         from app.mock.notes import request_received
         request_received(req, event)
-        if type not in CARE_REQUEST_TYPES:
-            _run_mock_ai(req, trace_id)
+        _run_mock_ai(req, trace_id)
         return req, True
 
 
@@ -441,18 +440,49 @@ def _classify(req: Request, correction: list[Message] | None = None) -> dict:
         # 지난 지목은 새 글로 대체하되 이전 대화의 긴급 신호까지 지우지는 않는다.
         latest = validate_proposal(req.type, correction[-1].body, proposal)
         proposal = {**proposal, "out_of_scope_kind": latest["out_of_scope_kind"]}
-    fields = validate_proposal(req.type, source.body, proposal)
+    if req.started_design == "a" and isinstance(proposal, dict) and proposal.get("items"):
+        from agents.compare.holds import classification
+        from agents.graphs.role_policy import WRITE_KINDS
+        from app.mock import agent_reviews
+        from app.modules.requests.requests import mixed_items
+
+        fields, items = mixed_items(req.type, source.body, proposal)
+        fields["mixed_urgent"] = fields["urgency"] == "urgent"
+        for job, span, flags in items:
+            if job == req.type and (fields["mixed_urgent"] or job not in CARE_REQUEST_TYPES):
+                fields["out_of_scope_kind"] = flags["out_of_scope_kind"]
+                continue
+            stop = None if flags.get("by_hand") == "urgent" else classification(flags)
+            if not stop and flags["intent"] == "notice":
+                continue
+            report = stop and stop.escalate
+            owner = director_of(req.org_id) if report else homeroom_teacher(req.classroom_id)
+            kind = "director_report" if report else WRITE_KINDS[job][0]
+            key = agent_reviews.add(req.org_id, req.classroom_id, owner, kind, "human" if report else job,
+                                    job, "request", req.id, {"summary": stop.reason if stop else "추가 업무를 확인해 주세요."},
+                                    {stop.code: {"reason": stop.reason}} if stop and stop.hold else None)
+            _state.agent_reviews[key]["evidence_span"] = span
+    else:
+        fields = validate_proposal(req.type, source.body, proposal)
     for key in ("topic_key", "urgency", "risk_level", "risk_category", "intent"):
         setattr(req, key, fields.get(key))
     return fields
 
 
 def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message] | None = None) -> Card | None:
-    if req.type in CARE_REQUEST_TYPES:
+    if req.type in CARE_REQUEST_TYPES and req.started_design != "a":
         return
     from app.core.request_rules import direct_notice_kind
     from app.modules.requests.complaints import REPEAT_REPORT_AT
     fields = _classify(req, correction)
+    if fields.get("mixed_urgent"):
+        from app.mock import agent_reviews
+        agent_reviews.add(req.org_id, req.classroom_id, director_of(req.org_id), "director_report", "human",
+                          req.type, "request", req.id, {"summary": "긴급"})
+        set_request_status(req, "escalated", action="assigned", actor_type="agent", agent_name="supervisor")
+        return
+    if req.type in CARE_REQUEST_TYPES:
+        return
     set_request_status(req, "classified", action="classified", actor_type="agent", agent_name="supervisor",
                        trace_id=trace_id)
     teacher = homeroom_teacher(req.classroom_id)
@@ -487,6 +517,11 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
                                    agent_name="supervisor", trace_id=trace_id)
                 return
         if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
+            if not notice and not cards_of(req.id):
+                from app.mock import agent_reviews
+
+                agent_reviews.add(req.org_id, req.classroom_id, teacher, "reply_draft", "notice", "inquiry", "request",
+                                  req.id, {"text": "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."})
             set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
                                agent_name="supervisor", trace_id=trace_id)
             return

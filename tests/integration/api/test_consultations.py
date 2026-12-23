@@ -863,6 +863,24 @@ def test_unregistered_mp3_accepted_then_stub_fails(audio_context, client, teache
     assert retry.status_code == 202 and audio_saved(ctx)["status"] == "draft"
 
 
+@pytest.mark.parametrize("status", ["done", "cancelled"])
+def test_recording_rejects_closed_booking(audio_context, client, teacher, teacher_other, monkeypatch, status):
+    from dataclasses import replace
+    from app.core import config
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    ctx = audio_context
+    if ctx.engine is None:
+        store.state().bookings[ctx.bid].status = status
+    else:
+        with ctx.engine.begin() as c:
+            c.execute(text("UPDATE consultation_bookings SET status=:status WHERE id=:id"),
+                      {"status": status, "id": ctx.bid})
+    err(audio_upload(client, teacher_other, ctx), 403, "FORBIDDEN_ROLE")  # 권한 확인이 먼저예요.
+    err(audio_upload(client, teacher, ctx), 409, "INVALID_TRANSITION")
+    assert not list(ctx.root.rglob("*.*"))
+    err(client.get(ctx.url+"/note", headers=teacher), 404, "NOT_FOUND")
+
+
 def test_recording_requires_current_consent(audio_context, client, teacher, consultation_backend):
     from tests.integration.api.test_consents import expire
     expire(consultation_backend, seed.TEACHER)

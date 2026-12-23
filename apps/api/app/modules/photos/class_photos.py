@@ -4,27 +4,30 @@ from contextlib import contextmanager
 import json
 import time
 import logging
+from datetime import UTC, datetime
 from math import isfinite
 from uuid import UUID
 
 from sqlalchemy import text
 
+from agents.photos.audit import preview as preview_only, reread as record_reread
 from agents.photos.org_model import forget
+from agents.photos.jev import photo_status
 from agents.photos.quality import BLUR_THRESHOLD
-from app.core import class_photos as rules, config, media, scope
+from app.core import access_log, ai_runs, class_photos as rules, config, media, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.users import teachers_of
 from app.modules.feed.feed import record
 from app.modules.orchestration import store
-from app.modules.photos import ports, review
+from app.modules.photos import audit, ports, review
 from app.modules.photos.ports import context as context, lock_org
 
 
-def check_access(user, classroom_id):
+def check_access(user, classroom_id, connection=None):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")
-    scope.classroom_in_scope(user, classroom_id)
+    scope.classroom_in_scope(user, classroom_id, connection=connection)
 
 
 def checked(connection, user, photo_id, *, teacher=False):
@@ -33,7 +36,7 @@ def checked(connection, user, photo_id, *, teacher=False):
     if row is None:
         raise ApiError(404, "NOT_FOUND")
     if teacher or user.role != "parent":
-        check_access(user, row["classroom_id"])
+        check_access(user, row["classroom_id"], connection)
     return dict(row)
 
 
@@ -109,11 +112,12 @@ _failed = {}
 
 
 def _recent_failures(own):
-    now = time.monotonic()
-    for key, at in list(_failed.items()):
-        if now - at > FAILED_SKIP_SECONDS:
-            del _failed[key]
-    return [key for key in _failed if key != str(own)]
+    # 여러 사진을 동시에 정리하면 다른 스레드가 그사이 목록을 바꿔요. 복사본만 돌고, 이미 지워진 기록은 넘어가요.
+    now, failures = time.monotonic(), _failed.copy()
+    for key in [key for key, at in failures.items() if now - at > FAILED_SKIP_SECONDS]:
+        failures.pop(key)
+        _failed.pop(key, None)
+    return [key for key in failures if key != str(own)]
 
 
 def _candidates(connection, photo_id):
@@ -169,6 +173,8 @@ def run(photo_id):
 
 
 def _run(photo_id, transaction):
+    # 사진마다 분석을 시작한 때예요. 올린 뒤 기다린 시간을 이 사진 기준으로 재요.
+    start = datetime.now(UTC)
     try:
         with transaction() as connection:
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
@@ -182,7 +188,11 @@ def _run(photo_id, transaction):
                 if not check(photo).ai_allowed:
                     return
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
-        detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
+        data = media.path(photo["storage_path"]).read_bytes()
+        detected = rules.detect(data)
+        status = _photo_status(photo, data, detected, transaction)
+        if status is None:
+            return
         with transaction() as connection:
             org = photo["org_id"]
             lock_org(connection, org)
@@ -200,6 +210,7 @@ def _run(photo_id, transaction):
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                          {"org": org}).mappings().all()
             score, faces = rules.analyze(photo, None, gallery, children, consented, detected=detected)
+            audit.analyzed(connection, photo, start, gallery, consented, score, faces)
             if active:
                 _validate_analysis(photo, children, consented, score, faces)
             for face in faces:
@@ -207,7 +218,10 @@ def _run(photo_id, transaction):
                     (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
                     VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
                 """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
-            connection.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id"),
+            # 추가 흐림 판정은 기본 점수로 통과한 사진만 더 걸러요.
+            update = text("""UPDATE class_photos SET blur_score=:score,
+                status=CASE WHEN :blurry THEN 'blurry' ELSE :status END WHERE id=:id""")
+            connection.execute(update.bindparams(blurry=status == "blurry"),
                                {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
             if active:
                 review.finish(connection, photo, photo["uploaded_by"])
@@ -215,14 +229,13 @@ def _run(photo_id, transaction):
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
         _failed[str(photo_id)] = time.monotonic()
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+        audit.failed(photo_id, error)
 
 
 def pending():
-    """주기 점검이 다시 보낼 사진. 방금 올린 사진은 첫 전달이 맡고(5분), 하루 넘게 실패한 사진은 더 보내지 않아요."""
+    """5분 뒤부터 재전달한다. 하루가 지난 사진은 A에서만 실패 후 하루 간격으로 다시 시도한다."""
     limit = 100
-    query = text("""SELECT id,org_id,classroom_id,uploaded_by FROM class_photos WHERE status='processing'
-            AND created_at < now() - interval '5 minutes' AND created_at > now() - interval '1 day'
-            ORDER BY created_at""").execution_options(yield_per=limit)
+    query = audit.pending_photos(limit)
     checks, ids = {}, []
     with transaction() as connection, connection.execute(query) as rows:
         for photo in rows.mappings():
@@ -233,10 +246,34 @@ def pending():
                     _, _, checks[org] = ports.consent(connection, org)
                 if not checks[org](photo).ai_allowed:
                     continue
+            elif photo["late"]:
+                continue
             ids.append(photo["id"])
             if len(ids) == limit:
                 break
     return ids
+
+
+def _photo_status(photo, data, detected, transaction):
+    photo_id = photo["id"]
+    org = photo["org_id"]
+    # 전송 여부만 먼저 판단해요. 원 잠금 안에서는 그동안 바뀐 동의와 갤러리로 다시 판정해요.
+    with transaction() as connection:
+        if not connection.scalar(text("""SELECT 1 FROM class_photos
+            WHERE id=:id AND org_id=:org AND sha256=:sha AND status='processing'"""),
+                                 {"id": photo_id, "org": org, "sha": photo["sha256"]}):
+            return None
+        children, consented = context(connection, org)
+        gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+                                     {"org": org}).mappings().all()
+        ai_children = ai_consented_children(connection, org)
+    with preview_only():
+        _, preview = rules.analyze(photo, None, gallery, children, consented, detected=detected)
+    # 업로드 직후라 교사가 확인한 얼굴이나 '아이 없음' 결정은 없어요.
+    allowed = rules.photo_send_check(photo["classroom_id"], children, consented, ai_children,
+                                     {row["child_id"] for row in gallery}, teachers=(), empty_by={})
+    with ai_runs.ai_run("class_photo", "blur", org_id=org, target_type="class_photo", target_id=photo_id):
+        return photo_status(data, detected[0], allow_jev=allowed(photo_id, preview))
 
 
 def day(user, classroom_id, taken_on):
@@ -259,10 +296,12 @@ def reread(user, photo_id, face_id, child_id):
                 raise ApiError(403, "CONSENT_REQUIRED")
         face = next((f for f in faces_of(connection, user.org_id, [photo_id]) if f["id"] == face_id), None)
     if face is None or face["embedding"] is not None or rules.erased(face):
+        record_reread(skip="missing" if face is None else "erased" if rules.erased(face) else "existing")
         return None
     try:
         return rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
     except OSError:
+        record_reread(skip="unreadable")
         return None
 
 
@@ -302,6 +341,7 @@ def assign(user, photo_id, face_id, child_id):
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
                 {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
         event = record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
+                       **audit.decision(connection, photo, face, child_id),
                        before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
         if active:
             review.finish(connection, photo, user.id, event["id"] + 1)
@@ -331,7 +371,7 @@ def photo_send_check(connection, org_id, classroom_id, photo_ids):
     """), {"org": org_id, "ids": [str(key) for key in photo_ids]})
     empty_by = {key: actor for key, confirmed, actor in rows if confirmed is True}
     return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
-                                  teachers_of(org_id), empty_by)
+                                  teachers_of(org_id, connection=connection), empty_by)
 
 
 def publish(user, classroom_id, taken_on, photo_ids):
@@ -340,11 +380,19 @@ def publish(user, classroom_id, taken_on, photo_ids):
         lock_org(connection, user.org_id)
         faces = ports.face_metadata(connection, user.org_id, photo_ids)
         _, _, check = ports.consent(connection, user.org_id)
+        photos = []
         for photo_id in photo_ids:
             photo = checked(connection, user, photo_id, teacher=True)
             if photo["classroom_id"] != classroom_id or photo["taken_on"] != taken_on:
                 raise ApiError(404, "NOT_FOUND")
-            if photo["status"] == "processing" or check(photo, faces[photo_id], for_family=True).consent_missing:
+            photos.append(photo)
+        children, face_consented = context(connection, user.org_id)
+        gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
+                                         {"org": user.org_id}))
+        rules.check_publish_faces(photos, faces_of(connection, user.org_id, photo_ids), children,
+                                  face_consented, gallery, teachers_of(user.org_id, connection=connection))
+        for photo in photos:
+            if photo["status"] == "processing" or check(photo, faces[photo["id"]], for_family=True).consent_missing:
                 raise ApiError(409, "INVALID_TRANSITION")
         connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
@@ -368,6 +416,7 @@ def parent_list(user):
 def file(user, photo_id):
     with transaction() as connection:
         photo = checked(connection, user, photo_id)
+        access_log.mark(result="denied")
         rows = ports.face_metadata(connection, user.org_id, [photo_id])[photo_id]
         children, _, check = ports.consent(connection, user.org_id)
         # 발송한 알림장의 표지로도 철회된 사진을 다시 열 수 없게 먼저 검사한다.

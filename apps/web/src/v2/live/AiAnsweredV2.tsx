@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { Link, useParams } from "react-router";
 import { TYPE_LABEL, useAiAnswered, useRequest } from "@/api/requests";
 import { Back } from "./Icons";
@@ -49,7 +50,7 @@ export default function AiAnsweredV2() {
               const agent = m.sender_type === "agent";
               return (
                 <div key={m.id} style={{ display: "contents" }}>
-                  {agent && <AiNote who="답변 AI">
+                  {agent && <AiNote who={AGENT.reply}>
                     <p className="ask">따로 할 일은 없어요</p>
                     <span className="l2 hint">{why(m.body)}선생님 확인 없이 원에서 정해 둔 안내를 바로 보냈어요.</span>
                     <span className="l2 src">AI가 바로 보내는 건 이런 권한 밖 문의뿐이에요. 나머지 답장은 모두 선생님이 확인한 뒤에 가요.</span>

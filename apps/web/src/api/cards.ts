@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { useLiveStream } from "./stream";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InboxFilter, RequestIntent, RequestType, Status } from "@/domain/status";
@@ -19,7 +20,7 @@ export type CardItem = {
   due_at: string | null; is_delayed: boolean; hold_until: string | null;
   /** 요청이 있는 카드에서만 온다. 서버가 아직 안 주면 없다 */
   child_name?: string | null; requester_name?: string | null;
-  /** 감독 AI가 정한 요청 의도(알림 notice·부탁 ask). 투약·귀가는 늘 ask, 값이 없으면 표시 안 함 */
+  /** 슈퍼바이저 에이전트가 정한 요청 의도(알림 notice·부탁 ask). 투약·귀가는 늘 ask, 값이 없으면 표시 안 함 */
   intent?: RequestIntent | null;
 };
 type CardList = {
@@ -75,17 +76,18 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
 });
 
 const formatPeriod = (period: Period) => new Date(period.start).toLocaleString("ko-KR", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
-/* 12/18 표시 이름: 받은함의 자료·검사 단계는 답변 AI가 맡는다(A 구조) */
-const AGENT_NAME: Record<string, string> = { supervisor: "감독", document: "답변", checker: "답변", memory: "기억" };
+/** 답장 초안 이력은 document로, 코드가 만든 상담 후보는 code로 온다. */
+const AGENT_NAME = new Map(Object.entries({ ...AGENT, document: AGENT.reply, code: "시스템" }));
 /** 학부모가 하는 동작. 서버는 행위자 종류를 user로만 주어서, 동작으로 학부모와 교직원을 가른다 */
 const PARENT_ACTIONS = new Set(["created", "message_added", "cancelled", "care_updated", "parent_confirmed", "slots_chosen"]);
 const actorName = (actor: string, agent: string | null, action: string) =>
-  agent ? `${AGENT_NAME[agent] ?? ""} AI`.trim() : actor === "user" ? (PARENT_ACTIONS.has(action) ? "학부모" : "교직원") : actor === "agent" ? "AI" : "시스템";
+  agent || actor === "agent" ? AGENT_NAME.get(agent ?? "") ?? "에이전트"
+    : actor === "user" ? (PARENT_ACTIONS.has(action) ? "학부모" : "교직원") : "시스템";
 /** 처리 이력의 action 코드를 교직원이 읽는 말로 바꾼다. 모르는 코드는 내부 용어를 그대로 보이지 않는다 */
 const ACTION_LABEL: Record<string, string> = { created: "접수", classified: "분류", assigned: "담당 배정", drafted: "초안 작성", checked: "검사", approved: "승인", sent: "보내기", rejected: "거절", dismissed: "거절", held: "보류", resumed: "재개", escalated: "원장 보고", completed: "처리 완료", risk_reclassified: "위험 분류 변경", message_added: "글 추가", cancelled: "취소", care_updated: "입력 수정" };
 const actionLabel = (a: string) => ACTION_LABEL[a] ?? "처리 기록";
 
-/** 판단 필요 카드에는 감독 AI가 쓴 이유 한 줄(card.draft.risk_reason)이 올 수 있다. 없으면 화면이 기본 문구를 쓴다 */
+/** 판단 필요 카드에는 슈퍼바이저 에이전트가 쓴 이유 한 줄(card.draft.risk_reason)이 올 수 있다. 없으면 화면이 기본 문구를 쓴다 */
 export type CardWithReason = Card & { riskReason?: string; hasDispatch: boolean; riskReleased: boolean };
 
 // 검토 목록에서 빠진 것만으로 해제를 판단하지 않는다. 요청 이력에서 같은 H6 보류의 해제를 확인한다.

@@ -89,9 +89,10 @@ def test_confirmed_care_category_precedes_five_recent_notes(client, parent, memo
         assert client.post(path, headers=parent, json={"decision": "remember"}).status_code == 200
 
     child = {"display_name": "[TEST]", "care_notes": load(memory_backend, req["child_id"], seed.TEACHER)}
-    model = Mock()
+    model = Mock(spec=["json"])  # [TEST] 없는 observed 훅을 Mock이 자동으로 만들어 내지 않게 해요.
     model.json.return_value = {"child": ""}
     daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
+    assert model.json.call_count == 1
     assert json.loads(model.json.call_args.args[1])["care_notes"] == [
         dict(pickup, category="귀가"), dict(CARE, category="알레르기"), *reversed(recent[-5:])]
 

@@ -19,9 +19,11 @@ def _get(connection, user):
     return rules.view(user.role, _agreed(connection, user))
 
 
-def get(user):
-    with transaction() as connection:
+def get(user, connection=None):
+    if connection is not None:
         return _get(connection, user)
+    with transaction() as own:
+        return _get(own, user)
 
 
 def _notify_guardian(connection, user):

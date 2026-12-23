@@ -2,12 +2,14 @@
 
 import numpy as np
 
+from agents.photos import audit
 from agents.photos.org_model import get_model
 
 # 측정 방법: data/evaluation/photos/2026-11-30_원별_얼굴_찾기.md
 AUTO_PROBABILITY = 0.4
 AUTO_COSINE = 0.5
 AMBIGUOUS_COSINE = 0.25
+TOP_K = 3
 
 
 def decide(faces, org_id, gallery, classroom_children, consented_children):
@@ -24,21 +26,24 @@ def decide(faces, org_id, gallery, classroom_children, consented_children):
         total = sum(inside.values())
         scale = 1 / total if total and not elsewhere else 1
         candidates = sorted(((key, value * scale) for key, value in inside.items()), key=lambda item: -item[1])
+        audit.compare(probabilities, candidates, recalculated=scale != 1)
         ranked.append((index, face, candidates, elsewhere))
     ranked.sort(key=lambda row: -row[2][0][1] if row[2] else 0)
     used, results = set(), {}
     for index, face, candidates, elsewhere in ranked:
         candidates = [(key, value) for key, value in candidates if key not in used]
-        state, child = "unknown", None
+        state, child, cosine = "unknown", None, None
         if candidates and candidates[0][1] >= AUTO_PROBABILITY:
             state = "ambiguous"
             winner = candidates[0][0]
-            if not elsewhere and float((np.asarray(gallery[winner]) @ face.emb).max()) >= AUTO_COSINE:
+            cosine = float((np.asarray(gallery[winner]) @ face.emb).max())
+            if not elsewhere and cosine >= AUTO_COSINE:
                 state, child = "auto", winner
                 used.add(child)
         elif candidates and float((model.samples @ face.emb).max()) >= AMBIGUOUS_COSINE:
             state = "ambiguous"
         results[index] = {"face": face, "decision": state, "child_id": child,
+                          "bands": audit.bands(candidates, cosine, AUTO_PROBABILITY, AUTO_COSINE),
                           "candidates": [{"child_id": key, "percent": round(value * 100)}
-                                         for key, value in candidates[:3]] if state != "unknown" else []}
+                                         for key, value in candidates[:TOP_K]] if state != "unknown" else []}
     return [results[index] for index in range(len(faces))]

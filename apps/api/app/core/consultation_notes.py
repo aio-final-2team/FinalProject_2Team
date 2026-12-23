@@ -13,6 +13,7 @@ from app.core.consents import complete, require_complete
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS, MAX_AUDIO_BYTES
 from app.core.errors import ApiError
 from app.core.schedule import KST
+from app.modules.consultations import audit
 
 JOB_TIMEOUT = timedelta(minutes=5)
 
@@ -51,6 +52,8 @@ def upload(user, booking_id, data, _previous_flag=None):
     try:
         with _repo().edit(user, booking_id, for_upload=True) as box:
             require_complete(user)
+            if box["booking_status"] != "confirmed":
+                raise ApiError(409, "INVALID_TRANSITION")  # 끝났거나 취소된 상담에는 새 음성을 받지 않아요.
             problem = consent_problem(box["guardian"] if box["guardian_ai_consent"] else None, complete)
             if problem:
                 raise ApiError(422, "VALIDATION_FAILED", field="booking_id", problem=problem)
@@ -113,13 +116,15 @@ def update(user, booking_id, body):
 def analyze(note, *, check_injection=False):
     """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
     stub = settings.consultation_analyzer == "stub"
-    transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
+    with audit.model_run(note, "transcribe"):
+        transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
     if not transcript.strip():
         raise ValueError("빈 받아쓰기예요.")
     if check_injection and suspicious_chunk(transcript):
         raise ValueError("대본 확인이 필요해요.")
-    content = ConsultationContent.model_validate(analysis.summarize(
-        transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
+    with audit.model_run(note, "summary"):
+        content = ConsultationContent.model_validate(analysis.summarize(
+            transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
     return dict(ai_original={"transcript": transcript, "content": content}, content=content)
 
 
@@ -146,7 +151,7 @@ def run(note_id):
 
 def expire_unconfirmed():
     """확정하지 않은 상담은 올린 지 7일 뒤 음성·받아쓴 글·초안을 지워요. 담임은 음성을 다시 올릴 수 있어요."""
-    names = _repo().expire(datetime.now(KST) - timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS))
+    names = _repo().expire(timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS))
     media.remove_files(names)
     return len(names)
 

@@ -4,7 +4,7 @@ import { QueryState } from "@/components/QueryState";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
-import { useChildren, useNotes, usePatchNote } from "@/api/notes";
+import { useChildren, useNotePage, usePatchNote } from "@/api/notes";
 import { CorrectSheet } from "./CorrectSheet";
 import { useSession } from "@/app/session";
 import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
@@ -13,7 +13,8 @@ import { useRecords } from "@/features/records/store";
 import { fmtDateTime } from "@/domain/datetime";
 import { careStatusText } from "@/domain/notes";
 import { useCareRequests } from "@/api/care";
-import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type MissingField, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { MissingHint } from "./MissingFields";
 import { NotePhotos } from "./NotePhotos";
 import { Icon } from "@/components/Icon";
 import { AiLog, CheckLine, SourceChips } from "@/components/AiNote";
@@ -55,10 +56,10 @@ export function NoteDetail() {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
-  const notes = useNotes(cid, date);
+  const notes = useNotePage(cid, date);
   const kids = useChildren(cid);
   const names = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name])), [kids.data]);
-  const note = notes.data?.find((n) => n.id === noteId);
+  const note = notes.data?.items.find((n) => n.id === noteId);
 
   if (notes.isLoading || (notes.isError && notes.data === undefined))
     return (
@@ -75,10 +76,10 @@ export function NoteDetail() {
         </Link>
       </div>
     );
-  return <Detail key={note.id} note={note} notes={notes.data!} name={names[note.child_id] ?? "아이"} names={names} />;
+  return <Detail key={note.id} note={note} notes={notes.data!.items} missing={notes.isError ? undefined : notes.data?.missing_fields?.[note.child_id]} name={names[note.child_id] ?? "아이"} names={names} />;
 }
 
-function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNote[]; name: string; names: Record<string, string> }) {
+function Detail({ note, notes, name, names, missing }: { missing?: MissingField[]; note: DailyNote; notes: DailyNote[]; name: string; names: Record<string, string> }) {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
@@ -278,6 +279,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         title={`${name} 알림장`} sub={<>{user?.display_name} · {dateLabel(note.note_date)} · <span className={`font-bold ${st.cls}`}>{st.label}</span></>} />
       {/* 12/08 성주·시안 35: 넘길수록 바뀌는 '1 / 3' 대신 남은 아이 수를 고정 표현으로 */}
       {remaining > 0 && <p className="mb-3 mt-2 w-fit rounded-md bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">{note.status === "needs_check" || flaggedLeft ? `먼저 확인할 아이 ${remaining}명 남음` : `확인 전 ${remaining}명 남음`}</p>}
+      <MissingHint fields={missing} />
       <div className="mb-4" />
       {undo && (
         <div role="status" className="m-fade mb-4 flex items-center justify-between gap-2 rounded-xl bg-tint px-3.5 py-3 text-callout text-ink">
@@ -310,7 +312,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         {items.map((it, i) => {
           return (
             <div key={i} className={`py-2.5 ${i ? "border-t border-sep" : ""}`}>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-footnote font-semibold text-ink2">{it.key === "child" ? `${name} 이야기` : itemLabel(it)}</span>
                 {careStatusText(it) && <span className="rounded-md bg-tint px-1.5 text-caption font-bold text-accent-ink">{careStatusText(it)}</span>}
                 <span className="ml-auto" />

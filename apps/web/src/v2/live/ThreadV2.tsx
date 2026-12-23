@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useReviewList } from "@/api/reviews";
@@ -23,11 +24,11 @@ type Detail = {
   parent_choices?: { slot_id: number; period: { start: string; end: string }; room: string }[];
   timeline: { id: number; action: string; agent_name?: string | null; actor_type: string; created_at: string }[]; // API EventView
 };
-const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원" };
-const STEP: Record<string, string> = { created: "보호자 글 받음", classified: "답변 AI가 종류를 나눔", drafted: "답변 AI가 원 자료로 초안 작성", checked: "답변 AI가 날짜·대상·출처 검사", approved: "선생님 승인", sent: "보호자에게 보냄" };
+const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
+const STEP: Record<string, string> = { created: "보호자 글 받음", classified: `${AGENT.reply}가 종류를 나눔`, drafted: `${AGENT.reply}가 원 자료로 초안 작성`, checked: `${AGENT.reply}가 날짜·대상·출처 검사`, approved: "선생님 승인", sent: "보호자에게 보냄" };
 /** 답장 칸은 글 길이만큼 늘어난다(스크롤 대신 전부 보이게) */
 const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };
-const WHO: Record<string, string> = { reply_draft: "답변 AI", needs_info: "답변 AI", daily_note: "알림장 AI", consult_slots: "스케줄 AI" };
+const WHO: Record<string, string> = { reply_draft: AGENT.reply, needs_info: AGENT.reply, daily_note: AGENT.note, consult_slots: AGENT.schedule };
 const hm = (iso?: string) => {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isNaN(t) ? "" : new Date(t + 9 * 3600_000).toISOString().slice(11, 16);
@@ -113,7 +114,7 @@ export default function ThreadV2() {
   /* 12/22 성주: 온 줄 = 무엇을 했나(근거) + 무엇을 확인할까(있으면) + 선생님이 할 일. 이유는 구체적인 것부터(초안 위험 이유 → 검사 문제 → 검토 이유) */
   const extra = issues[0]?.problem;
   const warnText = d.card.draft.risk_reason ? [d.card.draft.risk_reason, extra].filter(Boolean).join(" ") : extra ?? (review ? reasonText(review.reason) : "");
-  const who = choices.length ? "스케줄 AI" : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? "답변 AI" : "답변 AI";
+  const who = choices.length ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
   const n = d.evidence.length;
   /* 12/22 성주: 맨 앞에 선생님께 지금 바라는 것 한 문장(굵게) → 왜(확인할 이유) → 어디서 하나 → 맨 아래 작게 AI가 한 일과 근거 */
   const flagged = !!(d.card.draft.risk_reason || extra);

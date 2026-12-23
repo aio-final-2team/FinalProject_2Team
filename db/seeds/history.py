@@ -184,6 +184,8 @@ def menu_line(connection, day):
 
 def seed_notes(connection, days):
     present = set(connection.scalars(text("SELECT id FROM children WHERE org_id=:org"), {"org": seed.ORG}))
+    left = set(connection.scalars(text("SELECT id FROM children WHERE org_id=:org AND withdrawn_at IS NOT NULL"),
+                                  {"org": seed.ORG}))
     parents = {child["id"]: guardians(connection, child["id"]) for child in seed.CHILDREN if child["id"] in present}
     notes, events, notices = [], [], []
     for recent, day in enumerate(days):
@@ -193,7 +195,8 @@ def seed_notes(connection, days):
             plan, input_id = NOTES[template][key], hid("input", key, day)
             children = [c for c in seed.CHILDREN if c["classroom_id"] == classroom and c["id"] in present]
             lines = plan["lines"]
-            memos = {child["id"]: lines[(index + 7 * template) % len(lines)] for index, child in enumerate(children)}
+            memos = {child["id"]: lines[(index + 7 * template) % len(lines)] for index, child in enumerate(children)
+                     if child["id"] not in left}
             cover = connection.scalar(text("""
                 SELECT id FROM class_photos WHERE org_id=:org AND classroom_id=:class AND taken_on=:day
                   AND status='published' ORDER BY created_at,id LIMIT 1
@@ -202,8 +205,9 @@ def seed_notes(connection, days):
             items = [{"title": title, "text": body, "sources": ["teacher"], "confirmed": True, "photo_ids": [],
                       "cover_photo_id": str(cover) if index == 0 else None}
                      for index, (title, body) in enumerate(plan["activities"])] if cover else []
-            activities = ("\n".join(f"{title}: {body}" for title, body in plan["activities"]) if cover
-                          else " ".join(body for _, body in plan["activities"]))
+            titled = "\n".join(f"{title}: {body}" for title, body in plan["activities"])
+            plain = " ".join(body for _, body in plan["activities"])
+            activities = titled if cover else plain
             written, confirmed, sent = at(day, "16:05"), at(day, "16:25"), at(day, "16:40")
             if not connection.scalar(text("""
                 INSERT INTO daily_note_inputs(id,org_id,classroom_id,note_date,activities,supplies,draft_status,
@@ -214,7 +218,25 @@ def seed_notes(connection, days):
             """), {"id": input_id, "org": seed.ORG, "class": classroom, "day": day, "activities": activities,
                    "supplies": plan["supplies"], "teacher": teacher, "written": written, "items": json.dumps(items),
                    "memos": json.dumps([{"child_id": str(k), "memo": v} for k, v in memos.items()])}):
-                continue  # 그날 알림장을 사람이 이미 만들었으면 손대지 않아요.
+                # 이 시드가 넣은 그대로인 입력이면 글도 메모도 없는 아이 것만 더 넣고, 사람이 만든 날은 손대지 않아요.
+                saved = connection.execute(text("""
+                    SELECT activities,child_memos,ARRAY(SELECT child_id FROM daily_notes
+                        WHERE org_id=:org AND note_date=:day) AS noted
+                    FROM daily_note_inputs WHERE id=:id AND org_id=:org AND author_id=:teacher AND created_at=:written
+                      AND draft_status='succeeded' AND supplies=:supplies AND activities IN (:titled,:plain) FOR UPDATE
+                """), {"id": input_id, "org": seed.ORG, "day": day, "teacher": teacher, "written": written,
+                       "supplies": plan["supplies"], "titled": titled, "plain": plain}).mappings().one_or_none()
+                if saved is None:
+                    continue
+                taken = set(saved["noted"]) | {UUID(memo["child_id"]) for memo in saved["child_memos"]}
+                memos = {child: memo for child, memo in memos.items() if child not in taken}
+                if not memos:
+                    continue
+                activities = saved["activities"]
+                connection.execute(text("""UPDATE daily_note_inputs
+                    SET child_memos=child_memos || CAST(:memos AS jsonb) WHERE id=:id AND org_id=:org"""),
+                    {"id": input_id, "org": seed.ORG, "memos": json.dumps(
+                        [{"child_id": str(k), "memo": v} for k, v in memos.items()])})
             connection.execute(text("""
                 INSERT INTO cards(id,org_id,subject_type,subject_id,kind,status,assignee_id,draft,due_at,version,
                     created_at,updated_at,closed_at)
@@ -229,6 +251,8 @@ def seed_notes(connection, days):
             if meal:
                 common.append(meal)
             for index, child in enumerate(children):
+                if child["id"] not in memos:
+                    continue
                 note_id = hid("note", child["id"], day)
                 content = json.dumps({"items": common + [{"key": "child", "label": "아이 메모",
                     "value": memos[child["id"]], "source": {"type": "teacher_input"}}]}, ensure_ascii=False)

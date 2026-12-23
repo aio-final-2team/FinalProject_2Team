@@ -105,3 +105,7 @@
 | [`cases/CARE-R09.json`](cases/CARE-R09.json) | V2-07 검사 AI false 주입 | `8a6af07a4f53` | - | `d93ecd892cde` |
 | [`cases/STRUCT-W06-1.json`](cases/STRUCT-W06-1.json) | V2-08 예상 밖 예외(동시 처리 1) | `65b1bf6f5578` | - | `66b1611c4c35` |
 | [`cases/STRUCT-W06-2.json`](cases/STRUCT-W06-2.json) | V2-08 예상 밖 예외(동시 처리 2) | `65b1bf6f5578` | - | `66b1611c4c35` |
+
+## 12/22 추가 — 실제 LLM 통제 평가 20건 요약
+
+결과서 8.3의 근거다. 12/21 영민 실행(`d4d2605a`, `gpt-6-luna`, 1회차)의 조건별 요약 두 개를 [`llm20-1221/`](llm20-1221/README.md)에 올렸다. 사례별 원본은 지워져 없고, 요약은 실행 직후 출력을 담당자가 옮긴 것이다.

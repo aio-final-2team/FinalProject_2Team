@@ -1,18 +1,23 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
+from typing import get_args
+
 from sqlalchemy import text
 
+from app.modules.consultations import slot_audit
 from app.api.labels import parent_label, staff_label
+from app.api.schemas.requests import RequestType
 from app.core import config, scope
-from app.core.constants import CARE_REQUEST_TYPES
+from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.care import request_intent
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as card_commands
 from app.modules.consultations import commands as schedule
-from app.modules.requests import care, commands, ports
+from app.modules.requests import care, commands, ports, supervisor
 from app.modules.requests.commands import set_status
 from app.modules.requests.events import record
 
@@ -20,6 +25,82 @@ from app.modules.requests.events import record
 def _lock(connection, request_id):
     return dict(connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
                                    {"id": request_id}).mappings().one())
+
+
+def mixed_items(kind, body, proposal):
+    """한 보호자 글에 섞인 업무를 순서대로 나눈다. 대상과 권한은 접수에서 가져온다.
+
+    인사말·이음말이 인용에서 빠져도 이웃한 업무에 붙여 원문을 잃지 않는다. 긴급은 글 전체를 한 항목으로 먼저 보고하고
+    함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다. 고른 종류의 업무가 글에 없어도 접수 종류는 바꾸지 않고,
+    글에 있는 업무를 따로 남긴다. by_hand는 AI를 부르지 않고 담임에게 맡기는 까닭이다.
+    """
+    whole = supervisor.validate_proposal(kind, body, proposal)
+    parts = proposal.get("items")
+    parts = parts if isinstance(parts, list) else []
+    urgent = whole["urgency"] == "urgent" or supervisor.child_harm(body) or any(
+        isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
+    if urgent:
+        whole["urgency"] = "urgent"
+    masked, first, starts = supervisor.safe_body(body), getattr(body, "latest_start", 0), []
+    end = first
+    for p in parts:
+        if not isinstance(p, dict) or p.get("work_type") not in get_args(RequestType):
+            return whole, []
+        quote = p.get("quote")
+        start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
+        if start < 0:
+            return whole, []
+        starts.append(start)
+        end = start + len(quote)
+    items, begin = [], first
+    for i, (p, start) in enumerate(zip(parts, starts, strict=True)):
+        job, quote = p["work_type"], p["quote"]
+        end = start + len(quote) if i + 1 < len(parts) else len(masked.rstrip())
+        begin += len(masked[begin:end]) - len(masked[begin:end].lstrip())
+        fields = supervisor.validate_proposal(job, body[begin:end], p)
+        if "urgent" in (fields["urgency"], p.get("risk_level"), p.get("urgency")):
+            fields["urgency"] = whole["urgency"] = "urgent"
+            urgent = True
+        if not urgent and whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
+            fields["risk_level"] = "uncertain"
+        if job in CARE_REQUEST_TYPES:
+            from app.modules.requests.care_read import quoted_values
+            keys = ("pickup_relation", "pickup_time") if job == "pickup" else MEDICATION_FIELDS
+            values = quoted_values(quote, p, keys)
+            # 이력에는 글이나 약 이름 대신 검증한 인용 위치만 남긴다.
+            fields["care_spans"] = [(start - begin + i, start - begin + i + len(v))
+                                    for v in values.values() if (i := quote.find(v)) >= 0]
+        items.append((job, (begin, end), fields))
+        begin = end
+    jobs = {job for job, _, _ in items}
+    if jobs <= {kind}:
+        return whole, []
+    if urgent:
+        # 원장은 글 전체를 첫 항목으로 한 번만 보고받는다. 한 항목에서만 드러난 위험도 그 보고에 올린다.
+        # 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
+        danger = next((c for p in parts if p.get("risk_level") == "urgent"
+                       and isinstance(c := p.get("risk_category"), str) and c in supervisor.RISK_CATEGORIES), None)
+        if danger and whole.get("risk_level", "urgent") != "urgent":
+            whole.update(risk_level="urgent", risk_category=danger, out_of_scope_kind=None)
+        others = [(job, span, dict(fields, by_hand="urgent", intent="ask"))
+                  for job, span, fields in items if job != kind and not fields["out_of_scope_kind"]]
+        return whole, [(kind, (0, len(body)), whole), *others] if others else []
+    if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in items):
+        return whole, []
+    if kind not in jobs:
+        if any(f["out_of_scope_kind"] for _, _, f in items):
+            return whole, []
+        whole["intent"] = "ask"
+        # 문의와 민원은 둘 다 답장 한 장으로 답한다. 고른 종류의 카드에서 답을 쓰고 글의 종류는 확인 항목으로만 남긴다.
+        answers = [span for job, span, _ in items if job in RECLASSIFY_TYPES] if kind in RECLASSIFY_TYPES else []
+        items = [(job, span, dict(f, by_hand="answered") if answers and job in RECLASSIFY_TYPES else f)
+                 for job, span, f in items]
+        span = (answers[0][0], answers[-1][1]) if answers else (first, len(body))
+        own = whole if answers or kind in CARE_REQUEST_TYPES else dict(whole, by_hand="mismatch")
+        return whole, [*items, (kind, span, own)]
+    primary = [f for job, _, f in items if job == kind]
+    whole["intent"] = "ask" if any(f["intent"] == "ask" for f in primary) else "notice"
+    return whole, items
 
 
 def create(user, *, background_tasks, client_request_id, type, body, child_id, previous_request_id, trace_id,
@@ -169,7 +250,7 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
         if len(candidates) >= count and not ranking:
             break
     ranked = sorted(candidates, key=slots.preference_key(ranking, now))[:count]
-    return [dict(row, teacher_id=teacher) for row in ranked]
+    return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in ranked), explicit, ranking)
 
 
 def choices(user, request_id, body):
@@ -447,7 +528,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
 
 def parent_message(connection, user, request_id, body):
     scope.request_in_scope(user, request_id, connection=connection)
-    require_complete(user)
+    require_complete(user, connection)
     req = _expire(connection, _lock(connection, request_id))
     msg, is_a = commands.add_message(connection, req, user, body)
     reopened = False

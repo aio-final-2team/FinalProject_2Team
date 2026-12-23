@@ -9,8 +9,10 @@ from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
 from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested
+from app.modules.orchestration import flow_audit
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.orchestration.interfaces import Report, RoleResult
+from app.core.memory_context import dialogue_window
 from app.modules.requests.supervisor import RequestModel, mask_request_names
 
 ACTIONS = {
@@ -105,8 +107,7 @@ def _slot_quotes(items, fragments, today):
             if any(m.start() < edge < m.end() for pattern in (_FULL_KO, _ISO, MONTH_DAY)
                    for m in pattern.finditer(part) for edge in (start, start + len(quote))):
                 return {}
-            # 날짜만 인용해도 같은 항목의 서로 다른 희망 시각은 보존한다.
-            quoted[item] = _preference(part, today) | fields
+            quoted[item] = fields
         else:
             return {}
     return quoted if any(quoted.values()) else {}
@@ -163,13 +164,17 @@ def _slot_args(pref, today, args):
 
 
 def run_worker(ports, incident, assignments, inputs, model):
-    budget = min(24, 8 * len(assignments))
+    budget = 8 if model is None else min(24, 8 * len(assignments))
     steps = iter(range(1, budget + 1))
     # 원문 인용은 로컬에서 검증하고 모델·도구로 내보낼 때만 이름을 가린다.
     names = inputs.get("model_names", ())
     preferences = inputs.get("slot_preferences", {})
     offered = {}
+    used = 0
     for item, body, context in assignments:
+        if model is None:
+            steps = iter(range(1, budget + 1))
+        body = dialogue_window(body)[1]
         slot_day, covered = None, False
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
@@ -182,11 +187,13 @@ def run_worker(ports, incident, assignments, inputs, model):
             from app.modules.documents.tools import MAX_QUERY, allowed_doc_types
 
             kinds = allowed_doc_types(job)
-            if (len(kinds) + 1) * len(assignments) <= budget:
+            if len(kinds) + 1 <= budget:
                 query = " ".join((*related, body)).strip()[-MAX_QUERY:]
                 reads = [("documents", dict(doc_type=kind, query=query)) for kind in kinds]
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
+        calls = []
         for step in steps:
+            used, error = step, None
             name, args = "model", {}
             try:
                 if len(history) < len(reads):
@@ -225,12 +232,15 @@ def run_worker(ports, incident, assignments, inputs, model):
                 if isinstance(value, RoleResult):
                     break
             except Exception as exc:
+                error = type(exc).__name__
                 if stop := holds.tool_failure(name, exc):
                     box.result = stopped(box.result, stop)
                     break
                 value = {"error": type(exc).__name__}
                 if model is None:
                     break
+            finally:
+                flow_audit.step(calls, tools, name, error)
             history.append({"tool": name, "args": args, "result": value})
         if covered:
             # 다른 업무가 사이에 있으면 원문 구간을 합치지 않고 이미 처리한 배정만 닫는다.
@@ -240,4 +250,4 @@ def run_worker(ports, incident, assignments, inputs, model):
             offered.setdefault(slot_day, []).append(preferences[item])
         if box.result == RoleResult(item):
             box.result = RoleResult(item, reports=(Report("담당 결과 미완료"),))
-        yield box.result
+        yield flow_audit.measured(box.result, model, calls, used == budget)

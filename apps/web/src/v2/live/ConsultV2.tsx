@@ -4,6 +4,7 @@
    API는 팀 서버 그대로(예약 담임 본인만). 녹음 시작·끝 표시는 서버 API가 없어서 넣지 않았다(녹음은 따로 해서 끝난 뒤 올린다).
    12/22 성주 결정: 녹음 안 한 상담은 할 일 아님(끝난 일), 녹음 안내는 상담 화면 처음에, 늦어짐은 다음 보호자에게 알림·화상 안에선 둘 다 같은 띠,
    밀린 상담은 선생님이 다시 잡기, 취소는 이유 필수, '맞는 시간 없음'이면 원하는 때 한 줄. */
+import { AGENT } from "@/domain/agentNames";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
@@ -20,7 +21,7 @@ const MIN = 60_000, DAY = 86_400_000;
    스케줄 AI는 실제로 시간 후보를 고르는 곳(받은함 consult_slots, '맞는 시간 없음' 뒤 새 후보)에만 쓴다.
    v2 다른 화면과 같이 '스케줄 AI'로 두고, #566(agentNames.ts)이 머지되면 전체를 AGENT 상수로 한 번에 바꾼다 */
 const NOTE_AGENT = "AI";
-const SCHEDULE_AGENT = "스케줄 AI";
+const SCHEDULE_AGENT = AGENT.schedule;
 const DOW = "일월화수목금토";
 const kst = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000);
 const hm = (iso: string) => { const d = kst(iso), h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${String(m).padStart(2, "0")}`; };
