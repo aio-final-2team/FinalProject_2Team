@@ -92,10 +92,15 @@ def real():
     return os.getenv("PHOTO_AI_BACKEND", "fixture") == "insightface"
 
 
+def big(photo):
+    """정리할 때 절반 크기로 푸는 큰 사진인지예요."""
+    return 0 < HALF_OVER < max(photo.image.size)
+
+
 def decode(photo, *, half=False):
     """큰 사진은 풀어서 옮겨 담는 데 시간이 가장 많이 들어요. 보통 JPEG는 얼굴 모델이 받는 배열로 한 번에 풀고,
     흐림 점수에 쓸 그림도 거기서 만들어요. 픽셀 값은 Pillow로 푼 것과 같아요. 다른 사진은 Pillow가 풀어요.
-    half면 큰 사진을 절반 크기로 풀어 시간을 더 줄여요. 기준 얼굴을 등록할 때는 쓰지 않아요."""
+    half면 절반 크기로 풀어 시간을 더 줄여요. 기준 얼굴을 등록할 때는 쓰지 않아요."""
     header = photo.image
     if header.format != "JPEG" or header.mode != "RGB" or not photo.endswith(b"\xff\xd9"):
         return  # 끝이 잘린 사진은 Pillow가 오류로 알려 줘요
@@ -104,7 +109,7 @@ def decode(photo, *, half=False):
     cv2.setNumThreads(1)
     turns = {1: None, 3: cv2.ROTATE_180, 6: cv2.ROTATE_90_CLOCKWISE, 8: cv2.ROTATE_90_COUNTERCLOCKWISE}
     turn = header.getexif().get(0x0112, 1)
-    times = 2 if half and 0 < HALF_OVER < max(header.size) else 1
+    times = 2 if half else 1
     pixels = cv2.imdecode(np.frombuffer(photo, np.uint8), cv2.IMREAD_IGNORE_ORIENTATION
                           | (cv2.IMREAD_REDUCED_COLOR_2 if times == 2 else cv2.IMREAD_COLOR))
     width, height = (-(-side // times) for side in header.size)
