@@ -76,10 +76,19 @@ function DeliveryBand({ inputId }: { inputId: string }) {
   const retry = useMutation({
     mutationFn: () => api<{ requeued_count: number }>(`${path}/retry`, { method: "POST" }),
     onSuccess: ({ requeued_count: n }) => setMsg(n ? `${n}명에게 다시 보내고 있어요` : "다시 보낼 알림이 없어요"),
-    onError: () => setMsg("다시 보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    onError: (e) => setMsg(e instanceof ApiError && e.status !== 500 && e.message ? e.message : "다시 보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
     onSettled: () => void q.refetch(),
   });
   if (q.error instanceof ApiError && q.error.status === 404) return null;
+  /* 발송 결과를 못 불러오면 말없이 숨기지 않는다. 안 간 보호자가 있어도 모르고 지나간다 */
+  if (q.isError) return (
+    <section className="card" aria-label="앱 알림 발송 결과" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 10, alignItems: "center" }}>
+        <p className="fn f1" role="alert">앱 알림 발송 결과를 불러오지 못했어요.</p>
+        <button type="button" className="btn gray sm" style={{ flex: "none" }} disabled={q.isFetching} onClick={() => void q.refetch()}>다시 불러오기</button>
+      </div>
+    </section>
+  );
   if (!q.data) return null;
   const { failed_count: failed, pending_count: pending, retryable_count: can } = q.data;
   if (!failed && !pending && !msg) return null;
