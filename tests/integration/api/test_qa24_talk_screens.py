@@ -287,6 +287,39 @@ def test_review_that_stays_after_confirming_says_so(web):
     page.get_by_text("아직 풀리지 않은 것이 있어 목록에 남아 있어요", exact=False).wait_for()
 
 
+def test_followup_comes_before_confirm_in_the_new_checks(thread):
+    """'검토 확인'을 먼저 누르면 후속 요청을 만들 수 없다. 만들 수 있는 동안에는 그 단추가 앞이고 그 까닭도 보인다."""
+    row = dict(id=str(uuid4()), version=1, kind="reply_draft", reason="검토해 주세요", child_name="하늘", request_preview="[TEST] 문의와 상담",
+               target=dict(card_id=None, work_type="inquiry", source_kind="request", source_id=str(uuid4())),
+               allowed_actions=["confirm", "recheck", "create_followup"])
+    page = thread(card(), "/teacher/home")
+    page.route(re.compile(r"/api/v1/staff/reviews"), lambda r: r.fulfill(json=dict(page=1, size=100, total=1, items=[row])))
+    page.goto("http://localhost/teacher/checks")
+    page.locator("main button[aria-expanded]").first.click()
+    page.get_by_text("확인만 하면 후속 요청은 만들 수 없어요").wait_for()
+    names = [x for x in page.locator("main .btn").all_text_contents() if x in ("후속 요청", "검토 확인")]
+    assert names == ["후속 요청", "검토 확인"]
+    assert "pri" in page.get_by_role("button", name="후속 요청", exact=True).get_attribute("class")
+
+
+def test_teacher_sees_every_cancellation_with_time(thread):
+    page = thread(card(), "/teacher/checks")
+    rid, bid, detail, note = consult(None, start=2880, end=2910)
+    row = dict(booking_id=bid, period={"start": "2027-01-05T14:00:00+09:00", "end": "2027-01-05T14:30:00+09:00"}, mode="in_person")
+    detail["consultation"]["cancellations"] = [
+        dict(row, id=1, reason="[TEST] 첫 이유", cancelled_by="teacher", cancelled_at="2026-12-20T09:30:00+09:00", rescheduled=True),
+        dict(row, id=2, reason="[TEST] 둘째 이유", cancelled_by="parent", cancelled_at="2026-12-21T10:15:00+09:00", rescheduled=False)]
+    detail["request"].update(status="rejected", status_label="취소함")
+    detail["consultation"]["booking"] = None
+    open_consult(page, rid, bid, detail, note)
+    box = page.get_by_label("취소·변경 기록")
+    box.wait_for()
+    text = box.inner_text()
+    assert "[TEST] 첫 이유" in text and "[TEST] 둘째 이유" in text and "오전 9:30" in text and "오전 10:15" in text
+    assert "보호자가 취소했어요" in text and page.get_by_text("보호자가 취소한 상담이에요").is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def test_consult_waiting_for_a_time_is_named_so_in_ask(thread):
     page = thread(card(), "/teacher/checks")
     row = dict(id=CARD, kind="consult_slots", status="pending", status_label="확인 필요", child_name="하늘", request_type="consultation", title="[TEST] 상담")

@@ -1,5 +1,5 @@
 /* 학부모 v2 화면이 같이 쓰는 데이터. 새 API 없이 지금 팀 API만 묶는다(12/22). */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/api/client";
 import { useMyRequests, useRequest, type RequestSummary } from "@/api/requests";
@@ -16,12 +16,23 @@ type Me = { user: { display_name: string }; children: Child[] };
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/v1/me") });
 
 /** 그날 받은 알림장(보낸 것만 온다) */
-export const useNotesOn = (date: string, enabled = true) =>
-  useQuery({
-    queryKey: ["parent-notes", date],
-    queryFn: () => api<{ items: DailyNote[] }>(`/api/v1/daily-notes?date=${date}&size=20`).then((r) => r.items.filter((n) => n.sent_at)),
-    enabled,
-  });
+const notesOn = (date: string) => ({
+  queryKey: ["parent-notes", date],
+  queryFn: () => api<{ items: DailyNote[] }>(`/api/v1/daily-notes?date=${date}&size=20`).then((r) => r.items.filter((n) => n.sent_at)),
+});
+export const useNotesOn = (date: string, enabled = true) => useQuery({ ...notesOn(date), enabled });
+
+/** 알림이 가리키는 알림장 찾기. 고쳐진 알림장은 며칠 전 것일 수 있어 알림이 온 날부터 두 주 앞까지 거슬러 본다. 못 찾거나 끊기면 null */
+export async function findNote(qc: QueryClient, id: string, from: string): Promise<DailyNote | null> {
+  const start = Date.parse(`${from}T12:00:00+09:00`);
+  try {
+    for (let back = 0; back <= 14; back++) {
+      const hit = (await qc.fetchQuery(notesOn(kstDay(new Date(start - back * 86_400_000).toISOString())))).find((n) => n.id === id);
+      if (hit) return hit;
+    }
+  } catch { /* 아래에서 알림이 온 날로 연다 */ }
+  return null;
+}
 
 /** 다자녀: 고른 아이 → 오늘 알림장이 온 아이 → 첫째. 고른 아이는 화면을 옮겨도 남는다 */
 const PICK = "yuchion.p2.child";

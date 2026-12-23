@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
-import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type RequestDetail } from "@/api/requests";
+import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type RequestDetail } from "@/api/requests";
 import { ApiError } from "@/api/client";
 import { ConsultSlots } from "./ConsultSlots";
 import { PrimaryButton } from "@/components/Dock";
@@ -49,6 +49,22 @@ const careValue = (care: NonNullable<RequestDetail["care"]>, key: CareKey) =>
   key === "pickup_relation" ? RELATION[care.pickup_relation ?? ""] ?? care.pickup_relation : key === "pickup_time" ? care.pickup_time?.slice(0, 5) : (care as unknown as Record<string, string | null | undefined>)[key];
 
 /** P-04 요청 상세(요청 탭에서 열 때): 위에 상태바, 아래는 그 요청의 대화 */
+/** 앞 글과 다음 글 사이에 있었던 취소. 앞 글이 없으면 처음부터, 다음 글이 없으면 끝까지 */
+const cancelsBetween = (items: Cancellation[], from?: string, to?: string) =>
+  items.filter((c) => { const at = Date.parse(c.cancelled_at); return (!from || at >= Date.parse(from)) && (!to || at < Date.parse(to)); });
+
+/** 취소·다시 잡기 한 번: 언제 하려던 상담인지, 누가 왜, 몇 시에 */
+function CancelLine({ c }: { c: Cancellation }) {
+  const who = c.cancelled_by === "teacher" ? "선생님이 " : "";
+  return (
+    <BuddyLine>
+      {who}{c.rescheduled ? "상담 시간을 바꾸기로 했어요." : "상담을 취소했어요."}
+      {c.reason ? <><br />“{c.reason}”</> : null}
+      <span className="mt-1 block text-caption text-ink2">원래 시간 {slotLabel(c.period)}<br />{new Date(c.cancelled_at).toLocaleDateString("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" })} {hm(c.cancelled_at)}에 {c.rescheduled ? "바꿈" : "취소"}</span>
+    </BuddyLine>
+  );
+}
+
 export function RequestDetailPage() {
   const { requestId } = useParams();
   return <RequestThread requestId={requestId} />;
@@ -84,7 +100,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const care = d?.care ?? null;
   const careEditable = isCare && !!care && (r?.status === "received" || r?.status === "assigned");
   const cancelled = isCare && r?.status === "rejected" && term(r.status_label) === "취소함";
-  const consultCancel = d?.consultation?.cancellations?.at(-1);
+  const cancels = d?.consultation?.cancellations ?? [];
   const chosen = d?.consultation?.slots.filter((x) => x.status === "chosen_by_parent") ?? [];
   const booking = d?.consultation?.booking ?? null;
   /* AI가 요청을 정리해 담임에게 넘기기 전(received·classified). 투약·귀가는 AI를 거치지 않는다 */
@@ -148,9 +164,11 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
             {d.messages.map((m, k) => {
               const mine = m.sender_role === undefined ? m.sender_type === "user" : m.sender_role === "parent";
               const firstMine = mine && d.messages.findIndex((x) => (x.sender_role === undefined ? x.sender_type === "user" : x.sender_role === "parent")) === k;
-              if (m.sender_type === "system") return <p key={m.id} className="text-center text-caption text-ink2">{m.body}</p>;
+              const before = cancelsBetween(cancels, d.messages[k - 1]?.created_at, m.created_at).map((c) => <CancelLine key={c.id} c={c} />);
+              if (m.sender_type === "system") return <Fragment key={m.id}>{before}<p className="text-center text-caption text-ink2">{m.body}</p></Fragment>;
               return (
                 <Fragment key={m.id}>
+                  {before}
                   {mine ? <Mine>{m.body}</Mine> : (
                     <div data-teacher={m.sender_type === "agent" ? "agent" : m.sender_role === "director" ? "director" : "teacher"} className="max-w-[86%]">
                       <span className="mb-1 block px-1 text-caption font-bold text-ink2">{m.sender_type === "agent" ? "유치온 자동 안내" : m.sender_role === "director" ? "원장님" : "선생님"}</span>
@@ -191,9 +209,9 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
             {thinking && <BuddyThinking label="선생님께 전하고 있어요" />}
 
             {/* 처리할 수 없는 요청(보호자가 취소한 것 제외): 선생님이 남긴 이유를 그대로 전한다 */}
-            {/* #681 태웅님 4번: 취소한 상담은 서버가 주는 취소 이유(consultation.cancellations)를 그대로 보여 준다 */}
-            {r.status === "rejected" && !cancelled && consultCancel && <BuddyLine>{consultCancel.cancelled_by === "teacher" ? "선생님이 상담을 취소했어요." : "상담을 취소했어요."}{consultCancel.reason ? <><br />“{consultCancel.reason}”</> : null}</BuddyLine>}
-            {r.status === "rejected" && !cancelled && !consultCancel && <BuddyLine>선생님이 이 요청은 처리하기 어렵대요.{d.rejection?.reason_text ? <><br />“{d.rejection.reason_text}”</> : null}</BuddyLine>}
+            {/* #681 태웅님 4번: 취소한 상담은 서버가 주는 취소 이유(consultation.cancellations)를 그대로 보여 준다. 다시 잡은 상담은 이력이 둘 이상이라 글 사이에 시각 순서로 모두 넣는다 */}
+            {cancelsBetween(cancels, d.messages.at(-1)?.created_at).map((c) => <CancelLine key={c.id} c={c} />)}
+            {r.status === "rejected" && !cancelled && !cancels.length && <BuddyLine>선생님이 이 요청은 처리하기 어렵대요.{d.rejection?.reason_text ? <><br />“{d.rejection.reason_text}”</> : null}</BuddyLine>}
 
             {/* 상담: 시간 고르기는 칩, 고른 시간은 내 말풍선, 확정은 버디 */}
             {r.type === "consultation" && d.consultation && <ConsultSlots requestId={requestId ?? ""} status={r.status} consultation={d.consultation} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}

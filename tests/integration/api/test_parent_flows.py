@@ -100,6 +100,9 @@ def test_parent_changes_the_time_then_picks_new_slots(tour, client, parent, teac
     assert ("POST", f"{BASE}/consultations/{bid}/cancel") in posts
     saved = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
     assert saved["consultation"]["cancellations"][-1]["reason"].startswith("[TEST] 아이 병원")
+    # 시간을 바꾼 이유와 시각이 대화에 남는다(다시 잡는 동안에도)
+    page.get_by_text("상담 시간을 바꾸기로 했어요").wait_for()
+    assert page.get_by_text("“[TEST] 아이 병원 예약과 겹쳤어요”").is_visible() and page.get_by_text(re.compile(r"\d\d:\d\d에 바꿈")).is_visible()
     assert not seen["console"], seen["console"]
 
 
@@ -117,6 +120,28 @@ def test_parent_cancels_the_consultation(tour, client, parent, teacher, consulta
     page.goto(f"http://localhost/parent/consultations/{rid}/room")
     page.get_by_text("이번 상담은 진행하지 않아요").wait_for()
     assert not page.get_by_role("button", name="시간 바꾸기·취소").count()
+
+
+def test_every_cancellation_is_shown_between_messages_in_time_order(tour, client, parent, teacher, consultation_backend):
+    """다시 잡은 뒤 또 취소하면 두 번의 이유가 모두 보인다. 서버 이력은 오래된 순이고 보호자 글과는 따로 온다."""
+    page, _ = tour
+    rid, *_ = confirmed(client, parent, teacher)
+    data = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
+    period = {"start": "2027-01-05T14:00:00+09:00", "end": "2027-01-05T14:30:00+09:00"}
+    row = dict(booking_id=str(rid), period=period, mode="in_person")
+    data["request"].update(status="rejected", status_label="취소함")
+    data["messages"] = [dict(id=i, sender_type="user", sender_role="parent", body=f"[TEST] 글{i}", created_at=f"2027-01-0{i}T09:00:00+09:00") for i in (1, 3)]
+    data["consultation"].update(booking=None, slots=[], cancellations=[
+        dict(row, id=1, reason="[TEST] 첫 이유", cancelled_by="teacher", cancelled_at="2027-01-02T09:30:00+09:00", rescheduled=True),
+        dict(row, id=2, reason="[TEST] 둘째 이유", cancelled_by="parent", cancelled_at="2027-01-04T10:15:00+09:00", rescheduled=False)])
+    page.route(f"**/api/v1/requests/{rid}", lambda r: r.fulfill(json=data))
+    page.goto(f"http://localhost/parent/requests/{rid}")
+    page.get_by_text("“[TEST] 둘째 이유”").wait_for()
+    text = page.locator("body").inner_text()
+    order = [text.index(x) for x in ("[TEST] 글1", "선생님이 상담 시간을 바꾸기로 했어요", "[TEST] 첫 이유", "09:30에 바꿈", "[TEST] 글3", "[TEST] 둘째 이유", "10:15에 취소")]
+    assert order == sorted(order)
+    assert "처리하기 어렵대요" not in text
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def test_started_consultation_cannot_be_changed_and_screen_says_why(tour, client, parent, teacher, consultation_backend):

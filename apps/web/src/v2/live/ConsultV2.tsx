@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
-import { useConsultDelay, type Slot } from "@/api/requests";
+import { useConsultDelay, type Cancellation, type Slot } from "@/api/requests";
 import { useNotifications } from "@/api/notifications";
 import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
@@ -234,7 +234,9 @@ export function ConsultV2() {
     const last = cancels?.at(-1)?.rescheduled === false ? cancels.at(-1) : undefined;
     return (
       <><Head title={title} sub={sub(last ? "취소함" : "진행하지 않음")} {...back} />
-        <main className="main"><OnState title={last ? `${last.cancelled_by === "parent" ? "보호자가" : "선생님이"} 취소한 상담이에요` : "진행하지 않는 상담이에요"} sub={last ? `이유: ${last.reason}` : "대화는 받은함에서 볼 수 있어요."}><Link to="/teacher/inbox" className="btn">받은함 열기</Link></OnState></main></>
+        <main className="main"><OnState title={last ? `${last.cancelled_by === "parent" ? "보호자가" : "선생님이"} 취소한 상담이에요` : "진행하지 않는 상담이에요"} sub={last ? `이유: ${last.reason}` : "대화는 받은함에서 볼 수 있어요."}><Link to="/teacher/inbox" className="btn">받은함 열기</Link></OnState>
+          <Cancels items={cancels} />
+        </main></>
     );
   }
   if (!b) {
@@ -247,6 +249,7 @@ export function ConsultV2() {
           <OnState mood={waiting ? "working" : "empty"} title={plan.title} sub={pref ? `원하는 때: ${pref}. ${plan.sub}` : plan.sub}>
             <Link to="/teacher/inbox" className="btn">받은함 열기</Link>
           </OnState>
+          <Cancels items={d.consultation?.cancellations} />
         </main></>
     );
   }
@@ -290,9 +293,26 @@ export function ConsultV2() {
             {phase === "before" && !cancel && <button type="button" className="txtbtn" onClick={() => setCancel("cancel")} style={{ alignSelf: "center", color: "var(--ink2)", fontSize: 14, fontWeight: 600, textDecoration: "underline", minHeight: 44 }}>상담 취소</button>}
           </>
         )}
+        <Cancels items={d.consultation?.cancellations} />
         <p className="fn" style={{ textAlign: "center" }}>상담 기록은 담임 선생님만 볼 수 있어요</p>
       </main>
     </>
+  );
+}
+
+/* 취소하거나 다시 잡은 기록. 서버가 모두 주는데 마지막 이유만 보여서, 누가 언제 왜 바꿨는지 한곳에 모은다 */
+function Cancels({ items }: { items?: Cancellation[] }) {
+  if (!items?.length) return null;
+  return (
+    <section className="card" style={{ gap: 10 }} aria-label="취소·변경 기록">
+      <p className="hl">취소·변경 기록</p>
+      {items.map((c) => (
+        <div key={c.id}>
+          <p className="fn" style={{ color: "var(--ink)" }}>{c.cancelled_by === "parent" ? "보호자가" : "선생님이"} {c.rescheduled ? "시간을 바꾸기로 했어요" : "취소했어요"} · {day(c.cancelled_at)} {hm(c.cancelled_at)}</p>
+          <p className="fn" style={{ overflowWrap: "anywhere" }}>원래 시간 {day(c.period.start)} {hm(c.period.start)}{c.reason ? ` · “${c.reason}”` : ""}</p>
+        </div>
+      ))}
+    </section>
   );
 }
 

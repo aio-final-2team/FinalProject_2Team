@@ -36,7 +36,7 @@ export default function NoteV2() {
         {notes.isPending ? <div className="skel" style={{ height: 240 }} /> : notes.isError ? (
           <BState face="sorry"><h3>알림장을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => notes.refetch()}>다시 불러오기</button></BState>
         ) : !note ? (
-          <BState face="guide"><h3>이 날 받은 알림장이 없어요</h3><p className="muted">선생님이 보내면 우리 아이 탭에 먼저 보여요.</p></BState>
+          <BState face="guide"><h3>이 날 받은 알림장이 없어요</h3><p className="muted">선생님이 보내면 홈에 먼저 보여요.</p></BState>
         ) : (
           <>
             {/* #681 9번: 알림장 사진을 모두 보이고, 누르면 크게 본다(넘겨 보기·Esc 닫기) */}

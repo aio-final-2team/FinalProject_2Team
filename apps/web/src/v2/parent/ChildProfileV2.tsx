@@ -90,7 +90,7 @@ export default function ChildProfileV2() {
           <p className="small" style={{ margin: "2px 0 0" }}>{room} · 선생님이 {name} 얼굴을 확인한 사진만 모여요</p>
         </div>
         {child && <FaceRow childId={child.id} name={name} />}
-        {kids.length > 1 && <p className="small" style={{ margin: "0 4px" }}>다른 아이 앨범은 우리 아이 탭에서 아이를 바꾸면 보여요.</p>}
+        {kids.length > 1 && <p className="small" style={{ margin: "0 4px" }}>다른 아이 앨범은 홈 맨 위에서 아이를 바꾸면 보여요.</p>}
 
         {SHOW_OPTIONAL_FEATURES && (
           <div className="segtabs" role="tablist" aria-label="앨범 보기">

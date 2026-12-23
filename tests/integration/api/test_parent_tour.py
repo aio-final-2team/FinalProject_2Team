@@ -120,6 +120,27 @@ def test_notification_without_request_still_leads_somewhere(tour):
     page.wait_for_url("**/parent/feed?tab=neighborhood")
 
 
+def test_corrected_note_alert_opens_that_note_and_that_child(tour, client):
+    """지난 알림장을 고친 알림은 받은 날과 알림장 날짜가 다르고, 고른 아이가 아닌 둘째의 것일 수 있다. 그 알림장이 열려야 한다."""
+    page, seen = tour
+    login = client.post(f"{BASE}/auth/login", json={"login_id": "parent01", "password": seed.DEMO_PASSWORD}).json()
+    me = client.get(f"{BASE}/me", headers={"Authorization": f"Bearer {login['access_token']}"}).json()
+    second = dict(me["children"][0], id="6a2e8de4-0869-4bff-85e2-bd61d036d18c", display_name="둘째")
+    note_id = "11111111-2222-4333-8444-555555555555"
+    note = dict(id=note_id, child_id=second["id"], classroom_id=second["classroom_id"], note_date="2026-12-21", status="sent", version=2,
+                content={"items": [{"key": "day", "label": "반 활동", "value": "[TEST] 고친 활동", "sources": []}]}, photos=[], replies=[], open_checks=[],
+                sent_at="2026-12-21T16:00:00+09:00", corrected_at="2026-12-24T09:00:00+09:00")
+    page.route("**/api/v1/me", lambda r: r.fulfill(json=dict(me, children=[*me["children"], second])))
+    page.route("**/api/v1/daily-notes?*", lambda r: r.fulfill(json={"items": [note] if "date=2026-12-21" in r.request.url else [], "total": 0}))
+    page.route("**/api/v1/notifications?*", lambda r: r.fulfill(json={"total": 1, "items": [{
+        "id": 1, "kind": "note_corrected", "title": "알림장이 고쳐졌어요", "body": None, "request_id": None, "subject_type": "daily_note",
+        "subject_id": note_id, "read_at": "2026-12-24T09:10:00+09:00", "deliver_after": "2026-12-24T09:00:00+09:00"}]}))
+    page.goto("http://localhost/parent/notifications")
+    page.get_by_role("button", name="알림장이 고쳐졌어요").first.click()
+    page.wait_for_url("**/parent/notes/2026-12-21")
+    page.get_by_text("[TEST] 고친 활동").wait_for()
+
+
 def test_home_header_shows_the_class_name(tour, client):
     """홈 머리에 아이의 반 이름이 나온다(로그인·내 정보 응답의 children[].classroom_name)."""
     page, _ = tour
