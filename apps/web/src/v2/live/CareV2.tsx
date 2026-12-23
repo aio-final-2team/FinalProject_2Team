@@ -46,7 +46,7 @@ export function useCareAct() {
 
 export default function CareV2() {
   const cls = useClassId();
-  const q = useCareRequests(cls);
+  const q = useCareRequests(cls, false, true);
   const { act: save, busy } = useCareAct();
   const photoOf = useKidPhotos();
   const [sheet, setSheet] = useState<CareItem | null>(null);

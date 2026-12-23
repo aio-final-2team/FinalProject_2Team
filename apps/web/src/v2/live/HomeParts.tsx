@@ -32,18 +32,19 @@ export function HomeHeader({ actions }: { actions: React.ReactNode }) {
 }
 
 export function HomeCare() {
-  const care = useCareRequests(useClassId());
+  const care = useCareRequests(useClassId(), false, true);
   const open = openCare(care.data);
-  if (!open.length) return null;
 
   return (
     <section className="card">
-      <div className="sh"><h2>오늘 케어</h2><Link to="/teacher/care" className="lk">전체 {open.length}<Chev /></Link></div>
-      <div className="care">
+      <div className="sh"><h2>오늘 케어</h2><Link to="/teacher/care" className="lk">{open.length ? `전체 ${open.length}` : "오늘 케어 보기"}<Chev /></Link></div>
+      {care.isError && <div className="row" role="alert"><p className="fn">최신 요청을 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void care.refetch()}>다시 불러오기</button></div>}
+      {!open.length && !care.isError && <p className="fn">{care.isPending ? "요청을 불러오고 있어요." : "지금 챙길 투약·귀가 요청이 없어요."}</p>}
+      {open.length > 0 && <div className="care">
         {open.slice(0, 3).map((c, i) => (
           <div key={c.id} className={i === 0 ? "on" : ""}><b>{timeOf(c) ?? "오늘"}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
         ))}
-      </div>
+      </div>}
     </section>
   );
 }
