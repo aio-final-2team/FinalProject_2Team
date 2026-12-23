@@ -95,6 +95,30 @@ def test_note_replies_reuse_create_and_follow_card_approval(client, teacher, par
     assert client.get(f"{BASE}/cards/{plain_card['id']}", headers=teacher).json()["request"]["source_note"] is None
 
 
+def test_same_reply_key_is_accepted_once(client, teacher, parent, parent_other, replies_backend):
+    note = sent_child_note(client, teacher)
+    start = counts(replies_backend)
+
+    def reply(key=None, headers=parent):
+        body = {"body": "[TEST] 내일 준비물은 무엇인가요?"} | ({"client_request_id": key} if key else {})
+        return client.post(f"{BASE}/daily-notes/{note['id']}/replies", headers=headers, json=body)
+
+    # 응답만 끊긴 뒤 다시 누르거나 거의 동시에 두 번 눌러도 답장·카드·알림이 한 번만 생겨요.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: reply("reply-once-1234"), range(2)))
+    assert [r.status_code for r in responses] == [202, 202], [r.text for r in responses]
+    first = responses[0].json()
+    once = counts(replies_backend)
+    assert once[0] == start[0] + 1 and responses[1].json() == first
+    assert reply("reply-once-1234").json() == first
+    assert counts(replies_backend) == once
+    # 키가 다르거나 없으면 새 답장이고, 남의 알림장은 같은 키로도 열리지 않아요.
+    others = {reply("reply-once-5678").json()["request_id"], reply().json()["request_id"], reply().json()["request_id"]}
+    assert len(others | {first["request_id"]}) == 4
+    err(reply("reply-once-1234", parent_other), 404, "NOT_FOUND")
+    err(reply("short"), 422, "VALIDATION_FAILED")
+
+
 @pytest.mark.parametrize("endpoint", ["replies", "supplies-check"])
 def test_note_replies_guardian_role_scope_and_denial_log(client, teacher, teacher_other, director, parent_other, replies_backend, endpoint):
     note = sent_child_note(client, teacher)
