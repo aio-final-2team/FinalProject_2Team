@@ -1,3 +1,4 @@
+import { setTheme, useTheme } from "@/app/theme";
 /* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
@@ -155,6 +156,7 @@ export function ScheduleV2() {
 
 /** 내 정보: 선생님 '알림 설정 · 내 정보'(MeV2)와 같은 구성. 알림 받는 시간 API는 교직원 전용이라 학부모에는 없다 */
 export function MeV2() {
+  const { theme } = useTheme();
   const { user, signOut } = useSession();
   const nav = useNavigate();
   const { child, kids } = useChild();
@@ -175,6 +177,7 @@ export function MeV2() {
           <div className="list">
             <Link className="li" to="/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
             <Link className="li" to="/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+            <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>
           </div>
         </div>
         <button type="button" className="btn ghost" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
