@@ -64,7 +64,10 @@ export default function InboxV2() {
     { queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<CardList>("/api/v1/cards?filter=uncertain&size=50"), enabled: !ai },
     { queryKey: ["v2-inbox", "on_hold"], queryFn: () => api<CardList>("/api/v1/cards?filter=on_hold&size=50"), enabled: !ai },
   ] });
-  const judges = tab === "needs_review" ? side[0].data?.items ?? [] : [];
+  /* 원장님께 올린 글(director_report)은 원장님이 정한다 — 글 화면(ThreadV2 judge)과 같은 기준. 서버도 선생님의 재분류를 막는다(403).
+     같은 글이 대기 중 탭에 "원장 확인 중"으로 이미 있으므로 선생님 차례(먼저 정할 글·숫자)에서는 뺀다 */
+  const asked = (side[0].data?.items ?? []).filter((i) => i.kind === "director_report").length;
+  const judges = tab === "needs_review" ? (side[0].data?.items ?? []).filter((i) => i.kind !== "director_report") : [];
   const holds = tab === "in_progress" ? side[1].data?.items ?? [] : [];
   /* 왜 정하지 못했는지(유치온 AI 한 줄)는 카드 상세의 draft.risk_reason. 상세는 글 화면과 같은 캐시를 쓴다 */
   const why = useQueries({ queries: judges.map((j) => ({ queryKey: ["v2-card", j.id], queryFn: () => api<{ card: { draft: { risk_reason?: string } } }>(`/api/v1/cards/${j.id}`), staleTime: 15_000 })) });
@@ -105,7 +108,7 @@ export default function InboxV2() {
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { setTab(t.k); setSize(PAGE); }}>
             {t.label}{(() => {
-              const sc = side[t.k === "needs_review" ? 0 : 1].data?.total ?? 0;
+              const sc = (side[t.k === "needs_review" ? 0 : 1].data?.total ?? 0) - (t.k === "needs_review" ? asked : 0);
               const n = t.k === "done" ? 0 : (counts?.[t.k] ?? 0) + sc;
               return n ? <b className="num">{n}</b> : null;
             })()}

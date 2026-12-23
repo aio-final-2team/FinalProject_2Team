@@ -11,7 +11,7 @@ from sqlalchemy.engine import Connection
 
 from agents import dates
 from agents.compare.design_a.ports import DATE, event_check
-from agents.graphs.daily_note import NO_SUPPLIES, meal_text
+from agents.graphs.daily_note import NO_SUPPLIES, menu_row
 from app.core import users
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -116,7 +116,7 @@ def menu(conn, scope, day):
         if not doc or doc["visibility"] not in ("parents", "all") or (doc["effective_from"] or day) > day:
             continue
         body = "\n".join(lines)
-        rank = (meal_text(body, str(day)) != body, doc["effective_from"] or date.min, doc["created_at"], key)
+        rank = (menu_row(body, str(day)) is not None, doc["effective_from"] or date.min, doc["created_at"], key)
         candidates[rank] = dict(document_id=key, title=doc["title"], text=body)
     return candidates[max(candidates)] if candidates else None
 

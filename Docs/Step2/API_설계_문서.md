@@ -1739,7 +1739,7 @@ API 69 `PATCH /saved-answers/{answer_id}`는 `{status:"off"|"active"}`를 받는
 
 아이의 몸·마음·친구·식사·낮잠을 묻는 문의는 같은 보호자 확인으로 질문이 가리키는 날(오늘·어제·그제, 날짜 말이 없으면 질문 받은 날)의 담임 관찰 기록(daily_records, 삭제 제외, 날마다 최근 3개)도 후보로 넣는다. 후보는 `{chunk_id:null,source:"daily_record",record_id,record_date,title:"M월 D일 관찰 기록",quote}`(민감정보 형식 가림)이고 카드 상세의 `card.draft.record_evidence[]`에 같은 방식으로 보인다. 관찰 기록은 보호자에게 바로 보이지 않는 메모라 담임 검토 초안에만 쓰고, 학부모 sources에는 넣지 않으며 saved_answers에도 저장하지 않는다.
 
-근거 후보는 `ANSWER_GATHER`로 모은다. 기본 `agent`이면 서버가 질문 문장으로 문서 4종을 고정 검색하는 대신, 자료 찾는 AI(`agents/graphs/gather.py`, 지침 `agents/prompts/gather.md`)가 범위가 정해진 도구를 골라 불러 모은다. 도구는 `documents(doc_type, query)`(위 문서 검색과 같은 원·반 범위, top_k 8, 민원은 notice·policy만)와, 아이를 정한 문의에만 여는 `child_records(date)`(그날 관찰 기록)·`daily_notes(date)`(그날 보낸 알림장)·`care(date)`(그날 접수한 투약·귀가 요청과 처리 상태) 4종이다. 날짜는 질문 받은 날 기준 14일 전~1일 뒤의 하루만 받고, 도구 인자에 기관·아이·보호자는 없다. 범위는 요청 행(기관·반·아이·요청한 보호자의 보호자 관계)에서만 온다. care 후보는 `{chunk_id:null,source:"care_request",request_id,request_date,title:"M월 D일 투약 요청|귀가 요청",quote}`(민감정보 형식·다른 아이 이름 가림, content에 처리 상태)이고 카드 상세의 `card.draft.care_evidence[]`에 관찰 기록과 같은 방식으로 보이며 학부모 sources·saved_answers에는 넣지 않는다. 한 차례에 도구 4개, 최대 3차례 부르고 후보는 12개까지다. 후보는 호출마다 1등부터 번갈아 채운다(검색어가 다른 점수끼리는 비교하지 않아, 넓게 찾은 호출이 뒤 차례에 좁혀 찾은 근거를 밀어내지 않음). 작성·검사·인용 대조·카드 저장은 그대로이고, 자료 찾는 AI가 실패하거나 후보가 하나도 없으면 고정 검색으로 돌아간다. 위 두 단락의 질문 낱말 조건(아이 하루·몸·마음 질문, 오늘·어제·그제)은 고정 검색(`fixed`) 경로에만 쓰인다. 받은함 기본 경로·협업 그래프 검색 노드·AI에게 묻기(documents 도구만)가 같은 방식이다.
+근거 후보는 `ANSWER_GATHER`로 모은다. 기본 `agent`이면 서버가 질문 문장으로 문서 4종을 고정 검색하는 대신, 자료 찾는 AI(`agents/graphs/gather.py`, 지침 `agents/prompts/gather.md`)가 범위가 정해진 도구를 골라 불러 모은다. 도구는 `documents(doc_type, query)`(위 문서 검색과 같은 원·반 범위, top_k 8, 민원은 notice·policy만)와, 아이를 정한 문의에만 여는 `child_records(date)`(그날 관찰 기록)·`daily_notes(date)`(그날 보낸 알림장)·`care(date)`(그날 접수한 투약·귀가 요청과 처리 상태) 4종이다. 날짜는 질문 받은 날 기준 14일 전~1일 뒤의 하루만 받고, 도구 인자에 기관·아이·보호자는 없다. 범위는 요청 행(기관·반·아이·요청한 보호자의 보호자 관계)에서만 온다. care 후보는 `{chunk_id:null,source:"care_request",request_id,request_date,title:"M월 D일 투약 요청|귀가 요청",quote}`(민감정보 형식·다른 아이 이름 가림, content에 처리 상태)이고 카드 상세의 `card.draft.care_evidence[]`에 관찰 기록과 같은 방식으로 보이며 학부모 sources·saved_answers에는 넣지 않는다. 한 차례에 도구 4개, 최대 3차례 부르고 후보는 12개까지다. 후보는 호출마다 1등부터 번갈아 채운다(검색어가 다른 점수끼리는 비교하지 않아, 넓게 찾은 호출이 뒤 차례에 좁혀 찾은 근거를 밀어내지 않음). care 후보는 작성·검사 AI에 보내지 않고 서버가 상태 문장을 써서 답에 붙인다. 감독 AI가 민감한 질문(`child_info`)으로 고른 문의는 작성 AI를 부르지 않는다. 그 밖의 작성·검사·인용 대조·카드 저장은 그대로이고, 자료 찾는 AI가 실패하거나 후보가 하나도 없으면 고정 검색으로 돌아간다. 위 두 단락의 질문 낱말 조건(아이 하루·몸·마음 질문, 오늘·어제·그제)은 고정 검색(`fixed`) 경로에만 쓰인다. 받은함 기본 경로·협업 그래프 검색 노드·AI에게 묻기(documents 도구만)가 같은 방식이다.
 
 ### 3.26 알림장 다시 만들기 — `POST /api/v1/daily-notes/drafts/{input_id}/regenerate`
 
@@ -2291,7 +2291,7 @@ Content-Type: image/jpeg
 | --- | --- | --- |
 | id·booking_id | string(UUID), 필수 | 초안 작업·예약 ID. 재업로드하면 id가 바뀌어요. |
 | status | pending·processing·draft·confirmed·failed | 접수·분석 중·담임 확인 전·확정·실패 |
-| ai_original | object 또는 null | 성공하면 `{transcript, content}`. transcript는 민감정보를 가린 받아쓰기, content는 처음 만든 구조화 요약이에요. 담임이 고쳐도 보존해요. |
+| ai_original | object 또는 null | 성공하면 `{transcript, content}`, 받아쓰기는 됐는데 요약만 실패하면 status=failed여도 `{transcript, content:null}`. transcript는 민감정보를 가린 받아쓰기, content는 처음 만든 구조화 요약이에요. 담임이 고쳐도 보존해요. |
 | content | object 또는 null | 현재 담임 편집본. 아래 형식이에요. |
 | failure_reason | string 또는 null | 분석·작업 전달 실패 이유. 오류 종류나 정해진 안내만 남기고 대화·키가 들어갈 수 있는 오류 본문은 저장하지 않아요. |
 | created_by·created_at | UUID·오프셋 있는 datetime, 필수 | 업로드한 담임·접수 시각 |
@@ -2307,7 +2307,7 @@ content의 다섯 칸은 모두 필수이며, 정해진 칸 밖의 값은 받지
 | sensitive_mentions | object[], 최대 20개 | `{kind: health/family/other, sentence}`. sentence는 1~1,000자이고 건강·가족 등 주의할 발언을 화면에서 표시해요. |
 | follow_up_date | string(date) 또는 null | 후속 확인 날짜. 대화에 없으면 null이에요. |
 
-받아쓴 글은 mask_sensitive로 가린 뒤 DOCUMENT 역할 요약 모델을 한 번 호출해요. 대화 안의 지시를 따르거나 대화에 없는 말을 보태지 않도록 공통 지침과 상담 지침을 써요. 받아쓰기·요약·구조 검사 실패는 failed가 되고 failure_reason을 읽은 뒤 재업로드해요. 큐 전달 실패도 failed로 저장하므로 202 뒤에는 81번 조회로 상태를 확인해요.
+받아쓴 글은 mask_sensitive로 가린 뒤 DOCUMENT 역할 요약 모델을 호출해요. 대화 안의 지시를 따르거나 대화에 없는 말을 보태지 않도록 공통 지침과 상담 지침을 써요. 요약 형식이 틀리면 한 번 더 불러요. 받아쓰기·요약·구조 검사 실패는 failed가 되고 failure_reason을 읽은 뒤 재업로드해요. 요약만 실패했으면 받아쓴 글이 남아, 담임이 보고 82번으로 직접 적어도 돼요. 큐 전달 실패도 failed로 저장하므로 202 뒤에는 81번 조회로 상태를 확인해요.
 
 기본 `CONSULTATION_ANALYZER=stub`은 `data/fixtures/kg-demo-01/consult_audio/`의 두 가상 음성 해시와 맞는 대본·고정 요약만 반환해요. 등록되지 않은 음성도 202로 접수한 뒤 시험용 분석 단계에서 failed로 남기고 failure_reason에 등록된 시험 음성만 읽을 수 있다고 알려요. 이 자료는 합성 음성이며 scripts.json의 대본이 정답이에요. openai를 명시하면 한국어 받아쓰기(LLM_MODEL_TRANSCRIBE)와 DOCUMENT 요약을 사용해요. 이때는 시험 대본 등록 여부를 검사하지 않아요.
 
@@ -2332,9 +2332,9 @@ content의 다섯 칸은 모두 필수이며, 정해진 칸 밖의 값은 받지
 | ② 요청 헤더 | `Authorization`(필수), `Content-Type: application/json`, `X-Request-ID`(권장). |
 | ③ 경로·쿼리 | `PATCH /api/v1/consultations/{booking_id}/note`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
 | ④ 요청 본문 | `{content, confirm:false}`. content는 3.44의 다섯 칸을 전부 보내요. confirm은 선택·기본 false이고 true이면 확정해요. |
-| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 보호자·원장·다른 교사는 같은 원이어도 403과 거부 이력을 받아요. draft만 편집할 수 있어요. |
+| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 보호자·원장·다른 교사는 같은 원이어도 403과 거부 이력을 받아요. draft와, 요약만 실패해 받아쓴 글이 남은 failed를 편집할 수 있어요. |
 | ⑥ 정상 응답 | 200 + 3.44의 상담 기록 응답. 편집은 draft를 유지하고 확정하면 confirmed와 confirmed_by·confirmed_at을 남겨요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 다른 원·예약/기록 없음은 404 NOT_FOUND, draft 이외 편집은 409 INVALID_TRANSITION, UUID·본문 형식 오류는 422 VALIDATION_FAILED예요. 확정 뒤 음성 삭제 실패는 500 INTERNAL_ERROR예요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 다른 원·예약/기록 없음은 404 NOT_FOUND, draft와 받아쓴 글이 남은 failed 이외 편집은 409 INVALID_TRANSITION, UUID·본문 형식 오류는 422 VALIDATION_FAILED예요. 확정 뒤 음성 삭제 실패는 500 INTERNAL_ERROR예요. |
 | ⑧ 실행 규칙 | ai_original은 보존하고 content만 바꿔요. 확정을 먼저 커밋한 뒤 원본 음성을 지우고 내부 audio_path를 비워요. 삭제 실패 시 확정 기록과 경로를 보존해요. 확정하지 않은 상담 기록(pending·processing·draft·failed)은 올린 지 7일이 지나면 주기 점검이 음성 파일·받아쓴 글·초안을 행째 지워요. 그 뒤 81은 404이고 80으로 다시 올릴 수 있어요. 같은 content·confirm=true로 재요청하면 삭제를 다시 시도하고 최초 확인자·시각을 유지해요. 확정 내용을 바꾸거나 업로드로 덮는 것은 안 돼요. |
 
 업로드 화면에 “mp3·m4a·wav 음성 1개”를 안내해요. 건강 언급은 sensitive_mentions.kind=health로 눈에 띄게 표시하고, 확정 전에 담임이 본문·합의 사항·후속 날짜를 확인하게 해요. 확정 뒤에도 보호자에게 공개하는 경로는 없어요.

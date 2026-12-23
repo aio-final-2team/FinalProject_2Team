@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fixture } from './render.mjs';
 
-const { default: AskV2, cardsIn } = await fixture(`export { default, cardsIn } from '@/v2/live/AskV2';`, {
+const { default: AskV2, cardsIn, noteBefore } = await fixture(`export { default, cardsIn, noteBefore } from '@/v2/live/AskV2';`, {
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => new Promise(() => {});',
   '@/api/staff': 'export const useStaffAsk = () => ({});',
   '@/app/session': 'export const useSession = () => ({ user: { id: "t" } });',
@@ -20,6 +20,13 @@ test('서버의 정해진 문장만 카드로 바꾸고 다른 답은 글로 둬
   assert.deepEqual(cardsIn("위의 '오늘 일정', '상담 준비' 버튼에서 바로 볼 수 있어요."), ['today', 'consult']);
   for (const text of ['', '위의  버튼에서 바로 볼 수 있어요.', "준비물은 위의 '남은 업무' 버튼에서 바로 볼 수 있어요."])
     assert.deepEqual(cardsIn(text), []);
+});
+
+test('투약·귀가 건수가 앞줄에 붙어 와도 카드를 열고 건수는 글로 남겨요', () => {
+  const answer = "아직 안 끝난 투약 2건도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요.\n위의 '남은 업무' 버튼에서 바로 볼 수 있어요.";
+  assert.deepEqual(cardsIn(answer), ['left']);
+  assert.equal(noteBefore(answer), '아직 안 끝난 투약 2건도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요.');
+  assert.equal(noteBefore("위의 '남은 업무' 버튼에서 바로 볼 수 있어요."), '');
 });
 
 test('되묻기가 저장된 옛 대화는 다시 시도할 수 있게 열고, 카드는 그대로 열어요', () => {

@@ -26,6 +26,7 @@ class _Run:
     event = SimpleNamespace(request_type="inquiry", source_kind="request", source_id=None, org_id=None,
                             scope=SimpleNamespace(child_id=None), trace_id="[TEST]")
     plan = {}
+    body = ""
     json = entry._Run.json
 
 

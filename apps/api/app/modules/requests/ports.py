@@ -125,6 +125,13 @@ def group_inquiries(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
     return [dict(topic=key, count=len(ids), request_ids=ids) for key, ids in sorted(groups.items())]
 
 
+def open_care(user):
+    """이 교직원이 볼 수 있는 아직 안 끝난 투약·귀가 요청. 오래된 것부터."""
+    from app.modules.requests.care import listing
+
+    return [row for status in ("received", "assigned") for row in listing(user, None, status, 1, 100, "created_at")["items"]]
+
+
 def complaint_count(connection, req):
     return connection.scalar(
         text("""SELECT count(*) FROM requests WHERE org_id=:org AND classroom_id=:class
