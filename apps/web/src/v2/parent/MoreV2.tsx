@@ -97,6 +97,9 @@ export function AlertsV2() {
     if (n.request_id) nav(`/parent/requests/${n.request_id}`);
     else if (n.subject_type === "daily_note" || n.kind.startsWith("note_")) nav(`/parent/notes/${day(n)}`);
     else if (n.kind === "bus_arriving") nav("/parent/bus");
+    /* 요청·알림장에 매이지 않은 알림도 눌러서 막다른 길이 되지 않게 그 소식이 있는 피드로 보낸다 */
+    else if (n.kind === "feed_comment") nav("/parent/feed?tab=neighborhood");
+    else if (n.kind.startsWith("class_meetup")) nav("/parent/feed?tab=meetup");
   };
   return (
     <>
