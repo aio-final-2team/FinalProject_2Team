@@ -104,7 +104,8 @@ def test_actual_note_draft_transfers_used_ids_to_writer_thread(db_client, seeded
     from tests.integration.db.test_daily_notes_runner import draft, set_writer
     monkeypatch.setattr(config, 'settings', replace(config.settings, agent_design=design))
     with seeded_db.begin() as c:
-        tone, care = memory(c, 'tone'), memory(c)
+        tone = memory(c, 'tone')
+        memory(c)  # 돌봄 메모는 알림장 AI에 보내지 않아요.
     def writer(payload):
         ai_runs.record(model='fake', output_text=PRIVATE)
         return stub_writer.write(payload)
@@ -114,7 +115,7 @@ def test_actual_note_draft_transfers_used_ids_to_writer_thread(db_client, seeded
     assert response.status_code == 202, response.text
     with seeded_db.connect() as c:
         row = c.execute(text("SELECT * FROM ai_runs WHERE model='fake'")).mappings().one()
-        assert set(row.memory_ids) == {tone, care}
+        assert row.memory_ids == [tone]
         assert row.feature=='daily_note' and row.target_type=='daily_note_input'
         assert row.target_id==response.json()['input_id']
         assert PRIVATE not in str(dict(row))
