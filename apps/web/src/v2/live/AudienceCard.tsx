@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAudience, useAudienceActions, type Audience, type AudienceTarget } from "@/api/documents";
 
 /**
@@ -14,10 +14,16 @@ const OPTIONS: { v: string; t: AudienceTarget | null; name: string }[] = [
   ...[3, 4, 5].map((n) => ({ v: `age${n}`, t: { kind: "age", ages: [n] } as AudienceTarget, name: `만 ${n}세 반` })),
 ];
 
+/* 조각 원문을 줄·문장 단위로 나눈다(서버가 받는 단위와 같다: 한 줄 전체 또는 마침표로 끝나는 문장) */
+const units = (content: string) =>
+  content.split("\n").map((l) => l.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)/, "").trim()).filter((l) => l && !l.startsWith("#") && !/^\|[\s:|-]+\|?$/.test(l))
+    .flatMap((l) => (l.startsWith("|") ? [l] : l.split(/(?<=[.!?。])\s+/).filter(Boolean)));
+
 export default function AudienceCard({ id, autoSuggest = false, onClose }: { id: string; autoSuggest?: boolean; onClose?: () => void }) {
   const q = useAudience(id);
   const { suggest, save } = useAudienceActions(id);
   const asked = useRef(false);
+  const [more, setMore] = useState(false);
   const a = q.data;
   useEffect(() => {
     if (autoSuggest && a && !asked.current && a.confirmed_count === 0 && a.proposed_count === 0) { asked.current = true; suggest.mutate(); }
@@ -35,6 +41,13 @@ export default function AudienceCard({ id, autoSuggest = false, onClose }: { id:
   const choose = (l: (typeof lines)[number], v: string) => {
     const t = optionsFor(l).find((o) => o.v === v)?.t ?? null;
     save.mutate([{ chunk_index: l.i, text: l.text, target: t }]);
+  };
+  /* AI가 제안하지 않은 문장도 선생님이 직접 골라 대상을 정할 수 있다 */
+  const listed = new Set(lines.map((l) => `${l.i}|${l.text}`));
+  const others = a.chunks.flatMap((c) => units(c.content).filter((t) => !listed.has(`${c.chunk_index}|${t}`)).map((t) => ({ i: c.chunk_index, text: t })));
+  const pick = (o: { i: number; text: string }, v: string) => {
+    const t = [...OPTIONS, ...rooms].find((x) => x.v === v)?.t ?? null;
+    if (t) save.mutate([{ chunk_index: o.i, text: o.text, target: t }]);
   };
   return (
     <section className="card" aria-label="안내 대상 확인" style={{ gap: 12 }}>
@@ -64,7 +77,17 @@ export default function AudienceCard({ id, autoSuggest = false, onClose }: { id:
           </div>
         </div>
       ))}
+      {more && others.map((o) => (
+        <div key={`${o.i}|${o.text}`} style={{ display: "grid", gap: 6, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
+          <p className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>{o.text}</p>
+          <select aria-label="이 문장의 대상 고르기" className="srch" style={{ height: 36, padding: "0 10px", flex: "none", justifySelf: "start" }} disabled={save.isPending}
+            value="none" onChange={(e) => pick(o, e.target.value)}>
+            {[...OPTIONS, ...rooms].map((x) => <option key={x.v} value={x.v}>{x.v === "none" ? "정해지지 않음" : x.name}</option>)}
+          </select>
+        </div>
+      ))}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {others.length > 0 && <button type="button" className="btn gray sm" aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? "다른 문장 접기" : "다른 문장도 대상 정하기"}</button>}
         <button type="button" className="btn gray sm" disabled={suggest.isPending} onClick={() => suggest.mutate()}>{suggest.isPending ? "살피는 중이에요" : lines.length ? "AI 제안 다시 받기" : "AI에게 대상 제안받기"}</button>
         {open.length > 1 && (
           <button type="button" className="btn pri sm" disabled={save.isPending}

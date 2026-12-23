@@ -150,7 +150,9 @@ def suggest(user, document_id, model=None) -> dict:
                 WHERE document_id=:doc AND org_id=:org ORDER BY chunk_index
             """), {"doc": document_id, "org": row["org_id"]}).mappings().all()
         try:
-            found = ai.suggest([dict(c) for c in chunks], rooms, model)
+            # 올릴 때 이미 고른 반이 있으면(문서 전체의 대상) AI에게 같이 알려, 그 안에서 더 좁히는 문장만 적게 한다.
+            names = [r["name"] for r in rooms if r["id"] in set(row["classroom_ids"])]
+            found = ai.suggest([dict(c) for c in chunks], rooms, model, {"title": row["title"], "classrooms": names})
         except Exception as error:  # noqa: BLE001 - 모델·전송 오류는 같은 모양으로 알린다
             raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
         ids = {c["index"]: c["id"] for c in chunks}
@@ -185,7 +187,7 @@ def confirm(user, document_id, items) -> dict:
             chunk = chunks.get(item["chunk_index"])
             if chunk is None or not ai.is_sentence(item["text"], chunk["content"]):
                 raise ApiError(422, "VALIDATION_FAILED")
-            line = item["text"].strip()
+            line = ai.clean(item["text"])
             if item["target"] is None:
                 # 제안 없이 확인만 있던 줄은 지우고, AI 제안이 있던 줄은 확인만 푼다.
                 connection.execute(text("""
