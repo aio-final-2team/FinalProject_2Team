@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -119,8 +120,8 @@ def load_preferences(connection, org_id, owner_id):
     """), {"org": org_id, "owner": owner_id}).mappings())
 
 
-def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False, query=""):
-    rows = connection.execute(text(f"""
+def _child_note_rows(connection, org_id, child_id, reader_id):
+    return connection.execute(text(f"""
         SELECT m.kind,m.content,m.structured->>'category' AS category,m.id
         FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
@@ -131,8 +132,19 @@ def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=F
                 AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
                 AND (s.valid_to IS NULL OR s.valid_to>=:today)))
         ORDER BY m.created_at DESC,m.id DESC
-    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
-    return records.read_memories(rows.mappings(), care=True, child_id=child_id, query=query, prompt_limits=prompt_limits)
+    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()}).mappings()
+
+
+def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False, query=""):
+    return records.read_memories(_child_note_rows(connection, org_id, child_id, reader_id), care=True,
+                                 child_id=child_id, query=query, prompt_limits=prompt_limits)
+
+
+def load_allergy_notes(connection, org_id, child_id, reader_id):
+    """보호자가 확인한 지금 유효한 알레르기 메모의 글. 분류가 있으면 분류로, 없으면 낱말로 골라요."""
+    return [row["content"] for row in _child_note_rows(connection, org_id, child_id, reader_id)
+            if row["category"] == "알레르기" or (row["category"] not in CARE_NOTE_CATEGORIES
+                                            and re.search("알레르기|알러지", row["content"]))]
 
 
 def _memory_kinds(connection, req):
