@@ -18,8 +18,18 @@ def test_mixed_planner_masks_before_bounding(monkeypatch):
                      {"body": "[TEST] 문의를 확인해 주세요"}])
     run = object.__new__(_Run)
     run.event = SimpleNamespace(request_type="inquiry", scope=SimpleNamespace(today=date(2026, 12, 17)))
+    run.event.source_id = "rid"
+    run.event.org_id = "org"
     run.body = body
     sent = []
+    from contextlib import nullcontext
+    from app.modules.orchestration import entry
+    from app.modules.documents import answer as documents
+    monkeypatch.setattr(entry, "transaction", lambda: nullcontext(object()))
+    monkeypatch.setattr(entry.commands, "get_request", lambda *_: {"type": "inquiry"})
+    monkeypatch.setattr(entry.commands, "messages", lambda *_: [])
+    monkeypatch.setattr(documents, "request_who", lambda _: {"role": "학부모", "child": None,
+                                                                "today": date(2026, 12, 23)})
 
     class Captured(Exception):
         pass
