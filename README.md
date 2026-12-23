@@ -24,6 +24,7 @@
 
 - `Docs/Step1/`: 최신 기획서(`기획서.docx`·`기획서.md`)와 WBS(`WBS.xlsx`·`WBS.md`). 11/16·11/17 날짜 판은 `Docs/Step1/이전판/`
 - `Docs/Step1/assets/`: 기획서 Markdown에서 참조하는 이미지
+- [AWS 구성도](Docs/Step5/T66_배포_아키텍처.md#aws에서는-이렇게-돌아가요): 서버가 AWS의 어떤 서비스로 돌아가는지 그림과 표로 정리했습니다
 - 각 `Docs/StepN/README.md`: 해당 단계의 문서 구성과 최신 기준 파일 안내
 
 ## 2차 검토 문서
