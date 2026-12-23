@@ -1,6 +1,7 @@
 """[제안] 기존 문의 답변의 인용 검증·가리기를 교직원 질문에도 적용해요."""
 
 from agents.graphs import answer as graph
+from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
@@ -26,7 +27,7 @@ class MaskedModel:
 UNCHECKED_NOTE = "(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)"
 
 
-def respond(question, search, sources, writer=None, checker=None):
+def respond(question, search, sources, writer=None, checker=None, names=()):
     def safe_search(kind, query):
         return [{k: mask_sensitive(v) if isinstance(v, str) else v for k, v in chunk.items()}
                 for chunk in search(kind, query)]
@@ -34,7 +35,8 @@ def respond(question, search, sources, writer=None, checker=None):
     try:
         writer = MaskedModel(writer if writer is not None else graph.OpenAIModel("DOCUMENT"))
         checker = MaskedModel(checker if checker is not None else graph.OpenAIModel("CHECKER"))
-        draft = graph.draft_answer(mask_sensitive(question), safe_search, writer=writer, checker=checker,
+        draft = graph.draft_answer(mask_sensitive(question), safe_search, writer=NameModel(writer, names),
+                                  checker=NameModel(checker, names), gather_model=NameModel(graph.OpenAIModel("GATHER"), names),
                                   gather_tools=StaffToolbox(safe_search), who={"role": "교직원"}, explain_conflict=True)
     except ApiError:
         raise

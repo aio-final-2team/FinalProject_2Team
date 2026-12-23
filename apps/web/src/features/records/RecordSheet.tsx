@@ -13,7 +13,7 @@ const unsaved = new Map<string, { picked: string[]; text: string }>();
 /** A-02 한 줄 기록 시트: 빠른 버튼 + 한 줄 (디자인 시스템 7.13 시트) */
 export type Mate = { id: string; name: string };
 /** 12/02 시안 2A·4B: '함께한 아이'를 더하면 아이마다 같은 글을 남기고, 오늘 기록을 누르면 고친다 */
-export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, onEdit, mates = [], selfId, groups }: { groups?: QuickGroup[]; name: string; entries: RecordEntry[]; open: boolean; onClose: () => void; onSave: (text: string, withIds: string[]) => void; onRemove?: (index: number) => void; onEdit?: (index: number, text: string) => void; mates?: Mate[]; selfId?: string }) {
+export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, onEdit, mates = [], selfId, groups }: { groups?: QuickGroup[]; name: string; entries: RecordEntry[]; open: boolean; onClose: () => void; /** 저장이 실패하면 거절하는 약속을 돌려준다. 그러면 시트가 쓴 글을 그대로 둔다 */ onSave: (text: string, withIds: string[]) => Promise<unknown>; onRemove?: (index: number) => void; onEdit?: (index: number, text: string) => Promise<unknown>; mates?: Mate[]; selfId?: string }) {
   const [withIds, setWithIds] = useState<string[]>([]);
   const [pick, setPick] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
@@ -27,19 +27,28 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
     onClose();
   };
   const saved = useRef(false); /* 닫히는 동안 한 번 더 눌려도 기록은 한 번만 남긴다 */
-  useEffect(() => { if (open) saved.current = false; }, [open]);
-  const save = () => {
+  const shown = useRef(open); /* 저장하는 동안 닫고 다른 아이를 열었으면 그 시트를 닫지 않는다 */
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) saved.current = false; shown.current = open; return () => { shown.current = false; }; }, [open]);
+  const save = async () => {
     const t = [...picked, text.trim()].filter(Boolean).join(", ");
     if (!t || saved.current) return;
     saved.current = true;
-    if (editing !== null && onEdit) onEdit(editing, t);
-    else onSave(t, withIds);
+    setBusy(true);
+    try {
+      await (editing !== null && onEdit ? onEdit(editing, t) : onSave(t, withIds));
+    } catch {
+      saved.current = false; /* 실패 안내는 부른 쪽 토스트가 한다. 쓴 글은 그대로 두고 다시 누르게 한다 */
+      return;
+    } finally {
+      setBusy(false);
+    }
     setEditing(null);
     setWithIds([]);
     unsaved.delete(name);
     setPicked([]);
     setText("");
-    onClose();
+    if (shown.current) onClose();
   };
   return (
     <Sheet open={open} onClose={close} title={editing !== null ? `${name} 기록 고치기` : `${name} 기록 남기기`}>
@@ -106,9 +115,10 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
         {editing === null && <span className="text-footnote font-semibold">한 줄 기록</span>}
         <input
           value={text}
+          readOnly={busy}
           onChange={(e) => setText(e.target.value)}
          
-          onKeyDown={(e) => e.key === "Enter" && save()}
+          onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
           placeholder="예: 블록으로 탑을 높이 쌓음"
           maxLength={200}
           className="h-12 rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]"
@@ -124,7 +134,7 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
             닫기
           </SubButton>
         )}
-        <PrimaryButton onClick={save} disabled={!picked.length && !text.trim()}>
+        <PrimaryButton onClick={save} loading={busy} disabled={!picked.length && !text.trim()}>
           {editing !== null ? "고친 내용 저장" : withIds.length ? `${withIds.length + 1}명에게 남기기` : "기록 남기기"}
         </PrimaryButton>
       </div>

@@ -15,6 +15,7 @@ import functools
 import json
 import logging
 import os
+import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -124,6 +125,24 @@ def retryable(error: Exception) -> bool:
     return isinstance(status, int) and (status == 429 or status >= 500)
 
 
+def refusal(error):
+    """모델 회사가 요청을 거절한 이유(HTTP 상태가 있는 오류만). 문구에 우리가 보낸 글이 섞여 올 수 있어
+    연락처 형식, 영문 밖 글자(이름·본문), 세 자리 넘는 숫자를 가리고 200자까지만 남긴다."""
+    status = getattr(error, "status_code", None)
+    if not isinstance(status, int):
+        return None
+    from agents.guardrails.sensitive import SENSITIVE
+
+    body = getattr(error, "body", None)
+    body = body if isinstance(body, dict) else {}
+
+    def hide(value):
+        return re.sub(r"[^\x20-\x7e]+|\d{3,}", "*", SENSITIVE.sub("*", str(value)))[:200]
+
+    return {"status": status, "message": hide(body.get("message") or error),
+            **{key: hide(body[key]) for key in ("type", "code", "param") if body.get(key)}}
+
+
 @functools.cache
 def _prompt_headers():
     """동적으로 들어온 문장에서 판을 추출하지 않고 배포한 파일의 첫 줄만 대조한다."""
@@ -176,12 +195,13 @@ def model_call(model, role, *, system="", user="", audio=None):
     """동시 호출끼리 상태를 공유하지 않는다. 전송 재시도와 응답 형식 검사까지 한 행이다."""
     call = _Call()
     started = time.monotonic()
-    error_type = None
+    error_type = detail = None
     try:
         yield call
     except Exception as error:
         cause = error.__cause__ if isinstance(error, ModelError) else None
         error_type = type(cause if cause is not None else error).__name__
+        detail = refusal(cause if cause is not None else error)
         raise
     finally:
         try:
@@ -198,7 +218,8 @@ def model_call(model, role, *, system="", user="", audio=None):
             record(model=model, role=role, prompt_version=version, latency_ms=elapsed, retries=call.retries,
                    retry_stats=call.retry_stats, price_version=os.getenv("LLM_PRICE_VERSION") or PRICE_VERSIONS.get(model),
                    prompt_tokens=prompt, completion_tokens=completion, input_chars=size, output_text=call.output,
-                   outcome="failed" if error_type else "ok", error_type=error_type or call.last_retry_error)
+                   outcome="failed" if error_type else "ok", error_type=error_type or call.last_retry_error,
+                   refusal=detail)
         except Exception as error:  # API 패키지가 없는 별도 실행이나 계측 오류도 모델 결과를 덮지 않는다.
             log.warning("AI 기록 실패 error_type=%s", type(error).__name__)
 
