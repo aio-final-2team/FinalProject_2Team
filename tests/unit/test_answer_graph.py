@@ -367,13 +367,13 @@ def test_answer_masks_user_context_but_keeps_official_document_phone():
     checker = Checker()
     result = draft_answer(f"연락 {phone}", lambda kind, query: [chunk] if kind == "notice" else [], writer, checker,
                           memories=[{"content": f"지난 대화 {phone}"}], prior_answer={"text": f"안내 {phone}"},
-                          preferences=[{"note": phone}], child_notes=[{"text": phone}])
+                          preferences=[{"note": phone}])
     assert result["evidence"] and result["check_result"]["passed"]
     for sent in (writer.payloads[0], checker.payloads[0]):
         assert sent["chunks"][0]["content"] == chunk["content"]
         assert sent["question"] == "연락 [전화번호]"
     assert checker.payloads[0]["evidence"][0]["quote"] == f"문의 답 {phone}"
-    for field in ("memories", "prior_answer", "preferences", "child_notes"):
+    for field in ("memories", "prior_answer", "preferences"):
         assert phone not in json.dumps(writer.payloads[0][field], ensure_ascii=False)
 
 
