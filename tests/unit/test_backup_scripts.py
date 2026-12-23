@@ -1,10 +1,14 @@
 """백업·복원 스크립트가 --yes 없이는 아무것도 바꾸지 않고, 실패한 단계에서 멈추고, 보관 개수만 남기는지 본다."""
 
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = {"name": "yuchion-test", "volumes": {"media_data": {"name": "yuchion-test_media_data"}},
@@ -15,8 +19,9 @@ echo "docker $*" >> "$CALL_LOG"
 if [[ -n "$FAIL" && "$*" == *"$FAIL"* ]]; then exit 42; fi
 case "$*" in
   *"config --format json"*) echo '{json.dumps(CONFIG)}' ;;
-  *"ps --services"*) printf 'api\\nworker\\nworker-media\\nbeat\\nweb\\ndb\\n' ;;
+  *"ps --services"*) printf 'api\\napi2\\nworker\\nworker-media\\nbeat\\nweb\\ndb\\n' ;;
   *pg_dump*) echo "-- dump" ;;
+  *"--entrypoint tar"*) exit ${{TAR:-0}} ;;
   *alembic_version*) echo 0010 ;;
 esac
 '''
@@ -34,6 +39,17 @@ def run(tmp_path, script, *args, fail="", **env):
     result = subprocess.run(["bash", str(ROOT / "infra/backup" / script), *map(str, args)], cwd=tmp_path,
                             env=environment, capture_output=True, text=True, check=False)
     return result, log.read_text()
+
+
+@contextmanager
+def open_lock():
+    """배포가 도는 것처럼 저장소 폴더를 잠가요(infra/team-server/lock.sh)."""
+    folder = os.open(ROOT, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(folder)
 
 
 def backup_folder(path):
@@ -60,7 +76,7 @@ def test_restore_stops_at_the_failing_step(tmp_path):
     backup = backup_folder(tmp_path / "backups" / "20261123T050000Z")
     result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail=" stop ")
     assert result.returncode == 42
-    assert "after_restore export --since 2026-11-23T05:00:00Z" in calls and "stop api worker worker-media beat" in calls
+    assert "after_restore export --since 2026-11-23T05:00:00Z" in calls and "stop api api2 worker worker-media beat" in calls
     assert "DROP DATABASE" not in calls and " start " not in calls
 
 
@@ -72,7 +88,7 @@ def test_restore_stops_when_current_db_is_unreadable_unless_skip_export(tmp_path
     # SKIP_EXPORT=1이면 export 없이 2단계로 넘어간다. 2단계를 일부러 실패시켜 거기까지 간 것만 본다.
     result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail=" stop ",
                         SKIP_EXPORT="1")
-    assert result.returncode == 42 and "stop api worker worker-media beat" in calls
+    assert result.returncode == 42 and "stop api api2 worker worker-media beat" in calls
     assert "alembic_version" not in calls and "after_restore" not in calls
     dry_run = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", SKIP_EXPORT="1")[0].stdout
     assert "== 1. 지금 DB에서 백업 뒤 변경 뽑기 (SKIP_EXPORT=1이라 건너뜀)" in dry_run
@@ -99,3 +115,19 @@ def test_backup_keeps_only_newest_complete_folders(tmp_path):
     new = root / names[2]
     assert json.loads((new / "meta.json").read_text())["alembic_version"] == "0010"
     assert "media:ro" in calls and len(names) == 4
+
+
+@pytest.mark.parametrize("code,kept", [("1", True), ("2", False)])
+def test_backup_survives_photos_changing_while_it_reads(tmp_path, code, kept):
+    # tar는 읽는 사이에 파일이 바뀌거나 지워지면 1, 못 읽으면 2로 끝나요.
+    root = tmp_path / "backups"
+    result, _ = run(tmp_path, "backup.sh", tmp_path / "server.env", BACKUP_DIR=str(root), TAR=code)
+    assert (result.returncode == 0) == kept and len(list(root.iterdir())) == kept
+
+
+def test_restore_waits_for_a_running_deploy(tmp_path):
+    backup = backup_folder(tmp_path / "backups" / "20261123T050000Z")
+    with open_lock():
+        result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", LOCK_WAIT="0")
+        assert result.returncode == 1 and "안 끝나서" in result.stderr and " stop " not in calls and "DROP DATABASE" not in calls
+        assert run(tmp_path, "restore.sh", backup, tmp_path / "server.env", LOCK_WAIT="0")[0].returncode == 0  # 할 일만 볼 때는 기다리지 않아요

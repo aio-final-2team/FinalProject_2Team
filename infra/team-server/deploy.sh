@@ -11,13 +11,14 @@ if [[ ! -f "$env_file" ]]; then
     echo "환경 파일이 없어요. .env.server.example을 복사하고 실제 값을 넣어 주세요." >&2
     exit 1
 fi
+source infra/team-server/lock.sh # 다른 배포나 복원이 돌고 있으면 기다려요
 if [[ -n "$(git status --porcelain)" ]]; then
     echo "작업 폴더에 변경이 있어요. 정리한 뒤 다시 배포해 주세요." >&2
     exit 1
 fi
 
 # 현재 브랜치의 upstream만 갱신해요. 브랜치 전환이나 강제 덮어쓰기는 하지 않아요.
-git pull --ff-only
+git pull --ff-only 9<&- # 뒤에서 이어지는 git 정리가 잠금을 쥐고 있지 않게 해요
 export GIT_SHA=$(git rev-parse HEAD) DEPLOYED_AT=$(date -Iseconds)
 export SERVER_ENV_FILE=$env_file
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1 # 안 바뀐 이미지에 만든 시각이 붙어 새것으로 보이지 않게 해요
