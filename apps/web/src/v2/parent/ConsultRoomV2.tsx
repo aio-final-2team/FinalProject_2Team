@@ -129,7 +129,9 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
       <main className="body">
         {now > end
           ? <State img={doneUrl} title="상담을 마쳤어요" body="더 할 말이 있으면 이 상담에 이어서 남겨 주세요." />
-          : <State img={guideUrl} title="지금은 들어갈 수 없어요" body="시간이 지났거나 상담 방식이 바뀌었을 수 있어요. 상담 대화에서 확인해 주세요." />}
+          : <State img={guideUrl} title="지금은 들어갈 수 없어요" body="아직 열리지 않았거나 상담 방식이 바뀌었을 수 있어요. 시작 10분 전부터 들어갈 수 있어요." />}
+        {/* 409는 너무 이르거나(서버 시각 기준) 대면으로 바뀐 경우. 끝나기 전이면 다시 시도할 수 있게 한다 */}
+        {now <= end && <button type="button" className="cbtn main" onClick={() => join.reset()}>다시 확인하기</button>}
         <Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link>
       </main></>
   );
