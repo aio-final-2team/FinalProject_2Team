@@ -54,11 +54,11 @@ export default function RevisionV2() {
         <div className="f1">
           <Link to="/teacher/checks" className="back"><Back />확인할 일</Link>
           <h1>{who ? `${who} 알림장 정정` : "알림장 정정"}</h1>
-          <p className="sub">{done ? "처리했어요" : "보낸 알림장은 아직 그대로예요"}</p>
+          <p className="sub">{done ? "처리했어요" : rev.isError ? "" : "보낸 알림장은 아직 그대로예요"}</p>
         </div>
       </header>
       <main className="main">
-        <section className="card" aria-label="AI가 한 일" style={{ gap: 6 }}>
+        {!rev.isError && <section className="card" aria-label="AI가 한 일" style={{ gap: 6 }}>
           <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
             <img src="/v2/on.svg" alt="" style={{ width: 26, height: 26, flex: "none" }} />
             <div className="f1" style={{ minWidth: 0 }}>
@@ -66,7 +66,7 @@ export default function RevisionV2() {
               {!done && <p className="fn" style={{ marginTop: 2 }}>AI가 쓴 정정 후보예요. 정정해서 보내기를 눌러야 보호자에게 가요.</p>}
             </div>
           </div>
-        </section>
+        </section>}
         {rev.isError ? (
           <p className="cap">정정 후보를 불러오지 못했어요. 이미 처리했거나 다른 담당일 수 있어요.</p>
         ) : rev.data ? (
