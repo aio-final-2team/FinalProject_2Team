@@ -345,7 +345,7 @@ def test_staff_ask_keeps_the_part_it_found(client, teacher, staff_ask_backend, m
     monkeypatch.setattr("agents.ask.OpenAIModel", PartialModel)
     body = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "행사 준비물과 시작 시각, 몇 시에 끝나나요?"}).json()
     assert body["answer"] == ("[TEST] 행사는 오전 10시에 시작해요.\n"
-                              "‘몇 시에 끝나나요?’에 대해서는 자료에서 다 확인하지 못했어요. 원에 한 번 더 확인해 주세요.")
+                              "나머지는 자료에서 찾지 못했어요(‘몇 시에 끝나나요?’). 원에 한 번 더 확인해 주세요.")
     assert [e["document_id"] for e in body["evidence"]] == [doc] and body["conflict"] is False
     assert any("표시가 없다는 것까지만" in m["content"] for m in seen[0]["memories"])
 
@@ -365,3 +365,38 @@ def test_staff_ask_keeps_what_was_searched_when_nothing_is_found(client, teacher
     answer = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "준비물 신발"}).json()
     assert answer["evidence"] == [] and answer["answer"].startswith("자료에서 못 찾았어요")
     assert "신발 이야기는 없었어요" in answer["answer"] and "확인 전" in answer["answer"] and "1234" not in answer["answer"]
+
+
+REST = "\n나머지는 자료에서 찾지 못했어요. 원에 한 번 더 확인해 주세요."
+
+
+@pytest.mark.parametrize("partial, rest, passed", [
+    (True, None, True),    # 쓰는 AI가 일부만 답했다고 표시. 못 답한 구절은 질문과 글자가 달라도 답을 버리지 않아요
+    (False, True, True),   # 쓰는 AI는 표시를 빠뜨렸고 검사 AI가 남은 항목을 봤어요
+    (False, True, False),  # 검사를 끝내 못 넘긴 답에도 붙어요
+    (False, False, True),  # 다 답한 글에는 안 붙어요
+])
+def test_staff_ask_code_tells_the_rest_was_not_found(client, teacher, staff_ask_backend, monkeypatch, partial, rest, passed):
+    """일부만 찾은 답에는 "나머지는 자료에서 찾지 못했어요"가 늘 같이 나와요. AI 글이 아니라 코드가 붙여요."""
+    doc = add_doc(staff_ask_backend, "행사 준비물은 수건입니다.")
+    checks = []
+
+    class PartialModel(Model):
+        def json(self, system, user):
+            payload = json.loads(user)
+            if self.role == "CHECKER":
+                checks.append((system, payload))
+                return {"passed": passed, "issues": [] if passed else [{"field": "날짜", "problem": "[TEST]"}],
+                        **({} if rest is None else {"rest": rest})}
+            cite = [{"chunk_id": payload["chunks"][0]["chunk_id"], "quote": "행사 준비물은 수건입니다."}]
+            fact = "[TEST] 행사 준비물은 수건이에요."
+            return {"text": fact + (" 끝나는 시각은 모르겠어요." if partial else ""), "evidence": cite, "facts": [{"text": fact, "evidence": cite}],
+                    "no_evidence": partial, "partial": partial, "conflict": False, "unanswered": ["행사가 끝나는 시각"] if partial else []}
+
+    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", PartialModel)
+    body = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "행사 준비물과 몇 시에 끝나는지 알려 주세요"}).json()
+    found, _, note = body["answer"].partition("\n\n")
+    assert found == "[TEST] 행사 준비물은 수건이에요." + (REST if partial or rest else "")
+    assert bool(note) is not passed and set(body) == {"answer", "evidence", "conflict"}
+    assert [e["document_id"] for e in body["evidence"]] == [doc] and body["conflict"] is False
+    assert all('"rest": bool' in system and payload["no_evidence"] is False for system, payload in checks)
