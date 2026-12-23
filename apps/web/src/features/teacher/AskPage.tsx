@@ -193,7 +193,7 @@ export function AskPage() {
                   <div className="flex items-start gap-2">
                     <SymbolMark motion={i === turns.length - 1 ? "blink2" : undefined} className="mt-0.5 size-8 shrink-0" />
                     <div className="min-w-0">
-                      <p className="rounded-2xl rounded-tl-md bg-card px-3.5 py-2.5 text-callout shadow-card">원 자료에 없어요.</p>
+                      <p className="rounded-2xl rounded-tl-md bg-card px-3.5 py-2.5 text-callout shadow-card">원 자료에서 못 찾았어요.</p>
                       <p className="mt-1.5 px-1 text-caption text-ink2">날짜나 자료 이름을 넣어 다시 물어봐 주세요.</p>
                     </div>
                   </div>

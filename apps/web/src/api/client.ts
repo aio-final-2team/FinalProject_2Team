@@ -25,6 +25,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 서버 쪽 문제인지, 이 기기의 인터넷 문제인지. 앱은 서버와 주소가 달라 서버가 멈춘 502도 끊김(TypeError)으로 받는다.
+ * 그래서 기기가 인터넷에 붙어 있으면 서버 문제로 본다.
+ */
+export const isServerDown = (e: unknown) => (e instanceof ApiError ? e.status >= 500 : e instanceof TypeError && navigator.onLine);
+
+/** 서버가 다시 답하는지 조용히 물어본다 */
+export const serverUp = () => fetch(`${BASE}/health`, { signal: AbortSignal.timeout(5_000) }).then((r) => r.ok, () => false);
+
 export function getToken(): string | null {
   try {
     return sessionStorage.getItem(TOKEN_KEY);

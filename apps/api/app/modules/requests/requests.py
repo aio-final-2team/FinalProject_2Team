@@ -397,6 +397,20 @@ def source_note(connection, req):
     return dict(row) if row else None
 
 
+def _consult_questions(connection, org_id, requests):
+    """학부모 답을 기다리지만 고를 시간은 없는 상담이에요. 다른 날짜 등을 되물은 경우예요. 목록도 한 번만 읽어요."""
+    ids = [str(req["id"]) for req in requests if (req["status"], req["type"]) == ("needs_info", "consultation")]
+    if not ids:
+        return set()
+    return set(connection.scalars(text("""
+        SELECT r.id FROM requests r WHERE r.org_id=:org AND r.id=ANY(CAST(:ids AS uuid[]))
+          AND EXISTS (SELECT FROM agent_dispatch d WHERE d.source_kind='request' AND d.source_id=r.id::text)
+          AND NOT EXISTS (SELECT FROM cards c JOIN consultation_slots s ON (s.org_id,s.card_id)=(c.org_id,c.id)
+            WHERE c.org_id=r.org_id AND c.request_id=r.id AND c.kind='consult_slots'
+              AND c.status IN ('pending','in_review','unassigned') AND s.status='proposed')
+    """), {"org": org_id, "ids": ids}))
+
+
 def detail(user, request_id):
     with transaction() as connection:
         req = dict(scope.request_in_scope(user, request_id, connection=connection))
@@ -406,14 +420,17 @@ def detail(user, request_id):
             req = _lock(connection, request_id)
         values = {"id": request_id, "org": user.org_id, "parent": user.role == "parent"}
         messages = ports.messages(connection, user.org_id, request_id)
-        label = parent_label if user.role == "parent" else staff_label
+        parent = user.role == "parent"
+        label = parent_label if parent else staff_label
         timeline = []
         for event in connection.execute(text("""
             SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
         """), values).mappings():
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                          cancelled_by_parent=event["detail"].get("cancelled_by_parent", False),
-                         consult_cancelled=event["action"] == "cancelled")
+                         consult_cancelled=event["action"] == "cancelled",
+                         # 상담 카드의 글을 보낸 기록은 시간 후보가 아니라 되묻기다.
+                         **(dict(consult_question=event["action"] == "sent") if parent else {}))
             if not timeline or timeline[-1]["label"] != name:
                 timeline.append({"label": name, "at": event["created_at"]})
         consultation = None
@@ -453,7 +470,8 @@ def detail(user, request_id):
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at")},
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                           cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
-                                          consult_cancelled=cancellation.is_cancelled(connection, req)),
+                                          consult_cancelled=cancellation.is_cancelled(connection, req),
+                                          **(dict(consult_question=req["id"] in _consult_questions(connection, user.org_id, [req])) if parent else {})),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
@@ -479,24 +497,19 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         shown = requests[(page-1)*size:page*size]
         cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
         holds = _hold_untils(connection, shown)
+        questions = _consult_questions(connection, user.org_id, shown)
         for req in shown:
             action = None
+            question = req["id"] in questions
             if req["status"] == "needs_info":
-                choose = req["type"] == "consultation"
-                if choose and store.started_design(connection, "request", req["id"]) == "a":
-                    choose = connection.scalar(text("""
-                        SELECT EXISTS (SELECT FROM cards c JOIN consultation_slots s ON (s.org_id,s.card_id)=(c.org_id,c.id)
-                            WHERE c.org_id=:org AND c.request_id=:id AND c.kind='consult_slots'
-                              AND c.status IN ('pending','in_review','unassigned') AND s.status='proposed')
-                    """), dict(org=user.org_id, id=req["id"]))
-                action = "시간을 골라 주세요" if choose else "정보를 더 알려 주세요"
+                action = "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at")},
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
                                                        if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
-                                                       consult_cancelled=req["id"] in cancelled),
+                                                       consult_cancelled=req["id"] in cancelled, consult_question=question),
                           "next_action": action,
                           "hold_until": holds.get(req["id"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
