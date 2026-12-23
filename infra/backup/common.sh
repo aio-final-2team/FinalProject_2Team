@@ -8,6 +8,10 @@ compose_setup() {
         echo "환경 파일이 없어요: $env_file" >&2
         exit 1
     fi
+    if grep -qE "^SCALE_OUT=[\"']?[a-z]" "$env_file"; then
+        echo "DB나 사진이 이 서버 밖에 있어요. 안에 남은 옛 자료를 받지 않게 멈춰요. DEPLOY.md 5-9의 백업을 써 주세요." >&2
+        exit 1
+    fi
     compose=(docker compose --env-file "$env_file")
     [[ -n "${COMPOSE_FILE:-}" ]] || compose+=(-f compose.yaml -f infra/team-server/compose.server.yaml)
     "${compose[@]}" config --quiet

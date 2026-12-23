@@ -1,0 +1,268 @@
+{
+ "tag": "[TEST]",
+ "label": "new-p3",
+ "started": "2026-12-22T20:37:40.356+09:00",
+ "info": {
+  "optional_features": true,
+  "commit": "71e6c5647a2e246727690e2c44cc481aa03170eb",
+  "deployed_at": "2026-12-22T19:34:02+09:00",
+  "migration": "0049",
+  "data_backend": "db",
+  "switches": {
+   "daily_note_writer": "graph",
+   "answer_writer": "graph",
+   "request_agent": "app.modules.requests.graph_agent:run_request",
+   "embedding": true,
+   "llm_models": {
+    "default": "gpt-6-luna",
+    "supervisor": "gpt-6-luna",
+    "document": "",
+    "memory": "gpt-6-luna",
+    "checker": "",
+    "code": ""
+   }
+  }
+ },
+ "server": {
+  "config": {
+   "worker-media": {
+    "cpus": 4.0,
+    "mem_MiB": 4096,
+    "restarts": 0,
+    "started": "2026-12-22T11:37:17.488153675Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "3",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "1",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "5"
+    },
+    "concurrency": [
+     "--concurrency=3"
+    ]
+   },
+   "worker": {
+    "cpus": 2.0,
+    "mem_MiB": 2560,
+    "restarts": 0,
+    "started": "2026-12-22T11:37:17.48633051Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "3",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "1",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "5"
+    },
+    "concurrency": [
+     "--concurrency=4"
+    ]
+   },
+   "beat": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:37:17.482184354Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "3",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "1",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "5"
+    },
+    "concurrency": []
+   },
+   "api": {
+    "cpus": 1.0,
+    "mem_MiB": 2304,
+    "restarts": 0,
+    "started": "2026-12-22T11:37:00.355882561Z",
+    "env": {
+     "PHOTO_INFER_CONCURRENCY": "3",
+     "PHOTO_INFER_THREADS": "1",
+     "GROWTH_VIDEO_THREADS": "1",
+     "NOTE_DRAFT_CONCURRENCY": "5",
+     "DB_POOL_SIZE": "5"
+    },
+    "concurrency": []
+   },
+   "web": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:18:42.736487208Z",
+    "env": {},
+    "concurrency": []
+   },
+   "redis": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:18:42.738465281Z",
+    "env": {},
+    "concurrency": []
+   },
+   "db": {
+    "cpus": 0.0,
+    "mem_MiB": 0,
+    "restarts": 0,
+    "started": "2026-12-22T11:18:42.751018227Z",
+    "env": {},
+    "concurrency": []
+   }
+  },
+  "host": {
+   "Model name": "Intel(R) Xeon(R) Platinum 8488C",
+   "CPU(s)": "8",
+   "Core(s) per socket": "4",
+   "Thread(s) per core": "2"
+  }
+ },
+ "skew_s": 0.47,
+ "recent_others": 0,
+ "rounds": [
+  {
+   "n": 1,
+   "started": "2026-12-22T20:37:45.134+09:00",
+   "steps": {
+    "photos20": {
+     "count": 20,
+     "upload_s": 1.06,
+     "done_s": 16.37,
+     "per_photo_s": 0.819,
+     "faces": 91,
+     "blurry": 0,
+     "load": {
+      "samples": 18,
+      "host_cpu_pct": {
+       "mean": 29.4,
+       "max": 50.7
+      },
+      "steal_pct_max": 0.0,
+      "avail_MiB_min": 12142,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker-media": {
+        "cpu_pct_mean": 219.9,
+        "cpu_pct_max": 400.1,
+        "throttled_s": 4.8,
+        "mem_MiB_max": 1173
+       },
+       "worker": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 0.2,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 47
+       },
+       "beat": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 44
+       },
+       "api": {
+        "cpu_pct_mean": 7.2,
+        "cpu_pct_max": 25.8,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 836
+       },
+       "web": {
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_max": 0.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 15
+       },
+       "redis": {
+        "cpu_pct_mean": 0.9,
+        "cpu_pct_max": 2.4,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 15
+       },
+       "db": {
+        "cpu_pct_mean": 3.6,
+        "cpu_pct_max": 7.8,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 292
+       }
+      }
+     },
+     "client_cpu_pct": 33.7
+    },
+    "photos120": {
+     "count": 120,
+     "upload_s": 1.57,
+     "done_s": 67.6,
+     "per_photo_s": 0.563,
+     "faces": 546,
+     "blurry": 0,
+     "inbox": {
+      "n": 136,
+      "p50_ms": 162,
+      "p95_ms": 239,
+      "max_ms": 445,
+      "errors": 0
+     },
+     "load": {
+      "samples": 70,
+      "host_cpu_pct": {
+       "mean": 41.0,
+       "max": 61.9
+      },
+      "steal_pct_max": 0.1,
+      "avail_MiB_min": 12077,
+      "swap_MiB_max": 0,
+      "box": {
+       "worker-media": {
+        "cpu_pct_mean": 277.5,
+        "cpu_pct_max": 346.4,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 1217
+       },
+       "worker": {
+        "cpu_pct_mean": 4.3,
+        "cpu_pct_max": 105.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 106
+       },
+       "beat": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 2.9,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 46
+       },
+       "api": {
+        "cpu_pct_mean": 22.0,
+        "cpu_pct_max": 58.7,
+        "throttled_s": 1.2,
+        "mem_MiB_max": 861
+       },
+       "web": {
+        "cpu_pct_mean": 0.1,
+        "cpu_pct_max": 3.0,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "redis": {
+        "cpu_pct_mean": 1.0,
+        "cpu_pct_max": 3.7,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 16
+       },
+       "db": {
+        "cpu_pct_mean": 18.1,
+        "cpu_pct_max": 116.8,
+        "throttled_s": 0.0,
+        "mem_MiB_max": 316
+       }
+      }
+     },
+     "client_cpu_pct": 49.1
+    }
+   },
+   "finished": "2026-12-22T20:39:25.979+09:00",
+   "others": 0
+  }
+ ],
+ "final_reset": true,
+ "finished": "2026-12-22T20:39:35.825+09:00",
+ "commit_end": "71e6c5647a2e246727690e2c44cc481aa03170eb"
+}

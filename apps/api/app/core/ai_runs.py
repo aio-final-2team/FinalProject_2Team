@@ -78,13 +78,14 @@ def note_issues(codes):
         attempts = (*run.attempts, attempt)
         _current.set(replace(run, attempts=attempts))
         if run.last_id:
-            write("""UPDATE ai_runs SET check_issue_codes=CAST(:codes AS jsonb),detail=CAST(:detail AS jsonb)
+            write("""UPDATE ai_runs SET check_issue_codes=CAST(:codes AS jsonb),detail=coalesce(CAST(:detail AS jsonb),detail)
                      WHERE id=:id RETURNING id""", dict(id=run.last_id, **_issues(attempts)))
 
 
 @best_effort
 def record(*, model, price_version=None, retry_stats=None, role=None, prompt_version=None, prompt_tokens=0, completion_tokens=0,
-           latency_ms=0, retries=0, outcome="ok", error_type=None, input_chars=0, output_text=None):
+           latency_ms=0, retries=0, outcome="ok", error_type=None, input_chars=0, output_text=None, refusal=None):
+    """refusal은 모델 회사가 거절한 상태·코드와 가린 문구다(agents.llm.refusal). 보낸 글·받은 글은 싣지 않는다."""
     run = _current.get()
     meta = run.meta if run else dict(feature="unknown", role=role or "unknown", version=None,
                                      org=None, child=None, trace=active_trace_id.get(), target_type=None, target_id=None)
@@ -100,11 +101,13 @@ def record(*, model, price_version=None, retry_stats=None, role=None, prompt_ver
             output_sha,target_type,target_id,trace_id,detail,price_version,retry_stats)
         VALUES (:org,:child,:feature,:role,:model,:version,:prompt,:completion,:ms,:retries,:outcome,:error,
             CAST(:codes AS jsonb),CAST(:memories AS jsonb),CAST(:rules AS jsonb),:inputs,:outputs,:sha,
-            :target_type,:target_id,:trace,CAST(:detail AS jsonb),:price,CAST(:stats AS jsonb)) RETURNING id
+            :target_type,:target_id,:trace,coalesce(CAST(:refusal AS jsonb),CAST(:detail AS jsonb)),:price,
+            CAST(:stats AS jsonb)) RETURNING id
     """, dict({k: identifier(v) for k, v in meta.items()}, model=identifier(model),
               price=identifier(price_version or "unconfigured"), stats=json.dumps(stats),
               version=identifier(meta["version"] or prompt_version), prompt=prompt_tokens, completion=completion_tokens,
               ms=latency_ms, retries=retries, outcome=outcome, error=identifier(error_type), **_issues(attempts),
+              refusal=json.dumps({"refusal": refusal}) if refusal else None,
               memories=json.dumps(run.memories if run else []), rules=json.dumps(run.rules if run else []),
               inputs=input_chars, outputs=output["chars"], sha=output["sha"] if output_text is not None else None))
     if run:

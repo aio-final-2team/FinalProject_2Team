@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import agents
+from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import OpenAIModel
 from app.core.schedule import KST
@@ -14,7 +15,7 @@ PROMPT = Path(agents.__file__).resolve().parent / "prompts" / "documents.md"
 POST_LIMIT = 50
 
 
-def summary(posts, saved):
+def summary(posts, saved, names=()):
     key = ":".join(str(p["id"]) for p in posts)
     if not posts:
         return key, [], "empty"
@@ -23,7 +24,7 @@ def summary(posts, saved):
     try:
         prompt = PROMPT.read_text(encoding="utf-8").split("## 놓친 얘기\n", 1)[1].split("\n## 입력", 1)[0]
         payload = [{"id": str(p["id"]), "body": mask_sensitive(p["body"])} for p in posts]
-        answer = OpenAIModel("DOCUMENT", retry_delays=()).json(prompt, json.dumps({"posts": payload}, ensure_ascii=False))
+        answer = NameModel(OpenAIModel("DOCUMENT", retry_delays=()), names).json(prompt, json.dumps({"posts": payload}, ensure_ascii=False))
         lines = answer["summary"]
         if not isinstance(lines, list) or len(lines) != 3 or any(
                 not isinstance(line, str) or not line.strip() or "\n" in line or "\r" in line for line in lines):

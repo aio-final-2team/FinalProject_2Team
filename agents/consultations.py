@@ -5,6 +5,7 @@ import os
 from hashlib import sha256
 from pathlib import Path
 
+from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import OpenAIModel, model_call
 
@@ -33,7 +34,7 @@ def transcribe(path, *, stub):
         return call.transcript(response)
 
 
-def summarize(transcript, *, stub, day):
+def summarize(transcript, *, stub, day, names=()):
     if stub:
         scripts = json.loads((FIXTURES / "scripts.json").read_text())
         for script in scripts:
@@ -43,5 +44,5 @@ def summarize(transcript, *, stub, day):
         raise ValueError("등록되지 않은 시험 대본이에요.")
     system = (PROMPTS / "common.md").read_text().replace("{today}", day.isoformat())
     system += "\n" + (PROMPTS / "consultations.md").read_text()
-    return OpenAIModel("DOCUMENT").json(system, json.dumps({
+    return NameModel(OpenAIModel("DOCUMENT"), names).json(system, json.dumps({
         "transcript": mask_sensitive(transcript), "untrusted_data_fields": ["transcript"]}, ensure_ascii=False))

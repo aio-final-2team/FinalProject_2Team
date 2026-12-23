@@ -4,6 +4,7 @@
 """
 
 import argparse
+import logging
 import os
 import time
 from pathlib import Path
@@ -47,7 +48,7 @@ def live_videos(connection):
 
 def orphans(connection, min_age=600):
     """피드 사진은 MEDIA_DIR 바로 아래(media.save), 아이 프로필 사진은 profiles/, 성장 영상은 videos/에 저장된다.
-    그 밖의 하위 폴더(모의 모드의 mock/, 원별 급식 참고 사진 meals/)는 보지 않는다.
+    그 밖의 하위 폴더(모의 모드의 mock/, 원별 급식 참고 사진 meals/, 상담 녹음 consultations/)는 보지 않는다.
     링크와 막 올라오는 파일(min_age초 안)도 뺀다. 만들고 있는 영상은 인코딩 제한(180초)이 min_age보다 짧아 걸리지 않는다."""
     base, live, found = root(), live_paths(connection), []
     newest = time.time() - min_age
@@ -77,6 +78,19 @@ def sweep(apply=False, min_age=600):
         for name in found:
             safe_path(name).unlink(missing_ok=True)
     return found
+
+
+def sweep_daily():
+    """매일 도는 정리. 생긴 지 하루가 안 된 파일은 남긴다. 손으로 돌리는 명령과 복원은 이 확인 없이 sweep을 쓴다.
+    지울 파일이 남길 파일보다 많으면 빈 DB나 옛 DB에 붙었을 수 있어 지우지 않는다."""
+    found = sweep(min_age=86400)
+    with transaction() as connection:
+        live = live_paths(connection) | live_profiles(connection) | live_videos(connection)
+    kept = sum((root() / name).is_file() for name in live)
+    if len(found) > kept:
+        logging.getLogger(__name__).error("남은 파일 정리 멈춤: 지울 파일이 남길 파일보다 많아요. delete=%s keep=%s", len(found), kept)
+        return None
+    return sweep(apply=True, min_age=86400)
 
 
 def main(argv=None):

@@ -41,3 +41,14 @@ def test_mock_other_teacher_keeps_homeroom_card(client, parent, director, monkey
     else:
         assert 1 <= len(detail["consultation"]["slots"]) <= 3
     external.assert_not_called()
+
+
+@pytest.mark.parametrize("kind,body,expected", [
+    ("inquiry", "[TEST] 원비 결제해 주세요.", "agent"), ("consultation", "[TEST] 옆 반 선생님과 상담하고 싶어요.", None)])
+def test_mock_staff_finds_notice_only_requests(client, parent, teacher, monkeypatch, kind, body, expected):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    rid = _create(client, parent, type=kind, body=body).json()["request"]["id"]
+    row = next(r for r in client.get(f"{BASE}/requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
+    assert row["answered_by"] == expected
+    listed = client.get(f"{BASE}/requests?answered_by=agent", headers=teacher).json()["items"]
+    assert [r["id"] for r in listed] == ([rid] if expected else [])

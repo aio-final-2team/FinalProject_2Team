@@ -198,11 +198,20 @@ def _expire(connection, req):
 
 
 def _hold_until(connection, req):
-    return connection.scalar(text("""
-        SELECT hold_until FROM cards WHERE request_id=:id AND org_id=:org AND status='on_hold'
-          AND (kind<>'director_report' OR :type<>'consultation')
-        ORDER BY created_at,id LIMIT 1
-    """), {"id": req["id"], "org": req["org_id"], "type": req["type"]})
+    return _hold_untils(connection, [req]).get(req["id"])
+
+
+def _hold_untils(connection, requests):
+    """보류한 요청마다 다시 볼 날. 목록은 요청 수만큼 묻지 않고 한 번에 읽어요."""
+    if not requests:
+        return {}
+    return dict(connection.execute(text("""
+        SELECT DISTINCT ON (c.request_id) c.request_id,c.hold_until
+        FROM cards c JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
+        WHERE c.org_id=:org AND c.request_id=ANY(CAST(:ids AS uuid[])) AND c.status='on_hold'
+          AND (c.kind<>'director_report' OR r.type<>'consultation')
+        ORDER BY c.request_id,c.created_at,c.id
+    """), {"org": requests[0]["org_id"], "ids": [str(r["id"]) for r in requests]}).all())
 
 
 def sweep_expired_requests():
@@ -304,7 +313,7 @@ def choices(user, request_id, body):
             if initial["type"] != "consultation" or initial["status"] != "needs_info":
                 raise ApiError(409, "INVALID_TRANSITION")
             now = datetime.now(KST)
-            preference = timetable.read_preference(body.preferred_times, now) or {}
+            preference = timetable.read_preference(timetable.nameless(connection, initial, body.preferred_times), now) or {}
         req = _lock(connection, request_id)
         if repropose:
             # 만료 처리도 카드를 잠그므로 먼저 재개 가능한 상담까지 배정 ID 순으로 잠근다.
@@ -469,6 +478,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         items = []
         shown = requests[(page-1)*size:page*size]
         cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
+        holds = _hold_untils(connection, shown)
         for req in shown:
             action = None
             if req["status"] == "needs_info":
@@ -488,7 +498,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                                                        if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
                                                        consult_cancelled=req["id"] in cancelled),
                           "next_action": action,
-                          "hold_until": _hold_until(connection, req)})
+                          "hold_until": holds.get(req["id"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
@@ -502,7 +512,12 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                     AND e.action='out_of_scope_answered') THEN 'agent'
                 WHEN r.status IN ('sent_or_booked','completed') OR EXISTS (
                     SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
-                    AND e.to_status IN ('sent_or_booked','completed')) THEN 'staff' END AS answered_by
+                    AND e.to_status IN ('sent_or_booked','completed')) THEN 'staff'
+                -- A는 안내를 checked 이력에 남겨요. 담임이 처리할 카드가 따로 있으면 그 카드에서 찾게 두고 여기선 빼요.
+                WHEN EXISTS (SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
+                    AND e.action='checked' AND e.detail ? 'scope_notice_kind')
+                  AND NOT EXISTS (SELECT 1 FROM cards k WHERE k.org_id=r.org_id AND k.request_id=r.id
+                    AND k.kind<>'director_report') THEN 'agent' END AS answered_by
             FROM requests r
             LEFT JOIN children c ON (c.id,c.org_id)=(r.child_id,r.org_id)
             JOIN users u ON (u.id,u.org_id)=(r.requester_id,r.org_id)
@@ -531,6 +546,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
         items = []
         shown = requests[(page-1)*size:page*size]
         consult_cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
+        holds = _hold_untils(connection, shown)
         for req in shown:
             is_care = req["type"] in CARE_REQUEST_TYPES
             cancelled = care.view(connection, req)["cancelled_by_parent"] if is_care and req["status"] == "rejected" else False
@@ -541,7 +557,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                                                       consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else
                                           "complete" if req["status"] == "assigned" else None) if is_care else None,
-                          "hold_until": _hold_until(connection, req)})
+                          "hold_until": holds.get(req["id"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 

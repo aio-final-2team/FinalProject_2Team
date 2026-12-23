@@ -392,8 +392,8 @@ def view(note):
                                                   if r.org_id == note.org_id and r.child_id == note.child_id})
     result["supplies_checked_at"] = note.supplies_checked_at
     entry = store.state().note_inputs[note.input_id]
-    result["photos"] = note_activities.note_photos(entry.activity_items, store.state().class_photos.values(),
-                                                 note.org_id, entry.classroom_id, note.note_date)
+    result["photos"] = note_activities.note_photos(entry.activity_items, class_photos.cover_photos(note.org_id),
+                                                 note.org_id, entry.classroom_id, note.note_date, note.child_id)
     result["replies"] = [{"request_id": r.id, "body": r.body, "status": r.status, "created_at": r.created_at}
                          for r in sorted(store.state().requests.values(), key=lambda r: (r.created_at, r.id))
                          if r.org_id == note.org_id and r.child_id == note.child_id and r.source_note_id == note.id]

@@ -1,0 +1,301 @@
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { OnState } from "./OnState";
+import { Back, Chev } from "./Icons";
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { usePhotoUrl } from "@/api/feed";
+import { useNotes as useClassNotes } from "@/api/notes";
+import { CorrectSheet } from "@/features/notes/CorrectSheet";
+import { COMMON_KEYS, type DailyNote, type NoteReply } from "@/domain/notes";
+import { dayLong, Face, thisWeek, useClassId, useKids } from "./media";
+
+/**
+ * 보낸 알림장(아이별 목록) · 지난 알림장(날짜 목록) · 아이 알림장 한 장. 12/18 성주 결정 1-가: 목데이터로 새로 만든다.
+ * 알림장 내용 문장은 캔버스 v2 '알림장 확인·보내기 확인' 화면 문장을 그대로 쓴다.
+ */
+/* 알림장 목록은 팀 API(GET /daily-notes?date&classroom_id) 그대로. 서버에 '보호자가 읽었는지' 칸이 없어서 읽음 대신
+   보냄 여부(status·sent_at)와 보호자 답장(replies)을 보여 준다. 하이클래스 읽음 확인처럼 맨 위 숫자 막대 + 걸러 보기 */
+type Note = DailyNote;
+const STATUS = { draft: "초안", needs_check: "확인 필요", ready: "보내기 전", sent: "보냄" };
+const useNotes = (date: string) => useClassNotes(useClassId(), date);
+export const weekdaysBefore = (iso: string, n: number) => {
+  const out: string[] = [];
+  const d = new Date(`${iso}T00:00:00Z`);
+  while (out.length < n) { d.setUTCDate(d.getUTCDate() - 1); if (d.getUTCDay() % 6) out.push(d.toISOString().slice(0, 10)); }
+  return out;
+};
+
+function Head({ back, to, title, sub }: { back: string; to: string; title: string; sub: string }) {
+  return <header className="hd"><div className="f1"><Link to={to} className="back"><Back />{back}</Link><h1>{title}</h1>{sub && <p className="sub num">{sub}</p>}</div></header>;
+}
+
+/** 받침 따라 이/가 */
+const iGa = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? "이" : "가"; };
+export { COMMON_KEYS };
+
+const sameLine = (left: Note["content"]["items"][number], right: Note["content"]["items"][number]) =>
+  left.key === right.key && left.label === right.label && left.value === right.value;
+
+export function sharedNote(notes: Note[]) {
+  const first = notes[0];
+  if (!first) return null;
+  const items = first.content.items.filter((line) => COMMON_KEYS.includes(line.key) &&
+    notes.every((note) => note.content.items.some((item) => sameLine(item, line))));
+  const photos = first.photos?.filter((photo) =>
+    notes.every((note) => note.photos?.some((item) => item.photo_id === photo.photo_id)));
+  return { ...first, content: { items }, photos };
+}
+
+export function noteDifferences(note: Note, common: Note | null) {
+  return {
+    ...note,
+    content: { items: note.content.items.filter((line) =>
+      !common?.content.items.some((item) => sameLine(line, item))) },
+    photos: note.photos?.filter((photo) => !common?.photos?.some((item) => item.photo_id === photo.photo_id)),
+  };
+}
+/** 아이 줄 설명: 그 아이에게만 들어간 줄 이름으로. 없으면 '반 활동만' (보낸 시각보다 이게 중요, 12/21) */
+export const whatWent = (items: { key: string; label: string }[]) => {
+  const own = [...new Set(items.filter((l) => !COMMON_KEYS.includes(l.key)).map((l) => l.label))];
+  if (!own.length) return "반 활동만 들어갔어요";
+  const last = own[own.length - 1];
+  return `반 활동과 ${own.join(", ")}${iGa(last)} 들어갔어요`;
+};
+
+/** 날짜별 보낸 알림장(12/21 프로토타입 '지난 알림장' 기준): 모든 가정이 받은 공통 알림장 한 장 + 아이별로 다른 줄만 펼쳐 보기.
+ *  공통 줄은 서버와 같은 기준(day·supplies·meal), 그 밖(아이 메모·돌봄·보호자 요청)은 아이별 줄 */
+export function SentList() {
+  const [q] = useSearchParams();
+  const sentCount = (useLocation().state as { sentCount?: number } | null)?.sentCount;
+  const { today } = thisWeek();
+  const date = q.get("date") ?? today;
+  const notes = useNotes(date);
+  const kids = useKids();
+  const [f, setF] = useState<"all" | "reply" | "unsent">("all");
+  const [find, setFind] = useState("");
+  const list = notes.data ?? [];
+  const sent = list.filter((n) => n.sent_at).length;
+  const replied = list.filter((n) => (n.replies?.length ?? 0) > 0).length;
+  const kid = (id: string) => kids.data?.find((k) => k.id === id);
+  const common = sharedNote(list.filter((note) => note.status === "sent"));
+  const shown = list
+    .filter((n) => (f === "reply" ? (n.replies?.length ?? 0) > 0 : f === "unsent" ? !n.sent_at : true))
+    .filter((n) => !find.trim() || (kid(n.child_id)?.display_name ?? "").includes(find.trim()))
+    .sort((a, b) => Number((b.replies?.length ?? 0) > 0) - Number((a.replies?.length ?? 0) > 0) || Number(!!a.sent_at) - Number(!!b.sent_at));
+  return (
+    <>
+      <Head back="보낸 알림장" to="/teacher/notes/past" title={`${dayLong(date).replace(/ [월화수목금토일]요일$/, "")} 알림장`} sub={replied ? `보호자 답장 ${replied}` : ""} />
+      <main className="main">
+        {!!sentCount && <p className="hl" role="status">알림장을 {sentCount}명에게 보냈어요</p>}
+        {notes.isError && !notes.data ? (
+          <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>
+        ) : !notes.isLoading && list.length === 0 && <p className="cap">이 날 알림장이 없어요</p>}
+        {common && (common.content.items.length > 0 || !!common.photos?.length) && (
+          <>
+            <p className="gt" style={{ fontSize: 16 }}>모든 가정에 공통으로 보낸 내용</p>
+            <NotePreview note={common} />
+          </>
+        )}
+        {list.length > 0 && (
+          <>
+            <p className="gt" style={{ fontSize: 16 }}>아이별 알림장</p>
+            <div className="chips">
+              <button type="button" className={`pill${f === "all" ? " on" : ""}`} onClick={() => setF("all")}>전체 {list.length}</button>
+              <button type="button" className={`pill${f === "reply" ? " on" : ""}`} onClick={() => setF("reply")}>답장 온 {replied}</button>
+              {list.length > sent && <button type="button" className={`pill${f === "unsent" ? " on" : ""}`} onClick={() => setF("unsent")}>안 보냄 {list.length - sent}</button>}
+            </div>
+            <section className="card flush">
+              <div style={{ padding: "12px 16px 4px" }}><input className="srch" style={{ width: "100%", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} placeholder="아이 이름으로 찾기" value={find} onChange={(e) => setFind(e.target.value)} aria-label="아이 이름으로 찾기" /></div>
+              <div className="list">
+                <KidNoteRows key={date} list={shown} date={date} common={common} />
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+
+/** 아이별 알림장 줄(보낸 직후·날짜별 화면 공통, 12/21): 무엇이 들어갔는지 + 펼치면 그 아이에게만 간 줄과 보호자 답장.
+ *  반 활동만 + 답장 없음이면 누르지 않는 줄 */
+function KidNoteRows({ list, date, common }: { list: Note[]; date: string; common: Note | null }) {
+  const kids = useKids();
+  const [open, setOpen] = useState<string | null>(null);
+  const kid = (id: string) => kids.data?.find((k) => k.id === id);
+  return <>{list.map((n) => {
+                  const k = kid(n.child_id);
+                  const difference = noteDifferences(n, common);
+                  const mine = difference.content.items;
+                  const on = open === n.id;
+                  const m = n.sent_at ? whatWent(n.content?.items ?? []) : STATUS[n.status]; /* 12/21: 보낸 시각 대신 무엇이 들어갔는지 */
+                  if (!n.sent_at) return (
+                    <div key={n.id} className="li">
+                      <Face name={k?.display_name ?? "?"} photo={k?.profile_photo} />
+                      <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p><p className="m">{m}</p></div>
+                    </div>
+                  );
+                  return (
+                    <div key={n.id}>
+                      <button type="button" className="li" aria-expanded={on} onClick={() => setOpen(on ? null : n.id)} style={{ width: "100%", textAlign: "left" }}>
+                        <Face name={k?.display_name ?? "?"} photo={k?.profile_photo} />
+                        <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p><p className="m num">{m}</p></div>
+                        {(n.replies?.length ?? 0) > 0 && <span className="chip blue">답장 {(n.replies?.length ?? 0)}</span>}
+                        <span className="chev" style={{ transform: on ? "rotate(90deg)" : undefined }}><Chev /></span>
+                      </button>
+                      {on && (
+                        <div style={{ padding: "0 16px 14px 70px", display: "flex", flexDirection: "column", gap: 10 }}>
+                          {mine.map((l, i) => <Part key={l.key + i} k={l.label} v={l.value} />)}
+                          {difference.photos?.map((photo) => <NotePhotoImg key={photo.photo_id} url={photo.file_url} alt={photo.caption ?? "활동 사진"} />)}
+                          {!!n.replies?.length && <Replies list={n.replies} name={k?.display_name ?? ""} />}
+                          <Link to={`/teacher/notes/history/${n.child_id}?date=${date}`} className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>보호자가 받은 알림장 전체 보기</Link>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}</>;
+}
+
+export function PastRow({ date, today }: { date: string; today?: boolean }) {
+  const q = useNotes(date);
+  if (q.isLoading) return <div className="li"><p className="m">{dayLong(date)} · 불러오는 중</p></div>;
+  if (q.isError && !q.data) return <button type="button" className="li" onClick={() => void q.refetch()}>{dayLong(date)} · 다시 불러오기</button>;
+  const n = q.data ?? [];
+  const sent = n.filter((x) => x.sent_at).length;
+  const replied = n.filter((x) => (x.replies?.length ?? 0) > 0).length;
+  const m = today && !sent ? (n.length ? "아직 보내지 않았어요" : "아직 쓰지 않았어요") : !n.length ? "알림장 없음" : sent < n.length ? `${n.length - sent}명은 아직 보내지 않았어요` : ""; /* 다 보냈으면 날짜만 */
+  const body = <div className="f1"><p className="t">{dayLong(date)}</p>{m && <p className="m num">{m}</p>}</div>;
+  if (today && !sent) return <div className="li">{body}</div>; /* 보내기 전 오늘 알림장은 '오늘 알림장' 흐름에서 본다 */
+  return (
+    <Link to={`/teacher/notes/history?date=${date}`} className="li">
+      {body}
+      {replied > 0 && <span className="chip blue">답장 {replied}</span>}
+      <span className="chev"><Chev /></span>
+    </Link>
+  );
+}
+
+export function PastList() {
+  const { today } = thisWeek();
+  const [q] = useSearchParams();
+  const fromAll = q.get("from") === "all"; /* 전체 메뉴에서 들어오면 전체로 돌아간다(12/21: 오늘 알림장과 따로) */
+  return (
+    <>
+      <Head back={fromAll ? "전체" : "오늘 알림장"} to={fromAll ? "/teacher/all" : "/teacher/notes"} title="보낸 알림장" sub="" />
+      <main className="main">
+        <p className="gt" style={{ fontSize: 16 }}>오늘</p>
+        <section className="card flush"><div className="list"><PastRow date={today} today /></div></section>
+        <p className="gt" style={{ fontSize: 16 }}>지난 알림장 <span className="cap" style={{ fontWeight: 400 }}>최근 5일</span></p>
+        <section className="card flush"><div className="list">{weekdaysBefore(today, 5).map((d) => <PastRow key={d} date={d} />)}</div></section>
+      </main>
+    </>
+  );
+}
+
+/** 아이별 보낸 알림장. GET /daily-notes?date&classroom_id 중 이 아이 것(NoteView): content.items(NoteLine), photos, sent_at. 식사는 식단표·급식 사진 */
+export function SentOne() {
+  const { childId = "" } = useParams();
+  const [q] = useSearchParams();
+  const { today } = thisWeek();
+  const day = q.get("date") ?? today;
+  const cls = useClassId();
+  const name = useKids().data?.find((k) => k.id === childId)?.display_name ?? "";
+  const notes = useNotes(day);
+  const note = notes.data?.find((n) => n.child_id === childId);
+  const [correcting, setCorrecting] = useState<string | null>(null);
+  const sentAt = note?.sent_at ? new Date(Date.parse(note.sent_at) + 9 * 3600_000).toISOString().slice(11, 16) : null;
+  return (
+    <>
+      <Head back="보낸 알림장" to={`/teacher/notes/history${q.get("date") ? `?date=${day}` : ""}`} title={`${name} 알림장`} sub={[dayLong(day), note && !sentAt ? "아직 안 보냄" : ""].filter(Boolean).join(" · ")} />
+      <main className="main">
+        {notes.isError && !notes.data ? (
+          <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>
+        ) : !notes.isLoading && !note ? (
+          <OnState title="이 날 알림장이 없어요" />
+        ) : note && (
+          <>
+            <NotePreview note={note} />
+            {!!note.replies?.length && <Replies list={note.replies} name={name} />}
+            {note.status === "sent" && (
+              <button type="button" className="btn gray" onClick={() => setCorrecting(note.id)}>보낸 내용 정정하기</button>
+            )}
+            {note.id === correcting && <CorrectSheet note={note} open onClose={() => setCorrecting(null)} cid={cls} date={day} />}
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+
+/** 보호자 답장. 답한 뒤(sent_or_booked·completed)는 '답장함', 그 전은 받은함에서 답하도록 안내 */
+const DONE = ["sent_or_booked", "completed"];
+function Replies({ list, name }: { list: NoteReply[]; name: string }) {
+  return (
+    <section className="card" style={{ flex: "none", gap: 10 }}>
+      <p className="hl">보호자 답장 {list.length}</p>
+      {list.map((r) => {
+        const done = DONE.includes(r.status);
+        return (
+          <div key={r.request_id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <p className="cap">{name} 보호자</p>
+            <div className="bub in" style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", maxWidth: "100%" }}>{r.body}</div>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+              <span className="cap">{done ? "답장했어요" : "아직 답하지 않았어요"}</span>
+              {!done && <OpenReplyCard requestId={r.request_id} />}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function OpenReplyCard({ requestId }: { requestId: string }) {
+  const navigate = useNavigate();
+  const find = useMutation({
+    mutationFn: async () => {
+      let page = 1;
+      while (true) {
+        const result = await api<{ items: { id: string; request_id: string | null }[]; total: number; size: number }>(
+          `/api/v1/cards?request_type=inquiry&page=${page}&size=100`
+        );
+        const match = result.items.find((card) => card.request_id === requestId);
+        if (match) return match.id;
+        if (!result.items.length || !result.size || page * result.size >= result.total) return null;
+        page += 1;
+      }
+    },
+    onSuccess: (id) => { if (id) navigate(`/teacher/inbox/${id}`); },
+  });
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <button type="button" className="btn gray sm" disabled={find.isPending} onClick={() => find.mutate()}>
+        {find.isPending ? "답장 찾는 중" : "받은함에서 답하기"}
+      </button>
+      {find.isSuccess && !find.data && <p className="cap" role="status">받은함에서 이 답장을 아직 찾지 못했어요.</p>}
+      {find.isError && <p className="cap" role="alert">받은함을 불러오지 못했어요. 다시 눌러 주세요.</p>}
+    </div>
+  );
+}
+
+function NotePhotoImg({ url, alt }: { url: string; alt: string }) {
+  const src = usePhotoUrl(url).data;
+  return src ? <img src={src} alt={alt} className="pic" /> : null;
+}
+
+function Part({ k, v }: { k: string; v: string }) {
+  return <div><span className="chip">{k}</span><p style={{ marginTop: 6, fontSize: 15, whiteSpace: "pre-line" }}>{v}</p></div>;
+}
+
+/** 보호자가 받는 알림장 모습(대표 사진과 서버에 저장된 본문). 보낸 알림장과 보내기 전 미리 보기가 같이 쓴다 */
+export function NotePreview({ note }: { note: Pick<Note, "content" | "photos"> }) {
+  return (
+    <section className="card" style={{ padding: 0, overflow: "hidden", flex: "none" }}>
+      <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+        {note.photos?.map((photo) => <NotePhotoImg key={photo.photo_id} url={photo.file_url} alt={photo.caption ?? "활동 사진"} />)}
+        {note.content.items.map((line, i) => <Part key={line.key + i} k={line.label} v={line.value} />)}
+      </div>
+    </section>
+  );
+}

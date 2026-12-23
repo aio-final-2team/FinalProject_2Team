@@ -26,7 +26,7 @@ EVENTS = """
 
 
 def child_recovery(connection, since, until, jobs):
-    """draft_failed를 실제 기록한 아이만 추적한다. 교사 수정·확인은 AI 복구로 세지 않는다."""
+    """아이별 초안 실패와 반 전체 실패·정체 재등록의 대상 아이를 (input_id, child_id)마다 한 번 센다. 교사 수정·확인은 AI 복구로 세지 않는다."""
     histories = {}
     for row in connection.execute(text("""
         SELECT n.input_id,n.child_id,e.created_at,e.to_status,e.detail FROM events e
@@ -34,39 +34,62 @@ def child_recovery(connection, since, until, jobs):
         WHERE e.action='daily_note_drafted' AND e.actor_type='agent'
           AND e.created_at>=:since AND e.created_at<:until ORDER BY e.created_at,e.id
     """), {"since": since, "until": until}).mappings():
-        histories.setdefault((row["input_id"], row["child_id"]), []).append(row)
+        histories.setdefault((row["input_id"], str(row["child_id"])), []).append(row)
     batches = {events[0]["input_id"]: events for events in jobs.values()}
-    children, unmeasurable = [], 0
-    for (input_id, child_id), events in histories.items():
-        first = next((i for i, e in enumerate(events) if e["detail"].get("draft_failed") is True), None)
-        if first is None:
-            unmeasurable += int(any(e["to_status"] == "needs_check" and "draft_failed" not in e["detail"] for e in events))
-            continue
-        failure, later = events[first], events[first + 1:]
+    failures = {}
+    unmeasurable_inputs = set()
+    for input_id, events in batches.items():
+        for event in events:
+            ids = event["detail"].get("target_child_ids")
+            is_failure = (event["action"] == "tool_failed" or
+                          (event["action"] == "agent_requeued" and event["actor_type"] == "system"))
+            if is_failure and ids is None:
+                unmeasurable_inputs.add(input_id)
+            if ids:
+                for child_id in ids:
+                    key = (input_id, child_id)
+                    if is_failure and (key not in failures or event["created_at"] < failures[key]["created_at"]):
+                        failures[key] = event
+    for key, events in histories.items():
+        failed = next((e for e in events if e["detail"].get("draft_failed") is True), None)
+        if failed and (key not in failures or failed["created_at"] < failures[key]["created_at"]):
+            failures[key] = failed
+    children = []
+    for (input_id, child_id), failure in failures.items():
+        later = [e for e in histories.get((input_id, child_id), []) if e["created_at"] > failure["created_at"]]
         success = next((e for e in later if e["to_status"] == "draft" and
                         e["detail"].get("open_check_count", 0) == 0), None)
-        closing = success or (later[-1] if later else failure)
-        trigger = closing["detail"].get("trigger", "teacher_regenerate" if closing["detail"].get("regenerated_by") else "unknown")
-        if not later:
-            attempts = [e for e in batches.get(input_id, []) if e["created_at"] > failure["created_at"]
-                        and e["action"] == "agent_requeued"]
-            if attempts:
-                trigger = attempts[-1]["detail"].get("trigger", "teacher_regenerate" if attempts[-1]["actor_type"] == "user" else "auto_retry")
-        waits = sum(e["detail"].get("queue_wait_ms", 0) for e in batches.get(input_id, [])
-                    if failure["created_at"] < e["created_at"] <= closing["created_at"]
-                    and e["action"] in ("drafted", "tool_failed"))
-        duration = max(0, round((success["created_at"] - failure["created_at"]).total_seconds()*1000) - waits) if success else None
+        batch_rows = batches.get(input_id, [])
+        subsequent = [e for e in batch_rows if e["created_at"] >= failure["created_at"]]
+        closing = success or (later[-1] if later else None)
+        if closing:
+            trigger = closing["detail"].get("trigger", "teacher_regenerate"
+                      if closing["detail"].get("regenerated_by") else "unknown")
+        else:
+            attempts = [e for e in subsequent if e["action"] == "agent_requeued"]
+            trigger = (attempts[-1]["detail"].get("trigger", "auto_retry" if attempts[-1]["actor_type"] == "system"
+                       else "teacher_regenerate") if attempts else "initial")
+        status = ("recovered" if success else "pending" if subsequent and subsequent[-1]["action"] == "agent_requeued"
+                  else "handed_off")
+        closing_at = success["created_at"] if success else (subsequent[-1]["created_at"] if subsequent else failure["created_at"])
+        waits = sum(e["detail"].get("queue_wait_ms", 0) for e in subsequent
+                    if failure["created_at"] < e["created_at"] <= closing_at)
+        duration = max(0, round((success["created_at"]-failure["created_at"]).total_seconds()*1000)-waits) if success else None
         children.append({"input_id": str(input_id), "child_id": str(child_id), "trigger": trigger,
-                         "recovery_status": "recovered" if success else "handed_off",
-                         "failed_at": failure["created_at"].isoformat(),
+                         "recovery_status": status, "failed_at": failure["created_at"].isoformat(),
                          "recovered_at": success["created_at"].isoformat() if success else None,
                          "duration_ms": duration})
+    unmeasurable = sum(1 for key, events in histories.items()
+                       if key not in failures and any(e["to_status"] == "needs_check" and
+                           "draft_failed" not in e["detail"] for e in events))
     durations = [c["duration_ms"] for c in children if c["duration_ms"] is not None]
     # 아직 재시도에 진입하지 못한 실패도 자동 복구 분모에서 빼지 않는다. 담임 경로는 별도다.
     automatic = [c for c in children if c["trigger"] in ("initial", "auto_retry")]
     recovered = sum(c["recovery_status"] == "recovered" for c in children)
     return {"children": children, "targets": len(children), "recovered": recovered,
-            "handed_off": len(children)-recovered, "unmeasurable": unmeasurable,
+            "handed_off": sum(c["recovery_status"] == "handed_off" for c in children),
+            "pending": sum(c["recovery_status"] == "pending" for c in children),
+            "unmeasurable": unmeasurable, "unmeasurable_inputs": len(unmeasurable_inputs),
             "not_retried": sum(c["trigger"] == "initial" for c in children),
             "teacher_regenerate": sum(c["trigger"] == "teacher_regenerate" for c in children),
             "recovery_rate": recovered/len(children) if children else None,
@@ -150,8 +173,9 @@ def main():
     for incident in result["incidents"]:
         print("| " + " | ".join("-" if incident[c] is None else str(incident[c]) for c in COLUMNS) + " |")
     children = result["child_recovery"]
-    print("\n아이별 draft_failed 복구(교사 다시 만들기 포함; 자동 경로는 별도):")
-    print(f"대상 {children['targets']} · 검사 통과 {children['recovered']} · 사람 이관 {children['handed_off']} · 과거 측정 불가 {children['unmeasurable']}")
+    print("\n아이별 자동 복구 대상(재시도 실패·정체 회수 포함):")
+    print(f"대상 {children['targets']} · 검사 통과 {children['recovered']} · 사람 이관 {children['handed_off']} · 진행 중 {children['pending']}")
+    print(f"과거 아이별 측정 불가 {children['unmeasurable']} · 명단 없는 반 작업 {children['unmeasurable_inputs']}")
     print(f"자동 경로 대상 {children['automatic_targets']} · 자동 복구율 {children['automatic_recovery_rate']} · 시간(ms) {children['duration_ms']}")
     print("\n| input_id | child_id | trigger | recovery_status | failed_at | recovered_at | duration_ms |\n| --- | --- | --- | --- | --- | --- | --- |")
     for child in children["children"]:

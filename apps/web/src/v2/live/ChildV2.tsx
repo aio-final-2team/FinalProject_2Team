@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { useClassPhotos } from "@/api/classPhotos";
+import { useCareRequests, type CareItem } from "@/api/care";
+import { usePhotoUrl } from "@/api/feed";
+import { Back, Chev } from "./Icons";
+import { CARE_TYPE, CareSheet, careTimeOf, useCareAct } from "./CareV2";
+import PhotoViewer, { type ViewFace } from "./PhotoViewer";
+import { Face, thisWeek, useClassId, useKids } from "./media";
+import { useTodayNotes } from "./NotesFlowV2";
+import RecordSheet from "./RecordSheet";
+
+/**
+ * 아이 한 명(v2) · 캔버스 V2T02Child. 홈 '아이들'에서 ?id=로 들어온다.
+ * 12/21 성주: 등원 시각·보호자는 서버에 데이터가 없어 뺀다. 처리·기록은 이 화면 안 시트로(페이지 이동 줄이기).
+ * API: care-requests(+care-decisions), classrooms/{id}/records?date(+POST), 오늘 반 사진 children 묶음, daily-notes?date.
+ */
+type Rec = { id: string; child_id: string; body: string; created_at: string };
+type Ph = { id: string; file_url: string; faces?: ViewFace[] };
+const hm = (iso: string) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16);
+
+function Thumb({ p, onClick }: { p: Ph; onClick: () => void }) {
+  const u = usePhotoUrl(p.file_url);
+  return (
+    <button type="button" onClick={onClick} aria-label="사진 크게 보기" style={{ display: "block" }}>
+      {u.data ? <img src={u.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, display: "block" }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
+    </button>
+  );
+}
+
+export default function ChildV2() {
+  const [q] = useSearchParams();
+  const id = q.get("id") ?? "";
+  const cls = useClassId();
+  const { today } = thisWeek();
+  const kids = useKids();
+  const care = useCareRequests(cls);
+  const { act, busy } = useCareAct();
+  const { day } = useClassPhotos(cls, today);
+  const notes = useTodayNotes();
+  const recs = useQuery({ queryKey: ["v2-day-records", cls, today], queryFn: () => api<{ items: Rec[] }>(`/api/v1/classrooms/${cls}/records?date=${today}`).then((r) => r.items) });
+  const [sheet, setSheet] = useState<CareItem | null>(null);
+  const [done, setDone] = useState<Record<string, string>>({});
+  const [writing, setWriting] = useState(false);
+  const [view, setView] = useState<number | null>(null);
+
+  if (!id) return <Navigate to="/teacher/home" replace />;
+  const kid = kids.data?.find((k) => k.id === id);
+  const name = (cid: string) => kids.data?.find((k) => k.id === cid)?.display_name ?? "";
+  const open = (care.data ?? []).filter((c) => c.child_id === id && !done[c.id] && (c.status === "received" || c.status === "assigned"));
+  const mine = (recs.data ?? []).filter((r) => r.child_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const photoIds = day.data?.children.find((g) => g.child_id === id)?.photo_ids ?? [];
+  const photos = (day.data?.items ?? []).filter((p) => photoIds.includes(p.id)) as Ph[];
+  const note = notes.data?.find((n) => n.child_id === id);
+  const noteLine = !note ? "오늘 알림장을 아직 만들지 않았어요" : note.sent_at ? "오늘 알림장을 보냈어요" : note.status === "needs_check" || note.open_checks.length ? "오늘 알림장에 확인할 것이 있어요" : "오늘 알림장이 준비됐어요";
+  const noteTo = note?.sent_at ? `/teacher/notes/history/${id}?date=${today}` : note && (note.status === "needs_check" || note.open_checks.length) ? "/teacher/notes/check" : "/teacher/notes";
+  const nm = kid?.display_name ?? "";
+
+  return (
+    <>
+      <header className="hd">
+        <div className="f1"><Link to="/teacher/home" className="back"><Back />홈</Link></div>
+      </header>
+      <main className="main">
+        <div className="row" style={{ gap: 14 }}>
+          {kid && <Face name={nm} photo={kid.profile_photo} size={64} />}
+          <h1 className="dp" style={{ fontSize: 28, lineHeight: "36px" }}>{nm}</h1>
+        </div>
+
+        {open.map((c) => (
+          <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
+            <p style={{ fontWeight: 700, fontSize: 14 }}>{[careTimeOf(c), CARE_TYPE[c.type]].filter(Boolean).join(" ")}</p>
+            <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all" }}>{c.title}</p>
+            <button type="button" className="btn" style={{ background: "#fff", color: "var(--blue-ink)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
+          </section>
+        ))}
+
+        <section className="card">
+          <div className="sh"><h2>오늘 기록 {mine.length}</h2><button type="button" className="btn gray sm" onClick={() => setWriting(true)}>+ 기록</button></div>
+          {mine.length ? (
+            <div className="list">
+              {mine.map((r) => <div key={r.id} className="li" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}><p style={{ fontSize: 15, lineHeight: 1.5 }}>{r.body}</p><p className="cap num">{hm(r.created_at)}</p></div>)}
+            </div>
+          ) : <p className="cap">오늘 기록이 없어요</p>}
+        </section>
+
+        <section className="card">
+          <div className="sh"><h2>{nm}{/[가-힣]$/.test(nm) && (nm.charCodeAt(nm.length - 1) - 0xac00) % 28 ? "이가" : "가"} 나온 사진 {photos.length}</h2></div>
+          {photos.length ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 4 }}>{photos.map((p, i) => <Thumb key={p.id} p={p} onClick={() => setView(i)} />)}</div>
+          ) : <p className="cap">사진이 아직 없어요</p>}
+        </section>
+
+        <Link to={noteTo} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <p className="f1" style={{ fontSize: 15 }}>{noteLine}</p><span className="chev"><Chev /></span>
+        </Link>
+      </main>
+
+      {sheet && <CareSheet c={sheet} busy={busy} onClose={() => setSheet(null)} onAct={(d, why) => act(sheet, d, why, { stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
+      {writing && <RecordSheet preset={[id]} onClose={() => setWriting(false)} />}
+      {view !== null && <PhotoViewer photos={photos} start={view} onClose={() => setView(null)} name={name} />}
+    </>
+  );
+}

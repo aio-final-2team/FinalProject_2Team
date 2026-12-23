@@ -20,6 +20,7 @@ from app.core.auth import issue_token
 from app.core.constants import CONSENT_VERSION, MAX_PHOTO_BYTES
 from app.core.db import transaction
 from app.mock import seed, store
+from app.modules.daily_notes import notes
 from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
 from app.modules.photos import ports, review
 from tests.integration.api.helpers import err
@@ -427,6 +428,31 @@ def test_class_photo_queue_uses_ids_and_repeated_job_does_not_duplicate_faces(ph
     assert next(p for p in listing(photo_env)["items"] if p["id"] == pending_id)["status"] != "processing"
 
 
+@pytest.mark.parametrize("changed", [None, "consent", "gallery"])
+def test_class_photo_is_judged_again_only_when_something_changed_meanwhile(photo_env, monkeypatch, changed):
+    if photo_env[0] == "mock":
+        pytest.skip("앞 판정을 다시 쓰는 건 DB 경로뿐이에요.")
+    from app.modules.photos import class_photos
+
+    judged, analyze, status = [], rules.analyze, class_photos.photo_status
+    monkeypatch.setattr(rules, "analyze", lambda *args, **kwargs: judged.append(1) or analyze(*args, **kwargs))
+
+    def meanwhile(*args, **kwargs):
+        # 첫 판정이 끝나고 저장하기 전이에요
+        with transaction() as connection:
+            if changed == "consent":
+                connection.execute(text("""DELETE FROM user_consents WHERE item='child_face' AND user_id IN
+                    (SELECT user_id FROM child_guardians WHERE child_id=:child)"""), {"child": seed.CHILD})
+            if changed == "gallery":
+                connection.execute(text("DELETE FROM face_gallery WHERE child_id=:child"), {"child": seed.CHILD})
+        return status(*args, **kwargs)
+
+    monkeypatch.setattr(class_photos, "photo_status", meanwhile)
+    face, = created(photo_env)["faces"]
+    assert len(judged) == (2 if changed else 1)
+    assert (face["child_id"], face["decision"] == "auto") == ((None, False) if changed else (str(seed.CHILD), True))
+
+
 def test_class_photo_withdraw_erases_gallery_tags_candidates_and_cached_model(photo_env):
     photo = created(photo_env)
     assert assign(photo_env, photo, seed.CHILD).status_code == 200
@@ -680,6 +706,51 @@ def test_photos_sorted_at_the_same_time_are_detected_once(queued_photos, monkeyp
         assert conn.scalar(text("SELECT count(*) FROM class_photos WHERE status='ready'")) == 6
 
 
+def test_photo_turns_are_ranked_once_however_many_are_sorted_together(queued_photos, monkeypatch, seeded_db):
+    """동시에 정리하는 장수가 늘어도 순번은 한 장에 한 번만 세요. 순서도 그대로예요."""
+    from sqlalchemy import event
+    from app.modules.photos import class_photos
+    ranked, detect = [], rules.detect
+
+    def count(conn, cursor, statement, *_):
+        if "row_number()" in statement:
+            ranked.append(statement)
+
+    def nested(data):
+        # 앞 사진을 잡은 채로 다음 실행이 들어와요. 마지막 실행은 앞의 다섯 장이 모두 잡힌 상태에서 골라요.
+        result = detect(data)
+        if len(queued_photos) < 6:
+            class_photos.run(UUID(int=1))
+        return result
+
+    monkeypatch.setattr(rules, "detect", nested)
+    with transaction() as conn:
+        engine = conn.engine
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        class_photos.run(UUID(int=1))
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert queued_photos == [1, 3, 5, 2, 4, 6]
+    assert len(ranked) == 6
+
+
+def test_photo_picker_goes_past_a_full_list_of_taken_photos(queued_photos, monkeypatch):
+    """한 번에 뽑은 순번을 남이 모두 잡고 있으면 다음 묶음을 뽑아요."""
+    from app.modules.photos import class_photos
+    monkeypatch.setattr(class_photos, "TURNS", 2)
+    with transaction() as other:
+        for i in (1, 3, 5, 2):
+            assert other.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+                                {"key": f"photo:{UUID(int=i)}"})
+        class_photos.run(UUID(int=1))
+        class_photos.run(UUID(int=1))
+        class_photos.run(UUID(int=1))  # 남은 네 장은 다 잡혀 있어서 그냥 끝나요
+    assert queued_photos == [4, 6]
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [4, 6, 1]
+
+
 def test_failure_list_survives_changes_from_other_threads(monkeypatch):
     from app.modules.photos import class_photos
 
@@ -907,48 +978,122 @@ class TestPhotoReview:
                 tools.review_photos(conn, seed.ORG, replace(event, scope=replace(scope, child_id=OTHER)), WorkItem(1, "photo"))
 
 
-@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
-def test_revoked_group_member_blocks_publish_list_and_original(photo_env, monkeypatch):
+def leave(env, how):
+    """하늘이 집만 동의를 철회하거나 퇴소해요."""
+    if how == "revoked" and env[0] == "db":
+        revoke("child_face")
+    elif how == "revoked":
+        del store.state().consents[(seed.ORG, seed.PARENT, "child_face", CONSENT_VERSION)]
+    elif env[0] == "db":
+        from app.maintenance.withdraw_child import withdraw
+        withdraw(seed.CHILD, apply=True)
+    else:
+        backend.class_photos.withdraw(seed.CHILD)
+
+
+@pytest.mark.parametrize("design", ["legacy", "a"])
+@pytest.mark.parametrize("how", ["revoked", "withdrawn"])
+def test_group_photo_stays_in_other_family_album(photo_env, monkeypatch, design, how):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     monkeypatch.setattr(rules.faces, "detect", lambda data: [
         Face([0, 0, 20, 20], .99, VECTORS[0]), Face([30, 0, 50, 20], .99, VECTORS[1])])
-    shared, pending = created(photo_env), created(photo_env)
-    for face in shared["faces"]:
-        assert assign(photo_env, {**shared, "faces": [face]}, face["child_id"]).status_code == 200
-    assert publish(photo_env, [shared["id"]]).status_code == 200
     client = photo_env[1]
-    assert client.get(shared["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
-    revoke("child_face")
-    err(publish(photo_env, [pending["id"]]), 409, "INVALID_TRANSITION")
-    assert listing(photo_env)["items"][1]["status"] != "published"
+    shared, pending = created(photo_env), created(photo_env)
+    for photo in (shared, pending):
+        assert {f["child_id"] for f in photo["faces"]} == {str(seed.CHILD), str(OTHER)}
+        for face in photo["faces"]:
+            assert assign(photo_env, {**photo, "faces": [face]}, face["child_id"]).status_code == 200
+    assert publish(photo_env, [shared["id"]]).status_code == 200
     for actor in (seed.PARENT, seed.PARENT_OTHER):
-        assert client.get(BASE + "/class-photos", headers=auth(actor)).json() == {"items": []}
-        err(client.get(shared["file_url"], headers=auth(actor)), 404, "NOT_FOUND")
-    assert client.get(shared["file_url"], headers=auth()).status_code == 200
+        assert client.get(shared["file_url"], headers=auth(actor)).status_code == 200
+    leave(photo_env, how)
+    # 아직 안 보낸 사진도 남은 아이 집으로 보낼 수 있어요.
+    assert publish(photo_env, [pending["id"]]).status_code == 200
+    original = client.get(shared["file_url"], headers=auth()).content
+    for actor, expected in ((seed.PARENT, set()), (seed.PARENT_OTHER, {shared["id"], pending["id"]})):
+        items = client.get(BASE + "/class-photos", headers=auth(actor)).json()["items"]
+        assert {p["id"] for p in items} == expected
+        for photo in (shared, pending):
+            response = client.get(photo["file_url"], headers=auth(actor))
+            if expected:
+                assert response.status_code == 200 and response.content == original
+            else:
+                err(response, 404, "NOT_FOUND")
 
 
 @pytest.mark.parametrize("photo_env", ["db"], indirect=True)
-def test_revoked_sent_cover_cannot_bypass_file_check(photo_env, monkeypatch):
+def test_sent_cover_hides_only_from_revoked_family(photo_env, monkeypatch):
     photo = created(photo_env)
-    values = dict(org=seed.ORG, room=seed.CLASS_STAR, day=DAY, author=seed.TEACHER, child=OTHER,
-                  items=json.dumps([{"cover_photo_id": photo["id"]}]))
+    values = dict(org=seed.ORG, room=seed.CLASS_STAR, day=DAY, author=seed.TEACHER,
+                  items=json.dumps([{"title": "[TEST] 산책", "cover_photo_id": photo["id"]}]))
     with transaction() as conn:
         values["input"] = conn.scalar(text("""
             INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activity_items)
             VALUES (:org,:room,:day,:author,CAST(:items AS jsonb)) RETURNING id
         """), values)
-        conn.execute(text("""
-            INSERT INTO daily_notes(org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,sent_at)
-            VALUES (:org,:input,:child,:day,'sent',:author,now(),now())
-        """), values)
-        cover, = ports.cover_photos(conn, seed.ORG, [photo["id"]], lock=True)
-        assert cover["id"] == UUID(photo["id"])
-    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
+        for child in (seed.CHILD, OTHER):
+            conn.execute(text("""
+                INSERT INTO daily_notes(org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,sent_at)
+                VALUES (:org,:input,:child,:day,'sent',:author,now(),now())
+            """), dict(values, child=child))
+
+    def covers():
+        with transaction() as conn:
+            rows = [dict(id=c, input_id=values["input"], child_id=c) for c in (seed.CHILD, OTHER)]
+            shown = notes.photos_by_note(conn, seed.ORG, rows)
+        return [len(shown[c]) for c in (seed.CHILD, OTHER)]
+
+    assert covers() == [1, 1]
+    for actor in (seed.PARENT, seed.PARENT_OTHER):
+        assert photo_env[1].get(photo["file_url"], headers=auth(actor)).status_code == 200
     revoke("child_face")
-    with transaction() as conn:
-        assert not ports.cover_photos(conn, seed.ORG, [photo["id"]])
+    assert covers() == [0, 1]
     for enabled in (True, False):
         monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=enabled))
-        err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)), 404, "NOT_FOUND")
+        err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)), 404, "NOT_FOUND")
+        assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
+
+
+def test_teacher_takes_down_one_sent_photo(photo_env):
+    client = photo_env[1]
+    kept, photo = created(photo_env), created(photo_env)
+    url = f"{BASE}/class-photos/{photo['id']}"
+    for item in (kept, photo):
+        assert assign(photo_env, item, seed.CHILD).status_code == 200
+    assert publish(photo_env, [kept["id"], photo["id"]]).status_code == 200
+    err(client.delete(url, headers=auth(seed.PARENT)), 403, "FORBIDDEN_ROLE")
+    err(client.delete(url, headers=auth(seed.TEACHER_OTHER)), 404, "NOT_FOUND")
+    assert client.get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 200
+    for actor in (seed.TEACHER, seed.DIRECTOR):  # 다시 눌러도 같아요.
+        assert client.delete(url, headers=auth(actor)).status_code == 204
+    assert [p["id"] for p in client.get(BASE + "/class-photos", headers=auth(seed.PARENT)).json()["items"]] == [kept["id"]]
+    assert [p["id"] for p in listing(photo_env)["items"]] == [kept["id"]]
+    for actor in (seed.PARENT, seed.TEACHER):
+        err(client.get(photo["file_url"], headers=auth(actor)), 404, "NOT_FOUND")
+    err(publish(photo_env, [photo["id"]]), 404, "NOT_FOUND")
+    if photo_env[0] == "mock":
+        events = [e.detail for e in store.state().events if e.action == "photo_scope_changed"]
+    else:
+        from app.maintenance import media_sweep
+        with transaction() as connection:
+            events = connection.scalars(text("SELECT detail FROM events WHERE action='photo_scope_changed'")).all()
+            path = connection.scalar(text("SELECT storage_path FROM class_photos WHERE id=:id"), {"id": photo["id"]})
+            assert media_sweep.orphans(connection, min_age=0) == [path]
+    assert [(e["photo_id"], e["removed"], e["before"]) for e in events] == [(photo["id"], True, "published")]
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+def test_taking_down_last_processing_photo_finishes_batch_review(photo_env, monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    monkeypatch.setattr(jobs, "dispatch", lambda *_: None)
+    photos = upload(photo_env, 2).json()["items"]
+    backend.class_photos.run(UUID(photos[0]["id"]))
+    by_status = {p["status"]: p for p in listing(photo_env)["items"]}
+    assert set(by_status) == {"ready", "processing"} and not any(reviews_of(p) for p in photos)
+    url = f"{BASE}/class-photos/{by_status['processing']['id']}"
+    assert photo_env[1].delete(url, headers=auth()).status_code == 204
+    row, = [r for p in photos for r in reviews_of(p)]
+    assert row["payload"]["evidence_ids"] == [by_status["ready"]["id"]]
 
 
 def test_mixed_upload_names_broken_file_and_saves_nothing(photo_env):
