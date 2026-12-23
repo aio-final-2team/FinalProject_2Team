@@ -58,6 +58,7 @@ def mixed_items(kind, body, proposal):
         end = start + len(quote) if i + 1 < len(parts) else len(masked.rstrip())
         begin += len(masked[begin:end]) - len(masked[begin:end].lstrip())
         fields = supervisor.validate_proposal(job, body[begin:end], p)
+        supervisor.one_question(fields, masked[begin:end], [p])
         if "urgent" in (fields["urgency"], p.get("risk_level"), p.get("urgency")):
             fields["urgency"] = whole["urgency"] = "urgent"
             urgent = True

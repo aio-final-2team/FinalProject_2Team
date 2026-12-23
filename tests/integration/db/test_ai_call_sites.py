@@ -150,6 +150,7 @@ def app(db_client, seeded_db, monkeypatch, tmp_path):
             VALUES (:org,:owner,:child,'care_note',:note,'{"category":"알레르기"}','confirmed')"""),
             dict(org=ORG, owner=seed.PARENT, child=seed.CHILD, note=NOTE))
     edge.answers.update({
+        "분류": dict(child_info=None),  # 민감한 아이 정보를 묻지 않은 평범한 글
         "자료 찾기": lambda data: dict(done=bool(data["found"]), calls=[] if data["found"] else [
             dict(tool="documents", args=dict(doc_type="notice", query=EVENT))]),
         "답 쓰기": lambda data: dict(text="물통을 챙겨 주세요.", no_evidence=False, conflict=False, evidence=[
@@ -200,7 +201,7 @@ def 보호자_문의_협업_그래프(app):
 
 @route(분류=WITH_CARD, 권한_밖_안내_쓰기=Rule(("아이 이름", "물어본 글")), 권한_밖_안내_검사=Rule(("아이 이름", "물어본 글")))
 def 권한_밖_문의(app):
-    app.answers["분류"] = dict(out_of_scope_kind="payment", risk_level="normal", urgency="normal", intent="ask")
+    app.answers["분류"] = dict(out_of_scope_kind="payment", risk_level="normal", urgency="normal", intent="ask", child_info=None)
     app.answers["권한 밖 안내 쓰기"] = dict(text="죄송하지만 이곳에서 처리해 드리기 어려워요.\n이용 방법은 원에 문의해 주세요.")
     handle("inquiry", f"{BODY} 원비 결제해 주세요.")
 
@@ -209,7 +210,7 @@ def 권한_밖_문의(app):
        답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
 def 보호자_상담에_섞인_문의(app):
     question, talk = BODY, f"{ILLNESS}을 받아서 상담하고 싶어요. 내일 오후 3시 이후요."
-    plain = dict(risk_level="normal", urgency="normal", intent="ask", topic_key="other")
+    plain = dict(risk_level="normal", urgency="normal", intent="ask", topic_key="other", child_info=None)
     app.answers["분류"] = lambda data: dict(plain, items=[
         dict(plain, work_type="inquiry", quote=data["body"].removesuffix(" " + talk)),
         dict(plain, work_type="consultation", quote=talk, slot_quote="내일 오후 3시 이후")])
