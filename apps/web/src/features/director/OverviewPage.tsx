@@ -24,7 +24,7 @@ export function OverviewPage() {
     ? [
         { label: "미배정", n: o.unassigned, to: "/director/inbox?filter=unassigned" },
         { label: "대기 중", n: o.waiting, to: "/director/inbox?filter=review" },
-        { label: "처리 기한 지남", n: o.delayed, to: "/director/inbox?filter=review", alert: o.delayed > 0 },
+        { label: "처리 기한 지남", n: o.delayed, to: "/director/inbox?filter=review&delayed=1", alert: o.delayed > 0 },
         { label: "오늘 닫은 카드", n: o.done_today, to: "/director/inbox?filter=done" },
       ]
     : [];

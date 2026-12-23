@@ -141,3 +141,23 @@ def test_director_reaches_setup_invites_and_consents_from_my_info(tour):
         page.get_by_role("button", name=name).click()
         page.wait_for_url(url)
         page.get_by_role("button", name="내 정보").click()
+
+
+def test_director_overdue_tile_lists_only_overdue_requests(tour, client):
+    """원장 현황의 '처리 기한 지남'은 '대기 중'과 같은 목록이 아니라, 기한이 지난 요청만 보여 준다."""
+    page, _ = tour
+    page.goto("http://localhost/director/overview")
+    token = page.evaluate("sessionStorage.getItem('yuchion.token')")
+    head = {"Authorization": f"Bearer {token}"}
+    late = client.get(f"{BASE}/overview", headers=head).json()["delayed"]
+    waiting = client.get(f"{BASE}/overview", headers=head).json()["waiting"]
+    page.get_by_role("link", name=re.compile("처리 기한 지남")).click()
+    page.wait_for_url("**/director/inbox?filter=review&delayed=1")
+    page.get_by_text("처리 기한이 지난 요청만 보고 있어요").wait_for()
+    page.wait_for_timeout(1500)
+    rows = page.locator('a[href*="/director/inbox/"]').count()
+    assert rows == late, (rows, late, waiting)
+    page.get_by_role("button", name="모두 보기").click()
+    page.wait_for_url("**/director/inbox?filter=review")
+    page.wait_for_timeout(1000)
+    assert page.locator('a[href*="/director/inbox/"]').count() >= rows
