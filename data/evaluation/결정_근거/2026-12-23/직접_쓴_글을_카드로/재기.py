@@ -42,7 +42,7 @@ def run(args):
     from app.modules.documents import staff_ask
     with transaction() as conn:
         teacher = users.get_user(conn.execute(text("SELECT id FROM users WHERE login_id='teacher01'")).scalar_one(), conn)
-    cases = [case for case in json.loads((HERE / "문항.json").read_text(encoding="utf-8")) if case["갈래"] in args.kinds]
+    cases = [case for case in json.loads((HERE / args.questions).read_text(encoding="utf-8")) if case["갈래"] in args.kinds]
 
     def one(job):
         number, case = job
@@ -107,6 +107,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     one = commands.add_parser("run")
     one.add_argument("--name", required=True)
+    one.add_argument("--questions", default="문항.json")
     one.add_argument("--rounds", type=int, default=3)
     one.add_argument("--kinds", nargs="+", default=["카드", "문서"])
     two = commands.add_parser("judge")
