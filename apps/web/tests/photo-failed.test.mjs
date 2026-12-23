@@ -28,7 +28,7 @@ test('v2 사진 실패 알림과 다른 알림의 이동 경로를 확인해요'
     '@/app/session': `export const useSession=()=>({});`,
     '@/api/client': `export const api=()=>{};`,
     '@/api/documents': `export const DOC_TYPE_LABEL={}; export const useDocuments=()=>({});`,
-    '@/api/memory': `export const isDeletable=()=>false; export const KIND_LABEL={}; export const REASON_LABEL={}; export const useDeleteMemory=()=>({}); export const useMemories=()=>({});`,
+    '@/api/memory': `export const isDeletable=()=>false; export const KIND_LABEL={}; export const REASON_LABEL={}; export const useDeleteMemory=()=>({}); export const useMemories=()=>({}); export const statusOf=()=>undefined; export const useRuleDecision=()=>({}); export const useSavedAnswerStatus=()=>({});`,
     '@/api/account': `export const RELATION_LABEL={}; export const useDecideJoinRequest=()=>({}); export const useJoinRequests=()=>({});`,
     '@/api/staff': `export const BUSY_LABEL={}; export const kstDate=()=>''; export const kstDay=()=>''; export const kstHm=()=>''; export const useBusyBlocks=()=>({}); export const useCreateBusyBlock=()=>({}); export const useDeleteBusyBlock=()=>({}); export const useNotificationSettings=()=>({}); export const useSaveNotificationSettings=()=>({});`,
     '@/api/notifications': `export const useNotifications=()=>({}); export const useReadNotification=()=>({});`,
@@ -70,14 +70,16 @@ test('v2 사진 화면은 선택 날짜와 실패 사진 수를 실제로 그려
   assert.match(html, /정리하지 못한 사진 1장을 다시 올려 주세요/);
   assert.doesNotMatch(html, /정리 중/);
   assert.match(html, /11월 30일/);
-  assert.match(html, /반 피드에 올리기[\s\S]*?사진 없음/);
+  assert.match(html, /가정에 보내기[\s\S]*?사진 없음/);
+  assert.doesNotMatch(html, /반 피드에 올리기/); /* 12/23 반 피드는 보호자끼리만 보는 서버 규칙이라 선생님 올리기 칸을 숨김 */
   globalThis.photoDay = {items:[{id:'r',status:'ready',file_url:''},{id:'f',status:'failed',file_url:''}],blurry:[],review:[],children:[]};
   html = render('/teacher/photos?date=2026-11-30');
-  assert.match(html, /반 피드에 올리기[\s\S]*?1장/);
+  assert.match(html, /가정에 보내기[\s\S]*?(1장|사진 없음)/);
   globalThis.photoDay = {items:[{id:'f',status:'failed',file_url:''}],blurry:[],review:[],children:[]};
   html = render('/teacher/photos');
   assert.equal(globalThis.photoDates.at(-1), '2026-12-01');
-  assert.match(html, /반 피드에 올리기[\s\S]*?사진 없음/);
+  assert.match(html, /가정에 보내기[\s\S]*?사진 없음/);
+  assert.doesNotMatch(html, /반 피드에 올리기/); /* 12/23 반 피드는 보호자끼리만 보는 서버 규칙이라 선생님 올리기 칸을 숨김 */
   delete globalThis.photoDates;
   delete globalThis.photoDay;
 });

@@ -1,11 +1,13 @@
 /* 학부모 v2 · 글 올리기 시트. 팀 ComposeSheet와 같은 API(useCreatePost)·같은 제한·같은 안내 문구.
    다른 점: 아이 앨범에서 고른 사진을 미리 넣어 열 수 있다(12/22 성주: 선생님에게 받은 내 아이 사진을 쉽게 올리기). */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { MAX_PHOTOS, PHOTO_TYPES, useCreatePost, type Lane } from "@/api/feed";
 import { PhotoFileError } from "@/lib/photoFile";
 import { useToast } from "@/components/Toast";
+import { useSheetBack } from "@/components/useSheetBack";
 import { Ic } from "./ParentV2Layout";
+import { useDragDismiss, useSheetClose } from "./motion";
 
 export type Kid = { id: string; display_name: string };
 
@@ -16,13 +18,23 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [picked, setPicked] = useState<string[]>(initialKids);
   const [err, setErr] = useState("");
+  const [askDrop, setAskDrop] = useState(false);
+  const { closing, close } = useSheetClose(onClose);
+  const { panel, grab } = useDragDismiss(close);
+  /* 쓰던 글이 있으면 바로 닫지 않고 한 번 묻는다 */
+  const dirty = body.trim() !== "" || files.length !== initialFiles.length;
+  const ask = () => (dirty ? setAskDrop(true) : close());
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+  const askRef = useRef(ask);
+  askRef.current = ask;
+  /* 휴대폰 뒤로 가기: 화면을 나가지 않고, 쓰던 글이 있으면 묻는 창을 먼저 띄운다(묻는 중에 또 누르면 그 창만 닫는다) */
+  useSheetBack(true, () => (askDrop ? setAskDrop(false) : askRef.current()), true);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") askRef.current(); };
     addEventListener("keydown", esc);
     return () => removeEventListener("keydown", esc);
-  }, [onClose]);
+  }, []);
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
@@ -40,7 +52,7 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
     create.mutate(
       { body: body.trim(), files, tags: files.map(() => picked) },
       {
-        onSuccess: () => { toast({ kind: "ok", title: "올렸어요", sub: laneLabel }); onClose(); },
+        onSuccess: () => { toast({ kind: "ok", title: "올렸어요", sub: laneLabel }); close(); },
         onError: (e) => {
           if (e instanceof PhotoFileError) { setErr(e.message); return; }
           if (e instanceof ApiError && e.status === 403) setErr("여기에는 글을 올릴 수 없어요. 내 반이나 내 원에서만 올릴 수 있어요.");
@@ -51,9 +63,10 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
     );
 
   return (
-    <div className="psheet" role="dialog" aria-modal="true" aria-label="글 올리기">
-      <button type="button" className="psheet-bg" aria-label="닫기" onClick={onClose} />
-      <section className="psheet-panel">
+    <div className={`psheet${closing ? " closing" : ""}`} role="dialog" aria-modal="true" aria-label="글 올리기">
+      <button type="button" className="psheet-bg" aria-label="닫기" onClick={ask} />
+      <section className="psheet-panel" ref={panel}>
+        <div className="sgrab" aria-hidden="true" {...grab}><i /></div>
         <div className="between"><h2 className="psheet-ttl">글 올리기</h2><span className="small">{laneLabel}에 올라가요</span></div>
         <label className="field" style={{ display: "block" }}>
           <textarea autoFocus value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} rows={4} placeholder="함께 나누고 싶은 이야기를 적어 주세요" aria-label="내용" />
@@ -85,10 +98,20 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
           </div>
         )}
         {err && <p className="err" role="alert">{err}</p>}
+        {askDrop ? (
+          <div className="drop" role="alertdialog" aria-label="쓰던 글 지우기">
+            <p>쓰던 글을 지우고 닫을까요?</p>
+            <div className="row">
+              <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={() => setAskDrop(false)}>계속 쓰기</button>
+              <button type="button" className="btn danger" style={{ flex: 1 }} onClick={close}>지우고 닫기</button>
+            </div>
+          </div>
+        ) : (
         <div className="row">
-          <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={onClose}>닫기</button>
+          <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={ask}>닫기</button>
           <button type="button" className="btn primary" style={{ flex: 1 }} disabled={create.isPending || !body.trim()} onClick={submit}>{create.isPending ? "올리는 중" : "올리기"}</button>
         </div>
+        )}
       </section>
     </div>
   );

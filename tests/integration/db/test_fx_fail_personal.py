@@ -81,6 +81,30 @@ def test_friend_observation_is_still_citable(seeded_db, monkeypatch, planned):
         assert stored(conn, rid)["draft"]["record_evidence"][0]["record_id"] == str(ref)
 
 
+@pytest.mark.parametrize("child", [seed.CHILD, seed.demo_id("503")])
+def test_child_id_from_ai_never_changes_whose_record_is_read(seeded_db, monkeypatch, child):
+    """AI가 아이 번호를 덧붙여도 물은 아이의 그날 기록을 읽는다. 같은 반 다른 아이의 번호여도 그 아이 기록은 안 나온다."""
+    question = f"[TEST] {STAMP}에 무슨 놀이를 했나요?"
+    with seeded_db.begin() as conn:
+        mine, other = add_record(conn, DAY), add_record(conn, DAY)
+        conn.execute(text("UPDATE daily_records SET child_id=:child, body='[TEST] 모래 놀이' WHERE id=:id"),
+                     dict(child=seed.demo_id("503"), id=other))
+        rid = start(conn, body=question)
+    read = Mock(wraps=notes.child_records)
+    monkeypatch.setattr(notes, "child_records", read)
+    seen = []
+
+    def write(data):
+        seen.extend(data["chunks"])
+        return dict(text="블록 놀이를 했어요.", evidence=[
+            dict(chunk_id=None, source="daily_record", record_id=str(mine), quote="블록 놀이")])
+
+    model(monkeypatch, write)
+    run(seeded_db, rid, Reader({"care_sources": [lookup(question, "child_records", date=str(DAY), child_id=str(child))]}))
+    assert {(call.args[-2].child_id, call.args[-1]) for call in read.call_args_list} == {(seed.CHILD, DAY)}
+    assert [c["record_id"] for c in seen if "record_id" in c] == [str(mine)] and "모래" not in str(seen)
+
+
 @pytest.mark.parametrize("wrong_room", [True, False])
 def test_no_substitution_for_unavailable_day(seeded_db, monkeypatch, wrong_room):
     question = f"[TEST] {STAMP} 친구하고 놀던 얘기와 보내신 글을 다시 알려 주세요."

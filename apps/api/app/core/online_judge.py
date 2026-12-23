@@ -11,7 +11,8 @@ from secrets import randbelow
 from sqlalchemy import text
 
 from agents.guardrails.sensitive import mask_sensitive
-from agents.llm import OpenAIModel
+from agents.ask import MASKED, Door
+from agents.llm import model_name
 from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.log_policy import fingerprint
@@ -106,9 +107,8 @@ def mode():
 def evaluate(feature, inputs, output, *, names=(), model=None):
     if feature not in FEATURES:
         raise ValueError('지원하지 않는 채점 기능')
-    model = model or OpenAIModel('QUALITY', retry_delays=())
     body = mask_child_names(mask_sensitive(json.dumps(dict(input=inputs, output=output), ensure_ascii=False)), names)
-    result = model.json(PROMPT.read_text(encoding='utf-8') + '\n기능: ' + feature, body)
+    result = Door('품질 채점', MASKED, model=model).json(PROMPT.read_text(encoding='utf-8') + '\n기능: ' + feature, body)
     if not isinstance(result, dict):
         raise ValueError('채점 객체 필요')
     scores = {key: result.get(key) for key in CRITERIA}
@@ -192,7 +192,7 @@ def _save(conn, row, criteria, model):
         target_type,target_id,judge_model,rubric_version,score,criteria,human_sample)
         VALUES (:org,:child,:run,:feature,:type,:target,:model,:version,:score,CAST(:criteria AS jsonb),:human)
         RETURNING id"""), dict(values, child=row['child_id'], run=row['ai_run_id'],
-        model=(model.name if model else OpenAIModel('QUALITY').name), score=result,
+        model=(model.name if model else model_name('QUALITY')), score=result,
         criteria=json.dumps(criteria), human=prior < WINDOW or result < THRESHOLD or randbelow(10) == 0))
     _notify(conn, dict(row, id=saved))
     return 1

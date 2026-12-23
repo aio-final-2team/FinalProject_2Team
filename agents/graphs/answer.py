@@ -8,12 +8,14 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from agents.llm import ModelError, OpenAIModel, feature
+from agents.ask import Door
+from agents.llm import ModelError, feature
 from agents.situation import lines as situation_lines
 from agents.graphs.answer_audit import request_model
+from agents.graphs.missed_reads import RULE as MISSED_RULE, missed_reads
 from agents.guardrails.injection import suspicious_chunk
 from agents.graphs.search_audit import gathered
-from agents.guardrails.sensitive import SENSITIVE, mask_nested, mask_sensitive
+from agents.guardrails.sensitive import PHONE, SENSITIVE, mask_nested, mask_sensitive
 
 NO_ANSWER = "자료에서 확인되지 않아 선생님 확인이 필요해요."
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -25,6 +27,9 @@ SCOPE_WRITE = '"scope": {"quote": str, "child": "해당함|해당 안 함|자료
 SCOPE_WRITE_RULE = "\nscope는 답보다 먼저 채운다. quote에는 질문한 일의 대상 반·나이를 적은 자료의 줄을 그대로 옮긴다. 물어본 값과 다른 줄이나 다른 조각에 있을 수 있고, 없으면 비운다. child에는 이 아이가 그 대상에 드는지 셋 중 하나를 적는다. 대상을 따로 정하지 않은 안내와 원 전체 안내는 '해당함'이고, 반마다 다른데 이 아이 반이 어느 쪽인지 자료에 없을 때만 '자료에 안 정해져 있음'이다. text는 이 판단과 맞게 쓴다. 안 정해져 있으면 해당하지 않는다고 단정하지 말고, 안내 내용을 알려 주면서 어느 반 것인지는 안내에 적혀 있지 않다고 밝힌다."
 SCOPE_CHECK_RULE = "\nscope는 작성 AI가 먼저 적은 대상 판단이다. 그대로 믿지 말고 quote가 chunks에 있는지, child가 자료와 이 아이의 반·나이에 맞는지, draft가 child와 맞는지 대조한다. 모두 맞으면 해당하지 않는다는 draft는 근거가 있는 답이다. '자료에 안 정해져 있음'이 맞으면 어느 반 것인지 적혀 있지 않다고 밝힌 draft와 확인해서 알려 주겠다고만 쓴 draft는 통과고, 해당하지 않는다고 단정한 draft는 대상으로 지적한다. problem에는 scope 칸 이야기를 적지 않는다."
 CHECK_FORMAT = "\nJSON 하나로 답한다: {\"passed\": bool, \"issues\": [{\"field\": \"출처|날짜|대상|누락|민감정보\", \"problem\": str}]}"
+# 교직원 질문(tell_rest)에서만 쓴다. 답하지 못한 항목이 남았는지 검사 AI가 고르고, 알리는 글은 부른 쪽 코드가 붙인다.
+REST_CHECK = ("\n결과 JSON에 \"rest\": bool도 넣는다. 질문이 여러 항목을 물었고 draft가 그중 일부에만 답했으면 true, 그 밖에는 false다. "
+              "답이 chunks에 없는 항목은 코드가 따로 알리니 누락으로 돌려보내지 않는다. chunks에 답이 있는데 빠뜨린 항목만 누락이다.")
 CHECK_FIELDS = {"출처", "날짜", "대상", "누락", "민감정보"}
 MAX_REWRITES = 2
 KST = ZoneInfo("Asia/Seoul")
@@ -92,6 +97,19 @@ def _model_candidates(candidates):
             for chunk in candidates]
 
 
+def masked_candidates(candidates):
+    """원이 올린 공식 자료의 전화번호는 원문 그대로 둔다. 가리면 그 줄의 인용이 원문과 달라 답이 버려진다. 개인 근거는 모두 가린다."""
+    return [mask_nested(chunk, phones=chunk.get("source") not in PERSONAL) for chunk in candidates]
+
+
+def exposes(draft, candidates=()):
+    """초안에 민감정보 형식이 있나. 이 답이 인용한 공식 자료에 글자 그대로 있는 전화번호는 원이 안내한 번호다."""
+    cited = {_evidence_key(entry) for entry in draft.get("evidence") or ()}
+    official = [c["content"] for c in candidates if c.get("source") not in PERSONAL and _evidence_key(c) in cited]
+    return any(not (PHONE.fullmatch(found[0]) and any(found[0] in content for content in official))
+               for found in SENSITIVE.finditer(draft.get("text") or ""))
+
+
 NOTE_MAX = 300
 CARE_NOTE = "투약·귀가 요청 기록을 보고 서버가 쓴 글이에요."
 # AI를 부르지 못했을 때 코드가 아는 사실. 담임 카드의 '확인해 주세요'에 그대로 보인다.
@@ -155,13 +173,13 @@ REQUOTE = {"field": "출처", "problem": "인용문이 자료 조각과 글자 �
 CHECK_FAILED = "검사하지 못했어요."
 
 
-def kept_text(draft, issues=()):
+def kept_text(draft, issues=(), candidates=()):
     """검사만 못 넘은 초안에서 담임에게 남길 글. 인용이 확인된 글만 남긴다.
     근거 없음·자료 충돌·민감정보는 선이라 비운다(빈 글이면 담임이 직접 쓴다)."""
     text = draft.get("text") or ""
     if not draft.get("evidence") or draft.get("conflict") or (draft.get("no_evidence") and not draft.get("partial")):
         return ""
-    if SENSITIVE.search(text) or any(isinstance(issue, dict) and issue.get("field") == "민감정보" for issue in issues):
+    if exposes(draft, candidates) or any(isinstance(issue, dict) and issue.get("field") == "민감정보" for issue in issues):
         return ""
     return text.strip()
 
@@ -172,10 +190,10 @@ def unwritten(issues=()):
             {"field": "출처", "problem": WRITE_FAILED}]
 
 
-def _unchecked(draft, issues, attempt, trace):
+def _unchecked(draft, issues, attempt, trace, candidates=()):
     """검사 한도·검사 실패. 글을 지우지 않고 불합격 표시와 지적을 붙여 돌려준다. 남길 글이 없으면 예전처럼 고정 문구."""
     check = _check_result(False, issues, attempt)
-    text = kept_text(draft, issues)
+    text = kept_text(draft, issues, candidates)
     if not text:
         return {**fallback(trace), "check_result": check,
                 **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {})}
@@ -234,6 +252,9 @@ def _question_context(prompt, payload):
         payload["source_context"] = dict(undated_documents=undated, empty_reads=reads)
         payload["untrusted_data_fields"].append("source_context")
         prompt += "\n" + _prompt("answer_scope.md", "## 질문과 근거")
+    if names := missed_reads.get():
+        payload["missed_reads"] = list(names)
+        prompt += MISSED_RULE
     if related := related_questions.get():
         payload["related_questions"] = list(related)
         payload["untrusted_data_fields"].append("related_questions")
@@ -310,7 +331,7 @@ def _single_sentence(text):
     return len([part for part in re.split(r"[.!?。！？\n]+", text) if part.strip()]) == 1
 
 
-def _verify(answer, candidates, trace, question=None):
+def _verify(answer, candidates, trace, question=None, tell_rest=False):
     by_id = {_evidence_key(chunk): chunk for chunk in candidates}
     evidence, _ = _verified_evidence(answer["evidence"], by_id)
     conflict = bool(answer.get("conflict"))
@@ -352,6 +373,9 @@ def _verify(answer, candidates, trace, question=None):
         no_evidence = bool(answer.get("no_evidence")) or not evidence
     partial = (bool(answer.get("partial")) and facts_valid and bool(evidence) and bool(unanswered)
                and (no_evidence or conflict))
+    rest = tell_rest and bool(answer.get("partial")) and facts_valid and bool(evidence) and not conflict
+    if rest:  # 찾은 사실만 보통 답으로 검사받는다
+        partial = no_evidence = False
     trace.append("verify")
     # 자료끼리 다르면 답으로 쓰지 않는다. 다만 두 자료가 어떻게 다른지 쓴 AI 글은 인용이 맞을 때 따로 돌려준다(교직원 질문).
     conflict_text = answer["text"].strip() if conflict and evidence else ""
@@ -362,7 +386,7 @@ def _verify(answer, candidates, trace, question=None):
     note = mask_sensitive(" ".join(note.split()))[:NOTE_MAX] if isinstance(note, str) else ""
     # 근거가 없을 때 AI가 쓴 솔직한 답. 검사 AI가 통과시켜 honest_text가 되기 전에는 카드에 싣지 않는다(honest)
     unchecked = answer["text"].strip() if no_evidence and not partial and not conflict and not misquoted else ""
-    supported_text = "\n".join(fact["text"] for fact in facts) if partial else answer["text"]
+    supported_text = "\n".join(fact["text"] for fact in facts) if partial or rest else answer["text"]
     text = supported_text if not no_evidence or partial else NO_ANSWER
     if partial:
         text += "\n" + "\n".join(
@@ -371,7 +395,8 @@ def _verify(answer, candidates, trace, question=None):
         )
     return {"text": NO_ANSWER if conflict else text, "evidence": evidence,
             "no_evidence": no_evidence, "conflict": conflict, "partial": partial,
-            "facts": facts if partial else [], "unanswered": unanswered if partial else [], "misquoted": misquoted,
+            "facts": facts if partial else [], "unanswered": unanswered if partial or rest else [], "misquoted": misquoted,
+            **({"rest": rest} if tell_rest else {}),
             **({"conflict_text": conflict_text} if conflict_text else {}),
             **({"teacher_note": note} if note else {}), **({"unchecked_reply": unchecked} if unchecked else {})}
 
@@ -410,6 +435,8 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                    "확인해서 알려 주겠다는 말만 있으면 통과다.")
     if draft.get("conflict"):
         prompt += "\nconflict=true인 draft는 질문의 답이 아니라 자료끼리 어떻게 다른지 쓴 설명이다. 자료마다 적힌 내용을 인용 그대로 옮겼는지 대조한다."
+    if "rest" in draft and not draft.get("conflict"):
+        prompt += REST_CHECK
     payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "draft": draft["text"],
                "evidence": draft["evidence"],
                "chunks": candidates, "attempt": attempt, "partial": draft.get("partial", False),
@@ -436,6 +463,8 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                 continue
             if result.get("answerable") is False and not draft.get("honest") and not draft.get("conflict"):
                 return _MISSING_ANSWER
+        if "rest" in draft:
+            draft["rest"] = draft["rest"] or result.get("rest") is True
         issues = result["issues"]
         if any(not isinstance(issue, dict) or issue.get("field") not in CHECK_FIELDS
                or not isinstance(issue.get("problem"), str) or not issue["problem"].strip() for issue in issues):
@@ -444,7 +473,7 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
             continue
         if not result["passed"] and not issues:
             continue
-        if SENSITIVE.search(draft["text"]) and not any(i["field"] == "민감정보" for i in issues):
+        if exposes(draft, candidates) and not any(i["field"] == "민감정보" for i in issues):
             issues = [*issues, {"field": "민감정보", "problem": "초안에 민감정보 형식이 있어 담임 확인이 필요해요."}]
         return issues
     return None
@@ -458,17 +487,18 @@ def _check_result(passed, issues, attempt):
 @feature("문의 답변 초안")
 def draft_answer(question: str, search, writer=None, checker=None, *, memories=(), prior_answer=None, preferences=(),
                  today: date | None = None, gather_tools=None, gather_model=None, who=None, explain_conflict=False,
-                 reply_card=False) -> dict:
+                 reply_card=False, tell_rest=False) -> dict:
     """gather_tools가 있고 ANSWER_GATHER가 agent(기본)면 자료 찾는 AI가 도구로 근거를 모은다.
     못 모았거나(None) 하나도 없으면([]) 아래 고정 검색 그대로 간다. 자료 찾는 AI가 모았으면 결과에 gathered가 붙는다.
     교직원 질문에서 자료 찾는 AI가 업무 카드만 골랐으면 답을 쓰지 않고 {"tasks": [카드]}만 돌려준다.
     explain_conflict면 자료끼리 다를 때 AI가 쓴 차이 설명도 검사 AI를 거쳐 text로 돌려준다(교직원 질문).
-    reply_card면 담임 카드로 갈 답이라, 근거가 없을 때 AI가 쓴 솔직한 답도 검사 AI를 거쳐 honest_text로 돌려준다."""
+    reply_card면 담임 카드로 갈 답이라, 근거가 없을 때 AI가 쓴 솔직한 답도 검사 AI를 거쳐 honest_text로 돌려준다.
+    tell_rest면 일부만 답한 글에 rest=True를 붙여, 나머지는 못 찾았다고 부른 쪽이 알리게 한다."""
     trace = []
     candidates = None
     if gather_tools is not None and gather_on():
         from agents.graphs.gather import gather
-        candidates = gather(question, gather_tools, gather_model or OpenAIModel("GATHER"), today=today, trace=trace, who=who) or None
+        candidates = gather(question, gather_tools, gather_model or Door("자료 찾기"), today=today, trace=trace, who=who) or None
         if tasks := getattr(gather_tools, "tasks", None):
             return {"tasks": tasks}
     meta = {} if candidates is None else {
@@ -491,11 +521,11 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
         candidates = gathered(gather_tools, "reply", 1, range(calls), (), candidates)
     return write_answer(question, candidates, writer, checker, memories=memories, prior_answer=prior_answer,
                         preferences=preferences, today=today, who=who,
-                        explain_conflict=explain_conflict, reply_card=reply_card, trace=trace, meta=meta)
+                        explain_conflict=explain_conflict, reply_card=reply_card, tell_rest=tell_rest, trace=trace, meta=meta)
 
 
 def write_answer(question, candidates, writer, checker, *, memories=(), prior_answer=None, preferences=(),
-                 today=None, who=None, explain_conflict=False, reply_card=False, trace=None, meta=None):
+                 today=None, who=None, explain_conflict=False, reply_card=False, tell_rest=False, trace=None, meta=None):
     """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다."""
     trace = [] if trace is None else trace
 
@@ -503,6 +533,9 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
 
     def done(result):
         result = {**result, **(meta or {})}
+        if names := missed_reads.get():
+            note = f"불러오지 못한 자료가 있어요: {', '.join(names)}. {result.get('teacher_note', '')}"
+            result["teacher_note"] = note.strip()[:NOTE_MAX]
         return with_care(result, care) if care else result
 
     if not without_care(candidates or ()):
@@ -515,8 +548,8 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
     scoped = "classroom" in (who or {})
     if scoped:
         write_prompt = write_prompt.replace('{"text"', "{" + SCOPE_WRITE + '"text"', 1) + SCOPE_WRITE_RULE
-    writer = writer if writer is not None else OpenAIModel("DOCUMENT")
-    checker = checker if checker is not None else OpenAIModel("CHECKER")
+    writer = writer if writer is not None else Door("답 쓰기")
+    checker = checker if checker is not None else Door("답 검사")
     issues = []
     for attempt in range(MAX_REWRITES + 1):
         answer = _ask_writer(writer, write_prompt, {"question": mask_sensitive(question), "asked_on": day_label(today),
@@ -528,9 +561,9 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                                                     "untrusted_data_fields": ["question", "chunks", "memories", "prior_answer", "preferences"]}, trace)
         if answer is None:
             # 다시 쓰다 멈췄으면 앞 초안을 검사를 못 넘은 상태 그대로 남긴다. 첫 작성부터 실패했으면 남길 것이 없다.
-            return done(_unchecked(draft, unwritten(issues), attempt, trace) if attempt else fallback(trace, WRITE_FAILED))
+            return done(_unchecked(draft, unwritten(issues), attempt, trace, candidates) if attempt else fallback(trace, WRITE_FAILED))
         scope = answer.get("scope") if scoped else None
-        draft = _verify(answer, candidates, trace, question)
+        draft = _verify(answer, candidates, trace, question, tell_rest)
         misquoted = draft.pop("misquoted")
         if misquoted and not draft["conflict"]:
             # 인용이 안 맞은 글(부분 답변의 fact 인용 포함)은 검사로 보내지 않고, 끝내 못 고치면 초안 없는 카드로 넘긴다.
@@ -558,8 +591,8 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
             return done({**fallback(trace), "partial": False, "check_result": _check_result(False, [issue], attempt + 1),
                          **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {})})
         if issues is None:  # 검사 AI가 답하지 못했다. 인용까지 확인된 글은 남긴다
-            return done(_unchecked(draft, [{"field": "출처", "problem": CHECK_FAILED}], attempt + 1, trace))
+            return done(_unchecked(draft, [{"field": "출처", "problem": CHECK_FAILED}], attempt + 1, trace, candidates))
         if not issues:
             return done({**draft, "check_result": _check_result(True, [], attempt + 1),
                          "trace": [*trace, "end"]})
-    return done(_unchecked(draft, issues, MAX_REWRITES + 1, trace))
+    return done(_unchecked(draft, issues, MAX_REWRITES + 1, trace, candidates))

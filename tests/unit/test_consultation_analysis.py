@@ -33,7 +33,7 @@ def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
             assert "대화에 없는 말은 쓰지 않는다" in system and "공통 규칙" in system
             return {"summary": "[TEST] 대화\n걱정\n합의", "parent_concerns": [], "agreed_actions": [],
                     "sensitive_mentions": [{"kind": "health", "sentence": "[TEST] 기침약"}], "follow_up_date": None}
-    monkeypatch.setattr(analysis, "OpenAIModel", Summary)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Summary)
     monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
     monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(
         claim=lambda _: {"id": uuid4(), "audio_path": path.name, "created_at": datetime.now(KST)},
@@ -106,7 +106,7 @@ def test_direct_consultation_summary_masks_transcript(monkeypatch):
             sent.append((system, json.loads(user)))
             return {"summary": "가상 요약"}
 
-    monkeypatch.setattr(analysis, "OpenAIModel", Summary)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Summary)
     analysis.summarize("보호자 010-1234-5678", stub=False, day=datetime.now(KST).date())
     system, user = sent[0]
     assert user["transcript"] == "보호자 [전화번호]"

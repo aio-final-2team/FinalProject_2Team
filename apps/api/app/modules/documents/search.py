@@ -17,6 +17,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from agents.graphs.missed_reads import MEANING, missed, missed_reads
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -70,12 +71,12 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
 
 
 def query_vector(query, *, strict=False):
-    if not embedding.enabled():
+    if not embedding.enabled() or MEANING in (missed_reads.get() or ()):
         return None
     vectors = embedding.embed([query])
     if vectors and len(vectors[0]) == 1024:
         return "[" + ",".join(map(str, vectors[0])) + "]"
-    if strict:
+    if not missed(MEANING) and strict:
         raise RuntimeError("문서 검색 벡터를 만들지 못했어요")
 
 

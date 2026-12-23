@@ -41,7 +41,7 @@ def test_confirmation_uses_current_homeroom_after_model(db_client, seeded_db, mo
 
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
-    monkeypatch.setattr(entry, "OpenAIModel", lambda *_: SimpleNamespace(json=classify))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: SimpleNamespace(json=classify))
     monkeypatch.setattr(entry.refusal, "compose", lambda kind, **_: OUT_OF_SCOPE_MESSAGES[kind])
     anyio.run(tasks)
     assert calls == ["[TEST] classified"]

@@ -1,13 +1,11 @@
 """반 보호자가 못 본 글을 열면 세 줄 요약과 원 일정에 겹치는 모임을 받아요."""
 
-import json
 from datetime import timedelta
 from pathlib import Path
 
 import agents
-from agents.guardrails.child_names import NameModel
+from agents.ask import About, ask
 from agents.guardrails.sensitive import mask_sensitive
-from agents.llm import OpenAIModel
 from app.core.schedule import KST
 
 # 저장소와 api 이미지에서 폴더 깊이가 달라서 agents 패키지 위치로 찾아요.
@@ -24,7 +22,7 @@ def summary(posts, saved, names=()):
     try:
         prompt = PROMPT.read_text(encoding="utf-8").split("## 놓친 얘기\n", 1)[1].split("\n## 입력", 1)[0]
         payload = [{"id": str(p["id"]), "body": mask_sensitive(p["body"])} for p in posts]
-        answer = NameModel(OpenAIModel("DOCUMENT", retry_delays=()), names).json(prompt, json.dumps({"posts": payload}, ensure_ascii=False))
+        answer = ask("놓친 얘기", prompt, {"posts": payload}, About(names))
         lines = answer["summary"]
         if not isinstance(lines, list) or len(lines) != 3 or any(
                 not isinstance(line, str) or not line.strip() or "\n" in line or "\r" in line for line in lines):

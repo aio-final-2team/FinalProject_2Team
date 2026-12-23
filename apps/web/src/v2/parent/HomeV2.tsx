@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
-import { useSession } from "@/app/session";
 import { useNotifications } from "@/api/notifications";
 import { useAlbum } from "@/api/feed";
 import { kstDate, kstDay } from "@/api/staff";
@@ -14,12 +13,11 @@ import { Buddy, MainLogo } from "@/components/Brand";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { TodayTodo } from "./Todo";
+import { HomeSchedule, TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
 
 export default function HomeV2() {
-  const { user } = useSession();
   const { me, today, kids, child, note, pick } = useChild();
   const { reqs, consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id, true);
@@ -27,7 +25,7 @@ export default function HomeV2() {
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
   const album = useAlbum(child ? { kind: "class", id: child.classroom_id } : undefined, child?.id);
   const photosToday = (album.data ?? []).filter((p) => kstDay(p.created_at) === kstDate(0));
-  const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name;
+  const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;
   const soon = booking && booking.left <= 60 ? booking : null;
@@ -53,7 +51,7 @@ export default function HomeV2() {
         </div>
       </header>
 
-      <main className="body">
+      <main className="body home-grid">
         {loading ? <><div className="skel" /><div className="skel" style={{ height: 80 }} /></> : me.isError || today.isError ? (
           <BState face="sorry"><h3>오늘 소식을 불러오지 못했어요</h3><p className="muted">연결을 확인하고 다시 불러와 주세요.</p><button type="button" className="btn ghost" onClick={() => { me.refetch(); today.refetch(); }}>다시 불러오기</button></BState>
         ) : (
@@ -78,7 +76,7 @@ export default function HomeV2() {
             ) : null}
 
 
-            <section className="grp">
+            <section className="grp h-note">
               <h2 className="sec">오늘 알림장</h2>
               {note ? <TodayNote note={note} /> : (
                 <div className="card" style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -88,8 +86,9 @@ export default function HomeV2() {
               )}
             </section>
 
-            {/* 확인할 일: 같은 일은 한 줄로 묶음. 웹 넓은 화면에서는 오른쪽 칸에 같은 내용이 있어 여기서는 숨긴다(12/22 점검) */}
+            {/* 12/23 성주: 웹 홈은 오른쪽 칸 없이 홈 내용을 가로로 펼친다(분할은 요청 탭만) */}
             <TodayTodo className="home-todo" />
+            <HomeSchedule />
 
             {/* 하원 버스는 운행 중일 때만(12/22 성주). 운행 전에는 칸을 띄우지 않는다 */}
             {SHOW_OPTIONAL_FEATURES && busOn && <BusCard b={busOn} />}
@@ -141,6 +140,30 @@ function BusCard({ b }: { b: NonNullable<ReturnType<typeof useBus>["data"]> }) {
   );
 }
 
+const WD = "일월화수목금토";
+/** 날짜(YYYY-MM-DD)가 속한 주의 월요일 */
+const monday = (d: string) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t; };
+const mdk = (t: Date) => `${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일`;
+/** 최근 순 알림장을 주별로: 이번 주 · 지난주 · 그 전은 "12월 8일~12일" */
+function weeks(notes: DailyNote[]) {
+  const thisMon = monday(kstDate(0)).getTime();
+  const out: { key: string; title: string; items: DailyNote[] }[] = [];
+  for (const n of notes) {
+    const m = monday(n.note_date);
+    const key = m.toISOString().slice(0, 10);
+    let w = out.find((x) => x.key === key);
+    if (!w) {
+      const fri = new Date(m); fri.setUTCDate(m.getUTCDate() + 4);
+      const range = m.getUTCMonth() === fri.getUTCMonth() ? `${mdk(m)}~${fri.getUTCDate()}일` : `${mdk(m)}~${mdk(fri)}`;
+      const ago = Math.round((thisMon - m.getTime()) / (7 * 864e5));
+      w = { key, title: ago === 0 ? "이번 주" : ago === 1 ? `지난주 · ${range}` : range, items: [] };
+      out.push(w);
+    }
+    w.items.push(n);
+  }
+  return out;
+}
+
 /** 지난 알림장: 최근 14일 받은 알림장을 날짜별 한 줄로. 항상 접어 두고 시작(12/22 성주) */
 const PAST_DAYS = 14;
 function PastNotes({ childId }: { childId: string }) {
@@ -160,21 +183,24 @@ function PastNotes({ childId }: { childId: string }) {
   return (
     <section className="grp" aria-label="지난 알림장">
       <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span>지난 알림장{open && !loading ? ` ${notes.length}` : ""}</span><span className={open ? "chev up" : "chev"}>{Ic.chev}</span>
+        <span>지난 알림장</span><span className="fold-r">{open && !loading ? <small>최근 2주 {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
       </button>
       {open && (loading && !notes.length ? <div className="skel" style={{ height: 120 }} /> : notes.length ? (
-        <div className="card rlist">
-          {notes.map((n) => (
-            <Link key={n.id} className="rrow" to={`/parent/notes/${n.note_date}`}>
-              {n.photos?.[0] ? <AuthPhoto photo={n.photos[0]} alt="" className="photo nthumb" fit="cover" /> : <span className="sdate"><b>{Number(n.note_date.slice(8, 10))}</b><span>{Number(n.note_date.slice(5, 7))}월</span></span>}
-              <span className="rmain">
-                <span className="rst"><span>{"일월화수목금토"[new Date(`${n.note_date}T12:00:00Z`).getUTCDay()]}요일</span>{n.corrected_at ? " · 고친 내용 있음" : ""}</span>
-                <span className="nline">{noMd(noteItem(n, "child") || noteItem(n, "day"))}</span>
-              </span>
-              {Ic.chev}
-            </Link>
-          ))}
-        </div>
+        /* 12/23 성주 A안: 주별로 묶고, 줄은 날짜(숫자·요일) + 한 줄 내용으로 높이를 맞춘다. 달은 주 제목에서 한 번만 */
+        weeks(notes).map((w) => (
+          <div key={w.key} className="pweek">
+            <p className="pweek-t">{w.title}</p>
+            <div className="card rlist pnotes">
+              {w.items.map((n) => (
+                <Link key={n.id} className="rrow pnote" to={`/parent/notes/${n.note_date}`}>
+                  <span className="pnote-d"><b>{Number(n.note_date.slice(8, 10))}</b><span>{WD[new Date(`${n.note_date}T12:00:00Z`).getUTCDay()]}</span></span>
+                  <span className="pnote-t">{noMd(noteItem(n, "child") || noteItem(n, "day"))}{n.corrected_at && <em>고친 내용 있음</em>}{!!n.replies?.length && <em>답장 {n.replies.length}</em>}</span>
+                  {Ic.chev}
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))
       ) : (
         <p className="small" style={{ textAlign: "center", margin: 0 }}>{failed ? "지난 알림장을 다 불러오지 못했어요. 잠시 뒤 다시 펼쳐 주세요." : `최근 ${PAST_DAYS}일 동안 받은 알림장이 없어요.`}</p>
       ))}

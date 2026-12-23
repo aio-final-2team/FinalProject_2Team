@@ -22,6 +22,9 @@ export type RequestSummary = {
   updated_at: string;
   next_action: string | null;
   hold_until: string | null;
+  /** 어느 아이의 요청인지(12/24 추가). 아이가 둘 이상인 가정에서 나눠 보여요 */
+  child_id?: string | null;
+  child_name?: string | null;
 };
 /** 상담 후보 시간. status: proposed(제안) · chosen_by_parent(학부모가 고름) · booked(확정) · discarded(충돌로 버림) */
 export type Slot = { id: number; period: { start: string; end: string }; room: string; status: string };

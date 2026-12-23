@@ -141,6 +141,24 @@ def test_daily_records_draft_fallback_explicit_priority_and_regeneration(client,
     assert memos()[str(seed.CHILD)] == ["[TEST] 먼저 관찰\n[TEST] 나중 관찰\n[TEST] 추가 관찰"]
 
 
+def test_long_records_reach_draft_whole_when_memo_is_omitted(client, teacher):
+    """웹이 아이 기록을 500자로 잘라 보내던 길: 메모를 생략하면 서버가 읽은 기록 전체가 초안 자료가 된다."""
+    parts = ["[TEST] " + "가" * 300, "[TEST] " + "나" * 300, "[TEST] 맨 끝 알레르기 기록"]
+    first = create(client, teacher, body=parts[0])
+    for part in parts[1:]:
+        create(client, teacher, body=part)
+    long_text = "\n".join(parts)
+    assert len(long_text) > 500
+    response = client.post(BASE+"/daily-notes/drafts", headers=teacher, json={
+        "classroom_id": str(seed.CLASS_STAR), "note_date": first["note_date"], "activities": "[TEST] 산책",
+        "supplies": "", "child_memos": []})
+    assert response.status_code == 202
+    notes = client.get(BASE+"/daily-notes", headers=teacher,
+                       params={"date": first["note_date"], "classroom_id": str(seed.CLASS_STAR)}).json()["items"]
+    values = [i["value"] for n in notes if n["child_id"] == str(seed.CHILD) for i in n["content"]["items"] if i["key"] == "child"]
+    assert values == [long_text]
+
+
 @pytest.mark.parametrize("body", [" \n\t\u3000", "[TEST] 보이지 않는\x00글"])
 def test_record_rejects_empty_or_nul_without_writing(client, teacher, body):
     err(client.post(URL, headers=teacher, json={"child_id": str(seed.CHILD), "body": body}),

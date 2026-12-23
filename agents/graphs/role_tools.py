@@ -4,12 +4,14 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from agents.compare import holds
+from agents.graphs.missed_reads import FORECAST, LAW, MissedRead, missed, missed_reads
 from agents.graphs.role_policy import check_tool
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.modules.orchestration import flow_audit
 from app.core.constants import MEDICATION_FIELDS
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.documents.tools import CHILD_TOOLS, DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
 
@@ -177,7 +179,7 @@ class Toolbox:
     def __init__(self, ports, incident, item, inputs):
         self.ports, self.incident, self.item, self.inputs = ports, incident, item, inputs
         self.sources, self.candidates, self.seen = [], [], set()
-        self.empty_reads = []
+        self.empty_reads, self.missed = [], []
         self.result = RoleResult(item)
 
     def reply_reads(self, body):
@@ -198,6 +200,8 @@ class Toolbox:
             name, args, quote = call["tool"], call["args"], call["quote"]
             if not isinstance(quote, str) or not quote.strip() or quote not in body or not isinstance(name, str):
                 continue
+            if isinstance(args, dict):  # 아이는 서버가 정한다. AI가 붙인 child_id는 맞든 틀리든 쓰지 않고 조회만 한다.
+                args = {key: value for key, value in args.items() if key != "child_id"}
             try:
                 check_tool("reply", self.item.work_type, name, args)
                 if name == "documents":
@@ -229,10 +233,21 @@ class Toolbox:
         if key in self.seen:
             raise ValueError("이미 호출한 도구")
         self.seen.add(key)
+        # 답을 쓰는 업무는 바깥 자료 하나가 안 되어도 남은 자료로 계속한다. 원 자료와 기록을 읽는 DB 장애는 그대로 올린다.
+        token = missed_reads.set(self.missed) if job in RECLASSIFY_TYPES and missed_reads.get() is None else None
         try:
-            value = self._invoke(name, args)
-        except (TimeoutError, ConnectionError):
-            value = self._invoke(name, args)
+            try:
+                value = self._invoke(name, args)
+            except (TimeoutError, ConnectionError):
+                value = self._invoke(name, args)
+        except Exception as exc:
+            source = {"forecast": FORECAST, "law_article": LAW}.get(name)
+            if not source or not holds.tool_failure(name, exc) or not missed(source):
+                raise
+            raise MissedRead(f"{source}: 지금 불러오지 못했어요") from exc
+        finally:
+            if token:
+                missed_reads.reset(token)
         if isinstance(value, RoleResult):
             if value.item != self.item:
                 raise PermissionError("다른 배정의 결과")
@@ -246,7 +261,7 @@ class Toolbox:
             self.empty_reads.append(dict(tool=name, date=args.get("date") or str(self.incident.scope.today)))
         if isinstance(value, list):
             value = [row for row in value if not suspicious_chunk(str(row))]
-        value = None if suspicious_chunk(str(value)) else mask_nested(value)
+        value = None if suspicious_chunk(str(value)) else mask_nested(value, phones=name in ("documents", "forecast", "law_article"))
         if name in CHILD_TOOLS and job == "inquiry" and value == []:
             # 조회를 마쳤으나 비어 있으면 기본 검색으로 오늘의 다른 기록을 끌어오지 않는다.
             self.sources.append(dict(tool=name, date=args.get("date"), count=0))

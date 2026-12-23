@@ -281,6 +281,10 @@ def authenticate(login_id: str, password: str) -> User | None:
     return user if user and user.is_active and user.password == password else None
 
 
+def classroom_names(ids, connection=None) -> dict[UUID, str]:
+    return {i: _state.classrooms[i].name for i in ids if i in _state.classrooms}
+
+
 def children_of(parent_id: UUID, connection=None) -> list[Child]:
     return [c for c in _state.children.values() if parent_id in c.guardian_ids]
 

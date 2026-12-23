@@ -34,19 +34,20 @@ def test_missing_only_in_teacher_panels(web, tmp_path):
     line = dict(key="day", label="반 활동", value=BODY, source={"type": "teacher_input"})
     notes = [dict(id="note-" + c["id"], child_id=c["id"], note_date=day, status="draft",
                   content={"items": [line]}, open_checks=[]) for c in children]
-    result = {"items": notes, "missing_fields": {"two": ["photo"]}}
+    result = {"items": notes, "total": 2, "page": 1, "size": 100, "missing_fields": {"two": ["photo"]}}
     page.route("**/daily-notes?*", lambda r: r.fulfill(json=result))
     page.route("**/classrooms/*/children", lambda r: r.fulfill(json={"items": children}))
-    open_page("teacher", "/teacher/notes")
-    page.get_by_text("초안 준비 결과").wait_for()
+    open_page("teacher", "/teacher/old/notes?view=today")
     button = page.get_by_role("button", name="빠진 칸 보기", exact=False)
+    button.wait_for()
     assert button.count() == 1, "교사에게 마감 자료 확인 버튼이 없음"
     button.click()
     panel = page.get_by_role("region", name="알림장 빈 칸")
     panel.get_by_text(PHOTO, exact=True).wait_for()
     assert "노을" in panel.inner_text() and "하늘" not in panel.inner_text()
     assert BODY not in panel.inner_text()
-    panel.get_by_role("link", name="노을").click()
+    assert panel.get_by_role("link", name="노을").get_attribute("href") == "/teacher/notes/note-two"
+    open_page("teacher", "/teacher/old/notes/note-two")
     page.get_by_text("보호자에게 이렇게 보여요").wait_for()
     assert page.get_by_text(PHOTO, exact=True).is_visible()
     assert PHOTO not in page.locator("section").filter(has_text=BODY).inner_text()
@@ -59,7 +60,7 @@ def test_missing_only_in_teacher_panels(web, tmp_path):
     panel.get_by_text(PHOTO, exact=True).wait_for()
     assert_fits(page, tmp_path)
     result["missing_fields"] = {"two": ["activity", "observation", "care", "photo"]}
-    result["items"] = []
+    result.update(items=[], total=0)
     page.get_by_role("button", name="다시 불러오기").click()
     panel.get_by_text("이 아이는 활동·관찰·돌봄 요청·사진이 비어 있어요.", exact=True).wait_for()
     assert not panel.get_by_role("link").count()
@@ -98,8 +99,8 @@ def test_parent_home_never_renders_staff_fields(web):
     note = dict(id="sent", child_id="one", note_date=batch()["note_date"], status="sent",
                 content={"items": [dict(key="day", label="반 활동", value=BODY)]}, open_checks=[])
     page.route("**/daily-notes?*", lambda r: r.fulfill(json={
-        "items": [note], "missing_fields": {"one": ["photo"]}}))
-    open_page("parent", "/parent/home")
+        "items": [note], "total": 1, "page": 1, "size": 100, "missing_fields": {"one": ["photo"]}}))
+    open_page("parent", "/parent/old/home")
     page.get_by_text(BODY, exact=True).wait_for()
     assert "비어 있어요" not in page.locator("body").inner_text()
     assert not page.get_by_role("region", name="알림장 빈 칸").count()

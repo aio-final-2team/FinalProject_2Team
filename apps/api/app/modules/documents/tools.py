@@ -7,6 +7,7 @@ AI가 인자를 어떻게 적어도 다른 집 자료를 부를 수 없어요. �
 
 from datetime import date, datetime, timedelta
 
+from agents.graphs import missed_reads
 from app.core.schedule import KST
 
 DOC_TYPES = ("notice", "schedule", "menu", "policy")
@@ -175,14 +176,16 @@ class RequestToolbox:
                                            classroom_id=self.req["classroom_id"], top_k=8)["chunks"]
         if name == "forecast" and self.req["type"] == "inquiry":
             day = self._day(args, *self._forecast_days())
-            chunk = public_sources.legacy_source(public_sources.stored_forecast, self.req["org_id"], day)
+            chunk = public_sources.legacy_source(public_sources.stored_forecast, self.req["org_id"], day,
+                                                 name=missed_reads.FORECAST)
             return [{k: v for k, v in chunk.items() if k != "quote"}] if chunk else []
         if name == "law_article" and self.req["type"] == "complaint":
             _check_keys(args, ("key",))
             key, keys = args["key"], public_sources.law_topics()
             if not isinstance(key, str) or key not in keys:
                 raise ValueError(f"key는 {'|'.join(keys)} 중 하나예요")
-            chunk = public_sources.legacy_source(public_sources.stored_law, self.req["org_id"], key)
+            chunk = public_sources.legacy_source(public_sources.stored_law, self.req["org_id"], key,
+                                                 name=missed_reads.LAW)
             if chunk is None:
                 self.law_failed.add(key)
                 return []

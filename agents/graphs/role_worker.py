@@ -5,16 +5,18 @@ from datetime import date, datetime, time
 
 from agents.compare import holds
 from agents.graphs.answer import child_about_question, child_info, related_questions
+from agents.graphs.missed_reads import MissedRead
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
 from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
 from agents.graphs.work_types import ROUTES
+from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import mask_nested
 from app.modules.orchestration import flow_audit
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.orchestration.interfaces import Report, RoleResult
 from app.core.memory_context import dialogue_window
 from app.modules.documents.tools import CHILD_TOOLS
-from app.modules.requests.supervisor import RequestModel, mask_request_names
+from app.modules.requests.supervisor import mask_request_names
 
 ACTIONS = {
     "photo": ("photo_results",), "medication": ("care",), "pickup": ("care",),
@@ -220,7 +222,7 @@ def run_worker(ports, incident, assignments, inputs, model):
                 else:
                     payload = dict(job=job, body=body, history=history, context=context, today=incident.scope.today,
                                    step=step, tools=tools, actions=ACTIONS[job])
-                    action = RequestModel(model, names).json(
+                    action = NameModel(model, names).json(
                         PROMPT, json.dumps(mask_nested(payload), ensure_ascii=False, default=str))
                     if not isinstance(action, dict) or action.keys() - {"tool", "args"}:
                         raise ValueError("도구 호출 필요")
@@ -250,12 +252,12 @@ def run_worker(ports, incident, assignments, inputs, model):
                 if isinstance(value, RoleResult):
                     break
             except Exception as exc:
-                error = type(exc).__name__
+                error = type(exc.__cause__ if isinstance(exc, MissedRead) else exc).__name__
                 if stop := holds.tool_failure(name, exc):
                     box.result = stopped(box.result, stop)
                     break
                 value = {"error": type(exc).__name__}
-                if model is None:
+                if model is None and not isinstance(exc, MissedRead):
                     break
             finally:
                 flow_audit.step(calls, tools, name, error)

@@ -30,7 +30,11 @@ function FaceTaggedPhoto({ p, name, dateQuery }: { p: ViewPhoto; name: (id: stri
   );
 }
 
-export default function PhotoViewer({ photos, start, onClose, name, caption, date }: { photos: ViewPhoto[]; start: number; onClose: () => void; name: (id: string) => string; caption?: React.ReactNode; date?: string }) {
+/** remove: 넘기면 사진마다 [지우기]가 생긴다(DELETE /class-photos/{id}, 모든 집과 교사 목록에서 내려요). 두 번 눌러야 지운다 */
+export default function PhotoViewer({ photos, start, onClose, name, caption, date, remove }: { photos: ViewPhoto[]; start: number; onClose: () => void; name: (id: string) => string; caption?: React.ReactNode; date?: string; remove?: (id: string) => Promise<void> }) {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   useSheetBack(true, onClose);
   const [i, setI] = useState(start);
   const [x0, setX0] = useState<number | null>(null);
@@ -46,8 +50,18 @@ export default function PhotoViewer({ photos, start, onClose, name, caption, dat
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px" }}>
         <button type="button" onClick={onClose} aria-label="닫기" style={{ fontSize: 24, lineHeight: 1, color: "#fff", width: 36 }}>×</button>
         <span className="num" style={{ fontWeight: 700 }}>{i + 1} / {photos.length}</span>
-        <span style={{ width: 36 }} />
+        {remove ? <button type="button" aria-label="이 사진 지우기" onClick={(e) => { e.stopPropagation(); setFailed(false); setAsk(true); }} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} style={{ color: "#fff", fontSize: 14, fontWeight: 700, padding: "0 4px" }}>지우기</button> : <span style={{ width: 36 }} />}
       </div>
+      {ask && p && (
+        <div role="alertdialog" aria-label="사진 지우기 확인" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} style={{ margin: "0 16px 8px", padding: 12, borderRadius: 12, background: "rgba(255,255,255,.14)", display: "grid", gap: 8 }}>
+          <p style={{ fontSize: 14, lineHeight: 1.5 }}>이 사진을 지울까요? 보낸 가정에서도 내려가요.</p>
+          {failed && <p role="alert" style={{ fontSize: 13, fontWeight: 700, color: "#FFB4A9" }}>지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" disabled={busy} onClick={() => setAsk(false)} style={{ flex: 1, height: 44, borderRadius: 10, background: "rgba(255,255,255,.2)", color: "#fff", fontWeight: 700 }}>취소</button>
+            <button type="button" disabled={busy} onClick={async () => { setBusy(true); setFailed(false); try { await remove!(p.id); setAsk(false); if (photos.length <= 1) onClose(); else setI((v) => Math.min(v, photos.length - 2)); } catch { setFailed(true); } finally { setBusy(false); } }} style={{ flex: 1, height: 44, borderRadius: 10, background: "#FF8086", color: "#14213D", fontWeight: 800 }}>{busy ? "지우는 중" : "지우기"}</button>
+          </div>
+        </div>
+      )}
       <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "0 12px 28px", position: "relative" }}>
         <FaceTaggedPhoto key={p.id} p={p} name={name} dateQuery={date ? `?date=${date}` : ""} />
         {i > 0 && <button type="button" aria-label="이전 사진" onClick={() => setI(i - 1)} style={{ position: "absolute", left: 4, top: "45%", fontSize: 28, color: "#fff", opacity: 0.8 }}>‹</button>}

@@ -105,6 +105,15 @@ def teachers_of(org_id: UUID, on: date | None = None, connection=None) -> list[d
         return [dict(row) for row in rows]
 
 
+def classroom_names(ids, connection=None) -> dict[UUID, str]:
+    """반 번호 → 반 이름. 보호자 화면이 아이 옆에 반 이름을 보이게 로그인·내 정보 응답에 실어요."""
+    if not ids:
+        return {}
+    with _transaction(connection) as connection:
+        return {row["id"]: row["name"] for row in connection.execute(
+            text("SELECT id, name FROM classrooms WHERE id = ANY(:ids)"), {"ids": list(ids)}).mappings()}
+
+
 def children_of(parent_id: UUID, connection=None) -> list[SimpleNamespace]:
     with _transaction(connection) as connection:
         rows = connection.execute(text("""

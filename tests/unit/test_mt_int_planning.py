@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from agents.ask import NO_PERSON
 from app.core.constants import MEMORY_DIALOGUE_MAX_CHARS
 from app.modules.orchestration.entry import _Run
 from app.modules.requests.supervisor import Dialogue
@@ -76,8 +77,7 @@ def test_extra_reply_keeps_request_audit_context(monkeypatch):
         assert "[TEST] 문의" not in str(run.meta)
         return dict(text="[TEST] 초안")
 
-    monkeypatch.setattr(entry, "mask_nested", lambda value: value)
-    monkeypatch.setattr(entry.supervisor, "scoped_model", lambda model, req: model)
+    monkeypatch.setattr(entry.supervisor, "about", lambda req: NO_PERSON)
     monkeypatch.setattr("agents.graphs.answer.write_answer", write)
     result = entry._extra_reply(event, WorkItem(1, "inquiry", (0, len(req["body"]))), [])
     assert result.cards[0].payload["text"] == "[TEST] 초안"

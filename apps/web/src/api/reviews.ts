@@ -12,7 +12,10 @@ export type StaffReview = {
   version: number;
   kind: "needs_info" | "daily_note" | "consult_slots" | "director_report" | "consult_summary" | "reply_draft";
   reason: string;
+  reason_note?: string | null;
   missing_fields?: MissingField[];
+  /** 상담 준비로 모은 자료. 예약 담임에게만 온다 */
+  preparation?: { summaries: string[]; observations: string[] };
   child_name?: string | null;
   request_preview?: string | null;
   event_check?: { document_id: string | null; document_title: string; conflicts: ReviewEventConflict[] } | null;

@@ -3,6 +3,7 @@
 import os
 from contextlib import contextmanager
 from functools import lru_cache
+from threading import local
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
@@ -29,11 +30,23 @@ def get_engine():
                          connect_args={"options": "-c timezone=Asia/Seoul", "prepare_threshold": None})
 
 
+_open = local()
+
+
+def holding():
+    """지금 스레드가 transaction()을 열어 둔 채인지예요. AI를 부르기 전에 봐요(agents/ask.py)."""
+    return getattr(_open, "count", 0) > 0
+
+
 @contextmanager
 def transaction():
     """요청 처리의 SQL을 한 번에 커밋하고, 예외가 나면 되돌린다."""
     with get_engine().begin() as connection:
-        yield connection
+        _open.count = getattr(_open, "count", 0) + 1
+        try:
+            yield connection
+        finally:
+            _open.count -= 1
 
 
 @contextmanager

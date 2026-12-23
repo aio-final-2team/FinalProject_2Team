@@ -49,9 +49,8 @@ def notebook(web, client, note_photo_env):
     for path in ("classrooms/*/class-photos?*", "classrooms/*/children", "classrooms/*/note-activities/suggest",
                  "class-photos/*/file", "daily-notes**", "me"):
         page.route(f"http://localhost{BASE}/{path}", api)
-    open_page("teacher", "/teacher/notes")
+    open_page("teacher", "/teacher/old/notes?view=today")
     page.get_by_role("button", name="대표 사진으로 고르기").click()
-    page.get_by_role("textbox", name="오늘 반 활동", exact=True).fill(MEMO)
     return page, open_page, writes, photo_id
 
 
@@ -67,7 +66,8 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     rows[1].update(title="책 읽기", text=KEEP)
     rows[2].update(title="공놀이", text=DROP, check_note=LONG_HINT)
     rows.append({**rows[0], "title": "선생님 기록", "sources": ["teacher_text"], "confirmed": True})
-    monkeypatch.setattr(rules, "mock_suggest", lambda payload: {"activities": rows})
+    # 사진으로 찾을 때 화면은 선생님 글을 보내지 않는다. 확인된 후보도 섞이게 글이 있는 요청으로 답한다.
+    monkeypatch.setattr(rules, "mock_suggest", lambda payload: payload.update(teacher_text=MEMO) or {"activities": rows})
     page.get_by_role("button", name="사진 속 활동 찾기").click()
     cards = page.get_by_role("list", name="활동 후보")
     cards.wait_for()
@@ -126,12 +126,12 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     drafts = note_list(client, teacher).json()["items"]
     assert len(drafts) == 20
     assert_private(drafts)
-    page.goto(f"http://localhost/teacher/notes/{drafts[0]['id']}")
+    page.goto(f"http://localhost/teacher/old/notes/{drafts[0]['id']}")
     page.get_by_role("heading", name="보호자에게 이렇게 보여요").wait_for()
     page.get_by_text(EDIT).first.wait_for()
     assert_private(page.locator("body").inner_text())
     confirm_all(client, teacher, drafts)
-    page.goto("http://localhost/teacher/notes")
+    page.goto("http://localhost/teacher/old/notes?view=today")
     send.click()
     preview = page.get_by_role("dialog", name="20명에게 한 번에 보내기")
     preview.get_by_text(EDIT).wait_for()
@@ -149,7 +149,7 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     assert history[-1]["action"] == "daily_note_sent"
     assert all(s not in str(history) for s in (MEMO, EDIT, KEEP, DROP))
     assert_private(history)
-    open_page("parent", "/parent/home")
+    open_page("parent", "/parent/old/home")
     article = page.get_by_role("article").filter(has_text=EDIT)
     article.wait_for()
     assert KEEP in article.inner_text()
@@ -160,7 +160,7 @@ def test_confirmed_candidates_need_no_notice(notebook, note_photo_env, monkeypat
     page, _, _, key = notebook
     page.set_viewport_size({"width": 1280, "height": 800})
     answer = model_answer([key], sources=["teacher_text"], confirmed=True, text=MEMO)
-    monkeypatch.setattr(rules, "mock_suggest", lambda payload: answer)
+    monkeypatch.setattr(rules, "mock_suggest", lambda payload: payload.update(teacher_text=MEMO) or answer)
     page.get_by_role("button", name="사진 속 활동 찾기").click()
     page.get_by_role("list", name="활동 후보").wait_for()
     assert_private(page.locator("body").inner_text())
@@ -170,7 +170,7 @@ def test_confirmed_candidates_need_no_notice(notebook, note_photo_env, monkeypat
 
 def test_reopening_saved_activity_drops_old_hint(web):
     page, open_page, _, _ = web
-    open_page("teacher", "/teacher/notes")
+    open_page("teacher", "/teacher/old/notes?view=today")
     page.get_by_role("textbox", name="오늘 반 활동", exact=True).wait_for()
     key = f"yuchion.compose.{batch()['classroom_id']}.{batch()['note_date']}"
     item = model_answer([], confirmed=True, text=EDIT, sources=["teacher"], check_note=HINT)["activities"][0]

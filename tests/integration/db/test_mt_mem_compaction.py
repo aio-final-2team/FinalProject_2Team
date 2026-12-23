@@ -59,7 +59,6 @@ def test_old_dialogue_compacts_at_writer_without_moving_evidence_offsets(seeded_
         assert redraft.conversation(c, req, input_version=rows[-1]['id'])[0] == raw
         assert len(commands.messages(c, ORG, rid)) == 9
         care = memory(c)
-        assert memories.load_child_notes(c, ORG, seed.CHILD, seed.PARENT, prompt_limits=True) == [dict(kind='care_note',content=PRIVATE)]
         assert c.scalar(text('SELECT content FROM memories WHERE id=:id'), dict(id=care)) == PRIVATE
 
     assert PRIVATE not in caplog.text

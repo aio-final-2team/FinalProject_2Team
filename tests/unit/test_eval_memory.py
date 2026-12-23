@@ -17,6 +17,8 @@ def test_retrieval_across_all_cases_without_models(monkeypatch):
     rows = ev.evaluate(cases())
     assert {row["id"] for row in rows} == {f"M{i:02}" for i in range(1, 9)}
     assert all(row["passed"] for row in rows), [row for row in rows if not row["passed"]]
+    # 확인한 돌봄 메모는 어느 사례에서도 글 쓰는 AI의 입력에 없어요.
+    assert not any(care["content"] in str(row["inputs"]) for case, row in zip(cases(), rows) for care in case.get("care", []))
     assert ev.store.state() is original
 
 

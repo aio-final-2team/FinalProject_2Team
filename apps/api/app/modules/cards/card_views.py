@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
+from agents.guardrails.injection import suspicious_chunk
 from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
@@ -244,6 +245,9 @@ def detail(user, card_id):
             warnings.append("check_unavailable")
         if card["draft"].get("notify_failed"):
             warnings.append("notify_failed")
+        messages = ports.messages(connection, user.org_id, req["id"]) if req else []
+        if has_reply and any(m["sender_role"] == "parent" and suspicious_chunk(m["body"]) for m in messages):
+            warnings.append("partly_hidden")  # AI에 보낸 복사본에서만 가렸다. 담임은 원문을 그대로 본다.
         instruction = (
             connection.execute(
                 text("""
@@ -299,7 +303,7 @@ def detail(user, card_id):
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
-            "messages": ports.messages(connection, user.org_id, req["id"]) if req else [],
+            "messages": messages,
             "evidence": evidence,
             "warnings": warnings,
             "parent_choices": [

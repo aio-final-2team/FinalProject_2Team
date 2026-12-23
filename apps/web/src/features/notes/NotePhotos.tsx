@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
+import { useSheetBack } from "@/components/useSheetBack";
 import type { DailyNotePhoto } from "@/domain/notes";
 
 /** 알림장 응답으로 내려온 사진. 보호자는 발송된 자기 아이 알림장의 사진만 받는다.
  * 선생님 목록은 작은 칸, 아이 상세 미리보기와 학부모 화면은 큰 사진으로 보여 준다. */
 export function NotePhotos({ photos = [], teacher = false, preview = false }: { photos?: DailyNotePhoto[]; teacher?: boolean; preview?: boolean }) {
   const [open, setOpen] = useState<DailyNotePhoto | null>(null);
+  useSheetBack(!!open, () => setOpen(null));
   const confirmed = photos;
   const large = !teacher || preview;
 

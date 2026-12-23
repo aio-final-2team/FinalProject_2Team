@@ -43,11 +43,10 @@ class Agent:
 
 
 def use_agent(monkeypatch, calls, pick, quote, gather_error=None):
-    from agents.graphs import answer
     Agent.calls, Agent.pick, Agent.quote, Agent.gather_error, Agent.seen = calls, pick, quote, gather_error, []
     monkeypatch.setenv("ANSWER_WRITER", "graph")
     monkeypatch.setenv("ANSWER_GATHER", "agent")
-    monkeypatch.setattr(answer, "OpenAIModel", Agent)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Agent)
     monkeypatch.setattr(public_sources, "WeatherClient", FakeWeather)
     FakeWeather.calls, FakeWeather.held, FakeWeather.fail = 0, [], False
     FakeLaw.fail, FakeLaw.calls, FakeLaw.held = False, 0, []

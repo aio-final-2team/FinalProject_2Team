@@ -1,8 +1,6 @@
-import { useState } from "react";
+import { useNavigate } from "react-router";
 import { HOME, useSession } from "@/app/session";
-import { Button } from "@/components/Button";
 import { ScreenTop } from "@/components/ScreenTop";
-import { Sheet } from "@/components/Sheet";
 import { useConsents } from "@/api/consents";
 import { QueryState } from "@/components/QueryState";
 import { CONSENTS } from "@/domain/consent";
@@ -10,13 +8,13 @@ import { CONSENTS } from "@/domain/consent";
 /** 개인정보·동의 내역: 동의한 항목과 날짜, 동의를 거두는 방법(탈퇴). 원장은 외부 처리 업체도 본다 (팀 조사 문서 11/24) */
 export function ConsentsPage() {
   const { role, user } = useSession();
-  const [quit, setQuit] = useState(false);
+  const nav = useNavigate();
   const q = useConsents();
   if (!role) return null;
   const day = (iso: string) => new Date(iso).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
   return (
     <div className={`mx-auto min-h-dvh bg-g px-4 pb-10 ${role === "parent" ? "max-w-[480px]" : "max-w-[680px]"}`}>
-      <ScreenTop audience={role === "parent" ? "parent" : "staff"} back={{ to: HOME[role], label: "홈" }} title="개인정보·동의 내역" sub={user?.display_name} />
+      <ScreenTop audience={role === "parent" ? "parent" : "staff"} back={role === "parent" ? { to: "/parent/all/me", label: "내 정보" } : { to: HOME[role], label: "홈" }} title="개인정보·동의 내역" sub={user?.display_name} />
       <QueryState queries={[q]} skeleton={3} errorTitle="동의 내역을 불러오지 못했습니다">
         <ul className="mt-4 overflow-hidden rounded-lg bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-sep">
           {(q.data?.items ?? []).map((it) => {
@@ -45,11 +43,8 @@ export function ConsentsPage() {
         </section>
       )}
       <p className="mt-4 break-keep px-1 text-footnote text-ink2">탈퇴하면 올린 글, 사진, 얼굴 특징정보를 지웁니다.</p>
-      <button type="button" onClick={() => setQuit(true)} className="mt-3 h-11 w-full rounded-md bg-fill text-callout font-semibold text-ink active:scale-[.98]">탈퇴하기</button>
-      <Sheet open={quit} onClose={() => setQuit(false)} title="탈퇴는 준비 중입니다">
-        <p className="text-footnote text-ink2">탈퇴 기능이 열리면 이 화면에서 할 수 있습니다.</p>
-        <Button variant="plain" size="sm" onClick={() => setQuit(false)}>닫기</Button>
-      </Sheet>
+      {/* 탈퇴는 계정 관리 화면에서 한다(비밀번호 확인·소속 정리가 거기 있다). 여기서는 그리로 데려간다 */}
+      <button type="button" onClick={() => nav("/account")} className="mt-3 h-11 w-full rounded-md bg-fill text-callout font-semibold text-ink active:scale-[.98]">탈퇴하기</button>
     </div>
   );
 }

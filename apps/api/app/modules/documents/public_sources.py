@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from agents.graphs.answer import gather_on
+from agents.graphs.missed_reads import MissedRead, missed
 from app.core.db import transaction
 from app.core.request_id import log_failure
 from app.modules.cards import commands as cards
@@ -126,12 +127,14 @@ def stored_forecast(org_id, day):
         return forecast_evidence(connection, org_id, day, forecast=fetched)
 
 
-def legacy_source(call, *args):
+def legacy_source(call, *args, name=None):
     """기존 질문 도구만 공공 자료 장애 시 다른 자료로 답변을 계속한다."""
     try:
         return call(*args)
     except Exception as exc:
         log_failure(exc, "public_sources")
+        if name and missed(name):
+            raise MissedRead(f"{name}: 지금 불러오지 못했어요") from exc
         return None
 
 

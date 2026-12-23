@@ -14,8 +14,7 @@ from agents.graphs import answer
 from agents.graphs.dispatch import _assign, _save
 from agents.graphs.role_tools import Toolbox, stopped
 from agents.graphs.role_worker import run_worker
-from agents.guardrails.sensitive import mask_nested
-from agents.llm import OpenAIModel
+from agents.ask import Door
 from app.core import consultation_notes
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -83,11 +82,12 @@ class _Sources(tools.RequestToolbox):
 def _reply(owners, event, item, question):
     def search(kind, query):
         with transaction() as conn:
-            return mask_nested(ports.documents(conn, event.org_id, event.scope, item.work_type, kind,
-                                               query[:tools.MAX_QUERY]))
+            return answer.masked_candidates(ports.documents(conn, event.org_id, event.scope, item.work_type, kind,
+                                                            query[:tools.MAX_QUERY]))
 
     req = dict(org_id=event.org_id, child_id=event.scope.child_id)
-    writer, checker, gather = (supervisor.scoped_model(answer.OpenAIModel(role), req) for role in ("DOCUMENT", "CHECKER", "GATHER"))
+    about = supervisor.about(req)
+    writer, checker, gather = (Door(site, about) for site in ("답 쓰기", "답 검사", "자료 찾기"))
     draft = answer.draft_answer(question, search, writer, checker, gather_tools=_Sources(owners, event, item),
                                 gather_model=gather, today=event.scope.today,
                                 who={"role": "교직원"}, reply_card=True)
@@ -164,8 +164,8 @@ def _schedule(body, today):
 class _Planner:
     proposal = None
 
-    def __init__(self, model=None):
-        self.model = model or OpenAIModel("SUPERVISOR")
+    def __init__(self, about):
+        self.model = Door("업무 고르기", about)
 
     def json(self, system, user):
         system += """
@@ -189,7 +189,7 @@ def _run(owners, event, data, draft):
         if can_schedule:
             allowed.update(("consultation", "consult_prep"))
         if os.getenv("LLM_MODEL_SUPERVISOR") or os.getenv("OPENAI_API_KEY"):
-            model = _Planner(supervisor.scoped_model(OpenAIModel("SUPERVISOR"), dict(org_id=event.org_id, child_id=scope.child_id)))
+            model = _Planner(supervisor.about(dict(org_id=event.org_id, child_id=scope.child_id)))
             suggested = _assign(model, {"body": body, "today": str(scope.today)}, allowed)
             jobs.extend(job for job in suggested if job not in jobs)
             if isinstance(model.proposal, dict):

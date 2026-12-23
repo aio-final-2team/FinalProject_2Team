@@ -16,7 +16,8 @@ from agents.graphs.answer import HANDLED, PERSONAL, _common, _evidence_key, _pro
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.graphs.search_audit import gathered
-from agents.llm import ModelError, OpenAIModel
+from agents.ask import Door
+from agents.llm import ModelError
 
 MAX_ROUNDS = 3
 MAX_CALLS = 4
@@ -60,7 +61,7 @@ _pick = pick_candidates
 def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, empty=()) -> list[dict] | None:
     """empty는 부르기 전에 이미 조회했지만 비어 있던 (도구, 날짜)다. found에 0건으로 알려 준다."""
     trace = trace if trace is not None else []
-    model = model if model is not None else OpenAIModel("GATHER")
+    model = model if model is not None else Door("자료 찾기")
     prompt = _common(today, who) + "\n" + _prompt("gather.md", "# 자료 찾기")
     specs = toolbox.specs()
     names = {spec["name"] for spec in specs}

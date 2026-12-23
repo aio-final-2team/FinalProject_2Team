@@ -6,7 +6,6 @@ from math import ceil
 
 from app.core.config import settings
 from app.core.constants import SAVED_ANSWER_MIN_SIMILARITY, TONE_READ_LIMIT
-from app.core.memory_rules import prioritized_child_notes
 from app.core.schedule import KST, working_day
 from app.modules.consultations.slots import rule_bounds
 from app.modules.documents import embedding, search
@@ -78,18 +77,6 @@ def tones(box):
         SELECT kind,content FROM design_b.memories WHERE org_id=:org AND owner_id=:teacher AND kind='tone'
           AND deleted_at IS NULL AND confirm_status='confirmed' ORDER BY created_at DESC,id DESC LIMIT :limit
     """, limit=TONE_READ_LIMIT)
-
-
-def child_notes(box):
-    rows = box._rows("""
-        SELECT m.child_id::text,m.kind,m.content,m.structured->>'category' AS category
-        FROM design_b.memories m JOIN public.children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
-        WHERE m.org_id=:org AND c.classroom_id=:class AND (CAST(:child AS uuid) IS NULL OR m.child_id=:child)
-          AND m.kind='care_note' AND m.confirm_status='confirmed' AND m.deleted_at IS NULL
-          AND NOT (m.structured ? 'superseded_by') ORDER BY m.created_at DESC,m.id DESC
-    """)
-    return {child: prioritized_child_notes((r["kind"], r["content"], r["category"]) for r in rows if r["child_id"] == child)
-            for child in {r["child_id"] for r in rows}}
 
 
 def prior_answer(box, question):

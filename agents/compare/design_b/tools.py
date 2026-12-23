@@ -327,7 +327,7 @@ class Toolbox:
 
     @tool
     def memories(self):
-        """승인된 말투·선호·돌봄 기억과 비슷한 승인 답변을 참고해요. 사실 근거로 인용하지 않아요."""
+        """승인된 말투·선호와 비슷한 승인 답변을 참고해요. 사실 근거로 인용하지 않아요."""
         memory = {"memories": queries.tones(self)}
         if self.s.guardian_id:
             memory["preferences"] = self._rows("""
@@ -335,8 +335,6 @@ class Toolbox:
                   AND kind='preference' AND child_id IS NULL AND confirm_status='confirmed' AND deleted_at IS NULL
                   AND NOT (structured ? 'superseded_by') ORDER BY created_at DESC,id DESC LIMIT 5
             """)
-        if self.s.child_id and self.job != "complaint":
-            memory["child_notes"] = queries.child_notes(self).get(str(self.s.child_id), [])
         if self.job == "inquiry":
             memory["prior_answer"] = queries.prior_answer(self, mask_sensitive(self._mask(self.event.body, all_names=True)))
         self.memory[self.job] = memory
@@ -559,7 +557,7 @@ class Toolbox:
                                      today=self.s.today, who=consult_reply.answer_context(self),
                                      reply_card=bool(self.event.request_types),
                                      explain_conflict=not self.event.request_types,
-                                     **{k: v for k, v in self.memory.get(self.job, {}).items() if k != "child_notes"})
+                                     **self.memory.get(self.job, {}))
         check = result["check_result"]
         if check["attempt"] == 0:
             self.trace.fallbacks.append({"kind": "draft_answer", "reason": check["issues"][0]["problem"],
@@ -598,8 +596,7 @@ class Toolbox:
 
         if self.job == "complaint" or not self.s.transcript or not self.s.child_id or self.s.guardian_id:
             raise PermissionError("담임 교사의 상담 녹취록이 필요해요")
-        summarize = _bind(consultations.summarize, OpenAIModel=self.trace.model)
-        summary = summarize(self.s.transcript, stub=False, day=self.s.today)
+        summary = consultations.summarize(self.s.transcript, stub=False, day=self.s.today, model=self.trace.model("DOCUMENT"))
         return consult_reply.save_card(self, "consult_summary", summary)
 
     @tool

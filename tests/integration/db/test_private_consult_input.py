@@ -13,7 +13,7 @@ def test_consultation_audio_summary_masks_other_children(db_client, monkeypatch)
     from agents import consultations as analysis
     sent = []
     monkeypatch.setattr(analysis, "transcribe", lambda path, *, stub: "교사: 노을이도 같이 놀았어요. 하늘이는 잘 지내요.")
-    monkeypatch.setattr(analysis, "OpenAIModel", lambda role: SimpleNamespace(
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(
         json=lambda system, user: sent.append(user) or {"summary": "[TEST] 요약"}))
     monkeypatch.setattr(consultation_notes, "settings", SimpleNamespace(consultation_analyzer="openai"))
     monkeypatch.setattr(consultation_notes, "media", SimpleNamespace(path=lambda name: name))
@@ -23,5 +23,5 @@ def test_consultation_audio_summary_masks_other_children(db_client, monkeypatch)
         consultation_notes.analyze(note)
     except Exception:
         pass  # 요약 모양 검사는 이 시험 대상이 아니에요
-    assert len(sent) == 1
-    assert "노을" not in sent[0] and "하늘" in sent[0]
+    assert len(sent) == 2  # 요약 모양이 틀리면 한 번 더 써요. 두 번 다 가린 글이어야 해요
+    assert all("노을" not in text and "하늘" in text for text in sent)

@@ -10,12 +10,16 @@ from app.core import scope, users
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.memory_rules import mask_child_names
 from app.modules.consultations import notes, preparation
 from app.modules.cards import audit as review_audit
+from app.modules.documents.ports import other_child_names
 from app.modules.orchestration import missing_fields, store
 from app.modules.requests import commands
 
 _PRIVATE = ("consult_prep", "consult_summary")
+# 날짜 충돌·근거 부족·사람 결정은 담당이 까닭을 문장으로 적는다. 다른 보류의 사유는 내부 값이다.
+_NOTED = ("H1", "H3", "H8")
 
 
 def visible(user, rooms, row):
@@ -89,24 +93,46 @@ def active(row):
     return not row["confirmed"] and (not row["card_id"] or row["status"] == "on_hold")
 
 
-def view(user, row):
+def reason_note(row):
+    """담당이 사람에게 남긴 확인 이유만 고른다. 보류 코드의 내부 값·답장 초안·상담 기록·보호자 글은 넣지 않는다."""
     payload = row["payload"]
+    held = [h.get("reason") for h in row["holds"].values()]
+    notes = [h.get("reason") for code, h in row["holds"].items() if code in _NOTED]
+    if row["kind"] == "needs_info":
+        notes.append(payload.get("reason") or payload.get("text"))
+    elif row["kind"] == "reply_draft" and row["purpose"] == "notice":
+        notes.append(payload.get("text"))
+    elif row["kind"] == "director_report" and row["work_type"] != "event_check":
+        # 보류에서 옮겨 온 요지는 코드별 안내가 있으므로, 이미 푼 보류의 것도 다시 내보내지 않는다.
+        coded = {*(row.get("hold_reasons") or ()), *held}
+        summary = row.get("report_summary") or payload.get("summary") or ""
+        notes += [part for part in summary.split(" / ") if part not in coded]
+    return mask_sensitive("\n".join(dict.fromkeys(n for n in notes if n))) or None
+
+
+def view(user, row):
+    payload, reply = row["payload"], False
     if row["kind"] == "director_report":
         reason = payload.get("summary") or "보고 확인이 필요해요"
         if row["holds"]:
             reason = f"{', '.join(row['holds'])} · {reason}"
     else:
-        reason = " / ".join(f"{code} · {h['reason']}" for code, h in row["holds"].items())
-        reason = reason or payload.get("reason") or payload.get("text") or payload.get("summary") or "확인이 필요해요"
+        reason = " / ".join(f"{code} · {h['reason']}" for code, h in row["holds"].items()) or payload.get("reason")
+        # 답변 글은 저장할 때 인용한 공식 자료의 전화번호만 남기고 가렸다(review_payload). 정정은 미리 보기처럼 늘 가린다.
+        reply = (not reason and row["kind"] == "reply_draft" and row["work_type"] != "correction"
+                 and bool(payload.get("text")))
+        reason = reason or payload.get("text") or payload.get("summary") or "확인이 필요해요"
     event = None
     if (row["work_type"] == "event_check" and row["kind"] == "director_report") or row["work_type"] == "correction":
         event = dict(document_id=row.get("document_id"), document_title=mask_sensitive(row.get("document_title") or ""),
                      conflicts=mask_nested(row.get("conflicts") or payload.get("conflicts") or []))
-    return dict(id=row["id"], version=row["version"], kind=row["kind"], reason=mask_sensitive(reason),
+    return dict(id=row["id"], version=row["version"], kind=row["kind"],
+                reason=mask_sensitive(reason, phones=reply),
                 child_name=mask_sensitive(row["child_name"]) if row.get("child_name") else None,
                 request_preview=(request_preview(payload.get("text") or "") if row["work_type"] == "correction"
                                  else row.get("request_preview")), event_check=event,
-                target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row))
+                target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row),
+                reason_note=reason_note(row))
 
 
 def page_of(user, rooms, rows, kind, classroom_id, page, size):
@@ -138,7 +164,8 @@ _ROWS = """
                         OR n.child_id IS NOT DISTINCT FROM r.child_id)) AS stale,
            (SELECT coalesce(jsonb_object_agg(h.code,jsonb_build_object('id',h.id,'reason',h.reason) ORDER BY h.code),
                             '{}'::jsonb) FROM agent_holds h
-            WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
+            WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds,
+           ARRAY(SELECT h.reason FROM agent_holds h WHERE h.org_id=r.org_id AND h.dispatch_id=d.id) AS hold_reasons
     FROM agent_reviews r JOIN agent_dispatch d ON (r.org_id,r.dispatch_id)=(d.org_id,d.id)
     LEFT JOIN children c ON (c.org_id,c.id)=(r.org_id,r.child_id)
     LEFT JOIN documents doc ON doc.org_id=d.org_id AND doc.id::text=d.source_id AND d.source_kind='event_check'
@@ -223,12 +250,18 @@ def listing(user, kind, classroom_id, page, size):
                 except (ApiError, PermissionError, LookupError, ValueError):
                     result["stale"] = True
                 else:
+                    result["report_summary"] = row["payload"].get("summary")
                     result["payload"] = dict(row["payload"], summary=preparation.memo_reason(memo))
             return result
 
         prepared = map(prepare, candidates)
-        return missing_fields.with_preparation_fields(conn, user, candidates, page_of(
-            user, rooms, prepared, kind, classroom_id, page, size))
+        result = page_of(user, rooms, prepared, kind, classroom_id, page, size)
+        children = {r["id"]: r["child_id"] for r in candidates}
+        for item in result["items"]:
+            if item["reason_note"]:
+                names = other_child_names(conn, dict(org_id=user.org_id, child_id=children[item["id"]]))
+                item["reason_note"] = mask_child_names(item["reason_note"], names)
+        return missing_fields.with_preparation_fields(conn, user, candidates, result)
 
 
 def _one(conn, user, review_id, lock=False):

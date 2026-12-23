@@ -19,7 +19,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from agents import llm
+from agents import ask as ask_door, llm
 from app.core import config, media, users
 from app.core.db import transaction
 from app.mock import seed
@@ -41,6 +41,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "알림장 자료 찾기": ("agents/graphs/note_gather.py", "gather"),
     "알림장 쓰기": ("agents/graphs/daily_note.py", "write"),
     "알림장 검사": ("agents/graphs/daily_note.py", "review"),
+    "준비물 쓰기": ("agents/supplies.py", "polish"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
     "사진 흐림": ("agents/photos/jev.py", "_ask"),
     "상담 받아쓰기": ("agents/consultations.py", "transcribe"),
@@ -58,6 +59,7 @@ UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
 # 받은 글을 그대로 넘기거나 가려서 넘기기만 하는 껍데기예요. 글을 새로 만들지 않아요.
 WRAPPERS = {
     ("agents/llm.py", "OpenAIModel._call"), ("agents/guardrails/child_names.py", "NameModel.json"),
+    ("agents/ask.py", "ask"), ("agents/ask.py", "Door.json"),
     ("agents/graphs/daily_note.py", "_ChildModel.ask"),
     ("agents/graphs/role_tools.py", "SourceClassifier.json"),
     (API + "core/memory_context.py", "bounded_classifier.classify.ObservedModel.json"),
@@ -69,7 +71,6 @@ WRAPPERS = {
     (API + "modules/orchestration/entry.py", "_Run.json"),
     (API + "modules/orchestration/staff_instructions.py", "_Planner.json"),
     (API + "modules/requests/supervisor.py", "classify_items.Planner.json"),
-    (API + "modules/requests/supervisor.py", "RequestModel.json"),
     (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
 }
 
@@ -266,8 +267,7 @@ def 상담_녹음(app):
     entry.run_source("consult_summary", note["id"])
 
 
-@route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(지금은_나감=("돌봄 메모",)),
-       알림장_검사=Rule())
+@route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(), 알림장_검사=Rule(), 준비물_쓰기=Rule())
 def 알림장(app):
     from app.modules.daily_notes import runner
     from tests.integration.db.test_daily_notes_runner import draft
@@ -275,9 +275,10 @@ def 알림장(app):
     app.patch.setattr(runner, "settings", replace(runner.settings, daily_note_writer="graph"))
     app.patch.setenv("NOTE_GATHER", "1")
     app.answers.update({"알림장 자료 찾기": dict(calls=[], done=True), "알림장 쓰기": dict(child="블록을 쌓았어요."),
-                        "알림장 검사": dict(memo_has_other=True, checks=[])})
+                        "알림장 검사": dict(memo_has_other=True, checks=[]), "준비물 쓰기": dict(text="실내화를 보내 주세요.")})
     memo = f"하늘이가 노을이, 바다와 블록을 쌓음 {PHONE}"
     assert draft(app.client, auth(seed.TEACHER), activities=f"노을이와 바다가 고른 놀이 {PHONE}",
+                 supplies=f"노을이랑 바다가 같이 쓸 실내화 {PHONE}",
                  child_memos=[dict(child_id=str(seed.CHILD), memo=memo)]).status_code == 202
 
 
@@ -446,6 +447,8 @@ def call_places():
     def visit(node, path, names):
         for child in ast.iter_child_nodes(node):
             inner = (*names, child.name) if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else names
+            if isinstance(child, ast.Call) and ast.unparse(child.func) == "ask" and path != "agents/ask.py" and child.args and isinstance(child.args[0], ast.Constant):
+                places[path, ".".join(inner)] += 1
             if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):
                 size, called = len(child.args) + len(child.keywords), ast.unparse(child.func)
                 if ((child.func.attr in ("json", "_call") or called.endswith(").ask")) and size == 2
@@ -476,3 +479,5 @@ def test_every_call_place_is_in_the_table():
     assert imports == {"agents/llm.py", "agents/consultations.py", "agents/photos/jev.py", API + "core/note_activities.py",
                        API + "core/kakao.py", API + "core/business_verifier.py", API + "modules/documents/reply_service.py"}
     assert {site for _, rules in ROUTES.values() for site in rules} == set(SITES)
+    # 글을 보내는 자리는 모두 입구의 표(agents/ask.py)에도 있어요. 사진과 소리는 글 입구를 지나지 않아요.
+    assert set(ask_door.SITES) == set(SITES) - {"사진 활동 글", "사진 흐림", "상담 받아쓰기"}

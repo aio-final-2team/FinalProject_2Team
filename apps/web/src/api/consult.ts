@@ -14,7 +14,8 @@ export type SensitiveMention = { kind: "health" | "family" | "other"; sentence: 
 export type NoteContent = { summary: string; parent_concerns: string[]; agreed_actions: NoteAction[]; sensitive_mentions: SensitiveMention[]; follow_up_date: string | null };
 export type ConsultNote = {
   id: string; booking_id: string; status: "pending" | "processing" | "draft" | "confirmed" | "failed";
-  ai_original: { transcript: string; content: NoteContent } | null; content: NoteContent | null; failure_reason: string | null;
+  /** 요약만 실패하면 content는 비고 받아쓴 글만 온다. partly_hidden이면 AI에게 시키는 말처럼 보이는 문장을 빼고 요약했다 */
+  ai_original: { transcript: string; content: NoteContent | null; partly_hidden?: boolean } | null; content: NoteContent | null; failure_reason: string | null;
   created_at: string; confirmed_at: string | null;
 };
 
@@ -29,7 +30,7 @@ export function useConsults() {
   const details = useQueries({
     queries: (list.data ?? []).map((r) => ({ queryKey: ["request", r.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${r.id}`), staleTime: 60_000 })),
   });
-  const items = (list.data ?? []).map((r, i) => ({ req: r, booking: (details[i]?.data?.consultation?.booking ?? null) as Booking | null, loading: details[i]?.isLoading ?? true }));
+  const items = (list.data ?? []).map((r, i) => ({ req: r, booking: (details[i]?.data?.consultation?.booking ?? null) as Booking | null, slots: details[i]?.data?.consultation?.slots ?? [], loading: details[i]?.isLoading ?? true }));
   return { ...list, items };
 }
 

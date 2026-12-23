@@ -12,7 +12,7 @@ from tests.integration.api.test_mt_web_reviews import browser as browser, web as
 
 CARD, OTHER = str(uuid4()), str(uuid4())
 RID, SECOND = str(uuid4()), str(uuid4())
-INBOX = "/teacher/inbox/" + CARD
+INBOX = "/teacher/old/inbox/" + CARD
 READ = "**/staff/reviews?*"
 WRITE = "**/staff/reviews/*/decisions"
 REASON = "AI 판단이 확실하지 않아 선생님 확인이 필요해요"
@@ -94,17 +94,17 @@ def test_judgement_keeps_reason_and_badge(scene):
     settled(page)
     detail = page.get_by_role("article")
     assert "[TEST] 판단 근거" in detail.inner_text(), "판단 근거가 사라짐"
-    assert detail.get_by_text("판단 필요", exact=True).is_visible()
+    assert detail.get_by_text("확인 필요", exact=True).is_visible()
     assert not detail.get_by_text("일반으로", exact=True).count()
     assert "다시 분류" not in detail.inner_text()
 
 
-def test_legacy_judgement_does_not_query_reviews(scene):
-    page, start, _, _, data, reads, _ = scene
+def test_legacy_judgement_ignores_reviews(scene):
+    page, start, reviews, _, data, *_ = scene
     data["timeline"].clear()
+    reviews.append(review())  # 메뉴 숫자는 검토 목록을 읽지만, 옛 카드의 버튼은 그 목록에 막히지 않는다.
     start("teacher", INBOX)
     assert settled(page).get_by_role("button").all_text_contents() == ["일반으로", "긴급으로"]
-    assert not reads
 
 
 def test_booked_with_parent_confirmation_cannot_be_booked_again(scene):
@@ -133,6 +133,9 @@ def test_before_parent_choice(scene, via_review):
         page.get_by_text(WAIT, exact=False).wait_for()
         assert WAIT in page.locator("body").inner_text(), "선택 전에 예약을 확정하라고 안내함"
         page.get_by_role("link", name="상담 시간 확인하기").click()
+        page.get_by_text("보호자가 시간을 고르는 중이에요", exact=True).wait_for()
+        assert not page.get_by_role("button", name="이 시간으로 확정").count(), "선택 전에 확정 버튼이 열림"
+        return
     else:
         start("teacher", INBOX)
     bar = settled(page)
@@ -150,7 +153,7 @@ def test_read_only_consultation(scene, width):
     detail = page.get_by_role("article")
     detail.wait_for()
     assert not detail.get_by_role("button").count()
-    detail.get_by_role("link").click()
+    start("teacher", INBOX)
     bar = settled(page)
     assert "다른 담당자 확인을 기다리고 있어요" in bar.inner_text(), "읽기 전용 상담에서 검토함으로 왕복함"
     assert not bar.get_by_role("link").count() and not bar.get_by_role("button").count()
@@ -161,16 +164,23 @@ def test_read_only_consultation(scene, width):
     capture(page, "5-readonly")
 
 
-def test_targeted_review_consumes_location_state(scene):
+def waiting(page, card):
+    """새 '확인을 기다리는 일' 화면에서 그 카드의 줄을 찾는다."""
+    page.get_by_role("heading", name="확인을 기다리는 일").wait_for()
+    page.get_by_text("보호자에게는 보내지 않아요.", exact=False).wait_for()
+    return page.get_by_role("button", name=f"상담 시간 확인 · 카드 {card[:8]}")
+
+
+def test_review_link_opens_waiting_list(scene):
     page, start, reviews, *_ = scene
     reviews.extend([review(SECOND, OTHER), review()])
     start("teacher", INBOX)
     settled(page).get_by_role("link").click()
-    # 주소가 먼저 바뀌고 앞 화면이 잠깐 남으므로 검토함이 그려진 뒤에 읽는다.
-    page.get_by_role("region", name="검토 목록").wait_for()
-    article = page.get_by_role("article")
-    assert CARD in article.get_by_role("link").get_attribute("href")
-    page.wait_for_function("!history.state?.usr?.reviewId")  # 1회 사용 뒤에는 지운다.
+    row = waiting(page, CARD)
+    assert waiting(page, OTHER).count() == 1 and row.get_attribute("aria-expanded") == "false"
+    row.click()
+    link = page.get_by_role("link", name="받은함에서 보기")
+    assert link.count() == 1 and CARD in link.get_attribute("href")
 
 
 def test_target_gone_before_return(scene):
@@ -180,9 +190,9 @@ def test_target_gone_before_return(scene):
     link = settled(page).get_by_role("link")
     reviews.pop()
     link.click()
-    page.get_by_role("region", name="검토 목록").wait_for()
-    assert GONE in page.locator("body").inner_text(), "이미 처리된 지정 검토가 다른 상담으로 바뀜"
-    assert not page.get_by_role("article").count()
+    other = waiting(page, OTHER)
+    assert not waiting(page, CARD).count(), "이미 처리된 검토가 목록에 남음"
+    assert other.get_attribute("aria-expanded") == "false", "다른 상담이 저절로 열림"
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -216,7 +226,7 @@ def test_consultation_links_and_title(scene):
     start("teacher")
     detail = page.get_by_role("article")
     link = detail.get_by_role("link")
-    assert link.get_attribute("href") == INBOX + "?filter=judge", "판단 필요 필터 없는 검토 원본 링크"
+    assert link.get_attribute("href") == f"/teacher/inbox/{CARD}?filter=judge", "판단 필요 필터 없는 검토 원본 링크"
     title = detail.get_by_role("heading").inner_text()
     page.get_by_role("region", name="검토 목록").get_by_role("button").last.click()
     assert title != detail.get_by_role("heading").inner_text() and OTHER in link.get_attribute("href")
@@ -301,7 +311,7 @@ def test_paginated_list_never_unlocks_on_uncertainty(scene, case):
             response = result([before[0]] * 2)
         elif number == 2:
             response = result([], page=2, total=100)
-        elif case == "shift" and len(reads) == 3:
+        elif case == "shift" and reads.count(1) > 2:  # 메뉴 숫자와 카드가 한 번씩 읽은 뒤
             response = result(after)
         else:
             response = result(before, total=101)
@@ -312,10 +322,10 @@ def test_paginated_list_never_unlocks_on_uncertainty(scene, case):
     bar = settled(page)
     assert not bar.get_by_role("button", name="확정하기").count(), "불완전한 검토 목록에서 확정이 열림"
     if case == "shift":
-        assert reads == [1, 2, 1] and bar.get_by_role("link").count() == 1
+        assert 2 in reads and bar.get_by_role("link").count() == 1
     else:
         assert bar.get_by_role("button", name=RELOAD).count()
-        assert reads == ([1, 2, 1, 2] if case == "twice" else [1])
+        assert set(reads) == ({1, 2} if case == "twice" else {1})
 
 
 def test_webview_without_abort_any(scene):
@@ -385,9 +395,8 @@ def test_more_than_one_hold_prefers_actionable_consultation(scene):
     reviews.extend([review(SECOND, CARD, readonly=True), review()])
     start("teacher", INBOX)
     settled(page).get_by_role("link").click()
-    page.get_by_role("region", name="검토 목록").wait_for()
-    detail = page.get_by_role("article")
-    assert detail.get_by_role("button", name="검토 확인").count(), "처리 가능한 상담보다 읽기 전용 항목이 우선됨"
+    waiting(page, CARD).first.click()
+    assert page.get_by_role("button", name="검토 확인").count(), "처리 가능한 상담보다 읽기 전용 항목이 우선됨"
 
 
 @pytest.mark.parametrize("missing", ["held", "resumed", "wrong_hold"])
@@ -431,7 +440,7 @@ def test_followup_requires_explicit_selection(web):
 
 
 @pytest.mark.parametrize(("case", "message"), [
-    ("reassigned", "지금 담당인 선생님만 시간을 확정할 수 있어요"), ("on_hold", "보류해 둔 상담이에요"),
+    ("reassigned", "지금 담당인 선생님만 시간을 확정할 수 있어요"), ("on_hold", "보류한 글이에요"),
 ])
 def test_new_thread_hides_blocked_booking(scene, case, message):
     page, start, _, card, data, *_, writes = scene

@@ -18,6 +18,11 @@ export const CARE_TYPE = { medication: "투약", pickup: "하원 인계" } as co
 const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16);
 const hm = (iso?: string | null) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16) : "");
 export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
+/* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 서버가 시간을 못 뽑았으면(missing_fields) '시간 확인' — 추측하지 않는다 */
+export const careWhen = (c: CareItem) => careTimeOf(c)?.trim() || ((c.missing_fields ?? []).some((f) => /_time$/.test(f)) ? "시간 확인" : "시간 없음");
+/* 정렬용 순서(표시는 안 함): 시각은 분, '점심 식후'처럼 글로 쓴 때는 끼니 순서, 시간을 모르면 맨 앞(먼저 확인) */
+const SLOT: [RegExp, number][] = [[/아침|등원/, 480], [/오전/, 600], [/점심/, 720], [/오후/, 840], [/간식/, 900], [/하원/, 960], [/저녁/, 1080]];
+export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = clockMinutes(t); if (m !== null) return m; const s = t && SLOT.find(([r]) => r.test(t)); return s ? s[1] + 1 : t ? 1500 : -1; };
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
 type CareAct = (d: "confirm" | "complete" | "reject", why?: string) => void;
@@ -43,7 +48,7 @@ export function useCareAct() {
 
 export default function CareV2() {
   const cls = useClassId();
-  const q = useCareRequests(cls);
+  const q = useCareRequests(cls, false, true);
   const { act: save, busy } = useCareAct();
   const photoOf = useKidPhotos();
   const [sheet, setSheet] = useState<CareItem | null>(null);
@@ -51,12 +56,12 @@ export default function CareV2() {
   const [local, setLocal] = useState<Record<string, { at: string; what: string }>>({});
   const [hour, minute] = kstNow().split(":").map(Number);
   const dueBy = hour * 60 + minute + 10;
-  const items = (q.data ?? []).filter((c) => (c.created_at ?? c.updated_at).slice(0, 10) === today() || c.status !== "completed");
+  const items = (q.data ?? []).filter((c) => (c.created_at ?? c.updated_at).slice(0, 10) === today() || (c.status !== "completed" && c.status !== "rejected"));
   const isOpen = (c: CareItem) => !local[c.id] && (c.status === "received" || c.status === "assigned");
   const open = items
     .filter(isOpen)
     .map((item) => ({ item, minutes: clockMinutes(careTimeOf(item)) }))
-    .sort((a, b) => (a.minutes ?? -1) - (b.minutes ?? -1));
+    .sort((a, b) => careOrder(a.item) - careOrder(b.item));
   const due = open.filter(({ minutes }) => minutes === null || minutes <= dueBy).map(({ item }) => item);
   const next = open.filter(({ minutes }) => minutes !== null && minutes > dueBy).map(({ item }) => item);
   const finished = items.filter((c) => !isOpen(c)).map((c) => ({ id: c.id, name: c.child_name ?? "", type: CARE_TYPE[c.type], at: local[c.id]?.at ?? hm(c.completed_at ?? c.updated_at), what: local[c.id]?.what ?? c.status_label }));
@@ -69,7 +74,7 @@ export default function CareV2() {
   };
   const row = (c: CareItem) => (
     <button key={c.id} type="button" className="li" style={{ textAlign: "left", width: "100%" }} onClick={() => setSheet(c)}>
-      <span className="num s-now" style={{ width: 52, fontSize: 15, overflowWrap: "anywhere" }}>{careTimeOf(c) ?? "—"}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</span>
+      <span className="num s-now" style={{ width: 64, flex: "none", fontSize: careTimeOf(c) && clockMinutes(careTimeOf(c)) !== null ? 15 : 13, lineHeight: 1.3, wordBreak: "keep-all", color: careTimeOf(c) ? undefined : "var(--ink3)" }}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</span>
       <Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={32} />
       <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {CARE_TYPE[c.type]}</p><p className="m" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title}</p></div>
       <span className="chev"><Chev /></span>
@@ -118,11 +123,11 @@ export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: bool
           <div className="scrim" onClick={onClose} />
           <div className="sheet" role="dialog" aria-label={`${c.child_name} ${CARE_TYPE[c.type]}`}>
             <span className="grab" />
-            <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{[careTimeOf(c), CARE_TYPE[c.type]].filter(Boolean).join(" ")}</span>
+            <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{`${CARE_TYPE[c.type]} · ${careWhen(c)}`}</span>
             <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>{c.child_name}</p><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px", wordBreak: "keep-all" }}>{c.title}</p></div></div>
             <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}</p>
             {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>등록되지 않은 분이 데리러 와요. 원에 먼저 확인해 주세요.</span></p>}
-            {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}이 적혀 있지 않아요.</span></p>}
+            {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
             {reject ? (
               <RejectBox kind={c.type} busy={busy} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />
             ) : c.next_action === "confirm" ? (

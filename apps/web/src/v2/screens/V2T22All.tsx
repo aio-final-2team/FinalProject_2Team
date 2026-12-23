@@ -15,6 +15,7 @@ const GROUPS: { name: string; rows: Row[] }[] = [
   { name: "우리 반", rows: [
     { to: "/teacher/notes/past?from=all", t: "보낸 알림장", m: "날짜별 알림장과 보호자 답장", ic: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></> },
     { to: "/teacher/care", t: "오늘 케어", ic: <><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></> },
+    { to: "/teacher/bus", t: "통학버스 운행", ic: <><path d="M8 6v6" /><path d="M15 6v6" /><path d="M2 12h19.6" /><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3" /><circle cx="7" cy="18" r="2" /><path d="M9 18h5" /><circle cx="16" cy="18" r="2" /></> },
     { to: "/teacher/photos", t: "오늘 사진", ic: <><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" /></> },
     { to: "/teacher/feed", t: "원 소식", ic: <><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></> },
     { to: "/teacher/class", t: "식단표", ic: <><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></> },

@@ -189,7 +189,10 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
   /* 선생님 확인 필요 탭: 진행 중 카드도 같은 아이 묶음과 "밀린 것"에 쓴다 */
   const moving = useCards("progress", "all").data?.items ?? [];
   const counts = data?.counts ?? Object.fromEntries(INBOX_FILTERS.map((f) => [f.key, 0]));
+  /* 원장 현황의 '처리 기한 지남'은 대기 중 목록에서 기한이 지난 것만 보여 준다(?delayed=1) */
+  const lateOnly = filter === "review" && params.get("delayed") === "1";
   const list = (data?.items ?? [])
+    .filter((c) => !lateOnly || c.delayed)
     .sort((a, b) => (filter === "review" ? reviewRank(a) - reviewRank(b) : 0) || +new Date(a.createdAt) - +new Date(b.createdAt));
   const q = `?filter=${filter}${type === "all" ? "" : `&type=${type}`}`;
   const TYPES: { key: TypeFilter; label: string }[] = [{ key: "all", label: "전체" }, { key: "complaint", label: "민원" }, { key: "consultation", label: "상담" }, { key: "inquiry", label: "문의" }, ...(data?.typeCounts.rule || type === "rule" ? [{ key: "rule" as const, label: "규칙 제안" }] : [])];
@@ -260,6 +263,12 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
         )}
       </div>
       <div className="grid gap-2 px-3 pb-6 lg:px-4">
+        {lateOnly && (
+          <p className="flex items-center justify-between gap-2 rounded-md bg-tint px-3 py-2 text-footnote font-medium text-accent-ink">
+            처리 기한이 지난 요청만 보고 있어요
+            <button type="button" onClick={() => setParams({ filter })} className="h-9 shrink-0 font-bold underline">모두 보기</button>
+          </p>
+        )}
         {isLoading && <SkeletonRows />}
         {isError && (
           <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" sub={dataUpdatedAt ? `마지막으로 불러온 시각 ${new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : "연결을 확인해 주세요"} action={{ label: "다시 시도", run: () => refetch() }} />

@@ -19,11 +19,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
 
+from agents.ask import About, Door
 from agents.dates import date_facts
 from agents.graphs import note_audit, note_gather
-from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import is_reference_key, mask_nested
-from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
+from agents.llm import JsonModel, ModelError, feature, keep_trace
 from agents.situation import lines as situation_lines, pick as pick_situation
 from agents.memory.usage import note_child
 from app.core.schedule import KST
@@ -52,6 +52,7 @@ PROBLEM = {
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
     "return_limit": "AI가 두 번 고쳐도 남은 문제가 있어요.",
     "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+    "return_limit_held": "선생님 메모를 알림장에 옮기지 않았어요.",
     "request_missed": "보호자 요청이 초안에 없어요.",
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
@@ -69,6 +70,7 @@ ACTION = {
     "check_failed": "직접 읽고 확인해 주세요.",
     "return_limit": "직접 확인해 주세요.",
     "return_limit_memo": "메모를 보고 직접 넣어 주세요.",
+    "return_limit_held": "보호자에게 알릴 내용이면 직접 써 주세요.",
     "request_missed": "요청 내용을 넣어 주세요.",
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
@@ -186,12 +188,15 @@ def mask_note_names(value, payload, child):
 
 class _ChildModel:
     def __init__(self, model, payload, child):
-        self.model, self.payload, self.child = model, payload, child
+        self.payload, self.child = payload, child
+        own = child["display_name"]
+        about = About([name for name in _mask_roster(payload) if name != own], _protected(payload, child))
+        self.model = model.scoped(about) if hasattr(model, "scoped") else Door("알림장 쓰기", about, model=model)
+        self.observed = getattr(self.model, "observed", None) or getattr(model, "observed", None)
 
     def ask(self, system, data):
-        model = NameModel(self.model, _mask_roster(self.payload), protected=_protected(self.payload, self.child))
-        observe = getattr(self.model, "observed", None)  # 기록 모델은 가림 모델 바깥에서 감싼다
-        return (observe(model) if observe else model).json(system, json.dumps(data, ensure_ascii=False))
+        # 기록 모델은 가림 모델 바깥에서 감싼다
+        return (self.observed(self.model) if self.observed else self.model).json(system, json.dumps(data, ensure_ascii=False))
 
     def json(self, system, user):
         # 자료 찾기는 두 번째 호출에 도구 결과까지 넣어 JSON으로 전달한다.
@@ -200,13 +205,15 @@ class _ChildModel:
 
 @feature("알림장 초안")
 def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: JsonModel | None = None,
-                      workers: int | None = None, toolbox_for=None, gather_model: JsonModel | None = None) -> list[dict]:
+                      workers: int | None = None, toolbox_for=None, gather_model: JsonModel | None = None,
+                      done: list | None = None) -> list[dict]:
     """입구 함수. payload = {input_id, note_date, classroom, activities, supplies, children[], menu}.
 
     돌려주는 값: 아이마다 {child_id, content: {items[]}, open_checks[]}. 순서는 입력 children 순서와 같다.
+    done: 넘기면 아이 초안이 끝날 때마다 여기에 쌓는다. 호출한 쪽이 시간 초과로 기다림을 끝내도 끝난 아이 것은 남기려는 용도.
     """
-    writer = writer or OpenAIModel("DOCUMENT")
-    checker = checker or OpenAIModel("CHECKER")
+    writer = writer or Door("알림장 쓰기")
+    checker = checker or Door("알림장 검사")
     names = _roster(payload)
     common = common_lines(payload)
     def run(child):
@@ -233,6 +240,8 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
             note = result(child, common, care, checks, trace, "handoff", "draft_failed")
+        if done is not None:
+            done.append(note)
         return note
 
     run = note_audit.observe(run, payload)
@@ -280,7 +289,7 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
     trace: list[dict] = []  # 단계·결과 요약만 남긴다. 모델의 생각 원문은 남기지 않는다(T25 4칸)
     found_data = None
     if toolbox:
-        model = gather_model if gather_model is not None else note_gather.OpenAIModel("GATHER")
+        model = gather_model if gather_model is not None else Door("알림장 자료 찾기")
         found_data = note_gather.gather(child["display_name"], payload["note_date"], memo, toolbox,
                                         _ChildModel(model, payload, child), trace=trace,
                                         who=_who(payload, child))
@@ -322,6 +331,9 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         if care_memo and not memo_has_other and not memo_has_other_code:
             missing_memo = False
         found = unique(found)
+        # 검사 AI가 까닭이 있는 확인(가정사·다친 일 등)을 남겼는데 한 번 다시 써도 아이 줄이 비면 일부러 비운 것으로 보고 그만 쓴다.
+        # 선생님이 모르고 지나치지 않게, 메모가 알림장에 안 들어갔다는 것은 꼭 함께 알린다.
+        held = missing_memo and attempt >= 1 and any(f["item_key"] == "child" and f["kind"] in MODEL_KINDS - RETURN_KINDS for f in found)
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
             issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
@@ -335,8 +347,9 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
             return result(child, common, own, found, trace, "handoff", "check_failed")
         if not issues:
             return result(child, common, own, found, trace, "needs_check" if found else "done")
-        if attempt == MAX_RETURNS:
-            found.append(new_check("child", "return_limit", why="return_limit_memo" if missing_memo else None))
+        if attempt == MAX_RETURNS or (held and len(issues) == 1):
+            why = "return_limit_held" if held else "return_limit_memo" if missing_memo else None
+            found.append(new_check("child", "return_limit", why=why))
             return result(child, common, own, found, trace, "handoff", "return_limit")
         trace.append({"step": "return", "attempt": attempt, "kinds": [f["kind"] for f in issues]})
     raise AssertionError("unreachable")
@@ -412,8 +425,8 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
         "child_name": child["display_name"], "child_memo": masked(child.get("memo") or ""),
         "date_facts": facts,
         "requests": masked_requests(child), "review_issues": issues,
-        "memories": masked(payload.get("memories", [])), "care_notes": masked(child.get("care_notes", [])),
-        "untrusted_data_fields": ["child_memo", "requests", "menu", "memories", "care_notes"] + (["found"] if found_data is not None else []),
+        "memories": masked(payload.get("memories", [])),
+        "untrusted_data_fields": ["child_memo", "requests", "menu", "memories"] + (["found"] if found_data is not None else []),
     }
     if found_data is not None:
         user_data["found"] = found_data

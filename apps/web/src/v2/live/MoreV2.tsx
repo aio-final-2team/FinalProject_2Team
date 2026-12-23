@@ -5,7 +5,7 @@ import { Back, Check, Chev } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
-import { isDeletable, KIND_LABEL, REASON_LABEL, useDeleteMemory, useMemories } from "@/api/memory";
+import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
 import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
@@ -82,12 +82,13 @@ export function MealsV2() {
   const day = menu.data.find((m) => m.date === (pick ?? today)) ?? menu.data.find((m) => m.date > today) ?? menu.data[0];
   const photo = day && photos.data?.find((p) => p.meal_date === day.date);
   const dishes = day ? day.lunch.split(/,\s*/).map((d) => ({ name: d.replace(ALLERGY_RE, "").trim(), nums: d.match(ALLERGY_RE) ?? [] })) : [];
-  const nums = [...new Set([...dishes.flatMap((d) => d.nums), ...(day?.snack.match(ALLERGY_RE) ?? [])])].sort();
+  const nums = [...new Set([...dishes.flatMap((d) => d.nums), ...(`${day?.morning ?? ""} ${day?.snack ?? ""}`.match(ALLERGY_RE) ?? [])])].sort();
   return (
     <>
       <Head title="식단표" />
       <main className="main">
         <WeekTabs items={weeks} value={wk} onPick={(k) => { setWk(k); setPick(null); }} />
+        {menu.isError && <div className="row" role="alert"><p className="cap">최신 식단을 모두 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void menu.refetch()}>다시 불러오기</button></div>}
         {menu.data.length > 0 && (
           <div role="tablist" aria-label="요일" style={{ display: "grid", gridTemplateColumns: `repeat(${menu.data.length}, 1fr)`, gap: 6 }}>
             {menu.data.map((m) => {
@@ -118,6 +119,7 @@ export function MealsV2() {
                   </li>
                 ))}
               </ul>
+              {day.morning && <div className="row" style={{ gap: 10 }}><span className="cap" style={{ width: 52 }}>오전 간식</span><span style={{ fontWeight: 600 }}>{day.morning.replace(ALLERGY_RE, "")}</span></div>}
               <div className="row" style={{ gap: 10, paddingTop: 10, borderTop: ".5px solid var(--sep)", fontSize: 15 }}><span className="cap" style={{ width: 52 }}>오후 간식</span><span style={{ fontWeight: 600 }}>{day.snack.replace(ALLERGY_RE, "")}</span></div>
               {nums.length > 0 && (
                 <div className="chips" aria-label="알레르기 표시">
@@ -127,7 +129,7 @@ export function MealsV2() {
             </div>
           </section>
         ) : (
-          !menu.isLoading && <p className="cap">{wk === "0" ? "등록된 식단표가 없어요" : `${weeks.find((w) => w.k === wk)?.label} 식단표가 없어요`}</p>
+          !menu.isLoading && !menu.isError && <p className="cap">{wk === "0" ? "등록된 식단표가 없어요" : `${weeks.find((w) => w.k === wk)?.label} 식단표가 없어요`}</p>
         )}
       </main>
     </>
@@ -297,8 +299,10 @@ const mdKst = (iso: string) => { const k = new Date(Date.parse(iso) + 9 * 3600_0
 export function MemoryV2() {
   const q = useMemories();
   const del = useDeleteMemory();
+  const savedAnswer = useSavedAnswerStatus();
+  const rule = useRuleDecision();
   const [toast, say] = useToast();
-  const items = q.data ?? [];
+  const items = (q.data ?? []).filter((m) => m.confirm_status !== "discarded"); /* 기억하지 않기로 한 것은 보이지 않는다 */
   const kinds = [...new Set(items.map((i) => KIND_LABEL[i.kind] ?? "기억"))];
   return (
     <>
@@ -311,7 +315,13 @@ export function MemoryV2() {
             <section className="card flush"><div className="list">
               {items.filter((i) => (KIND_LABEL[i.kind] ?? "기억") === k).map((i) => (
                 <div key={String(i.id)} className="li">
-                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}<p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{i.title ?? i.content}</p><p className="m num">{mdKst(i.created_at)}</p></div>
+                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}<p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{i.title ?? i.content}</p><p className="m num">{mdKst(i.created_at)}{i.kind === "saved_answer" && statusOf(i) ? ` · ${statusOf(i) === "off" ? "꺼짐" : "쓰는 중"}` : i.kind === "rule" && statusOf(i) ? ` · ${statusOf(i) === "active" ? "켜짐" : "꺼짐"}` : ""}</p></div>
+                  {i.kind === "saved_answer" && (
+                    <button type="button" className="btn gray sm" disabled={savedAnswer.isPending} onClick={() => { const next = statusOf(i) === "off" ? "active" : "off"; savedAnswer.mutate({ id: String(i.id), status: next }, { onSuccess: () => say(next === "off" ? "껐어요" : "켰어요"), onError: () => say("바꾸지 못했어요") }); }}>{statusOf(i) === "off" ? "켜기" : "끄기"}</button>
+                  )}
+                  {i.kind === "rule" && statusOf(i) === "active" && (
+                    <button type="button" className="btn gray sm" disabled={rule.isPending} onClick={() => rule.mutate({ ruleId: String(i.id), decision: "off" }, { onSuccess: () => say("규칙을 껐어요"), onError: () => say("규칙을 끄지 못했어요") })}>끄기</button>
+                  )}
                   {isDeletable(i) && <button type="button" className="btn gray sm" disabled={del.isPending} onClick={() => del.mutate(i.id as number, { onSuccess: () => say("기억을 지웠어요"), onError: () => say("지우지 못했어요") })}>지우기</button>}
                 </div>
               ))}
@@ -402,6 +412,8 @@ export function BusyV2() {
 export function notificationPath(n: Notification) {
   if (n.kind === "class_photo_failed") return failedPhotoPath(n);
   if (n.kind === "care_requested" || n.kind === "cancelled") return "/teacher/care";
+  /* 상담 취소는 받은함이 아니라 그 상담 화면으로(서버가 취소 사유와 다시 잡기 상태를 거기서 준다) */
+  if (n.kind === "consultation_cancelled" && n.request_id) return `/teacher/consults/${n.request_id}`;
   /* 12/22 성주: 상담 종료 임박·늦어짐은 받은함이 아니라 상담 화면으로 */
   if ((n.kind === "consultation_ending" || n.kind === "consultation_delayed") && n.request_id) return `/teacher/consults/${n.request_id}`;
   if (n.subject_type === "daily_note") return "/teacher/notes/past";
@@ -499,7 +511,7 @@ export function MeV2() {
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"] as const;
 export function NoticesV2() {
   const { user } = useSession();
-  const docs = useDocuments();
+  const docs = useDocuments(true);
   const [up, setUp] = useState(false);
   const [toastEl, toast] = useToast();
   const [more, setMore] = useState<string[]>([]);
@@ -516,6 +528,7 @@ export function NoticesV2() {
     <>
       <Head title="가정통신문" right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
       <main className="main">
+        {docs.isError && <div className="row" role="alert"><p className="cap">자료를 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void docs.refetch()}>다시 불러오기</button></div>}
         {held.length > 0 && (
           <Group title="게시 보류">
             <section className="card flush"><div className="list">

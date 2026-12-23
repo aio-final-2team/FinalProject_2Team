@@ -31,6 +31,8 @@ export function useClassPhotos(cid: string, date: string) {
   const assign = useMutation({ mutationFn: (v: { photo: string; face: string; child: string | null }) =>
     api(`/api/v1/class-photos/${v.photo}/faces/${v.face}`, { method: "PATCH", body: JSON.stringify({ child_id: v.child }) }), onSuccess: refresh });
   const publish = useMutation({ mutationFn: (ids: string[]) => api(`${path}/publish?taken_on=${date}`, { method: "POST", body: JSON.stringify({ photo_ids: ids }) }), onSuccess: refresh });
+  /* 잘못 올린 사진 지우기: 서버가 모든 집과 교사 목록에서 내리고 파일은 나중에 치운다. 다른 날 목록(지난 앨범)도 새로 받는다 */
+  const remove = useMutation({ mutationFn: (id: string) => api<void>(`/api/v1/class-photos/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["class-photos", cid] }) });
   const suggest = useMutation({
     mutationFn: ({ photo_ids, teacher_text }: { photo_ids: string[]; teacher_text?: string }) =>
       api<ActivitySuggestions>(`/api/v1/classrooms/${cid}/note-activities/suggest`, {
@@ -39,5 +41,8 @@ export function useClassPhotos(cid: string, date: string) {
         signal: AbortSignal.timeout(40_000),
       }),
   });
-  return { day, upload, assign, publish, suggest };
+  /* 얼굴을 찾지 못한 사진에 아이가 없음을 확인하거나 취소(PUT /class-photos/{id}/no-children). 확인한 사진만 알림장 초안 AI가 볼 수 있다 */
+  const noChildren = useMutation({ mutationFn: (v: { photo: string; confirmed: boolean }) =>
+    api(`/api/v1/class-photos/${v.photo}/no-children`, { method: "PUT", body: JSON.stringify({ confirmed: v.confirmed }) }) });
+  return { day, upload, assign, publish, suggest, remove, noChildren };
 }

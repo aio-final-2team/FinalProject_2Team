@@ -25,6 +25,8 @@ class RequestItem(BaseModel):
     updated_at: datetime
     next_action: str | None
     hold_until: date | None = None
+    child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
+    child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
 
 
 class RequestList(Page):

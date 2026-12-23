@@ -90,6 +90,7 @@ const NoticesV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: 
 const ConsentsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.ConsentsV2 })));
 const ConsultsV2 = lazy(() => import("@/v2/live/ConsultV2").then((m) => ({ default: m.ConsultsV2 })));
 const ConsultV2 = lazy(() => import("@/v2/live/ConsultV2").then((m) => ({ default: m.ConsultV2 })));
+const BusV2 = lazy(() => import("@/v2/live/BusV2").then((m) => ({ default: m.BusV2 })));
 const FaceStatusV2 = lazy(() => import("@/v2/live/FaceStatusV2").then((m) => ({ default: m.FaceStatusV2 })));
 const JoinV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.JoinV2 })));
 const MealsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.MealsV2 })));
@@ -98,6 +99,7 @@ const MemoryV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m
 const NotificationsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NotificationsV2 })));
 const NotifySettingsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NotifySettingsV2 })));
 const PastList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.PastList })));
+const RevisionV2 = lazy(() => import("@/v2/live/RevisionV2"));
 const SentList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentList })));
 const SentOne = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentOne })));
 const ParentBusPage = lazy(() => import("@/features/parent/ParentFeaturePages").then((m) => ({ default: m.ParentBusPage })));
@@ -165,6 +167,7 @@ export const router = createBrowserRouter([
       { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
       { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
+      { path: "notes/revisions/:reviewId", element: <V2Frame><RevisionV2 /></V2Frame> }, /* 12/23 알림장 정정 후보 */
       { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "reviews", element: <Navigate to="/teacher/checks" replace /> }, /* 12/22 검토함은 홈 → 확인을 기다리는 일(팀 화면은 old/reviews) */
@@ -192,6 +195,7 @@ export const router = createBrowserRouter([
       { path: "me", element: <V2Frame><MeV2 /></V2Frame> },
       { path: "old/notify-settings", element: <NotifySettingsPage /> },
       { path: "class-consents", element: <V2Frame><ConsentsV2 /></V2Frame> },
+      { path: "bus", element: <V2Frame><BusV2 /></V2Frame> }, /* 12/23 통학버스 운행(선생님이 시작·끝내기) */
       { path: "class-faces", element: <V2Frame><FaceStatusV2 /></V2Frame> }, /* 12/22 얼굴 등록 현황(#570 API) */
       { path: "consults", element: <V2Frame><ConsultsV2 /></V2Frame> }, /* 12/22 상담 목록·상세 */
       { path: "consults/:requestId", element: <V2Frame><ConsultV2 /></V2Frame> },
