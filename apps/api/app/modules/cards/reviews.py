@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from agents.graphs.role_policy import WRITE_KINDS
-from agents.guardrails.sensitive import mask_nested
+from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.modules.cards import audit as review_audit
 from app.core import scope, users
 from app.core.errors import ApiError
@@ -33,13 +33,14 @@ def review_payload(kind, payload):
     ids = payload.get("evidence_ids")
     if isinstance(ids, list) and all(type(i) in (int, str) for i in ids):
         result["evidence_ids"] = ids
-    if kind != "reply_draft":
-        return mask_nested(result)
-    from agents.graphs.answer import exposes
+    masked = mask_nested(result)
+    if kind == "reply_draft" and "text" in result:
+        from agents.graphs.answer import exposes
 
-    # 인용한 공식 자료의 전화번호만 든 답은 그대로 둔다. 그 밖의 민감정보 형식이 하나라도 있으면 지금처럼 모두 가린다.
-    quoted = [dict(entry, content=entry["quote"]) for entry in payload.get("evidence") or () if entry.get("quote")]
-    return mask_nested(result, phones=not exposes(payload, quoted))
+        # 답 글에 인용한 공식 자료의 전화번호만 있으면 그 글은 그대로 둔다. 다른 칸은 늘 가린다.
+        quoted = [dict(entry, content=entry["quote"]) for entry in payload.get("evidence") or () if entry.get("quote")]
+        masked["text"] = mask_sensitive(result["text"], phones=not exposes(payload, quoted))
+    return masked
 
 
 def _target(conn, org_id, dispatch_id):
