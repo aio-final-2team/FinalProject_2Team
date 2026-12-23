@@ -31,6 +31,7 @@ export default function NoteCheckV2() {
   const location = useLocation();
   const [pick, setPick] = useState<string | null>(() => (location.state as { noteId?: string } | null)?.noteId ?? null);
   const [edit, setEdit] = useState<string[] | null>(null);
+  const [unsaved, setUnsaved] = useState<{ childId: string; body: string } | null>(null); /* 알림장에는 들어갔지만 오늘 기록에 못 남긴 글 */
   const [newMemo, setNewMemo] = useState(""); /* 초안을 못 만든 아이처럼 아이 메모 줄이 없을 때 새로 쓰는 글 */
   const [err, setErr] = useState("");
   const [undo, setUndo] = useState<Record<string, true>>({});
@@ -52,6 +53,16 @@ export default function NoteCheckV2() {
     { label: "반 활동만", count: commonOnly },
   ];
   const kid = (id: string) => kids.data?.find((k) => k.id === id);
+  /* 알림장 저장은 그대로 두고, 기록이 실패하면 알려서 다시 남기게 한다 */
+  const keepRecord = async (r: { childId: string; body: string }) => {
+    try {
+      await api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: r.childId, body: r.body, note_date: today }) });
+      setUnsaved(null);
+      void qc.invalidateQueries({ queryKey: ["v2-day-records"] });
+    } catch {
+      setUnsaved(r);
+    }
+  };
   const patch = async (n: Note, body: Record<string, unknown>, memo?: string) => {
     if (saving.current) return;
     saving.current = true;
@@ -64,7 +75,7 @@ export default function NoteCheckV2() {
       setEdit(null);
       setNewMemo("");
       /* 새로 쓴 아이 글은 오늘 기록에도 남긴다. 그래야 초안을 다시 만들 때 사라지지 않는다(옛 화면과 같음) */
-      if (memo) void api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: n.child_id, body: memo, note_date: today }) }).then(() => qc.invalidateQueries({ queryKey: ["v2-day-records"] }), () => undefined);
+      if (memo) void keepRecord({ childId: n.child_id, body: memo });
       void qc.invalidateQueries({ queryKey });
     } catch {
       setErr("저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
@@ -153,6 +164,13 @@ export default function NoteCheckV2() {
       <NotesHeader back={loadInputId(cls, today) || notes.some((note) => note.input_id) ? { to: "/teacher/notes?step=activity", label: "초안 다시 만들기" } : undefined} />
       <main className="main bb">
         <NoteSteps at={3} />
+        {unsaved && (
+          <section className="card" role="alert">
+            <p className="t" style={{ fontWeight: 700 }}>오늘 기록에는 못 남겼어요</p>
+            <p className="cap">쓴 글은 알림장에 저장했어요. 오늘 기록에 없으면 초안을 다시 만들 때 이 글이 빠져요.</p>
+            <button type="button" className="btn" onClick={() => void keepRecord(unsaved)}>다시 남기기</button>
+          </section>
+        )}
         {q.isError && <Empty title="알림장을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
         {left.length > 0 && (
           <>
