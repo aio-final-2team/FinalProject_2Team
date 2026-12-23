@@ -49,7 +49,8 @@ def respond(question, search, sources, writer=None, checker=None, names=()):
         checker = MaskedModel(checker if checker is not None else graph.OpenAIModel("CHECKER"))
         draft = graph.draft_answer(mask_sensitive(question), safe_search, writer=NameModel(writer, names),
                                   checker=NameModel(checker, names), gather_model=NameModel(graph.OpenAIModel("GATHER"), names),
-                                  gather_tools=StaffToolbox(safe_search), memories=STAFF_RULES, who={"role": "교직원"}, explain_conflict=True)
+                                  gather_tools=StaffToolbox(safe_search), memories=STAFF_RULES, who={"role": "교직원"}, explain_conflict=True,
+                                  tell_rest=True)
     except ApiError:
         raise
     except Exception as error:
@@ -62,12 +63,11 @@ def respond(question, search, sources, writer=None, checker=None, names=()):
         explained = draft["check_result"]["passed"] and draft.get("conflict_text") and evidence
         return {"answer": draft["text"] if explained else "자료마다 내용이 달라요. 아래 두 자료를 확인해 주세요.",
                 "evidence": evidence, "conflict": True}
-    missing = draft["no_evidence"] and not draft.get("partial")  # 일부만 답한 글도 no_evidence라, 찾은 것까지 버리지 않게 갈라요
-    answer = draft["text"]
-    if draft.get("partial"):
-        # 보호자 답의 "선생님이 확인한 뒤 알려 드릴게요"는 선생님이 읽을 말이 아니라서, 못 찾은 것을 그대로 적어요.
+    missing, answer = draft["no_evidence"], draft["text"]
+    if not missing and draft.get("rest"):
+        # 일부만 찾았으면 나머지는 못 찾았다고 꼭 알려요. AI가 빠뜨리지 않게 이 글은 코드가 붙여요.
         gaps = ", ".join(f"‘{item}’" for item in draft["unanswered"])
-        answer = "\n".join([*(fact["text"] for fact in draft["facts"]), f"{gaps}에 대해서는 자료에서 다 확인하지 못했어요. 원에 한 번 더 확인해 주세요."])
+        answer += f"\n나머지는 자료에서 찾지 못했어요{gaps and f'({gaps})'}. 원에 한 번 더 확인해 주세요."
     if missing or not draft["check_result"]["passed"]:
         if writer.failed or checker.failed:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE")
