@@ -266,7 +266,7 @@ export function ConsultV2() {
               <section className="card" style={{ gap: 6 }}>
                 <p className="hl">{phase === "during" ? "지금 상담 시간이에요" : `${day(b.period.start)} ${hm(b.period.start)}에 만나요`}</p>
                 <p className="fn">{b.room ? `${b.room}에서 대면으로 상담해요.` : "대면으로 상담해요."}</p>
-                <p className="fn">녹음한다면 시작할 때 보호자께 먼저 알려 주세요. 녹음은 끝난 뒤 여기에서 올려요.</p>
+                <p className="fn">녹음하려면 시작할 때 보호자께 먼저 말씀해 주세요. 녹음 파일은 끝난 뒤 여기에서 올려요.</p>
               </section>
             )}
             {phase === "during" && !video && <DelayCard b={b} requestId={requestId} />}
@@ -464,7 +464,7 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
           <span className="num" style={{ fontSize: 13, color: "#C9D3E6" }}>{hm(b.period.start)} ~ {hmShort(extendedTo ?? b.period.end)} · {left > 0 ? `${left}분 남았어요` : "끝날 시간이 지났어요"}</span>
         </span>
         <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 8 }}>
-          {recSince && <span className="cs-in">{pill("rgba(229,72,77,.18)", "#fff", <><span className="rec-dot" aria-hidden />녹음 중 · 보호자 화면에도 떠요</>)}</span>}
+          {recSince && <span className="cs-in">{pill("rgba(229,72,77,.18)", "#fff", <><span className="rec-dot" aria-hidden />녹음 중 · 보호자 화면에도 표시돼요</>)}</span>}
           {extendedTo
             ? <span className="cs-pop" key={extendedTo}>{pill("#E3EAFD", "#1E3FAE", <>{`${hk(extendedTo)}까지 이어서 상담해요`}<button type="button" onClick={() => setSheet("delay")} style={{ border: 0, background: "none", padding: 0, font: "inherit", fontWeight: 700, color: "#2449C9", textDecoration: "underline", cursor: "pointer" }}>바꾸기</button></>)}</span>
             : left <= 10

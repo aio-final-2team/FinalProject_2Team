@@ -724,3 +724,6 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .bstate h3{margin-top:2px}
 .pv2 .bstate .btn{align-self:stretch}
 @media (prefers-reduced-motion:reduce){.pv2 .bstate .bstate-b{animation:none}}
+
+.pv2 .cchips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 12px 8px}
+.pv2 .cchips .cchip{margin:0}

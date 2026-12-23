@@ -2,7 +2,7 @@
    화상 접속은 POST /consultations/{booking_id}/join. 시작 10분 전부터 끝난 뒤 30분까지 열리고, 방 주소는 앱 안(iframe)에 띄운다(12/22 태웅님 답: 우리 Jitsi 서버는 끊김 제한 없음). */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useRequest } from "@/api/requests";
 import { jitsiRoomUrl } from "@/api/consult";
@@ -80,7 +80,7 @@ function InPerson({ b, title, requestId, back }: { b: Booking; title: string; re
         {!past && b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {hk(b.expected_start_at)}쯤 시작해요</p>}
         {past
           ? <><p className="cnote">상담 시간이 지났어요. 더 할 말이 있으면 이 상담에 이어서 남겨 주세요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link></>
-          : <><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link></>}
+          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link></>}
       </main>
     </>
   );
@@ -103,7 +103,7 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
     join.mutate(undefined, { onSuccess: setRoom });
   };
 
-  if (room) return <Call room={room} start={start} end={end} extendedTo={b.expected_end_at ?? null} recording={!!b.recording_started_at} onLeave={() => setRoom(null)} />;
+  if (room) return <Call requestId={requestId} room={room} start={start} end={end} extendedTo={b.expected_end_at ?? null} recording={!!b.recording_started_at} onLeave={() => setRoom(null)} />;
 
   const sub = `${day(b.period.start)} ${t(start)} ~ ${t(end)}`;
   const talk = <Link className="cbtn link" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link>;
@@ -169,10 +169,13 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
 }
 
 /** 화상 중: 방 주소를 앱 안에 띄우고, 위에 남은 시간과 '끝나기 10분 전' 띠 하나만 둔다 */
-function Call({ room, start, end, extendedTo, recording, onLeave }: { room: Join; start: number; end: number; extendedTo: string | null; recording: boolean; onLeave: () => void }) {
+function Call({ requestId, room, start, end, extendedTo, recording, onLeave }: { requestId: string; room: Join; start: number; end: number; extendedTo: string | null; recording: boolean; onLeave: () => void }) {
   /* 12/23 #681 1번: 선생님이 녹음을 켠 동안만 띠를 보인다. 닫으면 접고, 다시 켜지면 또 보인다(요청 상세 15초 새로고침) */
   const [recHidden, setRecHidden] = useState(false);
   useEffect(() => { if (!recording) setRecHidden(false); }, [recording]);
+  /* 12/23 성주: 선생님이 녹음을 켜면 보호자 화면에도 곧 '녹음 중'이 떠야 한다. 화상 중에는 5초마다 예약 상태를 다시 본다 */
+  const qc = useQueryClient();
+  useEffect(() => { const h = window.setInterval(() => qc.invalidateQueries({ queryKey: ["request", requestId] }), 5_000); return () => window.clearInterval(h); }, [qc, requestId]);
   const now = useNow(15_000);
   const left = Math.ceil((end - now) / MIN);
   const ending = now >= start && left > 0 && left <= 10;
@@ -193,10 +196,16 @@ function Call({ room, start, end, extendedTo, recording, onLeave }: { room: Join
       <header className="ccall-top">
         <div><b>화상 상담</b><span>{left > 0 ? `${left}분 남았어요` : "끝날 시간이 지났어요"}</span></div>
       </header>
-      {!lost && (recording && !recHidden
-        ? <p className="cchip" role="status"><span className="rec-dot" aria-hidden />선생님이 기록을 위해 녹음해요<button type="button" className="cchip-x" aria-label="녹음 안내 닫기" onClick={() => setRecHidden(true)}>✕</button></p>
-        : extendedTo ? <p className="cchip" role="status">{hk(extendedTo)}까지 이어서 상담해요</p>
-        : ending ? <p className="cchip" role="status">끝나기 10분 전이에요</p> : null)}
+      {/* 녹음 중이면 늘 보인다. ✕를 누르면 긴 안내만 접고 '녹음 중' 작은 칩은 남긴다(선생님 화면과 같이 양쪽에서 확인) */}
+      {!lost && (recording || extendedTo || ending) && (
+        <div className="cchips">
+          {recording && (recHidden
+            ? <p className="cchip" role="status"><span className="rec-dot" aria-hidden />녹음 중</p>
+            : <p className="cchip" role="status"><span className="rec-dot" aria-hidden />선생님이 기록을 위해 녹음해요<button type="button" className="cchip-x" aria-label="녹음 안내 줄이기" onClick={() => setRecHidden(true)}>✕</button></p>)}
+          {extendedTo ? <p className="cchip" role="status">{hk(extendedTo)}까지 이어서 상담해요</p>
+            : ending ? <p className="cchip" role="status">끝나기 10분 전이에요</p> : null}
+        </div>
+      )}
       {lost
         ? <section className="clost" role="alert">
             <img src={guideUrl} alt="" width={72} height={72} />
