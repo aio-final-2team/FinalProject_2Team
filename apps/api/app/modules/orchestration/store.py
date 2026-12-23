@@ -9,6 +9,9 @@ from sqlalchemy.engine import Connection
 
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from app.modules.cards import audit as review_audit
+from app.modules.orchestration import flow_audit
+from app.modules.orchestration.flow_audit import summarize as summarize
 from app.modules.orchestration.interfaces import Claim, Hold, Incident, RoleResult, WorkItem
 from app.modules.orchestration.recovery import claim as claim, recover_expired as recover_expired
 from app.modules.requests import events
@@ -62,10 +65,14 @@ def enqueue(conn: Connection, org_id: UUID, incident: Incident) -> UUID:
 
 def reopen_dispatch(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
     """사람의 재점검 결정으로 닫힌 배정을 다시 열고 이전 선점 번호를 폐기한다."""
-    return conn.scalar(text("""
+    row = conn.execute(text("""
         UPDATE agent_dispatch SET status='open',attempt=attempt+1,updated_at=clock_timestamp()
-        WHERE org_id=:org AND id=:id AND status<>'open' AND lease_until IS NULL RETURNING id
-    """), dict(org=org_id, id=dispatch_id)) is not None
+        WHERE org_id=:org AND id=:id AND status<>'open' AND lease_until IS NULL
+        RETURNING *
+    """), dict(org=org_id, id=dispatch_id)).mappings().one_or_none()
+    if row:
+        _record(conn, row, "checked", retry_reset=True)
+    return row is not None
 
 
 def _claimed(conn, org_id, claim):
@@ -83,7 +90,7 @@ def _record(conn, row, action, **detail):
                   trace_id=row["trace_id"], dispatch_id=str(row["id"]), attempt=row["attempt"], **detail)
 
 
-def _finish(conn, row, status):
+def _finish(conn, row, status, **detail):
     status = conn.scalar(text("""
         UPDATE agent_dispatch d SET lease_until=NULL, updated_at=clock_timestamp(),
             status=CASE WHEN :status='done' AND EXISTS (
@@ -91,7 +98,7 @@ def _finish(conn, row, status):
             ) THEN 'held' ELSE :status END
         WHERE org_id=:org_id AND id=:id RETURNING status
     """), dict(row, status=status))
-    _record(conn, row, "assigned" if row["seq"] is None else "checked", dispatch_status=status)
+    _record(conn, row, "assigned" if row["seq"] is None else "checked", dispatch_status=status, **detail)
 
 
 def register_items(conn: Connection, org_id: UUID, claim: Claim, items: tuple[WorkItem, ...]) -> list[UUID]:
@@ -146,11 +153,11 @@ def _complete(conn, org_id, claim, result, status):
             row["seq"], row["work_type"], row["evidence_start"], row["evidence_end"]):
         raise ValueError("선점한 항목과 결과가 달라요")
     for hold in result.holds:
-        _insert_hold(conn, row, hold)
-    _finish(conn, row, status)
+        _insert_hold(conn, row, hold, result.audit.get("error_type"))
+    _finish(conn, row, status, **flow_audit.item_detail(row, result))
 
 
-def _insert_hold(conn, row, hold):
+def _insert_hold(conn, row, hold, error=None):
     params = dict(row, code=hold.code.value, reason=mask_sensitive(hold.reason),
                   evidence=json.dumps(mask_nested(list(hold.evidence)), default=str))
     hold_id = conn.scalar(text("""
@@ -162,7 +169,8 @@ def _insert_hold(conn, row, hold):
         return conn.execute(text("""
             SELECT id FROM agent_holds WHERE org_id=:org_id AND dispatch_id=:id AND code=:code AND released_at IS NULL
         """), params).scalar_one()
-    _record(conn, row, "held", hold_id=str(hold_id), code=hold.code.value)
+    _record(conn, row, "held", hold_id=str(hold_id), code=hold.code.value,
+            **({"error_type": error} if hold.code == "H2" and error else {}))
     return hold_id
 
 
@@ -177,7 +185,7 @@ def add_hold(conn: Connection, org_id: UUID, dispatch_id: UUID, hold: Hold) -> U
     return hold_id
 
 
-def release_hold(conn: Connection, org_id: UUID, hold_id: UUID, released_by: UUID) -> None:
+def release_hold(conn: Connection, org_id: UUID, hold_id: UUID, released_by: UUID, *, reason: str = "manual") -> None:
     params = dict(org=org_id, hold=hold_id, actor=released_by)
     dispatch_id = conn.scalar(text("SELECT dispatch_id FROM agent_holds WHERE org_id=:org AND id=:hold"), params)
     if dispatch_id is None:
@@ -192,7 +200,8 @@ def release_hold(conn: Connection, org_id: UUID, hold_id: UUID, released_by: UUI
             WHERE org_id=:org_id AND id=:id AND status='held' AND NOT EXISTS (
                 SELECT FROM agent_holds WHERE org_id=:org_id AND dispatch_id=:id AND released_at IS NULL)
         """), row)
-        _record(conn, row, "resumed", actor_type="user", actor_id=released_by, hold_id=str(hold_id))
+        _record(conn, row, "resumed", actor_type="user", actor_id=released_by, hold_id=str(hold_id),
+                release_reason=review_audit.release(reason))
 
 
 def link_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, request_id: UUID) -> None:

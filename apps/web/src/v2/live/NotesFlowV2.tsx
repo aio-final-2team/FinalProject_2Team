@@ -1,10 +1,12 @@
+import { AGENT } from "@/domain/agentNames";
 import { useEffect, useMemo, useState } from "react";
+import { OnState } from "./OnState";
 import RecordSheet from "./RecordSheet";
 import { AddButton } from "./HomeParts";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
-import { loadInputId, notesQueryOptions, saveInputId } from "@/api/notes";
+import { fetchNotes, loadInputId, notesQueryOptions, replaceNote, saveInputId, type NotePage } from "@/api/notes";
 import type { ActivityItem, DailyNote, DraftJob } from "@/domain/notes";
 import { useCareRequests } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
@@ -141,8 +143,8 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
       <NotesHeader back={redo ? { to: "/teacher/notes/check", label: "알림장 확인" } : undefined} />
       <main className="main bb">
         <NoteSteps at={0} />
-        <AiLine who="알림장 AI">오늘 사진에서 고른 반 활동과 아이별 관찰 기록, 보호자 요청 처리 내용을 바탕으로 초안을 써요. 등록된 오늘 식단은 알림장에 자동으로 들어가요.</AiLine>
-        {items.length > 0 && <AiLine who="사진 AI">{blurry ? `흐린 사진 ${blurry}장을 빼고, ` : ""}오늘 사진 {items.length}장을 모아 두었어요.</AiLine>}
+        <AiLine who={AGENT.note}>오늘 사진에서 고른 반 활동과 아이별 관찰 기록, 보호자 요청 처리 내용을 바탕으로 초안을 써요. 등록된 오늘 식단은 알림장에 자동으로 들어가요.</AiLine>
+        {items.length > 0 && <AiLine who={AGENT.photo}>{blurry ? `흐린 사진 ${blurry}장을 빼고, ` : ""}오늘 사진 {items.length}장을 모아 두었어요.</AiLine>}
         {/* 숫자 칸 3개(B안, 12/21): 누르는 곳이 아니라 오늘 모인 양만 보여 준다 */}
         <section className="card">
           <div className="sh"><h2>오늘 모인 자료</h2></div>
@@ -161,7 +163,7 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
         )}
         <section className="card" style={{ gap: 8 }}>
               <label htmlFor="note-supplies" className="sh"><h2>준비물</h2><span className="cap">선택</span></label>
-              <input id="note-supplies" className="field" maxLength={200} value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 내일 체육복, 여벌 옷" style={{ height: 46, padding: "0 12px", borderRadius: 12, font: "inherit", boxShadow: "inset 0 0 0 1px var(--sep)" }} />
+              <input id="note-supplies" className="field" maxLength={200} value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 내일 체육복, 여벌 옷" style={{ height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" }} />
               <p className="cap">가정에 안내할 준비물이 있으면 적어 주세요. 비워 두면 다음 등원일 가정통신문의 준비 안내를 확인해요.</p>
             </section>
       </main>
@@ -256,7 +258,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
       <main className="main bb">
         <NoteSteps at={inputId ? 2 : 1} />
         {inputId && <DraftProgress inputId={inputId} />}
-        {redoInput && !inputId && <AiLine who="알림장 AI">처음에 쓴 활동과 관찰 기록, 준비물로 초안을 다시 만들어요. 문장을 바꾸려면 확인 화면의 아이별 알림장에서 고칠 수 있어요.</AiLine>}
+        {redoInput && !inputId && <AiLine who={AGENT.note}>처음에 쓴 활동과 관찰 기록, 준비물로 초안을 다시 만들어요. 문장을 바꾸려면 확인 화면의 아이별 알림장에서 고칠 수 있어요.</AiLine>}
         {!redoInput && !inputId && records.isError && (
           <button type="button" className="btn" onClick={() => void records.refetch()}>관찰 기록 다시 불러오기</button>
         )}
@@ -266,9 +268,9 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
             {manualOpen && <EditField label="오늘 반 활동" max={2000} value={manual} onChange={setManual} />}
           </section>
         )}
-        {suggest.isPending && <AiLine who="사진 AI">오늘 사진으로 활동 후보를 찾고 있어요.</AiLine>}
+        {suggest.isPending && <AiLine who={AGENT.photo}>오늘 사진으로 활동 후보를 찾고 있어요.</AiLine>}
         {suggest.isError && !redoInput && !manualOpen && <section className="card">
-          <AiLine who="사진 AI" tone="warn">활동 후보를 찾지 못했어요.</AiLine>
+          <AiLine who={AGENT.photo} tone="warn">활동 후보를 찾지 못했어요.</AiLine>
           <button type="button" className="btn" onClick={requestSuggestions}>활동 다시 찾기</button>
         </section>}
         {!redoInput && !manualOpen && acts.length > 0 && (() => {
@@ -276,7 +278,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
           const used = new Set(acts.flatMap((a) => a.photo_ids));
           const left = suggestionPhotos.filter((id) => !used.has(id)).length;
           const recN = records.data?.length ?? 0;
-          return <AiLine who="사진 AI">오늘 사진 {suggestionPhotos.length}장{recN ? `과 관찰 기록 ${recN}개를` : "을"} 보고 반 활동 후보 {acts.length}개를 만들었어요. 활동마다 알림장에 넣을 문장과 대표 사진을 골라 두었어요.{left ? ` 맞는 활동이 없는 사진 ${left}장은 뺐어요.` : ""}</AiLine>;
+          return <AiLine who={AGENT.photo}>오늘 사진 {suggestionPhotos.length}장{recN ? `과 관찰 기록 ${recN}개를` : "을"} 보고 반 활동 후보 {acts.length}개를 만들었어요. 활동마다 알림장에 넣을 문장과 대표 사진을 골라 두었어요.{left ? ` 맞는 활동이 없는 사진 ${left}장은 뺐어요.` : ""}</AiLine>;
         })()}
         {!redoInput && !manualOpen && acts.length > 0 && (
           <>
@@ -299,7 +301,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
                   <section key={a.title + i} className="card" style={{ position: "relative", padding: 12, gap: 10, boxShadow: on ? "inset 0 0 0 2px var(--blue), var(--shadow)" : undefined, transition: "box-shadow .15s ease" }}>
                     <label className="row" style={{ gap: 12, cursor: "pointer", alignItems: "flex-start" }}>
                       <input type="checkbox" aria-label={a.title} checked={on} disabled={working} onChange={toggle} style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
-                      {cover ? <ThumbFit url={cover} /> : <span style={{ width: 96, height: 72, borderRadius: 10, background: "var(--fill2)", flex: "none" }} />}
+                      {cover ? <ThumbFit url={cover} /> : <span style={{ width: 96, height: 72, borderRadius: 10, background: "var(--tint)", flex: "none" }} />}
                       <span className="f1" style={{ minWidth: 0 }}>
                         <span className="t" style={{ display: "block", fontWeight: 700 }}>{a.title}</span>
                         <span className="m" style={{ display: "block", marginTop: 2 }}>사진 {a.photo_ids.length}장</span>
@@ -307,7 +309,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
                         {editing !== i && <span className="m" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", marginTop: 4, color: "var(--ink2)" }}>{a.text}</span>}
                         {on && !working && editing !== i && <button type="button" onClick={(e) => { e.preventDefault(); setEditing(i); }} style={{ marginTop: 6, color: "var(--blue)", fontWeight: 700, fontSize: 14, display: "inline-flex", alignItems: "center", gap: 4 }}>{I_PEN} 문장 고치기</button>}
                       </span>
-                      <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: on ? "var(--blue)" : "transparent", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)", color: "#fff", transition: "background .15s ease" }}>
+                      <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: on ? "var(--blue-fill)" : "transparent", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)", color: "#fff", transition: "background .15s ease" }}>
                         {on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
                       </span>
                     </label>
@@ -318,7 +320,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
                       </>
                     ) : (
                       <>
-                        {a.check_note && <AiLine who="사진 AI">{a.check_note}</AiLine>}
+                        {a.check_note && <AiLine who={AGENT.photo}>{a.check_note}</AiLine>}
                       </>
                     ))}
                   </section>
@@ -343,7 +345,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
 /** 활동 후보 사진: 잘리지 않게 칸 안에 통째로(세로·가로 사진이 섞여 있다) */
 function ThumbFit({ url }: { url: string }) {
   const src = usePhotoUrl(url).data;
-  return <span style={{ width: 96, height: 72, borderRadius: 10, background: "var(--fill)", flex: "none", overflow: "hidden", display: "grid", placeItems: "center" }}>{src && <img src={src} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />}</span>;
+  return <span style={{ width: 96, height: 72, borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", flex: "none", overflow: "hidden", display: "grid", placeItems: "center" }}>{src && <img src={src} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />}</span>;
 }
 
 /* ③ 초안 만드는 중: GET /daily-notes/drafts/{input_id}를 1.5초마다 본다 */
@@ -372,14 +374,14 @@ function DraftProgress({ inputId }: { inputId: string }) {
   }, [st, cls, today, qc, nav]);
   if (st === "failed" || job.isError) return (
     <section className="card">
-      <AiLine who="알림장 AI" tone="warn">초안을 준비하지 못했어요.</AiLine>
+      <AiLine who={AGENT.note} tone="warn">초안을 준비하지 못했어요.</AiLine>
       <button type="button" className="btn" disabled={retry.isPending || job.isFetching} onClick={st === "failed" ? () => retry.mutate() : () => void job.refetch()}>
         {retry.isPending ? "다시 요청하는 중" : st === "failed" ? "초안 만들기 다시 시도" : "진행 상태 다시 확인"}
       </button>
       {retry.isError && <p className="cap" role="alert">다시 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
     </section>
   );
-  return <div role="status"><AiLine who="알림장 AI">{kids ? `${kids}명` : "아이별"} 초안을 쓰고 있어요. 다 쓰면 확인할 곳을 보여 드려요.</AiLine></div>;
+  return <OnState mood="working" status title={`${AGENT.note}가 ${kids ? `${kids}명` : "아이별"} 초안을 쓰고 있어요`} sub="다 쓰면 확인할 곳을 보여 드려요." />;
 }
 
 export function SendPreview({ notes }: { notes: TodayNote[] }) {
@@ -404,7 +406,7 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
         }),
       }),
     onSuccess: ({ note }) => {
-      qc.setQueryData<TodayNote[]>(queryKey, (current) => current?.map((item) => item.id === note.id ? note : item));
+      qc.setQueryData<NotePage>(queryKey, replaceNote(note));
       setEditing(null);
     },
     onError: (error) => {
@@ -421,7 +423,7 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
     onMutate: () => setErr(""),
     mutationFn: async () => {
       // 검사에 통과한 draft도 서버에서 ready로 확인한 뒤에만 보낼 수 있다.
-      const latest = await notesQueryOptions(cls, today).queryFn();
+      const latest = await fetchNotes(cls, today);
       const previewedVersions = new Map(notes.map((n) => [n.id, n.version]));
       if (latest.length !== notes.length || latest.some((n) =>
         previewedVersions.get(n.id) !== n.version || n.open_checks.length > 0 || n.status === "needs_check"

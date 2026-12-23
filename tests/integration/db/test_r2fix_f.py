@@ -12,6 +12,7 @@ from tests.integration.db import test_a_reply as reply
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_sources import ORG
 from tests.integration.db.test_cards import BASE, auth
+from tests.integration.db.test_fx_note_record_lock import observation_clock as observation_clock
 from tests.integration.db.test_consultations import future_day
 from tests.integration.db.test_request_lock_timeout import cards_of
 
@@ -108,16 +109,18 @@ def test_only_latest_parent_questions(db_client, seeded_db, evidence, monkeypatc
 
 
 @pytest.mark.parametrize("deleted", [True, False])
-def test_observation_at_save(seeded_db, monkeypatch, deleted):
+def test_observation_at_save(seeded_db, monkeypatch, deleted, observation_clock):
     from app.modules.daily_records import records
     from tests.integration.db.test_a_sources import PARENT
 
     with seeded_db.begin() as conn:
         rid = reply.start(conn, body="[TEST] 오늘 친구랑 잘 지냈나요?")
+        conn.execute(text("UPDATE request_messages SET created_at=:at WHERE request_id=:rid"),
+                     dict(at=observation_clock, rid=rid))
         ref = conn.scalar(text("""
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
             VALUES (:org,:room,:child,:day,'[TEST] 같이 그림을 그렸어요',:teacher) RETURNING id
-        """), dict(org=ORG, room=PARENT.classroom_id, child=seed.CHILD, day=PARENT.today, teacher=seed.TEACHER))
+        """), dict(org=ORG, room=PARENT.classroom_id, child=seed.CHILD, day=observation_clock.date(), teacher=seed.TEACHER))
     quote = "그림을 그렸어요"
     reply.model(monkeypatch, lambda data: dict(text=quote, evidence=[
         dict(chunk_id=None, source="daily_record", record_id=str(ref), quote=quote)]))

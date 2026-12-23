@@ -1,12 +1,41 @@
 """[제안] DB 의존성 없이 날짜 추출·반 범위를 두 백엔드에 같이 적용해요."""
 
 import re
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime, timedelta
+from functools import cache, lru_cache
+from uuid import uuid5
 
+from agents.dates import dated
 from agents.guardrails.injection import suspicious_chunk
-from app.core.schedule import KST
+from app.core import schedule
+from app.core.schedule import KST, deliver_after, working_day
 from app.modules.documents.conflicts import extract_facts
 from app.modules.documents.parsing import Chunk, DocumentMeta, ParsedDocument
+
+
+def affects_calendar(*doc_types):
+    return any(kind in ("schedule", "notice") for kind in doc_types)
+
+
+def parsed_document(doc):
+    meta = {k: doc[k] for k in ("title", "doc_type", "visibility", "source", "is_virtual")}
+    meta["effective_from"] = doc["effective_from"] or doc["created_at"].astimezone(KST).date()
+    return ParsedDocument(DocumentMeta(id=str(doc["id"]), kindergarten_id=str(doc["org_id"]),
+                          classroom_keys=tuple(map(str, doc["classroom_ids"])), **meta), "", doc["content_sha256"],
+                          tuple(Chunk(c["chunk_index"], c["location"] or "", c["content"]) for c in doc["chunks"]))
+
+
+@lru_cache(maxsize=256)
+def _dates(parsed):
+    """자료 글이 그대로면 답도 같아서, 달력을 열 때마다 다시 찾지 않고 기억해 둬요."""
+    chunks = tuple(c for c in parsed.chunks if not suspicious_chunk(c.content))
+    found = []
+    for fact in extract_facts(replace(parsed, chunks=chunks)):
+        if fact.kind == "date":
+            first, span, last = fact.value.partition("~")
+            found.append((fact, date.fromisoformat(first), date.fromisoformat(last) if span else None))
+    return tuple(found)
 
 
 def items(user, documents, start, end):
@@ -17,27 +46,74 @@ def items(user, documents, start, end):
     result = []
     for doc in documents:
         if doc["org_id"] != user.org_id or doc["status"] != "active" or doc["ingest_status"] != "succeeded" \
-                or doc["doc_type"] not in ("schedule", "notice"):
+                or not affects_calendar(doc["doc_type"]):
             continue
         if (user.role == "parent" and doc["visibility"] == "staff") or (
                 user.role != "director" and doc["classroom_ids"] and not set(classes).intersection(doc["classroom_ids"])):
             continue
-        meta = {k: doc[k] for k in ("title", "doc_type", "visibility", "source", "is_virtual")}
-        meta["effective_from"] = doc["effective_from"] or doc["created_at"].astimezone(KST).date()
-        parsed = ParsedDocument(DocumentMeta(id=str(doc["id"]), kindergarten_id=str(doc["org_id"]),
-                                classroom_keys=(), **meta), "", doc["content_sha256"], tuple(
-            Chunk(c["chunk_index"], c["location"] or "", c["content"]) for c in doc["chunks"]
-            if not suspicious_chunk(c["content"])))  # 검색처럼 의심 조각은 일정에도 안 보임(T55 G-6)
-        for fact in extract_facts(parsed):
-            if fact.kind != "date":
-                continue
-            first, span, last = fact.value.partition("~")
-            day, until = date.fromisoformat(first), date.fromisoformat(last) if span else None
+        for fact, day, until in _dates(parsed_document(doc)):
             if day <= end and (until or day) >= start:
                 result.append({"date": day, "end_date": until, "title": fact.label, "document_id": doc["id"],
                                "document_title": fact.document_title, "location": fact.location})
     result.sort(key=lambda r: (r["date"], r["title"], r["document_title"], r["location"]))
     return {"items": merged(result)}
+
+
+def _times(day):
+    opening, closing = schedule.settings.work_hours
+    previous = day - timedelta(days=1)
+    while not working_day(previous):
+        previous -= timedelta(days=1)
+    start = datetime.combine(previous, opening, KST)
+    yield "supplies", "준비물", start
+    yield "eve", "전날 안내", max(start, datetime.combine(previous, closing, KST) - timedelta(hours=2))
+    yield "event", "당일 일정", datetime.combine(day, opening, KST)
+
+
+def reminders(documents, teachers, now, *, lookup, connection=None):
+    """활성 자료를 달력과 같이 합쳐 교사 확인만 예약한다. 보호자 안내는 사람이 결정한다."""
+    from agents.compare.design_a.ports import event_check
+
+    rows = []
+    for doc in documents:
+        if not affects_calendar(doc.meta.doc_type) or doc.meta.source != "uploaded":
+            continue
+        for fact, day, until in _dates(doc):
+            if day < now.date() or not fact.label:
+                continue
+            source = dict(id=fact.document_id, source=doc.meta.doc_type, content=fact.text)
+            rows.append(dict(date=day, end_date=until, title=fact.label, document_id=fact.document_id,
+                             document_title=fact.document_title, location=fact.location, rooms=doc.meta.classroom_keys,
+                             invalid=bool(event_check([source], fact.text, day)["conflicts"])))
+    # 같은 일정이 여러 자료에 있으면 요일 충돌이 있는 자료가 한 건이라도 있는지 먼저 본다.
+    rows.sort(key=lambda row: (not row["invalid"], row["rooms"], row["document_id"]))
+
+    @cache
+    def by_room(room):
+        # 같은 교사가 맡더라도 서로 다른 반의 동명 행사는 충돌하지 않는다.
+        return merged(r for r in rows if not r["rooms"] or room in r["rooms"])
+
+    quiet_hours = cache(lookup)
+    result = {}
+    for teacher in teachers:
+        uid = teacher["id"]
+        rooms = {str(c["id"]) for c in teacher["classrooms"]}
+        events = (event for room in rooms or {None} for event in by_room(room))
+        for event in events:
+            if event["conflict"] or event["invalid"]:
+                continue
+            day, title = event["date"], event["title"]
+            audience = ",".join(sorted(event["rooms"])) or "all"
+            event_id = uuid5(uid, f"{day}:{event['end_date']}:{''.join(title.split())}")
+            for stage, task, at in _times(day):
+                after = deliver_after(max(at, now), "teacher", user_id=uid, connection=connection, lookup=quiet_hours)
+                if after.date() > day or (stage != "event" and after.date() == day):
+                    continue
+                key = f"calendar:{audience}:{event_id}:{stage}"
+                result[key] = dict(recipient_id=uid, kind="needs_info", title=f"행사 {task} 확인",
+                                   body=f"{dated(day)} {title} · {task} 확인이 필요해요.", deliver_after=after,
+                                   dedupe_key=key)
+    return result
 
 
 def merged(rows):

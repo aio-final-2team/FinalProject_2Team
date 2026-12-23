@@ -14,6 +14,7 @@ from agents.graphs.role_worker import consultation_items, handoff_items, run_wor
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, keep_trace
+from app.modules.orchestration import flow_audit
 from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.requests.supervisor import classify_items, record_classification, safe_body
@@ -24,7 +25,7 @@ def _assign(model, instruction, allowed):
     if model:
         try:
             data = dict(jobs_available=sorted(allowed), instruction=mask_nested(instruction))
-            proposal = model.json('자료 instruction에서 필요한 업무만 골라 {"jobs":["업무 코드"]}로 답한다.',
+            proposal = model.json('자료 instruction에서 필요한 업무만 골라 JSON {"jobs":["업무 코드"]}로 답한다.',
                                   json.dumps(data, ensure_ascii=False))
             jobs = proposal.get("jobs") if isinstance(proposal, dict) else None
             if isinstance(jobs, list) and jobs and all(isinstance(j, str) and j in allowed for j in jobs):
@@ -122,12 +123,6 @@ def _save(ports, event, claim, result, inputs):
             public = item.work_type == event.request_type and draft.kind in ("reply_draft", "consult_slots")
             card = ports.cards.save_card(*args, draft) if public else None
             ports.cards.save_review(*args, draft, card_id=card)
-        if (drafts and event.source_kind == "request" and inputs.get("handoff_item") == item
-                and req.get("status") == "classified"):
-            # 내부안만 있어도 검토 대기다. 공개 카드가 없어 접수 스트림이 분류 중에 머물지 않게 한다.
-            from app.modules.requests.events import set_status
-
-            set_status(conn, req, "awaiting_review", action="checked", dispatch_id=str(key))
         reasons = [mask_sensitive(r.reason) for r in result.reports if r.needed == "human"]
         if reasons:
             ports.cards.save_review(*args, CardDraft("director_report", "human", {"summary": " / ".join(reasons)}))
@@ -135,6 +130,22 @@ def _save(ports, event, claim, result, inputs):
             payload = {"summary": " / ".join(mask_sensitive(h.reason) for h in review_holds),
                        "hold_codes": [h.code for h in review_holds]}
             ports.cards.save_review(*args, CardDraft("director_report", item.work_type, payload))
+        ports.store.summarize(conn, org, event)
+
+
+def _review_pending(ports, event, claim, result):
+    """전체 저장이 성공한 뒤, 최신 입력의 내부안만 검토 대기로 전환한다."""
+    if (event.source_kind != "request" or result.item.work_type == event.request_type
+            or not (result.cards or result.needs_info)):
+        return
+    from app.modules.requests.events import set_status
+    from app.modules.requests.ports import latest_parent_version
+
+    with ports.transaction() as conn:
+        req = ports.requests.get_request(conn, event.org_id, event.source_id, lock=True)
+        if (req.get("status") == "classified"
+                and latest_parent_version(ports.requests.messages(conn, event.org_id, event.source_id)) == event.input_version):
+            set_status(conn, req, "awaiting_review", action="checked", dispatch_id=str(claim.dispatch_id))
 
 
 def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until: datetime, body="", parallel=True,
@@ -221,6 +232,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     if stop and stop.code == "H6" and stop.hold:
                         ports.store.add_hold(conn, org, key, result.holds[0])
                     if (stop and stop.skip_worker) or fields.get("intent") == "notice":
+                        results[item] = replace(result, audit=dict(result.audit, excluded=not stop or stop.code == "H7"))
                         skipped.add(item)
                         continue
                     start, end = item.evidence_span or (0, len(masked))
@@ -266,7 +278,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     # 영민님의 마지막 점검은 이 자리에 연결한다.
     if active:
         for result in ports.final_check(incident, active):
-            results[result.item] = result
+            results[result.item] = flow_audit.checked(result, ports.final_check)
     errors = []
     linked = set()
     for group in bundles:
@@ -279,7 +291,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     linked.update(r.item for _, r in parts)
             except Exception as exc:
                 errors.append(exc)
-    for item, result in results.items():
+    # 원 업무의 공개 카드를 먼저 저장하고, 내부안 전이는 전체 저장 뒤로 미룬다.
+    for item, result in sorted(results.items(), key=lambda pair: pair[0].work_type != kind):
         if item in linked:
             continue
         try:
@@ -288,4 +301,6 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
             errors.append(exc)
     if errors:
         raise ExceptionGroup("항목 저장 실패", errors)
+    for item, result in results.items():
+        _review_pending(ports, incident, claims[item], result)
     return tuple(results.values())

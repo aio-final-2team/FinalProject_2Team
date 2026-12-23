@@ -1,6 +1,8 @@
 """고아 사진 정리와 퇴소 관리 작업이 고를 것만 고르고, 시키기 전에는 아무것도 바꾸지 않는지 본다."""
 
+import logging
 import os
+import time
 from dataclasses import replace
 
 import pytest
@@ -96,6 +98,52 @@ def test_sweep_lists_only_orphans_and_deletes_them_only_with_apply(media_root, s
     assert remaining == sorted([f"{seed.demo_id(f'f0{n}')}.jpg" for n in range(1, 5)]
                                + ["fresh.png", "link.png", "meals", "mock", "profiles", "videos"])
     assert video.exists() and outside.exists() and media_sweep.sweep(apply=True) == []
+
+
+def test_daily_sweep_deletes_only_day_old_files_without_a_row(media_root, seeded_db, monkeypatch, caplog):
+    from app import worker
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, data_backend="db", run_in="worker"))
+    with seeded_db.begin() as connection:
+        for name, status in (("[TEST]ready.jpg", "ready"), ("[TEST]removed.jpg", "removed"), ("[TEST]today.jpg", "removed")):
+            connection.execute(text("""INSERT INTO class_photos(org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,
+                size_bytes,sha256,status) VALUES (:org,:room,:teacher,current_date,:path,'image/jpeg',1,repeat('0',64),:status)"""),
+                {"org": seed.ORG, "room": seed.CLASS_STAR, "teacher": seed.TEACHER, "path": name, "status": status})
+        live = [seeded for table, column in (("feed_photos", "storage_path"), ("children", "profile_photo_path"), ("meal_photos", "storage_path"))
+                for seeded in connection.scalars(text(f"SELECT {column} FROM {table} WHERE {column} IS NOT NULL"))]
+    for name in live:
+        assert (media_root / name).is_file()
+        os.utime(media_root / name, (1, 1))
+    recording = old(media_root / "consultations" / "[TEST]recording.webm")
+    ready, removed = old(media_root / "[TEST]ready.jpg"), old(media_root / "[TEST]removed.jpg")
+    reset = old(media_root / "[TEST]row-gone-after-reset.jpg")
+    today = old(media_root / "[TEST]today.jpg")
+    os.utime(today, (time.time() - 82800,) * 2)  # 23시간 전
+
+    caplog.set_level(logging.INFO, logger=worker.__name__)
+    assert worker.orphan_media() == 2
+    assert not removed.exists() and not reset.exists()
+    assert ready.exists() and today.exists() and recording.exists()
+    assert all((media_root / name).is_file() for name in live)
+    assert "count=2" in caplog.text and "[TEST]" not in caplog.text  # 파일 이름은 로그에 남기지 않아요.
+    assert worker.orphan_media() == 0 and today.exists()
+    os.utime(today, (time.time() - 90000,) * 2)
+    assert worker.orphan_media() == 1 and not today.exists()
+
+
+def test_daily_sweep_stops_when_it_would_delete_more_than_it_keeps(media_root, seeded_db, monkeypatch, caplog):
+    from app import worker
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, data_backend="db", run_in="worker"))
+    with seeded_db.begin() as connection:
+        live = media_sweep.live_paths(connection) | media_sweep.live_profiles(connection) | media_sweep.live_videos(connection)
+    kept = sum((media_root / name).is_file() for name in live)
+    strays = [old(media_root / f"[TEST]{number}.jpg") for number in range(kept + 1)]
+    assert kept and media_sweep.sweep() == sorted(path.name for path in strays)
+
+    assert worker.orphan_media() == 0 and all(path.exists() for path in strays)
+    assert [record.levelname for record in caplog.records if "정리 멈춤" in record.message] == ["ERROR"]
+    assert f"delete={kept + 1} keep={kept}" in caplog.text and "[TEST]" not in caplog.text
+    strays.pop().unlink()  # 수가 같으면 지워요.
+    assert worker.orphan_media() == kept and not any(path.exists() for path in strays)
 
 
 @pytest.mark.parametrize("name", ["../outside.png", "/etc/hostname", "mock/../../outside.png", "."])

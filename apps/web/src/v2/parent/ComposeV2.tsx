@@ -2,7 +2,8 @@
    다른 점: 아이 앨범에서 고른 사진을 미리 넣어 열 수 있다(12/22 성주: 선생님에게 받은 내 아이 사진을 쉽게 올리기). */
 import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "@/api/client";
-import { MAX_PHOTOS, MAX_PHOTO_BYTES, PHOTO_TYPES, useCreatePost, type Lane } from "@/api/feed";
+import { MAX_PHOTOS, PHOTO_TYPES, useCreatePost, type Lane } from "@/api/feed";
+import { PhotoFileError } from "@/lib/photoFile";
 import { useToast } from "@/components/Toast";
 import { Ic } from "./ParentV2Layout";
 
@@ -28,7 +29,6 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
     const next = [...files];
     for (const f of Array.from(list)) {
       if (!PHOTO_TYPES.includes(f.type)) { setErr("사진은 jpg, png, webp만 올릴 수 있어요"); continue; }
-      if (f.size > MAX_PHOTO_BYTES) { setErr("사진 한 장은 5MB까지 올릴 수 있어요"); continue; }
       if (next.length >= MAX_PHOTOS) { setErr(`사진은 ${MAX_PHOTOS}장까지 올릴 수 있어요`); break; }
       next.push(f);
       setErr("");
@@ -42,6 +42,7 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
       {
         onSuccess: () => { toast({ kind: "ok", title: "올렸어요", sub: laneLabel }); onClose(); },
         onError: (e) => {
+          if (e instanceof PhotoFileError) { setErr(e.message); return; }
           if (e instanceof ApiError && e.status === 403) setErr("여기에는 글을 올릴 수 없어요. 내 반이나 내 원에서만 올릴 수 있어요.");
           else if (e instanceof ApiError && (e.status === 413 || e.status === 422)) setErr("글이나 사진을 올리지 못했어요. 사진은 10장까지, 한 장에 5MB까지 올릴 수 있어요.");
           else setErr("올리지 못했어요. 연결을 확인하고 다시 눌러 주세요.");

@@ -32,7 +32,7 @@ def test_inquiry_names_are_local_through_search_write_check_and_rewrite(seeded_d
     references = dict(memories=[{"content": "노을과 바다에게 안내해요"}], preferences=[{"content": "하늘이의 선택"}],
                       child_notes=[{"detail": {"text": "바다가 물었어요"}}],
                       prior_answer={"id": "노을", "question": question, "answer": "노을과 바다에게 알려요"})
-    monkeypatch.setattr(answer, "references", lambda _: references)
+    monkeypatch.setattr(answer, "references", lambda req, **_: references)
     calls, searches = [], []
     read = reply.documents
 

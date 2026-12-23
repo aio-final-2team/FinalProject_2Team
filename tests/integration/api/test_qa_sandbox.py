@@ -59,9 +59,15 @@ def login(client, tag="sj", role="teacher01"):
 
 
 def snapshot(org):
+    # access_logs는 이 시험이 보내는 읽기·초기화 요청 자신이 남기는 서비스 기록이라 견본·복원 비교에서 빼요.
     with transaction() as connection:
         return {table: sorted([dict(row) for row in connection.execute(text(f"SELECT * FROM {table} WHERE org_id=:org"),
-                {"org": org}).mappings()], key=lambda row: str(sorted(row.items()))) for table in qa_orgs.DELETE_ORDER}
+                {"org": org}).mappings()], key=lambda row: str(sorted(row.items())))
+                for table in qa_orgs.DELETE_ORDER if table != "access_logs"}
+
+
+def counted(deleted):
+    return {table: count for table, count in deleted.items() if table != "access_logs"}
 
 
 def create(client, headers, tag="sj", trace=None):
@@ -92,7 +98,9 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         assert len(current_rooms) == 1 and rooms.isdisjoint(current_rooms)
         rooms.update(current_rooms)
         # QA 원에는 가입 중간 상태(초대 10·연결 요청 4·가입 계정 소속 3)가 더 있어요.
-        assert {t: len(rows) for t, rows in current.items()} == {t: len(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
+        # 근무 시간 밖에 시드한 알림은 보류 사건(0046)을 하나씩 더 남겨요. 시각에 따라 달라지는 사건은 세지 않아요.
+        stable = lambda rows: sum(r.get("action") != "notification_deferred" for r in rows)  # noqa: E731
+        assert {t: stable(rows) for t, rows in current.items()} == {t: stable(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
         assert {u["display_name"] for u in current["users"] if u["account_id"] is None} == {u["display_name"] for u in demo["users"]}
     with transaction() as connection:
         connection.execute(text("UPDATE children SET display_name='[TEST] 유지' WHERE id=:id"),
@@ -147,7 +155,7 @@ def test_reset_restores_all_tables_and_keeps_other_org_rows_and_token(client, qa
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["org_name"] == "QA 성주 원"
-    assert body["deleted"] == {table: len(rows) for table, rows in before.items()}
+    assert counted(body["deleted"]) == {table: len(rows) for table, rows in before.items()}
     assert body["seeded"] == {table: len(initial[table]) for table in ("users", "children", "documents")}
     after = snapshot(org)
     assert {t: len(r) for t, r in after.items()} == {t: len(r) + (t == "events") for t, r in initial.items()}
@@ -197,7 +205,7 @@ def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monk
         assert snapshot(org) == before
     response = client.post(RESET, headers=headers)
     assert response.status_code == 200, response.text
-    assert response.json()["deleted"] == {t: len(rows) for t, rows in before.items()}
+    assert counted(response.json()["deleted"]) == {t: len(rows) for t, rows in before.items()}
     after = snapshot(org)
     # 시드 모임만 남고, QA 중에 만든 모임·참석·읽음은 사라져요.
     for table in ("class_meetups", "class_meetup_slots", "class_meetup_rsvps", "class_missed_reads"):
@@ -317,7 +325,14 @@ def test_error_trace_is_safe_and_bounded_and_scoped(client, monkeypatch, request
         request_id.qa_errors.clear()
 
 
-def test_mock_reset_empty_trace_validation_and_info(client, teacher, parent, monkeypatch):
+def test_mock_reset_empty_trace_validation_and_info(client, monkeypatch):
+    from app.mock import accounts, consents as mock_consents, request_actions
+
+    monkeypatch.setattr(backend, "accounts", accounts)
+    monkeypatch.setattr(backend, "users", store)
+    monkeypatch.setattr(backend, "consents", mock_consents)
+    monkeypatch.setattr(backend, "request_actions", request_actions)
+    teacher, parent = login(client, ""), login(client, "", "parent01")
     for module in (qa_reset, qa_sandbox):
         monkeypatch.setattr(module, "settings", replace(config.settings, qa_tools=True, data_backend="mock"))
     assert client.post(RESET, headers=teacher).status_code == 404
@@ -336,7 +351,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0037"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0051"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -357,11 +372,42 @@ def test_console_page_only_on_qa_server(client, qa_db, monkeypatch):
     page = client.get(BASE + "/qa/console")
     assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
     assert "유치온 QA 도구" in page.text and "/qa/sandbox/reset" in page.text
+    assert "5. 가상 상담 녹음 올리기" in page.text
+    url = BASE + "/qa/fixtures/consult-audio/"
+    for name in ("consult-01.mp3", "consult-02.mp3"):
+        audio = client.get(url + name)
+        assert name in page.text and audio.status_code == 200 and audio.headers["content-type"] == "audio/mpeg"
+        assert audio.content == (qa_sandbox.FIXTURES / name).read_bytes()
+    for name in ("missing.mp3", "scripts.json", "../scripts.json", "%2e%2e%2fconsult-01.mp3"):
+        assert client.get(url + name).status_code == 404
     assert "/qa/console" not in client.get("/openapi.json").json()["paths"]
     off = replace(qa_db, qa_tools=False)
     for module in (qa_sandbox, qa_reset):
         monkeypatch.setattr(module, "settings", off)
     assert client.get(BASE + "/qa/console").status_code == 404
+    assert client.get(url + "consult-01.mp3").status_code == 404
+
+
+def test_console_uses_teacher_booking_and_recording_api(client, qa_db, monkeypatch):
+    from app.core import consultation_notes, jobs
+    from app.modules.cards import card_views
+    from app.modules.consultations import notes as recordings
+    monkeypatch.setattr(backend, "card_views", card_views)
+    monkeypatch.setattr(backend, "consultation_notes", recordings)
+    monkeypatch.setattr(consultation_notes, "settings", replace(qa_db, consultation_analyzer="stub"))
+    monkeypatch.setattr(jobs, "settings", replace(qa_db, run_in="api"))
+    headers = login(client)
+    cards = client.get(BASE + "/cards?filter=done&kind=consult_slots&assignee=me&request_type=consultation&size=100&page=1",
+                       headers=headers).json()["items"]
+    rid = str(qa_id("sj", seed.demo_id("7b1")))
+    assert rid in {card["request_id"] for card in cards}
+    booking = client.get(BASE + "/requests/" + rid, headers=headers).json()["consultation"]["booking"]
+    url = BASE + "/consultations/" + booking["id"]
+    audio = client.get(BASE + "/qa/fixtures/consult-audio/consult-01.mp3").content
+    accepted = client.post(url + "/recordings", headers=headers, files={"file": ("consult-01.mp3", audio, "audio/mpeg")})
+    assert accepted.status_code == 202, accepted.text
+    assert client.get(url + "/note", headers=headers).json()["status"] == "draft"
+
 
 def test_empty_password_or_disabled_seed_leaves_demo_intact(seeded_db, monkeypatch):
     before = snapshot(seed.ORG)

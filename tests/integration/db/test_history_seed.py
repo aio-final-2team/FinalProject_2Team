@@ -57,6 +57,82 @@ def test_rerun_adds_nothing_and_screens_are_filled(lived):
     assert counts["consultation_notes"] == 4 and counts["class_meetups"] == 4 and counts["bus_runs"] == 10
 
 
+def note_rows():
+    """알림장과 그 이력·알림을 알림장 ID별 원문 그대로 모아요."""
+    return {table: {row["key"]: row["body"] for row in rows(f"""
+        SELECT t.id AS key,to_jsonb(t)::text AS body FROM {table} t WHERE t.org_id=:org AND {where}""")}
+        for table, where in (("daily_notes", "true"), ("events", "daily_note_id IS NOT NULL"),
+                             ("notifications", "kind='note_sent'"))}
+
+
+def seed_with_one_sun_child(monkeypatch, tmp_path):
+    """[TEST] 햇님반이 바다 한 명이던 때 이미 시드한 DB를 흉내 내요."""
+    monkeypatch.setattr(media, "settings", replace(config.settings, media_dir=str(tmp_path)))
+    before = [c for c in seed.CHILDREN if c["classroom_id"] != seed.CLASS_SUN or c["id"] == seed.CHILD_OTHER]
+    with monkeypatch.context() as patch, transaction() as connection:
+        patch.setattr(seed, "CHILDREN", before)
+        seed_documents(connection)
+        history.seed_notes(connection, history.school_days(ON, 10))
+
+
+def refill():
+    with transaction() as connection:
+        history.seed_notes(connection, history.school_days(ON, 10))
+
+
+def test_new_sun_children_get_missing_notes_and_old_notes_stay(seeded_db, monkeypatch, tmp_path):
+    seed_with_one_sun_child(monkeypatch, tmp_path)
+    old = note_rows()
+    assert len(old["daily_notes"]) == 210
+    refill()
+    filled = note_rows()
+    for table, saved in old.items():
+        assert {key: filled[table][key] for key in saved} == saved  # 바다·별빛반 글은 한 글자도 그대로예요.
+    assert len(filled["daily_notes"]) == 400 and len(filled["events"]) == 800
+    notes = rows("""SELECT n.*,i.child_memos,i.activities FROM daily_notes n JOIN daily_note_inputs i ON i.id=n.input_id
+        WHERE n.org_id=:org""")
+    for note in notes:
+        lines = {line["key"]: line["value"] for line in note["content"]["items"]}
+        memos = [memo["memo"] for memo in note["child_memos"] if memo["child_id"] == str(note["child_id"])]
+        assert memos == [lines["child"]] and lines["day"] == note["activities"] and note["status"] == "sent"
+    for day in {note["note_date"] for note in notes}:
+        written = [line["value"] for note in notes if note["note_date"] == day
+                   for line in note["content"]["items"] if line["key"] == "child"]
+        assert len(written) == 40 == len(set(written))
+    before = snapshot()
+    refill()
+    assert snapshot() == before
+
+
+def test_fill_skips_teacher_days_and_withdrawn_children(seeded_db, monkeypatch, tmp_path):
+    seed_with_one_sun_child(monkeypatch, tmp_path)
+    days = history.school_days(ON, 10)
+    gone = next(c["id"] for c in seed.CHILDREN if c["classroom_id"] == seed.CLASS_SUN and c["id"] != seed.CHILD_OTHER)
+    values = {"org": seed.ORG, "sun": seed.CLASS_SUN}
+    with transaction() as connection:
+        # 첫날은 선생님이 활동 글을 고쳤고, 둘째 날은 선생님이 직접 만든 입력이에요.
+        connection.execute(text("""UPDATE daily_note_inputs SET activities='[TEST] 선생님이 고친 활동'
+            WHERE org_id=:org AND classroom_id=:sun AND note_date=:day"""), {**values, "day": days[0]})
+        connection.execute(text("""DELETE FROM notifications WHERE org_id=:org AND kind='note_sent' AND subject_id IN (
+            SELECT n.id FROM daily_notes n JOIN daily_note_inputs i ON i.id=n.input_id
+            WHERE i.classroom_id=:sun AND n.note_date=:day)"""), {**values, "day": days[1]})
+        for sql in ("""DELETE FROM events WHERE org_id=:org AND daily_note_id IN (SELECT n.id FROM daily_notes n
+                           JOIN daily_note_inputs i ON i.id=n.input_id WHERE i.classroom_id=:sun AND n.note_date=:day)""",
+                    """DELETE FROM daily_notes WHERE org_id=:org AND note_date=:day AND input_id IN (
+                           SELECT id FROM daily_note_inputs WHERE classroom_id=:sun)""",
+                    """UPDATE daily_note_inputs SET id=gen_random_uuid(),child_memos='[]'
+                           WHERE org_id=:org AND classroom_id=:sun AND note_date=:day"""):
+            connection.execute(text(sql), {**values, "day": days[1]})
+        connection.execute(text("UPDATE children SET withdrawn_at=now() WHERE org_id=:org AND id=:id"),
+                           {"org": seed.ORG, "id": gone})
+    refill()
+    counts = {row["note_date"]: row["count"] for row in rows("""SELECT n.note_date,count(*) FROM daily_notes n
+        JOIN daily_note_inputs i ON i.id=n.input_id WHERE n.org_id=:org AND i.classroom_id=:sun GROUP BY 1""",
+        sun=seed.CLASS_SUN)}
+    assert counts == {days[0]: 1, **{day: 19 for day in days[2:]}}
+    assert not rows("SELECT 1 FROM daily_notes WHERE org_id=:org AND child_id=:id", id=gone)
+
+
 def test_sun_has_a_different_note_for_each_child_every_day():
     assert len(history.NOTES) == 10
     for day in history.NOTES:

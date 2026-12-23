@@ -16,7 +16,7 @@ from app.core.account_auth import (
     read_kakao_link_token, read_phone_token, issue_kakao_link_token, withdrawal_account,
     issue_refresh_token, read_refresh_token,
 )
-from app.core import kakao
+from app.core import access_log, kakao
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.consents import complete
@@ -63,6 +63,8 @@ def account_login(account, user_id=None) -> LoginOut:
         member = backend.users.get_user(user_id)
         detail = _me(member).model_dump()
         access_token = issue_token(member)
+    if member is None:
+        access_log.mark(account=account.id)
     return LoginOut(access_token=access_token, account_token=issue_account_token(account),
                     account=_account_view(account), **detail, **issue_refresh_token(member, account))
 
@@ -144,6 +146,7 @@ def kakao_login(body: KakaoIn):
     account = backend.accounts.by_kakao(identity["kakao_id"])
     if account:
         return account_login(account)
+    access_log.mark(result="unlinked")
     return KakaoUnlinkedOut(kakao_link_token=issue_kakao_link_token(**identity), nickname=identity["nickname"])
 
 

@@ -39,7 +39,7 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}`;
 function WeekTabs({ items, value, onPick }: { items: { k: string; label: string; sub?: string }[]; value: string; onPick: (k: string) => void }) {
   return (
-    <div role="tablist" aria-label="기간" style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, 1fr)`, gap: 4, padding: 4, borderRadius: 14, background: "var(--fill2)" }}>
+    <div role="tablist" aria-label="기간" style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, 1fr)`, gap: 4, padding: 4, borderRadius: 14, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
       {items.map((t) => (
         <button key={t.k} type="button" role="tab" aria-selected={value === t.k} onClick={() => onPick(t.k)}
           style={{ padding: "7px 0", borderRadius: 10, background: value === t.k ? "var(--card)" : "transparent", boxShadow: value === t.k ? "var(--shadow)" : "none", color: "var(--ink)", display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
@@ -218,7 +218,7 @@ export function CalendarV2() {
                   style={{ height: 44, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
                   <span className="num" style={{ width: 30, height: 30, borderRadius: 15, display: "grid", placeItems: "center", fontSize: 15, fontWeight: isSel || isToday ? 700 : 500,
                     background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 ? "#D14343" : "var(--ink)" }}>{Number(d.slice(8))}</span>
-                  <span style={{ width: 5, height: 5, borderRadius: 3, background: warn ? "var(--lav)" : has ? "var(--blue)" : "transparent" }} />
+                  <span style={{ width: 5, height: 5, borderRadius: 3, background: warn ? "var(--lav)" : has ? "var(--blue-fill)" : "transparent" }} />
                 </button>
               );
             })}
@@ -271,7 +271,7 @@ export function ConsentsV2() {
         {rows.length > 0 && (
           <section className="card">
             <div className="row" style={{ alignItems: "baseline", gap: 6 }}><b className="num" style={{ fontSize: 26, letterSpacing: "-.02em" }}>{done}</b><span className="cap" style={{ fontSize: 14 }}>/ {rows.length}명 동의 완료</span></div>
-            <div style={{ height: 8, borderRadius: 4, background: "var(--fill2)", overflow: "hidden" }}><div style={{ width: `${(done / rows.length) * 100}%`, height: "100%", background: "var(--ok)", borderRadius: 4 }} /></div>
+            <div style={{ height: 8, borderRadius: 4, background: "var(--tint)", overflow: "hidden" }}><div style={{ width: `${(done / rows.length) * 100}%`, height: "100%", background: "var(--ok)", borderRadius: 4 }} /></div>
             <p className="cap">{rows.length - done > 0 ? `${rows.length - done}명은 보호자 동의가 아직 다 오지 않았어요.` : "모든 보호자가 동의했어요"}</p>
           </section>
         )}
@@ -407,6 +407,8 @@ export function NotificationsV2() {
   const open = (n: Notification) => {
     if (!n.read_at) read.mutate(n.id);
     if (n.kind === "care_requested" || n.kind === "cancelled") nav("/teacher/care");
+    /* 12/22 성주: 상담 종료 임박·늦어짐은 받은함이 아니라 상담 화면으로 */
+    else if ((n.kind === "consultation_ending" || n.kind === "consultation_delayed") && n.request_id) nav(`/teacher/consults/${n.request_id}`);
     else if (n.subject_type === "daily_note") nav("/teacher/notes/past");
     else if (n.subject_type === "card" && n.subject_id) nav(`/teacher/inbox/${n.subject_id}`);
     else nav("/teacher/inbox");
@@ -420,7 +422,7 @@ export function NotificationsV2() {
           <section className="card flush"><div className="list">
             {items.map((i) => (
               <button key={i.id} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => open(i)}>
-                <span style={{ width: 8, height: 8, borderRadius: 4, background: i.read_at ? "transparent" : "var(--blue)", flex: "none" }} />
+                <span style={{ width: 8, height: 8, borderRadius: 4, background: i.read_at ? "transparent" : "var(--blue-fill)", flex: "none" }} />
                 <div className="f1"><p className="t" style={{ fontWeight: i.read_at ? 500 : 700 }}>{i.title}</p>{i.body && <p className="m">{i.body}</p>}</div>
                 <span className="cap num">{kstHm(i.deliver_after)}</span>
               </button>

@@ -9,6 +9,9 @@ from sqlalchemy import text
 VERSION = "bge-m3@1"
 MODEL = "BAAI/bge-m3"
 _MODEL_LOCK = Lock()
+BATCH = 16  # 이보다 많은 글(자료 올릴 때의 조각들)은 따로 계산해서 문의 검색이 뒤에서 기다리지 않게 해요
+RECENT = 256  # 최근에 바꾼 글의 벡터를 이만큼 메모리에 둬요. 벡터는 글만으로 정해져서 다시 써도 같아요
+_waiting, _recent, _WAITING_LOCK, _ENCODE_LOCK = [], {}, Lock(), Lock()
 
 
 @lru_cache(maxsize=1)
@@ -34,8 +37,43 @@ def enabled() -> bool:
 
 
 def embed(texts: list[str]) -> list[list[float]]:
+    """문의 여러 건이 동시에 검색하면 각자 계산하며 코어를 다투지 않고, 앞 계산이 도는 동안 모인 것을 한 번에 계산해요.
+    곧 검색할 글들을 한꺼번에 넘겨 두면, 하나씩 검색할 때는 계산해 둔 벡터를 써요."""
     if not enabled():
         return []
+    if len(texts) > BATCH:
+        return _encode(texts)
+    with _WAITING_LOCK:
+        found = {value: _recent[value] for value in texts if value in _recent}
+    missing = [value for value in dict.fromkeys(texts) if value not in found]
+    if missing:
+        vectors = _together(missing)
+        if len(vectors) != len(missing):
+            return []
+        found |= zip(missing, vectors)
+        with _WAITING_LOCK:
+            _recent.update(zip(missing, vectors))
+            while len(_recent) > RECENT:
+                _recent.pop(next(iter(_recent)))
+    return [found[value] for value in texts]
+
+
+def _together(texts):
+    job = {"texts": texts}
+    with _WAITING_LOCK:
+        _waiting.append(job)
+    with _ENCODE_LOCK:
+        if "vectors" not in job:  # 앞 사람이 내 것까지 계산해 줬으면 바로 돌아가요
+            with _WAITING_LOCK:
+                jobs = _waiting[:]
+                _waiting.clear()
+            vectors = _encode([value for each in jobs for value in each["texts"]])
+            for each in jobs:
+                each["vectors"], vectors = vectors[:len(each["texts"])], vectors[len(each["texts"]):]
+    return job["vectors"]
+
+
+def _encode(texts):
     try:
         vectors = _model().encode(texts, normalize_embeddings=True)
         return [[float(value) for value in vector] for vector in vectors]

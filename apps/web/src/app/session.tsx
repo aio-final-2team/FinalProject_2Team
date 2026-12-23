@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, getRefresh, refreshSession, setRefresh, setToken, type Refreshed } from "@/api/client";
 import { switchMembership, type AccountInfo, type LoginOut, type Membership } from "@/api/account";
 import type { Role } from "@/domain/types";
+import { RestoreFailed } from "@/components/RestoreFailed";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
 export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; /** 담임 반 이름 (#439). 서버가 주기 전에는 없다 */ classrooms?: { id: string; name: string }[] };
@@ -53,6 +54,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<AccountSession | null>(readAccount);
   /* 탭·앱을 다시 열었는데 이번 탭 로그인이 없고 재발급 토큰이 있으면, 로그인 화면 대신 먼저 복원을 시도한다(#444) */
   const [restoring, setRestoring] = useState(() => !read() && !!getRefresh());
+  /* 복원이 끊김·서버 오류로 실패했을 때의 오류. 로그인이 풀린 것이 아니라서 로그인 화면으로 보내지 않는다 */
+  const [restoreError, setRestoreError] = useState<unknown>(null);
   /* 계정이 바뀌면 화면 캐시(목록·사진)를 비운다. 같은 탭에서 다른 원으로 들어가도 앞 원 데이터가 보이지 않게 */
   const qc = useQueryClient();
   const keepAccount = (a: AccountSession | null) => {
@@ -87,11 +90,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   };
   useEffect(() => {
     if (!restoring) return;
-    void refreshSession().then((r) => {
-      if (r) acceptLogin(r as unknown as LoginOut, false);
-      setRestoring(false);
-    });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    refreshSession().then(
+      (r) => {
+        if (r) acceptLogin(r as unknown as LoginOut, false);
+        setRestoreError(null);
+        setRestoring(false);
+      },
+      (e: unknown) => {
+        setRestoreError(e ?? new Error());
+        setRestoring(false);
+      },
+    );
+  }, [restoring]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 인터넷이 돌아오면 누르지 않아도 한 번 다시 시도한다 */
+  useEffect(() => {
+    if (!restoreError) return;
+    const h = () => setRestoring(true);
+    window.addEventListener("online", h);
+    return () => window.removeEventListener("online", h);
+  }, [restoreError]);
   /* 다른 요청이 재발급하면 최신 사용자·계정 정보로 맞춘다 */
   useEffect(() => {
     const h = (e: Event) => acceptLogin((e as CustomEvent<Refreshed>).detail as unknown as LoginOut, false);
@@ -136,7 +153,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     setUser(null);
     setAccount(null);
+    setRestoreError(null);
   };
+  if (restoreError) return <RestoreFailed error={restoreError} retrying={restoring} onRetry={() => setRestoring(true)} onOther={signOut} />;
   /* 복원하는 동안은 로그인 화면으로 튕기지 않게 잠깐 비워 둔다(재발급 한 번, 20초 안) */
   if (restoring) return null;
   return <Ctx.Provider value={{ role: user?.role ?? null, user, account, signIn, acceptLogin, startAccount: keepAccount, switchTo, signOut, setConsentsComplete }}>{children}</Ctx.Provider>;

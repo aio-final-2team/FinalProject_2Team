@@ -72,7 +72,7 @@ function Part({ c }: { c: Chunk }) {
   return (
     <div style={{ display: "grid", gap: 6 }}>
       {c.suspicious && (
-        <div style={{ display: "grid", gap: 4, padding: 12, borderRadius: 12, background: "var(--fill2)" }}>
+        <div style={{ display: "grid", gap: 4, padding: 12, borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
           <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>확인이 필요한 부분이에요</p>
           <p className="cap">AI 보안 검사에서 걸러져서 검색과 답변에는 쓰지 않아요.</p>
           <button type="button" className="btn gray sm" style={{ justifySelf: "start" }} aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "내용 접기" : "내용 보기"}</button>

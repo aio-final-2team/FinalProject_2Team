@@ -65,7 +65,7 @@ def draft(org_id, incident, item, rows):
 def enqueue(conn, photo, actor_id, version=1):
     """서버가 검토 대상으로 지정한 아이만 배정에 넣는다. 얼굴 판정으로 대상을 추측하지 않는다."""
     org, pid = photo["org_id"], photo["id"]
-    actor = get_user(actor_id)
+    actor = get_user(actor_id, conn)
     if not actor or actor.role not in ("teacher", "director"):
         raise PermissionError("교직원 전용")
     scope = build_scope(conn, org, actor, classroom_id=photo["classroom_id"], child_id=photo.get("child_id"))
@@ -94,6 +94,11 @@ def _upload_batch(conn, photo):
     if any(p["status"] == "processing" for p in rows):
         return None, ()
     return dict(rows[0], photo_ids=ids), rows[1:]
+
+
+def batch_ready(conn, photo):
+    """같이 올린 다른 사진이 있고 모두 정리가 끝났는지 본다."""
+    return bool(_upload_batch(conn, photo)[1])
 
 
 def finish(conn, photo, actor_id, version=1):

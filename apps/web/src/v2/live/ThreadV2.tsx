@@ -1,4 +1,5 @@
-import { Fragment, useState } from "react";
+import { AGENT } from "@/domain/agentNames";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useReviewList } from "@/api/reviews";
 import { reasonText } from "@/features/reviews/ReviewsPage";
@@ -6,26 +7,28 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
+import { AiNote, OnState, Who } from "./OnState";
 
 /**
  * 받은함 글 한 건(v2). 데이터는 카드 상세 API 그대로(card.draft.text·check_result·evidence·messages·timeline).
- * 12/22 성주: 캔버스 V2T13 구성. 보호자 글(말풍선) → 온 줄(AI가 한 일 한 줄) → 답장 칸(AI 초안이 채워져 있고 누르면 바로 고침) + 근거 칩 → 처리 기록(접기) → [답 보내기].
+ * 12/22 성주: 캔버스 V2T13 구성. 보호자 글(말풍선) → 온 줄(한 일·근거·확인할 것·할 일) → AI가 한 과정(접기) → 아래 입력창(AI 초안이 채워져 있고 바로 고쳐 보냄).
  * 보내기는 선생님이 눌러야만 간다(승인 대상은 자동 발송하지 않음).
- * 12/21: ?from=ai(받은함 AI 요청 탭에서 옴)면 뒤로 가기는 AI 요청, 맨 위 한 줄은 AI가 넘긴 이유. 검토 확인 버튼은 탭에만 둔다.
+ * 12/21: ?from=ai(확인을 기다리는 일에서 옴, 12/22 홈으로 옮김)면 뒤로 가기는 그 목록, 맨 위 한 줄은 AI가 넘긴 이유. 검토 확인 버튼은 목록에만 둔다.
  * 12/21: 상담 시간 후보(parent_choices)가 있으면 답장 대신 시간을 골라 확정한다(POST /cards/{id}/bookings, 팀 받은함과 같은 동작).
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null };
-  request: { type: string; child_name: string } | null;
+  request: { id?: string; type: string; child_name: string } | null;
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
   parent_choices?: { slot_id: number; period: { start: string; end: string }; room: string }[];
   timeline: { id: number; action: string; agent_name?: string | null; actor_type: string; created_at: string }[]; // API EventView
 };
-const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원" };
-const STEP: Record<string, string> = { created: "보호자 글 받음", classified: "답변 AI가 종류를 나눔", drafted: "답변 AI가 원 자료로 초안 작성", checked: "답변 AI가 날짜·대상·출처 검사", approved: "선생님 승인", sent: "보호자에게 보냄" };
+const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
+const STEP: Record<string, string> = { created: "보호자 글 받음", classified: `${AGENT.reply}가 종류를 나눔`, drafted: `${AGENT.reply}가 원 자료로 초안 작성`, checked: `${AGENT.reply}가 날짜·대상·출처 검사`, approved: "선생님 승인", sent: "보호자에게 보냄" };
 /** 답장 칸은 글 길이만큼 늘어난다(스크롤 대신 전부 보이게) */
-const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } };
+const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };
+const WHO: Record<string, string> = { reply_draft: AGENT.reply, needs_info: AGENT.reply, daily_note: AGENT.note, consult_slots: AGENT.schedule };
 const hm = (iso?: string) => {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isNaN(t) ? "" : new Date(t + 9 * 3600_000).toISOString().slice(11, 16);
@@ -46,11 +49,32 @@ export default function ThreadV2() {
   const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState<number>();
   const [typing, setTyping] = useState(false);
+  /* 아래 입력창 높이만큼 대화 아래 여백을 둔다(입력창이 글 길이로 늘어남) */
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barH, setBarH] = useState(120);
+  useEffect(() => {
+    const el = barRef.current; if (!el) return;
+    const ro = new ResizeObserver(() => setBarH(el.offsetHeight)); ro.observe(el); return () => ro.disconnect();
+  });
   const fromAi = useSearchParams()[0].get("from") === "ai";
-  const back = fromAi ? { to: "/teacher/inbox?tab=ai", label: "AI가 넘긴 것" } : { to: "/teacher/inbox", label: "받은함" };
+  const back = fromAi ? { to: "/teacher/checks", label: "확인을 기다리는 일" } : { to: "/teacher/inbox", label: "받은함" };
   const review = useReviewList(fromAi ? undefined : false).data?.find((r) => r.target.card_id === cardId);
   const d = q.data;
-  if (!d) return <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>{q.isError ? "글을 열지 못했어요" : " "}</h1></div></header>;
+  /* 12/22: 메신저처럼 처음 열면 맨 아래(최근 글과 AI 요청)가 보이게 */
+  const mainRef = useRef<HTMLElement>(null);
+  const loaded = !!d;
+  useEffect(() => {
+    if (!loaded) return;
+    for (const el of [mainRef.current, document.scrollingElement]) if (el) el.scrollTop = el.scrollHeight;
+  }, [loaded, cardId]);
+  if (!d) return (
+    <>
+      <header className="hd sm"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1> </h1></div></header>
+      {q.isError && <main className="main"><OnState mood="error" title="글을 열지 못했어요" sub="잠시 뒤 다시 열어 주세요. 계속되면 받은함에서 다시 골라 주세요.">
+        <button type="button" className="btn" onClick={() => q.refetch()}>다시 열기</button>
+      </OnState></main>}
+    </>
+  );
   const child = d.request?.child_name ?? "";
   const originalDraft = d.card.draft.text ?? "";
   const draft = edit ?? originalDraft;
@@ -76,7 +100,10 @@ export default function ThreadV2() {
     setBusy(true); setSendError("");
     try {
       await api(`/api/v1/cards/${cardId}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
-      done("상담 시간을 확정했어요");
+      /* 12/22 확정하면 그 상담 화면으로 이어진다(들어가기·늦어짐·녹음은 거기서) */
+      const rid = d.request?.id;
+      if (rid) { setSent("상담 시간을 확정했어요. 상담 화면으로 갈게요"); setTimeout(() => nav(`/teacher/consults/${rid}`), 1200); }
+      else done("상담 시간을 확정했어요");
     } catch (error) {
       setSendError(error instanceof ApiError && error.status === 409
         ? "상담 시간 후보가 바뀌었어요. 최신 내용을 다시 확인해 주세요."
@@ -84,82 +111,118 @@ export default function ThreadV2() {
     } finally { setBusy(false); }
   };
   /* 온 줄: AI가 한 일 한 줄(맨 위 확인할 것 라벨은 붙이지 않는다, 12/21) */
-  const line: [string, string, boolean] = review ? ["AI", reasonText(review.reason), true]
-    : choices.length ? ["스케줄 AI", "보호자가 고른 시간이에요. 하나를 골라 확정해 주세요.", false]
-    : d.card.draft.risk_reason ? ["답변 AI", d.card.draft.risk_reason, true]
-    : issues.length ? ["답변 AI", issues[0].problem, true]
-    : originalDraft ? ["답변 AI", "원 자료에서 답을 찾아 초안을 썼어요.", false]
-    : ["답변 AI", "원 자료에서 답을 찾지 못했어요. 직접 답장을 써 주세요.", true];
+  /* 12/22 성주: 온 줄 = 무엇을 했나(근거) + 무엇을 확인할까(있으면) + 선생님이 할 일. 이유는 구체적인 것부터(초안 위험 이유 → 검사 문제 → 검토 이유) */
+  const extra = issues[0]?.problem;
+  const warnText = d.card.draft.risk_reason ? [d.card.draft.risk_reason, extra].filter(Boolean).join(" ") : extra ?? (review ? reasonText(review.reason) : "");
+  const who = choices.length ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
+  const n = d.evidence.length;
+  /* 12/22 성주: 맨 앞에 선생님께 지금 바라는 것 한 문장(굵게) → 왜(확인할 이유) → 어디서 하나 → 맨 아래 작게 AI가 한 일과 근거 */
+  const flagged = !!(d.card.draft.risk_reason || extra);
+  const ask = choices.length ? "상담 시간을 하나 골라 확정해 주세요"
+    : !originalDraft ? "답장을 직접 써 주세요"
+    : flagged ? "보내기 전에 확인할 것이 있어요"
+    : review ? reasonText(review.reason).replace(/[.。]\s*$/, "")
+    : "초안을 확인하고 보내 주세요";
+  const why = choices.length ? "" : !originalDraft ? "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : flagged ? warnText : "";
+  const hint = choices.length ? `보호자가 고른 시간 ${choices.length}개예요. 고른 뒤 아래 확정을 눌러 주세요.`
+    : originalDraft ? "아래 입력창에서 바로 고칠 수 있고, 보내기를 눌러야 보호자에게 가요."
+    : "아래 입력창에 쓰고 보내기를 누르면 보호자에게 가요.";
+  const did = originalDraft ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
   const first = d.messages[0]?.created_at;
+  /* 12/22 학부모 상세처럼 맨 위 4단계 + 시각. 시각은 처리 기록(timeline)에서 */
+  const consult = choices.length > 0 || d.request?.type === "consultation";
+  const STEPS = consult ? ["접수", "시간 후보", "보호자 선택", "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
+  const sentDone = ["approved", "sent", "sent_or_booked", "done", "completed"].includes(d.card.status);
+  const nowStep = sentDone ? 4 : consult ? (choices.length ? 3 : 1) : 2;
+  const at = (k: string) => d.timeline.find((t) => t.action === k)?.created_at;
+  const stepAt = [at("created") ?? first, at("drafted"), at("approved"), at("sent")];
   return (
     <>
       <header className="hd sm">
         <div className="f1">
           <Link to={back.to} className="back"><Back />{back.label}</Link>
           <h1>{child ? `${child} · ` : ""}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
-          <p className="sub num">보호자{first ? ` · ${hm(first)}` : ""}</p>
+          {first && <p className="sub num">{hm(first)}에 받은 글</p>}
         </div>
       </header>
-      <main className="main bb" style={{ gap: 10 }}>
-        {d.messages.map((m) => {
+      <main ref={mainRef} className="main bb" style={{ gap: 10, paddingBottom: barH + 16 }}>
+        <ol className="stepbar" aria-label="진행 단계">
+          {STEPS.map((n, i) => (
+            <li key={n} className={i < nowStep ? "d" : i === nowStep ? "n" : ""}>
+              <i />{n}{i < nowStep && stepAt[i] && <time>{hm(stepAt[i])}</time>}
+            </li>
+          ))}
+        </ol>
+        {d.messages.map((m, k) => {
           const parent = m.sender_role === "parent";
+          const agent = m.sender_type === "agent";
+          const side = (x?: typeof m) => (x ? (x.sender_role === "parent" ? "p" : x.sender_type === "agent" ? "a" : "t") : "");
+          const last = side(d.messages[k + 1]) !== side(m);
+          const firstOf = side(d.messages[k - 1]) !== side(m);
           return (
             <Fragment key={m.id}>
-              <div className={`bub ${parent ? "in" : "me"}`} style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
-              <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{parent ? `${child ? `${child} ` : ""}보호자` : m.sender_role ? "선생님" : "AI"} · {hm(m.created_at)}</p>
+              {firstOf && <Who side={side(m) as "p" | "t" | "a"} child={child} />}
+              <div className={`bub ${parent ? "in" : agent ? "auto" : "me"}`} style={{ whiteSpace: "pre-wrap", ...(last ? {} : { marginBottom: -6 }) }}>{m.body}</div>
+              {last && <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{hm(m.created_at)}</p>}
             </Fragment>
           );
         })}
-        <p className="ai"><img src="/v2/on.svg" alt="" /><span><b>{line[0]}</b> <span className="to">→ 선생님</span><br /><span style={line[2] ? { color: "var(--lav)", fontWeight: 600 } : undefined}>{line[1]}</span></span></p>
-        {choices.length > 0 && (
-          <section className="card flush" aria-label="보호자가 고른 시간">
-            <div className="sh" style={{ padding: "14px 16px 4px" }}><h2 style={{ fontSize: 15 }}>보호자가 고른 시간</h2></div>
-            <div className="list">
+        <AiNote who={who}>
+          <p className="ask">{ask}</p>
+          {why && <span className="l2 w">{why}</span>}
+          {choices.length > 0 && (
+            <div className="slots" role="radiogroup" aria-label="보호자가 고른 시간">
               {choices.map((c) => (
-                <label key={c.slot_id} className="li" style={{ cursor: "pointer" }}>
-                  <input type="radio" name="slot" checked={picked === c.slot_id} onChange={() => setSlot(c.slot_id)} style={{ width: 20, height: 20, accentColor: "var(--blue)" }} />
-                  <div className="f1"><p className="t num">{slotText(c.period.start, c.period.end)}</p><p className="m">{c.room}</p></div>
+                <label key={c.slot_id}>
+                  <input type="radio" name="slot" checked={picked === c.slot_id} onChange={() => setSlot(c.slot_id)} style={{ width: 20, height: 20, accentColor: "var(--blue)", flex: "none" }} />
+                  <span className="f1"><b className="num" style={{ fontSize: 15 }}>{slotText(c.period.start, c.period.end)}</b><br /><span className="fn">{c.room}</span></span>
                 </label>
               ))}
             </div>
-          </section>
-        )}
-        {!choices.length && (
-          <section className="card" aria-label="보호자에게 보낼 답장" style={{ gap: 8, boxShadow: `inset 0 0 0 ${typing ? "2px var(--blue)" : "1.5px var(--lav)"}, var(--shadow)` }}>
-            <div className="sh">
-              <p className="cap s-ai" style={{ fontSize: 13 }}>{originalDraft ? "AI 초안 · 눌러서 바로 고칠 수 있어요" : "답장 쓰기"}</p>
-              {changed && <button type="button" className="cap" style={{ color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer" }} onClick={() => setEdit(null)}>처음 초안으로</button>}
-            </div>
-            <textarea
-              aria-label="답장 내용"
-              maxLength={2000}
-              rows={2}
-              value={draft}
-              placeholder="보호자에게 보낼 답장을 적어 주세요"
-              ref={grow}
-              onFocus={() => setTyping(true)}
-              onBlur={() => setTyping(false)}
-              onChange={(e) => { setEdit(e.target.value); grow(e.target); }}
-              style={{ width: "100%", border: 0, outline: "none", resize: "none", overflow: "hidden", background: "transparent", color: "var(--ink)", font: "inherit", fontSize: 16, lineHeight: 1.65, padding: 0 }}
-            />
-            <EvidenceChips items={d.evidence} />
-          </section>
+          )}
+          <span className="l2 hint">{hint}</span>
+          {did && <span className="l2 src">{did}{n > 0 && <EvidenceChips items={d.evidence} />}</span>}
+        </AiNote>
+        {consult && sentDone && d.request?.id && (
+          <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>
+            <span className="f1"><span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>확정된 상담 보기</span><span className="fn" style={{ display: "block" }}>화상 들어가기, 늦어짐 알리기, 녹음 올리기는 상담 화면에서 해요</span></span><Chev />
+          </Link>
         )}
         {d.timeline.length > 0 && (
           <details style={{ marginTop: 2 }}>
-            <summary className="fn" style={{ listStyle: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 2, minHeight: 32, fontWeight: 600 }}>처리 기록 {d.timeline.length}<span className="chev" style={{ display: "inline-flex" }}><Chev /></span></summary>
+            <summary className="fn" style={{ listStyle: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 2, minHeight: 32, fontWeight: 600 }}>AI가 한 과정 {d.timeline.length}단계<span className="chev" style={{ display: "inline-flex" }}><Chev /></span></summary>
             <div className="card flush list" style={{ marginTop: 6 }}>
               {d.timeline.map((t, i) => <div key={t.id ?? i} className="li" style={{ minHeight: 40 }}><span className="cap num" style={{ width: 44 }}>{hm(t.created_at)}</span><p className="m" style={{ color: "var(--ink)" }}>{STEP[t.action] ?? t.action}</p></div>)}
             </div>
           </details>
         )}
       </main>
-      <div className="bbar">
-        {sendError && <p role="alert" className="why" style={{ color: "#B42318", fontWeight: 700 }}>{sendError}</p>}
+      <div className="bbar" ref={barRef}>
+        {sendError && <p role="alert" className="why" style={{ color: "#B42318", fontWeight: 700, marginBottom: 6 }}>{sendError}</p>}
         {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : choices.length ? (
           <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
         ) : (
-          <button type="button" className={`b1${draft.trim() ? "" : " off"}`} disabled={!draft.trim() || busy} onClick={send}>{busy ? "보내는 중이에요" : changed ? "고친 대로 보내기" : "답 보내기"}</button>
+          /* 12/22: 답장은 메신저처럼 아래 입력창에서. AI 초안이 미리 채워져 있고 바로 고쳐 보낸다 */
+          <div className={`composer${typing ? " on" : ""}`}>
+            {originalDraft && <div className="row" style={{ gap: 8, marginBottom: 4 }}>
+              {originalDraft && <span className="chip ai">{changed ? "AI 초안 · 고침" : "AI 초안"}</span>}
+              {changed && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => setEdit(null)}>처음 초안으로</button>}
+            </div>}
+            <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
+              <textarea
+                aria-label="답장 내용"
+                maxLength={2000}
+                rows={1}
+                value={draft}
+                placeholder="보호자에게 보낼 답장을 적어 주세요"
+                ref={grow}
+                onFocus={() => setTyping(true)}
+                onBlur={() => setTyping(false)}
+                onChange={(e) => { setEdit(e.target.value); grow(e.target); }}
+              />
+              <button type="button" className={`b1 send${draft.trim() ? "" : " off"}`} disabled={!draft.trim() || busy} onClick={send}>{busy ? "보내는 중" : "보내기"}</button>
+            </div>
+          </div>
         )}
       </div>
     </>

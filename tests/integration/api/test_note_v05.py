@@ -73,13 +73,32 @@ def test_first_original_survives_edits_confirm_send_and_events_link_only_the_not
     assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).json() == {"sent_count": 20}
     assert stored(note_backend, note["id"]) == {"content": saved_content(edited), "ai_original": saved_content(original)}
     history = events(note_backend, note["id"])
+    resolved = note["open_checks"] if note_backend == "db" else []
     assert [e["action"] for e in history] == ["daily_note_drafted", "daily_note_edited",
+                                             *(["daily_note_check_resolved"] * len(resolved)),
                                              "daily_note_confirmed", "daily_note_sent"]
     assert all(e["request_id"] is None and e["card_id"] is None for e in history)
-    assert [e["actor_type"] for e in history] == ["agent", "user", "user", "user"]
+    assert [e["actor_type"] for e in history] == ["agent", "user", *(["user"] * len(resolved)), "user", "user"]
     assert history[-1]["from_status"] == "ready" and history[-1]["to_status"] == "sent"
     assert all(str(e["actor_id"]) == str(seed.TEACHER) for e in history[1:])
     assert not any("선생님이" in json.dumps(e["detail"], ensure_ascii=False) for e in history)
+    if note_backend == "db":
+        detail = history[1]["detail"]
+        assert set(detail) == {"trace_id", "edit", "chars_before", "chars_after", "version_from", "version_to",
+                               "seconds_since_draft"}
+        assert set(detail["edit"]) == {"ai_chars", "final_chars", "edit_distance", "edit_ratio", "unchanged",
+                                       "seconds_draft_to_confirm", "seconds_confirm_to_send"}
+        assert all(value is None or isinstance(value, (int, float)) for value in detail["edit"].values())
+        assert (detail["chars_before"], detail["chars_after"]) == (detail["edit"]["ai_chars"], detail["edit"]["final_chars"])
+        assert detail["version_to"] == detail["version_from"] + 1
+        assert detail["seconds_since_draft"] >= 0
+    for row, check in zip(history[2:2 + len(resolved)], resolved, strict=True):
+        assert row["detail"] == {"trace_id": row["detail"]["trace_id"], "check_kind": check["kind"], "action": "keep"}
+    private_texts = [line["value"] for content in (original, edited) for line in content["items"]]
+    private_texts += [check[field] for check in note["open_checks"] for field in ("problem", "action", "sentence")
+                      if check.get(field)]
+    details = json.dumps([row["detail"] for row in history], ensure_ascii=False)
+    assert all(json.dumps(value, ensure_ascii=False)[1:-1] not in details for value in private_texts if value)
     err(regenerate(client, teacher, input_id), 409, "INVALID_TRANSITION")
 
 
@@ -219,12 +238,31 @@ def test_noop_patch_check_resolution_and_confirmation_return_do_not_mark_edited(
                  {"resolved_checks": [c["id"] for c in target["open_checks"]]}, {"confirm": True}, {"confirm": False}):
         assert client.patch(path, headers=teacher, json=body).status_code == 200
     history = events(note_backend, target["id"])
-    assert [e["action"] for e in history] == ["daily_note_drafted", "checked", "daily_note_confirmed", "returned"]
-    assert history[1]["from_status"] == "needs_check" and history[1]["to_status"] == "draft"
+    resolved = target["open_checks"] if note_backend == "db" else []
+    expected_actions = ["daily_note_drafted", *(["daily_note_check_resolved"] * len(resolved)),
+                        "checked", "daily_note_confirmed", "returned"]
+    assert [e["action"] for e in history] == expected_actions
+    assert history[1 + len(resolved)]["from_status"] == "needs_check" and history[1 + len(resolved)]["to_status"] == "draft"
     assert history[-1]["from_status"] == "ready" and history[-1]["to_status"] == "draft"
     assert str(history[-1]["actor_id"]) == str(seed.TEACHER)
+    for row, check in zip(history[1:1 + len(resolved)], resolved, strict=True):
+        assert row["actor_type"] == "user" and str(row["actor_id"]) == str(seed.TEACHER)
+        assert row["detail"] == {"trace_id": row["detail"]["trace_id"], "check_kind": check["kind"], "action": "keep"}
     assert regenerate(client, teacher, input_id).json()["kept_edited"] == 0
-    assert events(note_backend, target["id"])[-1]["action"] == "daily_note_drafted"
+    regenerated = events(note_backend, target["id"])
+    assert [e["action"] for e in regenerated] == [*expected_actions,
+        *(["daily_note_regenerated"] if note_backend == "db" else []), "daily_note_drafted"]
+    if note_backend == "db":
+        detail = regenerated[-2]["detail"]
+        assert set(detail) == {"trace_id", "prev_ai_sha", "new_ai_sha", "trigger"}
+        assert detail["trigger"] == "teacher_regenerate"
+        for key in ("prev_ai_sha", "new_ai_sha"):
+            assert len(detail[key]) == 64 and all(char in "0123456789abcdef" for char in detail[key])
+    private_texts = [line["value"] for line in target["content"]["items"]]
+    private_texts += [check[field] for check in target["open_checks"] for field in ("problem", "action", "sentence")
+                      if check.get(field)]
+    details = json.dumps([row["detail"] for row in regenerated], ensure_ascii=False)
+    assert all(json.dumps(value, ensure_ascii=False)[1:-1] not in details for value in private_texts if value)
 
 
 def test_regenerate_scopes_and_roles(client, teacher, teacher_other, parent, director):

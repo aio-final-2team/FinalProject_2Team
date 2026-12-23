@@ -1,0 +1,12 @@
+{"기종": "m7i.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": null, "GPU 메모리": "NA", "프로세서": "Intel Xeon Scalable (Sapphire Rapids)", "시간당 달러": "0.2478000000", "SKU": "AFGD7C6YY6TQZHWM", "적용 시작": "2026-12-01"}
+{"기종": "m7i-flex.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": null, "GPU 메모리": "NA", "프로세서": "Intel Xeon Scalable (Sapphire Rapids)", "시간당 달러": "0.2354200000", "SKU": "ZNCV2F5GR8RKNG7E", "적용 시작": "2026-12-01"}
+{"기종": "m6i.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": null, "GPU 메모리": "NA", "프로세서": "Intel Xeon 8375C (Ice Lake)", "시간당 달러": "0.2360000000", "SKU": "Q6HXHW4DPS5JVYN3", "적용 시작": "2026-12-01"}
+{"기종": "t3.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": null, "GPU 메모리": "NA", "프로세서": "Intel Skylake E5 2686 v5", "시간당 달러": "0.2080000000", "SKU": "B63NDMZ5NURV4FVB", "적용 시작": "2026-12-01"}
+{"기종": "m7g.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": null, "GPU 메모리": "NA", "프로세서": "AWS Graviton3 Processor", "시간당 달러": "0.2006000000", "SKU": "TFYB4QHRSUYQ6MFB", "적용 시작": "2026-12-01"}
+{"기종": "c7i.xlarge", "vCPU": "4", "메모리": "8 GiB", "GPU": null, "GPU 메모리": "NA", "프로세서": "Intel Xeon Scalable (Sapphire Rapids)", "시간당 달러": "0.2016000000", "SKU": "FHEDA64W9JAYPX9U", "적용 시작": "2026-12-01"}
+{"기종": "g4dn.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": "1", "GPU 메모리": "16 GB", "프로세서": "Intel Xeon Family", "시간당 달러": "0.6470000000", "SKU": "NPWTV4PDSKJ9WCNH", "적용 시작": "2026-12-01"}
+{"기종": "g4dn.2xlarge", "vCPU": "8", "메모리": "32 GiB", "GPU": "1", "GPU 메모리": "16 GB", "프로세서": "Intel Xeon Family", "시간당 달러": "0.9250000000", "SKU": "74GCSUPFU29MPMDR", "적용 시작": "2026-12-01"}
+{"기종": "g5.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": "1", "GPU 메모리": "24 GB", "프로세서": "AMD EPYC 7R32", "시간당 달러": "1.2370000000", "SKU": "4AUJ6QQUZG7XS5UC", "적용 시작": "2026-12-01"}
+{"기종": "g6.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": "1", "GPU 메모리": "24 GB", "프로세서": "AMD EPYC 7R13 Processor", "시간당 달러": "0.9896000000", "SKU": "GUYHYNSCZRRV7MEQ", "적용 시작": "2026-12-01"}
+{"기종": "g6f.xlarge", "vCPU": "4", "메모리": "16 GiB", "GPU": "0.125", "GPU 메모리": "3 GB", "프로세서": "AMD EPYC 7R13 Processor", "시간당 달러": "0.2920300000", "SKU": "8V6B75AV8PKZYZ9Z", "적용 시작": "2026-12-01"}
+{"기종": "c7i.2xlarge", "vCPU": "8", "메모리": "16 GiB", "GPU": null, "GPU 메모리": "NA", "프로세서": "Intel Xeon Scalable (Sapphire Rapids)", "시간당 달러": "0.4032000000", "SKU": "C8YNDY6DZQZ2Z7Q4", "적용 시작": "2026-12-01"}

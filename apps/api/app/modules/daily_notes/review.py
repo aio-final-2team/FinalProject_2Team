@@ -1,9 +1,10 @@
 """마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
 
 import json
+import re
 from dataclasses import replace
 from datetime import date, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -15,6 +16,7 @@ from app.core import users
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST, working_day
+from app.modules.accounts.onboarding import _roster_classroom
 from app.modules.cards import commands
 from app.modules.daily_notes.events import run_state
 from app.modules.documents import ports as documents
@@ -29,18 +31,35 @@ def active(conn, input_id):
 
 
 def user_scope(conn, user, classroom_id, child_id=None):
-    actor = users.get_user(user.id)
+    actor = users.get_user(user.id, conn)
     if not actor or not actor.is_active or actor.role != user.role or actor.org_id != user.org_id:
         raise ApiError(403, "FORBIDDEN_ROLE")
     return build_scope(conn, user.org_id, actor, classroom_id=classroom_id, child_id=child_id)
 
 
+def close_scope(conn, user, room, child):
+    if user.role != "teacher":
+        raise ApiError(403, "FORBIDDEN_ROLE")
+    _roster_classroom(conn, user, room)
+    if child and not conn.scalar(text("""
+        SELECT id FROM children WHERE id=:child AND org_id=:org AND classroom_id=:room AND withdrawn_at IS NULL FOR SHARE
+    """), dict(child=child, org=user.org_id, room=room)):
+        raise ApiError(404, "NOT_FOUND")
+    return user_scope(conn, user, room, child)
+
+
 def enqueue(conn, entry, version=1):
     org, key = entry["org_id"], entry["id"]
-    teacher = users.get_user(entry["author_id"])
+    teacher = users.get_user(entry["author_id"], conn)
     if not teacher or teacher.role != "teacher":
         raise PermissionError("담임을 확인해 주세요")
-    scope = build_scope(conn, org, teacher, classroom_id=entry["classroom_id"])
+    child = entry.get("child_id")
+    if "child_id" not in entry and not entry.get("activities"):
+        child = conn.scalar(text("""
+            SELECT child_id FROM agent_dispatch WHERE org_id=:org AND incident_id=:id
+              AND source_kind='daily_note' AND seq IS NULL ORDER BY input_version DESC LIMIT 1
+        """), dict(org=org, id=key))
+    scope = build_scope(conn, org, teacher, classroom_id=entry["classroom_id"], child_id=child)
     event = Incident(org, key, "daily_note", key, version, None, scope, active_trace_id.get() or str(key))
     return event, store.enqueue(conn, org, event)
 
@@ -78,7 +97,7 @@ def release_supplies(conn, user, input_id):
           AND h.code IN (:date, :gap) AND h.released_at IS NULL ORDER BY d.id,h.id
     """), dict(org=user.org_id, input=input_id, version=version, date=HoldCode.DATE_CONFLICT, gap=HoldCode.ANSWER_GAP))
     for hold_id in holds:
-        store.release_hold(conn, user.org_id, hold_id, user.id)
+        store.release_hold(conn, user.org_id, hold_id, user.id, reason="supplies_checked")
 
 
 def update_batch(conn, card, **fields):
@@ -116,6 +135,8 @@ def supplies_check(conn, scope, day, supplies):
 # 준비물 문장에 흔히 붙는 부탁 말·흔한 명사는 같은 행사인지 가르는 데 쓰지 않아요.
 SUPPLY_COMMON = frozenset({"주세", "보내", "가져", "가져와", "챙겨", "챙겨와", "준비", "준비해", "넣어", "입혀", "신겨",
                            "부탁", "이름", "행사", "활동", "준비물", "오늘", "내일"})
+# 한 줄에 "12/18(금) 재롱잔치를 합니다. 흰 양말을 챙깁니다."처럼 여러 문장이 있으면 날짜가 든 문장만 행사 문장이에요.
+SENTENCE_END = re.compile(r"(?<=[가-힣)])[.!?]\s+")
 
 
 def teacher_supplies_check(day, supplies, lookup):
@@ -130,7 +151,8 @@ def teacher_supplies_check(day, supplies, lookup):
             continue
         rows = lookup(query)
         checks = [event_check([dict(row, content=part)], " ".join(shared), day)
-                  for row in rows for part in row["content"].splitlines()
+                  for row in rows for text_line in row["content"].splitlines()
+                  for part in SENTENCE_END.split(text_line)
                   if (shared := [word for word in documents.query_terms(query)
                                  if word not in SUPPLY_COMMON and word in part])]
         facts = {key: [fact for check in checks for fact in check[key]] for key in ("facts", "conflicts")}
@@ -236,11 +258,14 @@ class NoteReview:
         with self.conn.begin_nested():
             self.apply()
             refs = tuple(CardDraft("daily_note", "daily_note", {}, child, note) for child, note in self.conn.execute(
-                text("SELECT child_id,id FROM daily_notes WHERE input_id=:id AND org_id=:org ORDER BY child_id"),
-                dict(id=incident.source_id, org=incident.org_id)))
+                text("""SELECT child_id,id FROM daily_notes WHERE input_id=:id AND org_id=:org
+                     AND (CAST(:child AS uuid) IS NULL OR child_id=:child) ORDER BY child_id"""),
+                dict(id=incident.source_id, org=incident.org_id, child=incident.scope.child_id)))
         return RoleResult(item, refs, (self.hold,) if self.hold else ())
 
     def save_review(self, conn, org_id, dispatch_id, draft, *, card_id=None):
+        if draft.kind == "needs_info":
+            draft = replace(draft, payload={"text": "오늘 활동이나 관찰 기록을 확인하고 추가해 주세요."})
         # 일반 요청과 달리 모든 아이가 한 반 묶음 카드를 공유한다.
         if draft.kind == "daily_note":
             if self.card_id is None:
@@ -269,3 +294,45 @@ def failed(conn, entry, reason):
     """교사 재시도 때 지난 판이 다시 선점되지 않도록 해당 업무를 보류한다."""
     version = run_state(conn, entry["id"])["input_version"]
     NoteReview(conn, entry, None, Hold(HoldCode.TOOL_FAILURE, reason)).finish(version, None)
+
+
+def propose(conn, target, key, body):
+    """입력 잠금 안에서 같은 발송판·활동을 건너뛰고 새 정정만 반 배정에 추가한다."""
+    org, teacher, kind = target.org_id, target.teacher_id, "daily_note_revision"
+    previous = conn.execute(text("""
+        SELECT input_version,teacher_id FROM agent_dispatch WHERE org_id=:org AND source_kind=:kind
+          AND source_id=:key AND seq IS NULL ORDER BY input_version DESC LIMIT 1
+    """), dict(org=org, kind=kind, key=str(key))).first()
+    version = previous.input_version + (previous.teacher_id != teacher) if previous else 1
+    notes = conn.execute(text("""
+        SELECT n.id,n.child_id,n.version FROM daily_notes n JOIN children c ON (c.id,c.org_id)=(n.child_id,n.org_id)
+        WHERE n.org_id=:org AND n.input_id=:key AND n.status='sent' AND c.classroom_id=:room AND c.withdrawn_at IS NULL
+          AND (CAST(:child AS uuid) IS NULL OR n.child_id=:child) AND NOT EXISTS (
+              SELECT FROM daily_note_revisions v JOIN agent_reviews r ON r.id=v.review_id
+              WHERE v.note_id=n.id AND v.version=n.version AND v.activities=:activity
+                AND r.assignee_id=:teacher AND r.input_version=:version)
+        ORDER BY n.id FOR SHARE OF n,c
+    """), dict(org=org, key=key, room=target.classroom_id, child=target.child_id,
+               activity=body.activities, teacher=teacher, version=version)).all()
+    if not notes:
+        return False
+    if body.child_memos or body.supplies.strip():
+        raise ApiError(422, "VALIDATION_FAILED")
+    event = Incident(org, uuid5(key, kind), kind, key, version, None, replace(target, child_id=None), str(key))
+    root = store.enqueue(conn, org, event)
+    if previous and previous.teacher_id == teacher:
+        store.reopen_dispatch(conn, org, root)
+    until = datetime.now(KST) + timedelta(minutes=5)
+    claim = store.claim(conn, org, root, until)
+    item = WorkItem(claim.attempt, "daily_note")
+    work, = store.register_items(conn, org, claim, (item,))
+    claim = store.claim(conn, org, work, until)
+    for note in notes:
+        draft = CardDraft("daily_note", kind, {}, note.child_id, note.id)
+        rid = commands.save_review(conn, org, work, draft)
+        conn.execute(text("""
+            INSERT INTO daily_note_revisions(review_id,org_id,note_id,version,activities)
+            VALUES (:review,:org,:note,:version,:activity)
+        """), dict(review=rid, org=org, note=note.id, version=note.version, activity=body.activities))
+    store.complete(conn, org, claim, RoleResult(item))
+    return True

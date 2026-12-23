@@ -1,8 +1,8 @@
 # Docker Compose 2.24.4 이상. 기존 서버의 80/443 앞단은 따로 유지해요.
 services:
-  api:
-    cpus: 1.0
-    mem_limit: 2304m
+  api: &server-api
+    cpus: ${API_CPUS:-2}
+    mem_limit: ${API_MEM_LIMIT:-3072m}
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -22,12 +22,27 @@ services:
       retries: 12
       start_period: 15s
 
+  # COMPOSE_PROFILES에 api2를 더한 서버만 띄워요(DEPLOY.md 5-11). API를 둘로 나눠 받고, 배포할 때 하나씩 바꿔서 끊기지 않아요.
+  api2:
+    <<: *server-api
+    extends:
+      file: compose.yaml
+      service: api
+    profiles: [api2]
+    # 마이그레이션·시드는 api만 해요.
+    entrypoint: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "130"]
+    ports: !override
+      - "127.0.0.1:${SERVER_API2_PORT:-18001}:8000"
+    depends_on: !override
+      api:
+        condition: service_healthy
+
   redis:
     restart: unless-stopped
 
   worker: &server-worker
-    cpus: 2.0
-    mem_limit: 2560m
+    cpus: ${WORKER_CPUS:-3}
+    mem_limit: ${WORKER_MEM_LIMIT:-4096m}
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -38,8 +53,10 @@ services:
 
   worker-media:
     <<: *server-worker
-    cpus: 2.0
-    mem_limit: 2304m
+    cpus: ${MEDIA_WORKER_CPUS:-4}
+    # CPU가 모자랄 때만 문의·화면에 양보하는 정도예요. 남을 때는 그대로 다 써요. 0이면 다른 컨테이너와 똑같이 나눠요.
+    cpu_shares: ${MEDIA_WORKER_CPU_SHARES:-0}
+    mem_limit: ${MEDIA_WORKER_MEM_LIMIT:-4096m}
 
   beat:
     restart: unless-stopped

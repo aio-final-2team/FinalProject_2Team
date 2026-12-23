@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OnState } from "./OnState";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -49,7 +50,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
   return (
     <section className="card flush" style={{ gap: 0, overflow: "hidden" }}>
       <div className="row" style={{ gap: 10, padding: "14px 16px" }}>
-        <span className="av" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--fill2)", display: "grid", placeItems: "center", fontWeight: 700 }}>{who.slice(0, 1)}</span>
+        <span className="av" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--tint)", display: "grid", placeItems: "center", fontWeight: 700 }}>{who.slice(0, 1)}</span>
         <div className="f1"><p style={{ fontWeight: 700 }}>{who}</p><p className="cap">별빛반 · {ago(p.created_at)} · 별빛반 보호자</p></div>
         {mine && <button type="button" aria-label="글 메뉴" onClick={() => setMenu(!menu)} style={{ fontSize: 20, padding: "0 6px" }}>···</button>}
       </div>
@@ -76,7 +77,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
         <div className="row" style={{ gap: 14 }}>
           <button type="button" aria-pressed={p.liked_by_me} aria-label="좋아요" onClick={() => like.mutate()} style={{ fontSize: 22, color: p.liked_by_me ? "#E5484D" : "var(--ink)" }}>{p.liked_by_me ? "♥" : "♡"}</button>
           <button type="button" aria-label="댓글" onClick={onComments} style={{ fontSize: 15, fontWeight: 600 }}>댓글</button>
-          {p.photos.length > 1 && <span className="row f1" style={{ justifyContent: "center", gap: 4 }}>{p.photos.map((ph, i) => <i key={ph.id} style={{ width: 6, height: 6, borderRadius: 3, background: i === at ? "var(--blue)" : "var(--fill2)" }} />)}</span>}
+          {p.photos.length > 1 && <span className="row f1" style={{ justifyContent: "center", gap: 4 }}>{p.photos.map((ph, i) => <i key={ph.id} style={{ width: 6, height: 6, borderRadius: 3, background: i === at ? "var(--blue-fill)" : "var(--fill2)" }} />)}</span>}
         </div>
         {p.like_count > 0 && <p style={{ fontWeight: 700, fontSize: 14 }}>좋아요 {p.like_count}개</p>}
         <p style={{ fontSize: 15, lineHeight: 1.5 }}><b>{who}</b> {long && !more ? <>{p.body.slice(0, 60)}… <button type="button" className="cap" onClick={() => setMore(true)}>더 보기</button></> : p.body}</p>
@@ -133,10 +134,9 @@ export default function FeedV2() {
       <main className="main">
         {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
         {!posts.isLoading && list.length === 0 && (
-          <section className="card" style={{ alignItems: "center", textAlign: "center", padding: 28 }}>
-            <p className="hl">아직 올린 글이 없어요</p>
-                        <Link to="/teacher/photos?feed=1" className="b1" style={{ alignSelf: "stretch" }}>반 피드에 올리기</Link>
-          </section>
+          <OnState title="아직 올린 글이 없어요">
+            <Link to="/teacher/photos?feed=1" className="b1" style={{ alignSelf: "stretch" }}>반 피드에 올리기</Link>
+          </OnState>
         )}
       </main>
       {cm && <Comments postId={cm} onClose={() => setCm(null)} />}

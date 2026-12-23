@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { OnState } from "./OnState";
 import { Back, Chev } from "./Icons";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -105,7 +106,7 @@ export function SentList() {
               {list.length > sent && <button type="button" className={`pill${f === "unsent" ? " on" : ""}`} onClick={() => setF("unsent")}>안 보냄 {list.length - sent}</button>}
             </div>
             <section className="card flush">
-              <div style={{ padding: "12px 16px 4px" }}><input className="srch" style={{ width: "100%", background: "var(--fill)" }} placeholder="아이 이름으로 찾기" value={find} onChange={(e) => setFind(e.target.value)} aria-label="아이 이름으로 찾기" /></div>
+              <div style={{ padding: "12px 16px 4px" }}><input className="srch" style={{ width: "100%", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} placeholder="아이 이름으로 찾기" value={find} onChange={(e) => setFind(e.target.value)} aria-label="아이 이름으로 찾기" /></div>
               <div className="list">
                 <KidNoteRows key={date} list={shown} date={date} common={common} />
               </div>
@@ -211,10 +212,7 @@ export function SentOne() {
         {notes.isError && !notes.data ? (
           <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>
         ) : !notes.isLoading && !note ? (
-          <section className="card" style={{ alignItems: "center", textAlign: "center", padding: "28px 20px", gap: 8 }}>
-            <img src="/v2/on.svg" alt="" style={{ width: 44, height: 44 }} />
-            <p className="hl">이 날 알림장이 없어요</p>
-          </section>
+          <OnState title="이 날 알림장이 없어요" />
         ) : note && (
           <>
             <NotePreview note={note} />
@@ -241,7 +239,7 @@ function Replies({ list, name }: { list: NoteReply[]; name: string }) {
         return (
           <div key={r.request_id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <p className="cap">{name} 보호자</p>
-            <div className="bub in" style={{ background: "var(--fill)", boxShadow: "none", maxWidth: "100%" }}>{r.body}</div>
+            <div className="bub in" style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", maxWidth: "100%" }}>{r.body}</div>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <span className="cap">{done ? "답장했어요" : "아직 답하지 않았어요"}</span>
               {!done && <OpenReplyCard requestId={r.request_id} />}

@@ -1,6 +1,6 @@
 """자료 찾는 AI. 범위가 정해진 도구를 골라 불러서 답변 근거 후보를 모은다. 답은 쓰지 않는다.
 
-toolbox는 specs()(도구 이름·설명·인자)와 call(name, args)(근거 조각 목록)를 가진다. 기관·아이·보호자 범위와
+toolbox는 specs()(도구 이름·설명·인자)와 call(name, args)(근거 조각 목록)를 가진다. prepare(calls)가 있으면 부르기 전에 한 번에 준비한다. 기관·아이·보호자 범위와
 인자 검사는 toolbox가 맡고, 잘못된 인자면 ValueError를 올린다. 여기서는 부르는 횟수 상한과 중복·주입 거르기만 한다.
 found 요약에는 조각마다 제목과 앞부분(head)을 줘서, 모은 자료로 답할 수 있는지 AI가 스스로 보고 끝내게 한다.
 같은 (도구, 인자) 호출은 다시 실행하지 않고 이미 불렀다고만 알린다(판단이 아니라 중복 제거).
@@ -14,6 +14,7 @@ import logging
 from agents.graphs.answer import PERSONAL, _common, _evidence_key, _prompt, day_label
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from agents.graphs.search_audit import gathered
 from agents.llm import ModelError, OpenAIModel
 
 MAX_ROUNDS = 3
@@ -71,14 +72,16 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
             answer = model.json(prompt, json.dumps(payload, ensure_ascii=False, default=str))
         except ModelError:
             trace.append("gather:failed")
-            return None
+            return gathered(toolbox, "reply", round_no, called, summary)
         calls = answer.get("calls") if isinstance(answer, dict) else None
         if (not isinstance(calls, list) or any(
                 not isinstance(call, dict) or not isinstance(call.get("tool"), str)
                 or not isinstance(call.get("args", {}), dict) for call in calls)
                 or ("done" in answer and not isinstance(answer["done"], bool))):
             trace.append("gather:failed")
-            return None
+            return gathered(toolbox, "reply", round_no, called, summary)
+        if hasattr(toolbox, "prepare"):
+            toolbox.prepare(calls[:MAX_CALLS])
         for call in calls[:MAX_CALLS]:
             name = call["tool"]
             args = call.get("args", {})
@@ -101,10 +104,10 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
             except Exception as error:  # noqa: BLE001 - 자료 조회가 깨지면 고정 검색이 다시 시도해요
                 log.warning("자료 찾기 도구 실패 tool=%s error_type=%s", name, type(error).__name__)
                 trace.append("gather:failed")
-                return None
+                return gathered(toolbox, "reply", round_no, called, summary)
             trace.append(f"gather:{name}")
             results.append(chunks)
             summary.append({"tool": name, "args": args, "count": len(chunks), "items": _items(chunks)})
         if not calls or (isinstance(answer, dict) and answer.get("done") is True):
             break
-    return pick_candidates(results)
+    return gathered(toolbox, "reply", round_no, called, summary, pick_candidates(results))

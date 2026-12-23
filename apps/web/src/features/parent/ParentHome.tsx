@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FaceEnrollmentCard } from "@/features/face/FaceEnrollment";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -73,6 +74,7 @@ export function ParentHome() {
       </header>
 
       <div className="mx-auto max-w-[680px] px-4 pt-4">
+        {child && <FaceEnrollmentCard key={child.id} childId={child.id} name={child.display_name} />}
         <div className="mb-3 flex items-center justify-between px-1">
           <h2 className="font-display text-headline font-bold">오늘 알림장</h2>
         </div>

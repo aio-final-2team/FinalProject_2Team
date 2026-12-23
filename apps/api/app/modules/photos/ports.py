@@ -41,7 +41,7 @@ class Permission(NamedTuple):
     consent_missing: bool
 
 
-def consent(conn, org_id):
+def _agreed(conn, org_id):
     """현재 약관 판의 얼굴 동의와 AI 처리 확인을 분리한다. 두 항목은 같은 보호자가 확인해야 한다."""
     children, consented = context(conn, org_id)
     agreed = defaultdict(dict)
@@ -53,18 +53,38 @@ def consent(conn, org_id):
     guardians = {uid for uid, items in agreed.items() if {"ai_processing", "child_info", "child_face"} <= items.keys()}
     ai = {cid for cid, c in children.items()
           if consents.child_view(cid, c["display_name"], c["guardian_ids"], guardians)["complete"]}
+    return children, consented, staff, ai
 
-    def check(photo, faces=None, *, for_family=False):
+
+def family(conn, org_id):
+    """가정에 보여 줄 때는 아이마다 따로 본다. 같이 찍힌 다른 아이의 동의·퇴소·반 이동으로 숨기지 않는다."""
+    children, consented, _, ai = _agreed(conn, org_id)
+
+    def hidden(photo, faces):
+        result = rules.hidden_children(faces, children, consented)
+        moved = {f["child_id"] for f in faces if f["child_id"] in consented
+                 and not rules.eligible(f["child_id"], photo, children, ai)}
+        # 기존 가정 공개는 동의 철회와 반 이동을 구별한다.
+        if moved and store.started_design(conn, "photo", photo["id"]) == "a":
+            result |= moved
+        return result
+
+    return children, hidden
+
+
+def consent(conn, org_id):
+    """교사 검토와 외부 AI 전송은 사진 속 모든 아이의 조건을 함께 본다."""
+    children, consented, staff, ai = _agreed(conn, org_id)
+
+    def check(photo, faces=None):
         # 탐지 전에는 얼굴을 모르므로 반의 보호자 연결을 기준으로 먼저 검사한다.
         if faces is None:
             tagged = {cid for cid, c in children.items()
                       if c["classroom_id"] == photo["classroom_id"] and c["guardian_ids"]}
         else:
             tagged = {f["child_id"] for f in faces if f["child_id"]}
-        missing = faces is not None and (any(rules.erased(f) for f in faces) or not tagged <= consented)
-        if faces is not None and not missing and any(not rules.eligible(cid, photo, children, ai) for cid in tagged):
-            # 기존 가정 공개는 동의 철회와 반 이동을 구별한다.
-            missing = not for_family or store.started_design(conn, "photo", photo["id"]) == "a"
+        missing = faces is not None and (any(rules.erased(f) for f in faces) or not tagged <= consented or any(
+            not rules.eligible(cid, photo, children, ai) for cid in tagged))
         allowed = photo["uploaded_by"] in staff and tagged <= ai
         return Permission(allowed, missing)
 
@@ -111,7 +131,7 @@ def _save(conn, photo, children, consented, score, faces):
 
 
 def _check_scope(conn, org_id, scope):
-    actor = users.get_user(scope.actor_id)
+    actor = users.get_user(scope.actor_id, conn)
     if scope.org_id != org_id or scope.guardian_id or not actor or actor.role not in ("teacher", "director"):
         raise PermissionError("같은 원 교직원 전용")
     build_scope(conn, org_id, actor, classroom_id=scope.classroom_id, child_id=scope.child_id)
@@ -167,7 +187,8 @@ def face_metadata(conn, org_id, ids):
 
 def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     """알림장 입력에 연결된 표지 후보. 호출자는 validate_covers 또는 note_photos로 반·날짜를 대조한다.
-    처리 중 사진은 동의를 아직 못 봐서 processing=False(A)면 뺀다. legacy는 예전처럼 넣는다."""
+    처리 중 사진은 동의를 아직 못 봐서 processing=False(A)면 뺀다. legacy는 예전처럼 넣는다.
+    hidden은 이 사진을 보여 주지 않을 아이다. note_photos가 받는 아이마다 뺀다."""
     if not photo_ids:
         return []
     sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by FROM class_photos
@@ -176,10 +197,9 @@ def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     photos = conn.execute(text(sql + (" FOR SHARE" if lock else "")),
                           dict(org=org_id, ids=list(photo_ids))).mappings().all()
     faces = face_metadata(conn, org_id, [p["id"] for p in photos])
-    _, _, check = consent(conn, org_id)
-    return [{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}
-            for p in photos if (processing if p["status"] == "processing"
-                                else not check(p, faces[p["id"]], for_family=True).consent_missing)]
+    _, hidden = family(conn, org_id)
+    return [{**{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}, "hidden": hidden(p, faces[p["id"]])}
+            for p in photos if processing or p["status"] != "processing"]
 
 
 def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple[UUID, ...]) -> list[dict]:
@@ -188,13 +208,14 @@ def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple
     return _results(conn, org_id, scope, ids=photo_ids)
 
 
-def activity_photos(conn, user, scope, photo_ids):
+def activity_photos(conn, user, scope, photo_ids, record=None):
     """활동 제안에 쓸 수 있는 사진을 교사가 고른 순서대로 읽는다."""
     from app.modules.photos.class_photos import checked
 
     rows = photo_results(conn, user.org_id, scope, tuple(photo_ids))
-    by_id = {r["id"]: checked(conn, user, r["id"]) for r in rows
-             if config.settings.agent_design == "legacy" or (r["ai_allowed"] and not r["consent_missing"])}
+    by_id = {r["id"]: checked(conn, user, r["id"]) for r in rows}
+    if record:
+        record(rows)
     return [by_id[key] for key in photo_ids if key in by_id]
 
 

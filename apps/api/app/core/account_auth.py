@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app import backend
 from app.core.auth import _bearer, current_user
+from app.core.access_log import mark
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.signup import normalize_phone
@@ -35,7 +36,9 @@ def read_scoped_token(token: str, kind: str, *required: str) -> dict:
         if claims["kind"] != kind:
             raise ValueError("토큰 종류가 달라요.")
         return claims
-    except (jwt.PyJWTError, ValueError, TypeError):
+    except (jwt.PyJWTError, ValueError, TypeError) as exc:
+        if isinstance(exc, jwt.ExpiredSignatureError):
+            mark(result="expired")
         raise ApiError(401, "UNAUTHENTICATED") from None
 
 
@@ -110,7 +113,9 @@ def current_account(request: Request,
                 raise ValueError("계정 판은 정수예요.")
         elif "kind" in claims:
             raise ValueError("계정 또는 소속 토큰이 필요해요.")
-    except (jwt.PyJWTError, ValueError, TypeError, KeyError):
+    except (jwt.PyJWTError, ValueError, TypeError, KeyError) as exc:
+        if isinstance(exc, jwt.ExpiredSignatureError):
+            mark(result="expired")
         raise ApiError(401, "UNAUTHENTICATED") from None
     if "kind" not in claims:
         user = current_user(request, cred)

@@ -365,7 +365,7 @@ function TaskReply({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void
             {r.title}
           </h3>
           <p style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{r.line}</p>
-          <button type="button" onClick={() => onOpen(r.key as Task)} className="chipb" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, marginTop: 6, minHeight: 36, padding: "0 14px", borderRadius: 18, background: r.empty ? "var(--fill)" : "var(--tint)", color: r.empty ? "var(--ink)" : "var(--blue-ink)", fontSize: 14, fontWeight: 700 }}>
+          <button type="button" onClick={() => onOpen(r.key as Task)} className="chipb" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, marginTop: 6, minHeight: 36, padding: "0 14px", borderRadius: 18, background: r.empty ? "var(--card)" : "var(--tint)", color: r.empty ? "var(--ink)" : "var(--blue-ink)", fontSize: 14, fontWeight: 700 }}>
             {r.go}<span style={{ display: "inline-flex", width: 10 }}><Chev /></span>
           </button>
         </section>
@@ -489,7 +489,7 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
       {check.map((n) => {
         const c = n.open_checks[0];
         return (
-          <section key={n.id} className="card in" style={{ gap: 8, background: "var(--fill)", boxShadow: "none" }}>
+          <section key={n.id} className="card in" style={{ gap: 8, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
             <b style={{ fontSize: 15 }}>{name(n.child_id)}</b>
             <p style={{ fontSize: 14, lineHeight: 1.5 }}>{c.problem}</p>
             {c.sentence && <p style={{ fontSize: 14, lineHeight: 1.5, background: "var(--card)", borderRadius: 10, padding: "8px 10px" }}>{c.sentence}</p>}
@@ -512,7 +512,7 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
         );
       })}
       {ready > 0 && !check.length && (ask ? (
-        <div className="card in" style={{ gap: 8, background: "var(--fill)", boxShadow: "none" }}>
+        <div className="card in" style={{ gap: 8, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
           <p style={{ fontSize: 15, fontWeight: 700 }}>{ready}명에게 알림장을 보낼까요?</p>
           <p className="fn">보낸 뒤에는 보호자 앱에 바로 보여요.</p>
           <div className="row" style={{ gap: 6 }}>
@@ -575,7 +575,7 @@ function CardBody({ c, onDone }: { c: CardItem; onDone: (log: string) => void })
   };
   return (
     <div className="in" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 0 14px" }}>
-      {d.request?.body && <p style={{ fontSize: 14, lineHeight: 1.5, color: "var(--ink2)", background: "var(--fill)", borderRadius: 10, padding: "8px 10px" }}>{d.request.body}</p>}
+      {d.request?.body && <p style={{ fontSize: 14, lineHeight: 1.5, color: "var(--ink2)", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", borderRadius: 10, padding: "8px 10px" }}>{d.request.body}</p>}
       {draft ? (
         <>
           <p className="fn" style={{ color: "var(--lav)", fontWeight: 700 }}>AI 답장 초안</p>

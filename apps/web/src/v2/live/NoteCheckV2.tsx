@@ -1,8 +1,9 @@
+import { AGENT } from "@/domain/agentNames";
 import { useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { loadInputId, notesQueryOptions } from "@/api/notes";
+import { loadInputId, notesQueryOptions, replaceNote, type NotePage } from "@/api/notes";
 import { Chev } from "./Icons";
 import { EditField, Face, thisWeek, useClassId, useKids } from "./media";
 import { Empty } from "./InboxV2";
@@ -57,9 +58,7 @@ export default function NoteCheckV2() {
     setErr("");
     try {
       const { note } = await api<{ note: Note }>(`/api/v1/daily-notes/${n.id}`, { method: "PATCH", body: JSON.stringify({ version: n.version, resolved_checks: n.open_checks.map((c) => c.id), confirm: true, ...body }) });
-      qc.setQueryData<Note[]>(queryKey, (list) =>
-        list?.map((current) => current.id === note.id ? note : current)
-      );
+      qc.setQueryData<NotePage>(queryKey, replaceNote(note));
       setPick(null);
       setEdit(null);
       void qc.invalidateQueries({ queryKey });
@@ -97,7 +96,7 @@ export default function NoteCheckV2() {
             const f = fx.find((x) => x.at === i); const fixed = f && !undo[f.c.id];
             return (
               <div key={l.key + i} className="col" style={{ gap: 6, ...(i ? { borderTop: ".5px solid var(--sep)", paddingTop: 10 } : {}) }}>
-                <div className="chips"><span className="chip">{l.label}</span>{fixed && <span className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>알림장 AI가 고친 문장</span>}{(l.source as { type?: string })?.type === "document" && l.key === "supplies" && <span className="cap">알림장 AI가 {(l.source as { document_title?: string }).document_title?.split(" — ")[0] ?? "가정통신문"}에서 가져왔어요</span>}</div>
+                <div className="chips"><span className="chip">{l.label}</span>{fixed && <span className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>{AGENT.note}가 고친 문장</span>}{(l.source as { type?: string })?.type === "document" && l.key === "supplies" && <span className="cap">{AGENT.note}가 {(l.source as { document_title?: string }).document_title?.split(" — ")[0] ?? "가정통신문"}에서 가져왔어요</span>}</div>
                 {edit ? (
                   <EditField label={`${l.label} 문장`} value={edit[i]} onChange={(t) => setEdit((v) => v!.map((x, j) => (j === i ? t : x)))} />
                 ) : (
@@ -143,11 +142,11 @@ export default function NoteCheckV2() {
             <section className="card" aria-labelledby="note-preparation-results">
               <h3 id="note-preparation-results" className="hl">초안 준비 결과</h3>
               <p className="cap" style={{ fontSize: 14, lineHeight: 1.5 }}>
-                {recorded ? `아이별 기록을 ${recorded}명 알림장에 반영했어요.` : "아이별 관찰 기록을 반영한 초안이 없어요."} 알림장 AI가 확인이 필요한 문장을 골랐어요.
+                {recorded ? `아이별 기록을 ${recorded}명 알림장에 반영했어요.` : "아이별 관찰 기록을 반영한 초안이 없어요."} {AGENT.note}가 확인이 필요한 문장을 골랐어요.
               </p>
               <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                 {results.map(({ label, count }) => (
-                  <div key={label} style={{ padding: "10px 4px", borderRadius: 10, background: "var(--fill)", textAlign: "center" }}>
+                  <div key={label} style={{ padding: "10px 4px", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", textAlign: "center" }}>
                     <dt className="cap">{label}</dt>
                     <dd className="hl dp num" style={{ margin: "3px 0 0", fontSize: 20 }}>{count}명</dd>
                   </div>
@@ -179,7 +178,7 @@ export default function NoteCheckV2() {
             </div></section>
           </>
         )}
-        {ready && <p className="cap num" role="status" style={{ fontWeight: 700, padding: "0 4px" }}>알림장 AI가 {total}명 초안을 모두 확인했어요.</p>}
+        {ready && <p className="cap num" role="status" style={{ fontWeight: 700, padding: "0 4px" }}>{AGENT.note}가 {total}명 초안을 모두 확인했어요.</p>}
         {ready && <SendPreview notes={q.data ?? []} />}
       </main>
     </>

@@ -1,9 +1,11 @@
+import { AGENT } from "@/domain/agentNames";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Check } from "./Icons";
+import { OnState } from "./OnState";
 import { AiLine, Face, thisWeek, useClassId, useKids } from "./media";
 
 /**
@@ -22,7 +24,7 @@ function FacePhoto({ src, box }: { src?: string; box?: number[] }) {
   return (
     <div style={{ position: "relative", width: "fit-content", maxWidth: "100%", margin: "0 auto", overflow: "hidden", borderRadius: 14 }}>
       <img src={src} alt="확인할 사진" onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} style={{ display: "block", maxWidth: "100%", maxHeight: 300, borderRadius: 14 }} />
-      {show && <span aria-hidden style={{ position: "absolute", left: `${(x1 / size[0]) * 100}%`, top: `${(y1 / size[1]) * 100}%`, width: `${((x2 - x1) / size[0]) * 100}%`, height: `${((y2 - y1) / size[1]) * 100}%`, borderRadius: 10, border: "3px solid var(--blue)", boxShadow: "0 0 0 2px #fff, 0 0 0 9999px rgba(11,31,58,.28)" }} />}
+      {show && <span aria-hidden style={{ position: "absolute", left: `${(x1 / size[0]) * 100}%`, top: `${(y1 / size[1]) * 100}%`, width: `${((x2 - x1) / size[0]) * 100}%`, height: `${((y2 - y1) / size[1]) * 100}%`, borderRadius: 8, border: "3px solid var(--blue)", boxShadow: "0 0 0 9999px rgba(11,31,58,.32)" }} />}
     </div>
   );
 }
@@ -68,22 +70,26 @@ export default function FacesV2() {
     <>
       <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>사진 속 아이 확인</h1><p className="sub num">{fromNotes ? "" : "2 / 5 · "}{list.length ? `${list.length}개 중 ${list.length - left.length}개 확인` : processing ? "사진을 정리하고 있어요" : "사진 속 아이를 확인해요"}</p></div></header>
       <main className="main">
-        {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--fill2)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue)", transition: "width .3s" }} /></div>}
+        {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--tint)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue-fill)", transition: "width .3s" }} /></div>}
         {cur ? (
           <>
-            <AiLine who="사진 AI">표시한 얼굴이 누구인지 골라 주세요. 선택한 뒤 확인을 눌러야 이름이 저장돼요.</AiLine>
+            <AiLine who={AGENT.photo}>표시한 얼굴이 누구인지 골라 주세요. 고른 뒤 확정하기를 눌러야 이름이 저장돼요.</AiLine>
             <section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
               <div style={{ padding: "16px 16px 0" }}><FacePhoto key={cur.id} src={img.data} box={cur.box} /></div>
               <p style={{ padding: "12px 16px 0", fontSize: 16, fontWeight: 700 }}>이 얼굴은 누구인가요?</p>
-              <div className="list" style={{ padding: "4px 16px" }}>
-                {cur.candidates.map((c) => (
-                  <button key={c.child_id} type="button" className="li" disabled={saving} aria-pressed={selected === c.child_id} style={{ width: "100%", textAlign: "left", borderRadius: 12, outline: selected === c.child_id ? "2px solid var(--blue)" : "none", outlineOffset: -2 }} onClick={() => setSelected(c.child_id)}>
-                    <Face name={kid(c.child_id)?.display_name ?? "?"} photo={kid(c.child_id)?.profile_photo} size={40} />
-                    <div className="f1"><p className="t">{kid(c.child_id)?.display_name}</p><p className="m num">등록된 얼굴과 {c.percent}% 비슷해요</p></div>
-                    <span className="btn sm" style={{ height: 34 }}>{selected === c.child_id ? "선택됨" : "선택"}</span>
-                  </button>
-                ))}
-                {!cur.candidates.length && <p className="cap" style={{ padding: "14px 0" }}>자동으로 찾은 후보가 없어요. 반 아이 중에서 골라 주세요.</p>}
+              <div role="radiogroup" aria-label="후보 아이" style={{ display: "grid", gap: 8, padding: "10px 16px 16px" }}>
+                {cur.candidates.map((c) => {
+                  const on = selected === c.child_id;
+                  return (
+                    <button key={c.child_id} type="button" role="radio" aria-checked={on} disabled={saving} onClick={() => setSelected(c.child_id)}
+                      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: 14, background: on ? "var(--tint)" : "var(--card)", boxShadow: on ? "inset 0 0 0 2px var(--blue)" : "inset 0 0 0 1px var(--line)" }}>
+                      <Face name={kid(c.child_id)?.display_name ?? "?"} photo={kid(c.child_id)?.profile_photo} size={40} />
+                      <div className="f1" style={{ minWidth: 0 }}><p className="t">{kid(c.child_id)?.display_name}</p><p className="m num">등록된 얼굴과 {c.percent}% 비슷해요</p></div>
+                      <span aria-hidden style={{ flex: "none", width: 24, height: 24, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue-fill)" : "var(--card)", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)" }}>{on && <Check />}</span>
+                    </button>
+                  );
+                })}
+                {!cur.candidates.length && <p className="cap" style={{ padding: "4px 0" }}>자동으로 찾은 후보가 없어요. 반 아이 중에서 골라 주세요.</p>}
               </div>
             </section>
             {other ? (
@@ -106,28 +112,24 @@ export default function FacesV2() {
             )}
             {saveError && <p className="why" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{saveError}</p>}
             <button type="button" className="b1" disabled={!selected || saving} onClick={() => selected && assign(selected === "not-class" ? null : selected)}>
-              {saving ? "확인 내용을 저장하는 중이에요" : selected === "not-class" ? "반 아이가 아니라고 확인" : selected ? `${kid(selected)?.display_name ?? "이 아이"}로 확인` : "아이를 고른 뒤 확인해 주세요"}
+              {saving ? "확정하는 중이에요" : selected === "not-class" ? "반 아이가 아닌 것으로 확정하기" : selected ? "이 아이로 확정하기" : "아이를 골라 주세요"}
             </button>
           </>
         ) : (
           !q.isLoading && (
-            <section className="card" style={{ alignItems: "center", textAlign: "center", padding: 28 }}>
-              {q.isError ? <>
-                <p className="hl">얼굴 확인을 불러오지 못했어요</p>
+            q.isError ? <OnState mood="error" title="얼굴 확인을 불러오지 못했어요">
                 <button type="button" className="btn" onClick={() => void q.refetch()}>다시 불러오기</button>
-              </> : processing ? <>
-                <p className="hl">사진을 정리하고 있어요</p>
-                <p className="cap">얼굴 확인이 준비되면 여기에 보여드릴게요.</p>
-              </> : q.data?.items.length ? <>
-                <span className="ibx ok" style={{ width: 48, height: 48 }}><Check /></span>
-                <p className="hl">{list.length ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}</p>
+              </OnState> : processing ? (
+              <OnState mood="working" status title="사진을 정리하고 있어요" sub="얼굴 확인이 준비되면 여기에 보여드릴게요." />
+            ) : q.data?.items.length ? (
+              <OnState mood={list.length ? "done" : "empty"} title={list.length ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}>
                 {fromNotes ? <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link> : <Link to="/teacher/photos?step=destination" className="b1" style={{ alignSelf: "stretch" }}>다음 · 보낼 곳 고르기</Link>}
-              </> : <>
-                <span className="ibx ok" style={{ width: 48, height: 48 }}><Check /></span>
-                <p className="hl">사진이 아직 없어요</p>
+              </OnState>
+            ) : (
+              <OnState title="사진이 아직 없어요">
                 <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link>
-              </>}
-            </section>
+              </OnState>
+            )
           )
         )}
       </main>

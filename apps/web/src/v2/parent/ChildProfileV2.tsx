@@ -3,8 +3,9 @@
    사진은 원본 비율이 다 보이게(contain). 새 API 없음: 받은 사진 파일을 그대로 글쓰기에 붙인다. */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { fetchBlobUrl } from "@/api/client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, fetchBlobUrl } from "@/api/client";
+import { useConsents } from "@/api/consents";
 import { MAX_PHOTOS, useAlbum, type Photo } from "@/api/feed";
 import { kstDate, kstDay } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -83,6 +84,7 @@ export default function ChildProfileV2() {
           <h1 className="prof-name">{child?.display_name ?? "우리 아이"}</h1>
           <p className="small" style={{ margin: "2px 0 0" }}>{room} · 선생님이 {name} 얼굴을 확인한 사진만 모여요</p>
         </div>
+        {child && <FaceRow childId={child.id} name={name} />}
         {kids.length > 1 && <p className="small" style={{ margin: "0 4px" }}>다른 아이 앨범은 우리 아이 탭에서 아이를 바꾸면 보여요.</p>}
 
         {SHOW_OPTIONAL_FEATURES && (
@@ -173,5 +175,21 @@ function Viewer({ photos, index, onIndex, onClose, onShare, busy, err }: { photo
         <button type="button" className="btn primary wide" disabled={busy} onClick={() => onShare(p)}>{busy ? "사진 준비 중" : "이 사진 우리 반에 올리기"}</button>
       </div>
     </div>
+  );
+}
+
+/* 아이 얼굴 등록 입구(#570). 팀 화면 FaceEnrollmentCard와 같은 조건·문구, 모양만 v2 줄 */
+function FaceRow({ childId, name }: { childId: string; name: string }) {
+  const consents = useConsents();
+  const allowed = !!consents.data?.items.some((i) => i.item === "child_face" && i.agreed_at);
+  const q = useQuery({ queryKey: ["face-enrollment", childId], enabled: allowed, queryFn: () => api<{ status: "none" | "processing" | "ready" | "failed" }>(`/api/v1/children/${childId}/face-enrollment`) });
+  if (!allowed || !q.data) return null;
+  const st = q.data.status;
+  return (
+    <Link className="morerow" to={`/parent/children/${childId}/face-enrollment`}>
+      <b>아이 얼굴 등록</b>
+      <span>{st === "none" ? `등록하면 반 사진에서 ${nameI(name)}를 찾아 드려요` : st === "processing" ? "얼굴을 정리하고 있어요" : "등록 내역 · 다시 등록 · 지우기"}</span>
+      {Ic.chev}
+    </Link>
   );
 }

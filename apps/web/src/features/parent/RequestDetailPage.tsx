@@ -151,9 +151,9 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
                 <Fragment key={m.id}>
                   {mine ? <Mine>{m.body}</Mine> : (
                     <div className="max-w-[86%]">
-                      <span className="mb-1 block px-1 text-caption font-bold text-ink2">{m.sender_type === "agent" ? "유치온 AI" : m.sender_role === "director" ? "원장님" : "선생님"}</span>
+                      <span className="mb-1 block px-1 text-caption font-bold text-ink2">{m.sender_type === "agent" ? "유치온 자동 안내" : m.sender_role === "director" ? "원장님" : "선생님"}</span>
                       <p className="whitespace-pre-line rounded-2xl rounded-tl-sm border-[1.5px] border-sep bg-card px-3.5 py-2.5 text-callout leading-relaxed">
-                        {m.sender_type === "agent" && <span className="mb-1 mr-1.5 inline-flex h-5 items-center rounded-sm bg-[#FFF4DB] px-1.5 align-[1px] text-caption font-bold text-[#8A5A00] dark:bg-[#3a3322] dark:text-[#f3d38c]">AI 안내</span>}
+                        {m.sender_type === "agent" && <span className="mb-1 mr-1.5 inline-flex h-5 items-center rounded-sm bg-[#FFF4DB] px-1.5 align-[1px] text-caption font-bold text-[#8A5A00] dark:bg-[#3a3322] dark:text-[#f3d38c]">자동 안내</span>}
                         {m.body}
                       </p>
                       {/* 문의 답에 참고한 원 자료는 그 답 바로 아래 한 줄(12/03 3A) */}

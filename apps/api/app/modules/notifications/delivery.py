@@ -4,15 +4,19 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
+from app.modules.notifications import guardian_delivery
 from app.core.db import transaction
-from app.core.consultation_alerts import ENDING, KINDS, alerts, notification_key
+from app.core.consultation_alerts import ENDING, EXTENDED, KINDS, alerts, notification_key
 from app.core.schedule import KST, deliver_after
+from app.modules.notifications import audit
+from app.modules.notifications.notifications import CALENDAR_ACCESS
 
 MAX_ATTEMPTS = 3
 RETRY_SECONDS = 60
 
 
 def _failure(connection, notification, code, attempts):
+    guardian_delivery.record(connection, notification, "failed", attempts, code)
     connection.execute(text("""
         INSERT INTO events(org_id,request_id,card_id,daily_note_id,actor_type,action,detail)
         VALUES (:org,:request,:card,:note,'system','tool_failed',
@@ -35,14 +39,16 @@ def _deliver(connection, notification, now):
         UPDATE notifications SET status='sent',sent_at=:now,attempts=attempts+1,last_error=NULL
         WHERE id=:id
     """), {"id": notification["id"], "now": now})
+    guardian_delivery.record(connection, notification, "sent", notification["attempts"] + 1)
 
 
 def deliver_pending(now=None):
     now = now or datetime.now(KST)
     sent = 0
     with transaction() as connection:
-        rows = connection.execute(text("""
-            SELECT n.*,u.role,u.is_active,r.risk_level,r.risk_category,r.type AS request_type
+        rows = connection.execute(text(f"""
+            SELECT n.*,u.role,u.is_active,r.risk_level,r.risk_category,r.type AS request_type,
+                   {CALENDAR_ACCESS} AS calendar_access
             FROM notifications n JOIN users u ON (u.id,u.org_id)=(n.recipient_id,n.org_id)
             LEFT JOIN requests r ON (r.id,r.org_id)=(n.request_id,n.org_id)
             WHERE n.status='pending' AND n.attempts<:max
@@ -50,7 +56,10 @@ def deliver_pending(now=None):
             ORDER BY n.deliver_after,n.id LIMIT 100 FOR UPDATE OF n SKIP LOCKED
         """), {"now": now, "max": MAX_ATTEMPTS}).mappings().all()
         for row in rows:
-            current = True
+            if not row["calendar_access"]:
+                connection.execute(text("DELETE FROM notifications WHERE id=:id"), {"id": row["id"]})
+                continue
+            due = None
             if row["kind"] in KINDS:
                 bookings = [dict(b) for b in connection.execute(text("""
                     SELECT b.*,lower(b.period) AS start,upper(b.period) AS scheduled_end,
@@ -60,15 +69,16 @@ def deliver_pending(now=None):
                       AND r.type='consultation' AND coalesce(b.expected_end_at,upper(b.period))>:now
                       AND lower(b.period)<:now+interval '1 day'
                 """), {"org": row["org_id"], "now": now}).mappings()]
-                current = any(notification_key(b, kind, until, row["recipient_id"]) == row["dedupe_key"]
-                              for b, kind, until in alerts(bookings, now))
-            if not current:
+                due = next((kind for b, kind, until in alerts(bookings, now)
+                            if notification_key(b, kind, until, row["recipient_id"]) == row["dedupe_key"]), None)
+            if row["kind"] in KINDS and due is None:
                 connection.execute(text("""
                     UPDATE notifications SET status='held',last_error='CONSULTATION_ENDED' WHERE id=:id
                 """), {"id": row["id"]})
                 from app.modules.requests.events import record
                 record(connection, {"org_id": row["org_id"], "id": row["request_id"]}, "consultation_reminded",
                        notification_id=row["id"], outcome="expired")
+                guardian_delivery.record(connection, row, "held", row["attempts"], "CONSULTATION_ENDED")
                 continue
             if not row["is_active"]:
                 connection.execute(text("""
@@ -76,28 +86,31 @@ def deliver_pending(now=None):
                 """), {"id": row["id"]})
                 _failure(connection, row, "RECIPIENT_UNAVAILABLE", row["attempts"])
                 continue
-            after = now if row["kind"] == ENDING else deliver_after(
+            after = now if due in (ENDING, EXTENDED) else deliver_after(
                 now, row["role"], row["risk_level"], row["risk_category"], request_type=row["request_type"],
                 user_id=row["recipient_id"], connection=connection)
             if after > now:
                 connection.execute(text("UPDATE notifications SET next_attempt_at=:after WHERE id=:id"),
                                    {"id": row["id"], "after": after})
+                audit.deferred(connection, row, now, after, row["attempts"])
                 continue
             try:
                 with connection.begin_nested():
                     _deliver(connection, row, now)
                 sent += 1
-            except Exception:
+            except Exception as error:
                 attempts = row["attempts"] + 1
                 retry_at = now + timedelta(seconds=RETRY_SECONDS * 2 ** (attempts-1))
                 after = retry_at if row["kind"] == ENDING else deliver_after(
                     retry_at, row["role"], row["risk_level"], row["risk_category"], request_type=row["request_type"],
                     user_id=row["recipient_id"], connection=connection)
-                # 예외 원문에는 개인정보가 섞일 수 있어 고정 실패 코드만 남겨요.
+                code = audit.failure_code(error)
                 connection.execute(text("""
-                    UPDATE notifications SET attempts=:attempts,last_error='DELIVERY_FAILED',
+                    UPDATE notifications SET attempts=:attempts,last_error=:code,
                         status=:status,next_attempt_at=:after WHERE id=:id
-                """), {"id": row["id"], "attempts": attempts, "after": after,
+                """), {"id": row["id"], "attempts": attempts, "after": after, "code": code,
                        "status": "failed" if attempts >= MAX_ATTEMPTS else "pending"})
-                _failure(connection, row, "DELIVERY_FAILED", attempts)
+                _failure(connection, row, code, attempts)
+                if attempts < MAX_ATTEMPTS:
+                    audit.deferred(connection, row, retry_at, after, attempts)
     return sent

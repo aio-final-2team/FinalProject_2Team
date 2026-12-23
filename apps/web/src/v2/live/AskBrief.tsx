@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -63,7 +64,7 @@ export function AskBrief() {
           return (
             <div key={r.key}>
               {r.to ? <Link to={r.to} style={st}>{head}</Link> : <button type="button" style={st} aria-expanded={on} onClick={() => setOpen(on ? null : r.key)}>{head}</button>}
-              {on && <div style={{ background: "var(--fill)", borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 8, margin: "2px 0 6px" }}>{r.body}</div>}
+              {on && <div style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 8, margin: "2px 0 6px" }}>{r.body}</div>}
             </div>
           );
         })}
@@ -140,7 +141,7 @@ function CalBody({ all }: { e: Cal; all: Cal[] }) {
   return (
     <>
       {all.map((x) => <p key={x.date} style={{ fontSize: 13 }}><b className="num">{md(x.date)}</b> · {(x.sources ?? []).map((s) => s.document_title).join(", ")}</p>)}
-      <p className="fn">스케줄 AI가 한쪽으로 정하지 않았어요. 원에 확인해 주세요.</p>
+      <p className="fn">{AGENT.schedule}가 한쪽으로 정하지 않았어요. 원에 확인해 주세요.</p>
       <Link to="/teacher/calendar" className="btn gray" style={smg}>원 일정에서 보기</Link>
     </>
   );

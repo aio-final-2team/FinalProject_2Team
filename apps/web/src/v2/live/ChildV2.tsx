@@ -25,7 +25,7 @@ function Thumb({ p, onClick }: { p: Ph; onClick: () => void }) {
   const u = usePhotoUrl(p.file_url);
   return (
     <button type="button" onClick={onClick} aria-label="사진 크게 보기" style={{ display: "block" }}>
-      {u.data ? <img src={u.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, display: "block" }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "var(--fill)" }} />}
+      {u.data ? <img src={u.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, display: "block" }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
     </button>
   );
 }
@@ -70,7 +70,7 @@ export default function ChildV2() {
         </div>
 
         {open.map((c) => (
-          <section key={c.id} className="card" style={{ background: "var(--blue)", color: "#fff", gap: 10 }}>
+          <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
             <p style={{ fontWeight: 700, fontSize: 14 }}>{[careTimeOf(c), CARE_TYPE[c.type]].filter(Boolean).join(" ")}</p>
             <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all" }}>{c.title}</p>
             <button type="button" className="btn" style={{ background: "#fff", color: "var(--blue-ink)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>

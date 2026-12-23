@@ -64,7 +64,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
           <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
         {held && (
-          <div role="alert" style={{ flex: "none", display: "grid", gap: 6, padding: 14, borderRadius: 14, background: "var(--fill2)" }}>
+          <div role="alert" style={{ flex: "none", display: "grid", gap: 6, padding: 14, borderRadius: 14, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
             <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>게시가 보류됐어요</p>
             <p className="m" style={{ wordBreak: "keep-all" }}>다른 자료와 {dateConflict ? "날짜가" : "내용이"} 달라요. 고친 파일을 다시 올려 주세요.</p>
             {held.conflicts?.map((c, i) => (

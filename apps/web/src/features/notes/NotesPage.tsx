@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { ScreenTop } from "@/components/ScreenTop";
 import { useNotebook } from "./notebookCtx";
 import { clearCompose, loadCompose, saveCompose } from "./composeDraft";
@@ -16,9 +17,10 @@ import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { careStatusText } from "@/domain/notes";
 import { NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
+import { MissingNotes } from "./MissingFields";
 import { NotePhotos } from "./NotePhotos";
 import { PickCard } from "./compose/PickCard";
-import { useSuggestActivities } from "./compose/useSuggest";
+import { suggestionFailure, useSuggestActivities } from "./compose/useSuggest";
 import { useNextMeal } from "@/api/meals";
 import { useClassPhotos } from "@/api/classPhotos";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -26,6 +28,7 @@ import { PhotosCard } from "./compose/PhotosCard";
 import { useConfirmedCover } from "./compose/useConfirmedCover";
 import { StepCard } from "./compose/ui";
 import { NoteSteps } from "./NoteSteps";
+import { NoteDelivery } from "./NoteDelivery";
 import { BellLink } from "@/components/BellLink";
 import { TeacherAvatar } from "@/components/ChildAvatar";
 import { RECORDING, SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -83,6 +86,7 @@ function Frame({ title = "알림장", sub, step, stage, back = false, head, chil
       {/* 12/07 1-가: 모든 알림장 화면은 같은 머리(알림장 · 선생님 · 날짜 · 단계 막대). 그 아래 요청을 크게 한 문장, AI 단계는 '온' + AI 이름을 한 덩어리로 */}
       <ScreenTop brand={false} right={<BellLink to="/teacher/notifications" />} title={nb?.title ?? title} sub={sub ?? `${user?.display_name} · ${dateLabel(todayKST())} · 17:00까지`} />
       {nb?.top}
+      {stage === "gather" && <MissingNotes />}
       {step !== undefined && <NoteSteps step={step} className="mt-3" />}
       {/* 12/18 성주·캔버스 V2T05~07: 단계 아래는 연보라 AI 칸 하나(온 + 맡은 AI + 확인할 것 한 문장). 큰 제목 문장은 두지 않는다 */}
       {head?.text && (
@@ -159,14 +163,16 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const create = useCreateDraft();
   const saved = useMemo(() => loadCompose(cid, date), [cid, date]);
   const [manual, setManual] = useState(saved.activities);
-  const [items, setItems] = useState<ActivityItem[]>(saved.activityItems ?? []);
+  const [selection, setSelection] = useState<ActivityItem[]>(saved.activityItems ?? []);
+  /* 확인 안내는 후보에서만 읽는다. 이전 임시 저장본도 다시 저장하거나 초안을 만들기 전에 분리한다. */
+  const items = useMemo(() => selection.map(({ check_note: _checkNote, ...item }) => item), [selection]);
   const [supplies, setSupplies] = useState(saved.supplies);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   /* 대표 사진은 맨 처음 오늘 모인 사진에서 1장 고른다(12/04 성주). 서버는 같은 반·같은 날 사진이면 받는다(validate_covers) */
   const [savedCover, setCover] = useState<string | null>(() => saved.coverPhotoId ?? saved.activityItems?.find((i) => i.cover_photo_id)?.cover_photo_id ?? null);
   const { day } = useClassPhotos(cid, date);
   const cover = useConfirmedCover(savedCover, day.data?.review, setCover) ?? null;
-  /* 12/04 시안 흐름: 1 오늘 모인 자료 → 2 사진 AI 후보·대표 사진 → 3 확정·나눠 쓰기 */
+  /* 12/04 시안 흐름: 1 오늘 모인 자료 → 2 포토 에이전트 후보·대표 사진 → 3 확정·나눠 쓰기 */
   const [stage, setStageRaw] = useState<"gather" | "pick" | "confirm">(saved.activityItems?.length ? "confirm" : "gather");
   /* 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 들어온다 */
   const ORDER = { gather: 0, pick: 1, confirm: 2 } as const;
@@ -181,6 +187,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const dayCoverable = (day.data?.items ?? []).filter((p) => (p.status === "ready" || p.status === "published") && !day.data?.review.some((r) => r.photo_id === p.id)).length;
   const suggest = useSuggestActivities(cid, date, manual);
   const cands = suggest.data?.activities ?? [];
+  const skipped = suggest.data?.skipped_photos ?? [];
+  const skipNotice = skipped.length ? `${suggest.data!.skipped_photo_count}장은 동의·교사 확인이 필요해서 ${cands.length ? "빼고 찾았어요." : "활동 찾기에 쓰지 못했어요."} ${[...new Set(skipped.map(p => p.reason))].join(" ")}` : "";
   const families = kids.data?.length ?? 0;
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length);
   const meal = useNextMeal(date);
@@ -206,11 +214,11 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       {
         classroom_id: cid,
         note_date: date,
-        /* 사진 AI 후보를 확정했으면 그 활동들로, 아니면 선생님이 적은 한 줄로 쓴다. 한 줄은 후보를 찾을 때 사진 AI에게 이미 넘겼다 */
-        /* 대표 사진은 활동 항목에 붙여 보낸다. 사진 AI 후보 없이 한 줄만 적었으면 그 한 줄을 활동 항목 하나로 만든다 */
+        /* 포토 에이전트 후보를 확정했으면 그 활동들로, 아니면 선생님이 적은 한 줄로 쓴다. 한 줄은 후보를 찾을 때 포토 에이전트에게 이미 넘겼다 */
+        /* 대표 사진은 활동 항목에 붙여 보낸다. 포토 에이전트 후보 없이 한 줄만 적었으면 그 한 줄을 활동 항목 하나로 만든다 */
         activities: items.length || cover ? null : text,
         ...(items.length || cover ? { activity_items: (items.length ? items : [{ title: "반 활동", text, sources: ["teacher" as const], confirmed: true, cover_photo_id: null, photo_ids: [] } satisfies ActivityItem])
-          .map(({ check_note: _checkNote, ...item }, i) => ({ ...item, text: item.text.trim(), cover_photo_id: i === 0 ? cover : null })) } : {}),
+          .map((item, i) => ({ ...item, text: item.text.trim(), cover_photo_id: i === 0 ? cover : null })) } : {}),
         supplies: supplies.trim(),
         child_memos: recorded.map((k) => ({ child_id: k.id, memo: memoOf(k.id) })).filter((m) => m.memo),
       },
@@ -218,12 +226,18 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
     );
   };
 
-  if (stage === "pick" && cands.length)
+  if (stage === "pick" && cands.length) {
+    const checkCount = cands.filter((c) => c.check_note?.trim()).length;
+    const sub = checkCount
+      ? `후보 ${checkCount}개는 확인이 필요해요. 안내는 선생님에게만 보여요.`
+      : "오늘 한 활동을 골라 주세요. 문장은 필요할 때만 고칠 수 있어요.";
     return (
-      <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: "사진 AI", text: <>오늘 활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub: "오늘 한 활동을 골라 주세요. 문장은 필요할 때만 고칠 수 있어요.", on: "blink" }}>
-        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
+      <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: AGENT.photo, text: <>오늘 활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub, on: "blink" }}>
+        {skipNotice && <p role="status" className="text-footnote text-ink2">{skipNotice}</p>}
+        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setSelection(v); setStage("confirm"); }} />
       </Frame>
     );
+  }
 
   if (stage === "confirm")
     return (
@@ -264,7 +278,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         <p className="mt-3 px-1 text-footnote text-ink2 text-pretty">아이별 관찰 기록과 보호자 요청은 각 아이 내용에 맞춰 들어가요.</p>
         {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
         <Dock>
-          <p className="flex items-center justify-center gap-1.5 text-footnote font-semibold text-ink2"><SymbolMark motion="blink" className="size-4" />AI가 공통 내용과 아이별 기록으로 초안을 준비해요</p>
+          <p className="flex items-center justify-center gap-1.5 text-footnote font-semibold text-ink2"><SymbolMark motion="blink" className="size-4" />{AGENT.note}가 공통 내용과 아이별 기록으로 초안을 준비해요</p>
           <BackRow onBack={() => setStage(fresh ? "pick" : "gather")}>
             <PrimaryButton onClick={submit} loading={create.isPending}>아이별 초안 만들기</PrimaryButton>
           </BackRow>
@@ -274,15 +288,15 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
 
   const noPhotos = usable.length === 0;
   const needCover = !noPhotos && !cover && dayCoverable > 0;
-  /* 사진 AI가 실패했거나 후보가 없으면 선생님이 적은 한 줄로 이어 간다(12/04 결정 4: AI 제안이 실패해도 직접 써서 진행) */
+  /* 포토 에이전트가 실패했거나 후보가 없으면 선생님이 적은 한 줄로 이어 간다(12/04 결정 4: AI 제안이 실패해도 직접 써서 진행) */
   const suggestFailed = suggest.isError || (!!suggest.data && !cands.length);
-  const virtualOnlyError = suggest.error instanceof ApiError && suggest.error.code === "PHOTO_AI_VIRTUAL_ONLY" ? suggest.error : null;
+  const failure = suggestionFailure(suggest.error);
   return (
     <Frame title="알림장 만들기" step={0} stage={suggest.isPending ? "finding" : suggestFailed ? "failed" : "gather"} back={back} head={
-      suggest.isPending ? { back: () => navigate("/teacher/home"), label: "사진 AI", text: "오늘 활동 글을\n준비하고 있어요", on: "scan2",
+      suggest.isPending ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "오늘 활동 글을\n준비하고 있어요", on: "scan2",
           /* 12/08: 무엇을 넣고 무엇이 나오는지 + 대표 사진과 활동 찾기 사진의 차이 */
           sub: `정리된 사진 ${usable.length}장과 선생님 기록을 바탕으로, 활동 글 후보를 만들어요.` }
-      : suggestFailed ? { back: () => navigate("/teacher/home"), label: "사진 AI", text: "활동을 찾지 못했어요", sub: virtualOnlyError ? `${virtualOnlyError.message} 활동 글을 직접 적어 주세요.` : "직접 활동 글을 쓰거나 활동 사진에 사진을 더 등록해 다시 찾아보세요.", on: null }
+      : suggestFailed ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "활동을 찾지 못했어요", sub: skipNotice || failure.message, on: null }
       : noPhotos ? { back: () => navigate("/teacher/home"), text: "오늘 반에서 한 활동을\n적어 주세요", sub: "모든 아이 초안의 첫 문장이 돼요." }
       /* 12/08 성주: 사진 AI 줄은 큰 요청 바로 밑에 */
       /* 12/18: AI 칸 하나에 확인할 것만. 흐린 사진 수는 확인 단계의 'AI가 한 일'에서 본다 */
@@ -298,7 +312,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         </StepCard>
       )}
       </>}
-      {/* 사진 AI가 찾는 동안: 단계 머리의 '온'이 말하고, 아래는 나올 후보 카드 모양 스켈레톤 */}
+      {/* 포토 에이전트가 찾는 동안: 단계 머리의 '온'이 말하고, 아래는 나올 후보 카드 모양 스켈레톤 */}
       {suggest.isPending && (
         <section aria-busy className="mt-5 m-fade">
           <div className="grid gap-2" aria-hidden>
@@ -319,9 +333,9 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
           <PrimaryButton disabled={!manual.trim()} onClick={() => setStage("confirm")}>다음</PrimaryButton>
         ) : suggestFailed ? (
           <>
-            {!virtualOnlyError && <PrimaryButton disabled={needCover} onClick={find} loading={suggest.isPending}>다시 찾기</PrimaryButton>}
+            {failure.canRetry && <PrimaryButton disabled={needCover} onClick={find} loading={suggest.isPending}>다시 찾기</PrimaryButton>}
             <SubButton tone="tint" className="h-12 w-full" disabled={needCover} onClick={() => { if (manual.trim()) setStage("confirm"); else { setErr("오늘 반 활동을 한 줄 이상 적어 주세요. 모든 아이 초안의 첫 문장이 돼요."); document.getElementById("note-activities")?.focus(); } }}>활동 글 직접 적고 계속</SubButton>
-            {!virtualOnlyError && <Link to="/teacher/photos?return=notes" className="mx-auto inline-flex min-h-11 items-center text-footnote font-semibold text-accent-ink active:opacity-70">활동 사진에 사진 더 넣기</Link>}
+            {failure.canRetry && <Link to="/teacher/photos?return=notes" className="mx-auto inline-flex min-h-11 items-center text-footnote font-semibold text-accent-ink active:opacity-70">활동 사진에 사진 더 넣기</Link>}
           </>
         ) : (
           <>
@@ -359,17 +373,18 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
   }, [st, qc, cid, date, onDone]);
   return (
     <Frame title="알림장 만들기" step={2} stage="progress" >
+      {st === "failed" && <MissingNotes />}
       {st === "failed" ? (
         /* 12/08 성주 시안: 실패는 카드 한 장(무슨 일 · 무엇이 남았는지 · 같은 입력으로 다시). 같은 작업을 다시 접수한다(regen) */
         <section className="mt-4 grid gap-1.5 rounded-[22px] bg-card p-4 shadow-card">
           <h2 className="font-display text-[22px] font-bold leading-[1.36]">초안을 만들지 못했어요</h2>
-          <p className="text-callout text-ink2 text-pretty">AI 응답을 받지 못했어요. 입력한 활동·준비물·아이별 기록은 저장돼 있어요.</p>
+          <p className="text-callout text-ink2 text-pretty">{AGENT.note}의 응답을 받지 못했어요. 입력한 활동·준비물·아이별 기록은 저장돼 있어요.</p>
           <div className="mt-3"><PrimaryButton onClick={() => regen.mutate(jobId)} loading={regen.isPending} disabled={regen.isPending}>같은 내용으로 다시 만들기</PrimaryButton></div>
         </section>
       ) : (
         /* 12/04 시안 4: AI가 일하는 동안 '온'(서버 상태로 눈 동작) + 알림장 AI → 알림장 AI → 선생님 역할 순서. 단계는 서버가 주지 않아 차례로 켜지 않는다 */
         <section className="mt-4 rounded-[22px] bg-card p-4 shadow-card">
-          <h2 className="font-display text-headline font-bold">AI가 아이별 초안을 쓰고 있어요</h2>
+          <h2 className="font-display text-headline font-bold">{AGENT.note}가 아이별 초안을 쓰고 있어요</h2>
           {/* 12/07: '온'은 대기·작성 모두 둘러보기 눈 동작만, 보라 칸은 숨 쉬듯 빛남 */}
           <div role="status" aria-live="polite" className="mt-3 flex items-center gap-3 rounded-2xl bg-lav-tint px-3.5 py-3">
             <SymbolMark motion="scan2" className="size-11 shrink-0" />
@@ -526,12 +541,21 @@ function Review({ notes }: { notes: DailyNote[] }) {
 
   /* 기록 없는 아이에게 한 줄을 쓰면 오늘 기록에도 남기고, 그 아이 알림장에 child 줄로 넣는다 */
   const writing = useRef(new Set<string>()); /* 같은 아이에게 한 줄이 두 번 들어가 오늘 기록이 겹쳐 쌓이지 않게 */
-  const writeLine = (n: DailyNote, text: string) => {
+  const writeLine = async (n: DailyNote, text: string) => {
     if (writing.current.has(n.id) || n.content.items.some((i) => i.key === "child")) return;
     writing.current.add(n.id);
-    add(n.child_id, text);
     const items: NoteItem[] = [...n.content.items, { key: "child", label: "아이 메모", value: text, source: { type: "teacher_input" } }];
-    patch.mutate({ id: n.id, body: { content: { items } } }, { onSettled: () => writing.current.delete(n.id), onSuccess: () => toast({ kind: "ok", title: `${nameI(names[n.child_id] ?? "아이")} 한 줄을 넣었어요` }) });
+    try {
+      /* 알림장에 들어간 뒤에 오늘 기록을 남긴다. 실패하고 다시 눌러도 기록이 두 번 쌓이지 않는다 */
+      await patch.mutateAsync({ id: n.id, body: { content: { items } } });
+    } catch (e) {
+      toast({ kind: "error", title: "한 줄을 넣지 못했어요", sub: "쓴 내용은 그대로 있어요.\n연결을 확인하고 다시 눌러 주세요" });
+      throw e;
+    } finally {
+      writing.current.delete(n.id);
+    }
+    add(n.child_id, text);
+    toast({ kind: "ok", title: `${nameI(names[n.child_id] ?? "아이")} 한 줄을 넣었어요` });
   };
 
   const sendLock = useRef(false); /* 같은 순간 두 번 눌려도 발송 요청은 한 번만 보낸다 */
@@ -642,6 +666,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {/* 12/18 성주: 맨 위는 확인할 것 한 줄(제목)만. AI가 한 일·검사 결과 수는 맨 아래 접은 기록으로 */}
       {!allSent && c.ready > 0 && <p className="mt-3 px-1 text-footnote text-ink2">확인함 <b className="tabular-nums text-ink">{c.ready}</b>명 · 남은 <b className="tabular-nums text-ink">{notReady}</b>명</p>}
 
+      {!allSent && <MissingNotes />}
+
       {blocked && !allSent && (
         <section role="alert" className="mt-3 rounded-2xl bg-danger-tint p-3 text-callout">
           <b className="text-danger">보내기가 막혔어요</b>
@@ -720,6 +746,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
             <b className="font-display text-title2">알림장을 가정에 보냈어요</b>
             <p className="max-w-[300px] text-footnote text-ink2 text-pretty">홈의 오늘의 알림장에서 언제든 다시 볼 수 있어요.{photosPublished ? "" : " 아이별 사진 앨범은 아직 공개하지 않았어요."}</p>
           </section>
+          {serverInputId && <NoteDelivery inputId={serverInputId} versions={notes.map((n) => n.version)} />}
           {/* 3o3식 완료: 다음 할 일 두 버튼(아이 사진 따로 보내기 · 홈으로) */}
           <Dock>
             <div className={`grid gap-2 ${SHOW_OPTIONAL_FEATURES ? "grid-cols-2" : ""}`}>

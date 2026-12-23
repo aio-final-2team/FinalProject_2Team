@@ -120,17 +120,18 @@ def test_consultation_seed_supports_delay_report_and_ending_ten_minutes_before_r
     until = now.replace(hour=16, minute=0)
     result = reminders.report_delay(user(), bid, until, now=now)
     assert result["booking"]["expected_end_at"] == until and result["affected_bookings"] == 0
-    assert reminders.sweep_consultation_notifications(now.replace(minute=20)) == 0
+    assert reminders.sweep_consultation_notifications(now.replace(minute=20)) == 1  # 보호자에게 길어진다고 알려요.
     tick = until - timedelta(minutes=10)
     assert reminders.sweep_consultation_notifications(tick - timedelta(microseconds=1)) == 0
-    assert reminders.sweep_consultation_notifications(tick) == 1
+    assert reminders.sweep_consultation_notifications(tick) == 2
     assert reminders.sweep_consultation_notifications(tick) == 0
-    assert delivery.deliver_pending(tick) == 1
+    assert delivery.deliver_pending(tick) == 3
     assert delivery.deliver_pending(tick) == 0
     with seeded_db.connect() as c:
-        row = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().one()
-        assert row["request_id"] == REQUEST_IDS[0] and row["recipient_id"] == seed.TEACHER
-        assert row["status"] == "sent" and row["sent_at"] == tick and "16:00" in row["body"]
+        rows = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().all()
+        assert {row["recipient_id"] for row in rows} == {seed.TEACHER, seed.PARENT} and len(rows) == 2
+        assert all(row["request_id"] == REQUEST_IDS[0] and row["status"] == "sent" and row["sent_at"] == tick
+                   and "16:00" in row["body"] for row in rows)
         assert c.scalar(text("SELECT count(*) FROM events WHERE action='consultation_delay_reported'")) == 1
-        assert c.scalar(text("SELECT count(*) FROM events WHERE action='consultation_reminded'")) == 1
-        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='consultation_delayed'")) == 0
+        assert c.scalar(text("SELECT count(*) FROM events WHERE action='consultation_reminded'")) == 2
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='consultation_delayed'")) == 1

@@ -31,7 +31,7 @@ export const useMealPhotos = (from: string, to: string) =>
 export function MealImg({ photo, style, alt, className }: { photo?: MealPhoto; style: React.CSSProperties; alt: string; className?: string }) {
   const q = usePhotoUrl(photo?.file_url ?? "");
   /* 원본 전체가 보이게(12/21): 높이를 안 주면 원래 비율 그대로. 높이를 준 칸(작은 썸네일)만 contain */
-  return q.data ? <img src={q.data} alt={alt} className={className} style={{ objectFit: "contain", display: "block", ...style }} /> : <span aria-hidden className={className} style={{ display: "block", background: "var(--fill2)", ...style }} />;
+  return q.data ? <img src={q.data} alt={alt} className={className} style={{ objectFit: "contain", display: "block", ...style }} /> : <span aria-hidden className={className} style={{ display: "block", background: "var(--tint)", ...style }} />;
 }
 
 /** 아이 동그라미(v2 .av 모양). 프로필 사진이 있으면 사진, 없으면 이름 첫 글자 */
@@ -113,7 +113,7 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
             <p className="cap">근거 자료</p>
             <p className="hl">{evTitle(open)}</p>
             <p className="cap num">{[open.location, evDate(open) && `${evDate(open)} 시행`].filter(Boolean).join(" · ")}</p>
-            {open.quote && <blockquote style={{ margin: 0, padding: "12px 14px", borderRadius: 12, background: "var(--fill)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{open.quote}</blockquote>}
+            {open.quote && <blockquote style={{ margin: 0, whiteSpace: "pre-line", padding: "12px 14px", borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{open.quote}</blockquote>}
             <button type="button" className="btn gray" onClick={() => setOpen(null)}>닫기</button>
           </div>
         </>

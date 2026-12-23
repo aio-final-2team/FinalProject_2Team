@@ -165,9 +165,11 @@ def test_targeted_review_consumes_location_state(scene):
     reviews.extend([review(SECOND, OTHER), review()])
     start("teacher", INBOX)
     settled(page).get_by_role("link").click()
+    # 주소가 먼저 바뀌고 앞 화면이 잠깐 남으므로 검토함이 그려진 뒤에 읽는다.
+    page.get_by_role("region", name="검토 목록").wait_for()
     article = page.get_by_role("article")
     assert CARD in article.get_by_role("link").get_attribute("href")
-    assert not page.evaluate("history.state?.usr?.reviewId"), "reviewId 1회 사용 뒤에도 남음"
+    page.wait_for_function("!history.state?.usr?.reviewId")  # 1회 사용 뒤에는 지운다.
 
 
 def test_target_gone_before_return(scene):
@@ -382,8 +384,8 @@ def test_more_than_one_hold_prefers_actionable_consultation(scene):
     reviews.extend([review(SECOND, CARD, readonly=True), review()])
     start("teacher", INBOX)
     settled(page).get_by_role("link").click()
+    page.get_by_role("region", name="검토 목록").wait_for()
     detail = page.get_by_role("article")
-    detail.wait_for()
     assert detail.get_by_role("button", name="검토 확인").count(), "처리 가능한 상담보다 읽기 전용 항목이 우선됨"
 
 

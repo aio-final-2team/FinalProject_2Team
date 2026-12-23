@@ -34,6 +34,7 @@ const NewRequestPage = lazy(() => import("@/features/parent/NewRequestPage").the
 const NotificationsPage = lazy(() => import("@/features/parent/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
 const RequestDetailPage = lazy(() => import("@/features/parent/RequestDetailPage").then((m) => ({ default: m.RequestDetailPage })));
 const RequestsPage = lazy(() => import("@/features/parent/RequestsPage").then((m) => ({ default: m.RequestsPage })));
+const FaceEnrollment = lazy(() => import("@/features/face/FaceEnrollment").then((m) => ({ default: m.FaceEnrollment })));
 import { StaffLayout } from "@/layouts/StaffLayout";
 const StateView = lazy(() => import("@/components/StateView").then((m) => ({ default: m.StateView })));
 const AccountPage = lazy(() => import("@/features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
@@ -68,6 +69,8 @@ const RequestsP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ de
 const RequestP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ default: m.RequestDetailV2 })));
 const InboxV2 = lazy(() => import("@/v2/live/InboxV2"));
 const ThreadV2 = lazy(() => import("@/v2/live/ThreadV2"));
+const AiAnsweredV2 = lazy(() => import("@/v2/live/AiAnsweredV2"));
+const ChecksV2 = lazy(() => import("@/v2/live/ChecksV2"));
 const FacesV2 = lazy(() => import("@/v2/live/FacesV2"));
 const PhotosV2 = lazy(() => import("@/v2/live/PhotosV2"));
 const FeedV2 = lazy(() => import("@/v2/live/FeedV2"));
@@ -80,6 +83,9 @@ const BusyV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.B
 const CalendarV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.CalendarV2 })));
 const NoticesV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NoticesV2 })));
 const ConsentsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.ConsentsV2 })));
+const ConsultsV2 = lazy(() => import("@/v2/live/ConsultV2").then((m) => ({ default: m.ConsultsV2 })));
+const ConsultV2 = lazy(() => import("@/v2/live/ConsultV2").then((m) => ({ default: m.ConsultV2 })));
+const FaceStatusV2 = lazy(() => import("@/v2/live/FaceStatusV2").then((m) => ({ default: m.FaceStatusV2 })));
 const JoinV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.JoinV2 })));
 const MealsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.MealsV2 })));
 const MeV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.MeV2 })));
@@ -156,7 +162,8 @@ export const router = createBrowserRouter([
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
       { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
-      { path: "reviews", element: <Navigate to="/teacher/inbox?tab=ai" replace /> }, /* 12/21 검토함은 받은함 'AI 요청' 탭으로(팀 화면은 old/reviews) */
+      { path: "reviews", element: <Navigate to="/teacher/checks" replace /> }, /* 12/22 검토함은 홈 → 확인을 기다리는 일(팀 화면은 old/reviews) */
+      { path: "checks", element: <V2Frame><ChecksV2 /></V2Frame> },
       { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
       { path: "notes/:noteId", element: <NoteRouteResolver /> },
       { path: "old/notes/:noteId", element: <NoteDetail /> },
@@ -180,6 +187,9 @@ export const router = createBrowserRouter([
       { path: "me", element: <V2Frame><MeV2 /></V2Frame> },
       { path: "old/notify-settings", element: <NotifySettingsPage /> },
       { path: "class-consents", element: <V2Frame><ConsentsV2 /></V2Frame> },
+      { path: "class-faces", element: <V2Frame><FaceStatusV2 /></V2Frame> }, /* 12/22 얼굴 등록 현황(#570 API) */
+      { path: "consults", element: <V2Frame><ConsultsV2 /></V2Frame> }, /* 12/22 상담 목록·상세 */
+      { path: "consults/:requestId", element: <V2Frame><ConsultV2 /></V2Frame> },
       { path: "old/class-consents", element: <ClassConsentsPage role="teacher" /> },
       { path: "join-requests", element: <V2Frame><JoinV2 /></V2Frame> },
       { path: "old/join-requests", element: <JoinRequestsPage /> },
@@ -187,8 +197,11 @@ export const router = createBrowserRouter([
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
       { path: "inbox", element: <V2Frame><InboxV2 /></V2Frame> },
       { path: "photos/faces", element: <V2Frame><FacesV2 /></V2Frame> },
-      { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
+      { path: "inbox/ai/:requestId", element: <V2Frame><AiAnsweredV2 /></V2Frame> }, /* 12/22 AI가 바로 답한 문의(v2) */
       { path: "inbox/:cardId", element: <V2Frame><ThreadV2 /></V2Frame> },
+      /* 12/22 태웅님 #569 점검: 새 받은함에 없는 판단 필요·보류·거절은 옛 받은함에서 */
+      { path: "old/inbox", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
+      { path: "old/inbox/:cardId", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
     ],
   },
   {
@@ -239,6 +252,7 @@ export const router = createBrowserRouter([
       { path: "old/requests", element: <RequestsPage /> },
       { path: "old/requests/new", element: <NewRequestPage /> },
       { path: "notifications", element: <AlertsP2 /> },
+      { path: "children/:childId/face-enrollment", element: <FaceEnrollment /> },
       { path: "memory", element: <MemoryPage role="parent" /> },
       { path: "feed", element: <FeedP2 /> },
       { path: "old/feed", element: <FeedScreen role="parent" /> },
