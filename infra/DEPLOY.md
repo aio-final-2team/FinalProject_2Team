@@ -308,7 +308,7 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 
 일반 그래프의 LangSmith 추적에는 모델에 보낸 글이 그대로 남아요. 문의·민원 글은 모델에 보내기 전에 민감한 내용을 가리므로 추적에도 가린 글이 남고, 알림장은 선생님 메모가 그대로 남아요. 요청 그래프 단계에는 요청·카드 ID만 남아요. 추적은 기능별로 한 묶음이에요: `요청 처리`(요청 하나의 분류·자료 찾기·답변·검사), `상담 요약`(녹음 하나), `알림장 초안`(반 하나의 아이 전체 작성·검사), `문의 답변 초안`. 묶음에는 이름과 오류 종류만 남고, 입력·결과·오류 글은 남지 않아요. 묶음 안의 모델 호출은 `역할:모델`(예: `SUPERVISOR:gpt-6-luna`) 이름으로 보여요. 사진 활동 제안은 별도 규칙으로 기능 이름만 남겨요(5-7).
 
-임베딩은 이미지에 패키지가 있어야 해요. `.env.server`에 `INSTALL_EMBEDDING=1`과 `EMBEDDING_MODEL=BAAI/bge-m3`를 넣고 api 이미지를 다시 빌드한 뒤, 빈 조각의 벡터를 채워요. 모델은 api와 worker가 각각 한 번씩 메모리에 읽어요(프로세스마다 약 2GB). 둘 다 뜰 때 읽어요. api는 모델을 읽은 뒤에 `/health`에 답하고, 45초가 넘으면 먼저 뜬 뒤 뒤에서 마저 읽어요.
+임베딩은 이미지에 패키지가 있어야 해요. `.env.server`에 `INSTALL_EMBEDDING=1`과 `EMBEDDING_MODEL=BAAI/bge-m3`를 넣고 api 이미지를 다시 빌드해요. 벡터가 빈 조각은 5분마다 도는 점검이 16개씩 채워요. 모델은 api와 worker가 각각 한 번씩 메모리에 읽어요(프로세스마다 약 2GB). 둘 다 뜰 때 읽어요. api는 모델을 읽은 뒤에 `/health`에 답하고, 45초가 넘으면 먼저 뜬 뒤 뒤에서 마저 읽어요.
 
 ```bash
 "${compose[@]}" build api && "${compose[@]}" up -d --no-deps api worker worker-media beat

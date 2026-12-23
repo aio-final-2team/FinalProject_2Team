@@ -39,10 +39,12 @@ def run_api_maintenance():
             from app.core.log_policy import purge_expired
             from app.maintenance.purge_withdrawn import purge_due
             from app.modules.photos.class_photos import pending, run
+            from app.modules.documents.embedding import sweep_missing
             from app.modules.requests.care_read import sweep_unread_care
             isolated_step("expired_requests", sweep_expired_requests)
             isolated_step("missing_cards", lambda: sweep_missing_cards(datetime.now(KST)))
             isolated_step("unread_care", sweep_unread_care)
+            isolated_step("document_vectors", sweep_missing)
             for photo_id in isolated_step("class_photos", pending) or []:
                 run(photo_id)
             isolated_step("consultation_drafts", expire_unconfirmed)
