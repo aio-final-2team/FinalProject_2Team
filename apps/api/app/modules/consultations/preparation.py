@@ -147,9 +147,9 @@ def preparation_review(conn, incident, item):
     return RoleResult(item, (CardDraft("director_report", "consult_prep", {"summary": summary}, scope.child_id),))
 
 
-def text_draft(transcript, day, *, mock=False):
+def text_draft(transcript, day, *, mock=False, names=()):
     transcript = mask_sensitive(transcript)
-    content = consultations.summarize(transcript, stub=mock or config.settings.consultation_analyzer == "stub", day=day)
+    content = consultations.summarize(transcript, stub=mock or config.settings.consultation_analyzer == "stub", day=day, names=names)
     return dict(transcript=transcript, content=ConsultationContent.model_validate(content).model_dump(mode="json"))
 
 

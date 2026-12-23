@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { ScreenTop } from "@/components/ScreenTop";
 import { useMemo, useRef, useState } from "react";
 import { QueryState } from "@/components/QueryState";
@@ -19,10 +20,10 @@ import { NotePhotos } from "./NotePhotos";
 import { Icon } from "@/components/Icon";
 import { AiLog, CheckLine, SourceChips } from "@/components/AiNote";
 
-/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '알림장 AI'로 부르지 않는다 */
+/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '체크 에이전트'로 부르지 않는다 */
 const isCare = (c: OpenCheck) => c.item_key === "medication" || c.item_key === "pickup";
 
-/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 알림장 AI가 쓴다 */
+/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 알림장 에이전트가 쓴다 */
 function lineSource(it: NoteItem): { source?: string; ai?: string } {
   if (it.source.type === "document") return { source: it.source.document_title ?? "원 자료" };
   if (it.source.type === "request") return { source: "보호자 요청" };
@@ -48,7 +49,7 @@ function CareOriginal({ requestId, label }: { requestId: string; label: string }
 }
 
 /**
- * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 알림장 AI가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
+ * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 체크 에이전트가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
  * AI 초안 테두리(디자인 시스템 7.16), 확인하면 ready, 보내기 전까지 되돌릴 수 있다.
  */
 export function NoteDetail() {
@@ -385,9 +386,9 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
         </div>
       </details>
       <AiLog className="mt-3" steps={[
-        ...(note.photos?.length ? [{ who: "사진 AI", did: <>반 활동 대표 사진 {note.photos.length}장을 골랐어요.</> }] : []),
-        { who: "알림장 AI", did: <>관찰 기록으로 {name} 이야기 초안을 썼어요.</> },
-        { who: "알림장 AI", did: open.some((c) => !isCare(c)) ? <>기록과 대조해 확인할 곳 {open.filter((c) => !isCare(c)).length}곳을 짚었어요.</> : <>기록과 대조해 검사를 마쳤어요.</> },
+        ...(note.photos?.length ? [{ who: AGENT.photo, did: <>반 활동 대표 사진 {note.photos.length}장을 골랐어요.</> }] : []),
+        { who: AGENT.note, did: <>관찰 기록으로 {name} 이야기 초안을 썼어요.</> },
+        { who: AGENT.checker, did: open.some((c) => !isCare(c)) ? <>기록과 대조해 확인할 곳 {open.filter((c) => !isCare(c)).length}곳을 짚었어요.</> : <>기록과 대조해 검사를 마쳤어요.</> },
       ]} />
       {err && editing === null && (
         <p role="alert" className="mt-2 text-footnote font-medium text-danger">

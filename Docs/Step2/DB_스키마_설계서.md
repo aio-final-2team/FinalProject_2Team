@@ -1657,12 +1657,12 @@ QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users�
 
 복원은 `infra/backup/restore.sh <백업 폴더>`로 하고, 스크립트가 아래 순서대로 진행한다. 폴더만 주면 할 일만 보여 주며, `--yes`를 붙여야 실행한다. 시작하기 전에 두 파일을 `meta.json`의 sha256과 맞춰 보고, 어느 단계든 실패하면 그 자리에서 멈춘다.
 
-1. 지금 DB에서 `export`로 백업 뒤에 생긴 변경을 뽑아 둔다. 지금 DB를 읽을 수 없으면 여기서 멈춘다. 이 단계를 건너뛰는 것은 DB를 통째로 잃어 다시 적용할 기록이 없을 때뿐이고, 그때는 `SKIP_EXPORT=1`을 붙인다(`test_backup_scripts.py::test_restore_stops_when_current_db_is_unreadable_unless_skip_export`).
-2. api·worker·worker-media·beat를 멈춘다.
+1. api·api2·worker·worker-media·beat를 멈춘다. 뽑은 뒤에 지운 글이 빠지지 않게 먼저 멈춘다.
+2. 지금 DB에서 `export`로 백업 뒤에 생긴 변경을 뽑아 둔다. 지금 DB를 읽을 수 없으면 돌던 서비스를 다시 켜고 멈춘다. 이 단계를 건너뛰는 것은 DB를 통째로 잃어 다시 적용할 기록이 없을 때뿐이고, 그때는 `SKIP_EXPORT=1`을 붙인다(`test_backup_scripts.py::test_restore_stops_when_current_db_is_unreadable_unless_skip_export`).
 3. DB를 지우고 덤프로 다시 만든다. 사진 볼륨도 비운 뒤 백업 파일로 채운다.
-4. 마이그레이션을 올린 다음, 1에서 뽑아 둔 변경을 `apply`한다.
+4. 마이그레이션을 올린 다음, 2에서 뽑아 둔 변경을 `apply`한다.
 5. `media_sweep --apply`로 고아 파일을 지운다. 백업 뒤에 지운 글의 사진과 퇴소로 지운 사진은 백업에서 파일까지 함께 돌아오므로, 여기서 다시 지워야 한다.
-6. 2에서 멈춘 서비스를 다시 켠다.
+6. 1에서 멈춘 서비스를 다시 켠다.
 
 과거 로컬 Compose 기록(2026-11-23, 문서 반영 `1d2c228`, alembic 0010, `infra/backup/backup.sh` → `infra/backup/restore.sh <폴더> --yes`; 원 실행 커밋·로그는 미확인)은 다음과 같다. 이 PR에서 Compose 전체를 다시 실행하지는 않았다. 백업 뒤에 글 삭제, 범위 좁힘, 기억 삭제, 원 칸 글 숨김, 노을이 퇴소를 해 둔 다음 복원했다. 그러자 apply가 글 1건, 숨김 1건, 범위 2건, 퇴소 1건, 기억 1건을 다시 적용했고, 사진 정리에서 파일 2개가 지워졌다. 지금 DB의 `alembic_version`을 지운 상태에서는 1단계에서 멈췄고, api는 그대로 돌았다. 같은 상태에서 `SKIP_EXPORT=1`을 붙이자 나머지 단계까지 끝났다. 파일 하나를 바꿔 둔 경우에는 sha256이 맞지 않아 1단계에 들어가기 전에 멈췄다. 쓰는 법은 `infra/backup/README.md`에 있다.
 

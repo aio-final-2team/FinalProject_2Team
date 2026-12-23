@@ -940,6 +940,14 @@ HTTP/1.1 200 OK
 
 `answered_by=agent`는 `out_of_scope_answered` 이력이 있는 요청이에요. 서비스가 할 수 없는 질문에 정해진 문구로 바로 안내한 건이고 AI가 쓴 답은 아니에요(화면에는 '바로 안내'처럼 보여 줘요). 그 밖에 현재 상태나 이력이 `sent_or_booked`·`completed`까지 간 요청은 staff, 아직 답하지 않았으면 null이에요. 답변 뒤 대화가 이어져도 이력을 유지해요. AI 바로 안내는 카드 없이도 이 목록에서 찾아요.
 
+A 설계는 권한 밖 안내를 `checked` 이력의 `scope_notice_kind`로 남기고 요청 상태를 원장 보고(`escalated`)로 둬요. 그래서 `answered_by`를 아래처럼 정해요.
+
+| A 설계에서 안내가 나간 요청 | `answered_by` |
+| --- | --- |
+| 안내만 나갔고 담임이 처리할 카드가 없음(원장 보고 카드는 있어도 됨) | agent |
+| 담임이 처리할 카드가 있고 아직 답하지 않음(다른 문의가 섞인 글, 다른 선생님 상담, 안내 뒤 이어 쓴 글) | null |
+| 안내 뒤에 교직원이 답을 보냄 | staff |
+
 ```http
 GET /api/v1/requests?status=needs_info
 HTTP/1.1 200 OK

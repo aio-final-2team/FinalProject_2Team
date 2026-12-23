@@ -14,16 +14,14 @@ out=" $(value SCALE_OUT | tr -d "\"'") " # 서버 밖으로 뺀 것(DEPLOY.md 5-
 exports=${GPU_EXPORTS:-/etc/exports.d/yuchion.exports}
 connected() {
     local all
+    # 못 물어봤는데 '아무도 없음'으로 보고 지나가면 옛 코드가 새 DB에 써요.
     if [[ $out == *" db "* || $out == *" redis "* ]]; then
-        # 못 물어봤는데 '아무도 없음'으로 보고 지나가면 옛 코드가 새 DB에 써요.
-        all=$(infra/team-server/compose.sh run --rm --no-deps -T --entrypoint python api - clients < infra/scale/ask.py) ||
-            { echo "밖에 둔 DB나 Redis에 누가 붙어 있는지 못 읽어서 멈춰요." >&2; exit 1; }
-        grep -xE "$ips" <<< "$all" >/dev/null
-        return
-    fi
-    { infra/team-server/compose.sh exec -T redis redis-cli CLIENT LIST | grep -oE ' addr=[0-9.]+' | cut -c7-
-        infra/team-server/compose.sh exec -T db sh -c 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT client_addr FROM pg_stat_activity"' || true
-    } 2>/dev/null </dev/null | grep -xE "$ips" >/dev/null
+        all=$(infra/team-server/compose.sh run --rm --no-deps -T --entrypoint python api - clients < infra/scale/ask.py)
+    else
+        all=$({ infra/team-server/compose.sh exec -T redis redis-cli CLIENT LIST | grep -oE ' addr=[0-9.]+' | cut -c7- &&
+            infra/team-server/compose.sh exec -T db sh -c 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT client_addr FROM pg_stat_activity"'; } </dev/null)
+    fi || { echo "DB나 Redis에 누가 붙어 있는지 못 읽어서 멈춰요. 둘 다 떠 있는지 보고 다시 해 주세요." >&2; exit 1; }
+    grep -xE "$ips" <<< "$all" >/dev/null
 }
 deps() { cat "$1"/apps/api/Dockerfile "$1"/apps/api/requirements*.txt 2>/dev/null | sha256sum | cut -c1-16; }
 
@@ -33,11 +31,14 @@ pause)
     # worker.sh가 표시를 보고 일꾼을 멈춰요. GPU 서버에서 온 연결이 다 끊길 때까지 기다리고, 꺼져 있으면 바로 지나가요.
     # 추가 서버(node.sh)도 하던 일을 마치고(최대 60초) 빠져요.
     ips=$({ grep -ohE '[0-9]+(\.[0-9]+){3}' "$exports" 2>/dev/null || true; printf '%s\n' $node_ips; } | grep . | sort -u | paste -sd'|' || true)
+    # 상대는 표시가 지워진 것을 3초까지 늦게 봐요. 그 틈에 일꾼을 띄웠으면 붙을 때까지 기다렸다가 확인해요.
+    [[ -z $ips ]] || sleep 10
     until [[ -z $ips ]] || ! connected || ((SECONDS >= 90)); do sleep 2; done
     ((SECONDS < 90)) || echo "90초가 지나도 GPU 서버나 추가 서버의 연결이 남아 있어요. 갑자기 꺼진 서버의 연결로 보고 넘어가요." >&2
     # 아직 답하는 추가 서버를 두고 가면 옛 코드가 새 DB에 써요. 꺼지는 중이라 503으로 답해도 아직 도는 거예요.
+    port=$(value SERVER_API_PORT)
     for ip in $node_ips; do
-        if curl -sS -m 3 "http://$ip:$(value SERVER_API_PORT)/health" >/dev/null 2>&1; then
+        if curl -sS -m 3 "http://$ip:${port:-18000}/health" >/dev/null 2>&1; then
             echo "추가 서버 $ip 가 아직 돌고 있어 멈춰요. 그 서버를 끄고 다시 해 주세요." >&2
             exit 1
         fi
@@ -83,11 +84,11 @@ print("\n".join(f"{name}={value}" for name, value in rows.items()))' > "$new/gpu
         fi
         (umask 077; { grep -vE "^($skip)=" "$env_file" | sed "s/@db:/@$base:/"; printf '%s\n' "${add[@]}"; } > "$node/app/infra/team-server/.env.server")
         [[ "$old" == "$(deps "$node/app")" ]] || touch "$node/building"
-        touch "$node/ready"
-        # 지금 켜서 새 판의 이미지를 미리 만들어요. 한가하면 스위치가 꺼요.
+        # 지금 켜서 새 판의 이미지를 미리 만들어요. 한가하면 스위치가 꺼요. 스위치는 ready가 생긴 때부터 세니, 켠 다음에 만들어요.
         # shellcheck disable=SC2046
         AWS_REGION=${AWS_REGION:-ap-northeast-2} aws ec2 start-instances --instance-ids $(value NODE_INSTANCE_ID | tr , ' ') --query 'length(StartingInstances)' --output text >/dev/null ||
             echo "추가 서버를 켜지 못했어요. 한 번 켜서 새 판의 이미지를 만들어 주세요." >&2
+        touch "$node/ready"
     fi
     ;;
 *)

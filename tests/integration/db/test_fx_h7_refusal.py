@@ -15,6 +15,7 @@ from app.mock import seed
 from app.modules.orchestration import entry
 from app.modules.requests import commands, ports, runner
 from tests.integration.db.test_a_end_to_end import switch
+from tests.integration.db.test_cards import BASE, auth
 from tests.integration.db.test_pr2fix_int import QUESTION, evidence as evidence
 from tests.integration.db.test_r2fix_a import design_a as design_a
 from tests.integration.db.test_request_lock_timeout import cards_of, queued
@@ -159,3 +160,43 @@ def test_failed_transaction_does_not_duplicate_reply_or_report(seeded_db, monkey
     assert len(attempts) == 2
     assert [m["id"] for m in response(seeded_db, rid)] == attempts[1:]
     assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
+
+
+def answered(client, rid, actor=seed.TEACHER):
+    rows = client.get(f"{BASE}/requests?size=100", headers=auth(actor)).json()["items"]
+    return next(r["answered_by"] for r in rows if r["id"] == str(rid))
+
+
+@pytest.mark.parametrize("notice,kind,question", CASES, ids=[row[0] for row in CASES])
+def test_staff_finds_notice_only_requests(db_client, seeded_db, monkeypatch, notice, kind, question):
+    switch(monkeypatch, "a")
+    rid, tasks = queued(f"[TEST] {question}", kind)
+    anyio.run(tasks)
+    # 다른 선생님 상담은 담임이 확인할 카드가 남으므로 '바로 안내한 요청'이 아니다.
+    expected = None if notice == "other_teacher" else "agent"
+    for actor in (seed.TEACHER, seed.DIRECTOR):
+        assert answered(db_client, rid, actor) == expected
+        listed = db_client.get(f"{BASE}/requests?answered_by=agent", headers=auth(actor)).json()
+        assert [r["id"] for r in listed["items"]] == ([str(rid)] if expected else []) and listed["total"] == len(listed["items"])
+
+
+def test_notice_with_other_question_waits_for_staff(db_client, seeded_db, design_a, evidence):
+    rid, tasks = queued(f"[TEST] 원비 결제해 주세요? {QUESTION.rstrip('.')}?")
+    anyio.run(tasks)
+    assert len(response(seeded_db, rid)) == 1 and answered(db_client, rid) is None
+
+
+def test_staff_answer_after_notice_is_staff(db_client, seeded_db, monkeypatch):
+    switch(monkeypatch, "a")
+    rid, tasks = queued("[TEST] 원비 결제해 주세요.")
+    anyio.run(tasks)
+    report, = cards_of(seeded_db, rid)
+    done = db_client.post(f"{BASE}/cards/{report['id']}/instructions", headers=auth(seed.DIRECTOR),
+                          json=dict(version=report["version"], instruction="[TEST] 납부 방법을 알려 주세요"))
+    assert done.status_code == 200, done.text
+    assert answered(db_client, rid) is None  # 담임이 답할 카드가 생겼다.
+    reply, = [c for c in cards_of(seeded_db, rid) if c["kind"] == "reply_draft"]
+    sent = db_client.post(f"{BASE}/cards/{reply['id']}/decisions", headers=auth(seed.TEACHER),
+                          json=dict(decision="edit_approve", version=reply["version"], edited_content={"text": "[TEST] 원에 문의해 주세요."}))
+    assert sent.status_code == 200, sent.text
+    assert answered(db_client, rid) == "staff"

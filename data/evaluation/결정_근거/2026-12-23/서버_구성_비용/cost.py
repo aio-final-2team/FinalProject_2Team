@@ -30,7 +30,20 @@ def bill(gpu_hours=0.0, node_hours=0.0):
     return on_demand(gpu_hours, node_hours) + same + ip * (KEEP_HOURS + DAYS * (gpu_hours + node_hours)) + alarm + gp3 * 40
 
 
+def six(servers, extra_ip_hours=0):
+    """여섯 방법을 실제로 나갈 돈으로 비교해요. 기본 서버의 디스크와 공인 주소, 매일 백업, 알람은 어느 방법에도 똑같이 넣어요."""
+    return servers + same + backup + alarm + ip * extra_ip_hours
+
+
 if __name__ == "__main__":
+    print("여섯 방법, 실제로 나갈 돈:", *(f"{k} {v:.2f}" for k, v in {
+        "①": six(big * MONTH), "②": six(big * MONTH + gpu_disk), "③": six(base * MONTH), "④": six(base * MONTH + gpu_disk),
+        "⑤": six((base + gpu) * MONTH + gpu_disk / GPUS, MONTH), "⑥": six(idle, KEEP_HOURS)}.items()))
+    print(f"단계마다 나갈 돈: 처음 서버 t3.large {0.104 * MONTH + same:.2f}, 8코어 서버 {big * MONTH + same:.2f}, 지금 {bill():.2f}, 예전 서버의 디스크를 지우면 {bill() - gp3 * 40:.2f}")
+    real_gap, real_once = big * MONTH + same - bill(), BURST_MINUTES / 60 * (gpu + ip)
+    print(f"나갈 돈이 8코어 서버와 같아지는 때: GPU 서버가 켜지는 일이 매일이면 {real_gap / real_once / DAYS:.1f}번, 평일만이면 {real_gap / real_once / 22:.1f}번, 한 달 {real_gap / (gpu + ip):.1f}시간 (한 번 {real_once:.3f})")
+    for n in (1, 5, 10):
+        print(f"GPU 서버가 켜지는 일이 매일 {n}번이면 나갈 돈 {bill(n * BURST_MINUTES / 60):.2f}")
     print(f"① c7i.2xlarge 한 대 {big * MONTH:.2f} / 두 배 크기(c7i.4xlarge) {hour['c7i.4xlarge'] * MONTH:.2f}")
     print(f"② c7i.2xlarge + 몰릴 때만 GPU 두 대 {big * MONTH + gpu_disk:.2f}")
     print(f"③ m7i.xlarge 한 대 {base * MONTH:.2f}")
@@ -46,7 +59,7 @@ if __name__ == "__main__":
     print(f"실제로 나갈 돈: 더 켜지 않은 달 {bill():.2f} (똑같이 드는 돈 {same:.2f}, 추가 서버 공인 주소 {ip * KEEP_HOURS:.2f}, 알람 {alarm:.2f}, 예전 서버 디스크 {gp3 * 40:.2f}), 둘 다 매일 상한 {bill(4, 4):.2f}")
     print(f"예전 구성에 똑같이 드는 돈을 더하면 {big * MONTH + same:.2f}")
     print(f"백업이 하루 내내 같은 속도로 바뀌면 {snapshot * (40 + 9.7 * 24 / 8.1 * 6):.2f}")
-    photos = 0.004 * 180 * 22
+    photos = 0.00429 * 180 * 22  # 시험에 쓴 휴대폰 사진 한 장의 크기 4.29MB
     print(f"한 원의 사진 한 달 {photos:.2f}GB: 디스크 {photos * gp3:.2f} + 백업 {photos * snapshot:.2f} = 달마다 {photos * (gp3 + snapshot):.2f}씩 늘어요")
     for n in (1, 5, 10):
         print(f"사진 몰림 하루 {n}번: GPU {n * BURST_MINUTES:.0f}분, 한 달 {on_demand(n * BURST_MINUTES / 60):.2f}")
