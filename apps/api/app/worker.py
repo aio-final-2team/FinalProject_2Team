@@ -183,7 +183,7 @@ def orphan_media():
     if enabled():
         from app.core.jobs import isolated_step
         from app.maintenance import media_sweep
-        found = isolated_step("orphan_media", lambda: media_sweep.sweep(apply=True, min_age=86400))
+        found = isolated_step("orphan_media", media_sweep.sweep_daily)
         if found is not None:
             logging.getLogger(__name__).info("남은 파일 정리 count=%s", len(found))
             return len(found)

@@ -4,6 +4,7 @@
 """
 
 import argparse
+import logging
 import os
 import time
 from pathlib import Path
@@ -77,6 +78,19 @@ def sweep(apply=False, min_age=600):
         for name in found:
             safe_path(name).unlink(missing_ok=True)
     return found
+
+
+def sweep_daily():
+    """매일 도는 정리. 생긴 지 하루가 안 된 파일은 남긴다. 손으로 돌리는 명령과 복원은 이 확인 없이 sweep을 쓴다.
+    DB가 가리키는 파일이 폴더에 하나도 없으면 빈 DB에 붙었을 수 있어 지우지 않는다."""
+    if not sweep(min_age=86400):
+        return []
+    with transaction() as connection:
+        live = live_paths(connection) | live_profiles(connection) | live_videos(connection)
+    if not any((root() / name).is_file() for name in live):
+        logging.getLogger(__name__).error("남은 파일 정리 멈춤: DB가 가리키는 파일이 폴더에 하나도 없어요. DB 연결을 확인해 주세요.")
+        return None
+    return sweep(apply=True, min_age=86400)
 
 
 def main(argv=None):

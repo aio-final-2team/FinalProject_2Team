@@ -130,6 +130,20 @@ def test_daily_sweep_deletes_only_day_old_files_without_a_row(media_root, seeded
     assert worker.orphan_media() == 1 and not today.exists()
 
 
+def test_daily_sweep_stops_when_db_points_to_no_file(media_root, seeded_db, monkeypatch, caplog):
+    from app import worker
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, data_backend="db", run_in="worker"))
+    with seeded_db.begin() as connection:  # 사진 폴더는 그대로인데 DB에는 사진 행이 없는 상태
+        for sql in ("UPDATE feed_posts SET deleted_at=now()", "UPDATE class_photos SET status='removed'",
+                    "UPDATE children SET profile_photo_path=NULL", "DELETE FROM growth_videos"):
+            connection.execute(text(sql))
+    photo = old(media_root / "[TEST]photo.jpg")
+    assert worker.orphan_media() == 0 and photo.exists()
+    assert [record.levelname for record in caplog.records if "정리 멈춤" in record.message] == ["ERROR"]
+    assert "[TEST]" not in caplog.text
+    assert "[TEST]photo.jpg" in media_sweep.sweep(apply=True) and not photo.exists()  # 손으로 돌리는 명령은 그대로예요.
+
+
 @pytest.mark.parametrize("name", ["../outside.png", "/etc/hostname", "mock/../../outside.png", "."])
 def test_paths_outside_media_dir_are_refused(media_root, tmp_path, name):
     outside = old(tmp_path / "outside.png")
