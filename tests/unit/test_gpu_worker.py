@@ -179,8 +179,15 @@ def test_switch_turns_the_gpu_servers_on_and_off(tmp_path, servers, counts, fail
     assert ("기본 서버가 계속 정리해요" in result.stdout) == fails
 
 
-def run_switch(tmp_path, waiting, settings, broken="", new=(), hiccup=0, kind="GPU"):
-    """밀린 사진 수(waiting)와 최근 1분에 온 사진 수(new)를 5초에 하나씩 보여 주며 스위치를 돌려요. 끈 서버는 390초 동안 꺼지는 중이라 그동안은 못 켜요."""
+def stopped_clock(tmp_path):
+    """bash의 시계(SECONDS)를 0에서 멈춰 둬요. 스크립트가 처음 쉬기 전에도 시계를 읽어서, 느린 컴퓨터에서는 진짜 1초가 섞였어요."""
+    (tmp_path / "clock").write_text("unset SECONDS; SECONDS=0\n")
+    return str(tmp_path / "clock")
+
+
+def run_switch(tmp_path, waiting, settings, broken="", new=(), hiccup="", kind="GPU", hook=""):
+    """hiccup에 적은 때(초:서버)에는 켜기가 한 번 실패하고, hook은 쉴 때마다 $now를 보고 돌아요.
+    밀린 사진 수(waiting)와 최근 1분에 온 사진 수(new)를 5초에 하나씩 보여 주며 스위치를 돌려요. 끈 서버는 390초 동안 꺼지는 중이라 그동안은 못 켜요."""
     (tmp_path / "waiting").write_text("\n".join(map(str, waiting)) + "\n")
     (tmp_path / "new").write_text("\n".join(map(str, new)) + "\n")
     (tmp_path / "ready").touch()
@@ -192,7 +199,7 @@ now=$(cat "$T/now") action=${2%-instances} id=$4 before=stopped after=pending
 [[ -e $T/on-$id ]] && before=running after=running
 (( now < $(cat "$T/off-$id" 2>/dev/null || echo 0) )) && before=stopping after=stopping
 if [[ $action == start ]]; then
-    (( now == HICCUP )) && [[ $id == i-1 ]] && { echo RequestLimitExceeded >&2; exit 1; }
+    [[ " $HICCUP " == *" $now:$id "* ]] && { echo RequestLimitExceeded >&2; exit 1; }
     [[ $before == stopping || $id == "$BROKEN" ]] && { echo "$now 못 켬 $id" >> "$T/calls"; echo IncorrectInstanceState >&2; exit 1; }
     touch "$T/on-$id"
 elif [[ $before == running ]]; then
@@ -206,9 +213,9 @@ echo "$before $after"
     for name in ("aws", "docker"):
         (tmp_path / name).chmod(0o755)
     env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), NODE_SHARE_DIR=str(tmp_path),
-               STATE_DIRECTORY=str(tmp_path), BROKEN=broken, HICCUP=str(hiccup), PROC_STAT=str(tmp_path / "stat"))
-    # 실제로 기다리지 않고 bash의 시계(SECONDS)만 5초씩 앞으로 옮겨요. unset하면 진짜 시간이 섞이지 않아요.
-    env["BASH_FUNC_sleep%%"] = f'() {{ now=$((${{now:-0}} + 5)); unset SECONDS; SECONDS=$now; echo $now > "$T/now"; (( now <= {len(waiting) * 5} )); }}'
+               STATE_DIRECTORY=str(tmp_path), BROKEN=broken, HICCUP=hiccup, HOOK=hook, BASH_ENV=stopped_clock(tmp_path), PROC_STAT=str(tmp_path / "stat"))
+    # 실제로 기다리지 않고 bash의 시계(SECONDS)만 5초씩 앞으로 옮겨요.
+    env["BASH_FUNC_sleep%%"] = f'() {{ now=$((${{now:-0}} + 5)); unset SECONDS; SECONDS=$now; echo $now > "$T/now"; eval "$HOOK"; (( now <= {len(waiting) * 5} )); }}'
     subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(tmp_path / "server.env"), kind], timeout=60, check=False, capture_output=True, env=env)
     return (tmp_path / "calls").read_text().splitlines()
 
@@ -285,8 +292,40 @@ def test_switch_goes_on_when_one_server_cannot_start(tmp_path):
 
 def test_switch_stops_a_running_server_whose_last_start_failed(tmp_path):
     # 밀려 있으면 1분마다 켜기를 다시 보내요. 그 한 번이 실패해도 켜져 있던 서버를 잊지 않고 180초 뒤에 꺼요.
-    calls = run_switch(tmp_path, [100] * 13 + [0] * 110, TOGETHER, hiccup=65)
+    calls = run_switch(tmp_path, [100] * 13 + [0] * 110, TOGETHER, hiccup="65:i-1")
     assert calls == ["5 start i-1", "5 start i-2", "245 stop i-1", "545 stop i-2"]
+
+
+def test_switch_counts_both_when_they_start_one_after_the_other(tmp_path):
+    # 처음에는 i-2만, 10초 뒤에는 i-1만 켜졌어요. 둘 다 켜져 있으니 180초에 한 대, 480초에 마지막 한 대를 꺼요.
+    calls = run_switch(tmp_path, [100] * 3 + [0] * 110, TOGETHER, hiccup="5:i-1 15:i-2")
+    assert calls == ["5 start i-2", "15 start i-1", "195 stop i-2", "495 stop i-1"]
+
+
+# share.sh publish가 서버를 직접 켜는 것과 같아요.
+STARTS = 'for id in i-1 i-2; do aws ec2 start-instances --instance-ids $id >/dev/null; done'
+
+
+def test_switch_stops_the_gpu_servers_a_deploy_turned_on(tmp_path):
+    hook = f'(( now == 600 )) && {{ touch "$T/building"; {STARTS}; }}; (( now == 900 )) && touch -d "1 hour ago" "$T/building"'
+    calls = run_switch(tmp_path, [0] * 290, TOGETHER, hook=hook)
+    assert calls == ["600 start i-1", "600 start i-2", "1075 stop i-2", "1375 stop i-1"]
+
+
+def test_daily_limit_waits_for_the_image_being_built(tmp_path):
+    hook = '(( now == 5 )) && touch "$T/building"; (( now == 100 )) && touch -d "1 hour ago" "$T/building"'
+    calls = run_switch(tmp_path, [100] * 30, "GPU_INSTANCE_ID=i-1\nGPU_DAILY_MINUTES=1\n", hook=hook)
+    assert calls == ["5 start i-1", "100 stop i-1"]
+
+
+@pytest.mark.parametrize("minutes,off_at", [(240, 1500), (1, 900)])
+def test_switch_stops_the_extra_servers_a_deploy_turned_on(tmp_path, minutes, off_at):
+    # 배포하는 동안은 하루 한도에 세지 않아요. 한도를 이미 다 쓴 날에도 배포가 켠 서버를 잊지 않고 꺼요.
+    hook = f'(( now == 100 )) && rm "$T/ready"; (( now == 900 )) && {{ {STARTS}; touch "$T/ready"; }}'
+    calls = run_switch(tmp_path, [0] * 310, f"NODE_INSTANCE_ID=i-1,i-2\nNODE_STOP_AFTER=600\nNODE_DAILY_MINUTES={minutes}\n", kind="NODE", hook=hook)
+    assert calls == ["900 start i-1", "900 start i-2", f"{off_at} stop i-1", f"{off_at} stop i-2"]
+    today = subprocess.run(["date", "+%F"], env=dict(os.environ, TZ="Asia/Seoul"), capture_output=True, text=True, check=True).stdout.strip()
+    assert int((tmp_path / today).read_text()) <= 95 + 600 * 2 + 10
 
 
 def test_switch_counts_the_daily_limit_for_every_server(tmp_path):
@@ -350,7 +389,7 @@ def test_switch_keeps_the_server_on_while_a_new_image_is_built(tmp_path):
     assert run() == ["stop-instances"]
 
 
-@pytest.mark.parametrize("waits", [3, 0])
+@pytest.mark.parametrize("waits", [3, 1])  # 아무도 없어 보여도 상대가 표시를 다시 읽을 때까지 한 번은 기다려요
 def test_pause_waits_until_the_gpu_worker_is_disconnected(tmp_path, waits):
     root = tmp_path / "repo"
     for name in ("infra/gpu-worker/share.sh", "infra/team-server/compose.sh"):
@@ -399,7 +438,7 @@ def test_gpu_server_turns_off_when_the_worker_keeps_dying(tmp_path, deploy_at, o
     for name, body in {"mountpoint": "exit 0", "docker": "exit 0", "systemctl": 'echo "$(cat "$T/now") $*" >> "$T/calls"'}.items():
         (bin_ / name).write_text(f"#!/bin/bash\n{body}\n")
         (bin_ / name).chmod(0o755)
-    env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", T=str(tmp_path), DEPLOY_AT=str(deploy_at))
+    env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", T=str(tmp_path), DEPLOY_AT=str(deploy_at), BASH_ENV=stopped_clock(tmp_path))
     env["BASH_FUNC_sleep%%"] = """() { now=$((${now:-0} + 10)); unset SECONDS; SECONDS=$now; echo $now > "$T/now"
         (( now == DEPLOY_AT )) && rm "$T/share/ready"; (( now == DEPLOY_AT + 20 )) && touch "$T/share/ready"; (( now < 3000 )) || exit; }"""
     subprocess.run(["bash", str(app / "infra/gpu-worker/worker.sh")], timeout=60, check=False, capture_output=True, env=env)

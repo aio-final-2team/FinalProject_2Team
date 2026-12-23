@@ -313,7 +313,7 @@ def choices(user, request_id, body):
             if initial["type"] != "consultation" or initial["status"] != "needs_info":
                 raise ApiError(409, "INVALID_TRANSITION")
             now = datetime.now(KST)
-            preference = timetable.read_preference(body.preferred_times, now) or {}
+            preference = timetable.read_preference(timetable.nameless(connection, initial, body.preferred_times), now) or {}
         req = _lock(connection, request_id)
         if repropose:
             # 만료 처리도 카드를 잠그므로 먼저 재개 가능한 상담까지 배정 ID 순으로 잠근다.

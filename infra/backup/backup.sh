@@ -14,6 +14,7 @@ keep=${BACKUP_KEEP:-7}
 [[ "$keep" =~ ^[1-9][0-9]*$ ]] || { echo "BACKUP_KEEP은 1 이상의 정수예요." >&2; exit 2; }
 docker volume inspect "$media_volume" >/dev/null 2>&1 || { echo "사진 볼륨이 없어요: $media_volume" >&2; exit 1; }
 
+source infra/team-server/lock.sh # 배포나 복원이 DB와 사진을 바꾸는 중이면 끝나기를 기다려요
 umask 077
 # 덤프를 시작하기 전 시각을 적는다. 복원 뒤 다시 적용은 이 시각 뒤의 변경을 찾는다.
 created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)

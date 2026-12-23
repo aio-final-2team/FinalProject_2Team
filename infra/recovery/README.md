@@ -33,6 +33,20 @@ curl --retry 60 --retry-all-errors --retry-delay 2 -fsS https://3-34-13-40.sslip
 aws ec2 stop-instances --force --instance-ids "$BASE_ID" && aws ec2 wait instance-stopped --instance-ids "$BASE_ID"
 ```
 
+**10분이 지나도 `stopping`이면** AWS 장비가 고장 났을 수 있어요. 다 꺼지기를 기다리지 말고, 옛 서버를 네트워크에서 떼어 낸 다음 ②로 가요. 옛 서버가 아직 돌고 있어도 손님이 들어가지 못하고, 추가 서버·GPU 서버가 옛 DB와 사진에 쓰지 못하고, 옛 서버의 스위치가 서버를 켜거나 끄지도 못해요.
+
+```bash
+aws ec2 describe-instances --instance-ids "$BASE_ID" --query 'Reservations[0].Instances[0].[VpcId,SecurityGroups[].GroupId]' --output text
+VPC=vpc-…                               # 위에 나온 값이에요
+export SECURITY_GROUPS="sg-… sg-…"      # 이것도요. 새 서버에 그대로 붙이니 꼭 적어 둬요
+BLOCK=$(aws ec2 create-security-group --group-name "yuchion-block-$(date +%m%d%H%M)" --description "no traffic" --vpc-id "$VPC" --query GroupId --output text)
+aws ec2 revoke-security-group-egress --group-id "$BLOCK" --ip-permissions 'IpProtocol=-1,IpRanges=[{CidrIp=0.0.0.0/0}]'
+aws ec2 describe-security-groups --group-ids "$BLOCK" --query 'SecurityGroups[0].[IpPermissions,IpPermissionsEgress]' --output json   # [[], []]여야 해요
+aws ec2 modify-instance-attribute --instance-id "$BASE_ID" --groups "$BLOCK"
+```
+
+보안그룹을 바꿔도 이미 맺은 연결은 잠시 이어질 수 있어요. 추가 서버와 GPU 서버가 켜져 있으면 `aws ec2 stop-instances`로 먼저 꺼요. `SECURITY_GROUPS`를 적은 채로 ②를 실행하면 `stopping`이어도 새 서버를 띄워요. 옛 서버에 원래 보안그룹이 하나라도 남아 있으면 멈춰요.
+
 **② 새 서버를 띄워요.** 가장 새 스냅샷을 골라 옛 서버와 같은 크기·보안그룹·역할로 띄워요. 다른 날짜로 되살리려면 스냅샷 ID를 뒤에 붙여요.
 
 ```bash
@@ -61,7 +75,7 @@ aws ec2 associate-address --allocation-id "$ALLOC" --instance-id "$NEW_ID" --all
 curl --retry 60 --retry-all-errors --retry-delay 2 -fsS https://3-34-13-40.sslip.io/health
 ```
 
-**⑤ 추가 서버와 GPU 서버가 새 서버를 보게 해요.** 급하지 않아요. 붙이기 전에도 기본 서버가 혼자 다 해요. 스위치를 잠깐 멈추고, 서버마다 켜서 `BASE_IP`를 고쳐요.
+**⑤ 추가 서버와 GPU 서버가 새 서버를 보게 해요.** 급하지 않아요. 붙이기 전에도 기본 서버가 혼자 다 해요. 새 서버의 스위치는 꺼진 채로 떠요. 옛 주소를 보는 추가 서버를 켜지 않게 하려는 거예요. 서버마다 켜서 `BASE_IP`를 고친 다음 스위치를 켜요.
 
 ```bash
 ssh ubuntu@3.34.13.40 'sudo systemctl stop yuchion-node-switch yuchion-gpu-switch; cd ~/yuchion && infra/gpu-worker/share.sh publish'
@@ -74,7 +88,7 @@ ssh -J ubuntu@3.34.13.40 ubuntu@"$IP" "sudo systemctl stop $UNIT; docker ps -q |
   findmnt -rno TARGET -t nfs4 | xargs -r -n1 sudo umount -f -l
   sudo sed -i 's/^BASE_IP=.*/BASE_IP=$NEW_IP/' $ENV; sudo systemctl start $UNIT; journalctl -n 0 -fu $UNIT"   # '띄웠어요'가 나오면 Ctrl+C
 
-ssh ubuntu@3.34.13.40 'sudo systemctl start yuchion-node-switch yuchion-gpu-switch'
+ssh ubuntu@3.34.13.40 'sudo systemctl enable --now yuchion-node-switch yuchion-gpu-switch'
 ```
 
 **⑥ 새 서버도 매일 찍히게 해요.** 스냅샷 이름표와 고장 알람은 새 서버로 따라오지 않아요. [배포 가이드 7-3](../DEPLOY.md)의 2번과 4번을 `BASE_ID=$NEW_ID`로 실행해요. 그다음 자동 배포를 다시 켜요. 스냅샷을 찍은 뒤에 머지된 코드는 자동 배포가 올려요.
@@ -88,4 +102,4 @@ ssh ubuntu@3.34.13.40 'sudo systemctl start yuchion-node-switch yuchion-gpu-swit
 | | |
 |---|---|
 | **해 봤어요** | 1번 전체(추가 서버 한 대가 붙은 채로) · 2번의 ①~⑤를 이 문서의 명령 그대로(추가 서버 한 대) · 되살린 뒤 문의·사진·카드 수와 사진 파일 내용 비교 |
-| **안 해 봤어요** | 매일 자동으로 찍힌 스냅샷에서 되살리기(손으로 찍은 것으로 했어요) · ⑤를 GPU 서버에 하기 · ⑥ · ⑦ · AWS 장비가 정말로 고장 난 경우 · 화상 상담이 새 서버에서 이어지는지 |
+| **안 해 봤어요** | 매일 자동으로 찍힌 스냅샷에서 되살리기(손으로 찍은 것으로 했어요) · ⑤를 GPU 서버에 하기 · ⑥ · ⑦ · AWS 장비가 정말로 고장 난 경우(①의 `stopping`에서 네트워크 떼기) · 새 서버의 스위치가 꺼진 채로 뜨는 것(시작을 기다리는 서비스를 같은 명령으로 끄는 것만 다른 컴퓨터에서 확인했어요) · 화상 상담이 새 서버에서 이어지는지 |
