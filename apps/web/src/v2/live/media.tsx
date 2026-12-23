@@ -140,3 +140,9 @@ export function EditField({ value, onChange, label, max = 500, small }: { value:
     />
   );
 }
+
+/** 'YYYY-MM-DD'가 든 달의 첫날·마지막 날. 31일이 없는 달에 -31을 붙이면 서버가 날짜로 읽지 못해 거절한다 */
+export const monthRange = (day: string) => {
+  const last = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).getUTCDate();
+  return { from: `${day.slice(0, 8)}01`, to: `${day.slice(0, 8)}${String(last).padStart(2, "0")}` };
+};

@@ -64,6 +64,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
               <button type="button" className="btn sm" style={{ background: "var(--red, #E5484D)", color: "#fff" }} onClick={() => del.mutate(p.id)}>삭제</button>
             </div>
           ) : <button type="button" className="btn gray sm" onClick={() => setAsk(true)}>글 삭제</button>}
+          {del.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700, marginTop: 6 }}>글을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
         </div>
       )}
       {p.photos.length > 0 && (
@@ -113,6 +114,8 @@ function Comments({ postId, onClose }: { postId: string; onClose: () => void }) 
           <input className="srch f1" style={{ height: 44, padding: "0 12px" }} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기" aria-label="댓글 달기" />
           <button type="button" className="btn" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()}>올리기</button>
         </div>
+        {add.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>댓글을 올리지 못했어요. 쓴 글은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
+        {list.isError && <p className="cap" role="alert">댓글을 불러오지 못했어요.</p>}
       </div>
     </>
   );

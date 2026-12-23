@@ -2,7 +2,7 @@ import { AGENT } from "@/domain/agentNames";
 import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { thisWeek, useClassId } from "./media";
+import { monthRange, thisWeek, useClassId } from "./media";
 import { useReviewList, type StaffReview } from "@/api/reviews";
 import { SymbolMark } from "@/components/Brand";
 
@@ -27,7 +27,7 @@ function Chip({ r }: { r: Row }) {
 export function AgentSummary() {
   const cls = useClassId();
   const { today } = thisWeek();
-  const month = { from: `${today.slice(0, 8)}01`, to: `${today.slice(0, 8)}31` };
+  const month = monthRange(today);
   const [notes, cards, photos, cal] = useQueries({
     queries: [
       { queryKey: ["v2-sum-notes", cls, today], queryFn: () => api<{ items: { status: string }[] }>(`/api/v1/daily-notes?date=${today}&classroom_id=${cls}&size=100`).then((r) => r.items.filter((n) => n.status === "needs_check").length) },
@@ -81,7 +81,7 @@ export function AgentSummary() {
  * 받은함 확인 필요 중 is_urgent만 한 줄씩. 내용은 받은함 글에 있고 여기는 입구만.
  */
 export function UrgentCard() {
-  const q = useQueries({ queries: [{ queryKey: ["v2-urgent"], queryFn: () => api<{ items: { id: string; is_urgent?: boolean; child_name: string; title: string }[] }>("/api/v1/cards?filter=needs_review&size=100").then((r) => r.items.filter((c) => c.is_urgent)) }] })[0];
+  const q = useQueries({ queries: [{ queryKey: ["v2-urgent"], queryFn: () => api<{ items: { id: string; is_urgent?: boolean; child_name: string | null; title: string }[] }>("/api/v1/cards?filter=needs_review&size=100").then((r) => r.items.filter((c) => c.is_urgent)) }] })[0];
   const items = q.data ?? [];
   if (!items.length) return null;
   return (
@@ -89,7 +89,7 @@ export function UrgentCard() {
       {items.map((c) => (
         <Link key={c.id} to={`/teacher/inbox/${c.id}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,.1)" }}>
           <span style={{ background: "#FF8086", color: "var(--navy)", borderRadius: 999, padding: "2px 9px", fontSize: 12, fontWeight: 800, flex: "none" }}>긴급</span>
-          <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.child_name} · {c.title}</span>
+          <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[c.child_name, c.title].filter(Boolean).join(" · ")}</span>
           <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" style={{ flex: "none", opacity: 0.7 }}><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </Link>
       ))}
