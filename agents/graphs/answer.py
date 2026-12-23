@@ -516,16 +516,18 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         return done({**fallback(trace), "check_result": _check_result(False, [], 0)} if care else fallback(trace, NOTHING_FOUND))
     candidates = _model_candidates(candidates)
     common = _common(today, who)
-    write_prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
-                    + "\n" + _situation_rules(who) + _audience_rule(candidates) + WRITE_FORMAT)
     scoped = "classroom" in (who or {})
-    if scoped:
-        write_prompt = write_prompt.replace('{"text"', "{" + SCOPE_WRITE + '"text"', 1) + SCOPE_WRITE_RULE
+
+    def write_prompt():  # 다시 찾은 조각에만 확인된 대상이 있어도 그 읽는 법이 붙게 쓸 때마다 만든다
+        prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
+                  + "\n" + _situation_rules(who) + _audience_rule(candidates) + WRITE_FORMAT)
+        return prompt.replace('{"text"', "{" + SCOPE_WRITE + '"text"', 1) + SCOPE_WRITE_RULE if scoped else prompt
+
     writer = writer if writer is not None else OpenAIModel("DOCUMENT")
     checker = checker if checker is not None else OpenAIModel("CHECKER")
     issues = []
     for attempt in range(MAX_REWRITES + 1):
-        answer = _ask_writer(writer, write_prompt, {"question": mask_sensitive(question), "asked_on": day_label(today),
+        answer = _ask_writer(writer, write_prompt(), {"question": mask_sensitive(question), "asked_on": day_label(today),
                                                     "chunks": candidates,
                                                     "memories": mask_nested(list(memories)),
                                                     "prior_answer": mask_nested(prior_answer),

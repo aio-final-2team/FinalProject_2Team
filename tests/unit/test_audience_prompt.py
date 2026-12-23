@@ -67,3 +67,11 @@ def test_the_reading_rule_is_attached_only_when_a_chunk_has_audience_lines(monke
     monkeypatch.setattr(answer, "_audience_rule", lambda candidates: "")
     _, w_old, c_old = run(plain)
     assert (w_old.system, c_old.system) == (w_plain.system, c_plain.system)  # 확인된 문장이 없으면 지시문이 한 글자도 안 바뀐다
+
+
+def test_the_rule_reaches_the_writer_when_only_the_second_search_brings_the_lines():
+    plain = {k: v for k, v in CHUNK.items() if k != "audience_lines"} | {"chunk_id": 6}
+    writer = Writer({"text": "확인할게요.", "evidence": [], "no_evidence": True, "conflict": False})
+    answer.write_answer("이불 언제 보내요", [plain], writer, Checker(), reply_card=True, more=lambda: [CHUNK])
+    rule = answer._prompt("audience_lines.md", "## 안내 대상").rstrip()
+    assert writer.calls == 2 and rule in writer.system and writer.payloads[1]["chunks"][1]["audience_lines"] == LINES
