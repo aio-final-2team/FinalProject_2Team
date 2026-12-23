@@ -19,6 +19,7 @@ from app.modules.orchestration import entry
 from app.modules.requests import agent_stub, commands, graph_agent
 from tests.integration.db.test_a_decisions import decide, prepare
 from tests.integration.db.test_a_reply import EVENT, QUESTION, QUOTE, upload
+from tests.integration.db.test_care_read import answered
 from tests.integration.db.test_cards import BASE, auth, create
 
 PRIVATE = "[TEST] 은하의 비공개 사유"
@@ -53,7 +54,7 @@ def model(monkeypatch, proposal):
     def call(self, system, user):
         data = json.loads(user)
         if self.role == "SUPERVISOR":
-            result = proposal
+            result = answered(proposal)
         elif self.role == "DOCUMENT":
             chunk = next(c for c in data["chunks"] if QUOTE in c["content"])
             result = dict(text=REPLY, evidence=[dict(chunk_id=chunk["chunk_id"], quote=QUOTE)])

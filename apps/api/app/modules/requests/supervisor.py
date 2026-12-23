@@ -76,9 +76,23 @@ def validate_proposal(request_type, body, proposal):
     if result.get("risk_level") in ("urgent", "uncertain"):
         result["out_of_scope_kind"] = None
     result["intent"] = ai.get("intent") if request_type == "inquiry" and ai.get("intent") in INTENTS else "ask"
-    if request_type in ("inquiry", "consultation") and ai.get("child_info") in CHILD_INFO:
-        result["child_info"] = ai["child_info"]
+    private = ai.get("child_info", "missing")
+    if request_type == "inquiry" and proposal and private is not None and private not in CHILD_INFO:
+        private = "other"  # AI가 null이라고 분명히 답하지 않은 문의는 민감한 것으로 보고 기록을 AI에 보내지 않는다
+    if request_type in ("inquiry", "consultation") and private in CHILD_INFO:
+        result["child_info"] = private
     return result
+
+
+def covered(text, parts):
+    """AI가 나눈 항목들의 인용이 글을 빠짐없이 덮는지 본다."""
+    return bool(parts) and "".join("".join(str(p.get("quote")) for p in parts).split()) == "".join(text.split())
+
+
+def one_question(fields, text, parts):
+    """인용 하나가 글을 다 덮으면 하나만 물은 것이다. 아니면 코드가 답하지 못한 질문이 남았을 수 있다."""
+    if "child_info" in fields and len(parts) == 1 and covered(text, parts):
+        fields["one_question"] = True
 
 
 def safe_body(body):
@@ -112,15 +126,24 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     mixed = ("inquiry", "consultation")
     allowed = mixed if kind in mixed else (kind,)
     items = proposal.get("items")
-    if isinstance(items, list) and kind == "inquiry" and "child_info" not in whole:
+    parts = [p for p in items if isinstance(p, dict)] if isinstance(items, list) else []
+    private = any(isinstance(v := p.get("child_info"), str) and v in CHILD_INFO for p in (proposal, *parts))
+    if model and kind == "inquiry":
         # 글을 항목으로 못 나누면 전체가 한 항목이다. 한 곳이라도 민감하면 전체를 코드가 맡는다.
-        whole.update(next(({"child_info": p["child_info"]} for p in items if isinstance(p, dict)
-                           and isinstance(p.get("child_info"), str) and p["child_info"] in CHILD_INFO), {}))
+        asked = masked if covered(masked, parts) else masked[getattr(body, "latest_start", 0):]  # 이어진 대화는 마지막 글만 나눈다
+        found = [f["child_info"] for p in parts if "child_info" in (
+            f := validate_proposal(p["work_type"] if p.get("work_type") in mixed else kind, "", p))]
+        stated = proposal.get("child_info", "missing")
+        if stated is None or stated != whole.get("child_info"):
+            # AI가 전체 칸만 빠뜨릴 때가 있다. 항목들이 글을 다 덮었으면 그 답을 쓰고, 그것도 없으면(접수 실패 포함) 민감한 것으로 본다.
+            whole.pop("child_info", None)
+            if found or stated is not None and not covered(asked, parts):
+                whole["child_info"] = found[0] if found else "other"
+        one_question(whole, asked, parts)
     if isinstance(items, list) and kind in RISK_TYPES:
         if any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in items):
             whole["urgency"] = "urgent"
         # 민감한 질문이 섞였으면 이음말이 인용에서 빠졌다고 나눈 결과를 버리지 않는다. 나머지 질문의 답까지 비게 된다.
-        private = "child_info" in whole
         for part in items:
             if not isinstance(part, dict) or part.get("work_type") not in allowed:
                 break
@@ -135,6 +158,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
                 end = len(masked)
             job = part["work_type"]
             pieces.append((job, (start, end), checked(job, body[start:end], part)))
+            one_question(pieces[-1][2], masked[start:end], [part])
         else:
             if len(pieces) > 1 and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
                 for _, _, fields in pieces:
@@ -147,7 +171,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     from app.core.request_rules import RECLASSIFY_TYPES
 
     start = body.latest_start if isinstance(body, Dialogue) and not proposal and kind in RECLASSIFY_TYPES else 0
-    if kind == "inquiry" and not proposal and body.count("?", start) > 1:
+    if kind == "inquiry" and not proposal and not model and body.count("?", start) > 1:
         edges = [start, *(i + 1 for i, ch in enumerate(body[start:], start) if ch == "?"), len(body)]
         return whole, [(kind, (a, b), checked(kind, body[a:b], {}))
                        for a, b in zip(edges, edges[1:]) if body[a:b].strip()]

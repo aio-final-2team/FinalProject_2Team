@@ -232,8 +232,8 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         dialogue_input(req, body)
         names = ports.other_child_names(conn, req)
         req.update(body=body, type=job)
-        if (kind := writing.child_info.get()) and scope.child_id:
-            result = private_reply.reply(conn, scope, req, kind, sources)
+        if (private := writing.child_info.get()) and scope.child_id:
+            result = private_reply.reply(conn, scope, req, *private, sources)
             return _card(item, scope, req, result)
         masked = dict(req, body=supervisor.mask_request_names(body, names))
         # 담당이 원 자료나 아이 기록을 하나도 못 모았으면 legacy처럼 자료 찾는 AI가 검색어(날짜 포함)를 정한다. 모델은 트랜잭션 밖에서 부른다.

@@ -229,7 +229,7 @@ def run_worker(ports, incident, assignments, inputs, model):
                             break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())
-                secret = child_info.set(private if name == "draft_answer" else None)
+                secret = child_info.set((private, bool(context.get("one_question"))) if private and name == "draft_answer" else None)
                 try:
                     value = box.call(name, mask_request_names(args, names) if name == "documents" else args)
                 finally:

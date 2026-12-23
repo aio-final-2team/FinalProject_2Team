@@ -31,8 +31,10 @@ def care_chunks(conn, scope, sources, days=()):
             for chunk in notes.care(conn, scope.org_id, scope, day)]
 
 
-def reply(conn, scope, req, kind, sources):
-    """투약·귀가는 상태 줄을 초안에 쓴다. 관찰 기록과 알림장은 담임에게만 보이고 초안은 비워 둔다."""
+def reply(conn, scope, req, kind, one_question, sources):
+    """투약·귀가는 상태 줄을 초안에 쓴다. 관찰 기록과 알림장은 담임에게만 보이고 초안은 비워 둔다.
+
+    상태 줄이 물은 것의 전부가 아닐 수 있으면 다 된 초안으로 보이지 않게 담임에게 알린다."""
     picked = opened(sources)
     asked = answer.asked_on(req) or scope.today
     days = sorted({day for _, day in picked} or {asked if 0 <= (scope.today - asked).days <= DAYS_BEFORE else scope.today})
@@ -54,4 +56,9 @@ def reply(conn, scope, req, kind, sources):
             f"{when} 관찰 기록과 알림장이 없어요. 확인한 내용을 직접 써 주세요."))
         result.update(no_evidence=not titles, check_result={
             "passed": False, "issues": [{"field": "민감정보", "problem": problem}], "attempt": 0})
+    elif kind not in CARE_REQUEST_TYPES or not one_question:
+        problem = "초안에는 투약·귀가 상태만 있어요. " + (f"{', '.join(titles)}도 보고 " if titles else "") + (
+            "나머지 질문에 확인한 내용을 덧붙여 주세요." if kind not in CARE_REQUEST_TYPES else
+            "다른 질문이 더 있으면 확인한 내용을 덧붙여 주세요.")
+        result["check_result"].update(passed=False, issues=[{"field": writing.LEFT_OUT["field"], "problem": problem}])
     return result

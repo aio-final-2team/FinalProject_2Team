@@ -23,6 +23,7 @@ from app.modules.documents import reply_service
 from app.modules.orchestration import entry, review_actions, staff_instructions
 from app.modules.requests import commands, requests, runner
 from tests.integration.db.test_a_sources import upload
+from tests.integration.db.test_care_read import answered
 from tests.integration.db.test_cards import BASE, auth
 
 X14 = [
@@ -66,7 +67,7 @@ def scenario(seeded_db, monkeypatch):
         if self.role == "SUPERVISOR":
             if "request_type" in data:
                 calls.append(data)
-                return plan
+                return answered(plan)
             return {}
         if self.role == "DOCUMENT":
             questions.append(data["question"])

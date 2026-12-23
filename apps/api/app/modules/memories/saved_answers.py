@@ -38,7 +38,7 @@ def remember_answer(user, card, req, content):
         # 민감한 아이 정보를 함께 물은 글의 답은 다른 가정 질문의 참고 답으로 남기지 않아요.
         if connection.scalar(text("""
             SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:rid AND action='assigned'
-                           AND detail->'flags' ? 'child_info')
+                           AND detail->'flags'->>'child_info' IS NOT NULL)
         """), {"org": user.org_id, "rid": req["id"]}):
             return
         sources = list(connection.scalars(text("""

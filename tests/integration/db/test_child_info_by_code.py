@@ -55,7 +55,7 @@ def records(conn):
 def ask(engine, body, plan):
     with engine.begin() as conn:
         rid = start(conn, body=body)
-    result, = run(engine, rid, Reader(plan))
+    result, = run(engine, rid, Reader({"items": [dict(plan, work_type="inquiry", quote=body)], **plan}))
     with engine.connect() as conn:
         card = cards.get_card(conn, ORG, conn.scalar(text("SELECT id FROM cards WHERE request_id=:r"), dict(r=rid)))
     return result, card
@@ -95,6 +95,24 @@ def test_records_and_memos_are_for_the_teacher_only(seeded_db, sent):
     assert detail["evidence"][0]["quote"] == RECORD and not detail["warnings"]
     problem = detail["card"]["check_result"]["issues"][0]["problem"]
     assert "관찰 기록" in problem and "돌봄 메모에 기록이 있어요" in problem
+
+
+@pytest.mark.parametrize("plan, told", [
+    ({"child_info": "other"}, "관찰 기록, 보호자가 확인한 돌봄 메모도 보고 나머지 질문에"),
+    ({"child_info": "medication", "items": []}, "다른 질문이 더 있으면"),
+])
+def test_status_line_alone_is_not_a_finished_answer(seeded_db, sent, plan, told):
+    """상태 줄이 물은 것의 전부가 아닐 수 있으면 초안은 두고 검사 통과로 보이지 않게 한다."""
+    body, day = "[TEST] 약은 전달됐나요? 열은 없었나요?", {"date": str(TODAY)}
+    with seeded_db.begin() as conn:
+        records(conn)
+        intake(conn, kind="medication", day=TODAY, body="점심 뒤 해열제 부탁드려요")
+    reads = [dict(tool=tool, quote=body, args=day) for tool in ("care", "child_records")]
+    _, card = ask(seeded_db, body, dict(plan, care_sources=reads))
+    issue, = card["check_result"]["issues"]
+    assert "투약 요청은 아직 선생님 확인 전" in card["draft"]["text"] and not card["check_result"]["passed"]
+    assert issue["field"] == "누락" and "투약·귀가 상태만 있어요" in issue["problem"] and told in issue["problem"]
+    assert RECORD not in issue["problem"] and not sent
 
 
 def test_no_record_is_said_to_be_missing(seeded_db, sent):
