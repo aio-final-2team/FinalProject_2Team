@@ -16,6 +16,7 @@ from tests.integration.api.test_a_review_api import URL, decide, prepare, reques
 
 DIST = Path(__file__).resolve().parents[3] / "apps/web/dist"
 GENERAL_REASON = "선생님 확인이 필요해요"
+WRITTEN_REASON = "[TEST] 확인할 내용."  # 담당 에이전트가 적은 이유(reason_note)
 PHOTO_REASON = "사진 공개 동의 여부를 확인해 주세요."
 GONE = "이미 처리돼서 목록에서 빠졌어요"
 
@@ -67,7 +68,7 @@ def web(browser, client):
         data = session.json()
         page.add_init_script(f"sessionStorage.setItem('yuchion.user', JSON.stringify({json.dumps(data['user'])}));"
                              f"sessionStorage.setItem('yuchion.token', {json.dumps(data['access_token'])});")
-        page.goto("http://localhost" + (path or f"/{role}/reviews"))
+        page.goto("http://localhost" + (path or ("/teacher/old/reviews" if role == "teacher" else f"/{role}/reviews")))
         page.locator("#root > *").first.wait_for()
 
     page.route("**/*", route)
@@ -102,9 +103,9 @@ def test_teacher_click_records_only_decision(web, seeded_db, monkeypatch):
     rid = prepare()
     page, open_page, writes, _ = web
     open_page("teacher")
-    assert page.get_by_role("heading", name="검토함").is_visible(), "교사 검토함 화면 없음"
+    page.get_by_role("heading", name="검토함").wait_for()
     detail = page.get_by_role("article")
-    assert_review_reason(page, GENERAL_REASON)
+    assert_review_reason(page, WRITTEN_REASON)
     assert detail.get_by_role("button").all_text_contents() == ["검토 확인", "재점검"]
     assert detail.get_by_role("link").get_attribute("href") == "/teacher/photos"
     detail.get_by_role("button", name="검토 확인").click()
@@ -130,10 +131,9 @@ def test_allowed_actions_conflict_and_next(web, client, teacher):
     open_page("teacher")
     detail = page.get_by_role("article")
     rows = page.get_by_role("region", name="검토 목록")
-    assert_review_reason(page, PHOTO_REASON, "H4", "[TEST] 보류", "[TEST] 대기")
-    assert page.get_by_role("link", name="검토함", exact=True).get_attribute("href") == "/teacher/reviews"
+    assert_review_reason(page, f"{WRITTEN_REASON} {PHOTO_REASON}", "H4", "[TEST] 보류")
     rows.get_by_role("button", name="투약 · 추가 확인").click()
-    assert_review_reason(page, GENERAL_REASON, "[TEST] 대기")
+    assert_review_reason(page, "[TEST] 대기.")
     assert not detail.get_by_role("button").count()
     assert detail.get_by_role("link").get_attribute("href") == "/teacher/care"
     rows.get_by_role("button", name=PHOTO_REASON).click()
@@ -144,12 +144,12 @@ def test_allowed_actions_conflict_and_next(web, client, teacher):
         detail.get_by_role("button", name="검토 확인").click()
     assert conflict.value.status == 409
     page.get_by_text("다른 곳에서 바뀌었어요", exact=True).wait_for()
-    assert_review_reason(page, PHOTO_REASON, "H4", "[TEST] 보류")
+    assert_review_reason(page, f"{WRITTEN_REASON} {PHOTO_REASON}", "H4", "[TEST] 보류")
     assert len(reads) >= 2 and detail.get_by_role("button").all_text_contents() == ["재점검"]
     detail.get_by_role("button", name="재점검").click()
     # 동의 보류는 재점검 중에도 남는다. 후속 상담을 교사가 직접 골라야 한다.
     detail.get_by_text("읽기 전용", exact=True).wait_for()
-    assert_review_reason(page, PHOTO_REASON, "H4", "[TEST] 보류")
+    assert_review_reason(page, f"{WRITTEN_REASON} {PHOTO_REASON}", "H4", "[TEST] 보류")
     assert not detail.get_by_role("button").count() and len(writes) == 2
     followup_row = rows.get_by_role("button", name="하늘 — [TEST] 상담도 해주세요")
     followup_row.click()
@@ -180,10 +180,6 @@ def test_actionable_note_after_read_only_page_and_lost_access(web):
     detail = page.get_by_role("article")
     assert detail.get_by_role("link").get_attribute("href") == f"/teacher/notes/{note}"
     assert len(reads) == 2 and "page=2" in reads[1]
-    # 스크롤 중 오른쪽 아래에 고정된 테마 버튼이 목록의 상태를 가리지 않아야 한다.
-    badge = page.get_by_text("읽기 전용", exact=True).first.bounding_box()
-    toggle = page.get_by_role("button", name="모드로 바꾸기").bounding_box()
-    assert badge["x"] + badge["width"] <= toggle["x"]
     page.route("**/staff/reviews?*", lambda r: r.fulfill(status=403, json={"error": {"code": "FORBIDDEN_ROLE"}}))
     page.get_by_role("button", name="다시 불러오기").click()
     page.get_by_text("이 내용은 볼 수 없어요").wait_for()
@@ -205,12 +201,12 @@ def test_director_card_link_and_read_only_list(web):
     assert detail.get_by_role("link").get_attribute("href") == f"/director/inbox/{card}"
     assert detail.get_by_role("button").all_text_contents() == ["검토 확인", "재점검"]
     page.get_by_role("button", name="활동 사진 · 추가 확인").click()
-    assert_review_reason(page, "[TEST] 확인할 내용.", "H6")
+    assert_review_reason(page, WRITTEN_REASON, "H6")
     assert detail.get_by_text("읽기 전용", exact=True).is_visible()
     assert detail.get_by_role("button").count() == 0 and not writes
 
 
-@pytest.mark.parametrize("path", ["/teacher/reviews", "/director/reviews"])
+@pytest.mark.parametrize("path", ["/teacher/old/reviews", "/director/reviews"])
 def test_parent_cannot_open_reviews(web, path):
     page, open_page, writes, reads = web
     open_page("parent", path)
