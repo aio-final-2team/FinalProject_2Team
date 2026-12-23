@@ -348,3 +348,20 @@ def test_staff_ask_keeps_the_part_it_found(client, teacher, staff_ask_backend, m
                               "‘몇 시에 끝나나요?’에 대해서는 자료에서 다 확인하지 못했어요. 원에 한 번 더 확인해 주세요.")
     assert [e["document_id"] for e in body["evidence"]] == [doc] and body["conflict"] is False
     assert any("표시가 없다는 것까지만" in m["content"] for m in seen[0]["memories"])
+
+
+def test_staff_ask_keeps_what_was_searched_when_nothing_is_found(client, teacher, staff_ask_backend, monkeypatch):
+    """못 찾은 답에도 AI가 무엇을 찾아봤는지 적은 글을 확인 전이라고 붙여 보여 줘요."""
+    add_doc(staff_ask_backend, "준비물은 수건이에요.")
+
+    class EmptyModel(Model):
+        def json(self, system, user):
+            if self.role == "CHECKER":
+                return {"passed": False, "issues": [{"field": "누락", "problem": "[TEST] 없음"}]}
+            return {"text": "", "evidence": [], "no_evidence": True, "conflict": False,
+                    "teacher_note": "[TEST] 준비물 안내를 찾아봤지만 신발 이야기는 없었어요. 010-1234-5678"}
+
+    monkeypatch.setattr("app.core.staff_ask.graph.OpenAIModel", EmptyModel)
+    answer = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "준비물 신발"}).json()
+    assert answer["evidence"] == [] and answer["answer"].startswith("자료에서 못 찾았어요")
+    assert "신발 이야기는 없었어요" in answer["answer"] and "확인 전" in answer["answer"] and "1234" not in answer["answer"]
