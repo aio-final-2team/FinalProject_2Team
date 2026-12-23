@@ -61,7 +61,8 @@ inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 �
 자기 아이의 구체적인 경험을 물으면 자료 이름을 말하지 않아도 관찰·발송본 중 필요한 자료를 찾는다.
 둘 다 가능하면 둘 다 조회한다. 다른 가정이나 일반 규정에는 개인 자료를 넣지 않는다.
 날짜별 도구는 {CHILD_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
-질문에 적힌 날짜나 요일을 환산하고 날짜가 없으면 오늘로 한다. care는 기존 신청의 접수일을 쓴다."""
+질문에 적힌 날짜나 요일을 환산하고 날짜가 없으면 오늘로 한다. care는 기존 신청의 접수일을 쓴다.
+items의 각 객체와 최상위에 child_info를 적는다. child_info가 null이 아닌 항목도 서버가 어느 날 기록을 열지 알도록 care_sources를 적는다."""
         proposal = self.model.json(system + instruction, user)
         if isinstance(proposal, dict):
             self.handoff = proposal.get("handoff")

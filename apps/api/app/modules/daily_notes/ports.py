@@ -11,7 +11,7 @@ from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 from app.api.labels import parent_label
 from app.core import users
-from app.core.care import care_view
+from app.core.care import care_line, care_view
 from app.core.memory_rules import mask_child_names
 from app.modules.daily_notes.care_service import care_changed, prepare_care, review_care
 from app.modules.documents.tools import DAYS_BEFORE
@@ -19,7 +19,7 @@ from app.modules.orchestration.interfaces import Scope
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests
 
-__all__ = ["child_records", "daily_notes", "care", "care_changed", "prepare_care", "review_care"]
+__all__ = ["child_records", "daily_notes", "care", "care_answers", "care_changed", "prepare_care", "review_care"]
 
 
 def _target(conn, org_id, scope, day):
@@ -40,9 +40,10 @@ def _masked(conn, target, chunks):
     others = other_child_names(conn, dict(org_id=target["org"], child_id=target["child"]))
     result = []
     for chunk in chunks:
-        if not chunk or suspicious_chunk(chunk["content"]):
+        # 투약·귀가 요청은 AI에게 가지 않는다. 의심 글이라고 빼면 '요청이 없어요'라는 틀린 답이 된다.
+        if not chunk or chunk["source"] != "care_request" and suspicious_chunk(chunk["content"]):
             continue
-        for key in ("quote", "content"):
+        for key in ("quote", "content", "line"):
             if key in chunk:
                 chunk[key] = mask_sensitive(mask_child_names(chunk[key], others))
         result.append(chunk)
@@ -89,18 +90,26 @@ def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
         if not quote:
             continue
         state = care_view(row["care_history"], kind, row["care_detail"])
-        chunks.append(_care_chunk(row, day, quote, state["cancelled_by_parent"]))
+        chunks.append(_care_chunk(row, day, quote, state["cancelled_by_parent"], state["result_line"]))
     return _masked(conn, target, chunks)
 
 
-def _care_chunk(row, day, quote, cancelled):
+def care_answers(conn: Connection, org_id: UUID, scope: Scope, day: date, kind: str) -> list[dict]:
+    """그날 그 종류 요청마다 코드가 쓴 상태 줄. 하나도 없으면 없다는 줄 하나를 돌려준다."""
+    found = [chunk for chunk in care(conn, org_id, scope, day) if chunk["type"] == kind]
+    return found or [dict(chunk_id=None, source="care_request", content="", score=1.0, line=care_line(kind, day, None))]
+
+
+def _care_chunk(row, day, quote, cancelled, result=None):
     from app.modules.documents.answer import CARE_TITLES
 
     kind = row["type"]
     status = parent_label(row["status"], kind, None, cancelled_by_parent=cancelled)
     return dict(chunk_id=None, source="care_request", request_id=str(row["id"]), request_date=str(day),
                 title=f"{day.month}월 {day.day}일 {CARE_TITLES[kind]}", quote=quote,
-                content=f"{quote} (처리: {status})", score=1.0)
+                content=f"{quote} (처리: {status})", score=1.0, type=kind,
+                line=care_line(kind, day, row["status"], name=(row["care_detail"] or {}).get("medication_name"),
+                               cancelled=cancelled, result=result))
 
 
 def legacy_care(conn, req, days):
@@ -113,7 +122,8 @@ def legacy_care(conn, req, days):
     for row, cancelled in rows:
         quote = mask_sensitive(mask_child_names(row["body"] or "", others)).strip()
         if quote and not suspicious_chunk(quote):
-            chunks.append(_care_chunk(row, day, quote, cancelled))
+            chunk = _care_chunk(row, day, quote, cancelled)
+            chunks.append({**chunk, "line": mask_sensitive(mask_child_names(chunk["line"], others))})
     return chunks
 
 

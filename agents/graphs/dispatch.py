@@ -273,7 +273,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                                         inputs[key] = {follow: inputs[key][item]} if item in inputs[key] else {}
                             next_seq += 1
                             paths[follow] = paths[item] | {ROUTES[job]}
-                            pending[claims[item]][follow] = {"report": request}
+                            pending[claims[item]][follow] = {"report": request, **{
+                                k: v for k, v in initial.get(item, {}).items() if k == "child_info"}}
                     results[item] = replace(result, holds=prior.holds + result.holds, reports=tuple(reports))
     active = tuple(r for i, r in results.items() if i not in skipped)
     # 영민님의 마지막 점검은 이 자리에 연결한다.

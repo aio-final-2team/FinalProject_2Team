@@ -12,7 +12,7 @@ toolbox.tasks(교직원 질문에서 AI가 고른 업무 카드)가 차면 더 �
 import json
 import logging
 
-from agents.graphs.answer import PERSONAL, _common, _evidence_key, _prompt, day_label
+from agents.graphs.answer import HANDLED, PERSONAL, _common, _evidence_key, _prompt, day_label
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.graphs.search_audit import gathered
@@ -65,7 +65,8 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
     specs = toolbox.specs()
     names = {spec["name"] for spec in specs}
     results, called = [], set()
-    summary = [{"tool": row["tool"], "args": {"date": row["date"]}, "count": 0, "items": []} for row in empty]
+    summary = [{"tool": row["tool"], "args": {"date": row["date"]},
+                **({"handled": HANDLED} if row["tool"] == "care" else {"count": 0, "items": []})} for row in empty]
     for round_no in range(1, MAX_ROUNDS + 1):
         payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "tools": specs,
                    "found": [{key: mask_nested(value) if key in {"args", "error"} else value
@@ -110,6 +111,9 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
                 return gathered(toolbox, "reply", round_no, called, summary)
             trace.append(f"gather:{name}")
             results.append(chunks)
+            if name == "care":  # 요청 글과 처리 상태는 있는지조차 AI에게 알리지 않는다
+                summary.append({"tool": name, "args": args, "handled": HANDLED})
+                continue
             summary.append({"tool": name, "args": args, "count": len(chunks), "items": _items(chunks)})
         if not calls or (isinstance(answer, dict) and answer.get("done") is True) or getattr(toolbox, "tasks", None):
             break

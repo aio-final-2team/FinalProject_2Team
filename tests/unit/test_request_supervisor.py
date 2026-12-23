@@ -51,7 +51,7 @@ def test_care_request_does_not_accept_model_risk(monkeypatch):
 def test_inquiry_and_consultation_accept_model_risk_like_complaint(monkeypatch, request_type):
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "fake-model")
     model = FakeModel({"topic_key": "meal", "urgency": "normal", "risk_level": "urgent",
-                       "risk_category": "child_safety"})
+                       "risk_category": "child_safety", "child_info": None})
     got = validate_proposal(request_type, "식단 문의", classify_request(request_type, "식단 문의", model))
     assert got == {"topic_key": "meal", "urgency": "urgent", "risk_level": "urgent", "risk_category": "child_safety",
                    "out_of_scope_kind": None, "intent": "ask"}
@@ -193,3 +193,69 @@ def test_validate_proposal_ignores_non_text_fields_instead_of_crashing():
         assert fields["intent"] == "ask"
         if "risk_level" in fields:
             assert fields["risk_level"] == fallback["risk_level"]
+
+
+@pytest.mark.parametrize("private", [True, False])
+def test_linking_word_left_out_of_quotes_keeps_a_sensitive_split(private):
+    from types import SimpleNamespace
+
+    from app.modules.requests import supervisor
+
+    first, second = "[TEST] 오늘 약 먹었나요?", "의뢰서는 어떻게 내요?"
+    body = f"{first} 그리고 {second} 감사합니다"
+    base = dict(work_type="inquiry", intent="ask", risk_level="normal")
+    plan = {"items": [dict(base, quote=first, child_info="medication" if private else None), dict(base, quote=second, child_info=None)],
+            **({} if private else {"child_info": None})}
+    whole, pieces = supervisor.classify_items("inquiry", body, SimpleNamespace(json=lambda *_: plan))
+    if not private:
+        assert len(pieces) == 1 and "child_info" not in whole
+        return
+    assert [body[slice(*span)] for _, span, _ in pieces] == [first, f" 그리고 {second} 감사합니다"]
+    assert [fields.get("child_info") for _, _, fields in pieces] == ["medication", None]
+
+
+@pytest.mark.parametrize("whole, item, expected", [
+    ({}, {}, "other"), ({"child_info": "health"}, {"child_info": ["other"]}, "other"),
+    ({"child_info": None}, {}, "other"), ({"child_info": None}, {"child_info": None}, None),
+    ({}, {"child_info": None}, None), ({}, {"child_info": "medication"}, "medication"),
+])
+def test_only_a_clear_null_makes_an_ordinary_inquiry(whole, item, expected):
+    from types import SimpleNamespace
+
+    from app.core.constants import MEMORY_DIALOGUE_MAX_CHARS
+    from app.modules.requests import supervisor
+
+    question = "[TEST] 오늘 어땠나요?"
+    model = SimpleNamespace(json=lambda *_: {"items": [dict(item, work_type="inquiry", quote=question)], **whole})
+    old = {"body": "[TEST] 지난 글 " * MEMORY_DIALOGUE_MAX_CHARS}
+    for body in (question, supervisor.Dialogue([old, {"body": question}])):  # 이어진 긴 대화도 마지막 글로 정한다
+        fields, ((_, _, part),) = supervisor.classify_items("inquiry", body, model)
+        assert fields.get("child_info") == part.get("child_info") == expected
+        assert fields.get("one_question", False) == bool(expected)
+    # 항목이 글을 다 덮지 않으면 AI가 안 본 질문이 있을 수 있다
+    partly, _ = supervisor.classify_items("inquiry", question + " 다른 질문도 있어요", model)
+    assert "one_question" not in partly and ("child_info" in partly) == bool(expected or "child_info" not in whole)
+
+
+def test_child_info_default_when_the_model_fails_or_is_off():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from app.modules.orchestration.entry import _Run
+    from app.modules.requests import supervisor
+
+    body = "[TEST] 오늘 열은 없었나요?"
+    failed = SimpleNamespace(json=Mock(side_effect=supervisor.ModelError("[TEST] 장애")))
+    assert supervisor.classify_items("inquiry", body, failed)[0]["child_info"] == "other"
+    assert "child_info" not in supervisor.classify_items("inquiry", body, None)[0]  # 접수 AI가 없는 환경
+    for kind in ("consultation", "complaint"):
+        assert "child_info" not in validate_proposal(kind, body, {"intent": "ask"})
+
+    def resumed(flags, job="inquiry"):
+        req = dict(id="[TEST]", risk_level="normal", urgency="normal", intent="ask")
+        run = SimpleNamespace(body=body)
+        return _Run.flags(run, Mock(scalar=lambda *_: flags), req, {"id": 1}, SimpleNamespace(work_type=job, evidence_span=None))[0]
+
+    assert resumed({"intent": "ask"})["child_info"] == "other"  # 이 칸이 생기기 전에 저장된 접수
+    assert resumed({"intent": "ask", "child_info": None})["child_info"] is None
+    assert "child_info" not in resumed(None) and "child_info" not in resumed({"intent": "ask"}, "consultation")

@@ -279,7 +279,7 @@ class _Superseded(Exception):
 def _extra_reply(event, item, sources):
     """추가 답변도 보호자 범위와 해당 업무의 자료 제한을 적용하고 검토안만 반환한다."""
     from agents.graphs import answer
-    from app.modules.documents import answer as documents, reply_service
+    from app.modules.documents import answer as documents, private_reply, reply_service
 
     with transaction() as conn:
         req = reply_service.request_input(conn, event)
@@ -287,6 +287,8 @@ def _extra_reply(event, item, sources):
             return reply_service.SkippedReply(item)
         body = supervisor.safe_body(req["body"])[slice(*item.evidence_span)]
         req.update(body=body, type=item.work_type)
+        if (private := answer.child_info.get()) and event.scope.child_id:
+            return reply_service._card(item, event.scope, req, private_reply.reply(conn, event.scope, req, *private, sources))
         candidates = reply_service._candidates(conn, event.scope, req, sources)
     writer, checker = (supervisor.scoped_model(reply_service._Model(role), req) for role in ("DOCUMENT", "CHECKER"))
     draft = answer.write_answer(body, mask_nested(candidates), writer, checker, today=documents.asked_on(req),
@@ -454,9 +456,11 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
                 flags = {k: fields[k] for k in ("risk_level", "urgency", "intent", "out_of_scope_kind",
-                                                "repeat", "care_spans", "by_hand") if k in fields}
+                                                "repeat", "care_spans", "by_hand", "child_info", "one_question") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
+                if item.work_type == "inquiry":
+                    flags.setdefault("child_info", None)  # AI가 아니라고 답한 것과 이 칸이 생기기 전 기록을 가른다
                 record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags,
                        **audit.classification(fields))
         return keys
@@ -608,6 +612,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         """), dict(rid=req["id"], key=str(row["id"])))
         fields = supervisor.validate_proposal(item.work_type, part, {})
         fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
+        if flags and item.work_type == "inquiry":
+            fields.setdefault("child_info", "other")
         if fields.get("by_hand") == "urgent":
             # 위험은 글 전체를 맡은 첫 항목이 보고한다. 함께 적은 요청은 다시 올리지 않고 담임에게 남긴다.
             fields.update(urgency="normal", risk_level="normal")
