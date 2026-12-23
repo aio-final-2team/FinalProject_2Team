@@ -8,7 +8,7 @@ from tests.integration.db.test_cards import BASE, auth
 
 def test_siblings_requests_carry_their_own_child(db_client, seeded_db):
     with seeded_db.begin() as conn:
-        conn.execute(text("INSERT INTO child_guardians(org_id,child_id,user_id) VALUES (:o,:c,:u)"),
+        conn.execute(text("INSERT INTO child_guardians(org_id,child_id,user_id,relation) VALUES (:o,:c,:u,'mother')"),
                      dict(o=seed.ORG, c=seed.CHILD_OTHER, u=seed.PARENT))
         names = dict(conn.execute(text("SELECT id::text,display_name FROM children WHERE id IN (:a,:b)"),
                                   dict(a=seed.CHILD, b=seed.CHILD_OTHER)).all())
