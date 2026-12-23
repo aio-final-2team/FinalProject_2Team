@@ -15068,6 +15068,18 @@ components:
             format: date-time
           - type: 'null'
           title: Updated At
+        reason:
+          anyOf:
+          - type: string
+            enum:
+            - few
+            - directions
+            - mismatch
+            - error
+          - type: 'null'
+          title: Reason
+          description: status가 failed일 때만 와요. few=또렷한 얼굴이 모자람, directions=고개 방향이 고르지
+            않음, mismatch=등록해 둔 얼굴과 달라 보임, error=서버가 끝내지 못함
       type: object
       required:
       - status

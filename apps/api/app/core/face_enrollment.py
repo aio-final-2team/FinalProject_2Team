@@ -17,6 +17,8 @@ from app.core.errors import ApiError
 COUNT, MAX_BYTES, PROCESS_SECONDS = 30, 300 * 1024, 300
 OUTLIER_COSINE = .3
 DIRECTION_COSINE = .99
+# 저장해 둔 실패 이유 → 보호자 응답의 reason. 담임용 응답(classroom)에는 싣지 않아요.
+FAILURE = {"insufficient": "few", "directions": "directions", "mismatch": "mismatch"}
 SLOTS = Counter(["center"] * 6 + [f"{i}-{size}" for i in range(12) for size in ("small", "large")])
 _INFER_LOCK = Lock()
 log = logging.getLogger(__name__)
@@ -101,7 +103,11 @@ def view(event):
     status = detail["status"]
     if status == "processing" and (datetime.now(timezone.utc) - event["created_at"]).total_seconds() > PROCESS_SECONDS:
         status = "failed"
-    return dict(status=status, used=detail["used"], total=detail["total"], updated_at=event["created_at"])
+    out = dict(status=status, used=detail["used"], total=detail["total"], updated_at=event["created_at"])
+    if status == "failed":
+        # 보호자가 바로 할 행동이 갈리도록 이유를 알려요. 모르는 이유와 시간 초과는 서버 오류로 읽어요.
+        out["reason"] = FAILURE.get(detail.get("reason"), "error")
+    return out
 
 
 def classroom(user, classroom_id):

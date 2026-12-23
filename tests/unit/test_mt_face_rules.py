@@ -48,3 +48,18 @@ def test_slots_reject_duplicate_direction_and_nonfinite_angles():
     for change in ({"slot": "0-small"}, {"yaw": float("nan")}, {"pitch": True}):
         with pytest.raises(ApiError):
             rules.validate([*SLOTS[:-1], {**SLOTS[-1], **change}], [jpeg()] * 30)
+
+
+def test_failed_view_tells_the_reason_and_other_states_do_not():
+    from app.core import face_enrollment as rules
+
+    now = datetime.now(timezone.utc)
+    detail = lambda status, reason=None: {"id": 1, "created_at": now, "detail": {"status": status, "used": 7, "total": 30, "reason": reason}}
+    for saved, shown in (("insufficient", "few"), ("directions", "directions"), ("mismatch", "mismatch"),
+                         ("detector_error", "error"), (None, "error"), ("처음 보는 값", "error")):
+        assert rules.view(detail("failed", saved))["reason"] == shown
+    for status in ("processing", "ready"):
+        assert "reason" not in rules.view(detail(status))
+    assert "reason" not in rules.view(None)
+    old = {"id": 1, "created_at": now - timedelta(seconds=rules.PROCESS_SECONDS + 1), "detail": {"status": "processing", "used": 0, "total": 30}}
+    assert rules.view(old)["reason"] == "error"  # 정리 중에 시간이 넘으면 서버가 끝내지 못한 거예요
