@@ -106,7 +106,7 @@
 | `DAILY_NOTE_WRITER` | 알림장 초안 함수 | 기본 `app.modules.daily_notes.stub_writer:write`, 그래프는 `graph` | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER_TIMEOUT` | 초안 함수 대기 제한 | 기본 300초 | 서버 `.env.server` |
 | `NOTE_DRAFT_CONCURRENCY` | 아이별 초안 동시 실행 수 | 기본 5, 지원하는 그래프에서 사용 | 서버 `.env.server` |
-| `WORKER_CONCURRENCY`·`MEDIA_WORKER_CONCURRENCY` | 문의·알림장 작업과 사진·영상 작업을 몇 개까지 같이 할지 | 기본 4·1. 사진을 여러 장 같이 정리하려면 `PHOTO_INFER_CONCURRENCY`도 같이 올려요 | 서버 `.env.server` |
+| `WORKER_CONCURRENCY`·`MEDIA_WORKER_CONCURRENCY` | 문의·알림장 작업과 사진·영상 작업을 몇 개까지 같이 할지 | 기본 4·1, 팀 서버 24·3. 사진을 여러 장 같이 정리하려면 `PHOTO_INFER_CONCURRENCY`도 같이 올려요 | 서버 `.env.server` |
 | `PHOTO_INFER_CONCURRENCY` | 얼굴 찾기를 몇 장까지 같이 돌릴지 | 기본 1. 미디어 동시 수보다 크게 잡아도 더 빨라지지 않아요 | 서버 `.env.server` |
 | `PHOTO_INFER_THREADS` | 사진 한 장의 얼굴 찾기에 쓸 스레드 수 | 기본 0(물리 코어 수). 컨테이너 `cpus` 한도를 모르고 잡으니, 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
 | `PHOTO_HALF_OVER` | 긴 변이 이 픽셀보다 큰 사진은 절반 크기로 풀어서 얼굴을 찾아요 | 기본 2560. 0이면 늘 원래 크기로 풀어요. GPU 서버를 붙였다면 바꾼 뒤 5-8의 `pause`·`publish`도 실행해요 | 서버 `.env.server` |
@@ -115,8 +115,8 @@
 | `GPU_START_AT`·`GPU_STOP_AFTER` | 사진이 몇 장 밀리면 켜고, 잠잠해진 뒤 몇 초 있다 끌지 | 기본 100·180 | 서버 `.env.server` |
 | `GPU_DAILY_MINUTES` | GPU 서버를 하루에 모두 몇 분까지 켤지. 다 쓰면 다음 날까지 기본 서버만 정리해요 | 기본 240 | 서버 `.env.server` |
 | `GROWTH_VIDEO_THREADS` | 성장 영상 하나를 만들 때 쓸 스레드 수 | 기본 1 | 서버 `.env.server` |
-| `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5. 몰릴 때는 10개를 더 빌려서 최대 15개예요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(`DB_MAX_CONNECTIONS`)를 넘지 않게 해요 | 서버 `.env.server` |
-| `DB_MAX_CONNECTIONS` | DB가 동시에 받는 연결 수 | 기본 100. 추가 서버를 붙이면 200으로 올려요. 바꾸면 배포할 때 DB가 잠깐 다시 시작돼요 | 서버 `.env.server` |
+| `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5, 팀 서버 24. 몰릴 때는 10개를 더 빌려요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(`DB_MAX_CONNECTIONS`)를 넘지 않게 해요 | 서버 `.env.server` |
+| `DB_MAX_CONNECTIONS` | DB가 동시에 받는 연결 수 | 기본 100, 팀 서버 300. 추가 서버를 붙이면 `DB_POOL_SIZE`가 15일 때 200, 24일 때 300으로 올려요. 바꾸면 배포할 때 DB가 잠깐 다시 시작돼요 | 서버 `.env.server` |
 | `SCALE_OUT`·`MEDIA_NFS_HOST`·`NODE_IP` | DB·Redis·사진 폴더를 서버 밖으로 빼거나 서버를 늘릴 때 | 비우면 서버 한 대로 다 돌아요. 5-9 | 서버 `.env.server` |
 | `NODE_INSTANCE_ID`·`NODE_START_AT`·`NODE_STOP_BELOW`·`NODE_QUEUE_AT`·`NODE_STOP_AFTER`·`NODE_DAILY_MINUTES`·`NODE_KEEP_ON` | 바쁠 때만 추가 서버를 켤 때 | `NODE_IP`가 비어 있으면 읽지 않아요. 5-10 | 서버 `.env.server` |
 | `OMP_NUM_THREADS` | 자료 검색 모델(bge-m3)이 쓸 스레드 수 | 비우면 물리 코어 수. 한도가 물리 코어보다 작으면 직접 적어요 | 서버 `.env.server` |
@@ -534,7 +534,7 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 
 기본 서버 준비(메타데이터 홉 1, NFS 서버, AWS CLI, `ip_nonlocal_bind`)는 5-8의 붙이기와 같아요. 이미 했다면 건너뛰어요. IAM 역할에는 [`policy.json`](gpu-worker/policy.json)의 `Resource`에 추가 서버를 한 줄 더해요. 켜고 끄는 권한만 있으면 돼요.
 
-**② 기본 서버에서 내보내기.** `.env.server`에 `GPU_LINK_IP`(기본 서버의 사설 주소), `NODE_IP`(추가 서버의 사설 주소), `NODE_INSTANCE_ID`, `DB_MAX_CONNECTIONS=200`을 적어요. `GPU_LINK_IP`는 GPU 서버를 안 쓰더라도 적어요. DB·Redis를 이 주소로 열어요.
+**② 기본 서버에서 내보내기.** `.env.server`에 `GPU_LINK_IP`(기본 서버의 사설 주소), `NODE_IP`(추가 서버의 사설 주소), `NODE_INSTANCE_ID`, `DB_MAX_CONNECTIONS=300`을 적어요. `GPU_LINK_IP`는 GPU 서버를 안 쓰더라도 적어요. DB·Redis를 이 주소로 열어요.
 
 ```bash
 cd "$CHECKOUT_DIR"; NODE_IP=$(sed -n 's/^NODE_IP=//p' infra/team-server/.env.server)
@@ -587,7 +587,7 @@ sudo systemctl enable --now yuchion-node-switch
 
 API를 둘 띄우고 배포할 때 하나씩 바꿔요. 하나가 새 판으로 바뀌는 동안 다른 하나가 답해요. API 프로세스가 둘이라 화면이 몰릴 때 코어도 두 개를 써요. 잰 값은 [API를 둘 띄우고 하나씩 바꾸면](../Docs/Step4/T55_실행증거/자원/rolling_api/README.md)에 있어요.
 
-**켜기.** 두 번째 API를 먼저 띄우고, 답하는 것을 본 다음 앞단에 더해요. 이 순서면 켜는 동안에도 끊기지 않아요. `DB_MAX_CONNECTIONS`가 200이 아니면 먼저 적고 배포해 둬요. 그 배포는 DB가 새로 떠서 잠깐 끊겨요.
+**켜기.** 두 번째 API를 먼저 띄우고, 답하는 것을 본 다음 앞단에 더해요. 이 순서면 켜는 동안에도 끊기지 않아요. `DB_MAX_CONNECTIONS`가 200보다 작으면 300으로 먼저 적고 배포해 둬요. 그 배포는 DB가 새로 떠서 잠깐 끊겨요.
 
 ```bash
 cd "$CHECKOUT_DIR"
@@ -964,4 +964,4 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 7-3에 매일 디스크 스냅샷과 서버 고장 알람을 켜는 법·되살리는 법을, 5-8·5-10에 너무 오래 켜진 서버가 스스로 꺼지게 하는 `infra/aws/max-on.sh`를 더했어요. |
 | 2026-12-23 | 태웅 | 4장 표에 큰 사진을 절반 크기로 푸는 `PHOTO_HALF_OVER`를 더했어요. 0이면 전처럼 원래 크기로 풀어요. |
 | 2026-12-23 | 태웅 | 5-10의 추가 서버를 켜는 기준(`NODE_START_AT`)을 70%에서 50%로 낮췄어요. `.env.server`에 값을 적어 둔 서버는 그 값을 바꿔야 적용돼요. 5-11에 API를 둘로 처음 바꿀 때의 순서를 더했어요. |
-| 2026-12-23 | 태웅 | 5-10의 `NODE_KEEP_ON`은 선택이라고 고쳤어요. 팀 서버는 비워 두고 바쁠 때만 추가 서버를 켜요. |
+| 2026-12-23 | 태웅 | 5-10의 `NODE_KEEP_ON`은 선택이라고 고쳤어요. 팀 서버는 비워 두고 바쁠 때만 추가 서버를 켜요. `.env.server.example`의 동시 수·CPU·DB 연결 값을 지금 팀 서버(`m7i.xlarge`)에 맞췄어요. 문의·알림장은 24개까지 같이 해요. |
