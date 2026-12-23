@@ -102,7 +102,10 @@ def claim(note_id):
         row = connection.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() "
                                       "WHERE id=:id AND status='pending' RETURNING *"),
                                  {"id": note_id}).mappings().one_or_none()
-        return dict(row, child_id=audit.legacy_child(connection, row)) if row else None
+        if not row:
+            return None
+        context = audit.legacy_context(connection, row)
+        return dict(row, **context) if context else dict(row, child_id=audit.legacy_child(connection, row))
 
 
 def finish(note_id, *, pending=False, **changes):

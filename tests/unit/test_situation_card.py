@@ -68,7 +68,7 @@ def test_gather_writer_and_checker_share_card_and_only_writer_checker_get_situat
     answer.write_answer("안내가 있나요?", [CHUNK], writer, checker, today=ASKED, who=WHO)
 
     assert SITUATION.exists()
-    rules = answer._prompt("situation.md", "# 상황 카드 규칙").strip()
+    rules = answer._prompt("situation.md", "# 상황 카드 규칙", "## 알림장").strip()
     context = ["- 오늘: 2026-12-23(수)", "- 글이 온 날: 2026-12-22(화)", "- 이 요청의 아이: 새봄이",
                "- 이 아이의 반: 햇님반", "- 이 아이의 나이: 만 5세(흔히 7세 반이라고도 불러요)"]
     gather_system = gathered.calls[0][0]
@@ -77,6 +77,8 @@ def test_gather_writer_and_checker_share_card_and_only_writer_checker_get_situat
     checker_system, checker_payload = checker.calls[0]
     assert all(line in gather_system and line in writer_system and line in checker_system for line in context)
     assert rules in writer_system and rules in checker_system and rules not in gather_system
+    note_rules = answer._prompt("situation.md", "## 알림장").strip()
+    assert note_rules not in writer_system and note_rules not in checker_system
     assert gather_payload["asked_on"] == answer.day_label(ASKED) and "today" not in gather_payload
     assert writer_payload["asked_on"] == checker_payload["asked_on"] == answer.day_label(ASKED)
     assert "today" not in writer_payload and "today" not in checker_payload
@@ -236,7 +238,7 @@ def test_daily_note_and_consultation_prompts_replace_today_without_identity(monk
 
     common = daily_note.note_common("2026-12-22")
     assert "{today}" not in common and "- 알림장 날짜: 2026-12-22(화)" in common
-    assert "- 이 아이의 반:" not in common and "- 이 아이의 나이:" not in common
+    assert "- 이 아이의 반: 모름" in common and "- 이 아이의 나이: 모름" in common
     captured = {}
 
     class SummaryModel:

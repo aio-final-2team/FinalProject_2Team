@@ -15,7 +15,7 @@ PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "note_gather.md"
 log = logging.getLogger(__name__)
 
 
-def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=None):
+def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=None, who=None):
     """아이 한 명의 날짜 범위 자료를 모은다. 실패하면 None, 성공하면 신뢰하지 않은 조각 목록."""
     trace = trace if trace is not None else []
     model = model if model is not None else OpenAIModel("GATHER")
@@ -29,6 +29,10 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
     allowed = {spec["name"] for spec in specs}
     seen, found, summary, tools_used = set(), [], [], []
     system = PROMPT.read_text(encoding="utf-8")
+    if who is not None:
+        from agents.situation import lines, pick
+        context = pick("note", who)
+        system += "\n\n## 지금 상황\n" + "\n".join(lines(context, event_day=note_date, event_label="알림장 날짜"))
     for round_no in range(1, MAX_ROUNDS + 1):
         request = {"child_name": mask_sensitive(child_name), "date": note_date,
                    "teacher_memo": mask_sensitive(teacher_memo or ""), "tools": specs,
