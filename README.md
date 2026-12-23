@@ -90,7 +90,7 @@ docker compose up
 | 단계별 제출물 | [1단계](Docs/Step1/README.md) · [2단계](Docs/Step2/README.md) · [3단계](Docs/Step3/README.md) · [4단계](Docs/Step4/README.md) · [5단계](Docs/Step5/README.md) |
 
 <a id="2차-검토-문서"></a>
-**시연 코드 기준 커밋**: develop `5ff3c46d4`. 팀 서버에 지금 배포된 커밋이에요(12/23 12:03 배포, DB 마이그레이션 `0051`). 값은 이 줄에만 두고 API·DB 설계서와 Step1 README는 이 줄을 가리켜요. 다시 배포하면 이 줄만 고쳐요.
+**시연 코드 기준 커밋**: develop `ae46d63fd`. 팀 서버에 지금 배포된 커밋이에요(12/23 12:39 배포, DB 마이그레이션 `0051`). 값은 이 줄에만 두고 API·DB 설계서와 Step1 README는 이 줄을 가리켜요. 다시 배포하면 이 줄만 고쳐요.
 
 ## 폴더
 
