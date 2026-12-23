@@ -183,7 +183,6 @@ def test_rule_notification_off_hours_and_duplicate_event_replay(db_client, seede
 def fake_memory_model(monkeypatch, reply):
     import json
     from types import SimpleNamespace
-    from app.modules.memories import memories
     monkeypatch.setenv("LLM_MODEL_MEMORY", "fake-memory")
     seen = []
 
@@ -192,7 +191,7 @@ def fake_memory_model(monkeypatch, reply):
         if isinstance(reply, Exception):
             raise reply
         return reply
-    monkeypatch.setattr(memories, "OpenAIModel", lambda role: SimpleNamespace(json=answer))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=answer))
     return seen
 
 
@@ -255,7 +254,6 @@ def test_ai_rule_judges_sameness_and_model_failure_uses_fixed_fallback(db_client
 def test_rule_suggestion_model_runs_after_the_rejection_commits(db_client, seeded_db, monkeypatch):
     """[TEST] 거절 규칙 제안 AI는 거절이 커밋된 뒤에 불려요. 카드·요청 잠금을 잡은 채 모델을 기다리지 않아요."""
     from types import SimpleNamespace
-    from app.modules.memories import memories
     monkeypatch.setenv("LLM_MODEL_MEMORY", "fake-memory")
     visible = []
 
@@ -264,7 +262,7 @@ def test_rule_suggestion_model_runs_after_the_rejection_commits(db_client, seede
             visible.append(connection.scalar(text(
                 "SELECT count(*) FROM memories WHERE kind='rejection_reason' AND reason_code='tone'")))
         return {"rule": {"rule_text": "[TEST] 답을 더 짧게 써요", "rule_json": {}}}
-    monkeypatch.setattr(memories, "OpenAIModel", lambda role: SimpleNamespace(json=answer))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=answer))
     for _ in range(3):
         reject_with(db_client, "tone", "[TEST] 답을 더 짧게 해 주세요")
     assert visible == [3]

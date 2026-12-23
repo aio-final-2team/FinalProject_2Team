@@ -77,3 +77,13 @@ export function useTodayBooking(id?: string, grace = false) {
 }
 
 export const noteItem = (note: DailyNote | undefined, key: string) => note?.content.items.find((i) => i.key === key)?.value?.trim() || "";
+
+/** 그날 급식 참고 사진(학부모도 볼 수 있다). 없으면 null */
+export type MealPhoto = { meal_date: string; main_dish: string | null; file_url: string };
+export const useMealPhoto = (date?: string) =>
+  useQuery({
+    queryKey: ["meal-photo", date],
+    enabled: !!date,
+    staleTime: 10 * 60_000,
+    queryFn: () => api<{ items: MealPhoto[] }>(`/api/v1/meal-photos?from=${date}&to=${date}`).then((r) => r.items.find((i) => i.meal_date === date) ?? null),
+  });

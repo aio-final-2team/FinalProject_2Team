@@ -1700,7 +1700,7 @@ HTTP/1.1 200 OK
 | `page`·`size`·`sort` | 쿼리 | 공통 목록 규칙, created_at·-created_at | 종류를 합친 뒤 쪽 나누기 |
 | `items[].id` | 응답 | 기억은 양의 정수, 승인 답·규칙은 UUID | 원 항목 ID 유지 |
 | `items[].kind`·`title`·`content`·`reason_code`·`structured`·`created_at` | 응답 | 종류·한 줄 제목·내용·이유 코드(null 가능)·구조화 값·생성 시각 | 기존 칸에 title만 추가 |
-| `items[].structured.category` | 응답, 선택 | 투약·알레르기·귀가·건강 중 하나 | 기억 AI가 분류한 `care_note`에만 있으며, 보호자 확인 뒤 알림장 AI에 분류된 메모 전부를 먼저, 그다음 일반 메모 최근 5건을 각각 최신순으로 보낸다. |
+| `items[].structured.category` | 응답, 선택 | 투약·알레르기·귀가·건강 중 하나 | 기억 AI가 분류한 `care_note`에만 있다. 확인한 알레르기 메모는 그날 식단과 맞춰 담임 확인을 만드는 데 쓴다. 돌봄 메모는 분류와 상관없이 알림장·문의 답변 AI에 보내지 않는다. |
 | `items[].structured.replaces` | 응답, 선택 | 정수 | 보호자가 새 돌봄 메모를 확인하면 사용을 끝낼 옛 메모 번호 |
 | `items[].structured.superseded_by` · `superseded_at` | 응답, 선택 | 정수 · ISO 8601 시각 | 옛 기억을 대신하는 새 번호와 사용을 끝낸 시각. 옛 내용과 각 요청 번호(`request_id`)는 목록에 남는다. |
 | `items[].child_id`·`child_name` | 응답 | UUID·string 또는 null | 돌봄 메모의 아이 |
@@ -2891,6 +2891,8 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | `items[].target` | 응답 | object | 항상 | 불가 | work_type·source_kind·source_id와 card_id·daily_note_id·consultation_note_id(null 가능) | 검토가 가리키는 업무와 원본 |
 | `items[].allowed_actions` | 응답 | string[] | 항상 | 빈 목록 가능 | action과 같은 값 | 지금 이 사람이 할 수 있는 동작 |
 | `items[].child_name`·`request_preview` | 응답 | string 또는 null | 항상 | null 가능 | request_preview는 첫 줄 40자까지, 민감정보를 가림 | 아이 이름과 요청 요지 |
+| `items[].reason_note` | 응답 | string | 있을 때만 | 칸 자체가 빠짐 | 내부 코드·보호자 글·답장 초안은 빼고, 다른 아이 이름과 번호는 가림 | 담당 에이전트가 적은 확인 이유. 화면은 `reason` 대신 이 글을 보여 줌 |
+| `items[].preparation` | 응답 | object | 상담 준비이고 자료가 있을 때만 | 칸 자체가 빠짐 | `{summaries[],observations[]}`, 지금 예약 담임만 | 상담 준비로 모은 이전 상담 요약과 요즘 관찰 |
 | `items[].event_check` | 응답 | object 또는 null | 항상 | null 가능 | `{document_id,document_title,conflicts[]}` | 행사 날짜 충돌을 원장에게 보고할 때만 |
 | `followup_request_id` | 응답 | UUID 또는 null | 항상 | null 가능 | create_followup 때만 값이 있음 | 새로 만든 요청 |
 

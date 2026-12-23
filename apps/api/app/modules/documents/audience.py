@@ -103,9 +103,9 @@ def _model():
 
     if not graph_enabled():
         return None
-    from agents.llm import OpenAIModel
+    from agents.ask import NO_PERSON, Door
 
-    return OpenAIModel("DOCUMENT")
+    return Door("안내문 대상 제안", NO_PERSON)
 
 
 def view(user, document_id) -> dict:

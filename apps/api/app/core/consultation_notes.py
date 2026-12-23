@@ -3,8 +3,10 @@
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
+from pydantic import ValidationError
+
 from agents import consultations as analysis
-from agents.guardrails.injection import suspicious_chunk
+from agents.guardrails.injection import hide_suspicious
 from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent, ConsultationNoteOut
 from app.core import media
@@ -17,6 +19,16 @@ from app.core.schedule import KST
 from app.modules.consultations import audit
 
 JOB_TIMEOUT = timedelta(minutes=5)
+NO_SUMMARY = "받아쓰기는 마쳤는데 요약을 만들지 못했어요. 받아쓴 글을 보고 직접 적거나, 녹음을 다시 올려 주세요."
+
+
+class SummaryFailed(Exception):
+    """받아쓴 글은 남아 있고 요약만 못 만들었어요. 대화가 로그에 남지 않게 글은 메시지에 넣지 않아요."""
+
+    def __init__(self, transcript):
+        super().__init__("요약 실패")
+        self.saved = dict(status="failed", ai_original={"transcript": transcript, "content": None}, content=None,
+                          failure_reason=NO_SUMMARY)
 
 
 def inspect(data):
@@ -124,10 +136,12 @@ def update(user, booking_id, body):
             raise ApiError(404, "NOT_FOUND")
         if note["status"] == "confirmed" and body.confirm and content == note["content"]:
             cleanup = note["audio_path"]
-        elif note["status"] != "draft":
+        elif note["status"] != "draft" and not (
+                # 요약만 실패한 기록은 담임이 받아쓴 글을 보고 직접 적어요.
+                note["status"] == "failed" and (note["ai_original"] or {}).get("transcript")):
             raise ApiError(409, "INVALID_TRANSITION")
         else:
-            note["content"] = content
+            note.update(status="draft", content=content, failure_reason=None)
             if body.confirm:
                 cleanup = note["audio_path"]
                 note.update(status="confirmed", confirmed_at=datetime.now(KST), confirmed_by=user.id)
@@ -152,14 +166,34 @@ def analyze(note, *, check_injection=False):
         transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
     if not transcript.strip():
         raise ValueError("빈 받아쓰기예요.")
-    if check_injection and suspicious_chunk(transcript):
-        raise ValueError("대본 확인이 필요해요.")
-    with audit.model_run(note, "summary"):
-        # 글로 붙여 넣은 대본 길(preparation.text_draft)처럼 다른 아이 이름은 모델에 보내기 전에 가려요.
-        content = ConsultationContent.model_validate(analysis.summarize(
-            transcript, stub=stub, day=day, who=who,
-            names=_repo().other_child_names(note))).model_dump(mode="json")
-    return dict(ai_original={"transcript": transcript, "content": content}, content=content)
+    # 지시로 보이는 문장은 모델에 보내는 글에서만 가려요. 담임에게는 받아쓴 글을 그대로 보여요.
+    readable = hide_suspicious(transcript) if check_injection else transcript
+    try:
+        if not readable.strip("■ \n"):
+            raise ValueError("요약할 글이 남지 않았어요.")
+        with audit.model_run(note, "summary"):
+            content = _summary(note, readable, stub=stub, day=day, who=who)
+    except Exception as error:
+        if stub and error.args == (analysis.STUB_AUDIO_ERROR,):
+            raise
+        raise SummaryFailed(transcript) from error
+    original = {"transcript": transcript, "content": content}
+    if readable != transcript:
+        original["partly_hidden"] = True
+    return dict(ai_original=original, content=content)
+
+
+def _summary(note, transcript, *, stub, day, who):
+    """모델이 칸을 하나 틀리게 채우는 일은 다시 쓰면 대개 풀려서, 형식이 틀렸을 때만 한 번 더 써요."""
+    # 글로 붙여 넣은 대본 길(preparation.text_draft)처럼 다른 아이 이름은 모델에 보내기 전에 가려요.
+    names = _repo().other_child_names(note)
+    for last in (False, True):
+        try:
+            return ConsultationContent.model_validate(analysis.summarize(
+                transcript, stub=stub, day=day, who=who, names=names)).model_dump(mode="json")
+        except ValidationError:
+            if last:
+                raise
 
 
 def run(note_id):
@@ -173,7 +207,9 @@ def run(note_id):
         repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=problem)
         return
     try:
-        repo.finish(note["id"], status="draft", **analyze(note), failure_reason=None)
+        repo.finish(note["id"], status="draft", **analyze(note, check_injection=True), failure_reason=None)
+    except SummaryFailed as error:
+        repo.finish(note["id"], **error.saved)
     except Exception as error:
         # 모델·파일 오류 본문에는 대화나 키가 들어갈 수 있어 종류만 남겨요.
         reason = f"음성 분석 실패: {type(error).__name__}. 음성을 다시 올려 주세요."

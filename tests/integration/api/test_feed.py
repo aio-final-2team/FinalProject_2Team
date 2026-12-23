@@ -1265,7 +1265,6 @@ def test_meetup_organizer_fix_cancel_and_notifications_once(client, parent, pare
 
 @pytest.fixture
 def missed_backend(meetup_backend, monkeypatch):
-    from app.core import missed as rules
     if meetup_backend == "mock":
         from app.mock import missed
     else:
@@ -1285,7 +1284,7 @@ def missed_backend(meetup_backend, monkeypatch):
                 raise self.result
             return self.result
 
-    monkeypatch.setattr(rules, "OpenAIModel", SummaryModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", SummaryModel)
     return meetup_backend, calls, SummaryModel
 
 

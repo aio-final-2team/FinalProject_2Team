@@ -56,7 +56,7 @@ def test_role_scope_complaint_and_item_evidence(engine, monkeypatch):
     assert tools.call("daily_notes", {"date": "2026-12-08"})
     for name in ("care", "child_records", "group_inquiries"):
         assert isinstance(tools.call(name, {}), list)
-    assert "child_notes" in tools.call("memories", {})
+    assert "child_notes" not in tools.call("memories", {})
     tools.job = "complaint"
     for name in ("care", "child_records", "daily_notes", "consult_history", "event_check"):
         with pytest.raises(PermissionError):

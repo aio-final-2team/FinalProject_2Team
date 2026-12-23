@@ -17,7 +17,14 @@ import { Face, useKidPhotos } from "./media";
 type CardItem = { id: string; kind?: string; status: string; status_label: string; child_name: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean };
 /* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
 /* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
-const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : "답장 확인");
+const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.kind === "daily_note" ? "알림장 확인" : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : "답장 확인");
+/* 보호자 글이 아닌 카드(반 알림장 확인·AI가 제안한 답변 규칙)는 처리하는 화면으로 바로 간다. 답장 칸을 열면 보낼 수 없다 */
+const ownWork: Record<string, { who: string; to: (id: string) => string }> = {
+  daily_note: { who: "우리 반 · 알림장", to: () => "/teacher/notes/check" },
+  rule_proposal: { who: "AI · 답변 규칙 제안", to: (id) => `/teacher/old/inbox/${id}` },
+};
+const own = (i: CardItem) => ownWork[i.kind ?? ""];
+const href = (i: CardItem) => own(i)?.to(i.id) ?? `/teacher/inbox/${i.id}`;
 const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
 type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
@@ -59,6 +66,7 @@ export default function InboxV2() {
   const rest = items.filter((i) => !i.is_urgent);
     const total = q.data?.total ?? 0;
   const counts = q.data?.counts;
+  const aside = (counts?.uncertain ?? 0) + (counts?.on_hold ?? 0) + (counts?.unassigned ?? 0); /* 세 탭 어디에도 안 나오는 글 */
   return (
     <>
       <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 글</p></div></header>
@@ -89,10 +97,10 @@ export default function InboxV2() {
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
-                  <Link key={i.id} to={`/teacher/inbox/${i.id}`} aria-current={cardId === i.id ? "page" : undefined} onPointerEnter={warm(i.id)} onFocus={warm(i.id)} className="rrow">
+                  <Link key={i.id} to={href(i)} aria-current={cardId === i.id ? "page" : undefined} onPointerEnter={warm(i.id)} onFocus={warm(i.id)} className="rrow">
                     <Face name={i.child_name || "?"} photo={photoOf(i.child_name ?? "")} size={32} />
                     <span className="rmain">
-                      <span className="rst"><span className={tab === "needs_review" ? "act" : ""}>{todo(i, tab)}</span> · {who(i)} · {KIND[i.request_type ?? ""] ?? "문의"}</span>
+                      <span className="rst"><span className={tab === "needs_review" ? "act" : ""}>{todo(i, tab)}</span> · {own(i)?.who ?? `${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}`}</span>
                       <b>{i.title}</b>
                     </span>
                     <span className="chev"><Chev /></span>
@@ -127,7 +135,7 @@ export default function InboxV2() {
             ))}
           </section>
         )}
-        <Link to="/teacher/old/inbox?filter=judge" className="txtbtn" style={{ alignSelf: "center", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 2, color: "var(--ink2)", fontSize: 14, fontWeight: 600 }}>판단 필요·보류한 글 보기<Chev /></Link>
+        <Link to="/teacher/old/inbox?filter=judge" className="txtbtn" style={{ alignSelf: "center", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 2, color: "var(--ink2)", fontSize: 14, fontWeight: 600 }}>판단 필요·보류한 글 보기{aside > 0 && <b className="num">{aside}</b>}<Chev /></Link>
       </main>
     </>
   );

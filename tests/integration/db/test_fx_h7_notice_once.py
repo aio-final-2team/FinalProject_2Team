@@ -13,7 +13,7 @@ from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.mock import seed
 from app.modules.orchestration import entry
 from app.modules.orchestration.interfaces import Hold, HoldCode, RoleResult, WorkItem
-from app.modules.requests import commands, runner, supervisor
+from app.modules.requests import commands, runner
 from tests.integration.db.test_a_end_to_end import switch
 from tests.integration.db.test_fx_h7_refusal import response
 from tests.integration.db.test_request_lock_timeout import cards_of, queued
@@ -32,8 +32,7 @@ def test_notice_once_per_request_and_kind(seeded_db, monkeypatch, design, second
         dict(fields, work_type="inquiry", quote=second, out_of_scope_kind=kind),
     ])
     model = SimpleNamespace(json=lambda *_: proposal)
-    monkeypatch.setattr(entry, "OpenAIModel", lambda *_: model)
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda *_: model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: model)
     monkeypatch.setattr(entry.refusal, "compose", lambda kind, **_: OUT_OF_SCOPE_MESSAGES[kind])
     switch(monkeypatch, design)
     rid, tasks = queued(f"{first} {second}")
@@ -68,7 +67,7 @@ def test_new_input_with_different_wording_does_not_repeat_kind(seeded_db, monkey
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
     model = SimpleNamespace(json=lambda *_: dict(out_of_scope_kind="payment", risk_level="normal"))
-    monkeypatch.setattr(entry, "OpenAIModel", lambda *_: model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: model)
     replies = ["처리하기 어려워요.\n원에 문의해 주세요.", "죄송해요.\n원에 문의해 주세요.", "원에 문의해 주세요."]
     monkeypatch.setattr(entry.refusal, "compose", Mock(side_effect=replies))
     rid, tasks = queued("[TEST] 원비 결제해 주세요.")

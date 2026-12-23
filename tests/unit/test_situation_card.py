@@ -11,6 +11,7 @@ import pytest
 
 from agents.graphs import answer
 from agents.graphs.gather import gather
+from agents.ask import NO_PERSON
 from agents.guardrails.child_names import NameModel
 from app.modules.documents.answer import protected_names
 from app.core.schedule import KST
@@ -93,7 +94,7 @@ def test_classroom_name_is_protected_while_other_child_name_is_masked():
     from app.modules.requests.supervisor import SupervisorModel
 
     assert SupervisorModel(model, ["바다"], target={"child_name": "새봄이"},
-                           classroom="햇님반").protected == ("새봄이", "햇님반")
+                           classroom="햇님반").model.about.protected == ("새봄이", "햇님반")
 
     wrapped.json(answer._common(ASKED, who), json.dumps({"text": "햇님반 자료", "other": "바다"}, ensure_ascii=False))
 
@@ -103,11 +104,11 @@ def test_classroom_name_is_protected_while_other_child_name_is_masked():
 
 def test_other_child_named_like_the_classroom_is_still_masked():
     """반 이름이 '바다'이고 다른 아이도 '바다'면, 반 이름을 지키려다 그 아이 이름이 나가면 안 돼요."""
-    from app.modules.requests.supervisor import RequestModel
+    from agents.ask import About, Door
 
     who = {"role": "학부모", "child": "새봄이", "classroom": "바다", "age_group": 5}
     model = Model({"text": "확인했어요."})
-    RequestModel(model, ["바다"], protected=protected_names(who)).json(
+    Door("답 쓰기", About(["바다"], protected_names(who)), model=model).json(
         answer._common(ASKED, who), json.dumps({"question": "바다가 새봄이를 밀었어요"}, ensure_ascii=False))
     sent = model.calls[0][0] + json.dumps(model.calls[0][1], ensure_ascii=False)
     assert "바다" not in sent and "새봄이" in sent
@@ -143,7 +144,7 @@ def test_extra_reply_uses_day_the_request_arrived(monkeypatch):
     monkeypatch.setattr(reply_service, "current_input", lambda *_: True)
     monkeypatch.setattr(reply_service, "_candidates", lambda *_: [])
     monkeypatch.setattr(documents, "request_who", lambda _: who)
-    monkeypatch.setattr(entry.supervisor, "scoped_model", lambda model, _: model)
+    monkeypatch.setattr(entry.supervisor, "about", lambda _: NO_PERSON)
 
     def write(question, candidates, writer, checker, **kwargs):
         seen.update(kwargs)
@@ -224,7 +225,7 @@ def test_classify_scoped_without_created_at_passes_none_asked(monkeypatch):
     from app.modules.requests import supervisor
     from app.modules.documents import answer as documents
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "test")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda *_: Model({}))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: Model({}))
     monkeypatch.setattr(supervisor, "request_names", lambda *_: [])
     monkeypatch.setattr(documents, "request_who", lambda *_: {"role": "학부모", "child": None, "today": TODAY})
     calls = []
@@ -248,7 +249,7 @@ def test_daily_note_and_consultation_prompts_replace_today_without_identity(monk
             captured["system"] = system
             return {}
 
-    monkeypatch.setattr(consultations, "OpenAIModel", lambda *_: SummaryModel())
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: SummaryModel())
     consultations.summarize("교사: 확인", stub=False, day=ASKED)
     assert "{today}" not in captured["system"]
 

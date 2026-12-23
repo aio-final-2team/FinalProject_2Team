@@ -19,7 +19,7 @@ def models(monkeypatch, draft, verdict):
     writer, checker = Mock(), Mock()
     writer.json.return_value = {"text": draft}
     checker.json.return_value = verdict
-    monkeypatch.setattr(refusal, "OpenAIModel", lambda role, **kw: {"SUPERVISOR": writer, "CHECKER": checker}[role])
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **kw: {"SUPERVISOR": writer, "CHECKER": checker}[role])
     return refusal, writer, checker
 
 
@@ -75,8 +75,8 @@ def test_harmful_request_uses_fixed_message_without_models(monkeypatch):
     guard, writer, checker = models(monkeypatch, REPLY, {"passed": True, "issues": []})
     fixed = "[TEST] 해로운 요청에 대한 정해 둔 안내예요."
     monkeypatch.setitem(OUT_OF_SCOPE_MESSAGES, "harmful_request", fixed)
-    factory = Mock(side_effect=guard.OpenAIModel)
-    monkeypatch.setattr(guard, "OpenAIModel", factory)
+    factory = Mock()
+    monkeypatch.setattr("agents.ask.OpenAIModel", factory)
     assert guard.compose("harmful_request") == fixed
     factory.assert_not_called()
     writer.json.assert_not_called()

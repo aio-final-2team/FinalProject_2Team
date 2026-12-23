@@ -987,8 +987,11 @@ def test_consultation_recording_failures_reupload_and_queue_failure(audio_contex
             patch.setattr(analysis, function, fail)
             assert audio_upload(client, teacher, ctx).status_code == 202
         failed = client.get(ctx.url+"/note", headers=teacher).json()
-        assert failed["status"] == "failed" and "RuntimeError" in failed["failure_reason"]
-        assert "secret" not in str(failed) and failed["ai_original"] is None
+        assert failed["status"] == "failed" and "secret" not in str(failed)
+        if function == "transcribe":
+            assert "RuntimeError" in failed["failure_reason"] and failed["ai_original"] is None
+        else:  # 받아쓰기가 끝났으면 그 글은 남겨 선생님이 직접 적을 수 있다.
+            assert "요약을 만들지 못했어요" in failed["failure_reason"] and failed["ai_original"]["transcript"]
         previous = media.path(audio_saved(ctx)["audio_path"])
         assert previous.exists()
     with monkeypatch.context() as patch:

@@ -22,4 +22,7 @@ def with_preparation_fields(conn, user, candidates, page):
             memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id, conn), UUID(bookings[item["id"]]))
             if fields := preparation_fields(memo):
                 item["missing_fields"] = fields
+            ready = {key: [row for row in memo[key] if (row or "").strip()] for key in ("summaries", "observations")}
+            if any(ready.values()):
+                item["preparation"] = ready
     return page

@@ -1,11 +1,12 @@
 /* 학부모 v2 틀. 캔버스 '학부모 · 첫 화면은 우리 아이 하나'(P1~P13)의 5칸 탭 그대로. 12/22 */
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useSession } from "@/app/session";
-import { Suspense, useEffect, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { MainLogo } from "@/components/Brand";
 import { nameI } from "@/domain/notes";
 import { BUDDY, useChild, useTodayRequests } from "./data";
 import { WebRail } from "./Todo";
+import { useScrolled } from "./motion";
 import "./pv2.css";
 
 const S = (w: number, sw = 1.8) => ({ width: w, height: w, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: sw, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true });
@@ -50,6 +51,16 @@ const TABS = [
   { to: "/parent/all", label: "전체", icon: Ic.all, on: ["/parent/all", "/parent/memory", "/parent/consultations", "/parent/bus"] },
 ];
 
+/** 옮기는 방향: 탭 첫 화면끼리는 tab, 첫 화면에서 안쪽은 push, 안쪽에서 첫 화면으로는 pop */
+function navDir(from: string, to: string) {
+  const root = (p: string) => TABS.some((t) => t.to === p);
+  const depth = (p: string) => p.split("/").filter(Boolean).length;
+  if (root(from) && root(to)) return "tab";
+  if (root(from)) return "push";
+  if (root(to)) return "pop";
+  return depth(to) < depth(from) ? "pop" : "push";
+}
+
 export function ParentV2Layout() {
   const { pathname } = useLocation();
   /* 요청 탭 숫자: 요청 탭에 보이는 것(상담·문의·민원)만. 투약·귀가는 홈에서 본다 */
@@ -60,13 +71,33 @@ export function ParentV2Layout() {
   const isOn = (t: (typeof TABS)[number]) => t.on.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const buddy = TABS[2];
   /* 웹 오른쪽 칸은 홈에만(12/22 성주 A안: 요청·피드·전체는 본문만 넓게) */
-  const rail = pathname === "/parent/home";
+  const rail = false; /* 12/23 성주: 웹 홈도 오른쪽 칸 없이 가로로 펼친다 */
+  const homeWide = pathname === "/parent/home";
   const wide = ["/parent/feed", "/parent/requests", "/parent/all"].includes(pathname);
   /* 떠 있는 밝게·어둡게 버튼은 이 틀에서 숨긴다(아래 탭을 가린다) */
   useEffect(() => { document.documentElement.classList.add("pv2-on"); return () => document.documentElement.classList.remove("pv2-on"); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  /* 화면 옮김: 더 안쪽으로 가면 오른쪽에서 밀려 들어오고, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다 */
+  const root = useRef<HTMLDivElement>(null);
+  const prev = useRef(pathname);
+  useLayoutEffect(() => {
+    const el = root.current;
+    const from = prev.current;
+    prev.current = pathname;
+    if (!el || from === pathname) return;
+    const dir = navDir(from, pathname);
+    el.removeAttribute("data-nav");
+    void el.offsetWidth; /* 같은 방향으로 연달아 옮겨도 다시 움직이게 */
+    el.setAttribute("data-nav", dir);
+    /* 끝나면 바로 뗀다: 데이터가 와서 본문이 바뀔 때 다시 미끄러지지 않게 */
+    const t = window.setTimeout(() => el.removeAttribute("data-nav"), 420);
+    return () => window.clearTimeout(t);
+  }, [pathname]);
+  const scrolled = useScrolled(4);
   return (
-    <div className={`pv2${rail ? " has-rail" : wide ? " wide" : ""}`}>
+    <div ref={root} className={`pv2${rail ? " has-rail" : homeWide ? " home-wide" : wide ? " wide" : ""}`}>
+      {/* 맨 위 상태 막대 자리: 내용이 밑으로 지나가면 반투명 재질이 깔린다(앱에서만 높이가 있다) */}
+      <div className={`edge${scrolled ? " on" : ""}`} aria-hidden="true" />
       {/* 넓은 화면(1024px 이상): 팀 서버 학부모 화면처럼 왼쪽 메뉴. 아래 탭과 같은 항목, 유치온 친구는 맨 아래 카드 */}
       <aside className="side" aria-label="주 메뉴">
         <Link to="/parent/home" className="side-logo" aria-label="유치온 홈"><MainLogo className="h-7" /></Link>
@@ -118,13 +149,21 @@ export function Top({ title, sub, children }: { title: string; sub?: string; chi
   );
 }
 
-/** 안쪽 화면 머리: 뒤로 + 제목 (P4·P7·P9·P13) */
+/** 안쪽 화면 머리: 뒤로 + 제목 (P4·P7·P9·P13).
+    아이폰 앱처럼 '뒤로' 막대는 위에 붙어 있고, 큰 제목이 지나가면 막대에 재질과 작은 제목이 나타난다 */
 export function BackTop({ to, label, title, sub, right }: { to: string; label: string; title: string; sub?: string; right?: ReactNode }) {
+  const scrolled = useScrolled(40);
   return (
-    <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 2 }}>
-      <Link className="back" to={to}>{Ic.back}{label}</Link>
-      <div className="between"><div style={{ minWidth: 0 }}><h1 className="ttl">{title}</h1>{sub && <p className="sub">{sub}</p>}</div>{right}</div>
-    </header>
+    <>
+      <div className={`navbar${scrolled ? " on" : ""}`}>
+        <Link className="back" to={to}>{Ic.back}{label}</Link>
+        <span className="navbar-t" aria-hidden={!scrolled}>{title}</span>
+        <span className="navbar-r" />
+      </div>
+      <header className="top under-nav" style={{ flexDirection: "column", alignItems: "stretch", gap: 2 }}>
+        <div className="between"><div style={{ minWidth: 0 }}><h1 className="ttl">{title}</h1>{sub && <p className="sub">{sub}</p>}</div>{right}</div>
+      </header>
+    </>
   );
 }
 

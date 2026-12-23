@@ -11,6 +11,7 @@ from agents.graphs import answer as writing
 from agents.graphs.gather import pick_candidates
 from agents.graphs.search_audit import selected
 from agents.graphs.role_tools import stopped
+from agents.ask import SITES, About, Door
 from agents.llm import ModelError, OpenAIModel
 from app.core import users
 from app.core.db import transaction
@@ -54,29 +55,14 @@ class _Model(OpenAIModel):
             raise RuntimeError("답변 모델 오류") from error
 
 
+def answer_model(site, about):
+    """A 답변은 다시 부르지 않고 감독에게 넘기는 모델로 같은 입구를 지나요."""
+    return Door(site, about, model=_Model(SITES[site].role))
+
+
 def legacy_answer(req, forecast=None):
     """기존 legacy 검색·인용·재작성은 그대로 실행하고 모델 의존성만 요청별로 가린다."""
-    from inspect import unwrap
-    from types import FunctionType, SimpleNamespace
-    from agents.llm import feature
-
-    def bind(func, **dependencies):
-        local = FunctionType(func.__code__, func.__globals__ | dependencies, func.__name__,
-                             func.__defaults__, func.__closure__)
-        local.__kwdefaults__ = func.__kwdefaults__
-        return local
-
-    names = supervisor.request_names(req)
-    who = answer.request_who(req)
-    def factory(role):
-        return supervisor.RequestModel(writing.OpenAIModel(role), names, protected=answer.protected_names(who))
-    # 비교판 tools._bind와 같은 명시적 의존성 주입이다. 공유 모듈의 전역은 바꾸지 않는다.
-    draft = feature("문의 답변 초안")(bind(unwrap(writing.draft_answer), OpenAIModel=factory))
-    # 기록 래퍼 바깥을 복제하면 실제 함수의 검색 모델은 바뀌지 않는다. 본체에 주입한 뒤 같은 기록을 감싼다.
-    # writer·checker가 빠져 본체가 writing.OpenAIModel로 넘어가도 같은 이름 가림 모델을 쓴다.
-    scoped = draft_run("reply", "request")(bind(unwrap(answer.answer_for_request), writing=SimpleNamespace(
-        draft_answer=draft, gather_on=writing.gather_on, fallback=writing.fallback, OpenAIModel=factory)))
-    return scoped(req, writer=factory("DOCUMENT"), checker=factory("CHECKER"), forecast=forecast)
+    return answer.answer_for_request(req, forecast=forecast)
 
 
 def current_input(conn, req, version):
@@ -244,9 +230,10 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
 
     who = answer.request_who(req)
 
-    def model(role):
-        return observed_model(supervisor.RequestModel(_Model(role), names, protected=answer.protected_names(who)),
-                              role="checker" if role == "CHECKER" else "writer")
+    about = About(names, answer.protected_names(who))
+
+    def model(site):
+        return observed_model(answer_model(site, about), role="checker" if site == "답 검사" else "writer")
 
     if gather_first:
         from agents.graphs.gather import gather
@@ -257,13 +244,13 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         with audit.incident_run(incident, "gather"):
             box = tools.RequestToolbox(reader)
             found = gather(masked["body"], box,
-                           supervisor.RequestModel(OpenAIModel("GATHER"), names, protected=answer.protected_names(who)),
+                           Door("자료 찾기", about),
                            today=answer.asked_on(req), who=who, empty=writing.empty_reads.get() or ())
         with transaction() as conn:
             candidates = _candidates(conn, scope, masked, [*sources, *(found or ())], box.care_days)
 
     with audit.incident_run(incident, "writer"):
-        result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
+        result = writing.write_answer(body, mask_nested(candidates), model("답 쓰기"), model("답 검사"),
                                       **answer.references(req, prompt_limits=True), today=answer.asked_on(req),
                                       who=who, reply_card=True)
     with transaction() as conn:

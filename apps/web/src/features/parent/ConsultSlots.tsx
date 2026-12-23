@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { useChooseSlots, type RequestDetail } from "@/api/requests";
-import { BuddyLine } from "./chat";
+import { Decide } from "./chat";
 
 /** 칩에 쓰는 짧은 시간: "12월 7일(월) 오후 2:00" */
 export const slotShort = (p: { start: string }) => {
@@ -48,14 +48,14 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
   }
   return (
     <>
-      <BuddyLine live>선생님이 상담 가능한 시간을 보냈어요. 편한 시간을 1~3개 골라 주세요. 선생님이 그중 하나로 확정해요.</BuddyLine>
-      <div className="ml-[60px] grid gap-2" aria-label="상담 시간 고르기">
+      {/* 12/24 성주: 위 상태(시간을 골라 주세요)·버디 줄·카드 제목이 같은 말을 되풀이해 카드 하나로 */}
+      <Decide q={noFit ? "원하는 때를 적어 주세요" : "선생님이 보낸 시간 중 1~3개 골라 주세요"} sub={noFit ? "선생님이 새 시간을 다시 보내요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
         {!noFit && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="후보 시간">
             {live.map((s) => {
               const on = picked.includes(s.id);
               return (
-                <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== s.id) : p.length < 3 ? [...p, s.id] : p))}
+                <button key={s.id} type="button" data-tone="pick" aria-pressed={on} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== s.id) : p.length < 3 ? [...p, s.id] : p))}
                   className={`h-10 rounded-full border-[1.5px] px-3.5 text-footnote font-bold active:scale-[.97] ${on ? "border-ink bg-ink text-card" : "border-sep bg-card text-ink"}`}>
                   {slotShort(s.period)}
                 </button>
@@ -68,14 +68,14 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
             className="h-11 rounded-full border-[1.5px] border-line bg-card px-4 text-body outline-none focus:border-accent" />
         )}
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" disabled={choose.isPending || (noFit ? !wish.trim() : picked.length === 0)} onClick={submit} className={`${pill} bg-brand-fill text-on-brand`}>
+          <button type="button" disabled={choose.isPending || (noFit ? !wish.trim() : picked.length === 0)} onClick={submit} data-tone="main" className={`${pill} bg-brand-fill text-on-brand`}>
             {choose.isPending ? "보내는 중" : noFit ? "이때로 알리기" : `이 시간으로 보내기${picked.length ? ` (${picked.length})` : ""}`}
           </button>
           {status === "needs_info" && (
-            <button type="button" onClick={() => { setNoFit((v) => !v); setPicked([]); }} className={`${pill} bg-fill text-ink`}>{noFit ? "후보에서 고를게요" : "맞는 시간이 없어요"}</button>
+            <button type="button" onClick={() => { setNoFit((v) => !v); setPicked([]); }} data-tone="quiet" className={`${pill} bg-fill text-ink`}>{noFit ? "후보에서 고를게요" : "맞는 시간이 없어요"}</button>
           )}
         </div>
-      </div>
+      </div></Decide>
     </>
   );
 }
