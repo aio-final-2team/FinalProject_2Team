@@ -570,7 +570,7 @@ function TeacherActions({ c, open, draft, slot, pending, run }: { c: Card; open:
     );
   if (c.status === "sent_or_booked" && (c.parentConfirmedAt || c.type === "complaint"))
     return <Button icon="approve" onClick={() => open("complete")}>처리 완료</Button>;
-  if (c.type === "consult") return <ConsultActions open={open} slot={slot} />;
+  if (c.type === "consult" && c.kind !== "reply_draft") return <ConsultActions open={open} slot={slot} />;
   return (
     <>
       <div className="grid grid-cols-3 gap-2">

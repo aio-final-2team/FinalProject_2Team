@@ -91,6 +91,9 @@ function Row({ c, active, to, role }: { c: Card; active: boolean; to: string; ro
    목록에는 AI 안내를 두지 않는다. 확인할 것 한 줄과 AI가 한 일은 카드 안에서 보여 준다 */
 const TEACHER_TABS: { key: InboxFilter; label: string }[] = [
   { key: "review", label: "확인 필요" },
+  /* #569 태웅님 점검: 새 받은함에 없는 판단 필요·보류 글을 여기서 열어 일반/긴급·재개를 고른다 */
+  { key: "judge", label: "판단 필요" },
+  { key: "hold", label: "보류" },
   { key: "progress", label: "진행 중" },
   { key: "done", label: "끝남" },
 ];
@@ -215,9 +218,9 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
           }
         />
         {teacher ? (
-          <div className="-mx-4 mt-3 flex gap-5 border-b border-sep px-4 lg:mx-0 lg:px-0" role="tablist" aria-label="받은함 필터">
+          <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto border-b border-sep px-4 lg:mx-0 lg:px-0" role="tablist" aria-label="받은함 필터">
             {TEACHER_TABS.map((f) => (
-              <button key={f.key} role="tab" aria-selected={filter === f.key} onClick={() => { listScroll = 0; setParams({ filter: f.key }); }} className={`-mb-px h-11 border-b-2 text-callout font-bold transition-colors ${filter === f.key ? "border-ink text-ink" : "border-transparent text-ink2"}`}>
+              <button key={f.key} role="tab" aria-selected={filter === f.key} onClick={() => { listScroll = 0; setParams({ filter: f.key }); }} className={`-mb-px h-11 shrink-0 whitespace-nowrap border-b-2 text-callout font-bold transition-colors ${filter === f.key ? "border-ink text-ink" : "border-transparent text-ink2"}`}>
                 {f.label}
                 {counts[f.key] > 0 && <span className={`ml-1 tabular-nums ${f.key === "review" ? "text-accent-ink" : ""}`}>{counts[f.key]}</span>}
               </button>
