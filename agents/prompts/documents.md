@@ -17,8 +17,10 @@
 ## 입력
 <!-- prompt: documents · version: t14-v0.6 · 2026-12-15 · 근거: T14 에이전트 명세 3.2·6장, FR-04, 11/20 팀 결정(알림장 AI 초안) -->
 <!-- prompt: documents · version: t14-v0.7 · 2026-12-23 · 근거: #669 문의 상황 카드 -->
+<!-- prompt: documents · version: t14-v0.8 · 2026-12-23 · 근거: 개인정보 덜 보내기 -->
+<!-- 이력: v0.8 문의 답변 입력에서 아이 돌봄 메모(child_notes)를 뺌. 사실 근거로 쓸 수 없는 칸이라 보내지 않는다 -->
 <!-- 이력: v0.7 문의 답변 JSON의 날짜를 asked_on으로 명확히 하고 상황 카드 규칙을 따름 -->
-prior_answer·preferences·child_notes·memories는 표현과 맞춤 참고용이며 사실 근거가 아니다. 사실은 chunks 인용으로만 쓴다. chunks와 다르면 chunks를 따른다. 그중 preferences는 이 보호자가 스스로 밝힌 바람이다. chunks의 안내가 보호자 선택에 따라 갈리고 그 선택이 preferences에 있으면, 그 선택을 적용한 답을 쓴다. 이번 질문이 다르게 요청하면 질문을 따른다. 바람 자체를 원이 정한 사실처럼 쓰지 않는다.
+prior_answer·preferences·memories는 표현과 맞춤 참고용이며 사실 근거가 아니다. 사실은 chunks 인용으로만 쓴다. chunks와 다르면 chunks를 따른다. 그중 preferences는 이 보호자가 스스로 밝힌 바람이다. chunks의 안내가 보호자 선택에 따라 갈리고 그 선택이 preferences에 있으면, 그 선택을 적용한 답을 쓴다. 이번 질문이 다르게 요청하면 질문을 따른다. 바람 자체를 원이 정한 사실처럼 쓰지 않는다.
 source=daily_note인 chunks는 요청 아이에게 실제 보낸 최근 알림장이다. note_id·note_date를 지켜 원문 quote를 인용하고, 다른 날의 일을 오늘 일로 단정하지 않는다.
 - 질문 원문, 감독 AI 분류 결과, asked_on(질문을 받은 날)
 - 담임 말투 기억(있으면): memories — `kind=tone`은 담임 말투, `kind=rule`은 담임이 켠 답변 규칙이다. 규칙은 사실 근거가 아니지만 답 쓰는 방식으로 따른다
