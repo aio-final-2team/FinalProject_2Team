@@ -25,7 +25,7 @@ function Thumb({ p, onClick }: { p: Ph; onClick: () => void }) {
   const u = usePhotoUrl(p.file_url);
   return (
     <button type="button" onClick={onClick} aria-label="사진 크게 보기" style={{ display: "block" }}>
-      {u.data ? <img src={u.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, display: "block" }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
+      {u.data ? <img src={u.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "var(--tint)", borderRadius: 10, display: "block" }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
     </button>
   );
 }

@@ -534,3 +534,9 @@ html.v2-call [data-bottom-bar]{display:none}
   .v2 .flow,.v2 .dots{display:none}
   .v2 .b1:active,.v2 .btn:active,.v2 .judge .acts button:active,.v2 .rdays button:active,.v2 .busband:active{transform:none}
 }
+
+/* 12/23 사진 줄 맞춤 앨범: 자르지 않고 원래 비율, 마지막 줄은 늘리지 않는다 */
+.v2 .jrow{display:flex;flex-wrap:wrap;gap:4px}
+.v2 .jrow .jfill{flex:100 0 0;min-width:0}
+.v2 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media (min-width:900px){.v2 .fgrid{grid-template-columns:repeat(5,1fr)}}

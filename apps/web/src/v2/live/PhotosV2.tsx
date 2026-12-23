@@ -17,25 +17,51 @@ import { useSheetBack } from "@/components/useSheetBack";
  * 사진(v2, 12/22 이름 바꿈 · 지난 6일 앨범 추가) · 12/21 성주: 올린 사진은 알림장·가정에 보내기·반 피드에 쓰인다. 한 화면에서 헷갈리지 않게, 페이지 이동은 줄인다.
  * 12/22 성주 승인 순서: 1 사진 올리기(기록 시트) → 2 사진 속 아이 확인(FacesV2) → 3 보낼 곳 선택(이 화면)
  *   → 4 보낼 곳에 맞는 사진 고르기 → 5 공개 대상·글 확인 후 올리기(4·5는 같은 시트 안에서 넘김).
- * 위에서부터: 사진 AI가 한 일 + 지금 할 일(버튼 하나) → 단계 1~3 → 오늘 모인 사진 → 지난 6일.
+ * 위에서부터: 정리할 날(최근 7일) → 사진 AI가 한 일 + 지금 할 일 → 단계 1~3 → 고른 날 사진 → 다 보낸 날 앨범.
  * API: GET/POST classrooms/{id}/class-photos(PhotoDay), POST .../class-photos/publish {photo_ids ≤20}(사진에 붙은 아이 가정만),
  *      POST classrooms/{id}/posts(글+파일). 서버에 사진 시각·비슷한 사진 묶음이 없어 시간별 묶음은 넣지 않았다.
  */
 type P = { id: string; status: string; file_url: string; faces?: ViewFace[] };
 
+const isPending = (p: P) => p.status !== "published" && p.status !== "removed" && p.status !== "blurry";
+/** 12/23 가정에 아직 안 보낸 사진이 있는 날(최근 7일). 날짜 목록 API가 없어 하루씩 읽는다. 아직 안 보낸 사진이 있는 날만 칩으로, 얼굴 확인이 남은 날은 숫자를 파랑으로 */
+function PendingDays({ cls, today, sel, onPick }: { cls: string; today: string; sel: string; onPick: (d: string) => void }) {
+  const days = [0, 1, 2, 3, 4, 5, 6].map((n) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86400_000).toISOString().slice(0, 10));
+  const qs = useQueries({ queries: days.map((d) => ({ queryKey: ["class-photos", cls, d], enabled: !!cls, retry: false, staleTime: 30_000, queryFn: () => api<PhotoDay>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${d}`) })) });
+  const list = days.map((d, i) => { const data = qs[i].data; const items = (data?.items ?? []) as P[]; return { d, left: items.filter(isPending).length, faces: (data?.review ?? []).filter((r) => r.decision === "ambiguous").length }; })
+    .filter((x) => x.left || x.d === sel || x.d === today);
+  /* 오늘 말고 정리할 날이 없고 오늘을 보고 있으면 줄을 숨긴다 */
+  if (sel === today && !list.some((x) => x.d !== today)) return null;
+  const label = (d: string) => (d === today ? "오늘" : `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`);
+  return (
+    <section aria-label="정리할 날" style={{ display: "grid", gap: 6 }}>
+      <p className="cap" style={{ fontWeight: 700 }}>가정에 아직 안 보낸 사진이 있는 날</p>
+      <div role="tablist" className="row" style={{ gap: 6, overflowX: "auto", paddingBottom: 2 }}>
+        {list.map((x) => { const on = x.d === sel; return (
+          <button key={x.d} type="button" role="tab" aria-selected={on} onClick={() => onPick(x.d)} className={`btn sm${on ? " pri" : ""}`} style={{ flex: "none", gap: 6 }}>
+            {label(x.d)}<span className="num" style={{ opacity: on ? 0.85 : 1, color: on ? undefined : x.faces ? "var(--blue-ink)" : "var(--ink2)", fontWeight: x.faces ? 800 : 600 }}>{x.faces ? `확인 ${x.faces}` : `${x.left}장`}</span>
+          </button>
+        ); })}
+      </div>
+    </section>
+  );
+}
+
 /** 지난 6일 앨범(12/22 성주 B안). 날짜를 주는 API가 없어 하루씩 GET class-photos?taken_on=. 사진이 있는 날만 날짜 묶음으로 */
-function PastAlbum({ cls, today, onOpen }: { cls: string; today: string; onOpen: (photos: P[], i: number) => void }) {
+function PastAlbum({ cls, today, skip, onOpen }: { cls: string; today: string; skip: string; onOpen: (photos: P[], i: number) => void }) {
   const days = [1, 2, 3, 4, 5, 6].map((n) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86400_000).toISOString().slice(0, 10));
   const qs = useQueries({ queries: days.map((d) => ({ queryKey: ["class-photos", cls, d], enabled: !!cls, retry: false, staleTime: 60_000, queryFn: () => api<PhotoDay>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${d}`) })) });
-  const groups = days.map((d, i) => ({ d, items: (qs[i].data?.items ?? []) as P[] })).filter((g) => g.items.length);
+  /* 다 보낸 날만 앨범으로. 아직 정리할 사진이 있는 날은 위 '정리할 날'에서 고른다 */
+  const groups = days.map((d, i) => ({ d, items: (qs[i].data?.items ?? []) as P[] })).filter((g) => g.d !== skip && g.items.length && !g.items.some(isPending));
   if (!groups.length) return null;
   return (
     <>
       {groups.map((g) => (
         <div key={g.d} style={{ display: "grid", gap: 8 }}>
           <div className="sh"><h2 style={{ fontSize: 15 }}>{dayLong(g.d)}</h2><span className="cap num">{g.items.length}장</span></div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 4 }}>
-            {g.items.map((p, i) => <Thumb key={p.id} p={p} onClick={() => onOpen(g.items, i)} />)}
+          <div className="jrow">
+            {g.items.map((p, i) => <Thumb key={p.id} p={p} row onClick={() => onOpen(g.items, i)} />)}
+            <i aria-hidden className="jfill" />
           </div>
         </div>
       ))}
@@ -43,16 +69,19 @@ function PastAlbum({ cls, today, onOpen }: { cls: string; today: string; onOpen:
   );
 }
 /** num: 반 피드처럼 고른 순서가 중요한 곳에서 체크 대신 번호를 보인다 */
-function Thumb({ p, tag, q, on, num, dim, onClick }: { p: P; tag?: string; q?: boolean; on?: boolean; num?: number; dim?: boolean; onClick?: () => void }) {
+/* row: 줄 맞춤 앨범(사진마다 원래 비율 그대로, 줄 높이만 맞춘다). 아니면 정사각 칸 안에 전체가 보이게 */
+function Thumb({ p, tag, q, on, num, dim, onClick, row }: { p: P; tag?: string; q?: boolean; on?: boolean; num?: number; dim?: boolean; onClick?: () => void; row?: boolean }) {
   const url = usePhotoUrl(p.file_url);
+  const [ratio, setRatio] = useState(4 / 3);
+  const rowStyle = row ? { flex: `${ratio} 1 ${Math.round(ratio * 112)}px`, minWidth: 0, maxWidth: Math.round(ratio * 190) } : {};
   const body = (
     <>
-      {url.data ? <img src={url.data} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, display: "block", opacity: dim ? 0.35 : 1 }} /> : <span style={{ display: "block", aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
+      {url.data ? <img src={url.data} alt="" onLoad={(e) => { const i = e.currentTarget; if (i.naturalHeight) setRatio(i.naturalWidth / i.naturalHeight); }} style={{ width: "100%", aspectRatio: row ? String(ratio) : "4 / 3", objectFit: row ? "cover" : "contain", borderRadius: 10, display: "block", opacity: dim ? 0.35 : 1 }} /> : <span style={{ display: "block", aspectRatio: row ? String(ratio) : "4 / 3", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
       {tag && <span style={{ position: "absolute", left: 5, bottom: 5, fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 6, background: q ? "var(--blue-fill)" : "rgba(255,255,255,.92)", color: q ? "#fff" : "#0B1F3A" }}>{tag}</span>}
       {on !== undefined && <span style={{ position: "absolute", top: 5, right: 5, width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue-fill)" : "rgba(0,0,0,.25)", border: on ? 0 : "1.5px solid #fff", fontSize: 12, fontWeight: 700 }}>{on && (num ? <span className="num">{num}</span> : <Check />)}</span>}
     </>
   );
-  return onClick ? <button type="button" onClick={onClick} style={{ position: "relative", display: "block" }} aria-pressed={on}>{body}</button> : <div style={{ position: "relative" }}>{body}</div>;
+  return onClick ? <button type="button" onClick={onClick} style={{ position: "relative", display: "block", ...rowStyle }} aria-pressed={on}>{body}</button> : <div style={{ position: "relative", ...rowStyle }}>{body}</div>;
 }
 
 const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
@@ -76,7 +105,16 @@ function Step({ n, title, note, state, children }: { n: number; title: string; n
 export default function PhotosV2() {
   const cls = useClassId();
   const { today } = thisWeek();
-  const { day, upload, publish } = useClassPhotos(cls, today);
+  /* 12/23 성주: 알림장은 그날 찍은 사진으로(서버 그대로). 지난 날 사진은 나중에 가정에 보내려고 고른다. 기본은 오늘 */
+  const [sp, setSp] = useSearchParams();
+  const sel = sp.get("date") ?? today;
+  const isToday = sel === today;
+  const selLabel = isToday ? "오늘" : dayLong(sel).replace(/ [월화수목금토일]요일$/, "");
+  const pickDay = (d: string) => { const n = new URLSearchParams(sp); if (d === today) n.delete("date"); else n.set("date", d); setSp(n, { replace: true }); };
+  const { day, upload, publish, noChildren } = useClassPhotos(cls, sel);
+  /* 12/23 아이 없음 확인: 서버가 확인 여부를 돌려주지 않아 이 화면에서 누른 것만 기억한다(다시 눌러도 같은 결과) */
+  const [empty, setEmpty] = useState<Record<string, boolean>>({});
+  const [emptyErr, setEmptyErr] = useState("");
   const kids = useKids();
   const notes = useTodayNotes();
   const post = useCreatePost({ kind: "class", id: cls });
@@ -116,6 +154,13 @@ export default function PhotosV2() {
     return { t: w.length > 1 ? `${w[0]} 외 ${w.length - 1}` : w[0] };
   };
   const usable = items.filter((p) => !blurry.includes(p.id));
+  /* 정리가 끝났는데 얼굴을 하나도 못 찾은 사진(서버 check_no_children 조건). 흐린 사진은 어차피 빼므로 묻지 않는다 */
+  const faceless = items.filter((p) => !blurry.includes(p.id) && p.status !== "processing" && p.status !== "removed" && !(p as { faces?: unknown[] }).faces?.length);
+  const markEmpty = async (id: string, confirmed: boolean) => {
+    setEmptyErr(""); setEmpty((v) => ({ ...v, [id]: confirmed }));
+    try { await noChildren.mutateAsync({ photo: id, confirmed }); }
+    catch { setEmpty((v) => ({ ...v, [id]: !confirmed })); setEmptyErr("저장하지 못했어요. 다시 눌러 주세요."); }
+  };
   /* 가정에 보내기 후보: 이름이 붙었고 아직 확인할 얼굴이 없고 안 보낸 사진 */
   const sendable = usable.filter((p) => p.status !== "published" && whoIn(p.id).length > 0 && !review.some((r) => r.photo_id === p.id));
   const processing = items.some((p) => p.status === "processing");
@@ -173,8 +218,8 @@ export default function PhotosV2() {
 
   /* 맨 위: 사진 AI가 실제로 한 일(0인 항목은 빼고) + 지금 할 일 하나 */
   const aiDid = processing ? [] : [blurry.length ? `흐린 사진 ${blurry.length}장 뺌` : "", groups.length ? `아이별로 나눔 ${groups.length}명` : "", review.length ? `확인할 얼굴 ${review.length}개` : ""].filter(Boolean);
-  const aiLine = !items.length ? "아직 살펴본 사진이 없어요." : processing ? `사진 ${items.length}장을 살펴보고 있어요.` : `오늘 사진 ${items.length}장을 살펴봤어요.`;
-  const todo = currentStep === 1 ? "사진을 올려 주세요" : processing ? "사진 정리가 끝나면 얼굴을 확인해 주세요" : review.length ? "사진 속 아이 이름을 확인해 주세요" : usable.length ? "보낼 곳을 골라 주세요" : "보낼 수 있는 사진이 없어요";
+  const aiLine = !items.length ? "아직 살펴본 사진이 없어요." : processing ? `사진 ${items.length}장을 살펴보고 있어요.` : `${selLabel} 사진 ${items.length}장을 살펴봤어요.`;
+  const todo = !isToday ? (review.length ? "이름을 확인하면 가정에 보낼 수 있어요" : sendable.length ? "가정에 보낼 사진을 골라 주세요" : "가정에 보낼 사진이 없어요") : currentStep === 1 ? "사진을 올려 주세요" : processing ? "사진 정리가 끝나면 얼굴을 확인해 주세요" : review.length ? "사진 속 아이 이름을 확인해 주세요" : usable.length ? "보낼 곳을 골라 주세요" : "보낼 수 있는 사진이 없어요";
   const home = sheet === "home";
   const chosen = home ? sendable.filter((p) => !off[p.id]) : pick.map((id) => items.find((p) => p.id === id)).filter((p): p is P => !!p);
   /* v2.css에 버튼 disabled 모양이 없어 흐리게만 */
@@ -189,6 +234,7 @@ export default function PhotosV2() {
       </header>
       <main className="main">
         {done && <p className="ai" role="status"><img src="/v2/on.svg" alt="" /><span>{done}</span></p>}
+        <PendingDays cls={cls} today={today} sel={sel} onPick={pickDay} />
         <section className="card" aria-label={`${AGENT.photo}가 한 일과 지금 할 일`} style={{ gap: 10 }}>
           <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
             <img src="/v2/on.svg" alt="" style={{ width: 22, height: 22, flex: "none", marginTop: 1 }} />
@@ -200,23 +246,62 @@ export default function PhotosV2() {
               <p className="cap" style={{ fontWeight: 700, color: "var(--blue-ink)" }}>지금 할 일</p>
               <p className="hl" style={{ marginTop: 2 }}>{todo}</p>
             </div>
-            {currentStep === 1 && <button type="button" className="btn pri sm" style={{ flex: "none" }} onClick={() => setPickOpen(true)}>사진 고르기</button>}
-            {currentStep === 2 && !processing && review.length > 0 && <Link to="/teacher/photos/faces?return=upload" className="btn pri sm" style={{ flex: "none" }}>얼굴 확인</Link>}
+            {isToday && currentStep === 1 && <button type="button" className="btn pri sm" style={{ flex: "none" }} onClick={() => setPickOpen(true)}>사진 고르기</button>}
           </div>
         </section>
 
         <section ref={destinationRef} className="card tight" aria-label="사진 올리는 순서" style={{ gap: 0, paddingTop: 2, paddingBottom: 2, scrollMarginTop: 12, boxShadow: destinationStep && currentStep === 3 ? "inset 0 0 0 2px var(--blue)" : undefined }}>
-          <Step n={1} title="사진 올리기" state={items.length ? "done" : "now"} note={items.length ? `오늘 ${items.length}장 올렸어요` : "한 번에 20장까지 올릴 수 있어요"} />
+          {isToday && <Step n={1} title="사진 올리기" state={items.length ? "done" : "now"} note={items.length ? `${selLabel} ${items.length}장 올렸어요` : "한 번에 20장까지 올릴 수 있어요"} />}
+          {isToday && <div style={{ height: 1, background: "var(--sep)" }} />}
+          <Step n={isToday ? 2 : 1} title="확인하기" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? "사진을 올린 뒤 확인해요" : processing ? `${AGENT.photo}가 얼굴을 살펴보고 있어요` : review.length || faceless.length ? [review.length ? `이름 확인할 얼굴 ${review.length}개` : "", isToday && faceless.length ? `얼굴을 찾지 못한 사진 ${faceless.length}장` : ""].filter(Boolean).join(" · ") : "확인을 마쳤어요"} />
+          {!processing && (review.length > 0 || (isToday && faceless.length > 0)) && (
+            <div style={{ display: "grid", gap: 12, paddingBottom: 12 }}>
+              {review.length > 0 && (
+                <div className="row" style={{ gap: 10, alignItems: "center", borderRadius: 12, padding: "10px 12px", boxShadow: "inset 0 0 0 1px var(--line)" }}>
+                  <div className="f1" style={{ minWidth: 0 }}>
+                    <p style={{ fontSize: 15, fontWeight: 700 }}>이름 확인할 얼굴 <span className="num">{review.length}</span>개</p>
+                    <p className="cap">{AGENT.photo}가 누구인지 확신하지 못한 얼굴이에요</p>
+                  </div>
+                  <Link to={`/teacher/photos/faces?return=upload${isToday ? "" : `&date=${sel}`}`} className="btn pri sm" style={{ flex: "none" }}>얼굴 확인</Link>
+                </div>
+              )}
+              {isToday && faceless.length > 0 && (
+                <div aria-label="얼굴을 찾지 못한 사진" style={{ display: "grid", gap: 8 }}>
+                  <div>
+                    <p style={{ fontSize: 15, fontWeight: 700 }}>이 사진들에 아이가 있나요? <span className="num">{faceless.length}</span>장</p>
+                    <p className="cap" style={{ marginTop: 2 }}>얼굴을 찾지 못했어요. 아이가 없는 사진만 알림장 초안에 쓸 수 있어요. 안 골라도 보낼 수 있어요.</p>
+                  </div>
+                  <div className="fgrid">
+                    {faceless.map((p) => {
+                      const on = !!empty[p.id];
+                      return (
+                        <div key={p.id} style={{ display: "grid", gap: 6 }}>
+                          <Thumb p={p} onClick={() => setView(items.indexOf(p))} />
+                          {empty[p.id] === undefined ? (
+                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+                              <button type="button" className="btn sm" style={{ padding: 0 }} onClick={() => setEmpty((v) => ({ ...v, [p.id]: false }))}>있어요</button>
+                              <button type="button" className="btn sm" style={{ padding: 0 }} onClick={() => markEmpty(p.id, true)}>없어요</button>
+                            </div>
+                          ) : (
+                            <button type="button" className="btn sm" style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", color: "var(--ink2)" }} onClick={() => (on ? markEmpty(p.id, false) : setEmpty((v) => { const n = { ...v }; delete n[p.id]; return n; }))}>{on ? "아이 없음 · 되돌리기" : "아이 있음 · 되돌리기"}</button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {emptyErr && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{emptyErr}</p>}
+                </div>
+              )}
+            </div>
+          )}
           <div style={{ height: 1, background: "var(--sep)" }} />
-          <Step n={2} title="사진 속 아이 확인" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? "사진을 올린 뒤 확인해요" : processing ? `${AGENT.photo}가 얼굴을 살펴보고 있어요` : review.length ? `이름을 확인할 얼굴 ${review.length}개` : "확인을 마쳤어요"} />
-          <div style={{ height: 1, background: "var(--sep)" }} />
-          <Step n={3} title="보낼 곳 선택" state={currentStep === 3 ? "now" : "wait"} note={currentStep < 3 ? "얼굴 확인을 마치면 고를 수 있어요" : "고른 곳에 맞는 사진만 보여 드려요"} />
+          <Step n={isToday ? 3 : 2} title={isToday ? "보내기" : "가정에 보내기"} state={currentStep === 3 ? "now" : "wait"} note={currentStep < 3 ? (isToday ? "이름 확인을 마치면 보낼 곳을 고를 수 있어요" : "이름 확인을 마치면 보낼 사진을 고를 수 있어요") : "고른 곳에 맞는 사진만 보여 드려요"} />
           {currentStep === 3 && (
             <div role="group" aria-label="보낼 곳" style={{ display: "grid", gap: 8, paddingBottom: 12 }}>
               {([
                 { k: "home" as const, t: "가정에 보내기", who: "사진 속 아이 가정만 봐요", n: sendable.length ? `${sendable.length}장` : "사진 없음", ok: sendable.length > 0 },
                 { k: "feed" as const, t: "반 피드에 올리기", who: "반 보호자 모두 봐요", n: usable.length ? `${usable.length}장` : "사진 없음", ok: usable.length > 0 },
-              ]).map((o) => (
+              ]).filter((o) => isToday || o.k === "home").map((o) => (
                 <button key={o.k} type="button" disabled={!o.ok} onClick={() => openSheet(o.k)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: "var(--card)", boxShadow: "inset 0 0 0 1.5px var(--btn2)", ...dimIf(o.ok) }}>
                   <div className="f1" style={{ minWidth: 0 }}>
                     <p style={{ fontSize: 16, fontWeight: 700 }}>{o.t}</p>
@@ -229,17 +314,18 @@ export default function PhotosV2() {
             </div>
           )}
         </section>
-        <section aria-label="오늘 모인 사진" style={{ display: "grid", gap: 8 }}>
+        <section aria-label={`${selLabel} 사진`} style={{ display: "grid", gap: 8 }}>
           <div className="sh">
-            <h2>오늘 모인 사진 {items.length}</h2>
+            <h2>{selLabel} 사진 {items.length}</h2>
             {(d?.blurry.length ?? 0) > 0 && <button type="button" className="btn gray sm" onClick={() => setBack(blurry.length ? d!.blurry : [])}>{blurry.length ? "흐린 사진 다시 넣기" : "흐린 사진 빼기"}</button>}
           </div>
-          {items.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 4 }}>
-            {items.map((p, i) => { const t = tagOf(p); return <Thumb key={p.id} p={p} tag={t?.t} q={t?.q} dim={blurry.includes(p.id)} onClick={() => setView(i)} />; })}
+          {items.length ? <div className="jrow">
+            {items.map((p, i) => { const t = tagOf(p); return <Thumb key={p.id} p={p} row tag={t?.t} q={t?.q} dim={blurry.includes(p.id)} onClick={() => setView(i)} />; })}
+            <i aria-hidden className="jfill" />
             {upload.isPending && <span aria-busy style={{ aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
           </div> : !day.isLoading ? <p className="cap">오늘 올린 사진이 여기에 모여요.</p> : null}
         </section>
-        <PastAlbum cls={cls} today={today} onOpen={(photos, i) => setPast({ photos, i })} />
+        <PastAlbum cls={cls} today={today} skip={sel} onOpen={(photos, i) => setPast({ photos, i })} />
       </main>
 
       {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} />}
@@ -254,7 +340,7 @@ export default function PhotosV2() {
               {stage === "confirm" && <button type="button" aria-label="사진 고르기로 돌아가기" onClick={() => { setSendError(""); setStage("pick"); }} style={{ width: 36, height: 36, flex: "none", display: "grid", placeItems: "center", marginLeft: -8 }}><Back /></button>}
               <div className="f1">
                 <p className="hl dp" style={{ fontSize: 19 }}>{home ? "가정에 보내기" : "반 피드에 올리기"}</p>
-                <p className="cap num">{stage === "pick" ? "4 / 5 · 사진 고르기" : `5 / 5 · 확인하고 ${home ? "보내기" : "올리기"}`}</p>
+                <p className="cap num">{stage === "pick" ? "1 / 2 · 사진 고르기" : `2 / 2 · 확인하고 ${home ? "보내기" : "올리기"}`}</p>
               </div>
               <button type="button" aria-label="닫기" onClick={closeSheet} style={{ fontSize: 24, lineHeight: 1, width: 36, flex: "none" }}>×</button>
             </div>
