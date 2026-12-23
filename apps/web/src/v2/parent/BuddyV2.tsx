@@ -232,16 +232,31 @@ function toHHMM(raw: string): string | null {
   return `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
 }
 
+/** 보호자 글 안에서 시간 부분만 찾는다("할머니가 4시 반쯤 데리러 가요" → "4시 반"). 약 양(2.5ml)은 시간으로 보지 않는다 */
+function findTime(text: string): string | null {
+  const m = text.match(/(오전|오후)?\s*(\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*(시(?!간)(\s*(반|\d{1,2}\s*분))?|[:：.]\d{2}(?!\s*(ml|mL|ML|밀리|㎖)))(\s*(am|pm))?/i);
+  return m ? m[0].trim() : null;
+}
+
 /** P12 '보내기 전에 확인해 주세요' */
 function Draft({ kind: first, body: firstBody, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
   const [body, setBody] = useState(firstBody);
-  /* 보호자가 한 말에 관계가 있으면 미리 채운다("할머니가 데리러 가요" → 관계 할머니). 고칠 수 있다 */
+  /* 보호자가 한 말에 관계·시간이 있으면 케어 칸에 미리 채운다("할머니가 4시 반쯤 데리러 가요" → 관계 할머니, 시간 16:30). 고칠 수 있다.
+     귀가 시간은 서버가 받는 16:30 꼴로, 투약 시간은 자유 글이라 쓴 말 그대로("오후 2시") 넣는다 */
   const [care, setCare] = useState<CareInput>(() => {
-    const rel = first === "pickup" ? ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => firstBody.includes(w)) : undefined;
-    return rel ? { pickup_relation: rel } : {};
+    const c: CareInput = {};
+    const said = findTime(firstBody);
+    if (first === "pickup") {
+      const rel = ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => firstBody.includes(w));
+      if (rel) c.pickup_relation = rel;
+      const t = said ? toHHMM(said) : null;
+      if (t) c.pickup_time = t;
+    }
+    if (first === "medication" && said) c.medication_time = said;
+    return c;
   });
   const [pickKind, setPickKind] = useState(false);
   const guardians = usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? [];
