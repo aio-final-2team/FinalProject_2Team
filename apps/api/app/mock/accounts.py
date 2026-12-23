@@ -104,6 +104,8 @@ def withdraw(account_id, password=None):
         for invite in state.invites.values():
             if (invite["phone"] == account.phone or invite["created_by"] in ids) and not invite["used_at"]:
                 invite["revoked_at"] = invite["revoked_at"] or signup.now()
+        state.refresh_tokens = {k: r for k, r in state.refresh_tokens.items()
+                                if r["account_id"] != account_id and r["user_id"] not in ids}
         for member in members:
             member.is_active, member.token_version = False, member.token_version + 1
             state.membership_used_at.pop(member.id, None)
