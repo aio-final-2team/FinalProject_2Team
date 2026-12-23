@@ -44,9 +44,14 @@ export function useConsultMode(requestId?: string) {
 }
 
 /** 녹음 켜고 끄기(담임만). 켜면 서버가 보호자에게도 알리고, 예약의 recording_started_at이 켠 시각이 된다 */
-export const useRecordingStatus = (bookingId: string) => useMutation({
-  mutationFn: (recording: boolean) => api<{ recording_started_at: string | null }>(`/api/v1/consultations/${bookingId}/recording-status`, { method: "POST", body: JSON.stringify({ recording }) }),
-});
+/** 녹음 켜기·끄기. 끝나면 상담 자료를 새로 받아 다시 들어올 때 옛 값으로 시작하지 않게 한다(태웅 #681 재확인) */
+export function useRecordingStatus(bookingId: string, requestId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (recording: boolean) => api<{ recording_started_at: string | null }>(`/api/v1/consultations/${bookingId}/recording-status`, { method: "POST", body: JSON.stringify({ recording }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: requestId ? ["request", requestId] : ["request"] }),
+  });
+}
 
 export const useConsultJoin = () => useMutation({ mutationFn: (bookingId: string) => api<Join>(`/api/v1/consultations/${bookingId}/join`, { method: "POST" }) });
 

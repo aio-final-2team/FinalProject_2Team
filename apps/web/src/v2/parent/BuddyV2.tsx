@@ -59,7 +59,7 @@ const OFFER: Record<Kind, string> = {
   inquiry: "선생님께 이렇게 여쭤볼까요?",
   consultation: "상담 요청을 선생님께 보낼까요?",
   complaint: "불편했던 점을 선생님께 전할까요?",
-  medication: "투약 요청으로 정리했어요. 약 이름, 양, 시간을 확인해 주세요.",
+  medication: "적어 주신 글로 보낼게요. 약 이름, 양, 시간을 칸에도 적어 주시면 선생님이 더 빨리 확인해요.",
   pickup: "귀가 요청으로 정리했어요. 오는 분과 시간을 확인해 주세요.",
   reply: "선생님께 이렇게 답장할까요?",
 };
@@ -210,7 +210,7 @@ function toHHMM(raw: string): string | null {
   const s = raw.replace(/\s+/g, "");
   let m = s.match(/^(\d{1,2})[:：](\d{2})$/);
   let h: number, mi: number;
-  if (m) { h = +m[1]; mi = +m[2]; }
+  if (m) { h = +m[1]; mi = +m[2]; if (m[1].length === 1 && h >= 1 && h <= 7) h += 12; }
   else {
     m = s.match(/^(오전|오후)?(\d{1,2})시(반|(\d{1,2})분)?$/);
     if (!m) return null;

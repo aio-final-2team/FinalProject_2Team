@@ -440,13 +440,18 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
      보호자 화면에도 같은 때만 안내가 뜬다. 녹음하지 않으면 녹음 안내는 어디에도 없다 */
   const [recSince, setRecSince] = useState<string | null>(b.recording_started_at ?? null);
   const [recErr, setRecErr] = useState("");
-  const rec = useRecordingStatus(b.id);
+  const rec = useRecordingStatus(b.id, requestId);
   const toggleRec = () => {
     setRecErr("");
     rec.mutate(!recSince, {
       onSuccess: (r) => setRecSince(r.recording_started_at),
       onError: (e) => setRecErr(e instanceof ApiError && e.status === 422 ? "보호자의 AI 기록 동의가 없어 녹음을 켤 수 없어요." : e instanceof ApiError && e.status === 409 ? "지금은 녹음을 켤 수 없어요. 상담 시간을 확인해 주세요." : "녹음 상태를 바꾸지 못했어요. 다시 눌러 주세요."),
     });
+  };
+  /* 녹음을 켠 채 나가면 녹음 중 표시도 끈 뒤 나간다. 끄지 못해도 나가기는 막지 않는다 */
+  const leave = () => {
+    if (!recSince) return onLeave();
+    rec.mutate(false, { onSettled: onLeave });
   };
   useEffect(() => {
     document.documentElement.classList.add("v2-call");
@@ -491,8 +496,8 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
             style={{ background: "var(--card)", color: "var(--ink)", width: "100%", borderRadius: "22px 22px 0 0", padding: "18px 16px calc(30px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 12 }}>
             {sheet === "delay"
               ? <DelayPick b={b} requestId={requestId} onClose={() => setSheet(null)} onDone={(iso) => { setExtendedTo(iso); setSheet(null); }} />
-              : <><div><p className="hl">상담에서 나갈까요?</p><p className="fn">끝나고 30분까지 다시 들어올 수 있어요. 녹음했다면 나간 뒤 올려 주세요.</p></div>
-                  <div className="row" style={{ gap: 8 }}><button type="button" className="btn f1" onClick={() => setSheet(null)}>계속하기</button><button type="button" className="btn pri" style={{ flex: 2 }} onClick={onLeave}>나가기</button></div></>}
+              : <><div><p className="hl">상담에서 나갈까요?</p><p className="fn">{recSince ? "녹음 중 표시도 함께 꺼져요. " : ""}끝나고 30분까지 다시 들어올 수 있어요. 녹음했다면 나간 뒤 올려 주세요.</p></div>
+                  <div className="row" style={{ gap: 8 }}><button type="button" className="btn f1" onClick={() => setSheet(null)}>계속하기</button><button type="button" className="btn pri" style={{ flex: 2 }} onClick={leave} disabled={rec.isPending}>{rec.isPending ? "나가는 중" : "나가기"}</button></div></>}
           </section>
         </div>
       )}
