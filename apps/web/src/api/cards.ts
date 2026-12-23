@@ -16,7 +16,8 @@ export type CardItem = {
   request_id: string | null; request_type: ApiRequestType | null; title: string;
   urgency: string | null; risk_level: string | null; risk_category: string | null; is_urgent: boolean;
   repeat_count: number | null; check: { passed: boolean; issue_count: number } | null;
-  parent_choice_count: number | null; classroom: { id: string; name: string }; assignee: Person | null;
+  parent_choice_count: number | null; /** 담당 반이 없으면 null. 예: 반을 맡지 않은 선생님의 답변 규칙 제안 */
+  classroom: { id: string; name: string } | null; assignee: Person | null;
   due_at: string | null; is_delayed: boolean; hold_until: string | null;
   /** 요청이 있는 카드에서만 온다. 서버가 아직 안 주면 없다 */
   child_name?: string | null; requester_name?: string | null;
@@ -67,7 +68,7 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
   id: item.id, version: item.version, kind: item.kind, inboxFilter: filter,
   requestId: item.request_id ?? "-", type: requestType(item.request_type), status: statusFromItem(item, filter), risk: risk(item.risk_level),
   urgentReason: riskLabel(item.risk_category), ...cardHeading(item), guardianName: item.requester_name ?? "보호자",
-  className: item.classroom.name, classroomId: item.classroom.id, createdAt: item.due_at ?? new Date().toISOString(), original: item.title, sources: [],
+  className: item.classroom?.name ?? "", classroomId: item.classroom?.id, createdAt: item.due_at ?? new Date().toISOString(), original: item.title, sources: [],
   check: item.check ? { passed: item.check.passed, note: item.check.issue_count ? `확인 항목 ${item.check.issue_count}개` : undefined } : undefined,
   repeatCount: item.repeat_count ?? undefined, escalated: item.risk_level === "urgent" || item.kind === "director_report",
   assignee: item.assignee ? { id: item.assignee.id, name: item.assignee.display_name } : undefined,
