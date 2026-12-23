@@ -483,8 +483,7 @@ class Toolbox:
         """실행기가 준 대본을 요약하고 건강 등 주의 발언을 표시한 비공개 상담 기록 초안을 남겨요."""
         if not self.s.transcript or not self.s.child_id or self.s.guardian_id:
             raise PermissionError("담임 대본이 필요해요")
-        summarize = _bind(consultations.summarize, OpenAIModel=self.trace.model)
-        summary = summarize(self.s.transcript, stub=False, day=self.s.today)
+        summary = consultations.summarize(self.s.transcript, stub=False, day=self.s.today, model=self.trace.model("DOCUMENT"))
         return self._card("consult_summary", summary)
 
     @tool

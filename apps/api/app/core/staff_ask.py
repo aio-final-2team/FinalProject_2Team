@@ -1,7 +1,7 @@
 """[제안] 기존 문의 답변의 인용 검증·가리기를 교직원 질문에도 적용해요."""
 
 from agents.graphs import answer as graph
-from agents.guardrails.child_names import NameModel
+from agents.ask import About, Door
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
@@ -47,10 +47,11 @@ def respond(question, search, sources, writer=None, checker=None, names=()):
                 for chunk in search(kind, query)]
 
     try:
-        writer = MaskedModel(writer if writer is not None else graph.OpenAIModel("DOCUMENT"))
-        checker = MaskedModel(checker if checker is not None else graph.OpenAIModel("CHECKER"))
-        draft = graph.draft_answer(mask_sensitive(question), safe_search, writer=NameModel(writer, names),
-                                  checker=NameModel(checker, names), gather_model=NameModel(graph.OpenAIModel("GATHER"), names),
+        about = About(names)
+        writer = MaskedModel(Door("답 쓰기", about, model=writer))
+        checker = MaskedModel(Door("답 검사", about, model=checker))
+        draft = graph.draft_answer(mask_sensitive(question), safe_search, writer=writer,
+                                  checker=checker, gather_model=Door("자료 찾기", about),
                                   gather_tools=StaffToolbox(safe_search), memories=STAFF_RULES, who={"role": "교직원"}, explain_conflict=True)
     except ApiError:
         raise

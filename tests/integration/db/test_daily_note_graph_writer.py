@@ -10,7 +10,6 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from agents import llm
 from agents.graphs import daily_note as graph
 from agents.llm import ModelError, OpenAIModel
 from app.core.auth import issue_token
@@ -40,7 +39,7 @@ def graph_models(monkeypatch):
                 return self.answer(value)
 
         models = {"DOCUMENT": FakeModel(writer), "CHECKER": FakeModel(checker)}
-        monkeypatch.setattr(llm, "OpenAIModel", lambda role: models[role])
+        monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: models[role])
         return models
 
     return install
@@ -375,7 +374,7 @@ def test_superseded_graph_stops_before_next_model_call(
             return {"checks": [{"item_key": "child", "kind": "not_in_memo", "problem": "[TEST] 다시 쓰기"}]
                     if self.run == 0 else []}
 
-    monkeypatch.setattr(llm, "OpenAIModel", FakeModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", FakeModel)
     with seeded_db.begin() as connection:
         # 한 아이의 메모만 모델을 호출하게 해서 옛 실행의 호출 수를 정확히 센다.
         connection.execute(text("UPDATE requests SET created_at=created_at-interval '1 day'"))

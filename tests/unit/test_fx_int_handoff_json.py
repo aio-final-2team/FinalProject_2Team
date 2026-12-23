@@ -6,6 +6,7 @@ import httpx
 import pytest
 from openai import OpenAI
 
+from agents.ask import About, Door
 from agents.graphs.dispatch import _assign
 from agents.llm import OpenAIModel
 
@@ -68,7 +69,7 @@ def test_call_site_messages_after_wrappers(monkeypatch, call_name):
     from app.core import missed, staff_ask
     from app.core.schedule import KST
     from app.modules.consultations import slots
-    from app.modules.documents.reply_service import _Model
+    from app.modules.documents.reply_service import answer_model
     from app.modules.memories import memories
     from app.modules.requests import care_read, supervisor
 
@@ -102,7 +103,7 @@ def test_call_site_messages_after_wrappers(monkeypatch, call_name):
     with OpenAI(api_key="[TEST]", http_client=httpx.Client(transport=httpx.MockTransport(respond))) as client:
         monkeypatch.setattr("openai.OpenAI", lambda **_: client)
         raw = OpenAIModel("SUPERVISOR", retry_delays=())
-        masked = supervisor.RequestModel(raw, ["민준"])
+        masked = Door("답 쓰기", About(["민준"]), model=raw)
         day = date(2026, 12, 20)
         body = "민준 선생님께 문의해 주세요."
         toolbox = SimpleNamespace(specs=lambda: [])
@@ -129,7 +130,7 @@ def test_call_site_messages_after_wrappers(monkeypatch, call_name):
             assert note_gather.gather("지아", day.isoformat(), body, toolbox, masked) == []
         elif call_name in {"answer_write", "reply_write", "staff_write"}:
             if call_name == "reply_write":
-                masked = supervisor.RequestModel(_Model("DOCUMENT"), ["민준"])
+                masked = answer_model("답 쓰기", About(["민준"]))
             elif call_name == "staff_write":
                 masked = staff_ask.MaskedModel(masked)
             result = answer.write_answer(body, [{"chunk_id": 1, "content": "확인", "score": 1.0}],

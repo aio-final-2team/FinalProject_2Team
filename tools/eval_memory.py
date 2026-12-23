@@ -15,6 +15,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from agents.graphs import answer, daily_note
+from agents.ask import NO_PERSON, Door
 from agents.llm import ModelError, OpenAIModel
 from app.core import media
 from app.core.constants import CONSENT_VERSION
@@ -125,7 +126,8 @@ def draft(case, inputs):
         return [dict(chunk_id=1, document_title="가상 공지", doc_type=kind, location="본문",
                      effective_from=case["date"], content=case["notice"], score=1.0)] if kind == "notice" else []
 
-    return answer.card_text(answer.draft_answer(case["question"], search, reply_card=True, **inputs))
+    return answer.card_text(answer.draft_answer(case["question"], search, Door("답 쓰기", NO_PERSON), Door("답 검사", NO_PERSON),
+                                                reply_card=True, **inputs))
 
 
 def score_writing(cases, results, out):

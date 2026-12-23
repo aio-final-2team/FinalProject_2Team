@@ -13,7 +13,7 @@ def test_consultation_audio_summary_masks_other_children(db_client, monkeypatch)
     from agents import consultations as analysis
     sent = []
     monkeypatch.setattr(analysis, "transcribe", lambda path, *, stub: "교사: 노을이도 같이 놀았어요. 하늘이는 잘 지내요.")
-    monkeypatch.setattr(analysis, "OpenAIModel", lambda role: SimpleNamespace(
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(
         json=lambda system, user: sent.append(user) or {"summary": "[TEST] 요약"}))
     monkeypatch.setattr(consultation_notes, "settings", SimpleNamespace(consultation_analyzer="openai"))
     monkeypatch.setattr(consultation_notes, "media", SimpleNamespace(path=lambda name: name))

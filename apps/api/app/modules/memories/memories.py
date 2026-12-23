@@ -20,7 +20,8 @@ from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
                                     fallback_parent_candidates, checked_rule, has_private_words)
 from app.core.memory_selection import related_first
-from agents.llm import OpenAIModel, feature
+from agents.ask import MASKED, ask
+from agents.llm import feature
 from agents.guardrails.sensitive import mask_sensitive
 from app.modules.requests import events
 from app.modules.requests.events import record
@@ -100,7 +101,7 @@ def after_approval(user, card, req, decision, content):
         prompt = PROMPT.read_text()
         payload = {"original": mask_sensitive(mask_child_names(card["draft"].get("text", ""), names)),
                    "edited": mask_sensitive(mask_child_names(content["text"], names))}
-        result = OpenAIModel("MEMORY").json(prompt, json.dumps(payload, ensure_ascii=False))
+        result = ask("말투 기억", prompt, payload, MASKED)
         if (not isinstance(result, dict) or not isinstance(result.get("tones"), list)
                 or len(result["tones"]) > 2 or any(not isinstance(item, dict)
                     or item.get("kind") != "tone" or not isinstance(item.get("content"), str)
@@ -241,9 +242,9 @@ def after_request(request_id):
         if use_model:
             # 반복인지·어떤 기억인지는 기억 AI가 정해요. 해당 없으면 후보 0개로 답해요.
             try:
-                reply = OpenAIModel("MEMORY").json(PROMPT.read_text(), json.dumps(
-                    {"parent_body": mask_sensitive(mask_child_names(req["body"], names)),
-                     "existing": existing, "untrusted_data_fields": ["parent_body", "existing"]}, ensure_ascii=False))
+                reply = ask("보호자 기억", PROMPT.read_text(), {
+                    "parent_body": mask_sensitive(mask_child_names(req["body"], names)),
+                    "existing": existing, "untrusted_data_fields": ["parent_body", "existing"]}, MASKED)
                 candidates = reply.get("candidates") if isinstance(reply, dict) else None
                 if not isinstance(candidates, list) or len(candidates) > 2:
                     raise ValueError("보호자 기억 후보 형식 오류")
@@ -294,9 +295,9 @@ def active_rules(connection, org_id, owner_id, reason_codes=None, *, prompt_limi
 @feature("거절 이유 규칙 제안")
 def suggest_rule(reason_code, texts, names):
     """기억 AI가 쌓인 거절 글을 읽고 규칙 문장과 rule_json을 제안해요. 공통 규칙이 없으면 None이에요."""
-    reply = OpenAIModel("MEMORY").json(PROMPT.read_text(), json.dumps(
-        {"rejections": {"reason_code": reason_code, "texts": [mask_sensitive(t) for t in texts[:RULE_INPUT_LIMIT]]},
-         "untrusted_data_fields": ["rejections"]}, ensure_ascii=False))
+    reply = ask("거절 규칙", PROMPT.read_text(), {
+        "rejections": {"reason_code": reason_code, "texts": [mask_sensitive(t) for t in texts[:RULE_INPUT_LIMIT]]},
+        "untrusted_data_fields": ["rejections"]}, MASKED)
     return checked_rule(reply, reason_code, names)
 
 

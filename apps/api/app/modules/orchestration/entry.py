@@ -18,7 +18,7 @@ from agents.graphs.role_tools import SourceClassifier, stopped
 from agents.graphs.role_worker import consultation_items, run_worker
 from agents.guardrails import refusal
 from agents.guardrails.sensitive import mask_nested
-from agents.llm import OpenAIModel, feature, keep_trace
+from agents.llm import feature, keep_trace
 from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.core.memory_context import dialogue_window
@@ -290,7 +290,8 @@ def _extra_reply(event, item, sources):
         if (private := answer.child_info.get()) and event.scope.child_id:
             return reply_service._card(item, event.scope, req, private_reply.reply(conn, event.scope, req, *private, sources))
         candidates = reply_service._candidates(conn, event.scope, req, sources)
-    writer, checker = (supervisor.scoped_model(reply_service._Model(role), req) for role in ("DOCUMENT", "CHECKER"))
+    about = supervisor.about(req)
+    writer, checker = (reply_service.answer_model(site, about) for site in ("답 쓰기", "답 검사"))
     draft = answer.write_answer(body, mask_nested(candidates), writer, checker, today=documents.asked_on(req),
                                 who=documents.request_who(req), reply_card=True)
     return RoleResult(item, (CardDraft("reply_draft", item.work_type, dict(draft, text=answer.card_text(draft))),))
@@ -373,7 +374,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
         with audit.incident_run(self.event, "supervisor"):
-            return supervisor.request_model(OpenAIModel("SUPERVISOR"), self.event).json(system, user)
+            return supervisor.request_model(self.event).json(system, user)
 
     def group_consultations(self, pieces, proposal):
         """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""

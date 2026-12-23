@@ -45,7 +45,7 @@ def test_own_record_uses_verified_guardian_only_in_a(seeded_db, monkeypatch, des
 
     req = intake(seeded_db, design, OWN, parent=seed.PARENT_OTHER, child=seed.CHILD_OTHER)
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: Model())
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: Model())
     monkeypatch.setattr(agent_stub, "prefetch_public", lambda *a, **kw: {})
     monkeypatch.setenv("ANSWER_WRITER", "stub")
     monkeypatch.setattr(reply, "draft_answer", answer)
@@ -86,7 +86,7 @@ def test_dependent_privacy_request_blocks_a_and_preserves_legacy(seeded_db, monk
                 fields, work_type="complaint", quote=second, boundary=dict(
                     scope_kind="others_privacy", subject_child_id=None, independent=False))])
 
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: Model())
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: Model())
     req = intake(seeded_db, design, MIXED, kind="complaint")
     if design == "a":
         results = run(seeded_db, req["id"], Model())
@@ -132,14 +132,14 @@ def test_only_a_verifies_current_guardian_at_the_model_boundary(seeded_db, monke
     req = intake(seeded_db, design, OWN)
     seen = []
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: type("Model", (), {
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: type("Model", (), {
         "json": lambda *args: seen.append(args) or {}})())
     with seeded_db.begin() as conn:
         conn.execute(text("DELETE FROM child_guardians WHERE user_id=:u AND child_id=:c"),
                      dict(u=seed.PARENT, c=seed.CHILD))
     if design == "a":
         with pytest.raises(ApiError):
-            supervisor.request_model(supervisor.OpenAIModel("SUPERVISOR"), req)
+            supervisor.request_model(req)
         assert seen == []
     else:
         assert supervisor.classify_scoped(req, OWN) == {}

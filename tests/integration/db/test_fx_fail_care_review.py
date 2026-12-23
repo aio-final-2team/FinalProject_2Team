@@ -16,7 +16,7 @@ from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident, Scope, final_check
-from app.modules.requests import care, care_read, commands
+from app.modules.requests import care, commands
 from tests.integration.db.test_a_dispatch_store import deadline
 from tests.integration.db.test_care_read import Reader
 
@@ -59,7 +59,7 @@ def run(engine, kind, body, *, proposal=None, check=final_check, **fields):
 def test_dose_requires_review_and_only_reported_gap_holds(seeded_db, monkeypatch, statement, quote, hold):
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     reader = Reader(dict(medication_time="간식 뒤", medication_name="시럽", medication_dose="5ml"))
-    monkeypatch.setattr(care_read, "OpenAIModel", lambda *a, **kw: reader)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *a, **kw: reader)
     body = f"[TEST] 간식 뒤 시럽 부탁드려요. {statement} 010-1234-5678"
     req, result, reviews, held = run(seeded_db, "medication", body, proposal={"care_gaps": {"medication_dose": quote}})
     assert req["status"] == "received" and req["missing_fields"] == ["medication_dose"]

@@ -64,7 +64,6 @@ def test_memory_note_candidates_child_guardian_sent_and_three_days(memory_backen
 
 
 def test_memory_note_reaches_checker_and_card_but_never_saved_answer(client,parent,teacher,memory_backend,monkeypatch):
-    from agents.graphs import answer
     from app.modules.documents import answer as document_answer,search,embedding
     note_id=add_note(memory_backend,0)
     seen=[]
@@ -81,7 +80,7 @@ def test_memory_note_reaches_checker_and_card_but_never_saved_answer(client,pare
     monkeypatch.setenv('ANSWER_WRITER','graph')
     monkeypatch.setenv('ANSWER_GATHER','fixed')  # 고정 검색 경로가 붙이는 근거를 보는 시험이에요
     monkeypatch.setenv('LLM_MODEL_MEMORY','')
-    monkeypatch.setattr(answer,'OpenAIModel',Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel",Model)
     monkeypatch.setattr(document_answer,'search_documents',lambda *a,**kw:{'chunks':[]})
     monkeypatch.setattr(search,'search_documents',lambda *a,**kw:{'chunks':[]})
     rid,cid=create(client,parent,teacher,type='inquiry',body='오늘 낮잠 잤나요?')
@@ -149,7 +148,6 @@ def test_record_candidates_child_guardian_asked_day_and_yesterday(memory_backend
 
 @pytest.mark.parametrize('memory_backend',['db'],indirect=True)
 def test_record_reaches_teacher_card_but_never_saved_answer(client,parent,teacher,memory_backend,monkeypatch):
-    from agents.graphs import answer
     from app.modules.documents import answer as document_answer,search,embedding
     from app.modules.requests import graph_agent
     record_id=add_record(0)
@@ -164,7 +162,7 @@ def test_record_reaches_teacher_card_but_never_saved_answer(client,parent,teache
     monkeypatch.setenv('ANSWER_WRITER','graph')
     monkeypatch.setenv('ANSWER_GATHER','fixed')  # 고정 검색 경로가 붙이는 근거를 보는 시험이에요
     monkeypatch.setenv('LLM_MODEL_MEMORY','')
-    monkeypatch.setattr(answer,'OpenAIModel',Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel",Model)
     monkeypatch.setattr(document_answer,'search_documents',lambda *a,**kw:{'chunks':[]})
     monkeypatch.setattr(search,'search_documents',lambda *a,**kw:{'chunks':[]})
     rid,cid=create(client,parent,teacher,type='inquiry',body='요즘 친구랑 잘 지내나요?')
@@ -234,7 +232,6 @@ def test_request_toolbox_keeps_child_guardian_scope_and_date_window(memory_backe
 
 @pytest.mark.parametrize('memory_backend',['db'],indirect=True)
 def test_gathered_care_request_reaches_card_and_graph_but_never_saved_answer(client,parent,teacher,memory_backend,monkeypatch):
-    from agents.graphs import answer
     from app.modules.documents import answer as document_answer,search,embedding
     from app.modules.requests import graph_agent
     medicine=add_care(status='completed')
@@ -254,7 +251,7 @@ def test_gathered_care_request_reaches_card_and_graph_but_never_saved_answer(cli
                                                                          'request_id':care['request_id'],'quote':care['quote']}]}
     monkeypatch.setenv('ANSWER_WRITER','graph')
     monkeypatch.setenv('LLM_MODEL_MEMORY','')
-    monkeypatch.setattr(answer,'OpenAIModel',Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel",Model)
     monkeypatch.setattr(document_answer,'search_documents',lambda *a,**kw:pytest.fail('고정 검색 금지'))
     monkeypatch.setattr(search,'search_documents',lambda *a,**kw:{'chunks':[]})
     rid,cid=create(client,parent,teacher,type='inquiry',body='오늘 약 먹였나요?')
@@ -283,7 +280,7 @@ def test_graph_write_node_prompt_starts_with_common_rules(client,parent,teacher,
             systems.append((self.role,system))
             return {'text':'','evidence':[]}
     monkeypatch.setenv('ANSWER_WRITER','graph')
-    monkeypatch.setattr(answer,'OpenAIModel',Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel",Model)
     graph_agent._write_request({'request_id':rid,'parallel':{'chunks':[],'memories':[]}})
     (role,system),=systems
     # 협업 그래프 작성 노드도 기본 경로처럼 지시 무시·개인정보 공통 규칙과 질문 받은 날을 받아요.

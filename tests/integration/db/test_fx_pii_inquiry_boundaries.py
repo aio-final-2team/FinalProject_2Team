@@ -6,12 +6,10 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from agents.graphs import answer as writing
 from app.core import users
 from app.mock import seed
 from app.modules.documents import answer
-from app.modules.orchestration import entry
-from app.modules.requests import agent_stub, commands, graph_agent, supervisor
+from app.modules.requests import agent_stub, commands, graph_agent
 from tests.integration.db.test_a_reply import run
 from tests.integration.db.test_a_sources import EVENT, upload
 
@@ -46,8 +44,7 @@ def test_scoped_supervisor_keeps_names_local(seeded_db, monkeypatch, path):
 
     req = intake(seeded_db, "a" if path == "a" else "legacy")
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: Model())
-    monkeypatch.setattr(entry, "OpenAIModel", lambda _: Model())
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: Model())
     monkeypatch.setattr(agent_stub, "prefetch_public", lambda *a, **kw: {})
     if path == "a":
         run(seeded_db, req["id"], Model())
@@ -107,9 +104,9 @@ def test_legacy_initial_and_followup_answer_inputs(db_client, seeded_db, monkeyp
 
     monkeypatch.setenv("ANSWER_GATHER", gather)
     monkeypatch.setenv("ANSWER_WRITER", "graph")
-    monkeypatch.setattr(writing, "OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     monkeypatch.setattr(agent_stub, "prefetch_public", lambda *a, **kw: {})
     monkeypatch.setattr(answer, "references", lambda _: dict(memories=[dict(content="노을과 긴바다에게 안내")],
                         prior_answer=dict(id="reference", answer="노을과 긴바다에게 전달")))
@@ -153,7 +150,7 @@ def test_legacy_collaboration_writer_checker_and_gather(seeded_db, monkeypatch):
 
     monkeypatch.setenv("ANSWER_GATHER", "agent")
     monkeypatch.setenv("ANSWER_WRITER", "graph")
-    monkeypatch.setattr(writing, "OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     chunks = graph_agent._search_request(req["id"])
     state = dict(request_id=req["id"], parallel=dict(chunks=chunks, memories=[dict(content="노을과 긴바다에게 안내")]))
     state.update(graph_agent._write_request(state))

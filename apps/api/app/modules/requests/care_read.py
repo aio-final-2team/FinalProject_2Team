@@ -15,12 +15,13 @@ from sqlalchemy import text
 
 import agents.llm
 from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
-from agents.llm import ModelError, OpenAIModel
+from agents.ask import Door
+from agents.llm import ModelError
 from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.db import transaction
 from app.modules.orchestration import store
-from app.modules.requests.supervisor import scoped_model
+from app.modules.requests.supervisor import about
 
 log = logging.getLogger(__name__)
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "care_read.md"
@@ -97,7 +98,7 @@ def read_care(request_id, model=None):
     if not fields:
         return False
     try:  # 모델은 요청 행 잠금 밖에서 불러요
-        values = propose(req["type"], req["body"], fields, scoped_model(model or OpenAIModel("SUPERVISOR"), req))
+        values = propose(req["type"], req["body"], fields, Door("투약·귀가 읽기", about(req), model=model, retry=True))
     except ModelError as error:
         log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__)
         return False  # 이력을 남기지 않아 주기 점검이 다시 읽어요

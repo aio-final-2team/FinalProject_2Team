@@ -1,7 +1,6 @@
 """상담 후보는 30분씩 계산해요. 후보·학부모 체크는 확정 예약이 아니에요."""
 
 from datetime import date, datetime, time, timedelta
-import json
 from math import ceil
 import os
 import re
@@ -9,7 +8,8 @@ import re
 from sqlalchemy import text
 
 from agents.guardrails.sensitive import mask_sensitive
-from agents.llm import OpenAIModel, feature
+from agents.ask import MASKED, ask
+from agents.llm import feature
 from app.modules.consultations import slot_audit
 from app.core.config import settings
 from app.core.memory_rules import CLOCK, HHMM, mask_child_names
@@ -117,10 +117,9 @@ def read_preference(preferred_times, now, model=None):
     if model is not None or os.getenv("LLM_MODEL_SUPERVISOR"):
         try:
             today = now.astimezone(KST).date()
-            return checked_preference((model or OpenAIModel("SUPERVISOR", timeout=8.0, retry_delays=())).json(
-                PREFERENCE_PROMPT, json.dumps({"today": f"{today} ({'월화수목금토일'[today.weekday()]})",
-                                               "text": mask_sensitive(preferred_times),
-                                               "untrusted_data_fields": ["text"]}, ensure_ascii=False)))
+            return checked_preference(ask("상담 희망 시간", PREFERENCE_PROMPT, {
+                "today": f"{today} ({'월화수목금토일'[today.weekday()]})", "text": mask_sensitive(preferred_times),
+                "untrusted_data_fields": ["text"]}, MASKED, model=model))
         except Exception:
             pass  # 모델 실패는 정규식 대역으로 넘겨요.
     return fallback_preference(preferred_times, now)

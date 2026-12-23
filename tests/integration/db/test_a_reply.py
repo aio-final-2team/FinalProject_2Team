@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import text
 
 from agents.graphs.role_tools import Toolbox
+from agents.llm import OpenAIModel
 from app.core import users
 from app.mock import seed
 from app.modules.cards import commands as cards
@@ -35,12 +36,17 @@ def start(conn, kind="inquiry", body=QUESTION):
     return req["id"]
 
 
+def only_supervisor(fake):
+    """감독만 가짜로 바꾸고 자료 찾기·답 쓰기·답 검사는 그대로 둔다."""
+    return lambda role, **options: fake if role == "SUPERVISOR" else OpenAIModel(role, **options)
+
+
 def run_all(engine, rid, supervisor=None):
     """복합 글은 분류 뒤 항목마다 따로 실행된다. 결과는 저장된 검토와 카드로 확인한다."""
     with engine.connect() as conn:
         root = next(r for r in dispatches(conn, rid) if r["seq"] is None and r["status"] == "open")
     with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
-            patch.object(entry, "OpenAIModel", return_value=supervisor):
+            patch("agents.ask.OpenAIModel", side_effect=only_supervisor(supervisor)):
         entry.run_dispatch(root["id"])
 
 
@@ -59,7 +65,7 @@ def run(engine, rid, supervisor=None):
     with patch.object(entry._Run, "execute", capture), patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
         if supervisor:
             with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
-                    patch.object(entry, "OpenAIModel", return_value=supervisor):
+                    patch("agents.ask.OpenAIModel", side_effect=only_supervisor(supervisor)):
                 entry.run_dispatch(root["id"])
         else:
             entry.run_dispatch(root["id"])

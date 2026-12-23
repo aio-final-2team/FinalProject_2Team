@@ -19,11 +19,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
 
+from agents.ask import About, Door
 from agents.dates import date_facts
 from agents.graphs import note_audit, note_gather
-from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import is_reference_key, mask_nested
-from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
+from agents.llm import JsonModel, ModelError, feature, keep_trace
 from agents.situation import lines as situation_lines, pick as pick_situation
 from agents.memory.usage import note_child
 from app.core.schedule import KST
@@ -186,12 +186,15 @@ def mask_note_names(value, payload, child):
 
 class _ChildModel:
     def __init__(self, model, payload, child):
-        self.model, self.payload, self.child = model, payload, child
+        self.payload, self.child = payload, child
+        own = child["display_name"]
+        about = About([name for name in _mask_roster(payload) if name != own], _protected(payload, child))
+        self.model = model.scoped(about) if hasattr(model, "scoped") else Door("알림장 쓰기", about, model=model)
+        self.observed = getattr(self.model, "observed", None) or getattr(model, "observed", None)
 
     def ask(self, system, data):
-        model = NameModel(self.model, _mask_roster(self.payload), protected=_protected(self.payload, self.child))
-        observe = getattr(self.model, "observed", None)  # 기록 모델은 가림 모델 바깥에서 감싼다
-        return (observe(model) if observe else model).json(system, json.dumps(data, ensure_ascii=False))
+        # 기록 모델은 가림 모델 바깥에서 감싼다
+        return (self.observed(self.model) if self.observed else self.model).json(system, json.dumps(data, ensure_ascii=False))
 
     def json(self, system, user):
         # 자료 찾기는 두 번째 호출에 도구 결과까지 넣어 JSON으로 전달한다.
@@ -207,8 +210,8 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
     돌려주는 값: 아이마다 {child_id, content: {items[]}, open_checks[]}. 순서는 입력 children 순서와 같다.
     done: 넘기면 아이 초안이 끝날 때마다 여기에 쌓는다. 호출한 쪽이 시간 초과로 기다림을 끝내도 끝난 아이 것은 남기려는 용도.
     """
-    writer = writer or OpenAIModel("DOCUMENT")
-    checker = checker or OpenAIModel("CHECKER")
+    writer = writer or Door("알림장 쓰기")
+    checker = checker or Door("알림장 검사")
     names = _roster(payload)
     common = common_lines(payload)
     def run(child):
@@ -284,7 +287,7 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
     trace: list[dict] = []  # 단계·결과 요약만 남긴다. 모델의 생각 원문은 남기지 않는다(T25 4칸)
     found_data = None
     if toolbox:
-        model = gather_model if gather_model is not None else note_gather.OpenAIModel("GATHER")
+        model = gather_model if gather_model is not None else Door("알림장 자료 찾기")
         found_data = note_gather.gather(child["display_name"], payload["note_date"], memo, toolbox,
                                         _ChildModel(model, payload, child), trace=trace,
                                         who=_who(payload, child))

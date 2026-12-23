@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from agents.ask import Door
 from agents.guardrails.injection import hide_suspicious
 from app.core import users
 from app.core.care import care_view
@@ -72,9 +73,8 @@ def _proposal(kind, snapshot, target):
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
     if not fields or status != "received" or not body or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
-    model = care_read.OpenAIModel("SUPERVISOR", retry_delays=())
     # 지시로 보이는 문장만 가리고 나머지 칸은 읽는다. 글자 위치가 그대로라 인용 대조도 같다.
-    return care_read.propose(kind, hide_suspicious(body), fields, care_read.scoped_model(model, target))
+    return care_read.propose(kind, hide_suspicious(body), fields, Door("투약·귀가 읽기", care_read.about(target)))
 
 
 def _claimed(conn, org_id, incident, item):

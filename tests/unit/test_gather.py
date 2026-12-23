@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from agents.ask import NO_PERSON, Door
 from agents.graphs import answer
 from agents.graphs.gather import MAX_CALLS, MAX_CANDIDATES, MAX_ROUNDS, gather
 from agents.llm import ModelError
@@ -200,31 +201,31 @@ def test_draft_answer_falls_back_to_fixed_search_when_gather_fails(monkeypatch):
         searched.append(doc_type)
         return [DOC] if doc_type == "notice" else []
 
-    monkeypatch.setattr(answer, "OpenAIModel", lambda role: Model(ModelError("[TEST]")))
-    result = answer.draft_answer("[TEST] 준비물", search, Writer(), Checker(), gather_tools=Box(documents=[DOC]))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: Model(ModelError("[TEST]")))
+    result = answer.draft_answer("[TEST] 준비물", search, Writer(), Checker(), gather_model=Door("자료 찾기", NO_PERSON), gather_tools=Box(documents=[DOC]))
     assert searched == ["notice", "schedule", "menu", "policy"]
     assert result["trace"][:2] == ["gather:failed", "search"] and result["evidence"][0]["chunk_id"] == 7
     # 하나도 못 모아도 고정 검색으로 가요.
     searched.clear()
-    monkeypatch.setattr(answer, "OpenAIModel", lambda role: Model(calls(done=True)))
-    answer.draft_answer("[TEST] 준비물", search, Writer(), Checker(), gather_tools=Box(documents=[]))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: Model(calls(done=True)))
+    answer.draft_answer("[TEST] 준비물", search, Writer(), Checker(), gather_model=Door("자료 찾기", NO_PERSON), gather_tools=Box(documents=[]))
     assert len(searched) == 4
 
 
 def test_draft_answer_uses_gathered_chunks_without_fixed_search(monkeypatch):
     roles = []
     gatherer = Model(calls(("care", {"date": "2026-11-27"})), calls(done=True))
-    monkeypatch.setattr(answer, "OpenAIModel", lambda role: roles.append(role) or gatherer)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: roles.append(role) or gatherer)
     writer = Writer()
     result = answer.draft_answer("오늘 약 먹였나요?", lambda *a: pytest.fail("고정 검색 금지"), writer, Checker(),
-                                 gather_tools=Box(care=[dict(CARE, line="투약 완료로 표시돼 있어요.")]))
+                                 gather_model=Door("자료 찾기", NO_PERSON), gather_tools=Box(care=[dict(CARE, line="투약 완료로 표시돼 있어요.")]))
     assert roles == ["GATHER"] and result["text"] == "투약 완료로 표시돼 있어요." and not writer.payloads
     assert result["trace"][0] == "gather:care" and "search" not in result["trace"]
     # 스위치를 fixed로 두면 자료 찾는 AI를 부르지 않아요.
     monkeypatch.setenv("ANSWER_GATHER", "fixed")
-    monkeypatch.setattr(answer, "OpenAIModel", lambda role: pytest.fail("자료 찾는 AI 금지"))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: pytest.fail("자료 찾는 AI 금지"))
     assert answer.draft_answer("[TEST]", lambda kind, q: [DOC] if kind == "notice" else [], Writer(), Checker(),
-                               gather_tools=Box(care=[CARE]))["trace"][0] == "search"
+                               gather_model=Door("자료 찾기", NO_PERSON), gather_tools=Box(care=[CARE]))["trace"][0] == "search"
 
 
 def test_care_request_quote_passes_verify_and_made_up_request_id_is_dropped():
