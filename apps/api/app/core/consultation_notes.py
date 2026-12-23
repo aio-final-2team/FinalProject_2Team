@@ -151,8 +151,10 @@ def analyze(note, *, check_injection=False):
     if check_injection and suspicious_chunk(transcript):
         raise ValueError("대본 확인이 필요해요.")
     with audit.model_run(note, "summary"):
+        # 글로 붙여 넣은 대본 길(preparation.text_draft)처럼 다른 아이 이름은 모델에 보내기 전에 가려요.
         content = ConsultationContent.model_validate(analysis.summarize(
-            transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
+            transcript, stub=stub, day=note["created_at"].astimezone(KST).date(),
+            names=_repo().other_child_names(note))).model_dump(mode="json")
     return dict(ai_original={"transcript": transcript, "content": content}, content=content)
 
 

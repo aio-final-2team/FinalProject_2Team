@@ -60,6 +60,13 @@ def guardian_of(note):
         return booking_guardian(connection, note["org_id"], note["booking_id"])
 
 
+def other_child_names(note):
+    """분석 모델에 보내는 글에서 가릴, 이 상담 아이 말고 다른 아이들의 이름이에요."""
+    from app.modules.documents.ports import other_child_names as names
+    with transaction() as connection:
+        return names(connection, dict(org_id=note["org_id"], child_id=note["child_id"]))
+
+
 @contextmanager
 def edit(user, booking_id, *, for_upload=False):
     with transaction() as connection:
