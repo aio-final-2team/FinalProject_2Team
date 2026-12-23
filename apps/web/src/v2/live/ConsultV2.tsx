@@ -5,7 +5,8 @@
    12/22 성주 결정: 녹음 안 한 상담은 할 일 아님(끝난 일), 녹음 안내는 상담 화면 처음에, 늦어짐은 다음 보호자에게 알림·화상 안에선 둘 다 같은 띠,
    밀린 상담은 선생님이 다시 잡기, 취소는 이유 필수, '맞는 시간 없음'이면 원하는 때 한 줄. */
 import { AGENT } from "@/domain/agentNames";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -449,10 +450,33 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
     });
   };
   /* 녹음을 켠 채 나가면 녹음 중 표시도 끈 뒤 나간다. 끄지 못해도 나가기는 막지 않는다 */
+  const gone = useRef(false);
   const leave = () => {
     if (!recSince) return onLeave();
+    gone.current = true;
     rec.mutate(false, { onSettled: onLeave });
   };
+  /* [나가기]를 거치지 않고 떠날 때(뒤로 가기·다른 화면·창 닫기)도 녹음 표시를 끈다. 창 닫기는 keepalive로 한 번만 시도 */
+  const qc = useQueryClient();
+  const recRef = useRef<string | null>(recSince);
+  recRef.current = rec.isPending ? "pending" : recSince; // 바꾸는 중이면 켜졌을 수도 있으니 끄는 쪽으로 본다
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    const off = () => {
+      if (!recRef.current || gone.current) return;
+      gone.current = true;
+      api(`/api/v1/consultations/${b.id}/recording-status`, { method: "POST", body: JSON.stringify({ recording: false }), keepalive: true })
+        .catch(() => undefined).finally(() => qc.invalidateQueries({ queryKey: ["request", requestId] }));
+    };
+    window.addEventListener("pagehide", off);
+    return () => {
+      window.removeEventListener("pagehide", off);
+      alive.current = false;
+      /* 개발 모드 StrictMode는 마운트 직후 한 번 정리했다 다시 붙인다. 다시 붙으면 끄지 않는다 */
+      window.setTimeout(() => { if (!alive.current) off(); }, 0);
+    };
+  }, [b.id, requestId, qc]);
   useEffect(() => {
     document.documentElement.classList.add("v2-call");
     return () => document.documentElement.classList.remove("v2-call");

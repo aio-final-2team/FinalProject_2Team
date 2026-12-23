@@ -208,9 +208,14 @@ function Grounded({ note, date, keys, name, loading, failed, quiet, onAsk }: { n
 /** "16:30", "4시 반", "오후 4시 30분", "16시" → "16:30". 아이 하원 시간이라 오전·오후가 없으면 1~7시는 오후로 본다. 못 읽으면 null */
 function toHHMM(raw: string): string | null {
   const s = raw.replace(/\s+/g, "");
-  let m = s.match(/^(\d{1,2})[:：](\d{2})$/);
+  let m = s.match(/^(오전|오후)?(\d{1,2})[:：](\d{2})$/);
   let h: number, mi: number;
-  if (m) { h = +m[1]; mi = +m[2]; if (m[1].length === 1 && h >= 1 && h <= 7) h += 12; }
+  if (m) {
+    h = +m[2]; mi = +m[3];
+    if (m[1] === "오후" && h < 12) h += 12;
+    else if (m[1] === "오전" && h === 12) h = 0;
+    else if (!m[1] && m[2].length === 1 && h >= 1 && h <= 7) h += 12;
+  }
   else {
     m = s.match(/^(오전|오후)?(\d{1,2})시(반|(\d{1,2})분)?$/);
     if (!m) return null;
