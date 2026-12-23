@@ -28,6 +28,7 @@ const own = (i: CardItem) => ownWork[i.kind ?? ""];
 const href = (i: CardItem) => own(i)?.to(i.id) ?? `/teacher/inbox/${i.id}`;
 const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
 type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
+const RECLASS = ["inquiry", "complaint"];
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
 const TABS = [
   { k: "needs_review", label: "선생님 차례", cls: "s-now" },
@@ -139,10 +140,11 @@ export default function InboxV2() {
                       <b>{j.title}</b>
                       <span className="jwhy">유치온 AI: {why[k]?.data?.card.draft.risk_reason?.trim() || "글만으로는 긴급인지 알기 어려워요."}</span>
                     </Link>
-                    <div className="acts">
+                    {/* 서버는 문의·민원만 다시 분류한다(RECLASSIFY_TYPES). 상담은 글을 열어 확인을 먼저 남긴다 */}
+                    {RECLASS.includes(j.request_type ?? "") && <div className="acts">
                       <button type="button" className="n" onClick={() => normal(j)}>일반으로</button>
                       <button type="button" className="u" onClick={() => setUrgentFor(j)}>긴급으로</button>
-                    </div>
+                    </div>}
                   </article>
                 ))}
                 {rest.length > 0 && <p className="ihead">나머지 할 일 {rest.length}</p>}
