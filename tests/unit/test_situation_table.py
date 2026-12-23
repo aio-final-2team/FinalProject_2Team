@@ -1,10 +1,10 @@
 """표의 모든 카드가 실제 제품 모델 입력과 맞는지 확인한다."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
-from agents import consultations
+from agents import consultations, situation
 from agents.dates import date_facts
 from agents.graphs import answer, daily_note
 from agents.graphs.gather import gather
@@ -34,6 +34,14 @@ class Recorder:
     def json(self, system, user):
         self.calls.append((system, json.loads(user)))
         return self.result
+
+
+class FixedNow(datetime):
+    """오늘을 따로 넘기지 않는 길(교직원 질문·알림장)도 시험을 돌린 날과 상관없이 같은 날로 읽게 해요."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls(TODAY.year, TODAY.month, TODAY.day, 12, tzinfo=tz)
 
 
 class Toolbox:
@@ -109,6 +117,8 @@ def test_missing_required_fields_are_written_as_unknown():
 def test_actual_product_calls_send_the_card_for_each_ai(monkeypatch):
     who = {"today": TODAY, "role": "학부모", "child": "새봄", "classroom": "햇님반", "age_group": 5}
     systems = {}
+    for module in (situation, answer, daily_note):
+        monkeypatch.setattr(module, "datetime", FixedNow)
 
     # classify_care은 분류 진입점에서 반·나이를 걸러낸다.
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "fixture")
