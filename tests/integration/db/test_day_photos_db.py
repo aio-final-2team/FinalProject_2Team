@@ -51,7 +51,7 @@ def test_upload_photo_then_delete_it(web, client, width):
         {"name": "a.jpg", "mimeType": "image/jpeg", "buffer": jpeg("red")},
         {"name": "b.jpg", "mimeType": "image/jpeg", "buffer": jpeg("blue")}])
     page.get_by_role("button", name="장 올리기").click()
-    page.wait_for_url("**/teacher/photos/faces**")
+    page.wait_for_url("**/teacher/photos")  # 올린 뒤엔 사진 화면으로 가고, 얼굴 확인은 거기서 한다
     assert any(w[0] == "POST" and w[1].endswith("/class-photos") for w in writes)
     page.goto("http://localhost/teacher/photos")
     page.wait_for_timeout(2500)

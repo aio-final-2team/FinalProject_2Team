@@ -44,7 +44,7 @@ def test_long_child_records_are_not_cut_by_the_screen(day, client, teacher):
                           json={"child_id": str(seed.CHILD), "body": part})
         assert res.status_code == 201, res.text
     open_page("teacher", "/teacher/notes?step=activity")
-    page.get_by_role("button", name="활동 직접 쓰기").click()
+    # 오늘 사진이 없으면 활동 후보를 못 만드니 직접 쓰는 칸이 바로 열린다
     page.get_by_role("textbox", name="오늘 반 활동", exact=True).fill("[TEST] 산책")
     page.get_by_role("button", name="직접 쓴 활동으로 초안 만들기").click()
     page.wait_for_url("**/teacher/notes/check")
