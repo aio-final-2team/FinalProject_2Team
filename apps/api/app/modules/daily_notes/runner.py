@@ -345,7 +345,9 @@ def requeue_daily_note_drafts(*, stale_only=False):
 
 def _write(payload, run_token, *, toolbox_for):
     # 시간 초과 뒤 도착한 결과는 버린다. writer에는 DB 저장 책임이 없다.
+    # 단 시간 안에 끝난 아이 것은 남긴다: 못 끝난 아이는 _validated가 아이별 실패(직접 쓰기·다시 만들기)로 채운다.
     future = Future()
+    done = []
 
     def invoke():
         try:
@@ -359,7 +361,7 @@ def _write(payload, run_token, *, toolbox_for):
                 future.set_result(write(payload,
                                         writer=_CurrentRunModel(OpenAIModel("DOCUMENT"), payload["input_id"], run_token),
                                         checker=_CurrentRunModel(OpenAIModel("CHECKER"), payload["input_id"], run_token),
-                                        toolbox_for=toolbox_for))
+                                        toolbox_for=toolbox_for, done=done))
             else:
                 future.set_result(write(payload))
         except BaseException as error:
@@ -367,7 +369,14 @@ def _write(payload, run_token, *, toolbox_for):
 
     from agents.llm import keep_trace
     Thread(target=keep_trace(invoke), name="daily-note-writer", daemon=True).start()
-    return future.result(timeout=settings.daily_note_writer_timeout)
+    try:
+        return future.result(timeout=settings.daily_note_writer_timeout)
+    except TimeoutError:
+        finished = list(done)  # 시간 초과 순간의 사본. 이후 도착분은 쓰지 않는다
+        if not finished:
+            raise
+        log.warning("알림장 초안 시간 초과 input_id=%s 끝난 아이 %d명만 저장", payload["input_id"], len(finished))
+        return finished
 
 
 @draft_run("daily_note", "daily_note_input")

@@ -251,6 +251,29 @@ def test_graph_model_failure_isolated_to_one_child(db_client, teacher, graph_mod
     assert sum(v["child_memo"] == "[TEST] 실패" for v in models[failed_role].inputs) == 1
 
 
+def test_graph_timeout_keeps_children_that_finished(db_client, teacher, graph_models, monkeypatch):
+    """아이 하나가 5분을 넘겨도 끝난 아이 초안은 저장하고, 못 끝난 아이만 직접 쓰기·다시 만들기로 남는다(AUDIT 11번)."""
+    release = Event()
+
+    def writer(value):
+        if value["child_memo"] == "[TEST] 느림":
+            assert release.wait(20)
+        return echo_writer(value)
+
+    graph_models(writer, lambda value: {"checks": []})
+    monkeypatch.setattr(runner, "settings", replace(runner.settings, daily_note_writer_timeout=4))
+    try:
+        listed = notes(db_client, teacher, draft(db_client, teacher, [
+            {"child_id": str(seed.CHILD), "memo": "[TEST] 느림"},
+            {"child_id": str(seed.demo_id("5401")), "memo": "[TEST] 빠름"}]))
+    finally:
+        release.set()
+    slow = next(n for n in listed if n["child_id"] == str(seed.CHILD))
+    assert [c["kind"] for c in slow["open_checks"]] == ["draft_failed"] and slow["status"] == "needs_check"
+    fast = next(n for n in listed if n["child_id"] == str(seed.demo_id("5401")))
+    assert fast["status"] == "draft" and any(line["value"] == "[TEST] 빠름" for line in fast["content"]["items"])
+
+
 def test_medication_code_check_and_checker_failure_are_both_saved(db_client, teacher, seeded_db, graph_models):
     medication_id = seed.demo_id("7201")
     child_id = seed.demo_id("5412")

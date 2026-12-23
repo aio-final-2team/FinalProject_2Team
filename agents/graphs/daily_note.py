@@ -200,10 +200,12 @@ class _ChildModel:
 
 @feature("알림장 초안")
 def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: JsonModel | None = None,
-                      workers: int | None = None, toolbox_for=None, gather_model: JsonModel | None = None) -> list[dict]:
+                      workers: int | None = None, toolbox_for=None, gather_model: JsonModel | None = None,
+                      done: list | None = None) -> list[dict]:
     """입구 함수. payload = {input_id, note_date, classroom, activities, supplies, children[], menu}.
 
     돌려주는 값: 아이마다 {child_id, content: {items[]}, open_checks[]}. 순서는 입력 children 순서와 같다.
+    done: 넘기면 아이 초안이 끝날 때마다 여기에 쌓는다. 호출한 쪽이 시간 초과로 기다림을 끝내도 끝난 아이 것은 남기려는 용도.
     """
     writer = writer or OpenAIModel("DOCUMENT")
     checker = checker or OpenAIModel("CHECKER")
@@ -233,6 +235,8 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
             note = result(child, common, care, checks, trace, "handoff", "draft_failed")
+        if done is not None:
+            done.append(note)
         return note
 
     run = note_audit.observe(run, payload)
