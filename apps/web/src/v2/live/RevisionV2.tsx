@@ -7,6 +7,7 @@ import type { NoteItem } from "@/domain/notes";
 import { Back } from "./Icons";
 import { NotePreview } from "./SentNotesV2";
 import { useClassId } from "./media";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * 알림장 정정 후보(12/23). 보낸 뒤 활동을 더하면(POST /daily-notes/revisions) 서버가 아이별로 '비공개 정정 후보'를 만들고
@@ -28,22 +29,36 @@ export default function RevisionV2() {
     if (!review?.allowed_actions.includes("confirm")) return ok();
     decide.mutate({ id: review.id, version: review.version, action: "confirm" }, { onSuccess: () => ok(), onError: no });
   });
+  /* 409면 최신 후보와 확인 목록을 새로 불러온다(30초 동안 옛 판 번호를 써서 다시 눌러도 막힌다). 서버가 준 이유는 그대로 보인다 */
+  const failed = (e: unknown, fallback: string) => {
+    if (e instanceof ApiError && e.status === 409) {
+      void qc.invalidateQueries({ queryKey: ["note-revision", reviewId] }); void list.refetch();
+      setErr(`${e.message} 최신 내용을 새로 불러왔어요.`);
+    } else setErr(e instanceof ApiError && e.status < 500 && e.message ? e.message : fallback);
+  };
+  const [sentOnly, setSentOnly] = useState(false); /* 정정은 보냈는데 확인 표시만 못 남긴 때 */
   const send = useMutation({
     mutationFn: async () => {
       const r = rev.data!;
-      await api(`/api/v1/daily-notes/${r.daily_note_id}/correct`, {
+      if (!sentOnly) await api(`/api/v1/daily-notes/${r.daily_note_id}/correct`, {
         method: "POST",
         body: JSON.stringify({ version: r.version, reason_text: "보낸 뒤 더한 활동을 넣었어요", content: { items: r.content.items.map(({ key, label, value, source }) => ({ key, label, value, source })) } }),
       });
-      await confirm();
+      setSentOnly(true);
+      try { await confirm(); } catch (e) { throw Object.assign(new Error("confirm"), { cause: e }); }
     },
     onSuccess: () => { setDone("정정한 알림장을 보냈어요. 보호자에게 정정 알림이 가요."); void qc.invalidateQueries({ queryKey: ["notes"] }); },
-    onError: (e) => setErr(e instanceof ApiError && e.status === 409 ? "그사이 알림장이 바뀌었어요. 화면을 다시 열어 주세요." : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    onError: (e) => {
+      void qc.invalidateQueries({ queryKey: ["notes"] });
+      /* 정정은 이미 나갔다. 보내지 못했다고 하면 다시 눌러 두 번 정정한다 */
+      if (e instanceof Error && e.message === "confirm") setErr("정정한 알림장은 보냈어요. 확인 표시만 남기지 못했어요. 다시 누르면 확인만 남겨요.");
+      else failed(e, "보내지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    },
   });
   const keep = useMutation({
     mutationFn: confirm,
     onSuccess: () => setDone("보낸 알림장을 그대로 두었어요."),
-    onError: () => setErr("저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    onError: (e) => failed(e, "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."),
   });
   const busy = send.isPending || keep.isPending;
   const who = review?.child_name ?? "";
@@ -80,8 +95,8 @@ export default function RevisionV2() {
       </main>
       {rev.data && !done && (
         <div className="bbar" style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 8 }}>
-          <button type="button" className="btn" style={{ height: 52, fontSize: 16 }} disabled={busy} onClick={() => { setErr(""); keep.mutate(); }}>보낸 대로 두기</button>
-          <button type="button" className="b1" disabled={busy} onClick={() => { setErr(""); send.mutate(); }}>{send.isPending ? "보내는 중" : "정정해서 보내기"}</button>
+          <button type="button" className="btn" style={{ height: 52, fontSize: 16 }} disabled={busy || sentOnly} onClick={() => { setErr(""); keep.mutate(); }}>보낸 대로 두기</button>
+          <button type="button" className="b1" disabled={busy} onClick={() => { setErr(""); send.mutate(); }}>{send.isPending ? "보내는 중" : sentOnly ? "확인 남기기" : "정정해서 보내기"}</button>
         </div>
       )}
     </>
@@ -93,10 +108,13 @@ export function AddAfterSend({ date, onClose }: { date: string; onClose: () => v
   const cls = useClassId();
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
+  useSheetBack(true, onClose); /* 휴대폰 뒤로 가기는 이 시트만 닫는다 */
+  const [fail, setFail] = useState("");
   const add = useMutation({
     mutationFn: () => api("/api/v1/daily-notes/revisions", { method: "POST", body: JSON.stringify({ classroom_id: cls, note_date: date, activities: text.trim(), supplies: "" }) }),
     onSuccess: () => setMsg("아이별 정정 후보를 만들고 있어요. 다 되면 확인할 일에 올라와요."),
-    onError: () => setMsg("보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    /* 실패하면 쓴 글을 지우지 않고 서버가 준 이유를 보인다(다시 누를 수 있게) */
+    onError: (e) => setFail(e instanceof ApiError && e.status < 500 && e.message ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
   });
   return (
     <>
@@ -111,7 +129,8 @@ export function AddAfterSend({ date, onClose }: { date: string; onClose: () => v
         {msg ? <p className="hl" role="status">{msg}</p> : (
           <>
             <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 2000))} rows={4} placeholder="예: 오후에 강당에서 공 굴리기 놀이를 했어요" style={{ width: "100%", borderRadius: 12, padding: 12, boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, resize: "none" }} />
-            <button type="button" className="b1" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()}>{add.isPending ? "보내는 중" : "정정 후보 만들기"}</button>
+            {fail && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{fail}</p>}
+            <button type="button" className="b1" disabled={!text.trim() || add.isPending} onClick={() => { setFail(""); add.mutate(); }}>{add.isPending ? "보내는 중" : "정정 후보 만들기"}</button>
           </>
         )}
       </div>
