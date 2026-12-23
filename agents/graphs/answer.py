@@ -19,7 +19,6 @@ PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 WRITE_FORMAT = "\nJSON 하나로 답한다: {\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}], \"facts\": [{\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}]}], \"no_evidence\": bool, \"conflict\": bool, \"partial\": bool, \"unanswered\": [str], \"teacher_note\": str}"
 WRITE_FORMAT += '\n보낸 알림장 인용은 {"chunk_id": null, "source": "daily_note", "note_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 기억은 사실 근거가 아니다.'
 WRITE_FORMAT += '\n담임 관찰 기록 인용은 {"chunk_id": null, "source": "daily_record", "record_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. quote는 원문 그대로, text는 담임 메모 말투 대신 보호자에게 보낼 말로 쓴다.'
-WRITE_FORMAT += '\n투약·귀가 요청 인용은 {"chunk_id": null, "source": "care_request", "request_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. quote는 원문 그대로 적는다.'
 CHECK_FORMAT = "\nJSON 하나로 답한다: {\"passed\": bool, \"issues\": [{\"field\": \"출처|날짜|대상|누락|민감정보\", \"problem\": str}]}"
 CHECK_FIELDS = {"출처", "날짜", "대상", "누락", "민감정보"}
 MAX_REWRITES = 2
@@ -28,6 +27,9 @@ WEEKDAYS = "월화수목금토일"
 related_questions = ContextVar("related_questions", default=())
 # A 담당 도구 안에서는 조회 결과가 모두 있어도 빈 튜플이다. 그 밖의 작성 경로는 None이다.
 empty_reads = ContextVar("empty_reads", default=None)
+# 민감한 아이 정보를 묻는 항목의 종류(medication·pickup·other). 있으면 작성 AI를 부르지 않고 코드가 기록을 연다.
+child_info = ContextVar("child_info", default=None)
+HANDLED = "투약·귀가 요청의 처리 상태는 서버가 기록을 보고 답에 따로 적는다."
 # 문서 조각이 아닌 아이 개인 근거. card_evidence 대신 카드 초안에 남기고 이 칸들로 원 후보와 대조해요.
 PERSONAL = {"daily_note": ("note_id", "note_date"), "daily_record": ("record_id", "record_date"),
             "care_request": ("request_id", "request_date")}
@@ -75,6 +77,10 @@ def _evidence_key(item):
     return "document", str(item.get("chunk_id"))
 
 
+def without_care(chunks):
+    return [chunk for chunk in chunks if chunk.get("source") != "care_request"]
+
+
 def _model_candidates(candidates):
     """공식 자료는 원문을 유지하고 보호자·선생님이 쓴 개인 근거만 가린다."""
     return [mask_nested(chunk) if isinstance(chunk.get("source"), str) and chunk["source"] in PERSONAL else chunk
@@ -82,10 +88,32 @@ def _model_candidates(candidates):
 
 
 NOTE_MAX = 300
+CARE_NOTE = "투약·귀가 요청 기록을 보고 서버가 쓴 글이에요."
 # AI를 부르지 못했을 때 코드가 아는 사실. 담임 카드의 '확인해 주세요'에 그대로 보인다.
 SEARCH_FAILED = "원 자료를 찾는 중에 오류가 나서 AI가 답을 쓰지 못했어요."
 NOTHING_FOUND = "원 자료에서 이 질문과 관련된 내용을 하나도 찾지 못했어요."
 WRITE_FAILED = "AI가 답을 쓰는 중에 오류가 나서 끝내지 못했어요."
+
+
+def personal_entry(chunk):
+    return {k: chunk[k] for k in ("chunk_id", "quote", "score", "source", *PERSONAL[chunk["source"]], "title")}
+
+
+def care_result(chunks):
+    """코드가 요청 기록만으로 쓴 답. AI가 쓰거나 검사한 글이 아니다."""
+    return {"text": "\n".join(chunk["line"] for chunk in chunks), "no_evidence": False, "conflict": False, "partial": False,
+            "evidence": [personal_entry(chunk) for chunk in chunks if chunk.get("request_id")],
+            "check_result": {"passed": True, "issues": [], "attempt": 0, "note": CARE_NOTE}}
+
+
+def with_care(result, chunks):
+    """AI가 답한 나머지 앞에 코드가 쓴 투약·귀가 줄을 붙인다. 자료끼리 다르면 글을 비우는 규칙은 그대로다."""
+    own = care_result(chunks)
+    if result.get("conflict"):
+        note = "\n".join(filter(None, (own["text"], result.get("teacher_note"))))
+        return {**result, "evidence": result["evidence"] + own["evidence"], "teacher_note": note}
+    return {**result, "text": "\n".join(filter(None, (own["text"], card_text(result)))), "no_evidence": False, "partial": False,
+            "evidence": result["evidence"] + own["evidence"]}
 
 
 def fallback(trace, problem="자료 답변을 확인하지 못했어요."):
@@ -175,9 +203,16 @@ def _common(today=None, who=None):
 
 
 def _question_context(prompt, payload):
+    # 투약·귀가 요청 글과 처리 상태는 어느 경로로 모였든 작성·검사 AI에게 보내지 않는다.
+    if any(c.get("source") == "care_request" for c in payload["chunks"]):
+        payload["chunks"] = without_care(payload["chunks"])
+        payload["handled_by_server"] = HANDLED
+        prompt += ("\nhandled_by_server에 적힌 부분은 서버가 답에 따로 적는다. 작성은 그 부분을 언급하지 않고 나머지만 답하고, "
+                   "검사는 그 부분이 빠진 것을 누락으로 지적하지 않는다.")
     if (reads := empty_reads.get()) is not None:
         undated = [c["chunk_id"] for c in payload["chunks"] if c.get("chunk_id") is not None
                    and not str(c.get("effective_from") or "").strip()]
+        reads = [read for read in reads if read["tool"] != "care"]
         payload["source_context"] = dict(undated_documents=undated, empty_reads=reads)
         payload["untrusted_data_fields"].append("source_context")
         prompt += "\n" + _prompt("answer_scope.md", "## 질문과 근거")
@@ -346,7 +381,6 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
               + "\n" + _prompt("situation.md", "# 상황 카드 규칙") + CHECK_FORMAT)
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."
     prompt += "\nsource=daily_record는 담임이 그 아이에 대해 남긴 관찰 기록이다. record_id와 record_date·quote를 대조하고 기록에 없는 일을 초안이 덧붙였는지 본다."
-    prompt += "\nsource=care_request는 그 아이 보호자가 낸 투약·귀가 요청과 처리 상태다. request_id와 request_date·quote를 대조하고 요청·처리 상태에 없는 일을 초안이 덧붙였는지 본다."
     if draft.get("partial"):
         prompt += ("\n부분 답변에서는 unanswered에 든 질문 항목이 고정 담임 확인 문구와 함께 남아 있으면 그 항목의 미답 자체는 누락 오류로 돌려보내지 않는다. "
                    "facts의 각 사실 문장을 같은 facts 항목의 evidence 인용과 따로 대조하고, 인용이 없거나 실제 조각이 뒷받침하지 않는 사실은 통과시키지 않는다. "
@@ -440,11 +474,14 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
     """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다."""
     trace = [] if trace is None else trace
 
-    def done(result):
-        return {**result, **(meta or {})}
+    care = [chunk for chunk in candidates or () if chunk.get("source") == "care_request" and chunk.get("line")]
 
-    if not candidates:
-        return fallback(trace, NOTHING_FOUND)
+    def done(result):
+        result = {**result, **(meta or {})}
+        return with_care(result, care) if care else result
+
+    if not without_care(candidates or ()):
+        return {**(care_result(care) if care else fallback(trace, NOTHING_FOUND)), "trace": [*trace, "end"], **(meta or {})}
     candidates = _model_candidates(candidates)
     common = _common(today, who)
     write_prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")

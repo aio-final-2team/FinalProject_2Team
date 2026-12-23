@@ -60,7 +60,7 @@ def test_valid_quote():
 
 @pytest.mark.parametrize("source,identifier,day,content", [
     ("daily_record", "record_id", "record_date", "2026-11-30: 블록 놀이를 했어요."),
-    ("care_request", "request_id", "request_date", "시럽 5mL 12:00 (처리: 투약 완료)"),
+    ("daily_note", "note_id", "note_date", "시장 놀이를 했어요."),
 ])
 def test_checker_prompt_and_payload_keep_personal_evidence(source, identifier, day, content):
     chunk = {"chunk_id": None, "source": source, identifier: "fake-id", day: "2026-11-30",
@@ -377,18 +377,27 @@ def test_answer_masks_user_context_but_keeps_official_document_phone():
         assert phone not in json.dumps(writer.payloads[0][field], ensure_ascii=False)
 
 
-def test_answer_masks_personal_care_request_chunk_before_models():
-    phone = "010-1234-5678"
-    chunk = {"chunk_id": None, "source": "care_request", "request_id": "r1", "request_date": "2026-11-27",
-             "title": "보호자 요청", "content": f"보호자 연락 {phone}", "score": 1.0}
-    writer = Writer({"text": "연락을 확인했어요.", "evidence": [
-        {"chunk_id": None, "source": "care_request", "request_id": "r1", "quote": "보호자 연락 [전화번호]"}]})
+CARE = {"chunk_id": None, "source": "care_request", "request_id": "r1", "request_date": "2026-11-27", "type": "medication",
+        "title": "11월 27일 투약 요청", "quote": "해열제 부탁", "content": "해열제 부탁 (처리: 투약 완료)", "score": 1.0,
+        "line": "11월 27일에 접수된 투약 요청은 투약 완료로 표시돼 있어요."}
+
+
+def test_care_request_never_reaches_models_and_code_writes_the_line():
+    writer = Writer({"text": "12월 24일부터예요.", "evidence": [{"chunk_id": 1, "quote": "12월 24일부터"}]})
     checker = Checker()
-    result = draft_answer("연락", lambda kind, query: [chunk] if kind == "notice" else [], writer, checker)
-    assert result["evidence"] and result["check_result"]["passed"]
+    result = draft_answer("약 먹었나요? 방학은 언제예요?", lambda kind, _: [CARE, CHUNK] if kind == "notice" else [], writer, checker)
     for sent in (writer.payloads[0], checker.payloads[0]):
-        assert phone not in json.dumps(sent, ensure_ascii=False)
-        assert sent["chunks"][0]["content"] == "보호자 연락 [전화번호]"
+        assert [c["chunk_id"] for c in sent["chunks"]] == [1] and sent["handled_by_server"]
+        assert not any(word in json.dumps(sent, ensure_ascii=False) for word in ("해열제", "투약 완료", "11월 27일"))
+    assert result["text"] == CARE["line"] + "\n12월 24일부터예요." and result["check_result"]["passed"]
+    assert [e.get("request_id") for e in result["evidence"]] == [None, "r1"]
+
+
+def test_only_care_requests_are_answered_without_models():
+    writer, checker = Writer({}), Checker()
+    result = draft_answer("약 먹었나요?", lambda kind, _: [CARE] if kind == "notice" else [], writer, checker)
+    assert (result["text"], result["no_evidence"]) == (CARE["line"], False)
+    assert not writer.payloads and not checker.payloads
 
 
 LINES = {"chunk_id": 2, "content": "1. 아침 체온이 37.5℃ 이상이면 등원하지 않습니다.\n2. 열이 내려도 하루는 쉽니다.\n"

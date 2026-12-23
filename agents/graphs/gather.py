@@ -11,7 +11,7 @@ found 요약에는 조각마다 제목과 앞부분(head)을 줘서, 모은 자�
 import json
 import logging
 
-from agents.graphs.answer import PERSONAL, _common, _evidence_key, _prompt, day_label
+from agents.graphs.answer import HANDLED, PERSONAL, _common, _evidence_key, _prompt, day_label
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.graphs.search_audit import gathered
@@ -107,6 +107,9 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
                 return gathered(toolbox, "reply", round_no, called, summary)
             trace.append(f"gather:{name}")
             results.append(chunks)
+            if name == "care":  # 요청 글과 처리 상태는 있는지조차 AI에게 알리지 않는다
+                summary.append({"tool": name, "args": args, "handled": HANDLED})
+                continue
             summary.append({"tool": name, "args": args, "count": len(chunks), "items": _items(chunks)})
         if not calls or (isinstance(answer, dict) and answer.get("done") is True):
             break

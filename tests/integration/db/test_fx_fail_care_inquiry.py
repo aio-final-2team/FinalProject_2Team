@@ -50,8 +50,9 @@ def stored(conn, rid):
 
 
 @pytest.mark.parametrize("state,label", [
-    ("received", "선생님 확인 대기"), ("assigned", "선생님 확인 완료"), ("completed", "인계 완료"),
-    ("cancelled", "취소함"), ("rejected", "처리할 수 없는 요청이에요"),
+    ("received", "아직 선생님 확인 전이에요"), ("assigned", "아직 인계 완료 표시 전이에요"),
+    ("completed", "인계 완료로 표시돼 있어요"), ("cancelled", "취소하신 상태예요"),
+    ("rejected", "처리할 수 없다고 답한 상태예요"),
 ])
 def test_only_this_guardians_request_on_the_asked_day(seeded_db, monkeypatch, state, label):
     with seeded_db.begin() as conn:
@@ -70,26 +71,15 @@ def test_only_this_guardians_request_on_the_asked_day(seeded_db, monkeypatch, st
         care.decision(users.get_user(seed.TEACHER), target, CareDecisionIn(decision="confirm", version=1))
         if state == "completed":
             care.decision(users.get_user(seed.TEACHER), target, CareDecisionIn(decision="complete", version=1))
-    seen = []
-
-    def write(data):
-        rows = source_rows(data)
-        seen.extend(rows)
-        if not rows:
-            return dict(text="", evidence=[], no_evidence=True)
-        return dict(text=f"신청 시각은 오후 두 시, 앱 처리 상태는 {label}입니다.",
-                    evidence=[dict(chunk_id=None, source="care_request", request_id=str(target), quote=BODY)])
-
-    model(monkeypatch, write)
+    model(monkeypatch, lambda data: pytest.fail("작성 AI를 부르지 않는다"))
     result, = run(seeded_db, rid, Reader({"care_sources": [lookup()]}))
-    assert [row["request_id"] for row in seen] == [str(target)]
-    assert seen[0]["request_date"] == str(DAY) and seen[0]["content"].endswith(f"(처리: {label})")
     assert not result.holds and not result.reports
     with seeded_db.connect() as conn:
         draft = stored(conn, rid)["draft"]
         evidence, = draft["care_evidence"]
-        assert (evidence["request_id"], evidence["request_date"], evidence["quote"]) == (str(target), str(DAY), BODY)
-        assert label in draft["text"]
+        assert (evidence["request_id"], evidence["request_date"], evidence["quote"]) == (str(target), str(DAY), "[TEST] " + BODY)
+        assert draft["text"].startswith(f"{DAY.month}월 {DAY.day}일에 접수된 귀가 요청은 ") and label in draft["text"]
+        assert draft["text"].count("\n") == 0
         assert commands.get_request(conn, ORG, target)["status"] == ("rejected" if state == "cancelled" else state)
 
 
@@ -112,17 +102,16 @@ def test_mixed_sources_keep_record_document_and_medication(seeded_db, monkeypatc
     def write(data):
         seen.extend(data["chunks"])
         doc = next((c for c in seen if "준비물은 물통" in c["content"]), None)
-        if not doc or not source_rows(data):
+        if not doc:
             return dict(text="", evidence=[], no_evidence=True)
-        return dict(text="블록 쌓기를 했어요. 약 요청은 확인 대기 중이에요. 물통을 챙겨 주세요.", evidence=[
+        return dict(text="블록 쌓기를 했어요. 물통을 챙겨 주세요.", evidence=[
             dict(chunk_id=doc["chunk_id"], quote="준비물은 물통"),
-            dict(chunk_id=None, source="care_request", request_id=str(target), quote="간식 뒤 약 부탁드려요."),
             dict(chunk_id=None, source="daily_record", record_id=str(record), quote="블록 쌓기"),
         ])
 
     model(monkeypatch, write)
     result, = run(seeded_db, rid, Reader({"care_sources": calls}))
-    assert source_rows(dict(chunks=seen)) and "010-1234" not in str(seen)
+    assert not source_rows(dict(chunks=seen)) and "간식 뒤 약" not in str(seen)
     assert not result.holds
     with seeded_db.connect() as conn:
         card = stored(conn, rid)
@@ -152,8 +141,10 @@ def test_lookup_failure_absence_and_denied_queries(seeded_db, monkeypatch, outco
         plan["out_of_scope_kind"] = "other_family"
     result, = run(seeded_db, rid, Reader(plan))
     assert attempts == {"empty": [DAY], "timeout": [DAY, DAY]}.get(outcome, [])
-    expected = {"timeout": "H2", "outside": "H7"}.get(outcome, "H3")
-    assert [h.code for h in result.holds] == [expected]
+    expected = {"timeout": ["H2"], "outside": ["H7"], "empty": []}.get(outcome, ["H3"])
+    assert [h.code for h in result.holds] == expected
+    if outcome == "empty":
+        assert "귀가 요청은 없어요" in result.cards[0].payload["text"]
     if outcome in ("outside", "timeout"):
         assert not result.cards
     else:

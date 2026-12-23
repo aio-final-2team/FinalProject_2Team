@@ -22,6 +22,9 @@ from app.modules.daily_notes.notes import batch_view, batch_views
 FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", "done")
 
 
+PERSONAL_LABELS = {"care_request": "보호자 요청", "daily_note": "보낸 알림장", "daily_record": "담임 메모"}
+
+
 def requester_fields(connection, req):
     names = connection.execute(text("""
         SELECT c.display_name AS child_name,u.display_name AS requester_name
@@ -217,6 +220,16 @@ def detail(user, card_id):
             warnings.append("stale_evidence")
         personal = (card["draft"].get("note_evidence") or card["draft"].get("record_evidence")
                     or card["draft"].get("care_evidence"))
+        # 담임이 어느 기록을 보면 되는지 알게 개인 근거도 같은 칸에 싣는다. 같은 제목은 한 줄로 묶는다.
+        shown = {}
+        for row in [r for key in ("care_evidence", "note_evidence", "record_evidence") for r in card["draft"].get(key) or []]:
+            day = row.get("request_date") or row.get("note_date") or row.get("record_date")
+            item = shown.setdefault(row["title"], dict(document_title=row["title"], location=PERSONAL_LABELS[row["source"]],
+                                                       effective_from=day, quote="", is_current=True))
+            item["quote"] = "\n".join(filter(None, (item["quote"], row["quote"])))
+        evidence += shown.values()
+        # 코드가 '요청이 없어요'라고 답한 카드는 근거를 못 찾은 것이 아니다.
+        personal = personal or (card["check_result"] or {}).get("note")
         has_reply = card["kind"] == "reply_draft"
         if has_reply and ((not evidence and not personal) or card["draft"].get("no_evidence")):
             warnings.append("no_evidence")
