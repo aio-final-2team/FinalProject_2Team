@@ -28,7 +28,7 @@ from app.core.db import transaction
 from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
 from app.modules.cards import commands as card_commands
-from app.modules.daily_notes import audit, review
+from app.modules.daily_notes import audit, menu_allergy, review
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
@@ -501,6 +501,7 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
     edited = edited_child_ids(connection, input_id)
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
+    allergy_checks = menu_allergy.checks(connection, entry, [row["child_id"] for row in rows])
     for row in rows:
         previous = connection.execute(text("""
             SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child FOR UPDATE
@@ -538,6 +539,7 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
             if hold:
                 checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
                                    problem=hold.reason, sentence=entry["supplies"], request_id=None))
+        checks += [allergy_checks[row["child_id"]]] if row["child_id"] in allergy_checks else []
         if entry.get("target"):
             data = dict(content=row["content"], open_checks=checks, original=original)
             draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))

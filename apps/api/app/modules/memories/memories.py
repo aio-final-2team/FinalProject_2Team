@@ -1,6 +1,8 @@
 import json
 import logging
 import os
+import re
+from datetime import datetime
 from pathlib import Path
 
 import agents
@@ -11,11 +13,12 @@ from app.core import scope
 from app.core.consents import memory_kinds
 from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT, ACTIVE_RULE_READ_LIMIT,
-                                MEMORY_REPLACEMENT_READ_LIMIT)
+                                MEMORY_REPLACEMENT_READ_LIMIT, CARE_NOTE_CATEGORIES)
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, checked_rule)
+                                    fallback_parent_candidates, checked_rule, has_private_words)
 from app.core.memory_selection import related_first
 from agents.llm import OpenAIModel, feature
 from agents.guardrails.sensitive import mask_sensitive
@@ -117,6 +120,28 @@ def load_preferences(connection, org_id, owner_id):
     """), {"org": org_id, "owner": owner_id}).mappings())
 
 
+def _child_note_rows(connection, org_id, child_id, reader_id):
+    return connection.execute(text(f"""
+        SELECT m.kind,m.content,m.structured->>'category' AS category,m.id
+        FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
+        WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
+          AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
+          AND (EXISTS (SELECT 1 FROM child_guardians g WHERE (g.child_id,g.org_id,g.user_id)=(c.id,c.org_id,:reader))
+            OR EXISTS (SELECT 1 FROM classroom_staff s JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
+              WHERE s.org_id=c.org_id AND s.classroom_id=c.classroom_id AND s.user_id=:reader
+                AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
+                AND (s.valid_to IS NULL OR s.valid_to>=:today)))
+        ORDER BY m.created_at DESC,m.id DESC
+    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()}).mappings()
+
+
+def load_allergy_notes(connection, org_id, child_id, reader_id):
+    """보호자가 확인한 지금 유효한 알레르기 메모의 글. 분류가 있으면 분류로, 없으면 낱말로 골라요."""
+    return [row["content"] for row in _child_note_rows(connection, org_id, child_id, reader_id)
+            if row["category"] == "알레르기" or (row["category"] not in CARE_NOTE_CATEGORIES
+                                            and re.search("알레르기|알러지", row["content"]))]
+
+
 def _memory_kinds(connection, req):
     return memory_kinds(set(connection.scalars(text("""
         SELECT item FROM user_consents WHERE org_id=:org AND user_id=:user AND terms_version=:version
@@ -200,6 +225,9 @@ def after_request(request_id):
             # 국외 AI 전송에 동의하지 않은 보호자의 글은 기억 추출 모델에 보내지 않고 대역으로도 기억하지 않아요.
             kinds = _memory_kinds(connection, req)
             if not kinds:
+                return
+            # 진단·가정사가 든 글은 어차피 기억하지 않으니(parent_candidates) 기억 AI를 부르기 전에 멈춰요.
+            if has_private_words(req["body"]):
                 return
             names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))
             use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
@@ -302,7 +330,7 @@ def remember_rejection(connection, user, card, decision, reason_code, reason_tex
         return None
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"memory-rule:{user.org_id}:{user.id}:{reason_code}"})
-    names = _rejection_names(connection, user, card)
+    names = _rejection_names(connection, user)
     content = mask_child_names(reason_text or "거절 이유: " + reason_code, names)
     connection.execute(text("""
         INSERT INTO memories (org_id,owner_id,kind,reason_code,content,structured,source_card_id,created_at)
@@ -322,7 +350,7 @@ def suggest_rule_after_commit(user, card, reason_code):
     """커밋 뒤: 기억 AI가 쌓인 거절 글로 규칙을 제안해요. 저장 때 propose_rule이 세 건·열린 규칙을 다시 세요."""
     with transaction() as connection:
         texts = _rule_texts(connection, user, reason_code)
-        names = _rejection_names(connection, user, card)
+        names = _rejection_names(connection, user)
     if texts is None:
         return
     failed = False
@@ -337,13 +365,9 @@ def suggest_rule_after_commit(user, card, reason_code):
         _save_proposal(connection, user, card, reason_code, proposal)
 
 
-def _rejection_names(connection, user, card):
-    classroom_id = connection.scalar(text("SELECT classroom_id FROM requests WHERE id=:id AND org_id=:org"),
-                                     {"id": card["request_id"], "org": user.org_id})
-    name_query = "SELECT display_name FROM children WHERE org_id=:org"
-    if classroom_id is not None:
-        name_query += " AND classroom_id=:class"
-    return list(connection.scalars(text(name_query), {"org": user.org_id, "class": classroom_id}))
+def _rejection_names(connection, user):
+    """다른 자리처럼 원 전체 아이 이름을 가려요. 반 하나만 보면 다른 반 아이 이름이 AI로 나가요."""
+    return list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": user.org_id}))
 
 
 def _rule_texts(connection, user, reason_code):
