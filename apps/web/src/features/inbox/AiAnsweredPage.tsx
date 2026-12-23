@@ -27,7 +27,7 @@ export function AiAnsweredPage({ role }: { role: Role }) {
             {item?.intent && <div><IntentTag intent={item.intent} /></div>}
           </header>
           <p className="rounded-2xl bg-tint px-4 py-3 text-callout text-accent-ink">
-            담당 범위 밖 문의라서 정해진 문구로 바로 안내했어요. 카드는 만들어지지 않았고, 따로 할 일은 없어요.
+            담당 범위 밖 문의라서 바로 안내했어요. 담임 선생님이 답할 일은 없어요.
           </p>
           <ul className="grid gap-2" aria-label="주고받은 글">
             {d.messages.map((m) => {
