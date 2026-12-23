@@ -3,10 +3,11 @@ import { OnState, type OnMood } from "./OnState";
 import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { Face, useKidPhotos } from "./media";
+import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
 
 /**
  * 받은함(v2). 12/22 성주: 캔버스 V2T12 그대로.
@@ -14,7 +15,7 @@ import { Face, useKidPhotos } from "./media";
  * → 맨 아래 'AI가 바로 안내했어요'(끝남 탭 묶음). AI 확인 요청은 12/22 홈으로(/teacher/checks). 기한·보낸 분은 쓰지 않는다(12/18).
  * 데이터: GET /cards?filter=needs_review|in_progress|done (CardItem). 20건씩, 'N건 더 보기'.
  */
-type CardItem = { id: string; kind?: string; status: string; status_label: string; child_name: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean };
+type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_name: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null };
 /* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
 /* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
 const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.kind === "daily_note" ? "알림장 확인" : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : "답장 확인");
@@ -27,6 +28,7 @@ const own = (i: CardItem) => ownWork[i.kind ?? ""];
 const href = (i: CardItem) => own(i)?.to(i.id) ?? `/teacher/inbox/${i.id}`;
 const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
 type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
+const RECLASS = ["inquiry", "complaint"];
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
 const TABS = [
   { k: "needs_review", label: "선생님 차례", cls: "s-now" },
@@ -57,30 +59,63 @@ export default function InboxV2() {
   /* 12/22 성주: AI가 권한 밖 문의에 정해진 안내를 바로 보낸 글도 보여야 한다(서버 out_of_scope_answered, request_rules.direct_notice_kind). 끝남 탭에 모은다 */
   const answered = useAiAnswered(!ai).data ?? [];
   const [openAns, setOpenAns] = useState(false); /* 할 일이 없는 글이라 접어 두고 숫자만 보인다 */
+  /* 12/23 성주: 긴급인지 정할 글(filter=uncertain)은 선생님 차례 맨 위 "먼저 정할 글"에서 바로 고른다. 보류(filter=on_hold)는 대기 중 맨 위에 묶고, 날짜가 되면 서버가 풀어 선생님 차례로 돌려보낸다 */
+  const side = useQueries({ queries: [
+    { queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<CardList>("/api/v1/cards?filter=uncertain&size=50"), enabled: !ai },
+    { queryKey: ["v2-inbox", "on_hold"], queryFn: () => api<CardList>("/api/v1/cards?filter=on_hold&size=50"), enabled: !ai },
+  ] });
+  const judges = tab === "needs_review" ? side[0].data?.items ?? [] : [];
+  const holds = tab === "in_progress" ? side[1].data?.items ?? [] : [];
+  /* 왜 정하지 못했는지(유치온 AI 한 줄)는 카드 상세의 draft.risk_reason. 상세는 글 화면과 같은 캐시를 쓴다 */
+  const why = useQueries({ queries: judges.map((j) => ({ queryKey: ["v2-card", j.id], queryFn: () => api<{ card: { draft: { risk_reason?: string } } }>(`/api/v1/cards/${j.id}`), staleTime: 15_000 })) });
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const [urgentFor, setUrgentFor] = useState<CardItem | null>(null);
+  const [judgeErr, setJudgeErr] = useState("");
+  const settle = (id: string) => {
+    setLeaving((v) => [...v, id]);
+    setTimeout(() => { void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-urgent"] }); setLeaving((v) => v.filter((x) => x !== id)); }, 260);
+  };
+  const normal = async (j: CardItem) => {
+    setJudgeErr("");
+    try {
+      await api(`/api/v1/cards/${j.id}/reclassify`, { method: "POST", body: JSON.stringify({ version: j.version, risk_level: "normal", reason: "담임 판단" }) });
+      settle(j.id);
+    } catch (e) {
+      /* 409면 최신 글을 새로 불러온다(목록은 30초 동안 옛 판 번호를 쓰므로 다시 눌러도 계속 막힌다) */
+      if (e instanceof ApiError && e.status === 409) {
+        void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-card", j.id] });
+        setJudgeErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 내용을 보고 다시 눌러 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
+      } else setJudgeErr(e instanceof Error && e.message ? e.message : "정하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    }
+  };
 
   if (ai) return <Navigate to="/teacher/checks" replace />; /* 12/22: AI 확인 요청은 홈 → 확인을 기다리는 일로 옮겼다 */
 
-  const items = q.data?.items ?? [];
+  const skip = new Set([...judges, ...holds].map((j) => j.id));
+  const items = (q.data?.items ?? []).filter((i) => !skip.has(i.id));
   const urgent = items.filter((i) => i.is_urgent);
   /* 12/22: 아이별 묶음 대신 탭 하나를 한 묶음으로(선생님 차례 · 기다리는 중 · 끝남), 서버 순서 유지 */
   const rest = items.filter((i) => !i.is_urgent);
     const total = q.data?.total ?? 0;
   const counts = q.data?.counts;
-  const aside = (counts?.uncertain ?? 0) + (counts?.on_hold ?? 0) + (counts?.unassigned ?? 0); /* 세 탭 어디에도 안 나오는 글 */
   return (
     <>
       <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 글</p></div></header>
       <div className="under" role="tablist" aria-label="받은함 상태">
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { setTab(t.k); setSize(PAGE); }}>
-            {t.label}{t.k !== "done" && counts?.[t.k] ? <b className="num">{counts[t.k]}</b> : null}
+            {t.label}{(() => {
+              const sc = side[t.k === "needs_review" ? 0 : 1].data?.total ?? 0;
+              const n = t.k === "done" ? 0 : (counts?.[t.k] ?? 0) + sc;
+              return n ? <b className="num">{n}</b> : null;
+            })()}
           </button>
         ))}
       </div>
       <main className="main" style={{ paddingTop: 12 }}>
         {q.isError ? (
           <Empty title="받은함을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />
-        ) : !q.isLoading && !items.length ? (
+        ) : !q.isLoading && !items.length && !judges.length && !holds.length ? (
           <Empty title={EMPTY[tab][0]} sub={EMPTY[tab][1]} />
         ) : (
           <>
@@ -94,6 +129,45 @@ export default function InboxV2() {
                 <span style={{ color: "#fff" }}><Chev /></span>
               </Link>
             ))}
+            {judges.length > 0 && (
+              <>
+                <p className="ihead r">먼저 정할 글 {judges.length}</p>
+                {judgeErr && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{judgeErr}</p>}
+                {judges.map((j, k) => (
+                  <article key={j.id} className={`judge${leaving.includes(j.id) ? " leaving" : ""}`} aria-label={`${who(j)} 글, 긴급인지 정해 주세요`}>
+                    <Link to={`/teacher/inbox/${j.id}`} onPointerEnter={warm(j.id)} onFocus={warm(j.id)} style={{ display: "flex", flexDirection: "column", gap: 4, color: "inherit", textDecoration: "none" }}>
+                      <span className="t">{who(j)} · {KIND[j.request_type ?? ""] ?? "문의"}</span>
+                      <b>{j.title}</b>
+                      <span className="jwhy">유치온 AI: {why[k]?.data?.card.draft.risk_reason?.trim() || "글만으로는 긴급인지 알기 어려워요."}</span>
+                    </Link>
+                    {/* 서버는 문의·민원만 다시 분류한다(RECLASSIFY_TYPES). 상담은 글을 열어 확인을 먼저 남긴다 */}
+                    {RECLASS.includes(j.request_type ?? "") && <div className="acts">
+                      <button type="button" className="n" onClick={() => normal(j)}>일반으로</button>
+                      <button type="button" className="u" onClick={() => setUrgentFor(j)}>긴급으로</button>
+                    </div>}
+                  </article>
+                ))}
+                {rest.length > 0 && <p className="ihead">나머지 할 일 {rest.length}</p>}
+              </>
+            )}
+            {holds.length > 0 && (
+              <>
+                <p className="ihead">보류한 글 {holds.length}</p>
+                <section className="card rlist">
+                  {holds.map((i) => (
+                    <Link key={i.id} to={`/teacher/inbox/${i.id}`} aria-current={cardId === i.id ? "page" : undefined} onPointerEnter={warm(i.id)} onFocus={warm(i.id)} className="rrow">
+                      <Face name={i.child_name || "?"} photo={photoOf(i.child_name ?? "")} size={32} />
+                      <span className="rmain">
+                        <span className="rst">{i.hold_until ? `보류 · ${dayText(i.hold_until)}에 다시 볼게요` : "보류"} · {who(i)} · {KIND[i.request_type ?? ""] ?? "문의"}</span>
+                        <b>{i.title}</b>
+                      </span>
+                      <span className="chev"><Chev /></span>
+                    </Link>
+                  ))}
+                </section>
+                {rest.length > 0 && <p className="ihead">보호자 답 기다림 {rest.length}</p>}
+              </>
+            )}
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
@@ -121,7 +195,7 @@ export default function InboxV2() {
             <button type="button" className="rrow" aria-expanded={openAns} onClick={() => setOpenAns((v) => !v)}>
               <SymbolMark className="size-8 flex-none" />
               <span className="rmain"><span className="rst">권한 밖 문의라 정해진 안내를 보냈어요</span><b>AI가 바로 안내했어요 {answered.length}</b></span>
-              <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform .2s" }}><Chev /></span>
+              <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             {openAns && answered.map((r) => (
               <Link key={r.id} to={`/teacher/inbox/ai/${r.id}`} className="rrow">
@@ -135,8 +209,13 @@ export default function InboxV2() {
             ))}
           </section>
         )}
-        <Link to="/teacher/old/inbox?filter=judge" className="txtbtn" style={{ alignSelf: "center", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 2, color: "var(--ink2)", fontSize: 14, fontWeight: 600 }}>판단 필요·보류한 글 보기{aside > 0 && <b className="num">{aside}</b>}<Chev /></Link>
       </main>
+      {urgentFor && (
+        <ReasonSheet kind="urgent" onClose={() => setUrgentFor(null)} onSubmit={async (b) => {
+          await submitAction(urgentFor.id, urgentFor.version, b);
+          const id = urgentFor.id; setUrgentFor(null); settle(id);
+        }} />
+      )}
     </>
   );
 }

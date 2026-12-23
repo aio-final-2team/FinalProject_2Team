@@ -47,7 +47,7 @@ def test_teacher_day_from_record_to_sent_note(web, client, width):
     page.get_by_role("button", name="닫기").click()
     # 2) 알림장 직접 쓴 활동으로 만들기
     page.goto("http://localhost/teacher/notes?step=activity")
-    page.get_by_role("button", name="활동 직접 쓰기").click()
+    # 오늘 사진이 없으면 활동 후보를 못 만드니 직접 쓰는 칸이 바로 열린다
     page.get_by_role("textbox", name="오늘 반 활동", exact=True).fill("[TEST] 산책을 했어요.")
     page.get_by_role("button", name="직접 쓴 활동으로 초안 만들기").click()
     page.wait_for_url("**/teacher/notes/check", timeout=60000)

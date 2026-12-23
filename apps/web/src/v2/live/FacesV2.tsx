@@ -71,7 +71,7 @@ export default function FacesV2() {
   };
   return (
     <>
-      <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>사진 속 아이 확인</h1><p className="sub num">{fromNotes ? "" : "2 / 5 · "}{list.length ? `${list.length}개 중 ${list.length - left.length}개 확인` : processing ? "사진을 정리하고 있어요" : "사진 속 아이를 확인해요"}</p></div></header>
+      <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>사진 속 아이 확인</h1><p className="sub num">{list.length ? `${list.length}개 중 ${list.length - left.length}개 확인` : processing ? "사진을 정리하고 있어요" : "사진 속 아이를 확인해요"}</p></div></header>
       <main className="main">
         {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--tint)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue-fill)", transition: "width .3s" }} /></div>}
         {cur ? (

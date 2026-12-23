@@ -440,7 +440,7 @@ def test_followup_requires_explicit_selection(web):
 
 
 @pytest.mark.parametrize(("case", "message"), [
-    ("reassigned", "지금 담당인 선생님만 시간을 확정할 수 있어요"), ("on_hold", "보류해 둔 상담이에요"),
+    ("reassigned", "지금 담당인 선생님만 시간을 확정할 수 있어요"), ("on_hold", "보류한 글이에요"),
 ])
 def test_new_thread_hides_blocked_booking(scene, case, message):
     page, start, _, card, data, *_, writes = scene

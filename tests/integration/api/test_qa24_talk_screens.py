@@ -92,40 +92,56 @@ def test_uncertain_inquiry_is_judged_before_answering(thread):
     data = card(draft={"text": "[TEST] 초안", "risk_reason": "[TEST] 다친 일인지 분명하지 않아요."})
     data["request"]["risk_level"] = "uncertain"
     page = thread(data)
-    page.get_by_text("급한 일인지 먼저 정해 주세요", exact=True).wait_for()
+    page.get_by_text("일반인지 긴급인지 정해 주세요", exact=True).wait_for()
     assert page.get_by_text("다친 일인지 분명하지 않아요", exact=False).is_visible()
     assert not page.get_by_label("답장 내용").count()
-    assert page.get_by_role("link", name="급한 일인지 정하기").get_attribute("href").startswith(f"/teacher/old/inbox/{CARD}")
+    assert page.get_by_role("button", name="일반으로").is_visible() and page.get_by_role("button", name="긴급으로").is_visible()
 
 
-def test_reported_letter_can_still_be_judged(thread):
+def test_reported_uncertain_letter_waits_for_the_director(thread):
+    """원장님께 올라간 글은 원장님이 긴급인지 정한다. 지시가 오면 선생님 차례로 돌아와 그때 정한다"""
     data = card(draft={"text": ""})
     data["request"].update(risk_level="uncertain", status="escalated")
     page = thread(data)
     page.get_by_text("원장님 지시를 기다리고 있어요", exact=True).first.wait_for()
-    assert page.get_by_role("link", name="급한 일인지 정하기").is_visible() and not page.get_by_label("답장 내용").count()
+    assert not page.get_by_label("답장 내용").count() and not page.get_by_role("button", name="일반으로").count()
 
 
-@pytest.mark.parametrize("status,words", [("on_hold", "보류해 둔 글이에요"), ("unassigned", "담당 선생님을 정하고 있는 글이에요")])
-def test_stopped_letter_has_no_send_box(thread, status, words):
-    page = thread(card(status=status, draft={"text": "[TEST] 초안"}))
+@pytest.mark.parametrize("status,request_status,words", [
+    ("on_hold", "on_hold", "보류한 글이에요"), ("on_hold", "awaiting_review", "보류해 둔 글이에요"),
+    ("unassigned", "awaiting_review", "담당 선생님을 정하고 있는 글이에요")])
+def test_stopped_letter_has_no_send_box(thread, status, request_status, words):
+    data = card(status=status, draft={"text": "[TEST] 초안"})
+    data["request"]["status"] = request_status
+    page = thread(data)
     page.get_by_text(words, exact=True).wait_for()
     assert not page.get_by_label("답장 내용").count()
-    assert page.get_by_role("link", name="보류 풀러 가기").count() == (status == "on_hold")
+    # 보류를 풀 수 있는 것은 글과 요청이 함께 보류일 때뿐(서버 resume 규칙)
+    assert page.get_by_role("button", name="지금 다시 보기").count() == (request_status == "on_hold")
 
 
 def test_cards_without_a_parent_letter_open_their_own_screen(thread):
     rows = [dict(id=str(uuid4()), kind=kind, status="pending", status_label="확인 필요", child_name=None, request_type=None,
                  title=title, is_urgent=False) for kind, title in (("daily_note", "반 알림장 확인"), ("rule_proposal", "[TEST] 규칙"))]
     page = thread(card(), "/teacher/checks")
-    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(items=rows, total=2, counts=dict(needs_review=2, uncertain=3))))
+    judges = [dict(rows[0], id=str(uuid4()), kind="reply_draft", request_type="inquiry", title=f"[TEST] 정할 글 {i}", version=1) for i in range(3)]
+
+    def cards(route):
+        uncertain = "filter=uncertain" in route.request.url
+        body = dict(items=judges, total=3, counts={}) if uncertain else dict(items=rows, total=2, counts=dict(needs_review=2, uncertain=3))
+        return route.fulfill(json=body if "filter=on_hold" not in route.request.url else dict(items=[], total=0, counts={}))
+
+    page.route(re.compile(r"/api/v1/cards\?"), cards)
+    page.route(re.compile(r"/api/v1/cards/[0-9a-f-]{36}$"), lambda r: r.fulfill(json=card()))
     page.goto("http://localhost/teacher/inbox")
     page.get_by_text("반 알림장 확인", exact=True).wait_for()
     assert "답장 확인" not in page.locator("body").inner_text()
     links = page.locator("a.rrow")
     assert links.nth(0).get_attribute("href") == "/teacher/notes/check"
     assert links.nth(1).get_attribute("href") == f"/teacher/old/inbox/{rows[1]['id']}"
-    assert page.get_by_role("link", name=re.compile("판단 필요·보류한 글 보기 ?3")).is_visible()
+    # 세 탭 밖에 있던 긴급인지 정할 글은 선생님 차례 맨 위 '먼저 정할 글'로 들어오고, 탭 숫자에도 함께 센다
+    page.get_by_text("먼저 정할 글 3", exact=True).wait_for()
+    assert page.get_by_role("tab", name=re.compile("선생님 차례")).inner_text().endswith("5")
 
 
 def test_waiting_list_shows_the_written_reason(thread):

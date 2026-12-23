@@ -44,7 +44,8 @@ export default function ReviewsV2() {
         <div className="list">
           {rows.map((r) => {
             const on = open === r.id;
-            const go = original("teacher", r);
+            const rev = r.target.source_kind === "daily_note_revision"; /* 12/23 알림장 정정 후보: 판단은 정정 화면에서 */
+            const go = rev ? { to: `/teacher/notes/revisions/${r.id}`, label: "정정 후보 보기" } : original("teacher", r);
             const eventLine = r.event_check?.conflicts.map((conflict) => {
               if (conflict.kind === "weekday" && conflict.date && conflict.written && conflict.weekday) {
                 return `${conflict.date}: 통신문에는 ${conflict.written}요일, 실제는 ${conflict.weekday}요일이에요.`;
@@ -58,9 +59,12 @@ export default function ReviewsV2() {
               <div key={r.id}>
                 <button type="button" className="li" aria-expanded={on} onClick={() => setOpen(on ? undefined : r.id)} style={{ width: "100%", alignItems: "flex-start", paddingBlock: 12, textAlign: "left" }}>
                   <div className="f1" style={{ minWidth: 0 }}>
-                    <p className="t">{r.child_name ? `${r.child_name} 보호자` : title(r, undefined)}</p>{/* 12/22: 팀 title()에 아이 이름·글이 이미 들어 있어 겹치지 않게, 글은 아래 줄에만 */}
+                    <p className="t">{rev ? `${r.child_name ?? ""} 알림장 정정 후보`.trim() : r.child_name ? `${r.child_name} 보호자` : title(r, undefined)}</p>{/* 12/22: 팀 title()에 아이 이름·글이 이미 들어 있어 겹치지 않게, 글은 아래 줄에만 */}
                     {r.request_preview && <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4 }}>{r.request_preview}</p>}
-                    <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{reasonText(r)}</p>
+                    <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{rev ? "보낸 뒤 더한 활동으로 AI가 고쳐 썼어요"
+                      /* 알림장 근거 부족(H3)은 답변 근거 문장 대신 준비물·행사 날짜 문장으로. 서버가 가려 준 담당의 까닭(reason_note)은 앞에 그대로 둔다 */
+                      : r.kind === "daily_note" && /^H3\b/.test(r.reason) ? [r.reason_note?.trim() ? reasonText({ reason: "", reason_note: r.reason_note }) : "", "알림장 초안의 준비물과 행사 날짜를 확인해 주세요."].filter(Boolean).join(" ")
+                      : reasonText(r)}</p>
                     {r.event_check && <p className="cap" style={{ marginTop: 4 }}>{r.event_check.document_title}{eventLine ? ` · ${eventLine}` : " · 날짜 확인 필요"}</p>}
                   </div>
                   {!r.allowed_actions.length && <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink3)", whiteSpace: "nowrap", marginTop: 3 }}>다른 담당</span>}
@@ -73,7 +77,7 @@ export default function ReviewsV2() {
                       <div key={name}><p className="cap" style={{ fontWeight: 700 }}>{name}</p><ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.55 }}>{rows.map((x, i) => <li key={i} style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{x}</li>)}</ul></div>
                     ))}
                     {go && <Link to={go.to.startsWith("/teacher/inbox/") ? `${go.to}${go.to.includes("?") ? "&" : "?"}from=ai` : go.to} style={{ color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>{go.label} ›</Link>}
-                    {r.allowed_actions.length ? (
+                    {rev ? null : r.allowed_actions.length ? (
                       <div style={{ display: "flex", gap: 8 }}>
                         {r.allowed_actions.filter((a) => Object.hasOwn(ACTION, a)).map((a, i) => (
                           <button key={a} type="button" className={`btn sm f1 ${i === 0 ? "pri" : "gray"}`} disabled={decide.isPending || list.isFetching} onClick={() => act(r, a)}>

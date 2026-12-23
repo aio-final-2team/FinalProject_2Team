@@ -82,12 +82,13 @@ export function MealsV2() {
   const day = menu.data.find((m) => m.date === (pick ?? today)) ?? menu.data.find((m) => m.date > today) ?? menu.data[0];
   const photo = day && photos.data?.find((p) => p.meal_date === day.date);
   const dishes = day ? day.lunch.split(/,\s*/).map((d) => ({ name: d.replace(ALLERGY_RE, "").trim(), nums: d.match(ALLERGY_RE) ?? [] })) : [];
-  const nums = [...new Set([...dishes.flatMap((d) => d.nums), ...(day?.snack.match(ALLERGY_RE) ?? [])])].sort();
+  const nums = [...new Set([...dishes.flatMap((d) => d.nums), ...(`${day?.morning ?? ""} ${day?.snack ?? ""}`.match(ALLERGY_RE) ?? [])])].sort();
   return (
     <>
       <Head title="식단표" />
       <main className="main">
         <WeekTabs items={weeks} value={wk} onPick={(k) => { setWk(k); setPick(null); }} />
+        {menu.isError && <div className="row" role="alert"><p className="cap">최신 식단을 모두 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void menu.refetch()}>다시 불러오기</button></div>}
         {menu.data.length > 0 && (
           <div role="tablist" aria-label="요일" style={{ display: "grid", gridTemplateColumns: `repeat(${menu.data.length}, 1fr)`, gap: 6 }}>
             {menu.data.map((m) => {
@@ -118,6 +119,7 @@ export function MealsV2() {
                   </li>
                 ))}
               </ul>
+              {day.morning && <div className="row" style={{ gap: 10 }}><span className="cap" style={{ width: 52 }}>오전 간식</span><span style={{ fontWeight: 600 }}>{day.morning.replace(ALLERGY_RE, "")}</span></div>}
               <div className="row" style={{ gap: 10, paddingTop: 10, borderTop: ".5px solid var(--sep)", fontSize: 15 }}><span className="cap" style={{ width: 52 }}>오후 간식</span><span style={{ fontWeight: 600 }}>{day.snack.replace(ALLERGY_RE, "")}</span></div>
               {nums.length > 0 && (
                 <div className="chips" aria-label="알레르기 표시">
@@ -127,7 +129,7 @@ export function MealsV2() {
             </div>
           </section>
         ) : (
-          !menu.isLoading && <p className="cap">{wk === "0" ? "등록된 식단표가 없어요" : `${weeks.find((w) => w.k === wk)?.label} 식단표가 없어요`}</p>
+          !menu.isLoading && !menu.isError && <p className="cap">{wk === "0" ? "등록된 식단표가 없어요" : `${weeks.find((w) => w.k === wk)?.label} 식단표가 없어요`}</p>
         )}
       </main>
     </>
@@ -509,7 +511,7 @@ export function MeV2() {
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"] as const;
 export function NoticesV2() {
   const { user } = useSession();
-  const docs = useDocuments();
+  const docs = useDocuments(true);
   const [up, setUp] = useState(false);
   const [toastEl, toast] = useToast();
   const [more, setMore] = useState<string[]>([]);
@@ -526,6 +528,7 @@ export function NoticesV2() {
     <>
       <Head title="가정통신문" right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
       <main className="main">
+        {docs.isError && <div className="row" role="alert"><p className="cap">자료를 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void docs.refetch()}>다시 불러오기</button></div>}
         {held.length > 0 && (
           <Group title="게시 보류">
             <section className="card flush"><div className="list">

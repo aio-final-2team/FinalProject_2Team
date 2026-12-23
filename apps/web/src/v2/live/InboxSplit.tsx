@@ -1,11 +1,11 @@
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { useParams } from "react-router";
 import { V2Frame } from "../V2Screen";
-import { Empty } from "./InboxV2";
 
 const InboxV2 = lazy(() => import("./InboxV2"));
 const ThreadV2 = lazy(() => import("./ThreadV2"));
 
+/* 12/24 성주: 오른쪽 빈 칸은 카드 없이 배경 위 한 줄로(떠 보이는 상자 뺌) */
 /* 12/23 성주: PC(1024 이상)에서는 옛 받은함처럼 왼쪽 목록 + 오른쪽 상세를 함께 보인다. 폰·태블릿은 지금처럼 목록 → 상세로 넘어간다.
    주소는 그대로 /teacher/inbox, /teacher/inbox/:cardId라 새로 고쳐도 같은 글이 열린다 */
 const Q = "(min-width: 1024px)";
@@ -21,7 +21,7 @@ export default function InboxSplit() {
       <div className="scr list"><Suspense fallback={null}><InboxV2 /></Suspense></div>
       <div className="scr detail">
         <Suspense fallback={null}>
-          {cardId ? <ThreadV2 key={cardId} /> : <div className="main" style={{ justifyContent: "center" }}><Empty title="왼쪽에서 글을 골라 주세요" mood="empty" /></div>}
+          {cardId ? <ThreadV2 key={cardId} /> : <div className="pick-hint"><img src="/v2/on.svg" alt="" width={28} height={28} /><p>글을 고르면 여기에 열려요</p></div>}
         </Suspense>
       </div>
     </div>

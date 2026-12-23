@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -48,7 +48,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["v2-day-records"] }),
   });
-  const { day, upload } = useClassPhotos(cls, date ?? today);
+  const { upload } = useClassPhotos(cls, date ?? today);
   const file = useRef<HTMLInputElement>(null);
   const [up, setUp] = useState(0);
   /* 12/22 사진 올리기(캔버스 V2T09Pick 느낌): 폰 선택 창에서 고른 뒤 시트 안에서 큰 미리보기 + 번호 격자로 고르고 [N장 올리기].
@@ -77,7 +77,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
   };
   const send = () => {
     const fs = onList.map((x) => x.f);
-    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); nav(`/teacher/photos/faces?return=upload${date && date !== today ? `&date=${date}` : ""}`, { replace: true }); onClose(); } });
+    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); nav(`/teacher/photos${date && date !== today ? `?date=${date}` : ""}`, { replace: true }); onClose(); /* 12/23 올린 뒤엔 사진 화면(집)으로, 확인은 거기서 */ } });
   };
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
@@ -89,7 +89,6 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <p className="hl dp" style={{ fontSize: 20 }}>{tab === "photo" ? "사진 올리기" : "기록 남기기"}</p>
-            {tab === "photo" && <p className="cap num">1 / 5 · 사진 올리기</p>}
           </div>
           <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
@@ -131,7 +130,6 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
                   <span>+ 사진 고르기<br /><span className="cap" style={{ fontWeight: 400 }}>한 번에 20장까지</span></span>
                 </button>
                 <p className="cap" role="status" style={up ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{up ? `${up}장 올렸어요` : "보내기 전엔 가정에 보이지 않아요."}</p>
-                <Link to="/teacher/photos" replace className="btn" style={{ flex: "none", height: 48 }} onClick={onClose}>사진 보기{day.data?.items.length ? ` · ${day.data.items.length}장` : ""}</Link>
               </>
             ) : (
               <>
