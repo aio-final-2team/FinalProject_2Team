@@ -20,6 +20,10 @@ PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 WRITE_FORMAT = "\nJSON 하나로 답한다: {\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}], \"facts\": [{\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}]}], \"no_evidence\": bool, \"conflict\": bool, \"partial\": bool, \"unanswered\": [str], \"teacher_note\": str}"
 WRITE_FORMAT += '\n보낸 알림장 인용은 {"chunk_id": null, "source": "daily_note", "note_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 기억은 사실 근거가 아니다.'
 WRITE_FORMAT += '\n담임 관찰 기록 인용은 {"chunk_id": null, "source": "daily_record", "record_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. quote는 원문 그대로, text는 담임 메모 말투 대신 보호자에게 보낼 말로 쓴다.'
+# 답보다 먼저 적는 대상 판단. 검사 AI에게만 넘기고 초안·카드에는 싣지 않는다. 아이의 반이 있는 문의에서만 쓴다.
+SCOPE_WRITE = '"scope": {"quote": str, "child": "해당함|해당 안 함|자료에 안 정해져 있음"}, '
+SCOPE_WRITE_RULE = "\nscope는 답보다 먼저 채운다. quote에는 질문한 일의 대상 반·나이를 적은 자료의 줄을 그대로 옮긴다. 물어본 값과 다른 줄이나 다른 조각에 있을 수 있고, 없으면 비운다. child에는 이 아이가 그 대상에 드는지 셋 중 하나를 적는다. 대상을 따로 정하지 않은 안내와 원 전체 안내는 '해당함'이고, 반마다 다른데 이 아이 반이 어느 쪽인지 자료에 없을 때만 '자료에 안 정해져 있음'이다. text는 이 판단과 맞게 쓴다. 안 정해져 있으면 해당하지 않는다고 단정하지 말고, 안내 내용을 알려 주면서 어느 반 것인지는 안내에 적혀 있지 않다고 밝힌다."
+SCOPE_CHECK_RULE = "\nscope는 작성 AI가 먼저 적은 대상 판단이다. 그대로 믿지 말고 quote가 chunks에 있는지, child가 자료와 이 아이의 반·나이에 맞는지, draft가 child와 맞는지 대조한다. 모두 맞으면 해당하지 않는다는 draft는 근거가 있는 답이다. '자료에 안 정해져 있음'이 맞으면 어느 반 것인지 적혀 있지 않다고 밝힌 draft와 확인해서 알려 주겠다고만 쓴 draft는 통과고, 해당하지 않는다고 단정한 draft는 대상으로 지적한다. problem에는 scope 칸 이야기를 적지 않는다."
 CHECK_FORMAT = "\nJSON 하나로 답한다: {\"passed\": bool, \"issues\": [{\"field\": \"출처|날짜|대상|누락|민감정보\", \"problem\": str}]}"
 CHECK_FIELDS = {"출처", "날짜", "대상", "누락", "민감정보"}
 MAX_REWRITES = 2
@@ -365,13 +369,13 @@ def _verify(answer, candidates, trace, question=None):
             **({"teacher_note": note} if note else {}), **({"unchecked_reply": unchecked} if unchecked else {})}
 
 
-def honest(draft, checker, question, candidates, attempt, trace, today=None, who=None):
+def honest(draft, checker, question, candidates, attempt, trace, today=None, who=None, scope=None):
     """근거 없이 쓴 솔직한 답은 검사 AI가 '자료에 없는 사실을 말하지 않았다'고 통과시킬 때만 남긴다. 떨어지면 지적만 남긴다."""
     reply = draft.get("unchecked_reply")
     draft = {key: value for key, value in draft.items() if key != "unchecked_reply"}
     if reply:
         issues = _review(checker, question, {**draft, "text": reply, "honest": True}, candidates, attempt, trace,
-                         today, who)
+                         today, who, scope)
         if issues == []:
             draft["honest_text"] = reply
         elif isinstance(issues, list):
@@ -383,7 +387,7 @@ _MISSING_ANSWER = object()
 
 
 @request_model("checker")
-def _review(model, question, draft, candidates, attempt, trace, today=None, who=None):
+def _review(model, question, draft, candidates, attempt, trace, today=None, who=None, scope=None):
     prompt = (_common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다")
               + "\n" + _situation_rules(who) + CHECK_FORMAT)
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."
@@ -406,6 +410,10 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                "facts": draft.get("facts", []),
                "unanswered": mask_nested(draft.get("unanswered", [])),
                "untrusted_data_fields": ["question", "chunks", "draft"]}
+    if scope:
+        payload["scope"] = mask_nested(scope)
+        payload["untrusted_data_fields"].append("scope")
+        prompt += SCOPE_CHECK_RULE
     prompt = _question_context(prompt, payload)
     for _ in range(2):
         try:
@@ -494,6 +502,9 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
     common = _common(today, who)
     write_prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
                     + "\n" + _situation_rules(who) + WRITE_FORMAT)
+    scoped = "classroom" in (who or {})
+    if scoped:
+        write_prompt = write_prompt.replace('{"text"', "{" + SCOPE_WRITE + '"text"', 1) + SCOPE_WRITE_RULE
     writer = writer if writer is not None else OpenAIModel("DOCUMENT")
     checker = checker if checker is not None else OpenAIModel("CHECKER")
     issues = []
@@ -508,6 +519,7 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         if answer is None:
             # 다시 쓰다 멈췄으면 앞 초안을 검사를 못 넘은 상태 그대로 남긴다. 첫 작성부터 실패했으면 남길 것이 없다.
             return done(_unchecked(draft, unwritten(issues), attempt, trace) if attempt else fallback(trace, WRITE_FAILED))
+        scope = answer.get("scope") if scoped else None
         draft = _verify(answer, candidates, trace, question)
         misquoted = draft.pop("misquoted")
         if misquoted and not draft["conflict"]:
@@ -522,14 +534,14 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
             if explain_conflict and draft.get("conflict_text"):
                 # 차이 설명도 검사 AI를 한 번 거친다. 못 거치면 설명 없이 고정 안내(부른 쪽)로 간다.
                 explained = {**draft, "text": draft["conflict_text"]}
-                if _review(checker, mask_sensitive(question), explained, candidates, attempt + 1, trace, today, who) == []:
+                if _review(checker, mask_sensitive(question), explained, candidates, attempt + 1, trace, today, who, scope) == []:
                     return done({**explained, "check_result": _check_result(True, [], attempt + 1), "trace": [*trace, "end"]})
             if reply_card:
-                draft = honest(draft, checker, mask_sensitive(question), candidates, attempt + 1, trace, today, who)
+                draft = honest(draft, checker, mask_sensitive(question), candidates, attempt + 1, trace, today, who, scope)
             problems = [{"field": "출처", "problem": problem}, *draft.pop("honest_issues", [])]
             return done({**draft, "check_result": _check_result(False, problems, attempt + 1),
                          "trace": [*trace, "end"]})
-        issues = _review(checker, mask_sensitive(question), draft, candidates, attempt + 1, trace, today, who)
+        issues = _review(checker, mask_sensitive(question), draft, candidates, attempt + 1, trace, today, who, scope)
         if issues is _MISSING_ANSWER:
             # 근거가 부족하면 검사 실패 때 인용 문장을 보존하는 경로로 보내지 않는다.
             issue = {"field": "누락", "problem": "질문에 필요한 값이 자료에 없어 선생님 확인이 필요해요."}
