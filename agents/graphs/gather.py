@@ -12,7 +12,7 @@ toolbox.tasks(교직원 질문에서 AI가 고른 업무 카드)가 차면 더 �
 import json
 import logging
 
-from agents.graphs.answer import HANDLED, PERSONAL, _common, _evidence_key, _prompt, day_label
+from agents.graphs.answer import HANDLED, PERSONAL, _common, _evidence_key, _prompt, day_label, with_related
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.graphs.search_audit import gathered
@@ -74,7 +74,8 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
                               for key, value in entry.items()} for entry in summary],
                    "round": round_no, "untrusted_data_fields": ["question", "found"]}
         try:
-            answer = model.json(prompt, json.dumps(payload, ensure_ascii=False, default=str))
+            asking = with_related(prompt, payload, "그 일의 자료를 찾고, related_questions에 답할 자료를 따로 찾지 않는다.")
+            answer = model.json(asking, json.dumps(payload, ensure_ascii=False, default=str))
         except ModelError:
             trace.append("gather:failed")
             return gathered(toolbox, "reply", round_no, called, summary)

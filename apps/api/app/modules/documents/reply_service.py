@@ -4,6 +4,7 @@ from app.modules.memories.records import draft_run, dialogue_input, observed_mod
 from app.modules.memories.prompt_policy import dialogue as compact_dialogue
 import logging
 from datetime import date
+from functools import wraps
 
 from sqlalchemy import text
 
@@ -29,6 +30,7 @@ from app.modules.requests import ports as requests, redraft, supervisor
 from app.modules.requests import audit
 
 log = logging.getLogger(__name__)
+EARLIER_MAX = 300  # 앞글은 질문이 가리키는 일을 알 만큼만 준다(글자 수)
 
 __all__ = ["calendar", "documents", "forecast", "law_article", "save_public_source", "draft_answer"]
 
@@ -97,6 +99,79 @@ def request_input(conn, incident):
     return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id, _memory_dialogue=rows)
 
 
+def earlier_text(conn, incident, item, req):
+    """이 질문보다 앞에 보호자가 쓴 글. "그날 주차도 되나요?"가 무슨 날인지 알게 한다.
+    접수가 보통 문의·민원이라고 적어 둔 조각만 준다. 투약·귀가·건강처럼 코드가 답하는 조각과 분류 기록이 없는 글은 뺀다."""
+    if not item.evidence_span or not item.evidence_span[0]:  # 맨 앞 질문이다
+        return ()
+    rows = conn.execute(text("""
+        SELECT d.input_version=:version AND d.seq=:seq AND d.work_type=:job AS own,
+               d.work_type,d.evidence_start,d.evidence_end,e.detail->'flags' AS flags
+        FROM agent_dispatch d LEFT JOIN events e ON e.request_id=:rid AND e.action='assigned'
+          AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags'
+        WHERE d.org_id=:org AND d.incident_id=:rid AND d.seq IS NOT NULL AND d.input_version<=:version
+        ORDER BY d.evidence_start,d.evidence_end
+    """), dict(org=incident.org_id, rid=incident.incident_id, version=incident.input_version,
+               seq=item.seq, job=item.work_type)).mappings().all()
+
+    def plain(row):
+        flags = row["flags"] or {}
+        return (row["work_type"] in RECLASSIFY_TYPES and flags.get("risk_level") == "normal"
+                and flags.get("urgency") != "urgent" and not flags.get("out_of_scope_kind") and not flags.get("by_hand")
+                and flags.get("child_info", "missing" if row["work_type"] == "inquiry" else None) is None)
+
+    size = len(req["body"])
+    spans = [(plain(r), r["evidence_start"] or 0, size if r["evidence_end"] is None else r["evidence_end"])
+             for r in rows if not r["own"]]
+    masked, begin, asked = supervisor.safe_body(req["body"]), item.evidence_span[0], []
+    for row in req["_memory_dialogue"]:  # 원문 위치는 메시지를 줄바꿈 하나로 이은 글 기준이다
+        first = asked[-1][1] + 1 if asked else 0
+        asked.append((first, first + len(row["body"]), row["sender_role"] == "parent"))
+    found = []
+    for ok, start, end in spans:
+        if not ok or any(not other and a < end and start < b for other, a, b in spans):
+            continue
+        for a, b, parent in asked:
+            piece = masked[max(a, start):min(b, end, begin)].strip() if parent else ""
+            if piece and piece not in found:
+                found.append(piece)
+    kept, left = [], EARLIER_MAX
+    for piece in reversed(found):  # 가까운 글부터 담는다
+        if left <= 0:
+            break
+        kept.insert(0, piece[-left:])
+        left -= len(piece)
+    return tuple(kept)
+
+
+def read_earlier(conn, incident, item, req):
+    """자료 찾기·쓰기·검사가 함께 볼 앞글을 정한다. 묶인 질문에 이미 받은 곁의 글은 그대로 두고 겹치지 않게 더한다."""
+    beside = writing.related_questions.get()
+    known = {piece.strip() for piece in beside}
+    earlier = [piece for piece in earlier_text(conn, incident, item, req) if piece not in known]
+    if earlier:
+        names = ports.other_child_names(conn, req)
+        writing.related_questions.set(tuple(supervisor.mask_request_names([*earlier, *beside], names)))
+
+
+def keeps_related(draft):
+    """초안 하나에서 정한 앞글이 다음 초안으로 넘어가지 않게 한다."""
+    @wraps(draft)
+    def run(*args):
+        token = writing.related_questions.set(writing.related_questions.get())
+        try:
+            return draft(*args)
+        finally:
+            writing.related_questions.reset(token)
+    return run
+
+
+def _queries(body):
+    """정해진 검색에 쓸 글. 앞글이 있으면 질문만으로 한 번, 앞글을 붙여 한 번 찾는다."""
+    related = " ".join(writing.related_questions.get())
+    return [query.strip()[-tools.MAX_QUERY:] for query in ([body, f"{related} {body}"] if related else [body])]
+
+
 def _personal(conn, scope, sources, *, lock=False):
     """도구가 돌려준 개인 근거는 날짜와 참조 ID만 사용해 주인에게 다시 읽는다."""
     readers = {"daily_note": notes.daily_notes, "daily_record": notes.child_records, "care_request": notes.care}
@@ -131,8 +206,7 @@ def _searched(conn, scope, req, sources):
     job, org = req["type"], scope.org_id
     allowed, groups = tools.allowed_doc_types(job), []
     if _unsearched(sources):
-        query = req["body"].strip()[-tools.MAX_QUERY:]
-        groups = [documents(conn, org, scope, job, kind, query) for kind in allowed]
+        groups = [documents(conn, org, scope, job, kind, query) for query in _queries(req["body"]) for kind in allowed]
         if job == "inquiry" and not sources:
             days = answer.asked_days(req["body"], answer.asked_on(req))
             for day in days:
@@ -200,6 +274,7 @@ def _correction(incident, item, sources):
 
 
 @draft_run("reply", "request")
+@keeps_related
 def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> RoleResult:
     job, scope = item.work_type, incident.scope
     if job == "correction":
@@ -219,11 +294,13 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             body = body[slice(*item.evidence_span)]
         body = dialogue_window(compact_dialogue(req, body))[1]
         dialogue_input(req, body)
+        whole = dict(req)
         names = ports.other_child_names(conn, req)
         req.update(body=body, type=job)
         if (private := writing.child_info.get()) and scope.child_id:
             result = private_reply.reply(conn, scope, req, *private, sources)
             return _card(item, scope, req, result)
+        read_earlier(conn, incident, item, whole)
         masked = dict(req, body=supervisor.mask_request_names(body, names))
         # 담당이 원 자료나 아이 기록을 하나도 못 모았으면 legacy처럼 자료 찾는 AI가 검색어(날짜 포함)를 정한다. 모델은 트랜잭션 밖에서 부른다.
         gather_first = _unsearched(sources) and writing.gather_on()
@@ -252,10 +329,11 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
 
     def more():
         """질문 글로 이 업무에 허용된 모든 종류를 다시 찾아 새 조각만 준다. 앞서 고른 종류나 검색어가 빗나갔을 때 쓴다."""
-        seen, query = {c["chunk_id"] for c in candidates}, masked["body"].strip()[-tools.MAX_QUERY:]
+        seen = {c["chunk_id"] for c in candidates}
         try:
             with transaction() as conn:
-                groups = [documents(conn, scope.org_id, scope, job, kind, query) for kind in tools.allowed_doc_types(job)]
+                groups = [documents(conn, scope.org_id, scope, job, kind, query)
+                          for query in _queries(masked["body"]) for kind in tools.allowed_doc_types(job)]
         except Exception as error:  # noqa: BLE001 - 덤으로 하는 찾기라, 실패하면 이미 쓴 답으로 끝낸다
             log.warning("자료 다시 찾기 실패 error_type=%s", type(error).__name__)
             return []

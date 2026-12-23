@@ -246,8 +246,9 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     names = other_child_names(conn, dict(org_id=org, child_id=incident.scope.child_id))
                     related = {}
                     for group in bundles:
-                        texts = {i: masked[slice(*i.evidence_span)] for i in group if i in claims}
-                        for item in texts:
+                        # 투약·귀가·건강처럼 코드가 답하는 조각은 다른 질문의 문맥으로도 AI에 보내지 않는다.
+                        texts = {i: masked[slice(*i.evidence_span)] for i in group if i in claims and not initial[i].get("child_info")}
+                        for item in group:
                             related[item] = tuple(t for i, t in texts.items() if i != item)
                     inputs = dict(inputs, related=related, model_names=names)
             pending = defaultdict(dict)

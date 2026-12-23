@@ -20,7 +20,8 @@ ANSWER = dict(text="12월 24일부터예요.", evidence=[dict(chunk_id=1, quote=
 
 def run(ports, *pieces):
     model = Mock()
-    model.json.return_value = dict(items=[dict(quote=safe_body(q), work_type=kind) for q, kind in pieces])
+    model.json.return_value = dict(child_info=None, items=[dict(quote=safe_body(q), work_type=kind, child_info=None)
+                                                           for q, kind in pieces])
     return dispatch(EVENT, ports, Claim(RID, 1), lease_until=None, supervisor=model, parallel=False,
                     body=" ".join(q for q, _ in pieces))
 
