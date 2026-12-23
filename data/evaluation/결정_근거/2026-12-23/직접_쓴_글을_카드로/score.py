@@ -1,6 +1,11 @@
-"""저장된 결과를 다시 세어요. AI는 안 써요. python score.py"""
+"""저장된 결과를 다시 세어요. AI는 안 써요.
+
+python score.py          정답을 바로잡은 값(D02·F14)
+python score.py 처음판정   처음 판정 그대로 센 값
+"""
 
 import json
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -9,7 +14,13 @@ NOT_FOUND, TWO_SOURCES = "자료에서 못 찾았어요", "자료마다 내용�
 
 
 def read(name):
-    return [json.loads(line) for line in (HERE / name).read_text(encoding="utf-8").splitlines()]
+    """정답이 원 자료와 맞지 않던 두 글(D02·F14)은 바로잡은 판정으로 바꿔 읽어요. 저장된 처음 판정은 그대로 둬요."""
+    rows = [json.loads(line) for line in (HERE / name).read_text(encoding="utf-8").splitlines()]
+    if "처음판정" in sys.argv[1:]:
+        return rows
+    fixed = {(number, one["답"]): one["맞음"] for number, case in
+             json.loads((HERE / "바로잡은_판정.json").read_text(encoding="utf-8")).items() for one in case["판정"]}
+    return [{**row, "맞음": fixed[row["번호"], row["답"]]} if row["번호"] in ("D02", "F14") and "맞음" in row else row for row in rows]
 
 
 def kind(row):
