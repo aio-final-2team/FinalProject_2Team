@@ -15,7 +15,7 @@ from agents.graphs.answer_audit import request_model
 from agents.graphs.missed_reads import RULE as MISSED_RULE, missed_reads
 from agents.guardrails.injection import suspicious_chunk
 from agents.graphs.search_audit import gathered
-from agents.guardrails.sensitive import SENSITIVE, mask_nested, mask_sensitive
+from agents.guardrails.sensitive import PHONE, SENSITIVE, mask_nested, mask_sensitive
 
 NO_ANSWER = "자료에서 확인되지 않아 선생님 확인이 필요해요."
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -97,6 +97,19 @@ def _model_candidates(candidates):
             for chunk in candidates]
 
 
+def masked_candidates(candidates):
+    """원이 올린 공식 자료의 전화번호는 원문 그대로 둔다. 가리면 그 줄의 인용이 원문과 달라 답이 버려진다. 개인 근거는 모두 가린다."""
+    return [mask_nested(chunk, phones=chunk.get("source") not in PERSONAL) for chunk in candidates]
+
+
+def exposes(draft, candidates=()):
+    """초안에 민감정보 형식이 있나. 이 답이 인용한 공식 자료에 글자 그대로 있는 전화번호는 원이 안내한 번호다."""
+    cited = {_evidence_key(entry) for entry in draft.get("evidence") or ()}
+    official = [c["content"] for c in candidates if c.get("source") not in PERSONAL and _evidence_key(c) in cited]
+    return any(not (PHONE.fullmatch(found[0]) and any(found[0] in content for content in official))
+               for found in SENSITIVE.finditer(draft.get("text") or ""))
+
+
 NOTE_MAX = 300
 CARE_NOTE = "투약·귀가 요청 기록을 보고 서버가 쓴 글이에요."
 # AI를 부르지 못했을 때 코드가 아는 사실. 담임 카드의 '확인해 주세요'에 그대로 보인다.
@@ -160,13 +173,13 @@ REQUOTE = {"field": "출처", "problem": "인용문이 자료 조각과 글자 �
 CHECK_FAILED = "검사하지 못했어요."
 
 
-def kept_text(draft, issues=()):
+def kept_text(draft, issues=(), candidates=()):
     """검사만 못 넘은 초안에서 담임에게 남길 글. 인용이 확인된 글만 남긴다.
     근거 없음·자료 충돌·민감정보는 선이라 비운다(빈 글이면 담임이 직접 쓴다)."""
     text = draft.get("text") or ""
     if not draft.get("evidence") or draft.get("conflict") or (draft.get("no_evidence") and not draft.get("partial")):
         return ""
-    if SENSITIVE.search(text) or any(isinstance(issue, dict) and issue.get("field") == "민감정보" for issue in issues):
+    if exposes(draft, candidates) or any(isinstance(issue, dict) and issue.get("field") == "민감정보" for issue in issues):
         return ""
     return text.strip()
 
@@ -177,10 +190,10 @@ def unwritten(issues=()):
             {"field": "출처", "problem": WRITE_FAILED}]
 
 
-def _unchecked(draft, issues, attempt, trace):
+def _unchecked(draft, issues, attempt, trace, candidates=()):
     """검사 한도·검사 실패. 글을 지우지 않고 불합격 표시와 지적을 붙여 돌려준다. 남길 글이 없으면 예전처럼 고정 문구."""
     check = _check_result(False, issues, attempt)
-    text = kept_text(draft, issues)
+    text = kept_text(draft, issues, candidates)
     if not text:
         return {**fallback(trace), "check_result": check,
                 **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {})}
@@ -460,7 +473,7 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
             continue
         if not result["passed"] and not issues:
             continue
-        if SENSITIVE.search(draft["text"]) and not any(i["field"] == "민감정보" for i in issues):
+        if exposes(draft, candidates) and not any(i["field"] == "민감정보" for i in issues):
             issues = [*issues, {"field": "민감정보", "problem": "초안에 민감정보 형식이 있어 담임 확인이 필요해요."}]
         return issues
     return None
@@ -548,7 +561,7 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                                                     "untrusted_data_fields": ["question", "chunks", "memories", "prior_answer", "preferences"]}, trace)
         if answer is None:
             # 다시 쓰다 멈췄으면 앞 초안을 검사를 못 넘은 상태 그대로 남긴다. 첫 작성부터 실패했으면 남길 것이 없다.
-            return done(_unchecked(draft, unwritten(issues), attempt, trace) if attempt else fallback(trace, WRITE_FAILED))
+            return done(_unchecked(draft, unwritten(issues), attempt, trace, candidates) if attempt else fallback(trace, WRITE_FAILED))
         scope = answer.get("scope") if scoped else None
         draft = _verify(answer, candidates, trace, question, tell_rest)
         misquoted = draft.pop("misquoted")
@@ -578,8 +591,8 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
             return done({**fallback(trace), "partial": False, "check_result": _check_result(False, [issue], attempt + 1),
                          **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {})})
         if issues is None:  # 검사 AI가 답하지 못했다. 인용까지 확인된 글은 남긴다
-            return done(_unchecked(draft, [{"field": "출처", "problem": CHECK_FAILED}], attempt + 1, trace))
+            return done(_unchecked(draft, [{"field": "출처", "problem": CHECK_FAILED}], attempt + 1, trace, candidates))
         if not issues:
             return done({**draft, "check_result": _check_result(True, [], attempt + 1),
                          "trace": [*trace, "end"]})
-    return done(_unchecked(draft, issues, MAX_REWRITES + 1, trace))
+    return done(_unchecked(draft, issues, MAX_REWRITES + 1, trace, candidates))

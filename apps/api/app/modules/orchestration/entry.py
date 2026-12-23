@@ -17,7 +17,6 @@ from agents.graphs.dispatch import _save, dispatch
 from agents.graphs.role_tools import SourceClassifier, stopped
 from agents.graphs.role_worker import consultation_items, run_worker
 from agents.guardrails import refusal
-from agents.guardrails.sensitive import mask_nested
 from agents.llm import feature, keep_trace
 from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
@@ -292,7 +291,7 @@ def _extra_reply(event, item, sources):
         candidates = reply_service._candidates(conn, event.scope, req, sources)
     about = supervisor.about(req)
     writer, checker = (reply_service.answer_model(site, about) for site in ("답 쓰기", "답 검사"))
-    draft = answer.write_answer(body, mask_nested(candidates), writer, checker, today=documents.asked_on(req),
+    draft = answer.write_answer(body, answer.masked_candidates(candidates), writer, checker, today=documents.asked_on(req),
                                 who=documents.request_who(req), reply_card=True)
     return RoleResult(item, (CardDraft("reply_draft", item.work_type, dict(draft, text=answer.card_text(draft))),))
 

@@ -123,7 +123,9 @@ def view(user, row):
     if (row["work_type"] == "event_check" and row["kind"] == "director_report") or row["work_type"] == "correction":
         event = dict(document_id=row.get("document_id"), document_title=mask_sensitive(row.get("document_title") or ""),
                      conflicts=mask_nested(row.get("conflicts") or payload.get("conflicts") or []))
-    return dict(id=row["id"], version=row["version"], kind=row["kind"], reason=mask_sensitive(reason),
+    return dict(id=row["id"], version=row["version"], kind=row["kind"],
+                # 답변 글은 저장할 때 인용한 공식 자료의 전화번호만 남기고 가렸다(review_payload)
+                reason=mask_sensitive(reason, phones=row["kind"] == "reply_draft"),
                 child_name=mask_sensitive(row["child_name"]) if row.get("child_name") else None,
                 request_preview=(request_preview(payload.get("text") or "") if row["work_type"] == "correction"
                                  else row.get("request_preview")), event_check=event,

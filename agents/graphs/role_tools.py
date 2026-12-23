@@ -259,7 +259,7 @@ class Toolbox:
             self.empty_reads.append(dict(tool=name, date=args.get("date") or str(self.incident.scope.today)))
         if isinstance(value, list):
             value = [row for row in value if not suspicious_chunk(str(row))]
-        value = None if suspicious_chunk(str(value)) else mask_nested(value)
+        value = None if suspicious_chunk(str(value)) else mask_nested(value, phones=name in ("documents", "forecast", "law_article"))
         if name in CHILD_TOOLS and job == "inquiry" and value == []:
             # 조회를 마쳤으나 비어 있으면 기본 검색으로 오늘의 다른 기록을 끌어오지 않는다.
             self.sources.append(dict(tool=name, date=args.get("date"), count=0))

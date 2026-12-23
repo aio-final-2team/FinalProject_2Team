@@ -33,7 +33,13 @@ def review_payload(kind, payload):
     ids = payload.get("evidence_ids")
     if isinstance(ids, list) and all(type(i) in (int, str) for i in ids):
         result["evidence_ids"] = ids
-    return mask_nested(result)
+    if kind != "reply_draft":
+        return mask_nested(result)
+    from agents.graphs.answer import exposes
+
+    # 인용한 공식 자료의 전화번호만 든 답은 그대로 둔다. 그 밖의 민감정보 형식이 하나라도 있으면 지금처럼 모두 가린다.
+    quoted = [dict(entry, content=entry["quote"]) for entry in payload.get("evidence") or () if entry.get("quote")]
+    return mask_nested(result, phones=not exposes(payload, quoted))
 
 
 def _target(conn, org_id, dispatch_id):
