@@ -88,13 +88,39 @@ def test_classroom_name_is_protected_while_other_child_name_is_masked():
     wrapped = NameModel(model, ["햇님반", "바다"], protected=protected_names(who))
     from app.modules.requests.supervisor import SupervisorModel
 
-    assert SupervisorModel(model, ["햇님반", "바다"], target={"child_name": "햇님반"},
-                           classroom="햇님반").protected == ("햇님반", "햇님반")
+    assert SupervisorModel(model, ["바다"], target={"child_name": "새봄이"},
+                           classroom="햇님반").protected == ("새봄이", "햇님반")
 
     wrapped.json(answer._common(ASKED, who), json.dumps({"text": "햇님반 자료", "other": "바다"}, ensure_ascii=False))
 
     sent = model.calls[0][0] + json.dumps(model.calls[0][1], ensure_ascii=False)
     assert "햇님반" in sent and "바다" not in sent
+
+
+def test_other_child_named_like_the_classroom_is_still_masked():
+    """반 이름이 '바다'이고 다른 아이도 '바다'면, 반 이름을 지키려다 그 아이 이름이 나가면 안 돼요."""
+    from app.modules.requests.supervisor import RequestModel
+
+    who = {"role": "학부모", "child": "새봄이", "classroom": "바다", "age_group": 5}
+    model = Model({"text": "확인했어요."})
+    RequestModel(model, ["바다"], protected=protected_names(who)).json(
+        answer._common(ASKED, who), json.dumps({"question": "바다가 새봄이를 밀었어요"}, ensure_ascii=False))
+    sent = model.calls[0][0] + json.dumps(model.calls[0][1], ensure_ascii=False)
+    assert "바다" not in sent and "새봄이" in sent
+
+
+def test_staff_question_keeps_date_and_supply_rules_without_the_child_rule():
+    """교직원이 '햇님반 소풍 준비물'을 물으면 이 아이의 반과 맞춰 볼 수 없어요. 1번 규칙만 빼요."""
+    parent, staff = answer._situation_rules(WHO), answer._situation_rules({"role": "교직원"})
+    assert "1. 질문이 당연하게" in parent and "1. 질문이 당연하게" not in staff
+    assert all(rule in parent and rule in staff for rule in ("2. 자료 본문의 마감일", "3. 행사 준비물"))
+    chunk = {**CHUNK, "content": "햇님반 안내예요."}
+    writer = Model({"text": "안내예요.", "evidence": [{"chunk_id": 9, "quote": "햇님반 안내예요."}],
+                    "no_evidence": False, "conflict": False})
+    checker = Model({"passed": True, "issues": []})
+    answer.write_answer("햇님반 안내가 뭐예요?", [chunk], writer, checker, who={"role": "교직원"})
+    assert all(staff in model.calls[0][0] and "1. 질문이 당연하게" not in model.calls[0][0]
+               for model in (writer, checker))
 
 
 def test_extra_reply_uses_day_the_request_arrived(monkeypatch):

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
-import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem } from "@/api/care";
+import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem, type CareType } from "@/api/care";
 import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
@@ -17,7 +17,7 @@ const TYPE = { pickup: { label: "귀가", icon: "handover" }, medication: { labe
  * 투약 완료는 원문을 다시 보는 시트(투약 5R), 귀가 완료는 카드 안에서(4B). 주의 요청이 있는 탭에는 분홍 점.
  * 보호자가 새 글을 쓰거나 입력을 고치면 판이 바뀌어 409가 난다 (문서 3.27). 학부모가 취소한 요청은 status_label이 '취소함'으로 온다.
  */
-export function CareSection({ classroomId, all }: { classroomId?: string; all?: boolean }) {
+export function CareSection({ classroomId, all, initialType = "pickup", request }: { classroomId?: string; all?: boolean; initialType?: CareType; request?: string | null }) {
   const q = useCareRequests(classroomId, all);
   const decide = useCareDecision();
   const toast = useToast();
@@ -30,7 +30,13 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
   const [reason, setReason] = useState("");
   const [results, setResults] = useState<Record<string, string>>({});
 
-  const [tab, setTab] = useState<"pickup" | "medication">("pickup");
+  const [tab, setTab] = useState<CareType>(initialType);
+  const [target, setTarget] = useState(request);
+  useEffect(() => {
+    if (target && q.data) {
+      document.getElementById(`care-request-${target}`)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [target, q.data]);
   const isOpen = (c: CareItem) => c.status === "received" || c.status === "assigned";
   const everything = q.data ?? [];
   const list = everything.filter((c) => c.type === tab);
@@ -97,7 +103,7 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
   const row = (c: CareItem, action?: React.ReactNode) => {
     const w = warn(c);
     return (
-      <li key={c.id} className="grid gap-2 px-3 py-3 [&+&]:border-t [&+&]:border-sep">
+      <li key={c.id} id={`care-request-${c.id}`} className={`grid gap-2 px-3 py-3 [&+&]:border-t [&+&]:border-sep ${target === c.id ? "bg-tint" : ""}`}>
         <div className="flex items-start gap-3">
           <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-caption font-bold ${c.type === "medication" ? "bg-lav-tint text-lav" : "bg-tint text-accent-ink"}`}>{TYPE[c.type].label}</span>
           <span className="min-w-0 flex-1">
@@ -130,7 +136,7 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
     <section className="mt-5" aria-label="귀가·투약 요청">
       <div className="mb-1 flex gap-2" role="tablist" aria-label="요청 종류">
         {TABS.map((t) => (
-          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-footnote font-semibold ${tab === t.k ? "bg-ink text-card" : "bg-card text-ink shadow-card"}`}>
+          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => { setTab(t.k); setTarget(null); }} className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-footnote font-semibold ${tab === t.k ? "bg-ink text-card" : "bg-card text-ink shadow-card"}`}>
             {t.label} <span className="tabular-nums">{t.n}</span>
             {t.dot && <span className="size-1.5 rounded-full bg-[var(--home-pink,#ff7589)]" aria-label="확인이 필요한 요청 있음" />}
           </button>

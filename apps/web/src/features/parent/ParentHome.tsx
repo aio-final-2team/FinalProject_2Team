@@ -36,9 +36,10 @@ export function ParentHome() {
   const reqs = useMyRequests();
   /* 오늘 하원·투약: 진행 중인 요청(없으면 오늘 끝난 것). 문의·상담·민원은 홈에 올리지 않고 요청 탭에서 본다(12/03) */
   const today = kstDate(0);
-  const careOf = (type: "pickup" | "medication"): RequestSummary | undefined => {
+  const careOf = (type: "pickup" | "medication"): RequestSummary[] => {
     const all = (reqs.data?.items ?? []).filter((r) => r.type === type);
-    return all.find((r) => r.status !== "completed" && r.status !== "rejected") ?? all.find((r) => r.status === "completed" && kstDay(r.updated_at) === today);
+    const active = all.filter((r) => r.status !== "completed" && r.status !== "rejected");
+    return active.length ? active : all.filter((r) => r.status === "completed" && kstDay(r.updated_at) === today);
   };
   /* 다자녀: 오늘 알림장이 온 아이를 먼저 보여 주고, 알림장은 그 아이 것만 쓴다(다른 아이 알림장을 첫째 이름 아래에 띄우지 않는다) */
   const kids = me.data?.children ?? [];
@@ -134,8 +135,8 @@ export function ParentHome() {
         <section aria-label="오늘 하원·투약" className="mt-5">
           <h2 className="mb-3 px-1 font-display text-headline font-bold">{kids.length > 1 ? "가족의 하원·투약 요청" : "오늘 확인할 일"}</h2>
           <div className="grid grid-cols-2 gap-2">
-            <CareTile type="pickup" request={careOf("pickup")} />
-            <CareTile type="medication" request={careOf("medication")} />
+            <CareTile type="pickup" requests={careOf("pickup")} />
+            <CareTile type="medication" requests={careOf("medication")} />
           </div>
         </section>
 
@@ -196,8 +197,25 @@ function BusCard({ childId }: { childId: string }) {
   );
 }
 
-/** 오늘 하원·투약 한 칸: 보낸 내용 + 선생님 상태(서버 문구). 진행 막대는 두지 않는다(12/03). 고치기·취소는 요청 상세에서 */
-function CareTile({ type, request }: { type: "pickup" | "medication"; request?: RequestSummary }) {
+/** 오늘 하원·투약: 진행 중인 요청은 모두 보여 주고, 없으면 오늘 끝난 요청을 보여 준다. */
+function CareTile({ type, requests }: { type: "pickup" | "medication"; requests: RequestSummary[] }) {
+  const label = type === "pickup" ? "하원" : "투약";
+  return (
+    <section className="min-w-0 rounded-2xl bg-card p-3.5 shadow-card">
+      <span className="flex items-center gap-2">
+        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-fill text-ink"><Icon name={type === "pickup" ? "handover" : "medication"} className="size-4" /></span>
+        <b className="font-display text-callout">{label}</b>
+      </span>
+      {requests.length ? (
+        <div className="mt-2 divide-y divide-sep">
+          {requests.map((request) => <CareRequestRow key={request.id} type={type} request={request} />)}
+        </div>
+      ) : <span className="mt-2.5 block text-callout font-semibold text-ink2">오늘 요청 없음</span>}
+    </section>
+  );
+}
+
+function CareRequestRow({ type, request }: { type: "pickup" | "medication"; request: RequestSummary }) {
   const detail = useRequest(request?.id);
   const care = detail.data?.care;
   /* 시간은 보호자가 쓴 그대로 보여 준다("점심 먹고" 같은 글도 있다). 시:분:초로 오면 시:분까지만 */
@@ -205,26 +223,13 @@ function CareTile({ type, request }: { type: "pickup" | "medication"; request?: 
   const main = type === "pickup" ? care?.pickup_name || care?.pickup_relation : care?.medication_name;
   const sub = [type === "pickup" ? hm(care?.pickup_time) : hm(care?.medication_time), type === "pickup" && care?.pickup_name ? care?.pickup_relation : null].filter(Boolean).join(" · ");
   const label = type === "pickup" ? "하원" : "투약";
-  const body = (
-    <>
-      <span className="flex items-center gap-2">
-        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-fill text-ink"><Icon name={type === "pickup" ? "handover" : "medication"} className="size-4" /></span>
-        <b className="font-display text-callout">{label}</b>
-      </span>
-      {request ? (
-        <>
-          <b className="mt-2.5 block truncate text-callout">{main || request.title || `${label} 요청`}</b>
-          {sub && <span className="block truncate text-footnote text-ink2">{sub}</span>}
-          <span className={`mt-2 block text-footnote font-bold ${statusTone(request.status, request.type)}`}>{term(request.status_label)}</span>
-        </>
-      ) : (
-        <span className="mt-2.5 block text-callout font-semibold text-ink2">오늘 요청 없음</span>
-      )}
-    </>
+  return (
+    <Link to={`/parent/requests/${request.id}`} className="block min-w-0 py-2.5 first:pt-1 last:pb-0 active:opacity-70">
+      <b className="block truncate text-callout">{main || request.title || `${label} 요청`}</b>
+      {sub && <span className="block truncate text-footnote text-ink2">{sub}</span>}
+      <span className={`mt-1 block text-footnote font-bold ${statusTone(request.status, request.type)}`}>{term(request.status_label)}</span>
+    </Link>
   );
-  return request
-    ? <Link to={`/parent/requests/${request.id}`} className="min-w-0 rounded-2xl bg-card p-3.5 shadow-card active:scale-[.98]">{body}</Link>
-    : <div className="min-w-0 rounded-2xl bg-card p-3.5 shadow-card">{body}</div>;
 }
 
 /** 다가오는 원 일정 두 개(원 일정 = 가정통신문에서 나온 날짜). 없으면 칸을 숨긴다 */

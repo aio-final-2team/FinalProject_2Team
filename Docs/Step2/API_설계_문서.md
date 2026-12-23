@@ -569,7 +569,7 @@ X-Request-ID: 6b0f1c2e-9a7d-4c1e-8f3a-2d5b7e9c1a40
 
 민원의 확인 여부는 목록·상세·타임라인에 함께 반영한다. 요청 상태는 `sent_or_booked` 그대로이며, 담임이 처리 완료하면 "완료"로 표시한다. 타임라인의 회신 단계도 현재 확인 여부를 읽는다.
 
-투약·귀가의 '선생님 확인 대기/완료'와 '투약/인계 완료', 상담의 '시간을 골라 주세요/예약 확정' 분기는 그대로다. 원장 재배정 뒤 요청에 담당자가 생기면 원래 상태의 표시로 돌아간다. 공용 HTTP 시험 `test_unassigned_request_label_changes_after_director_reassign`은 담임 없는 반→카드 `unassigned`→목록·상세의 배정 대기→원장 재배정→선생님 확인 중을 두 모드에서 확인한다. 접수 직후는 `test_received_request_label_before_agent_runs`, 유형별 문구는 `test_parent_labels_follow_assignment_and_keep_type_branches`로 확인한다(실행 기준 2.2).
+투약·귀가의 '선생님 확인 대기/완료'와 '투약/인계 완료', 상담의 '시간을 골라 주세요/예약 확정' 분기는 그대로다. 단, A 설계에서 고를 시간 후보가 없으면(담임이 다른 날짜를 되물은 상담) 상담도 '정보가 더 필요해요'로 표시하고 목록·상세·알림이 같은 말을 쓴다. 원장 재배정 뒤 요청에 담당자가 생기면 원래 상태의 표시로 돌아간다. 공용 HTTP 시험 `test_unassigned_request_label_changes_after_director_reassign`은 담임 없는 반→카드 `unassigned`→목록·상세의 배정 대기→원장 재배정→선생님 확인 중을 두 모드에서 확인한다. 접수 직후는 `test_received_request_label_before_agent_runs`, 유형별 문구는 `test_parent_labels_follow_assignment_and_keep_type_branches`로 확인한다(실행 기준 2.2).
 
 **스트림 이벤트**: `stage`(`classifying`·`searching`·`drafting`·`checking`) · `done`(`request_status`) · `error`(1.4 형식). 학부모 스트림에는 답변 글자(`token`)와 카드(`card`)를 보내지 않는다. 담임이 승인하기 전의 초안이 학부모에게 나가면 안 되기 때문이다.
 
@@ -939,6 +939,14 @@ HTTP/1.1 200 OK
 학부모는 기존 `RequestList` 모양을 그대로 받아요. 교직원은 `StaffRequestList`로 같은 요약 칸에 `classroom_id`·`child_id`·`child_name`·`requester_name`·`answered_by`·`intent`를 더 받아요. `intent`는 감독 AI가 분류 때 정한 알림(notice)/부탁(ask)이고, 투약·귀가는 늘 ask, 분류 전·모델 실패 인계는 null이에요. 카드 목록 항목과 카드 상세 request에도 같은 칸이 있고, 학부모 응답에는 넣지 않아요. 반·아이가 없는 요청도 원장은 볼 수 있고 classroom_id·아이 두 칸은 null이 될 수 있어요. 이름은 현재 표시 이름이에요. 교직원 `status_label`은 `staff_label`을 써요. `next_action`은 투약·귀가의 received면 confirm, assigned면 complete, 나머지는 null이에요. `hold_until`은 기존 보류 예정일이에요.
 
 `answered_by=agent`는 `out_of_scope_answered` 이력이 있는 요청이에요. 서비스가 할 수 없는 질문에 정해진 문구로 바로 안내한 건이고 AI가 쓴 답은 아니에요(화면에는 '바로 안내'처럼 보여 줘요). 그 밖에 현재 상태나 이력이 `sent_or_booked`·`completed`까지 간 요청은 staff, 아직 답하지 않았으면 null이에요. 답변 뒤 대화가 이어져도 이력을 유지해요. AI 바로 안내는 카드 없이도 이 목록에서 찾아요.
+
+A 설계는 권한 밖 안내를 `checked` 이력의 `scope_notice_kind`로 남기고 요청 상태를 원장 보고(`escalated`)로 둬요. 그래서 `answered_by`를 아래처럼 정해요.
+
+| A 설계에서 안내가 나간 요청 | `answered_by` |
+| --- | --- |
+| 안내만 나갔고 담임이 처리할 카드가 없음(원장 보고 카드는 있어도 됨) | agent |
+| 담임이 처리할 카드가 있고 아직 답하지 않음(다른 문의가 섞인 글, 다른 선생님 상담, 안내 뒤 이어 쓴 글) | null |
+| 안내 뒤에 교직원이 답을 보냄 | staff |
 
 ```http
 GET /api/v1/requests?status=needs_info

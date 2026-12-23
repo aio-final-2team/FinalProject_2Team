@@ -1,0 +1,98 @@
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ApiError } from "@/api/client";
+import { DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
+import { dateLabel, todayKST } from "@/domain/notes";
+import { useSheetBack } from "@/components/useSheetBack";
+
+/**
+ * 자료 올리기(v2 생김새). 동작·문구는 팀 UploadSheet(features/teacher, API 27)와 같다:
+ * 글 파일(.md·.txt, 2MB)을 올리고, 다른 자료와 날짜가 다르면 서버가 conflict_pending으로 게시를 보류한다.
+ */
+const TYPES = ["notice", "schedule", "menu", "policy"] as const;
+const conflictValue = (v: string) => v.split("~").map((p) => (/^\d{4}-\d{2}-\d{2}$/.test(p) ? dateLabel(p) : p)).join(" ~ ");
+
+function Choice<T extends string>({ label, items, value, onPick }: { label: string; items: [T, string][]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} style={{ display: "grid", gap: 8 }}>
+      <p className="cap" style={{ fontWeight: 700 }}>{label}</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {items.map(([k, t]) => (
+          <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => onPick(k)}
+            style={{ height: 36, padding: "0 14px", borderRadius: 999, fontWeight: 700, fontSize: 14, background: value === k ? "var(--ink)" : "var(--btn2)", color: value === k ? "var(--card)" : "var(--blue-ink)" }}>{t}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function DocUploadSheet({ classroomId, onClose, onDone }: { classroomId?: string; onClose: () => void; onDone: (msg: string) => void }) {
+  const up = useUploadDocument();
+  useSheetBack(true, onClose);
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [type, setType] = useState<(typeof TYPES)[number]>("notice");
+  const [vis, setVis] = useState("all");
+  const [from, setFrom] = useState(todayKST());
+  const [err, setErr] = useState("");
+  const [held, setHeld] = useState<Doc | null>(null);
+
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
+    if (!/\.(md|markdown|txt)$/i.test(f.name)) return setErr("글 파일(.md, .txt)만 올릴 수 있어요");
+    setErr(""); setHeld(null); setFile(f);
+  };
+  const submit = () => file && up.mutate(
+    { file, doc_type: type, visibility: vis, classroom_ids: classroomId ? [classroomId] : [], effective_from: from },
+    {
+      onSuccess: (d) => {
+        if (d.status === "conflict_pending") { setHeld(d); setFile(null); return; }
+        if (d.ingest_status === "failed") { setErr("자료를 읽지 못했어요. 글 파일(.md, .txt)이 맞는지 확인해 주세요"); return; }
+        onDone(`${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}로 올렸어요`);
+      },
+      onError: (e) => setErr(e instanceof ApiError && (e.status === 413 || e.status === 422) ? "자료를 올리지 못했어요. 파일 크기와 날짜를 확인해 주세요" : "올리지 못했어요. 연결을 확인하고 다시 눌러 주세요"),
+    },
+  );
+  const dateConflict = held?.conflicts?.some((c) => c.kind === "date");
+
+  return createPortal(
+    <>
+      <div className="scrim" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-label="자료 올리기" style={{ maxHeight: "88%", overflow: "auto" }}>
+        <span className="grab" />
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <p className="hl dp" style={{ fontSize: 20 }}>자료 올리기</p>
+          <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
+        </div>
+        {held && (
+          <div role="alert" style={{ flex: "none", display: "grid", gap: 6, padding: 14, borderRadius: 14, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
+            <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>게시가 보류됐어요</p>
+            <p className="m" style={{ wordBreak: "keep-all" }}>다른 자료와 {dateConflict ? "날짜가" : "내용이"} 달라요. 고친 파일을 다시 올려 주세요.</p>
+            {held.conflicts?.map((c, i) => (
+              <p key={i} className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>
+                {c.label && <b style={{ display: "block" }}>{c.label}</b>}
+                {c.value && <span style={{ display: "block" }}>올린 자료 · {conflictValue(c.value)}</span>}
+                {c.other_value && <span style={{ display: "block" }}>{c.other_document_title || "기존 자료"} · {conflictValue(c.other_value)}</span>}
+              </p>
+            ))}
+          </div>
+        )}
+        <p className="cap">{classroomId ? "우리 반 자료로 올라가요" : "원 전체 자료로 올라가요"}</p>
+        <input ref={input} type="file" accept={DOC_FILE_TYPES} className="sr-only" aria-label="글 파일 고르기" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        <button type="button" onClick={() => input.current?.click()} style={{ flex: "none", height: 56, borderRadius: 14, border: "2px dashed var(--btn2)", background: "var(--card)", color: "var(--blue-ink)", fontWeight: 700, fontSize: 15 }}>
+          {file ? file.name : "+ 글 파일 고르기 (.md, .txt)"}
+        </button>
+        <Choice label="종류" items={TYPES.map((t) => [t, DOC_TYPE_LABEL[t]] as [typeof t, string])} value={type} onPick={setType} />
+        <Choice label="누가 볼 수 있나요" items={Object.entries(VISIBILITY_LABEL) as [string, string][]} value={vis} onPick={setVis} />
+        <label style={{ display: "grid", gap: 8 }}>
+          <span className="cap" style={{ fontWeight: 700 }}>적용 시작일</span>
+          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="srch" style={{ flex: "none", height: 48, padding: "0 14px", color: "var(--ink)", fontSize: 15 }} />
+        </label>
+        {err && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>{err}</p>}
+        <button type="button" className="b1" style={{ flex: "none" }} disabled={!file || !from || up.isPending} onClick={submit}>{up.isPending ? "올리는 중이에요" : "올리기"}</button>
+      </div>
+    </>,
+    document.querySelector(".v2.v2-in > .scr") ?? document.body,
+  );
+}
