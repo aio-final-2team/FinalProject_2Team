@@ -45,10 +45,10 @@ const TYPE_IC: Record<string, keyof typeof Ic> = { inquiry: "tInquiry", consulta
 export const typeIcon = (type: string) => Ic[TYPE_IC[type] ?? "tInquiry"];
 
 /** 요청 한 줄: 종류 아이콘 · 상태 칩 · 시각 · 제목(두 줄까지) */
-export function ReqLine({ r, to, showWhen = true }: { r: RequestSummary; to?: string; showWhen?: boolean }) {
+export function ReqLine({ r, to, showWhen = true, sel, onPick }: { r: RequestSummary; to?: string; showWhen?: boolean; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
   const me = statusKind(r) === "me";
   return (
-    <Link className="rrow" to={to ?? `/parent/requests/${r.id}`}>
+    <Link className={`rrow${sel ? " picked" : ""}`} to={to ?? `/parent/requests/${r.id}`} onClick={onPick} aria-current={sel ? "true" : undefined}>
       <span className={`ric${me ? " act" : ""}`} aria-hidden="true">{typeIcon(r.type)}</span>
       <span className="rmain">
         {me ? (
@@ -87,26 +87,30 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
     const active = list.filter((r) => r.status !== "completed");
     return active.length ? active : list;
   };
-  const careKinds = (["pickup", "medication"] as const).filter((t) => careOf(t).length > 0);
   const groups = new Map<string, RequestSummary[]>();
   for (const r of acts) { const k = `${r.type}|${r.next_action}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
   /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
   if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return (
     <section className={`grp ${className}`} aria-labelledby={id}>
-      <h2 className="sec" id={id}>오늘 확인할 일</h2>
+      <h2 className="sec" id={id}>오늘 하원·투약</h2>
       <BState face="sorry"><h3>확인할 일을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
     </section>
   );
-  if (!careKinds.length && !groups.size) {
-    return rail ? <section className="grp" aria-labelledby={id}><h2 className="sec" id={id}>오늘 확인할 일</h2><p className="rail-none">지금 확인할 일이 없어요</p></section> : null;
-  }
+  /* 12/23 성주 A안: 하원·투약 두 칸은 요청이 없어도 늘 같은 자리에. 없으면 그 칸에서 바로 부탁한다 */
   return (
-    <section className={`grp ${className}`} aria-labelledby={id}>
-      <h2 className="sec" id={id}>오늘 확인할 일</h2>
-      {careKinds.length > 0 && <div className={`tiles n${rail ? 1 : careKinds.length}${rail ? " stack" : ""}`}>{careKinds.map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>}
-      {groups.size > 0 && <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>}
-    </section>
+    <>
+      <section className={`grp ${className}`} aria-labelledby={id}>
+        <h2 className="sec" id={id}>오늘 하원·투약</h2>
+        <div className={`tiles care${rail ? " stack" : ""}`}>{(["pickup", "medication"] as const).map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>
+      </section>
+      {groups.size > 0 && (
+        <section className={`grp ${className}`} aria-labelledby={`${id}-req`}>
+          <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
+          <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -128,12 +132,24 @@ function TodoRow({ rs }: { rs: RequestSummary[] }) {
   );
 }
 
-/** 오늘 하원·투약 칸: 보호자가 쓴 내용 그대로와 상태 */
+/** 오늘 하원·투약 칸: 보호자가 쓴 내용 그대로와 상태. 없으면 '없어요'와 바로 쓰는 버튼(묻고 전하기의 보내기 전 확인 칸이 바로 열린다) */
 function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: RequestSummary[] }) {
+  const label = type === "pickup" ? "하원" : "투약";
   return (
-    <section className="card tile">
-      <span className="tile-h"><span className="ric" aria-hidden="true">{type === "pickup" ? Ic.tPickup : Ic.tMed}</span><b>{type === "pickup" ? "하원" : "투약"}</b></span>
-      <div className="tile-lines">{reqs.map((r) => <CareLine key={r.id} type={type} r={r} />)}</div>
+    <section className={`card tile${reqs.length ? "" : " empty"}`}>
+      <span className="tile-h"><span className={`ric${reqs.length ? " act" : ""}`} aria-hidden="true">{type === "pickup" ? Ic.tPickup : Ic.tMed}</span><b>{label}</b></span>
+      {reqs.length ? (
+        <>
+          {/* 칸 높이를 맞추려고 두 건까지만. 더 있으면 요청 탭에서 본다 */}
+          <div className="tile-lines">{reqs.slice(0, 2).map((r) => <CareLine key={r.id} type={type} r={r} />)}</div>
+          {reqs.length > 2 && <Link className="tile-more" to="/parent/requests">{label} {reqs.length - 2}건 더 보기</Link>}
+        </>
+      ) : (
+        <>
+          <p className="tile-none">오늘 {label} 요청이 없어요</p>
+          <Link className="tile-add" to={`/parent/buddy?type=${type}&form=1`}>{Ic.plus}{type === "pickup" ? "하원 알리기" : "투약 부탁하기"}</Link>
+        </>
+      )}
     </section>
   );
 }

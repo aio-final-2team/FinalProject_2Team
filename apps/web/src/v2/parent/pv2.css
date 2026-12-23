@@ -735,3 +735,148 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .ev-diff{font-size:12.5px;color:var(--now-ink);font-weight:600;line-height:1.4}
 .pv2 .rrow.ev{align-items:flex-start}
 .pv2 .rrow.ev .rmain b{white-space:normal}
+
+/* ── 12/23 애플처럼 자연스럽게: 시트·머리 막대·눌림·화면 옮김·규칙 맞추기 ── */
+.pv2{--ease-out:cubic-bezier(.32,.72,0,1);--ease-in:cubic-bezier(.4,0,1,1)}
+
+/* 시트: 아래에서 올라오고 같은 길로 내려간다. 손잡이를 끌면 손가락을 따라온다 */
+.pv2 .psheet-panel,.pv2 .csheet{transition:transform .44s var(--ease-out),opacity .3s ease}
+.pv2 .psheet-bg{transition:opacity .32s ease}
+.pv2 .csheet-bg{transition:background-color .32s ease}
+@starting-style{
+  .pv2 .psheet-panel,.pv2 .csheet{transform:translateY(100%)}
+  .pv2 .psheet-bg{opacity:0}
+  .pv2 .csheet-bg{background-color:rgba(8,14,26,0)}
+}
+.pv2 .psheet.closing .psheet-panel,.pv2 .csheet-bg.closing .csheet{transform:translateY(100%);transition-duration:.24s;transition-timing-function:var(--ease-in)}
+.pv2 .psheet.closing .psheet-bg{opacity:0;transition-duration:.24s}
+.pv2 .csheet-bg.closing{background-color:rgba(8,14,26,0);transition-duration:.24s}
+.pv2 .psheet.closing,.pv2 .csheet-bg.closing{pointer-events:none}
+.pv2 .sgrab{display:flex;justify-content:center;margin:-14px -16px -4px;padding:8px 0 12px;touch-action:none;cursor:grab}
+.pv2 .sgrab i{width:36px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 20%,transparent)}
+.pv2 .csheet .sgrab{margin-top:-16px}
+@media (min-width:900px){
+  @starting-style{.pv2 .csheet{transform:translateY(12px) scale(.97);opacity:0}}
+  .pv2 .csheet-bg.closing .csheet{transform:translateY(12px) scale(.97);opacity:0}
+  .pv2 .csheet .sgrab{display:none}
+}
+.pv2 .btn.danger{background:#E5484D;color:#fff}
+.pv2 .drop p{margin:0 0 10px;text-align:center;font-weight:600;font-size:15px}
+
+/* 안쪽 화면 머리 막대: 위에 붙어 있고, 큰 제목이 지나가면 재질과 작은 제목이 나타난다 */
+.pv2 .navbar{position:sticky;top:0;z-index:25;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;min-height:calc(44px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(12px,calc((100% - 560px) / 2 + 12px)) 0;transition:background-color .22s ease,box-shadow .22s ease}
+.pv2 .navbar .back{justify-self:start;padding:0 8px;margin-left:-8px;transition:opacity .2s ease}
+.pv2 .navbar .back:active{opacity:.5;transition-duration:0s}
+.pv2 .navbar-t{font-family:var(--display);font-weight:700;font-size:17px;line-height:22px;letter-spacing:-.01em;max-width:56vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .32s var(--ease-out)}
+.pv2 .navbar.on{background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 .5px 0 var(--sep)}
+.pv2 .navbar.on .navbar-t{opacity:1;transform:none}
+.pv2 .top.under-nav{padding-top:0}
+@media (min-width:1024px){.pv2 .navbar{padding-top:16px;min-height:60px}.pv2 .top.under-nav{padding-top:0}}
+
+/* 맨 위 상태 막대 자리(앱): 내용이 밑으로 지나가면 재질이 깔린다. 머리 막대가 있으면 겹치지 않게 뺀다 */
+.pv2 .edge{position:fixed;z-index:26;left:0;right:0;top:0;height:env(safe-area-inset-top);pointer-events:none;transition:background-color .22s ease}
+.pv2 .edge.on{background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+.pv2:has(.navbar) .edge{display:none}
+
+/* 눌림: 누르는 순간 바로 반응하고, 놓으면 부드럽게 돌아온다 */
+.pv2 .tab svg,.pv2 .tab.ctr img{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.pv2 .tab:active svg,.pv2 .tab.ctr:active img{transform:scale(.86);transition-duration:.08s}
+.pv2 .under button{transition:opacity .2s ease}
+.pv2 .under button:active{opacity:.5;transition-duration:0s}
+.pv2 .li:active,.pv2 a.rrow:active,.pv2 a.tile-line:active{transition-duration:0s}
+.pv2 .teamfit summary::after,.pv2 .tlog-tg span,.pv2 .fold .chev{transition:transform .28s var(--ease-out)}
+
+/* 화면 옮김: 안쪽으로는 오른쪽에서, 돌아갈 때는 왼쪽에서, 탭끼리는 겹쳐 바뀐다.
+   떠 있는 막대(입력창·버튼·화상)가 든 본문은 위치가 흔들리지 않게 겹치기만 한다 */
+@keyframes pv2-push{from{opacity:0;transform:translateX(28px)}}
+@keyframes pv2-pop{from{opacity:0;transform:translateX(-20px)}}
+@keyframes pv2-fade{from{opacity:0}}
+.pv2[data-nav="push"]>:is(.navbar,.top,main:not(:has(.dock,.fab,.ccall,.pfull))){animation:pv2-push .36s var(--ease-out)}
+.pv2[data-nav="pop"]>:is(.navbar,.top,main:not(:has(.dock,.fab,.ccall,.pfull))){animation:pv2-pop .32s var(--ease-out)}
+.pv2[data-nav]>main:has(.dock,.fab,.ccall,.pfull),.pv2[data-nav="tab"]>:is(.top,.hero,main){animation:pv2-fade .22s ease-out}
+
+/* 우리 규칙: 글자에 --ink3 쓰지 않기(--ink2로), 회색 채움 대신 테두리, 파란 머리 글자 대비 4.5 넘기기 */
+.pv2,:root[data-theme="dark"] .pv2{--ink3:var(--ink2)}
+.pv2 .ibx{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.pv2 .ibx.blue{background:#EAF0FF;box-shadow:inset 0 0 0 1px #C9D6FB}
+:root[data-theme="dark"] .pv2 .ibx.blue{background:rgba(125,155,255,.16);box-shadow:none}
+.pv2 .hero p{color:rgba(255,255,255,.94)}
+
+/* 누르는 자리 44px: 보이는 크기는 그대로 두고 누르는 영역만 넓힌다 */
+.pv2 .under button{min-width:44px;justify-content:center}
+.pv2 .chips.sugg .chip,.pv2 .hero-kids button{position:relative}
+.pv2 .chips.sugg .chip::after,.pv2 .hero-kids button::after{content:"";position:absolute;inset:-5px -2px}
+
+/* 움직임 줄이기·투명도 줄이기를 켠 사람 */
+@media (prefers-reduced-motion:reduce){.pv2[data-nav]>*{animation:none!important}}
+@media (prefers-reduced-transparency:reduce){.pv2 .navbar.on,.pv2 .edge.on,.pv2 .tabs{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* 남아 있던 회색 채움: 사진 더하기 칸은 파란 틴트, 사진 장수 표시는 파란 틴트 */
+.pv2 .pthumb.add{background:color-mix(in srgb,var(--now) 7%,var(--surface))}
+.pv2 .ipost-n{background:#EAF0FF;color:var(--now-ink)}
+:root[data-theme="dark"] .pv2 .ipost-n{background:rgba(125,155,255,.16)}
+
+/* 12/23 성주 A안: 하원·투약 두 칸 항상. 두 칸 높이를 맞추고, 빈 칸은 안내 한 줄 + 아래에 바로 쓰는 버튼 */
+.pv2 .tiles.care{grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.pv2 .tiles.care.stack{grid-template-columns:1fr}
+.pv2 .tiles.care .card.tile{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:148px}
+.pv2 .tiles.care .tile-lines{display:flex;flex-direction:column;gap:8px}
+.pv2 .tiles.care.stack .card.tile{min-height:0}
+.pv2 .tile.empty .tile-none{margin:0;font-size:14px;font-weight:500;line-height:20px;color:var(--ink2)}
+.pv2 .tile-add{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px 0 10px;border-radius:999px;background:#EAF0FF;color:var(--now-ink);font-weight:700;font-size:13.5px;text-decoration:none;position:relative;transition:transform .12s cubic-bezier(.2,.8,.2,1)}
+.pv2 .tile-add::after{content:"";position:absolute;inset:-4px}
+.pv2 .tile-add svg{width:16px;height:16px}
+.pv2 .tile-add:active{transform:scale(.96)}
+:root[data-theme="dark"] .pv2 .tile-add{background:rgba(125,155,255,.16)}
+.pv2 .tile-more{margin-top:auto;align-self:flex-start;min-height:32px;display:inline-flex;align-items:center;font-size:13px;font-weight:700;color:var(--now-ink);text-decoration:none}
+
+/* 12/23 성주: 웹 요청 탭 두 칸. 가운데 경계를 끌어 목록 폭을 바꾼다. 왼쪽 목록은 그대로 스크롤, 오른쪽 대화는 따로 스크롤 */
+@media (min-width:1024px){
+  .pv2 .rsplit{--lw:400px;display:grid;grid-template-columns:var(--lw) 0 minmax(0,1fr);min-height:100vh}
+  .pv2 .rsplit-list{min-width:0}
+  .pv2 .rsplit-list .top,.pv2 .rsplit-list .body{max-width:none;padding-left:20px;padding-right:20px}
+  /* 12/23 성주 B안: 고르는 곳(메뉴·목록)은 흰색, 대화는 연파랑. 판을 두 겹으로 줄인다 */
+  .pv2 .rsplit-list{background:var(--surface)}
+  .pv2 .rsplit-list .card.rlist,.pv2 .rsplit .rlist.mine{box-shadow:none;border:0;background:transparent}
+  .pv2 .rsplit .rlist .rmore{border-top:.5px solid var(--sep)}
+  .pv2:has(.rsplit) .side{border-right:.5px solid var(--sep)}
+  .pv2 .rsplit-pane{position:sticky;top:0;height:100vh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg)}
+  .pv2 .rsplit-pane>.pane-in{animation:pv2-fade .2s ease-out}
+  .pv2 .rsplit-pane .thread [data-bottom-bar]{left:calc(248px + var(--lw))!important;right:0}
+  .pv2 .rsplit-pane>.bstate{max-width:420px;margin:120px auto 0}
+  /* 경계: 보이는 선은 0.5px, 잡는 자리는 12px. 올리거나 끌면 파란 선 */
+  .pv2 .rsplit-div{position:sticky;top:0;height:100vh;z-index:5;width:12px;margin-left:-6px;cursor:col-resize;touch-action:none;display:flex;justify-content:center;outline:none}
+  .pv2 .rsplit-div i{width:.5px;height:100%;background:var(--sep);transition:width .15s ease,background-color .15s ease}
+  .pv2 .rsplit-div:hover i,.pv2 .rsplit-div:focus-visible i,.pv2 .rsplit.dragging .rsplit-div i{width:2px;background:var(--now)}
+  .pv2 .rsplit.dragging{cursor:col-resize;user-select:none}
+  .pv2 .rsplit.dragging .rsplit-pane{pointer-events:none}
+  /* 목록 줄: 옆에 바로 열리니 '대화 열기' 버튼 대신 화살표 없이 줄 전체를 누른다. 올리면 옅게, 고른 줄은 파란 틴트 */
+  .pv2 .rsplit .rgo{display:none}
+  /* 고른 줄·올린 줄은 카드 안쪽에 둥근 칸으로(Mail·설정 앱처럼). 칸 위아래 구분선은 감춰 선이 끊겨 보이지 않게 */
+  .pv2 .rsplit .rlist{padding:0}
+  .pv2 .rsplit .rrow{margin:0 6px;padding-left:10px;padding-right:10px;border-radius:12px;transition:background-color .15s ease}
+  .pv2 .rsplit .rrow+.rrow::before{left:54px;right:10px;transition:opacity .15s ease}
+  .pv2 .rsplit .rrow:hover{background:color-mix(in srgb,var(--now) 4.5%,var(--surface))}
+  .pv2 .rsplit .rrow.picked{background:color-mix(in srgb,var(--now) 10%,var(--surface))}
+  .pv2 .rsplit .rrow.picked b{color:var(--now-ink)}
+  .pv2 .rsplit .rrow:is(:hover,.picked)::before,.pv2 .rsplit .rrow:is(:hover,.picked)+.rrow::before{opacity:0}
+  /* 목록이 옆에 있으니 대화 칸의 '← 요청'은 뺀다 */
+  .pv2 .rsplit-pane .thread header>div:first-child{display:none}
+  .pv2 .rsplit-pane .thread header{padding-top:28px}
+}
+@media (prefers-reduced-motion:reduce){.pv2 .rsplit-pane>.pane-in{animation:none}}
+
+/* 12/23 상담 시간 바꾸기·취소 시트 */
+.pv2 .cbtn.link.cchange{color:var(--ink2);font-weight:600;margin-top:4px}
+.pv2 .cchg-pick{display:grid;gap:8px;margin:4px 0 6px}
+.pv2 .cchg-pick button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font:inherit;color:var(--ink);cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.pv2 .cchg-pick button b{font-size:15px}
+.pv2 .cchg-pick button span{font-size:13px;color:var(--ink2)}
+.pv2 .cchg-pick button.on{border-color:var(--now);background:#EAF0FF;box-shadow:inset 0 0 0 1px var(--now)}
+.pv2 .cchg-lab{font-size:14px;font-weight:700;margin-top:4px}
+.pv2 .cchg-r{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;line-height:1.5;resize:none;background:var(--surface);color:var(--ink)}
+.pv2 .cchg-r:focus{outline:2px solid var(--now);outline-offset:-1px;border-color:transparent}
+.pv2 .csheet p.cchg-hint{margin:0 0 4px;font-size:13px}
+.pv2 .csheet p.cchg-err{margin:0 0 4px;font-size:14px;color:var(--ink)}
+.pv2 .cbtn:disabled{opacity:.45;cursor:default}
+:root[data-theme="dark"] .pv2 .cchg-pick button.on{background:color-mix(in srgb,var(--now) 18%,var(--surface))}
