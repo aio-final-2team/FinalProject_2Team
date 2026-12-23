@@ -37,6 +37,6 @@ done
 ssh "$target" "set -e; cd ~/yuchion; . infra/team-server/lock.sh; $dir; cp -p '$env_name' .env.server; cd ~/yuchion
     infra/team-server/compose.sh up -d --no-build
     if [ $switch = on ]; then infra/gpu-worker/share.sh publish; sudo systemctl enable --now yuchion-gpu-switch; fi
-    url=http://127.0.0.1:\$(sed -n 's/^SERVER_API_PORT=//p' infra/team-server/.env.server)/health
+    port=\$(sed -n 's/^SERVER_API_PORT=//p' infra/team-server/.env.server); url=http://127.0.0.1:\${port:-18000}/health
     for i in \$(seq 60); do curl -fsS -m 5 -o /dev/null \$url 2>/dev/null && exit; sleep 5; done; echo 'API가 5분 안에 안 떴어요' >&2; exit 1"
 echo "$ok 로 바꿨어요. GPU 켜고 끄기: $switch"
