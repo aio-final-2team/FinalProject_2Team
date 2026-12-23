@@ -132,8 +132,10 @@ def test_public_limits_and_failures(seeded_db, monkeypatch, upstream, mode):
     result, = run(seeded_db, rid, Reader(proposal))
     assert not FakeLaw.calls
     assert [c.args[0] for c in weather.call_args_list] == [TOMORROW] * {"timeout": 2, "missing": 1}.get(mode, 0)
-    assert [h.code for h in result.holds] == [{"timeout": "H2", "other_family": "H7"}.get(mode, "H3")]
-    if mode in ("timeout", "other_family"):
+    assert [h.code for h in result.holds] == [{"other_family": "H7"}.get(mode, "H3")]
+    if mode == "timeout":  # 예보만 못 읽었으면 멈추지 않고 담임 카드에 그 사실을 남긴다
+        assert "기상청 단기예보" in result.cards[0].payload["teacher_note"]
+    if mode == "other_family":
         assert not result.cards and not upstream.called
     else:
         assert not result.cards[0].payload["evidence"]

@@ -111,19 +111,23 @@ def reason_note(row):
 
 
 def view(user, row):
-    payload = row["payload"]
+    payload, reply = row["payload"], False
     if row["kind"] == "director_report":
         reason = payload.get("summary") or "보고 확인이 필요해요"
         if row["holds"]:
             reason = f"{', '.join(row['holds'])} · {reason}"
     else:
-        reason = " / ".join(f"{code} · {h['reason']}" for code, h in row["holds"].items())
-        reason = reason or payload.get("reason") or payload.get("text") or payload.get("summary") or "확인이 필요해요"
+        reason = " / ".join(f"{code} · {h['reason']}" for code, h in row["holds"].items()) or payload.get("reason")
+        # 답변 글은 저장할 때 인용한 공식 자료의 전화번호만 남기고 가렸다(review_payload). 정정은 미리 보기처럼 늘 가린다.
+        reply = (not reason and row["kind"] == "reply_draft" and row["work_type"] != "correction"
+                 and bool(payload.get("text")))
+        reason = reason or payload.get("text") or payload.get("summary") or "확인이 필요해요"
     event = None
     if (row["work_type"] == "event_check" and row["kind"] == "director_report") or row["work_type"] == "correction":
         event = dict(document_id=row.get("document_id"), document_title=mask_sensitive(row.get("document_title") or ""),
                      conflicts=mask_nested(row.get("conflicts") or payload.get("conflicts") or []))
-    return dict(id=row["id"], version=row["version"], kind=row["kind"], reason=mask_sensitive(reason),
+    return dict(id=row["id"], version=row["version"], kind=row["kind"],
+                reason=mask_sensitive(reason, phones=reply),
                 child_name=mask_sensitive(row["child_name"]) if row.get("child_name") else None,
                 request_preview=(request_preview(payload.get("text") or "") if row["work_type"] == "correction"
                                  else row.get("request_preview")), event_check=event,

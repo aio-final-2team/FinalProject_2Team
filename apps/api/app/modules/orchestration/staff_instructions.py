@@ -14,7 +14,6 @@ from agents.graphs import answer
 from agents.graphs.dispatch import _assign, _save
 from agents.graphs.role_tools import Toolbox, stopped
 from agents.graphs.role_worker import run_worker
-from agents.guardrails.sensitive import mask_nested
 from agents.ask import Door
 from app.core import consultation_notes
 from app.core.db import transaction
@@ -83,8 +82,8 @@ class _Sources(tools.RequestToolbox):
 def _reply(owners, event, item, question):
     def search(kind, query):
         with transaction() as conn:
-            return mask_nested(ports.documents(conn, event.org_id, event.scope, item.work_type, kind,
-                                               query[:tools.MAX_QUERY]))
+            return answer.masked_candidates(ports.documents(conn, event.org_id, event.scope, item.work_type, kind,
+                                                            query[:tools.MAX_QUERY]))
 
     req = dict(org_id=event.org_id, child_id=event.scope.child_id)
     about = supervisor.about(req)
