@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.modules.notifications import guardian_delivery
 from app.core.db import transaction
 from app.core.consultation_alerts import ENDING, EXTENDED, KINDS, STARTING, alerts, notification_key
-from app.core.schedule import KST, deliver_after
+from app.core.schedule import IMMEDIATE_KINDS, KST, deliver_after
 from app.modules.notifications import audit, push
 from app.modules.notifications.notifications import CALENDAR_ACCESS
 
@@ -88,7 +88,7 @@ def deliver_pending(now=None):
                 """), {"id": row["id"]})
                 _failure(connection, row, "RECIPIENT_UNAVAILABLE", row["attempts"])
                 continue
-            after = now if due in (ENDING, EXTENDED, STARTING) else deliver_after(
+            after = now if due in (ENDING, EXTENDED, STARTING) or row["kind"] in IMMEDIATE_KINDS else deliver_after(
                 now, row["role"], row["risk_level"], row["risk_category"], request_type=row["request_type"],
                 user_id=row["recipient_id"], connection=connection)
             if after > now:
@@ -103,7 +103,7 @@ def deliver_pending(now=None):
             except Exception as error:
                 attempts = row["attempts"] + 1
                 retry_at = now + timedelta(seconds=RETRY_SECONDS * 2 ** (attempts-1))
-                after = retry_at if row["kind"] in (ENDING, STARTING) else deliver_after(
+                after = retry_at if row["kind"] in (ENDING, STARTING, *IMMEDIATE_KINDS) else deliver_after(
                     retry_at, row["role"], row["risk_level"], row["risk_category"], request_type=row["request_type"],
                     user_id=row["recipient_id"], connection=connection)
                 code = audit.failure_code(error)

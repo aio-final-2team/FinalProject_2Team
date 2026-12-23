@@ -6,6 +6,8 @@ from app.core.config import settings
 from app.core.request_rules import RISK_TYPES
 
 KST = timezone(timedelta(hours=9))
+# 이미 끝난 일을 또 하지 않게 하는 알림이라 요청 종류와 근무 시간에 상관없이 바로 가요. 만들 때와 보낼 때가 같은 목록을 봐요.
+IMMEDIATE_KINDS = frozenset({"care_handled"})
 
 
 def working_day(day):

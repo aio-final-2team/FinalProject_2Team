@@ -1,12 +1,16 @@
 """[TEST] 새 앱 안 알림: 반 사진 도착(받을 수 있는 집에만·아이마다 하루 한 줄)과 원장이 대신 처리한 투약·귀가(담당 교사에게 바로)."""
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import text
 
 from agents.photos.faces import Face
 from app.core import class_photos as rules
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.mock import seed
+from app.modules.notifications.delivery import deliver_pending
 from tests.integration.db.test_care_requests import BASE
 from tests.integration.db.test_class_photos import (  # noqa: F401  photo_env는 시험 틀이에요
     OTHER, VECTORS, assign, complete_photo_roster, created, photo_env, publish)
@@ -62,3 +66,8 @@ def test_director_handling_tells_the_teacher_right_away_but_teacher_own_decision
     assert [(n["recipient_id"], str(n["request_id"])) for n in rows] == [(seed.TEACHER, by_director)]
     assert rows[0]["deliver_after"] == rows[0]["created_at"]  # 밤·방해금지여도 바로
     assert rows[0]["title"] == "원장님이 요청을 처리했어요" and rows[0]["body"] is None
+    # 보낼 때 시각을 다시 재도 밤에 바로 나가요. 밤에 온 투약 요청 자체는 다음 근무일 08:30까지 기다려요.
+    night = (rows[0]["created_at"].astimezone(KST) + timedelta(days=1)).replace(hour=23, minute=30)
+    deliver_pending(night)
+    assert notices("care_handled")[0]["status"] == "sent"
+    assert {n["status"] for n in notices("care_requested")} == {"pending"}

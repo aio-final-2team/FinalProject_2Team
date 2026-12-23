@@ -6,13 +6,13 @@ from app.api.labels import parent_label
 from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
                                 care_report_body, consultation_booking_body, notification_title, rejection_body)
-from app.core.schedule import deliver_after
+from app.core.schedule import IMMEDIATE_KINDS, deliver_after
 from app.modules.notifications import audit
 
 
 
 def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key=None, subject_id=None,
-            subject_type="daily_note", now=False):
+            subject_type="daily_note"):
     org_id = req["org_id"] if req else event["org_id"]
     recipient = connection.execute(text("SELECT role FROM users WHERE id=:id AND org_id=:org"),
                                    {"id": recipient_id, "org": org_id}).mappings().one_or_none()
@@ -27,7 +27,8 @@ def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key
     """), {"org": org_id, "recipient": recipient_id, "request": req["id"] if req else None, "card": event["card_id"],
            "kind": kind, "title": notification_title(kind, req.get("type") if req else None), "body": body,
            "key": dedupe_key or f"event:{event['id']}:{recipient_id}", "subject": subject_id, "subject_type": subject_type,
-           "deliver": event["created_at"] if now else deliver_after(event["created_at"], recipient["role"], req["risk_level"] if req else None,
+           "deliver": event["created_at"] if kind in IMMEDIATE_KINDS else deliver_after(
+                                    event["created_at"], recipient["role"], req["risk_level"] if req else None,
                                     req["risk_category"] if req else None, request_type=req.get("type") if req else None,
                                     user_id=recipient_id, connection=connection)}).mappings().one_or_none()
     audit.deferred(connection, created, event["created_at"])

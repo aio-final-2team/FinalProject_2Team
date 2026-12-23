@@ -91,7 +91,7 @@ def _tell_teacher(connection, req, previous, user, event):
         "SELECT role='teacher' AND is_active FROM users WHERE id=:id AND org_id=:org"),
         {"id": previous, "org": req["org_id"]}) else commands.homeroom_teacher(connection, req)
     if teacher and teacher != user.id:
-        enqueue(connection, event, req, teacher, "care_handled", now=True)
+        enqueue(connection, event, req, teacher, "care_handled")
 
 
 def cancel(user, request_id):
