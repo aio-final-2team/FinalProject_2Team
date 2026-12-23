@@ -96,6 +96,12 @@ attach() {
     sort -u ~/cutover.units | xargs sudo systemctl enable --now
     rm ~/cutover.units
 }
+resume() { # 멈춘 일꾼과 스위치를 다시 켜요. 이미 켜져 있으면 그대로예요
+    # 접속이 끊겨도 drain은 서버 안에서 계속 돌아요. 끝나기 전에 켜면 켠 일꾼을 다시 멈춰요
+    flock -w 130 ~/.cutover.drain.lock true
+    c start beat worker worker-media 2>&1 | tail -1
+    attach
+}
 unhook() {
     sudo sed -i '/# cutover$/d' ${VOL}_postgres_data/_data/pg_hba.conf
     db 'ALTER SYSTEM RESET max_slot_wal_keep_size' >/dev/null
@@ -252,7 +258,11 @@ case $job in
     detach) detach ;;
     attach) attach ;;
     peek) timeout 3 bash -c "</dev/tcp/$PEER/18001" 2>/dev/null && echo open || echo closed ;; # 옛 서버에서 본 새 API의 문이에요
-    drain) c stop -t 120 beat worker worker-media 2>&1 | tail -1 ;; # 하던 일은 마치고 새 일은 줄에 남겨요
+    drain) # 하던 일은 마치고 새 일은 줄에 남겨요
+        exec 9>~/.cutover.drain.lock
+        flock 9
+        c stop -t 120 beat worker worker-media 2>&1 | tail -1
+        ;;
     hold) caddy_to $PEER:18001 127.0.0.1:18002 ;; # 이 순간부터 새 요청은 앞단이 붙잡아요
     quiesce) # 받아 둔 요청이 다 끝나면(6초까지) API를 얼리고 DB를 정상 종료해요. 마지막 위치를 돌려줘요
         t=$(($(date +%s%3N) + 6000))
@@ -340,6 +350,7 @@ case $job in
         sed -i '/ cutover-/d' ~/.ssh/authorized_keys
         rm -f ~/.ssh/cutover_key*
         echo "남은 복제 자리 $n · 허용 줄 $(sudo grep -c '# cutover$' ${VOL}_postgres_data/_data/pg_hba.conf || true)"
+        resume # 옮기다가 끊긴 뒤에 그만두는 것일 수도 있어요. 다시 켤 목록(cutover.units)을 지우기 전에 켜요
         rm -f ~/cutover.*
         ;;
     left) # 옮길 때 쓴 것이 남았는지 세요
@@ -358,7 +369,6 @@ case $job in
         sleep 2
         caddy_to
         sleep 3
-        attach
-        c start beat worker worker-media 2>&1 | tail -1
+        resume
         ;; # 손님 요청부터 다 답하고 일꾼을 띄워요(같이 띄우면 CPU가 모자라 20초씩 밀려요)
 esac

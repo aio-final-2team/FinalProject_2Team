@@ -179,21 +179,32 @@ check() {
     t "공인 주소가 옛 서버에 있음" '[ "$(attr $SRC PublicIpAddress)" = $EIP ]'
     return $bad
 }
-giveup() { # 옛 서버로 돌아가요. 밖에서 답할 때까지 되풀이하고, 끝까지 안 되면 무엇이 멈췄는지 찍어요
+giveup() { # 옛 서버로 돌아가요. 밖에서 답하고 일꾼까지 다시 켜질 때까지 되풀이하고, 끝까지 안 되면 무엇이 멈췄는지 찍어요
+    local woke
     say "$1. 옛 서버로 돌아가요"
-    for i in 1 2 3 4 5; do
-        R 200 src abort || true
+    for _ in 1 2 3 4 5; do
+        woke=1
+        R 200 src abort || woke=0
         for _ in 1 2 3; do
             [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' --resolve $WEB:443:$EIP https://$WEB/health)" = 200 ] && {
-                say "옛 서버가 다시 답해요. prepare를 다시 돌리거나 cancel로 치워 주세요"
+                [ $woke = 1 ] || break
+                say "옛 서버가 다시 답하고 일꾼도 켜졌어요. prepare를 다시 돌리거나 cancel로 치워 주세요"
                 [ -z "${DEPLOY_TIMER:-}" ] || systemctl start $DEPLOY_TIMER
                 return
             }
             sleep 1
         done
     done
-    say "!!!!!! 옛 서버가 안 살아났어요. 지금 서비스가 멈춰 있어요. 옛 서버 $SRC 의 상태예요:"
-    ssh -n -F $ST/ssh src 'docker ps -a --format "{{.Names}} {{.Status}}"; docker logs --tail 5 yuchion-server-db-1; docker logs --tail 5 yuchion-server-api-1' 2>&1 | tee -a $ST/log
+    say "!!!!!! 옛 서버를 끝까지 못 살렸어요. 화면이나 일꾼(답변·알림장·사진)이 멈춰 있을 수 있어요. 옛 서버 $SRC 의 상태예요:"
+    ssh -n -F $ST/ssh src 'P=$(sed -n s/^COMPOSE_PROJECT_NAME=//p ~/yuchion/infra/team-server/.env.server); docker ps -a --format "{{.Names}} {{.Status}}"; docker logs --tail 5 $P-db-1; docker logs --tail 5 $P-api-1' 2>&1 | tee -a $ST/log
+}
+settle_old() { # 새 서버가 사진을 한 번 더 맞추는 동안 옛 일꾼이 하던 일을 마치게 해요. 하나라도 안 되면 실패예요
+    local copy rc=0
+    R 60 dst catchup &
+    copy=$!
+    R 150 src drain || rc=1
+    wait $copy || rc=1
+    return $rc
 }
 switch() {
     # 갈아타는 동안 자동 배포가 끼지 않게 멈춰요. 옮기다 멈춘 채가 아니면 끝날 때 다시 켜요
@@ -205,15 +216,16 @@ switch() {
         say "check가 안 맞아서 시작하지 않았어요"
         return 1
     }
+    # 여기서부터는 실패하면 멈춘 일꾼과 스위치를 꼭 다시 켜요. 화면은 그대로라 꺼진 채로 두면 아무도 몰라요
     R 150 src detach || {
-        R 60 src attach
-        say "GPU 서버나 추가 서버를 못 떼어서 시작하지 않았어요"
+        giveup "GPU 서버나 추가 서버를 못 떼었어요"
         return 1
     }
     say "옛 일꾼이 하던 일을 마치게 해요(화면은 그대로예요)"
-    R 60 dst catchup &
-    R 150 src drain
-    wait $!
+    settle_old || {
+        giveup "옛 일꾼을 멈추거나 사진을 맞추다가 어긋났어요"
+        return 1
+    }
     trap - EXIT
     say "■ 앞단이 요청을 붙잡기 시작했어요"
     t0=$(date +%s%3N)
@@ -284,7 +296,7 @@ cancel() { # prepare만 하고 그만둘 때 써요
     conf
     G=$(net)
     aws ec2 stop-instances --instance-ids $DST --query 'StoppingInstances[0].CurrentState.Name' --output text
-    R 60 src cancel
+    R 300 src cancel
     for i in $SRC $DST; do aws ec2 modify-instance-attribute --instance-id $i --groups $(groups $i | sed "s/$G//"); done
     rmnet
     aws ec2 modify-instance-attribute --instance-id $DST --source-dest-check
