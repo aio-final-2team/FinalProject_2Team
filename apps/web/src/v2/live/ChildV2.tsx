@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
 import { useCareRequests, type CareItem } from "@/api/care";
@@ -45,6 +45,14 @@ export default function ChildV2() {
   const [done, setDone] = useState<Record<string, string>>({});
   const [writing, setWriting] = useState(false);
   const [view, setView] = useState<number | null>(null);
+  const qc = useQueryClient();
+  /* 잘못 남긴 기록 지우기(DELETE /records/{id}). 두 번 눌러야 지워진다 */
+  const [askDel, setAskDel] = useState<string | null>(null);
+  const del = useMutation({
+    mutationFn: (rid: string) => api<void>(`/api/v1/records/${rid}`, { method: "DELETE" }),
+    onSuccess: () => setAskDel(null),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["v2-day-records"] }),
+  });
 
   if (!id) return <Navigate to="/teacher/home" replace />;
   const kid = kids.data?.find((k) => k.id === id);
@@ -81,7 +89,24 @@ export default function ChildV2() {
           <div className="sh"><h2>오늘 기록 {mine.length}</h2><button type="button" className="btn gray sm" onClick={() => setWriting(true)}>+ 기록</button></div>
           {mine.length ? (
             <div className="list">
-              {mine.map((r) => <div key={r.id} className="li" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}><p style={{ fontSize: 15, lineHeight: 1.5 }}>{r.body}</p><p className="cap num">{hm(r.created_at)}</p></div>)}
+              {mine.map((r) => (
+                <div key={r.id} className="li" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                  <p style={{ fontSize: 15, lineHeight: 1.5 }}>{r.body}</p>
+                  <div className="row" style={{ gap: 10, alignItems: "center" }}>
+                    <p className="cap num">{hm(r.created_at)}</p>
+                    {askDel === r.id ? (
+                      <>
+                        <button type="button" className="cap" style={{ color: "#B42318", fontWeight: 700 }} disabled={del.isPending} onClick={() => del.mutate(r.id)}>{del.isPending ? "지우는 중" : "지우기 확인"}</button>
+                        <button type="button" className="cap" onClick={() => setAskDel(null)}>취소</button>
+                      </>
+                    ) : (
+                      <button type="button" className="cap" aria-label={`${hm(r.created_at)} 기록 지우기`} onClick={() => { del.reset(); setAskDel(r.id); }}>지우기</button>
+                    )}
+                  </div>
+                  {askDel === r.id && <p className="cap">이미 만든 알림장 초안은 그대로예요. 초안을 다시 만들면 빠져요.</p>}
+                  {askDel === r.id && del.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+                </div>
+              ))}
             </div>
           ) : <p className="cap">오늘 기록이 없어요</p>}
         </section>

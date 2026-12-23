@@ -51,7 +51,7 @@ export default function CareV2() {
   const [local, setLocal] = useState<Record<string, { at: string; what: string }>>({});
   const [hour, minute] = kstNow().split(":").map(Number);
   const dueBy = hour * 60 + minute + 10;
-  const items = (q.data ?? []).filter((c) => (c.created_at ?? c.updated_at).slice(0, 10) === today() || c.status !== "completed");
+  const items = (q.data ?? []).filter((c) => (c.created_at ?? c.updated_at).slice(0, 10) === today() || (c.status !== "completed" && c.status !== "rejected"));
   const isOpen = (c: CareItem) => !local[c.id] && (c.status === "received" || c.status === "assigned");
   const open = items
     .filter(isOpen)

@@ -251,6 +251,71 @@ def test_graph_model_failure_isolated_to_one_child(db_client, teacher, graph_mod
     assert sum(v["child_memo"] == "[TEST] 실패" for v in models[failed_role].inputs) == 1
 
 
+def test_graph_timeout_keeps_children_that_finished(db_client, teacher, graph_models, monkeypatch):
+    """아이 하나가 5분을 넘겨도 끝난 아이 초안은 저장하고, 못 끝난 아이만 직접 쓰기·다시 만들기로 남는다(AUDIT 11번)."""
+    release = Event()
+
+    def writer(value):
+        if value["child_memo"] == "[TEST] 느림":
+            assert release.wait(20)
+        return echo_writer(value)
+
+    graph_models(writer, lambda value: {"checks": []})
+    monkeypatch.setattr(runner, "settings", replace(runner.settings, daily_note_writer_timeout=4))
+    try:
+        listed = notes(db_client, teacher, draft(db_client, teacher, [
+            {"child_id": str(seed.CHILD), "memo": "[TEST] 느림"},
+            {"child_id": str(seed.demo_id("5401")), "memo": "[TEST] 빠름"}]))
+    finally:
+        release.set()
+    slow = next(n for n in listed if n["child_id"] == str(seed.CHILD))
+    assert [c["kind"] for c in slow["open_checks"]] == ["draft_failed"] and slow["status"] == "needs_check"
+    fast = next(n for n in listed if n["child_id"] == str(seed.demo_id("5401")))
+    assert fast["status"] == "draft" and any(line["value"] == "[TEST] 빠름" for line in fast["content"]["items"])
+
+
+def test_graph_leaves_family_only_memo_to_teacher_after_one_rewrite(db_client, teacher, graph_models):
+    """가정사만 적힌 메모를 규칙대로 비우면 실패가 아니라 검사 AI가 남긴 확인으로 간다. 다시 쓰기는 한 번만(AUDIT 12번)."""
+    def writer(value):
+        return {"child": None, "requests": []}
+
+    def checker(value):
+        return {"checks": [{"item_key": "child", "kind": "sensitive", "problem": "[TEST] 가정 이야기라 알림장에 옮기지 않았어요",
+                            "sentence": value["child_memo"]}] if value["child_memo"] else []}
+
+    models = graph_models(writer, checker)
+    listed = notes(db_client, teacher, draft(db_client, teacher, [{"child_id": str(seed.CHILD), "memo": "[TEST] 집에 일이 있대요"}]))
+    child = next(n for n in listed if n["child_id"] == str(seed.CHILD))
+    assert child["status"] == "needs_check"
+    assert [c["kind"] for c in child["open_checks"]] == ["sensitive"]
+    assert sum(v["child_memo"] == "[TEST] 집에 일이 있대요" for v in models["DOCUMENT"].inputs) == 2
+
+
+def test_family_only_memo_does_not_hide_medication_check_from_teacher(db_client, teacher, seeded_db, graph_models):
+    """까닭 있는 확인으로 넘겨도 약·하원처럼 사람이 꼭 봐야 하는 코드 확인은 그대로 선생님에게 가고, AI 호출은 아이당 두 번을 넘지 않는다."""
+    medication_id = seed.demo_id("7201")
+    child_id = seed.demo_id("5412")
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE requests SET created_at=:at WHERE id=:id"),
+                           {"at": datetime.now(KST), "id": medication_id})
+
+    def writer(value):
+        return {"child": None, "requests": [{"request_id": r["request_id"], "value": r["text"]} for r in value["requests"]]}
+
+    def checker(value):
+        return {"checks": [{"item_key": "child", "kind": "sensitive", "problem": "[TEST] 가정 이야기라 옮기지 않았어요",
+                            "sentence": value["child_memo"]}] if value["child_memo"] else []}
+
+    models = graph_models(writer, checker)
+    listed = notes(db_client, teacher, draft(db_client, teacher, [{"child_id": str(child_id), "memo": "[TEST] 집에 일이 있대요"}]))
+    target = next(n for n in listed if n["child_id"] == str(child_id))
+    assert target["status"] == "needs_check"
+    kinds = {(c["item_key"], c["kind"]) for c in target["open_checks"]}
+    assert ("child", "sensitive") in kinds and any(key == "medication" for key, _ in kinds)
+    assert not any(kind in ("return_limit", "draft_failed") for _, kind in kinds)
+    assert sum(v["child_memo"] == "[TEST] 집에 일이 있대요" for v in models["DOCUMENT"].inputs) <= 2
+
+
 def test_medication_code_check_and_checker_failure_are_both_saved(db_client, teacher, seeded_db, graph_models):
     medication_id = seed.demo_id("7201")
     child_id = seed.demo_id("5412")

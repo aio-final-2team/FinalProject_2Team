@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AGENT } from "@/domain/agentNames";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useClassPhotos, type PhotoDay } from "@/api/classPhotos";
 import { ApiError, api } from "@/api/client";
 import { useCreatePost, usePhotoUrl } from "@/api/feed";
@@ -136,6 +136,13 @@ export default function PhotosV2() {
   useEffect(() => { if (sheet === "feed") setText((t) => t || dayLine); }, [sheet, dayLine]);
   const chosen = sheet === "home" ? sendable.filter((p) => !off[p.id]) : pick.map((id) => usable.find((p) => p.id === id)).filter((p): p is P => !!p);
 
+  const qc = useQueryClient();
+  /* 잘못 올린 사진 지우기. 서버가 모든 집과 교사 목록에서 내리고 파일은 나중에 치운다 */
+  const removePhoto = async (id: string) => {
+    await api(`/api/v1/class-photos/${id}`, { method: "DELETE" });
+    await qc.invalidateQueries({ queryKey: ["class-photos"] });
+    await day.refetch();
+  };
   const doSend = async () => {
     const sentIds: string[] = [];
     setSendError("");
@@ -252,9 +259,9 @@ export default function PhotosV2() {
         <PastAlbum cls={cls} today={date} onOpen={(photos, i, albumDate) => setPast({ photos, i, date: albumDate })} />
       </main>
 
-      {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} date={date === today ? undefined : date} />}
+      {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} date={date === today ? undefined : date} remove={removePhoto} />}
       {pickOpen && <RecordSheet start="photo" date={date} onClose={() => setPickOpen(false)} />}
-      {past && <PhotoViewer photos={past.photos} start={past.i} onClose={() => setPast(null)} name={name} date={past.date} />}
+      {past && <PhotoViewer photos={past.photos} start={past.i} onClose={() => setPast(null)} name={name} date={past.date} remove={async (id) => { await removePhoto(id); setPast((v) => (v ? { ...v, photos: v.photos.filter((x) => x.id !== id) } : v)); }} />}
       {sheet && (
         <>
           <div className="scrim" onClick={closeSheet} />

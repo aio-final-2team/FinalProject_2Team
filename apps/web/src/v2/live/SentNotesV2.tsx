@@ -7,6 +7,7 @@ import { api } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { useNotes as useClassNotes } from "@/api/notes";
 import { CorrectSheet } from "@/features/notes/CorrectSheet";
+import { NoteDelivery } from "@/features/notes/NoteDelivery";
 import { COMMON_KEYS, type DailyNote, type NoteReply } from "@/domain/notes";
 import { dayLong, Face, thisWeek, useClassId, useKids } from "./media";
 
@@ -79,6 +80,7 @@ export function SentList() {
   const replied = list.filter((n) => (n.replies?.length ?? 0) > 0).length;
   const kid = (id: string) => kids.data?.find((k) => k.id === id);
   const common = sharedNote(list.filter((note) => note.status === "sent"));
+  const deliveryInput = list.find((n) => n.sent_at && n.input_id)?.input_id;
   const shown = list
     .filter((n) => (f === "reply" ? (n.replies?.length ?? 0) > 0 : f === "unsent" ? !n.sent_at : true))
     .filter((n) => !find.trim() || (kid(n.child_id)?.display_name ?? "").includes(find.trim()))
@@ -88,6 +90,8 @@ export function SentList() {
       <Head back="보낸 알림장" to="/teacher/notes/past" title={`${dayLong(date).replace(/ [월화수목금토일]요일$/, "")} 알림장`} sub={replied ? `보호자 답장 ${replied}` : ""} />
       <main className="main">
         {!!sentCount && <p className="hl" role="status">알림장을 {sentCount}명에게 보냈어요</p>}
+        {/* 앱 알림이 안 간 보호자·보내는 중인 보호자가 있으면 알리고 다시 보내기(옛 화면의 NoteDelivery) */}
+        {deliveryInput && <NoteDelivery inputId={deliveryInput} versions={list.map((n) => n.version)} />}
         {notes.isError && !notes.data ? (
           <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>
         ) : !notes.isLoading && list.length === 0 && <p className="cap">이 날 알림장이 없어요</p>}
