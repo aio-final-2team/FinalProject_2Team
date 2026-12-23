@@ -1,5 +1,7 @@
 """[TEST] 보호자가 빌드한 웹에서 요청 대화를 끝까지 누른다: 상담 시간 고르기·맞는 시간 없음·민원 확인·글 더 쓰기. 선생님 쪽은 API로 한다."""
 
+import re
+
 import pytest
 
 from tests.integration.api.helpers import BASE, decision
@@ -20,7 +22,7 @@ def test_consultation_pick_two_times_teacher_books_parent_sees_room(tour, client
     rid, cid, slots = prepare(client, parent, teacher)
     posts = writes_of(page)
     page.goto(f"http://localhost/parent/requests/{rid}")
-    page.get_by_text("편한 시간을 1~3개 골라 주세요").wait_for()
+    page.get_by_text("선생님이 보낸 시간 중 1~3개 골라 주세요").wait_for()
     chips = page.get_by_role("group", name="후보 시간").get_by_role("button")
     assert chips.count() == 3
     send = page.get_by_role("button", name="이 시간으로 보내기")
@@ -51,7 +53,7 @@ def test_consultation_no_time_fits_sends_wish(tour, client, parent, teacher, con
     page, seen = tour
     rid, cid, slots = prepare(client, parent, teacher)
     page.goto(f"http://localhost/parent/requests/{rid}")
-    page.get_by_text("편한 시간을 1~3개 골라 주세요").wait_for()
+    page.get_by_text("선생님이 보낸 시간 중 1~3개 골라 주세요").wait_for()
     page.get_by_role("button", name="맞는 시간이 없어요").click()
     page.get_by_label("원하는 때").fill("[TEST] 다음 주 화요일 오후")
     page.get_by_role("button", name="이때로 알리기").click()
@@ -71,3 +73,174 @@ def test_complaint_answer_parent_confirms_and_writes_more(tour, client, parent, 
     assert ("POST", f"{BASE}/requests/{rid}/confirm") in posts
     assert not page.get_by_role("button", name="확인했어요").count()
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+from tests.integration.api.test_consultation_cancel import cancel_backend as cancel_backend, confirmed, start_now  # noqa: E402
+
+
+def open_change_sheet(page, rid):
+    page.goto(f"http://localhost/parent/consultations/{rid}/room")
+    page.get_by_role("button", name="시간 바꾸기·취소").click()
+    return page.get_by_role("dialog")
+
+
+def test_parent_changes_the_time_then_picks_new_slots(tour, client, parent, teacher, consultation_backend):
+    """확정된 상담에서 '다른 시간으로 바꾸기'를 누르면 같은 대화에서 새 후보가 온다. 선생님 쪽 상태는 진짜 서버."""
+    page, seen = tour
+    rid, cid, bid, slots = confirmed(client, parent, teacher)
+    posts = writes_of(page)
+    sheet = open_change_sheet(page, rid)
+    send = sheet.get_by_role("button", name="시간 다시 고르기")
+    assert send.is_disabled()  # 이유 5자 미만
+    sheet.get_by_label("선생님께 전할 이유").fill("병원")
+    assert send.is_disabled()
+    sheet.get_by_label("선생님께 전할 이유").fill("[TEST] 아이 병원 예약과 겹쳤어요")
+    send.click()
+    page.wait_for_url(f"**/parent/requests/{rid}")
+    assert ("POST", f"{BASE}/consultations/{bid}/cancel") in posts
+    saved = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
+    assert saved["consultation"]["cancellations"][-1]["reason"].startswith("[TEST] 아이 병원")
+    assert not seen["console"], seen["console"]
+
+
+def test_parent_cancels_the_consultation(tour, client, parent, teacher, consultation_backend):
+    page, seen = tour
+    rid, cid, bid, slots = confirmed(client, parent, teacher)
+    sheet = open_change_sheet(page, rid)
+    sheet.get_by_role("radio", name="상담 취소").click()
+    sheet.get_by_label("선생님께 전할 이유").fill("[TEST] 이번 달은 어려워졌어요")
+    sheet.get_by_role("button", name="상담 취소하기").click()
+    page.wait_for_url(f"**/parent/requests/{rid}")
+    page.get_by_text("상담을 취소했어요").wait_for()
+    assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["request"]["status"] == "rejected"
+    # 취소한 상담의 방 주소는 취소됐다고 말하고 다시 취소 버튼이 없다
+    page.goto(f"http://localhost/parent/consultations/{rid}/room")
+    page.get_by_text("이번 상담은 진행하지 않아요").wait_for()
+    assert not page.get_by_role("button", name="시간 바꾸기·취소").count()
+
+
+def test_started_consultation_cannot_be_changed_and_screen_says_why(tour, client, parent, teacher, consultation_backend):
+    """화면을 연 뒤 상담이 시작돼 버리면 서버가 409로 막고, 화면은 이유를 말하고 닫히지 않는다."""
+    page, seen = tour
+    rid, cid, bid, slots = confirmed(client, parent, teacher)
+    sheet = open_change_sheet(page, rid)
+    start_now(consultation_backend, bid)
+    sheet.get_by_label("선생님께 전할 이유").fill("[TEST] 급한 일이 생겼어요")
+    sheet.get_by_role("button", name="시간 다시 고르기").click()
+    sheet.get_by_text("지금은 바꿀 수 없어요").wait_for()
+    assert page.url.endswith(f"/room")
+    assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["request"]["status"] == "sent_or_booked"
+
+
+def test_home_pickup_form_with_empty_text_is_sent_and_teacher_sees_time_and_relation(tour, client, parent, teacher, consultation_backend):
+    """홈 [하원 알리기](form=1): 칸만 채우고 보낼 말을 비워도 접수되고, 선생님 케어 화면에 오는 분·관계·시간이 보인다."""
+    import json as _json
+    page, seen = tour
+    posts = writes_of(page)
+    page.goto("http://localhost/parent/buddy?type=pickup&form=1")
+    page.get_by_label("오는 분", exact=True).fill("김미영")
+    page.get_by_label("관계", exact=True).fill("이모")
+    page.get_by_role("group", name="시간 고르기").get_by_role("button", name="16:30").click()
+    assert page.get_by_label("선생님께 보낼 말").input_value() == ""
+    page.get_by_role("button", name="선생님께 보내기").click()
+    page.get_by_text("귀가로 선생님께 전했어요").wait_for()
+    assert ("POST", f"{BASE}/requests") in posts
+    items = client.get(f"{BASE}/care-requests?size=50", headers=teacher).json()["items"]
+    mine = next(i for i in items if i["type"] == "pickup" and "김미영" in (i.get("body") or i.get("title") or ""))
+    care = client.get(f"{BASE}/requests/{mine['id']}", headers=teacher).json()["care"]
+    assert (care["pickup_name"], care["pickup_relation"], care["pickup_time"][:5]) == ("김미영", "이모", "16:30")
+    session = client.post(f"{BASE}/auth/login", json={"login_id": "teacher01", "password": "demo1234"}).json()
+    # 화면을 열 때마다 보호자 세션을 깔던 init 스크립트 뒤에 선생님 세션을 덮어 깐다
+    page.add_init_script(f"sessionStorage.setItem('yuchion.user', JSON.stringify({_json.dumps(session['user'])}));"
+                         f"sessionStorage.setItem('yuchion.token', {_json.dumps(session['access_token'])});")
+    page.goto("http://localhost/teacher/care")
+    page.get_by_text("김미영").first.wait_for()
+    shown = page.locator("body").inner_text()
+    assert "이모" in shown and "16:30" in shown, shown[:600]
+
+
+def test_wide_requests_two_panes_pick_reload_and_direct_address(tour, client, parent, teacher, consultation_backend):
+    """폭 1024 이상: 요청 목록+대화 두 칸. 고르기·새로고침·알림 주소(/parent/requests/:id) 모두 그 요청 대화를 연다."""
+    page, seen = tour
+    if page.viewport_size["width"] < 1024:
+        pytest.skip("두 칸은 웹 폭에서만")
+    first, _ = make_card(client, parent, teacher, body="[TEST] 첫째 민원이에요")
+    second, _ = make_card(client, parent, teacher, body="[TEST] 둘째 민원이에요")
+    page.goto("http://localhost/parent/requests")
+    page.get_by_role("link", name="둘째 민원이에요").first.click()
+    page.wait_for_url(f"**/parent/requests?id={second}")
+    page.get_by_text("민원으로 선생님께 전했어요").wait_for()
+    assert page.get_by_text("[TEST] 둘째 민원이에요").count() >= 2  # 목록 줄 + 대화 말풍선
+    page.reload()
+    page.get_by_text("민원으로 선생님께 전했어요").wait_for()
+    assert page.url.endswith(f"/parent/requests?id={second}")
+    page.get_by_role("link", name="첫째 민원이에요").first.click()
+    page.wait_for_url(f"**/parent/requests?id={first}")
+    page.goto(f"http://localhost/parent/requests/{first}")  # 알림을 눌러 들어온 주소
+    page.get_by_text("민원으로 선생님께 전했어요").wait_for()
+    assert page.get_by_text("[TEST] 첫째 민원이에요").count() >= 1
+    assert not seen["console"], seen["console"]
+
+
+def test_old_request_detail_still_works(tour, client, parent, teacher, consultation_backend):
+    """옛 /parent/old/requests/:id 화면도 같은 대화 부품(공용 파일)으로 그대로 열린다."""
+    page, seen = tour
+    rid, cid, slots = prepare(client, parent, teacher)
+    page.goto(f"http://localhost/parent/old/requests/{rid}")
+    page.get_by_text("선생님이 보낸 시간 중 1~3개 골라 주세요").wait_for()
+    page.get_by_role("group", name="후보 시간").get_by_role("button").first.click()
+    page.get_by_role("button", name="이 시간으로 보내기").click()
+    page.get_by_text("고른 시간을 선생님께 전했어요").wait_for()
+    assert not seen["console"], seen["console"]
+
+
+from tests.integration.api.test_signup_invites import BIRTH, PASSWORD, child as new_child, invite, invite_backend as invite_backend  # noqa: E402
+
+
+def test_anon_signup_join_pending_approval_login_consents_home(tour, client, teacher, director, invite_backend):
+    """처음 온 보호자: 휴대폰 가입 → 초대 코드·아이 생년월일 → 담임 승인 대기 → 승인 뒤 로그인 → 필수 동의 → 홈."""
+    page, seen = tour
+    phone = "010-1111-3333"
+    sent = invite(client, teacher, "01011113333", kind="guardian", child_id=new_child(client, director), relation="mother")
+    page.goto("http://localhost/login")
+    page.get_by_role("link", name="휴대폰 번호로 가입하기").click()
+    page.get_by_role("heading", name="휴대폰 번호로 가입해요").wait_for()  # 로그인 칸이 아직 남아 있을 때 채우지 않게
+    page.get_by_label("휴대폰 번호").fill(phone)
+    page.get_by_role("button", name="인증번호 받기").click()
+    note = page.get_by_text("시연 서버라 문자가 가지 않아요")
+    note.wait_for()
+    code = re.search(r"\d{6}", note.inner_text()).group(0)
+    page.get_by_label("인증번호").fill(code)
+    page.get_by_role("button", name="확인", exact=True).click()
+    page.get_by_label("이름").fill("[TEST] 새 보호자")
+    page.get_by_label(re.compile(r"^비밀번호(?! 확인)")).fill(PASSWORD)
+    page.get_by_label("비밀번호 확인").fill(PASSWORD)
+    page.get_by_role("button", name="가입하기").click()
+    page.get_by_text("어떻게 들어올까요").wait_for()
+    page.get_by_role("link", name="학부모예요").click()
+    page.get_by_label("초대 코드").fill(sent["dev_code"])
+    page.get_by_label("아이 생년월일").fill(BIRTH)
+    page.get_by_role("button", name="들어가기").click()
+    page.get_by_text("요청을 보냈어요").wait_for()
+    page.get_by_role("button", name="확인", exact=True).click()
+    page.get_by_text("담임 선생님이 확인하면 들어올 수 있어요").wait_for()
+    # 담임이 승인한다
+    pending = client.get(f"{BASE}/join-requests", headers=teacher).json()["items"]
+    assert len(pending) == 1
+    assert client.post(f"{BASE}/join-requests/{pending[0]['id']}/approve", headers=teacher).status_code == 200
+    page.get_by_role("button", name="로그아웃").click()
+    for label, value in ((re.compile("^아이디"), phone), ("비밀번호", PASSWORD)):  # 시연 빌드는 빈 칸에 처음 닿으면 시연 값을 깔아 두니 한 번 더 채운다
+        field = page.get_by_label(label)
+        field.fill(value)
+        field.fill(value)
+    assert page.get_by_label(re.compile("^아이디")).input_value() == phone
+    page.get_by_role("button", name="로그인", exact=True).click()
+    page.wait_for_url("**/consents/agree")
+    page.get_by_role("button", name="모두 동의합니다").click()
+    for box in page.get_by_role("button", name=re.compile("직접 선택")).all():
+        box.click()
+    page.get_by_role("button", name="동의하고 시작하기").click()
+    page.wait_for_url("**/parent/home")
+    page.get_by_role("heading", name=re.compile("의 오늘")).wait_for()
+    if invite_backend == "mock":  # 가입·초대 자료만 DB인 조합은 홈의 반 앨범·버스를 모의 쪽이 읽어 새 아이를 몰라 404·403이 나는 시험 조합 탓이다
+        assert not seen["console"], seen["console"]

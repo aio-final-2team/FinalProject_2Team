@@ -13,7 +13,8 @@ from tests.integration.api.test_mt_web_reviews import DIST, browser as browser
 PATHS = ["/parent/home", "/parent/all", "/parent/all/care-history", "/parent/all/me", "/parent/schedule", "/parent/buddy",
          "/parent/notifications", "/parent/memory", "/parent/feed", "/parent/feed?tab=org", "/parent/feed?tab=meetup",
          "/parent/feed?tab=neighborhood", "/parent/child", "/parent/requests", "/parent/consultations", "/parent/bus",
-         "/consents", "/account"]
+         "/consents", "/account", "/parent/old/home", "/parent/old/requests",
+         "/parent/old/requests/new", "/parent/old/feed", "/parent/old/consultations"]
 BAD = re.compile(r"\[object|undefined|NaN|\bnull\b|Traceback|Internal Server")
 
 
@@ -46,7 +47,11 @@ def tour(request, browser, client):
         return r.fulfill(status=res.status_code, body=res.content, content_type=res.headers.get("content-type"))
 
     page.route("**/*", route)
-    session = client.post(f"{BASE}/auth/login", json={"login_id": "parent01", "password": seed.DEMO_PASSWORD}).json()
+    if "anon" in request.node.name:  # 로그인 안 한 채로 시작하는 시험(가입)
+        yield page, seen
+        page.close()
+        return
+    session = client.post(f"{BASE}/auth/login", json={"login_id": "director01" if "director" in request.node.name else "parent01", "password": seed.DEMO_PASSWORD}).json()
     page.add_init_script(f"sessionStorage.setItem('yuchion.user', JSON.stringify({json.dumps(session['user'])}));"
                          f"sessionStorage.setItem('yuchion.token', {json.dumps(session['access_token'])});")
     yield page, seen
@@ -54,9 +59,22 @@ def tour(request, browser, client):
 
 
 def test_every_parent_screen_opens_clean(tour):
+    opens_clean(tour, PATHS)
+
+
+DIRECTOR_PATHS = ["/director/overview", "/director/reviews", "/director/care", "/director/notifications", "/director/memory",
+                  "/director/feed", "/director/feed?tab=album", "/director/class-consents", "/director/join-requests",
+                  "/director/invites", "/director/setup", "/director/inbox", "/consents", "/account"]
+
+
+def test_every_director_screen_opens_clean(tour):
+    opens_clean(tour, DIRECTOR_PATHS)
+
+
+def opens_clean(tour, paths):
     page, seen = tour
     problems = []
-    for path in PATHS:
+    for path in paths:
         seen["console"].clear(), seen["http"].clear()
         page.goto("http://localhost" + path)
         page.locator("#root > *").first.wait_for()
@@ -100,3 +118,26 @@ def test_notification_without_request_still_leads_somewhere(tour):
         pytest.skip("이 자료에는 댓글 알림이 없어요")
     row.first.click()
     page.wait_for_url("**/parent/feed?tab=neighborhood")
+
+
+def test_home_header_shows_the_class_name(tour, client):
+    """홈 머리에 아이의 반 이름이 나온다(로그인·내 정보 응답의 children[].classroom_name)."""
+    page, _ = tour
+    page.goto("http://localhost/parent/home")
+    token = page.evaluate("sessionStorage.getItem('yuchion.token')")
+    me = client.get(f"{BASE}/me", headers={"Authorization": f"Bearer {token}"}).json()
+    name = me["children"][0]["classroom_name"]
+    assert name
+    page.get_by_role("heading", name=re.compile("의 오늘")).wait_for()
+    assert name in page.locator("header.hero").inner_text()
+
+
+def test_director_reaches_setup_invites_and_consents_from_my_info(tour):
+    """원장의 원 준비·초대·연결 요청·동의 내역은 '내 정보' 시트에 있다. 웹 폭에서도 그 버튼이 보여야 한다."""
+    page, _ = tour
+    page.goto("http://localhost/director/overview")
+    page.get_by_role("button", name="내 정보").click()
+    for name, url in (("원 준비", "**/director/setup"), ("초대 보내기", "**/director/invites"), ("보호자 연결 요청", "**/director/join-requests")):
+        page.get_by_role("button", name=name).click()
+        page.wait_for_url(url)
+        page.get_by_role("button", name="내 정보").click()
