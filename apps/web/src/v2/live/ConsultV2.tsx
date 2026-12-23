@@ -12,7 +12,7 @@ import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useConsultDelay } from "@/api/requests";
 import { useNotifications } from "@/api/notifications";
-import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteContent } from "@/api/consult";
+import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { AiNote, OnLine, OnState } from "./OnState";
@@ -591,15 +591,44 @@ function F({ label, children }: { label: string; children: React.ReactNode }) {
   return <label style={{ display: "flex", flexDirection: "column", gap: 6 }}><span className="cap" style={{ fontWeight: 700 }}>{label}</span>{children}</label>;
 }
 
+/* 함께 정한 일 한 줄. id로 줄을 가려서, 앞줄을 지우거나 새 줄을 더해도 누가·언제가 다른 줄로 옮겨 가지 않는다 */
+type ActionRow = NoteAction & { id: number };
+const UNDECIDED = "미정";
+const MAX_ACTIONS = 20;
+const SENSITIVE_KIND: Record<SensitiveMention["kind"], string> = { health: "건강", family: "가족", other: "기타" };
+function ActionRows({ rows, onChange, ta }: { rows: ActionRow[]; onChange: (rows: ActionRow[]) => void; ta: { className: string; style: React.CSSProperties } }) {
+  const set = (id: number, part: Partial<NoteAction>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...part } : r)));
+  const small = { ...ta, style: { ...ta.style, minWidth: 0 } };
+  return (
+    <div role="group" aria-label="함께 정한 일" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <span className="cap" style={{ fontWeight: 700 }}>함께 정한 일</span>
+      {rows.map((r, i) => (
+        <div key={r.id} role="group" aria-label={`함께 정한 일 ${i + 1}`} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 14, boxShadow: "inset 0 0 0 1px var(--sep)" }}>
+          <textarea {...ta} aria-label="무엇을" placeholder="무엇을 하기로 했나요?" rows={2} maxLength={1000} value={r.what} onChange={(e) => set(r.id, { what: e.target.value })} />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <F label="누가"><input {...small} placeholder={UNDECIDED} maxLength={200} value={r.who} onChange={(e) => set(r.id, { who: e.target.value })} /></F>
+            <F label="언제"><input {...small} placeholder={UNDECIDED} maxLength={200} value={r.when} onChange={(e) => set(r.id, { when: e.target.value })} /></F>
+          </div>
+          <button type="button" className="cap" aria-label={`함께 정한 일 ${i + 1} 지우기`} style={{ alignSelf: "flex-end", minHeight: 32, padding: "0 6px", fontWeight: 700 }} onClick={() => onChange(rows.filter((x) => x.id !== r.id))}>지우기</button>
+        </div>
+      ))}
+      {rows.length < MAX_ACTIONS && <button type="button" className="btn sm" onClick={() => onChange([...rows, { id: Math.max(0, ...rows.map((r) => r.id)) + 1, what: "", who: "", when: "" }])}>한 줄 더하기</button>}
+    </div>
+  );
+}
+
 function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
-  const base = n.content ?? n.ai_original ?? EMPTY;
+  const base = n.content ?? EMPTY;
   const [summary, setSummary] = useState(base.summary);
   const [concerns, setConcerns] = useState(lines(base.parent_concerns));
-  const [actions, setActions] = useState(lines(base.agreed_actions));
+  const [actions, setActions] = useState<ActionRow[]>(() => base.agreed_actions.map((a, id) => ({ ...a, id })));
   const [follow, setFollow] = useState(base.follow_up_date ?? "");
   const m = useEditNote(bookingId);
-  const content: NoteContent = { summary: summary.trim(), parent_concerns: unlines(concerns), agreed_actions: unlines(actions), sensitive_mentions: base.sensitive_mentions, follow_up_date: follow || null };
-  const ok = content.summary.length > 0;
+  const trimmed = actions.map((a) => ({ what: a.what.trim(), who: a.who.trim(), when: a.when.trim() })).filter((a) => a.what || a.who || a.when);
+  /* 무엇을 할지만 비운 줄은 말없이 버리지 않고, 적거나 지우게 한다 */
+  const noWhat = trimmed.some((a) => !a.what);
+  const content: NoteContent = { summary: summary.trim(), parent_concerns: unlines(concerns), agreed_actions: trimmed.map((a) => ({ what: a.what, who: a.who || UNDECIDED, when: a.when || UNDECIDED })), sensitive_mentions: base.sensitive_mentions, follow_up_date: follow || null };
+  const ok = content.summary.length > 0 && !noWhat;
   const ta = { className: "field", style: { width: "100%", borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.5, background: "transparent", resize: "vertical" as const } };
   return (
     <>
@@ -611,15 +640,16 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
       <section className="card" style={{ gap: 14 }}>
         <F label="요약"><textarea {...ta} rows={4} value={summary} onChange={(e) => setSummary(e.target.value)} /></F>
         <F label="보호자 걱정 (한 줄에 하나)"><textarea {...ta} rows={3} value={concerns} onChange={(e) => setConcerns(e.target.value)} /></F>
-        <F label="함께 정한 일 (한 줄에 하나)"><textarea {...ta} rows={3} value={actions} onChange={(e) => setActions(e.target.value)} /></F>
+        <ActionRows rows={actions} onChange={setActions} ta={ta} />
         {base.sensitive_mentions.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "10px 12px", borderRadius: 12, background: "var(--lav-tint)" }}>
             <span className="cap" style={{ fontWeight: 700, color: "var(--lav)" }}>조심해서 다룰 말</span>
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{base.sensitive_mentions.map((x) => <li key={x}>{x}</li>)}</ul>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{base.sensitive_mentions.map((x, i) => <li key={i}><b>{SENSITIVE_KIND[x.kind]}</b> · {x.sentence}</li>)}</ul>
           </div>
         )}
         <F label="다시 볼 날"><input type="date" className="field" value={follow} onChange={(e) => setFollow(e.target.value)} style={{ height: 44, borderRadius: 12, padding: "0 12px", fontSize: 15, background: "transparent" }} /></F>
       </section>
+      {noWhat && <p className="fn" role="status" style={{ textAlign: "center" }}>함께 정한 일에 무엇을 할지 적거나, 그 줄을 지워 주세요.</p>}
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn f1" disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: false })}>저장</button>
         <button type="button" className="btn pri" style={{ flex: 2 }} disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: true })}>{m.isPending ? "저장하는 중" : "확정"}</button>
@@ -630,8 +660,8 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
   );
 }
 
-function NoteList({ title, items }: { title: string; items: string[] }) {
-  return items.length ? <div style={{ display: "flex", flexDirection: "column", gap: 4 }}><span className="cap" style={{ fontWeight: 700 }}>{title}</span><ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.55, fontSize: 15 }}>{items.map((x) => <li key={x}>{x}</li>)}</ul></div> : null;
+function NoteList({ title, items }: { title: string; items: React.ReactNode[] }) {
+  return items.length ? <div style={{ display: "flex", flexDirection: "column", gap: 4 }}><span className="cap" style={{ fontWeight: 700 }}>{title}</span><ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.55, fontSize: 15 }}>{items.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null;
 }
 function NoteView({ n }: { n: ConsultNote }) {
   const c = n.content ?? EMPTY;
@@ -646,7 +676,7 @@ function NoteView({ n }: { n: ConsultNote }) {
       </div>
       <p style={{ fontSize: 15, lineHeight: 1.55 }}>{c.summary}</p>
       <NoteList title="보호자 걱정" items={c.parent_concerns} />
-      <NoteList title="함께 정한 일" items={c.agreed_actions} />
+      <NoteList title="함께 정한 일" items={c.agreed_actions.map((a) => <>{a.what}<span className="fn" style={{ display: "block" }}>누가 {a.who} · 언제 {a.when}</span></>)} />
       {c.follow_up_date && <p className="fn num">다시 볼 날 · {c.follow_up_date.replace(/^\d{4}-0?(\d+)-0?(\d+)$/, "$1월 $2일")}</p>}
       {n.confirmed_at && <p className="fn num">{day(n.confirmed_at)} {hm(n.confirmed_at)}에 확정했어요</p>}
     </section>
