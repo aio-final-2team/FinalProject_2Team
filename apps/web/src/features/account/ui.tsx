@@ -101,9 +101,9 @@ export function DevNote({ children }: { children: ReactNode }) {
 }
 
 /** 계정이 없으면 가입 첫 화면으로 보낸다 */
-export function RequireAccount({ children }: { children: (account: NonNullable<ReturnType<typeof useSession>["account"]>) => ReactNode }) {
+export function RequireAccount({ children, to = "/signup" }: { children: (account: NonNullable<ReturnType<typeof useSession>["account"]>) => ReactNode; to?: string }) {
   const { account } = useSession();
-  if (!account) return <Navigate to="/signup" replace />;
+  if (!account) return <Navigate to={to} replace />;
   return <>{children(account)}</>;
 }
 

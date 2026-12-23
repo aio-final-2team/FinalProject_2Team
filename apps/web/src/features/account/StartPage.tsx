@@ -10,10 +10,12 @@ const ROLE_LABEL = { teacher: "선생님", director: "원장", parent: "보호�
 
 /** 가입을 마친 뒤(또는 소속이 없는 계정으로 로그인한 뒤) 어떻게 들어올지 고르는 화면 */
 export function StartPage() {
-  return <RequireAccount>{(account) => <Start account={account} />}</RequireAccount>;
+  /* 로그아웃하면 계정이 먼저 지워지니, 그때는 가입 화면이 아니라 로그인으로 보낸다 */
+  const [out, setOut] = useState(false);
+  return <RequireAccount to={out ? "/login" : "/signup"}>{(account) => <Start account={account} onLogout={() => setOut(true)} />}</RequireAccount>;
 }
 
-function Start({ account }: { account: NonNullable<ReturnType<typeof useSession>["account"]> }) {
+function Start({ account, onLogout }: { account: NonNullable<ReturnType<typeof useSession>["account"]>; onLogout: () => void }) {
   const nav = useNavigate();
   const toast = useToast();
   const { switchTo, signOut } = useSession();
@@ -69,7 +71,7 @@ function Start({ account }: { account: NonNullable<ReturnType<typeof useSession>
       <Link to="/signup/director" className="mx-auto mt-1 flex h-11 items-center text-footnote font-semibold text-accent-ink">
         원장이에요 · 원 열기
       </Link>
-      <button type="button" onClick={() => { signOut(); nav("/login", { replace: true }); }} className="mx-auto mt-2 text-footnote font-semibold text-ink2">
+      <button type="button" onClick={() => { onLogout(); signOut(); nav("/login", { replace: true }); }} className="mx-auto mt-2 text-footnote font-semibold text-ink2">
         로그아웃
       </button>
     </AccountShell>
