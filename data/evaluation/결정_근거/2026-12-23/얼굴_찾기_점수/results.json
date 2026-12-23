@@ -1,0 +1,207 @@
+{
+ "조건": {
+  "기준2": {
+   "0.6": {
+    "hit": 159,
+    "total": 221,
+    "wrong": 1,
+    "unknown": 0,
+    "part": {
+     "그 밖": [
+      106,
+      129
+     ],
+     "옆얼굴": [
+      13,
+      40
+     ],
+     "작은 얼굴": [
+      40,
+      52
+     ]
+    }
+   },
+   "0.7": {
+    "hit": 157,
+    "total": 221,
+    "wrong": 1,
+    "unknown": 0,
+    "part": {
+     "그 밖": [
+      104,
+      129
+     ],
+     "옆얼굴": [
+      13,
+      40
+     ],
+     "작은 얼굴": [
+      40,
+      52
+     ]
+    }
+   }
+  },
+  "기준2+확인4": {
+   "0.6": {
+    "hit": 189,
+    "total": 221,
+    "wrong": 1,
+    "unknown": 0,
+    "part": {
+     "그 밖": [
+      119,
+      129
+     ],
+     "옆얼굴": [
+      26,
+      40
+     ],
+     "작은 얼굴": [
+      44,
+      52
+     ]
+    }
+   },
+   "0.7": {
+    "hit": 184,
+    "total": 221,
+    "wrong": 1,
+    "unknown": 0,
+    "part": {
+     "그 밖": [
+      115,
+      129
+     ],
+     "옆얼굴": [
+      25,
+      40
+     ],
+     "작은 얼굴": [
+      44,
+      52
+     ]
+    }
+   }
+  },
+  "기준2+방향10": {
+   "0.6": {
+    "hit": 187,
+    "total": 221,
+    "wrong": 0,
+    "unknown": 0,
+    "part": {
+     "그 밖": [
+      114,
+      129
+     ],
+     "옆얼굴": [
+      28,
+      40
+     ],
+     "작은 얼굴": [
+      45,
+      52
+     ]
+    }
+   },
+   "0.7": {
+    "hit": 175,
+    "total": 221,
+    "wrong": 0,
+    "unknown": 0,
+    "part": {
+     "그 밖": [
+      109,
+      129
+     ],
+     "옆얼굴": [
+      22,
+      40
+     ],
+     "작은 얼굴": [
+      44,
+      52
+     ]
+    }
+   }
+  },
+  "기준2+방향10+확인4": {
+   "0.6": {
+    "hit": 199,
+    "total": 221,
+    "wrong": 2,
+    "unknown": 2,
+    "part": {
+     "그 밖": [
+      122,
+      129
+     ],
+     "옆얼굴": [
+      31,
+      40
+     ],
+     "작은 얼굴": [
+      46,
+      52
+     ]
+    }
+   },
+   "0.7": {
+    "hit": 188,
+    "total": 221,
+    "wrong": 2,
+    "unknown": 2,
+    "part": {
+     "그 밖": [
+      116,
+      129
+     ],
+     "옆얼굴": [
+      27,
+      40
+     ],
+     "작은 얼굴": [
+      45,
+      52
+     ]
+    }
+   }
+  }
+ },
+ "얼굴 아닌 것": {
+  "0.6": {
+   "합계": 118,
+   "사진별": {
+    "class_wide/class_wide-001.jpg": 11,
+    "class_wide/class_wide-002.jpg": 13,
+    "class_wide/class_wide-003.jpg": 15,
+    "class_wide/class_wide-004.jpg": 9,
+    "class_wide/class_wide-005.jpg": 3,
+    "class_wide/class_wide-006.jpg": 11,
+    "class_wide/class_wide-007.jpg": 9,
+    "class_wide/class_wide-008.jpg": 13,
+    "class_wide/class_wide-009.jpg": 11,
+    "class_wide/class_wide-010.jpg": 19,
+    "no_face/no_face-001.jpg": 3,
+    "scenes/small_group-001.jpg": 1
+   }
+  },
+  "0.7": {
+   "합계": 100,
+   "사진별": {
+    "class_wide/class_wide-001.jpg": 11,
+    "class_wide/class_wide-002.jpg": 13,
+    "class_wide/class_wide-003.jpg": 13,
+    "class_wide/class_wide-004.jpg": 7,
+    "class_wide/class_wide-005.jpg": 2,
+    "class_wide/class_wide-006.jpg": 11,
+    "class_wide/class_wide-007.jpg": 6,
+    "class_wide/class_wide-008.jpg": 11,
+    "class_wide/class_wide-009.jpg": 8,
+    "class_wide/class_wide-010.jpg": 17,
+    "no_face/no_face-001.jpg": 1
+   }
+  }
+ }
+}
