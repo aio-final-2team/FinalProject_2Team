@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useRequest } from "@/api/requests";
 import { jitsiRoomUrl, useConsultCancel } from "@/api/consult";
+import { useSheetBack } from "@/components/useSheetBack";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
 import guideUrl from "@/assets/brand/buddy-guide.svg";
 import doneUrl from "@/assets/brand/buddy-done.svg";
@@ -187,6 +188,8 @@ function Call({ requestId, room, start, end, extendedTo, recording, onLeave }: {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [lost, setLost] = useState(false);
   const [ask, setAsk] = useState(false);
+  /* 뒤로: 나갈지 먼저 묻고, 묻는 창이 떠 있으면 창만 닫는다. 잘못 눌러 상담이 끊기지 않게 */
+  useSheetBack(true, () => setAsk((v) => !v), true);
   const [key, setKey] = useState(0);
   const [popped, setPopped] = useState(false);
   useEffect(() => {
@@ -274,13 +277,15 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
   const m = useConsultCancel(requestId);
   const { closing, close } = useSheetClose(onDone);
   const { panel, grab } = useDragDismiss(close);
+  /* #724와 같게: 시트가 열린 동안 뒤로 가기는 시트만 닫는다 */
+  useSheetBack(true, close);
   const [re, setRe] = useState(true);
   const [reason, setReason] = useState("");
   const n = reason.trim().length;
   const ok = n >= 5 && n <= 300;
   const err = m.error instanceof ApiError ? m.error : null;
   const send = () => m.mutate({ bookingId: b.id, reason: reason.trim(), reschedule: re }, {
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`, { replace: true }); },
   });
   return (
     <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={close}>

@@ -55,6 +55,7 @@
 .v2 .hl{font-size:16px;font-weight:700;line-height:1.4}
 .v2 .s-now{color:var(--blue-ink);font-weight:700}
 .v2 .s-ok{color:var(--ok);font-weight:700}
+.v2 .late{display:block;font-style:normal;font-size:11px;font-weight:700;line-height:14px;color:#B42318}
 .v2 .s-wait{color:var(--ink2);font-weight:600}
 .v2 .s-ai{color:var(--lav);font-weight:700}
 .v2 .row{display:flex;align-items:center;gap:8px}

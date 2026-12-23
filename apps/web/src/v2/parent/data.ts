@@ -7,6 +7,7 @@ import { kstDate, kstDay } from "@/api/staff";
 import type { DailyNote, Child } from "@/domain/notes";
 import type { BusState } from "@/features/parent/ParentFeaturePages";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
+import { endOf, homeCardUntil } from "./consultTime";
 import buddyUrl from "@/assets/brand/motion/buddy-ring.svg?url";
 
 export const BUDDY = buddyUrl;
@@ -67,12 +68,12 @@ export function useTodayRequests() {
   };
 }
 
-/** 확정된 상담이 오늘이고 아직 끝나지 않았으면 시간과 남은 분 */
-export function useTodayBooking(id?: string) {
+/** 확정된 상담이 오늘이고 아직 끝나지 않았으면 시간과 남은 분. grace면 화상은 서버가 입장을 받는 끝+30분까지 남기고 `ended`로 끝난 뒤인지 알려 준다(홈 카드용) */
+export function useTodayBooking(id?: string, grace = false) {
   const d = useRequest(id);
   const b = d.data?.consultation?.booking;
-  if (!b || kstDay(b.period.start) !== kstDate(0) || new Date(b.period.end).getTime() < Date.now()) return null;
-  return { booking: b, left: Math.round((new Date(b.period.start).getTime() - Date.now()) / 60000), requestId: id!, title: d.data?.request.title ?? null };
+  if (!b || kstDay(b.period.start) !== kstDate(0) || (grace ? homeCardUntil(b) : new Date(b.period.end).getTime()) < Date.now()) return null;
+  return { booking: b, left: Math.round((new Date(b.period.start).getTime() - Date.now()) / 60000), ended: grace && endOf(b) < Date.now(), requestId: id!, title: d.data?.request.title ?? null };
 }
 
 export const noteItem = (note: DailyNote | undefined, key: string) => note?.content.items.find((i) => i.key === key)?.value?.trim() || "";

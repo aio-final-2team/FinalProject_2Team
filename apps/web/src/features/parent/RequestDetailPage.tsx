@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
+import { confirmedLine } from "@/v2/parent/consultTime";
 import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type RequestDetail } from "@/api/requests";
 import { ApiError } from "@/api/client";
 import { ConsultSlots } from "./ConsultSlots";
@@ -197,7 +198,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
             {/* 상담: 시간 고르기는 칩, 고른 시간은 내 말풍선, 확정은 버디 */}
             {r.type === "consultation" && d.consultation && <ConsultSlots requestId={requestId ?? ""} status={r.status} consultation={d.consultation} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}
             {chosen.length > 0 && !booking && <BuddyLine>고른 시간을 선생님께 전했어요. 선생님이 하나로 확정하면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</BuddyLine>}
-            {booking && <BuddyLine>{slotLabel(booking.period)}{booking.room ? ` · ${booking.room}` : ""}로 상담이 확정됐어요.</BuddyLine>}
+            {booking && <BuddyLine>{confirmedLine(booking, slotLabel(booking.period))}</BuddyLine>}
 
             {/* 선생님이 더 알고 싶어 할 때(상담 시간 고르기 제외) */}
             {r.status === "needs_info" && !pickSlots && !post.isPending && <BuddyLine live>선생님이 더 알고 싶은 게 있어요. 아래에 이어서 적어 주세요.</BuddyLine>}

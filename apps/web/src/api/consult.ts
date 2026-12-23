@@ -8,10 +8,13 @@ import type { RequestDetail, StaffRequest } from "./requests";
 
 export type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null; recording_started_at?: string | null; expected_start_at?: string | null };
 export type Join = { room_url: string; provider: string; opens_at: string; closes_at: string };
-export type NoteContent = { summary: string; parent_concerns: string[]; agreed_actions: string[]; sensitive_mentions: string[]; follow_up_date: string | null };
+/** 서버 schemas/consultation_notes.py의 ConsultationContent와 같은 모양. 정하지 않은 누가·언제는 '미정'으로 온다 */
+export type NoteAction = { what: string; who: string; when: string };
+export type SensitiveMention = { kind: "health" | "family" | "other"; sentence: string };
+export type NoteContent = { summary: string; parent_concerns: string[]; agreed_actions: NoteAction[]; sensitive_mentions: SensitiveMention[]; follow_up_date: string | null };
 export type ConsultNote = {
   id: string; booking_id: string; status: "pending" | "processing" | "draft" | "confirmed" | "failed";
-  ai_original: NoteContent | null; content: NoteContent | null; failure_reason: string | null;
+  ai_original: { transcript: string; content: NoteContent } | null; content: NoteContent | null; failure_reason: string | null;
   created_at: string; confirmed_at: string | null;
 };
 

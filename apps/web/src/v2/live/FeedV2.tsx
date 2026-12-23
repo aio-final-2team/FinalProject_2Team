@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useDeletePost, usePhotoUrl, usePosts, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
+import { useSheetBack } from "@/components/useSheetBack";
 import { Back } from "./Icons";
 import PhotoViewer from "./PhotoViewer";
 
@@ -89,6 +90,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
 
 function Comments({ postId, onClose }: { postId: string; onClose: () => void }) {
   const qc = useQueryClient();
+  useSheetBack(true, onClose);
   const list = useQuery({ queryKey: ["feed", "comments", postId], queryFn: () => api<{ items: Cm[] }>(`/api/v1/posts/${postId}/comments?size=50`).then((r) => r.items) });
   const [text, setText] = useState("");
   const add = useMutation({

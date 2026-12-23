@@ -10,6 +10,7 @@ from agents.guardrails.injection import suspicious_chunk
 from app.core import users
 from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES
+from app.core.db import transaction
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
@@ -75,8 +76,8 @@ def _proposal(kind, snapshot, target):
     return care_read.propose(kind, body, fields, care_read.scoped_model(model, target))
 
 
-def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkItem) -> RoleResult:
-    """접수 잠금 밖에서 읽고 적용 시 메시지 ID, 돌봄 판, 대상과 선점을 다시 확인한다."""
+def _claimed(conn, org_id, incident, item):
+    """이 실행이 맡은 최신 배정일 때만 참이다. 권한이 맞지 않으면 오류로 막는다."""
     kind, rid = item.work_type, incident.source_id
     if (org_id != incident.org_id or incident.source_kind != "request" or kind not in CARE_REQUEST_TYPES
             or incident.request_type != kind or incident.scope.guardian_id != incident.scope.actor_id
@@ -89,15 +90,27 @@ def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkIt
     work = next((r for r in items if (r["id"], r["seq"], r["work_type"]) == (
         claim.dispatch_id, item.seq, kind)), None)
     if not work or work["attempt"] != claim.attempt or not work["lease_until"]:
-        return SupersededCare(item)
-    if (work["source_kind"], work["source_id"], work["classroom_id"], work["child_id"],
-            work["evidence_start"], work["evidence_end"]) != (
-            "request", str(rid), incident.scope.classroom_id, incident.scope.child_id, *(item.evidence_span or (None, None))):
-        return SupersededCare(item)
-    snapshot = _snapshot(conn, incident, item)
+        return False
+    return (work["source_kind"], work["source_id"], work["classroom_id"], work["child_id"],
+            work["evidence_start"], work["evidence_end"]) == (
+            "request", str(rid), incident.scope.classroom_id, incident.scope.child_id, *(item.evidence_span or (None, None)))
+
+
+def prepare_care(org_id: UUID, incident: Incident, item: WorkItem):
+    """요청을 읽고 DB 연결을 돌려준 뒤 AI로 빈 칸을 읽는다. 지난 판이면 None이다."""
+    with transaction() as conn:
+        snapshot = _snapshot(conn, incident, item) if _claimed(conn, org_id, incident, item) else None
     if not snapshot:
+        return None
+    return snapshot, _proposal(item.work_type, snapshot, dict(org_id=org_id, child_id=incident.scope.child_id))
+
+
+def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkItem, prepared) -> RoleResult:
+    """prepare_care로 읽어 둔 값을 적용한다. 그 사이 메시지, 돌봄 판, 대상이나 선점이 바뀌었으면 버린다."""
+    kind, rid, claim = item.work_type, incident.source_id, item.claim
+    if not _claimed(conn, org_id, incident, item) or not prepared:
         return SupersededCare(item)
-    values = _proposal(kind, snapshot, dict(org_id=org_id, child_id=incident.scope.child_id))
+    snapshot, values = prepared
     if snapshot != _snapshot(conn, incident, item, lock=True):
         return SupersededCare(item)
     claimed = store.get_dispatch(conn, org_id, claim.dispatch_id, lock=True)

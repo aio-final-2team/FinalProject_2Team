@@ -23,6 +23,11 @@ class MessageIn(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
 
 
+class NoteReplyIn(MessageIn):
+    client_request_id: str | None = Field(default=None, min_length=8, max_length=64,
+                                          description="같은 답장을 두 번 받지 않기 위한 키. 보내지 않으면 누를 때마다 새로 접수해요")
+
+
 class SlotChoicesIn(BaseModel):
     slot_ids: list[int] | None = Field(default=None, min_length=1, max_length=3)
     none_fit: bool = False

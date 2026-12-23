@@ -7,12 +7,12 @@ import { useConsents } from "@/api/consents";
 import { nameI } from "@/domain/notes";
 import { useHideTabBar } from "@/app/keyboard";
 import { Capture, centerMessage, directionName, ringPoint, slotKey, type Frame } from "./capture";
+import { failureLine, readCamera, saveCamera, type FailureReason, type Missing } from "./failure";
 import "./face.css";
 
-type State = { status: "none" | "processing" | "ready" | "failed"; used: number; total: number; updated_at: string | null };
+type State = { status: "none" | "processing" | "ready" | "failed"; used: number; total: number; updated_at: string | null; reason?: FailureReason; missing?: Missing[] };
 type Shot = { slot: string; yaw: number; pitch: number; blob: Blob; url: string };
 const empty = (rear: boolean): Frame => ({ message: centerMessage(rear), x: 0, y: 0, fill: 0 });
-const failure = "얼굴이 잘 안 보인 사진이 많아요. 밝은 곳에서 다시 찍어 주세요";
 const path = (id: string) => `/api/v1/children/${id}/face-enrollment`;
 export function FaceEnrollmentCard({ childId, name }: { childId: string; name: string }) {
   const consents = useConsents();
@@ -60,7 +60,7 @@ export function FaceEnrollment() {
       const model = await FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: "/face-model/face_landmarker.task", delegate: "CPU" }, runningMode: "VIDEO", numFaces: 2 });
       if (run.current !== token) { model.close(); return; }
       const started = performance.now();
-      detector.current = model; capture.current = new Capture(useRear); setStage("capture");
+      detector.current = model; capture.current = new Capture(useRear); saveCamera(childId, useRear); setStage("capture");
       const step = async () => {
         if (run.current !== token) return;
         const v = video.current;
@@ -111,7 +111,7 @@ export function FaceEnrollment() {
       {error && <div role="alert"><p>{error}</p>{error.includes("허용") && <p>브라우저 주소 옆 카메라 권한 또는 휴대폰 설정에서 이 앱의 카메라를 허용한 뒤 다시 시작해 주세요.</p>}</div>}
       {stage === "idle" && <>
         {q.isPending ? <p>등록 내역을 읽고 있어요</p> : q.isError ? <button onClick={() => void q.refetch()}>등록 내역 다시 읽기</button> : q.data.status === "processing" ? <p role="status">얼굴을 정리하고 있어요</p> : <>
-          {q.data.status === "ready" ? <><h2>{q.data.used}장으로 등록했어요</h2><p>등록한 날 {q.data.updated_at && new Date(q.data.updated_at).toLocaleDateString("ko-KR")}</p></> : q.data.status === "failed" ? <p role="status">{failure}</p> : <section className="face-intro"><h2>이렇게 해요</h2><p>{nameI(child.display_name)} 얼굴을 등록하면 반 사진에서 {nameI(child.display_name)}를 찾아 드려요</p><ol><li>폰을 아이 얼굴 앞에 들어요.</li><li>처음엔 화면을 똑바로 봐요.</li><li>흰 점을 별에 대고 잠깐 멈춰요.</li><li>안쪽 링은 조금, 바깥 링은 크게 돌려요.</li></ol><p>보호자가 화면을 보며 찍어 주려면 시작한 뒤 카메라 바꾸기를 눌러요. 아이는 앞만 보고, 보호자가 별 쪽으로 폰을 옮겨요.</p><p>아이 얼굴만 찍어 주세요</p><p>사진은 얼굴 특징만 남기고 저장하지 않아요</p></section>}
+          {q.data.status === "ready" ? <><h2>{q.data.used}장으로 등록했어요</h2><p>등록한 날 {q.data.updated_at && new Date(q.data.updated_at).toLocaleDateString("ko-KR")}</p></> : q.data.status === "failed" ? <p role="status">{failureLine(q.data.reason, q.data.used, q.data.total, q.data.missing, readCamera(childId))}</p> : <section className="face-intro"><h2>이렇게 해요</h2><p>{nameI(child.display_name)} 얼굴을 등록하면 반 사진에서 {nameI(child.display_name)}를 찾아 드려요</p><ol><li>폰을 아이 얼굴 앞에 들어요.</li><li>처음엔 화면을 똑바로 봐요.</li><li>흰 점을 별에 대고 잠깐 멈춰요.</li><li>안쪽 링은 조금, 바깥 링은 크게 돌려요.</li></ol><p>보호자가 화면을 보며 찍어 주려면 시작한 뒤 카메라 바꾸기를 눌러요. 아이는 앞만 보고, 보호자가 별 쪽으로 폰을 옮겨요.</p><p>아이 얼굴만 찍어 주세요</p><p>사진은 얼굴 특징만 남기고 저장하지 않아요</p></section>}
           <button onClick={() => void begin()}>{q.data.status === "none" ? "시작" : "다시 등록"}</button>
           {q.data.status === "ready" && <><button className="ghost" onClick={() => setConfirmDelete(true)}>지우기</button>{confirmDelete && <section role="group" aria-label="등록 얼굴 지우기"><p>등록한 얼굴을 지울까요?</p><button disabled={deleting} onClick={() => void remove()}>지우기 확인</button><button className="ghost" onClick={() => setConfirmDelete(false)}>취소</button></section>}</>}
         </>}

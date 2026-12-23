@@ -27,6 +27,7 @@ NO_CARD = {
     "memory": "기억 AI는 말투·선호·규칙 후보를 고른다.",
     "refusal": "안전 분류는 거절이 필요한 요청인지 판단한다.",
     "day_close": "이슈 표에 없던 AI. 마감 재료만 보고 확인할 일을 고른다.",
+    "audience_proposal": "안내문 대상 제안은 안내문 글만 보고 문장별 대상을 고른다. 아이 정보는 받지 않는다.",
 }
 
 # 모델 호출 파일별 사용 AI. agents/compare 구현은 시험에서 제외한다.
@@ -41,6 +42,7 @@ MODEL_FILES = {
     "apps/api/app/modules/memories/memories.py": ("memory",),
     "apps/api/app/modules/daily_notes/care_service.py": ("care_read",),
     "apps/api/app/modules/daily_notes/runner.py": ("note",),
+    "apps/api/app/modules/documents/audience.py": ("audience_proposal",),
     "apps/api/app/modules/requests/graph_agent.py": ("answer", "classify"),
     "apps/api/app/modules/requests/supervisor.py": ("classify_care", "classify"),
     "apps/api/app/modules/requests/care_read.py": ("care_read",),

@@ -1,4 +1,4 @@
-"""같은 보호자의 읽음·캐시 갱신은 행 잠금으로 순서를 지켜요."""
+"""같은 보호자의 읽음·캐시 갱신은 행 잠금으로 순서를 지켜요. 요약 AI는 DB 연결을 돌려준 뒤에 불러요."""
 
 import json
 
@@ -20,7 +20,7 @@ def listing(user, classroom_id, *, read=False):
             ON CONFLICT (classroom_id,guardian_id) DO NOTHING
         """), values)
         saved = connection.execute(text("""
-            SELECT * FROM class_missed_reads WHERE org_id=:org AND classroom_id=:class AND guardian_id=:user FOR UPDATE
+            SELECT * FROM class_missed_reads WHERE org_id=:org AND classroom_id=:class AND guardian_id=:user
         """), values).mappings().one()
         if read:
             return {"read_at": connection.scalar(text("""
@@ -32,12 +32,17 @@ def listing(user, classroom_id, *, read=False):
               AND status='published' AND deleted_at IS NULL AND (CAST(:since AS timestamptz) IS NULL OR created_at>:since)
             ORDER BY created_at DESC,id DESC LIMIT :limit
         """), values | {"since": saved["read_at"], "limit": rules.POST_LIMIT}).mappings().all()))
-        key, lines, status = rules.summary(posts, saved, other_child_names(connection, dict(org_id=user.org_id, child_id=None)))
-        if status == "ok":
+        names = other_child_names(connection, dict(org_id=user.org_id, child_id=None))
+    key, lines, status = rules.summary(posts, saved, names)
+    with transaction() as connection:
+        feed.context(connection, user, "class", classroom_id)
+        if status == "ok" and key != saved["cache_key"]:
+            # 요약하는 사이 '읽음'을 눌렀으면 비운 요약을 옛 글로 다시 채우지 않아요.
             connection.execute(text("""
                 UPDATE class_missed_reads SET cache_key=:key,summary=CAST(:summary AS jsonb)
                 WHERE org_id=:org AND classroom_id=:class AND guardian_id=:user
-            """), values | {"key": key, "summary": json.dumps(lines, ensure_ascii=False)})
+                  AND read_at IS NOT DISTINCT FROM CAST(:since AS timestamptz)
+            """), values | {"key": key, "summary": json.dumps(lines, ensure_ascii=False), "since": saved["read_at"]})
         meetups = [dict(m) for m in connection.execute(text("""
             SELECT * FROM class_meetups WHERE org_id=:org AND classroom_id=:class ORDER BY created_at DESC,id DESC
         """), values).mappings()]

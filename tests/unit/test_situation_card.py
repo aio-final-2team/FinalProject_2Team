@@ -7,6 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+
 from agents.graphs import answer
 from agents.graphs.gather import gather
 from agents.guardrails.child_names import NameModel
@@ -274,3 +276,22 @@ def test_request_who_always_keeps_child_key_without_child_id():
 
     assert request_who({"child_name": "새봄이", "child_id": None})["child"] == "새봄이"
     assert request_who({"child_id": None})["child"] is None
+
+
+@pytest.mark.parametrize("scope", [{"quote": "새나가면안됨", "child": "해당 안 함"}, "새나가면안됨", ["새나가면안됨"], 7, None])
+@pytest.mark.parametrize("no_evidence", [False, True])
+@pytest.mark.parametrize("passed", [False, True])
+def test_scope_goes_only_to_the_checker(scope, no_evidence, passed):
+    """대상 칸은 검사 AI만 봐요. 담임 카드에 실리는 초안·검사 결과·메모에는 없고, 모양이 틀려도 답은 나와요."""
+    reply = {"scope": scope, "text": "확인했어요.", "evidence": [{"chunk_id": 9, "quote": "햇님반 안내예요."}],
+             "no_evidence": no_evidence, "conflict": False, "teacher_note": "안내문을 봤어요."}
+    verdict = {"passed": passed, "issues": [] if passed else [{"field": "대상", "problem": "다시 봐 주세요."}]}
+    for who in (WHO, {"role": "교직원"}):
+        writer, checker = Model(reply), Model(verdict)
+        result = answer.write_answer("안내가 있나요?", [CHUNK], writer, checker, today=ASKED, who=who, reply_card=True)
+        sent, payload = checker.calls[0]
+        shown = json.dumps(result, ensure_ascii=False, default=str) + answer.card_text(result)
+        assert "새나가면안됨" not in shown and "scope" not in shown and result["text"] and result["check_result"]
+        parent = "classroom" in who
+        assert (answer.SCOPE_WRITE in writer.calls[0][0]) is (answer.SCOPE_WRITE_RULE in writer.calls[0][0]) is parent
+        assert (answer.SCOPE_CHECK_RULE in sent) is ("scope" in payload) is (parent and bool(scope))

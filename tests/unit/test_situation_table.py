@@ -90,7 +90,7 @@ def test_card_table_and_every_model_file_have_a_declared_ai():
     assert all(value in {"required", "optional", "never"} for card in CARDS.values() for value in card.values())
     assert set(NO_CARD) == {"activity_photos", "tone_memory", "care_read", "consultation_time", "dictation",
                             "out_of_scope", "assignment", "missed_summary", "answer_score", "memory",
-                            "refusal", "day_close"}
+                            "refusal", "day_close", "audience_proposal"}
     assert all(isinstance(reason, str) and reason for reason in NO_CARD.values())
     root = Path(__file__).resolve().parents[2]
     model_files = {path.relative_to(root).as_posix() for base in (root / "agents", root / "apps/api/app")

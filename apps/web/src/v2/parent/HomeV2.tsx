@@ -22,7 +22,7 @@ export default function HomeV2() {
   const { user } = useSession();
   const { me, today, kids, child, note, pick } = useChild();
   const { reqs, consult } = useTodayRequests();
-  const booking = useTodayBooking(consult?.id);
+  const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
   const album = useAlbum(child ? { kind: "class", id: child.classroom_id } : undefined, child?.id);
@@ -60,11 +60,11 @@ export default function HomeV2() {
           <>
             {soon ? (
               <section className="now" aria-label="지금">
-                <p className="when" style={{ margin: 0 }}>{hm(soon.booking.period.start)} 상담 · {soon.left > 0 ? `${soon.left}분 남았어요` : "지금 시간이에요"}</p>
+                <p className="when" style={{ margin: 0 }}>{hm(soon.booking.period.start)} 상담 · {soon.ended ? "상담을 마쳤어요" : soon.left > 0 ? `${soon.left}분 남았어요` : "지금 시간이에요"}</p>
                 <h3>{soon.title ?? "선생님과 상담"}</h3>
                 <div className="row">
                   <Link className="btn primary" to={`/parent/requests/${soon.requestId}`}>{Ic.video}상담 보기</Link>
-                  {soon.booking.room && <p style={{ fontSize: 12.5 }}>{soon.booking.room}</p>}
+                  {soon.booking.mode !== "video" && soon.booking.room && <p style={{ fontSize: 12.5 }}>{soon.booking.room}</p>}
                 </div>
               </section>
             ) : busOn && !SHOW_OPTIONAL_FEATURES ? (

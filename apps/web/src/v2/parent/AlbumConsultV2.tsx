@@ -98,7 +98,7 @@ export function ConsultV2() {
       <main className="body">
         {today && (
           <Link className="ctoday" to={`/parent/consultations/${today.requestId}/room`}>
-            <span className="ctoday-when">오늘 {hm(today.booking.period.start)} ~ {hm(today.booking.period.end)}{today.booking.room ? ` · ${today.booking.room}` : ""}</span>
+            <span className="ctoday-when">오늘 {hm(today.booking.period.start)} ~ {hm(today.booking.period.end)}{today.booking.mode !== "video" && today.booking.room ? ` · ${today.booking.room}` : ""}</span>
             <b>{noMd(today.title ?? "선생님과 상담")}</b>
             <span>{today.left > 0 ? `${today.left}분 뒤 시작해요` : "지금 상담 시간이에요"}</span>
             <span className="ctoday-go">들어가기 전에 확인하기</span>
