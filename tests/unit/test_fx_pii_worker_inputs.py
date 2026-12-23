@@ -19,7 +19,7 @@ def test_group_body_and_search_names_stay_local(ports, mode):
     pieces = ("[TEST] 참새와 겨울방학에 만나요.", "시작하는 날은요?")
     body = " ".join(pieces)
     planner = Mock()
-    proposal = dict(items=[dict(quote=q, work_type="inquiry") for q in pieces])
+    proposal = dict(items=[dict(quote=q, work_type="inquiry", child_info=None) for q in pieces])
     if mode == "verified_read":
         proposal["care_sources"] = [dict(tool="care", quote=pieces[0], args={"date": str(EVENT.scope.today)})]
     planner.json.return_value = proposal

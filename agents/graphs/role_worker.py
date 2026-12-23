@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date, datetime, time
 
 from agents.compare import holds
-from agents.graphs.answer import child_about_question, related_questions
+from agents.graphs.answer import child_about_question, child_info, related_questions
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
 from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
 from agents.graphs.work_types import ROUTES
@@ -13,6 +13,7 @@ from app.modules.orchestration import flow_audit
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.orchestration.interfaces import Report, RoleResult
 from app.core.memory_context import dialogue_window
+from app.modules.documents.tools import CHILD_TOOLS
 from app.modules.requests.supervisor import RequestModel, mask_request_names
 
 ACTIONS = {
@@ -195,7 +196,10 @@ def run_worker(ports, incident, assignments, inputs, model):
             continue
         reads = box.reply_reads(body) if job in RECLASSIFY_TYPES and model is None else []
         related = inputs.get("related", {}).get(item, ())
-        if related and model is None and not reads and not child_about_question(body):
+        private = context.get("child_info") if job == "inquiry" else None
+        if private:  # 민감한 아이 정보는 코드만 연다. 원 자료를 찾거나 AI에게 쓰게 하지 않는다
+            reads = [read for read in reads if read[0] in CHILD_TOOLS]
+        elif related and model is None and not reads and not child_about_question(body):
             from app.modules.documents.tools import MAX_QUERY, allowed_doc_types
 
             kinds = allowed_doc_types(job)
@@ -237,10 +241,12 @@ def run_worker(ports, incident, assignments, inputs, model):
                             break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())
+                secret = child_info.set((private, bool(context.get("one_question"))) if private and name == "draft_answer" else None)
                 try:
                     value = box.call(name, mask_request_names(args, names) if name == "documents" else args)
                 finally:
                     related_questions.reset(token)
+                    child_info.reset(secret)
                 if isinstance(value, RoleResult):
                     break
             except Exception as exc:

@@ -92,6 +92,7 @@ class RequestToolbox:
         self.doc_types = allowed_doc_types(req["type"])
         self.child = req["type"] == "inquiry" and bool(req.get("child_id"))
         self.law_failed = set()
+        self.care_days = set()  # 투약·귀가를 물은 날. 요청이 없어도 코드가 없다고 답한다
 
     @property
     def law_unchecked(self):
@@ -171,4 +172,5 @@ class RequestToolbox:
             return source.record_chunks(self.req, [day])
         if name == "daily_notes":
             return source.sent_note_chunks(self.req, day, day)
+        self.care_days.add(day)
         return source.care_request_chunks(self.req, day)

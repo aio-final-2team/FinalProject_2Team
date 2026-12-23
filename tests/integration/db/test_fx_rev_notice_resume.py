@@ -40,7 +40,7 @@ def answer(data):
 
 def mixed(seeded_db, monkeypatch, *, defer=False, question=QUESTION):
     """분류·H7 저장은 실제 실행하고 정상 항목의 첫 선점만 미뤄 중간 복구 상태를 만든다."""
-    fields = dict(risk_level="normal", urgency="normal", intent="ask")
+    fields = dict(risk_level="normal", urgency="normal", intent="ask", child_info=None)
     proposal = dict(fields, items=[
         dict(fields, work_type="inquiry", quote=DENIED, out_of_scope_kind="payment"),
         dict(fields, work_type="inquiry", quote=question),
