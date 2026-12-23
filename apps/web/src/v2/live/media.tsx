@@ -128,12 +128,13 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
 }
 
 /** 고치기: 글이 있던 자리에서 바로 고친다(모든 화면 공통). 누르면 바로 입력할 수 있게 커서를 끝에 두고, 글 길이만큼 늘어난다 */
-export function EditField({ value, onChange, label, max = 500, small }: { value: string; onChange: (v: string) => void; label: string; max?: number; small?: boolean }) {
+export function EditField({ value, onChange, label, max = 500, small, placeholder }: { value: string; onChange: (v: string) => void; label: string; max?: number; small?: boolean; placeholder?: string }) {
   const fit = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; } };
   return (
     <textarea
       className="field edit-field"
       aria-label={label}
+      placeholder={placeholder}
       maxLength={max}
       value={value}
       rows={2}
