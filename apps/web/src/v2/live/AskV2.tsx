@@ -13,10 +13,11 @@ import "./AskV2.css";
  * AI에게 묻기(v2) = 선생님 비서. 12/21 성주 와이어프레임 그대로: 인사 → 지금 확인하면 좋은 업무 칩 → 대화.
  * 대화: 내 말 → 자료 조회 상태 → 결과 요약과 업무 카드(→ 주인 화면).
  * 온은 듣는 중(깜빡임)·생각 중(눈 굴림)·말하는 중(통통)으로 움직이고, 글은 한 글자씩 나온다. 움직임 줄이기 설정이면 바로 다 보여 준다.
- * 업무는 지금 팀 API로 모으고(새 API 없음), 보내기·확정은 선생님이 주인 화면에서 한다. 묻는 말은 POST /staff/ask.
+ * 업무는 지금 팀 API로 모으고(새 API 없음), 보내기·확정은 선생님이 주인 화면에서 한다.
+ * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
 type Task = "today" | "left" | "notes" | "consult";
-type Turn = { id: number; q: string; log?: string; tasks?: Task[]; clarify?: boolean; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean };
+type Turn = { id: number; q: string; log?: string; tasks?: Task[]; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean };
 type CardItem = { id: string; kind: string; request_type?: string | null; child_name?: string | null; title: string; is_urgent?: boolean };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
 type Note = { id: string; child_id: string; status: string; version: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
@@ -29,7 +30,7 @@ const readHistory = (key: string): Turn[] => {
     if (typeof window === "undefined") return [];
     const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]");
     if (!Array.isArray(saved)) return [];
-    return (saved as Turn[]).filter((turn) => turn && typeof turn.id === "number" && typeof turn.q === "string").slice(-20).map((turn) => turn.pending ? { ...turn, pending: false, error: true, a: "답을 받지 못했어요. 다시 시도해 주세요." } : turn);
+    return (saved as Turn[]).filter((turn) => turn && typeof turn.id === "number" && typeof turn.q === "string").slice(-20).map((turn) => turn.pending || !(turn.a || turn.tasks || turn.log) ? { ...turn, pending: false, error: true, a: "답을 받지 못했어요. 다시 시도해 주세요." } : turn);
   } catch {
     return [];
   }
@@ -41,15 +42,10 @@ const TASKS: { key: Task; label: string }[] = [
   { key: "notes", label: "알림장 준비" },
   { key: "consult", label: "상담 준비" },
 ];
-/* 일을 맡기는 말이면 업무별로 나눈다. 묻는 말(언제·뭐·어떻게)은 /staff/ask로 보낸다 */
-const ORDER = /(준비|정리|챙겨|모아|보여|확인해)/;
-const KEYS: [Task, RegExp][] = [["notes", /알림장/], ["consult", /상담/], ["today", /일정/], ["left", /(남은|할 일|업무|받은함)/]];
-const route = (t: string): { tasks: Task[] } | { clarify: true } | null => {
-  const chip = TASKS.find((x) => x.label === t);
-  if (chip) return { tasks: [chip.key] };
-  if (!ORDER.test(t)) return null;
-  const tasks = KEYS.filter(([, re]) => re.test(t)).map(([k]) => k);
-  return tasks.length ? { tasks } : { clarify: true };
+/** 서버가 카드로 보라고 한 답(core/staff_ask.py task_answer)이면 그 카드들. 문장이 다르면 글로 그대로 보여 준다 */
+export const cardsIn = (answer: string): Task[] => {
+  const found = TASKS.filter((x) => answer.includes(`'${x.label}'`));
+  return answer === `위의 ${found.map((x) => `'${x.label}'`).join(", ")} 버튼에서 바로 볼 수 있어요.` ? found.map((x) => x.key) : [];
 };
 const who = (c: CardItem) => c.child_name || "반 전체";
 const isConsult = (c: CardItem) => c.kind === "consult_slots" || c.kind === "consult_summary" || c.request_type === "consultation" || c.request_type === "consult";
@@ -191,9 +187,8 @@ export default function AskV2() {
     setText("");
     setQuick(false);
     const id = nextId();
-    const routed = route(t);
-    if (routed && "clarify" in routed) return addTurn({ id, q: t, clarify: true });
-    if (routed) return addTurn({ id, q: t, tasks: routed.tasks });
+    const chip = TASKS.find((x) => x.label === t);
+    if (chip) return addTurn({ id, q: t, tasks: [chip.key] });
     addTurn({ id, q: t, pending: true });
     const put = (x: Partial<Turn>) => setTurns((v) => v.map((o) => (o.id === id ? { ...o, ...x, pending: false } : o)));
     await fetchAnswer(t, put);
@@ -203,7 +198,8 @@ export default function AskV2() {
   const fetchAnswer = async (q: string, put: (result: Partial<Turn>) => void) => {
     try {
       const [r] = await Promise.all([staffAsk.mutateAsync(q), wait(700)]);
-      put({ a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
+      const tasks = cardsIn(r.answer);
+      put(tasks.length ? { tasks, error: false } : { a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
     } catch {
       put({ a: "답을 가져오지 못했어요.", error: true });
     }
@@ -238,16 +234,7 @@ export default function AskV2() {
             <div key={t.id} className="col" style={{ gap: 10 }}>
               {t.log ? <OnGroup mood="happy"><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
-                {t.clarify ? (
-                  <OnGroup mood="idle">
-                    <div className="col" style={{ alignItems: "flex-start", gap: 8 }}>
-                      <div className="bub ans in">어떤 업무를 준비할까요?</div>
-                      <div role="group" aria-label="준비할 업무 선택" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, width: "100%" }}>
-                        {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ justifyContent: "center", minHeight: 40 }} onClick={() => ask(k.label)}>{k.label}</button>)}
-                      </div>
-                    </div>
-                  </OnGroup>
-                ) : t.tasks ? <TaskReply tasks={t.tasks} onOpen={setOpen} /> : <Answer turn={t} onRetry={retry} />}
+                {t.tasks ? <TaskReply tasks={t.tasks} onOpen={setOpen} /> : <Answer turn={t} onRetry={retry} />}
               </>}
             </div>
           ))}
