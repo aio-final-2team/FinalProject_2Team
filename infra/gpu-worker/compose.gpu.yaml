@@ -14,7 +14,7 @@ services:
       - "redis:${BASE_IP}"
     environment:
       PHOTO_INFER_DEVICE: cuda
-      PHOTO_INFER_CONCURRENCY: ${GPU_WORKER_CONCURRENCY:-4}
+      PHOTO_INFER_CONCURRENCY: ${GPU_WORKER_CONCURRENCY:-8}
       PHOTO_INFER_THREADS: 1
       DB_POOL_SIZE: 6 # 한 장이 연결을 2개까지 겹쳐 써요. 몰리면 10개를 더 빌려서 동시 8장까지는 모자라지 않아요
       # 큰 사진을 풀 때마다 메모리를 돌려주고 새로 받으면 CPU를 많이 써요. 받은 메모리를 들고 있다가 다시 써요.
@@ -25,7 +25,7 @@ services:
       LD_LIBRARY_PATH: /usr/local/lib/python3.12/site-packages/nvidia/cudnn/lib:/usr/local/lib/python3.12/site-packages/nvidia/cu13/lib
     entrypoint: ["celery"]
     # 성장 영상(video)은 결과 파일을 써야 해서 기본 서버만 해요. 여기서는 사진 폴더를 읽기만 해요.
-    command: ["-A", "app.worker:celery_app", "worker", "-n", "gpu@%h", "-Q", "media", "--pool=threads", "--concurrency=${GPU_WORKER_CONCURRENCY:-4}", "--loglevel=INFO"]
+    command: ["-A", "app.worker:celery_app", "worker", "-n", "gpu@%h", "-Q", "media", "--pool=threads", "--concurrency=${GPU_WORKER_CONCURRENCY:-8}", "--loglevel=INFO"]
     healthcheck:
       disable: true
     logging:

@@ -37,7 +37,7 @@ def available(conn, org_id, req, teacher, day, preferred_times):
     if req["org_id"] != org_id:
         raise PermissionError("다른 원의 상담")
     now = datetime.now(KST)
-    explicit = slots.read_preference(preferred_times, now) or {}
+    explicit = slots.read_preference(slots.nameless(conn, req, preferred_times), now) or {}
     # 날짜가 명시된 요청에 모델이 다른 날을 넘겨도 그날의 후보를 내지 않는다.
     if (day.isoformat() < explicit.get("date_from", day.isoformat())
             or day.isoformat() > explicit.get("date_to", day.isoformat())

@@ -1,6 +1,7 @@
 """확정한 상담의 취소·다시 잡기를 모의·DB 두 모드에서 확인해요."""
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -172,8 +173,14 @@ def make_booking(mode, start, *, expected_end=None):
     return str(bid), str(rid)
 
 
-def test_delayed_start_can_still_be_cancelled_but_recording_cannot(client, teacher, consultation_backend):
-    now = datetime.now(KST)
+def test_delayed_start_can_still_be_cancelled_but_recording_cannot(client, teacher, consultation_backend, monkeypatch):
+    # 예상 종료는 시작한 날을 넘길 수 없어요. 자정 무렵에 돌려도 되게 시계를 낮으로 맞춰요.
+    now = datetime.now(KST).replace(hour=12, minute=0, second=0, microsecond=0)
+    if consultation_backend == "mock":
+        monkeypatch.setattr(store, "now", lambda: now)
+    else:
+        from app.modules.consultations import cancellation
+        monkeypatch.setattr(cancellation, "datetime", SimpleNamespace(now=lambda tz: now))
     make_booking(consultation_backend, now - timedelta(minutes=40), expected_end=now + timedelta(minutes=20))
     bid, rid = make_booking(consultation_backend, now - timedelta(minutes=10))
     # 켰다 끈 녹음도 이력(consultation_recording_changed)으로 시작한 상담이에요.

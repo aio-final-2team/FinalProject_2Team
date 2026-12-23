@@ -217,16 +217,22 @@ def request_model(model, req):
     return SupervisorModel(model, request_names(req), target=target, classroom=classroom)
 
 
+def scoped_model(model, req, who=None):
+    """이 요청의 아이 이름과 반 이름은 두고 같은 원 다른 아이 이름만 가린 모델이에요."""
+    from app.modules.documents.answer import protected_names, request_who
+
+    return RequestModel(model, request_names(req), protected=protected_names(who or request_who(req)))
+
+
 def classify_scoped(req, body, classify_fn=None):
-    from app.modules.documents.answer import asked_on, protected_names, request_who
+    from app.modules.documents.answer import asked_on, request_who
 
     classify_fn = classify_fn or classify_request
     if not os.getenv("LLM_MODEL_SUPERVISOR"):
         return classify_fn(req["type"], body)
     who = request_who(req)
     # 호출부는 기존 started_design 검사로 legacy 사건만 이 입구에 전달한다.
-    model = RequestModel(OpenAIModel("SUPERVISOR"), request_names(req),
-                         protected=protected_names(who))
+    model = scoped_model(OpenAIModel("SUPERVISOR"), req, who)
     if req["type"] in ("medication", "pickup"):
         who = {key: who[key] for key in ("role", "child", "today")}
     return classify_fn(req["type"], body, model, asked_on(req), who)

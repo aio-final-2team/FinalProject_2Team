@@ -46,6 +46,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 인터넷이 끊기고 돌아온 것을 앱 안 화면이 알게 한다. 없으면 online 이벤트가 오지 않는다 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 아이 얼굴 등록 촬영. 처음 촬영할 때 앱이 허용을 물어요. 카메라 없는 기기에도 설치돼요 -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />

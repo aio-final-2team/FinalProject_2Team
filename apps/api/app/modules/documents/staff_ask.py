@@ -5,6 +5,7 @@ from sqlalchemy import text
 from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.staff_ask import respond
+from app.modules.documents.answer import other_child_names
 from app.modules.documents.ask_audit import staff_question
 from app.modules.documents.documents import list_documents
 from app.modules.documents.search import search_documents
@@ -18,6 +19,7 @@ def ask(user, question, writer=None, checker=None):
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
             WHERE ch.org_id=:org AND ch.document_id=ANY(CAST(:ids AS uuid[]))
         """), {"org": user.org_id, "ids": list(docs)}).mappings().all()
+        names = other_child_names(connection, dict(org_id=user.org_id, child_id=None))  # 한 아이의 요청이 아니라 명부 전체를 가려요
     sources = {r["id"]: {"document_id": r["document_id"], "title": docs[r["document_id"]]["title"],
                           "location": r["location"] or "본문",
                           "effective_date": r["effective_from"]} for r in rows}
@@ -28,7 +30,7 @@ def ask(user, question, writer=None, checker=None):
     result = None
     try:
         with ai_run("request", "gather", org_id=user.org_id, target_type="staff_ask"):
-            result = respond(question, search, sources, writer, checker)
+            result = respond(question, search, sources, writer, checker, names)
         return result
     finally:
         staff_question(user, question, result)

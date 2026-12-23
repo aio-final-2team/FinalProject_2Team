@@ -2139,7 +2139,7 @@ Content-Type: application/json
 | ⑤ 검증·권한 | QA_TOOLS=true·1만 열려요. 72는 DB의 sj·ym·jh·ih·tw QA 원 사용자(모든 역할)만 가능해요. QA_PASSWORD가 비어 있어도 404예요. 73은 어떤 역할이든 로그인해야 하고 자기 원 이력·오류만 보여요. |
 | ⑥ 정상 응답 | 72는 200 `{org_name,deleted,seeded}`. 73은 200 `{trace_id,events,errors}`이며 없으면 빈 배열 두 개. 74는 200 `{commit,deployed_at,migration,data_backend,optional_features,switches,qa_orgs,me}`예요. `me`는 토큰이 없거나 틀리면 null이에요. |
 | ⑦ 오류 응답 | QA 꺼짐은 인증·입력 해석 전 404 NOT_FOUND. 72의 mock·데모 원·일반 원도 404. 로그인 필요 경로의 미인증은 401 UNAUTHENTICATED, 73의 128자 초과는 422 VALIDATION_FAILED예요. |
-| ⑧ 실행 규칙 | 72는 원별 advisory lock과 한 트랜잭션에서 FK 자식부터 원 단위 표를 지우고, 기존 시드로 해당 QA 원 하나를 다시 만들어요. 데모·다른 QA 원 행은 보존해요. 계정 ID·JWT는 유지하고 events에 tool_called, detail.tool=qa_sandbox_reset·삭제 수를 한 건 남겨요. 사진·문서 파일은 남겨요(shortcut: 디스크 정리는 별도 보존 정책 도입 때 처리). 새 기동은 이미 있는 QA 원을 덮지 않아요. 같은 content의 데모 문서 벡터를 먼저 복사하고 빈 벡터만 채워요. 73의 events는 detail.trace_id로 찾아 시각순이며, errors는 API 프로세스의 최근 500건 링 버퍼예요. 배포·재기동 때 errors는 사라지고 worker 예외는 포함하지 않아요. 예외 메시지·입력은 errors에 넣지 않아요. 74는 키·비밀번호·DB 주소를 노출하지 않아요. 같은 QA 서버의 GET `/api/v1/qa/console`은 72~74와 API 71을 버튼으로 부르는 QA 도구 화면(HTML)이에요. 5절에서 담임의 확정 예약과 녹음을 고르면 GET `/api/v1/qa/fixtures/consult-audio/{name}`으로 `scripts.json`에 등록된 mp3만 받아(200 `audio/mpeg`, 다른 이름은 404) API 80으로 올려요. 화면과 파일 경로는 API 목록·OpenAPI에는 넣지 않고, QA_TOOLS가 꺼지면 404예요. |
+| ⑧ 실행 규칙 | 72는 원별 advisory lock과 한 트랜잭션에서 FK 자식부터 원 단위 표를 지우고, 기존 시드로 해당 QA 원 하나를 다시 만들어요. 데모·다른 QA 원 행은 보존해요. 계정 ID·JWT는 유지하고 events에 tool_called, detail.tool=qa_sandbox_reset·삭제 수를 한 건 남겨요. 사진 파일은 바로 지우지 않고, 매일 05:40에 도는 정리가 생긴 지 하루가 지난 것부터 지워요. 새 기동은 이미 있는 QA 원을 덮지 않아요. 같은 content의 데모 문서 벡터를 먼저 복사하고 빈 벡터만 채워요. 73의 events는 detail.trace_id로 찾아 시각순이며, errors는 API 프로세스의 최근 500건 링 버퍼예요. 배포·재기동 때 errors는 사라지고 worker 예외는 포함하지 않아요. 예외 메시지·입력은 errors에 넣지 않아요. 74는 키·비밀번호·DB 주소를 노출하지 않아요. 같은 QA 서버의 GET `/api/v1/qa/console`은 72~74와 API 71을 버튼으로 부르는 QA 도구 화면(HTML)이에요. 5절에서 담임의 확정 예약과 녹음을 고르면 GET `/api/v1/qa/fixtures/consult-audio/{name}`으로 `scripts.json`에 등록된 mp3만 받아(200 `audio/mpeg`, 다른 이름은 404) API 80으로 올려요. 화면과 파일 경로는 API 목록·OpenAPI에는 넣지 않고, QA_TOOLS가 꺼지면 404예요. |
 
 | 필드 | 위치 | 타입 | 필수·빈값 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -2451,7 +2451,7 @@ QA 원 초기화는 새 두 표를 글·사용자보다 먼저 지운다. 글을
 
 **아이 없음 확인(API 138).** 얼굴을 찾지 못한 사진은 담임이 아이가 없다고 확인해야 AI에 보낼 수 있다(3.65). 본문은 `{confirmed: boolean}` 하나이고, false면 확인을 취소한다. 성공하면 204이며 본문이 없다. 정리 중이거나 얼굴이 있는 사진은 409 INVALID_TRANSITION, 다른 원·없는 사진은 404 NOT_FOUND, 담임이 아니면 403이다. 결정은 class_photo_face_decided 이력에 no_children으로 남고 마지막 결정만 쓴다.
 
-**사진 내리기(API 147).** 그 반 담임이나 원장이 사진 한 장을 내린다. 이미 보낸 사진도 되고, 정리 중을 포함해 어떤 상태에서든 된다. 내리면 교사 목록, 가정 앨범, 원본 파일, 보낸 알림장의 대표 사진에서 함께 빠지고 알림장 글은 그대로 남는다. 되돌리는 API는 없어서 다시 보이려면 새로 올린다. 본문이 없고 성공하면 204이며, 이미 내린 사진에 다시 불러도 204다. 다른 원·반이거나 없는 사진은 404 NOT_FOUND, 보호자는 403 FORBIDDEN_ROLE이다. 처음 내릴 때만 photo_scope_changed 이력에 photo_id·removed·before(내리기 전 상태)를 남긴다. 파일은 고아 파일 정리(`media_sweep --apply`) 때 지운다.
+**사진 내리기(API 147).** 그 반 담임이나 원장이 사진 한 장을 내린다. 이미 보낸 사진도 되고, 정리 중을 포함해 어떤 상태에서든 된다. 내리면 교사 목록, 가정 앨범, 원본 파일, 보낸 알림장의 대표 사진에서 함께 빠지고 알림장 글은 그대로 남는다. 되돌리는 API는 없어서 다시 보이려면 새로 올린다. 본문이 없고 성공하면 204이며, 이미 내린 사진에 다시 불러도 204다. 다른 원·반이거나 없는 사진은 404 NOT_FOUND, 보호자는 403 FORBIDDEN_ROLE이다. 처음 내릴 때만 photo_scope_changed 이력에 photo_id·removed·before(내리기 전 상태)를 남긴다. 파일은 매일 05:40에 도는 고아 파일 정리가 지운다(올린 지 하루가 안 된 파일은 다음 날).
 
 공개(96) 전에 기준 얼굴·얼굴 동의가 빠진 아이가 후보나 태그에 남아 있거나, 애매한 얼굴(`ambiguous`)·반 전원의 기준 얼굴과 얼굴 동의를 갖추지 못한 자동 태그가 있으면 담당 교사가 기존 아이 지정(95)으로 먼저 확인해요. 그 반 담당 교사의 `decided_by`만 확인으로 인정해요. 밖의 AI 전송을 위한 `ai_processing`·`child_info` 동의를 이 확인 조건에 추가하지 않아요. 사진 속 아이가 모두 퇴소·탈퇴·동의 철회해서 받을 집이 남지 않은 사진은 409 `INVALID_TRANSITION`이에요. 받을 아이가 한 명이라도 남으면 그 아이 집으로 공개할 수 있어요.
 
@@ -2916,10 +2916,10 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | ② 요청 헤더 | `Authorization`(필수), `Content-Type: application/json`, `X-Request-ID`(권장). |
 | ③ 경로·쿼리 | `POST /api/v1/consultations/{booking_id}/recording-status`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
 | ④ 요청 본문 | `{"recording": true}`는 시작, `{"recording": false}`는 멈춤이에요. recording은 필수예요. |
-| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원의 보호자·원장·다른 교사는 403, 다른 원·없는 예약은 404예요. 시작할 때는 녹음 업로드(3.44)와 같은 담임·보호자 동의를 확인해요. |
+| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원의 보호자·원장·다른 교사는 403, 다른 원·없는 예약은 404예요. 시작할 때는 녹음 업로드(3.44)와 같은 담임·보호자 동의를 확인해요. 시작은 화상 입장(3.43)과 같이 상담 시작 10분 전부터 종료(늦어졌으면 예상 종료) 30분 뒤까지만 되고, 대면 상담도 같아요. |
 | ⑥ 정상 응답 | 200 `{"recording_started_at":"2026-12-02T15:03:00+09:00"}`. 녹음 중이 아니면 null이에요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED(담임의 필수 확인), 404 NOT_FOUND, 확정 상태가 아니거나 끝난 상담에서 시작하면 409 INVALID_TRANSITION, 보호자 동의가 없으면 422 VALIDATION_FAILED(`details.problem`은 3.44와 같은 문구)예요. |
-| ⑧ 실행 규칙 | 같은 값을 다시 보내도 200이고, 처음 켠 시각과 이력은 그대로예요. 실제로 바뀔 때만 consultation_recording_changed 이력을 남겨요. 보호자가 도중에 동의를 거둬도 멈춤은 받아요. 끄지 않았더라도 종료(늦어졌으면 예상 종료) 30분 뒤가 지났거나 음성이 올라오면 `booking.recording_started_at`은 null로 보여요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED(담임의 필수 확인), 404 NOT_FOUND, 확정 상태가 아니거나 위 시간 밖에서 시작하면 409 INVALID_TRANSITION, 보호자 동의가 없으면 422 VALIDATION_FAILED(`details.problem`은 3.44와 같은 문구)예요. |
+| ⑧ 실행 규칙 | 같은 값을 다시 보내도 200이고, 처음 켠 시각과 이력은 그대로예요. 실제로 바뀔 때만 consultation_recording_changed 이력을 남겨요. 멈춤은 시간을 가리지 않고, 보호자가 도중에 동의를 거둬도 받아요. 끄지 않았더라도 종료(늦어졌으면 예상 종료) 30분 뒤가 지났거나 음성이 올라오면 `booking.recording_started_at`은 null로 보여요. |
 
 상담 대본을 글로 넣는 `POST /api/v1/staff/instructions`(`work_type: consult_summary`)도 AI 처리에 동의한 보호자가 없으면 422 VALIDATION_FAILED(`details.field`는 child_id)로 막아요. 대본에는 예약이 없어서 그 아이의 보호자 가운데 한 명이라도 필수 동의를 마쳤는지 봐요.
 
@@ -3537,7 +3537,8 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | `JITSI_APP_ID`·`JITSI_APP_SECRET` | 빈 값 | 둘 다 넣으면 jitsi 주소에 입장권을 붙여요. 비밀값은 32바이트 이상(3.43) |
 | `CONSULTATION_ANALYZER` | `stub` | 고정 가상 음성 대역. openai를 명시하면 받아쓰기·요약 모델 호출 |
 | `LLM_MODEL_TRANSCRIBE` | `gpt-4o-mini-transcribe` | 한국어 받아쓰기 모델. 비우면 이 기본값, 요청 제한 30초·자동 재시도 없음. 역할별 공통 기본 모델과 별개 |
-| `PHOTO_AI_BACKEND` | 코드 `fixture`, Compose `insightface` | fixture는 가상 사진 해시의 고정값, insightface는 서버 CPU, off는 얼굴 없이 흐림만 처리 |
+| `PHOTO_AI_BACKEND` | 코드 `fixture`, Compose `insightface` | fixture는 가상 사진 해시의 고정값, insightface는 서버 안에서 얼굴을 찾음, off는 얼굴 없이 흐림만 처리 |
+| `PHOTO_INFER_DEVICE` | `cpu` | 얼굴 모델을 돌릴 곳. GPU 서버의 일꾼만 `cuda`로 둠. `cuda`인데 GPU를 못 쓰면 CPU로 넘어가지 않고 오류를 냄 |
 | `PHOTO_ACTIVITY_PROVIDER` | `mock` | 활동 글 제안. mock은 외부 호출 없음, openai는 선택한 반 사진 사본을 전송(3.65) |
 | `LLM_MODEL_PHOTO` | (비움) | 활동 사진 장면 모델, 비면 LLM_MODEL_DEFAULT. 얼굴 식별은 서버 엔진이 담당 |
 | `PHOTO_MODEL_DIR` | 이미지 안 모델 폴더 | models/buffalo_l 아래 검출·인식 두 파일을 읽음. [배포 안내](../../infra/DEPLOY.md#5-6-서버-안에서-얼굴-찾기) 참고 |

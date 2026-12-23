@@ -70,21 +70,36 @@ def traced(client, role: str, name: str):
 
 
 def feature(name: str):
-    """기능 하나에서 일어난 모델 호출을 LangSmith에서 한 묶음으로 보이게 한다. 묶음에는 이름만 남기고 입력·결과는 남기지 않는다."""
+    """기능 하나에서 일어난 모델 호출을 LangSmith에서 한 묶음으로 보이게 한다. 묶음에는 이름과 오류 종류만 남기고 입력·결과·오류 글은 남기지 않는다."""
 
     def wrap(func):
         @functools.wraps(func)
         def inner(*args, **kwargs):
             if not tracing_on():
                 return func(*args, **kwargs)
+            done = []
+
+            def once():
+                try:
+                    done.append((func(*args, **kwargs), None))
+                except BaseException as error:
+                    done.append((None, error))
+                    # LangSmith는 오류 글을 통째로 남긴다. DB 오류에는 보호자 글이 실릴 수 있어 종류만 넘긴다.
+                    raise RuntimeError(type(error).__name__) from None
+                return done[0][0]
+
             try:
                 from langsmith import traceable
 
-                grouped = traceable(name=name, run_type="chain", process_inputs=lambda _: {},
-                                    process_outputs=lambda _: {})(func)
-            except Exception:  # noqa: BLE001 - 추적은 덤이라 준비가 실패해도 일은 한다
-                return func(*args, **kwargs)
-            return grouped(*args, **kwargs)
+                return traceable(name=name, run_type="chain", process_inputs=lambda _: {},
+                                 process_outputs=lambda _: {})(once)()
+            except Exception:  # noqa: BLE001 - 추적은 덤이라 실패해도 일은 한 번 하고 그 결과를 쓴다
+                if not done:
+                    return func(*args, **kwargs)
+            result, error = done[0]
+            if error is not None:
+                raise error
+            return result
 
         return inner
 

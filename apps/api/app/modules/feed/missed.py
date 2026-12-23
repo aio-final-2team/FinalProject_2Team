@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.core import missed as rules
 from app.core.db import transaction
 from app.modules.documents import calendar
+from app.modules.documents.ports import other_child_names
 from app.modules.feed import feed
 
 
@@ -31,7 +32,7 @@ def listing(user, classroom_id, *, read=False):
               AND status='published' AND deleted_at IS NULL AND (CAST(:since AS timestamptz) IS NULL OR created_at>:since)
             ORDER BY created_at DESC,id DESC LIMIT :limit
         """), values | {"since": saved["read_at"], "limit": rules.POST_LIMIT}).mappings().all()))
-        key, lines, status = rules.summary(posts, saved)
+        key, lines, status = rules.summary(posts, saved, other_child_names(connection, dict(org_id=user.org_id, child_id=None)))
         if status == "ok":
             connection.execute(text("""
                 UPDATE class_missed_reads SET cache_key=:key,summary=CAST(:summary AS jsonb)

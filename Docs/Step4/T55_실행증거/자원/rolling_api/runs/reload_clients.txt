@@ -1,0 +1,13 @@
+[TEST] 앞단 설정을 실제로 바꿔 다시 읽히는 동안(회차마다 한 번), 1초에 100건 넘게 GET·POST를 보낸 결과. 숫자는 답을 받은 건수, 실패는 모두 0
+크롬(HTTPS, h2), 시험 서버 앞단 2.10.2
+ 1  GET 437  POST 423
+ 2  GET 452  POST 446
+ 3  GET 549  POST 530
+ 4  GET 416  POST 393
+ 5  GET 458  POST 439
+안드로이드 앱 웹뷰(안드로이드 16, 웹뷰 133, HTTPS), 따로 띄운 앞단 2.10.2
+ 1  GET 351  POST 206
+ 2  GET 335  POST 193
+ 3  GET 333  POST 192
+ 4  GET 353  POST 204
+ 5  GET 338  POST 198

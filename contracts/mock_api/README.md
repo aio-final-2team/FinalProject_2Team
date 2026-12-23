@@ -81,6 +81,7 @@ PR #269 `guardian_requests.json`의 가상 요청 20개(투약 5·귀가 7·문�
 T48 알림 두 종류 `consultation_ending`·`consultation_delayed`를 알림 목록·읽음에서 받아요.
 종료 예정 10분 이내 담임·신청 학부모 알림, 늦어진 상담의 새 종료 시각, 명시된 상담 지연의 대체 시간 제안이에요.
 녹음 중 표시는 담임이 `POST /consultations/{booking_id}/recording-status`에 `{"recording":true}`를 보내고 `GET /requests/{id}`의 booking.recording_started_at으로 확인해요.
+켜기는 상담 시작 10분 전부터 받고(그 전에는 409), 끄기는 언제나 받아요.
 [제안] v0.6 `POST /consultations/{booking_id}/delay`에 그 반 예약 담임의 JWT와
 `{"expected_end_at":"2026-11-16T09:55:00+09:00"}`를 보내요.
 시작한 상담·현재/원래 종료 뒤·같은 KST 날짜·원래 종료 + 3시간 이내만 받아요.
