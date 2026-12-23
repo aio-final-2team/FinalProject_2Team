@@ -9,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from agents.llm import ModelError, OpenAIModel, feature
+from agents.situation import lines as situation_lines
 from agents.graphs.answer_audit import request_model
 from agents.guardrails.injection import suspicious_chunk
 from agents.graphs.search_audit import gathered
@@ -158,26 +159,21 @@ def day_label(day=None):
 
 def _common(today=None, who=None):
     """실제 오늘과 글이 온 날, 요청의 질문자·아이 정보를 공통 상황에 채운다."""
-    card_today = (who or {}).get("today") or today
-    lines = [f"- 오늘: {day_label(card_today)}"]
-    if today is not None:
-        lines.append(f"- 글이 온 날: {day_label(today)}")
-    if (who or {}).get("role"):
-        lines.append(f"- 질문한 사람: {who['role']}")
-    if (who or {}).get("child"):
-        lines.append(f"- 이 요청의 아이: {who['child']} (요청한 보호자의 아이 1명)")
-    if "classroom" in (who or {}):
-        lines.append(f"- 이 아이의 반: {who['classroom'] or '모름'}")
-    if "age_group" in (who or {}):
-        # 보호자는 만 5세 반을 '7세 반'이라고도 불러요. 같은 반인 줄 모르면 다른 집 아이 이야기로 보고 막아요.
-        age = f"만 {who['age_group']}세(흔히 {who['age_group'] + 2}세 반이라고도 불러요)" if who["age_group"] is not None else "모름"
-        lines.append(f"- 이 아이의 나이: {age}")
-    return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(lines))
+    context = dict(who or {})
+    context["today"] = (who or {}).get("today") or today or datetime.now(KST).date()
+    if not context.get("role"):
+        context.pop("role", None)
+    if not context.get("child"):
+        context.pop("child", None)
+    else:
+        context["child"] = f"{context['child']} (요청한 보호자의 아이 1명)"
+    card_lines = situation_lines(context, event_day=today if today is not None else None)
+    return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(card_lines))
 
 
 def _situation_rules(who):
     """쓰기와 검사에 같은 규칙을 준다. 교직원 질문에는 아이가 없어 1번(이 아이의 반·나이) 규칙을 뺀다."""
-    rules = _prompt("situation.md", "# 상황 카드 규칙")
+    rules = _prompt("situation.md", "# 상황 카드 규칙", "## 알림장")
     return rules if "classroom" in (who or {}) else re.sub(r"(?m)^1\. .*\n", "", rules)
 
 

@@ -5,6 +5,7 @@ from sqlalchemy import text
 from app.core.ai_runs import ai_run
 from app.core.log_policy import best_effort, edit_metrics, identifier
 from app.core.request_id import active_trace_id
+from app.core.schedule import KST
 from app.modules.requests.events import record
 from app.modules.requests.ports import get_request
 
@@ -16,6 +17,32 @@ def legacy_child(conn, note):
         request = conn.scalar(text("SELECT request_id FROM consultation_bookings WHERE org_id=:org AND id=:booking"),
                               dict(org=note["org_id"], booking=note["booking_id"]))
         return get_request(conn, note["org_id"], request)["child_id"]
+
+
+@best_effort
+def legacy_context(conn, note):
+    """모델 호출 전에 요청 당시 아이·반 상황을 읽는다."""
+    with conn.begin_nested():
+        request_id = conn.scalar(text("SELECT request_id FROM consultation_bookings WHERE org_id=:org AND id=:booking"),
+                                 dict(org=note["org_id"], booking=note["booking_id"]))
+        request = get_request(conn, note["org_id"], request_id)
+        return {"child_id": request["child_id"],
+                "who": situation_card(conn, note["org_id"], request["child_id"], request["classroom_id"],
+                                      note["booking_id"])}
+
+
+def situation_card(conn, org_id, child_id, classroom_id, booking_id=None):
+    """상담 AI로 보낼 요청 당시 아이·반과 예약된 상담 날을 읽는다. 붙여 넣은 대본에는 예약이 없다."""
+    child = conn.execute(text("SELECT display_name FROM children WHERE org_id=:org AND id=:child"),
+                         dict(org=org_id, child=child_id)).mappings().one_or_none()
+    room = conn.execute(text("SELECT name,age_group FROM classrooms WHERE org_id=:org AND id=:room"),
+                        dict(org=org_id, room=classroom_id)).mappings().one_or_none()
+    start = conn.scalar(text("SELECT lower(period) FROM consultation_bookings WHERE org_id=:org AND id=:booking"),
+                        dict(org=org_id, booking=booking_id)) if booking_id else None
+    return {"child": child["display_name"] if child else None,
+            "event_day": start.astimezone(KST).date() if start else None,
+            "classroom": room["name"] if room else None,
+            "age_group": room["age_group"] if room else None}
 
 
 def model_run(note, role):
