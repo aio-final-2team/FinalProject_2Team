@@ -18,7 +18,7 @@ from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, checked_rule)
+                                    fallback_parent_candidates, checked_rule, has_private_words)
 from app.core.memory_selection import related_first
 from agents.llm import OpenAIModel, feature
 from agents.guardrails.sensitive import mask_sensitive
@@ -231,6 +231,9 @@ def after_request(request_id):
             kinds = _memory_kinds(connection, req)
             if not kinds:
                 return
+            # 진단·가정사가 든 글은 어차피 기억하지 않으니(parent_candidates) 기억 AI를 부르기 전에 멈춰요.
+            if has_private_words(req["body"]):
+                return
             names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))
             use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
             existing = _existing(connection, req, names, kinds) if use_model else []
@@ -332,7 +335,7 @@ def remember_rejection(connection, user, card, decision, reason_code, reason_tex
         return None
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"memory-rule:{user.org_id}:{user.id}:{reason_code}"})
-    names = _rejection_names(connection, user, card)
+    names = _rejection_names(connection, user)
     content = mask_child_names(reason_text or "거절 이유: " + reason_code, names)
     connection.execute(text("""
         INSERT INTO memories (org_id,owner_id,kind,reason_code,content,structured,source_card_id,created_at)
@@ -352,7 +355,7 @@ def suggest_rule_after_commit(user, card, reason_code):
     """커밋 뒤: 기억 AI가 쌓인 거절 글로 규칙을 제안해요. 저장 때 propose_rule이 세 건·열린 규칙을 다시 세요."""
     with transaction() as connection:
         texts = _rule_texts(connection, user, reason_code)
-        names = _rejection_names(connection, user, card)
+        names = _rejection_names(connection, user)
     if texts is None:
         return
     failed = False
@@ -367,13 +370,9 @@ def suggest_rule_after_commit(user, card, reason_code):
         _save_proposal(connection, user, card, reason_code, proposal)
 
 
-def _rejection_names(connection, user, card):
-    classroom_id = connection.scalar(text("SELECT classroom_id FROM requests WHERE id=:id AND org_id=:org"),
-                                     {"id": card["request_id"], "org": user.org_id})
-    name_query = "SELECT display_name FROM children WHERE org_id=:org"
-    if classroom_id is not None:
-        name_query += " AND classroom_id=:class"
-    return list(connection.scalars(text(name_query), {"org": user.org_id, "class": classroom_id}))
+def _rejection_names(connection, user):
+    """다른 자리처럼 원 전체 아이 이름을 가려요. 반 하나만 보면 다른 반 아이 이름이 AI로 나가요."""
+    return list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": user.org_id}))
 
 
 def _rule_texts(connection, user, reason_code):
