@@ -1,0 +1,52 @@
+== 12:29:30 ① 사진이 올라오고 지워지는 동안 백업
+고치기 전 rc 1
+tar: ./zz52.jpg: File removed before we read it
+tar: .: file changed as we read it
+고친 뒤 rc 0
+백업했어요: backups/20261223T032952Z (175M, 판 0051)
+== 12:30:13 ② 복원 old
+rc 0
+api가 멈춘 동안 api2가 200으로 답한 횟수(0.5초마다) 48, 둘 다 멈춘 횟수 0
+== 12:30:46 ② 복원 new
+rc 0
+api가 멈춘 동안 api2가 200으로 답한 횟수(0.5초마다) 0, 둘 다 멈춘 횟수 47
+== 12:32:17 ③ 복원하는 중에 배포
+12:32:20 배포 시작
+12:33:49 복원 끝 rc 0
+12:35:08 배포 끝 rc 0
+다른 배포나 복원이 끝나기를 기다려요(5분까지).
+Already up to date.
+== 12:35:08 ④ 배포하는 중에 복원
+12:35:11 복원 시작
+12:36:24 배포 끝 rc 0
+12:36:24 복원 끝 rc 0
+다른 배포나 복원이 끝나기를 기다려요(5분까지).
+GPU 서버나 추가 서버의 일꾼이 복원 중에 DB에 쓸 수 있어 멈춰요. infra/gpu-worker/share.sh pause를 먼저 실행하고, 복원이 끝나면 publish로 되살려요.
+다른 배포나 복원이 끝나기를 기다려요(5분까지).
+GPU 서버나 추가 서버의 일꾼이 복원 중에 DB에 쓸 수 있어 멈춰요. infra/gpu-worker/share.sh pause를 먼저 실행하고, 복원이 끝나면 publish로 되살려요.
+== 12:36:24 ⑤ 없는 글·사진 번호가 줄에 남았을 때
+  . yuchion.agent_dispatch
+  . yuchion.class_photo
+  . yuchion.consultation_note
+  . yuchion.daily_note_drafts
+  . yuchion.growth_video
+  . yuchion.request_agent
+  . yuchion.request_redraft
+[2026-12-23 03:36:27,628: INFO/MainProcess] Task yuchion.agent_dispatch[b6dd1678-7852-406e-a9aa-7f8dd4f8fda4] succeeded in 1.3658093230000077s: None
+[2026-12-23 03:36:27,639: INFO/MainProcess] Task yuchion.request_redraft[7dd50143-a63d-46bf-8d7a-524e29824023] succeeded in 1.37387913200007s: None
+[2026-12-23 03:36:27,640: INFO/MainProcess] Task yuchion.daily_note_drafts[7f48d21e-168f-40d9-8be5-ab59688c54b5] succeeded in 1.3810341859999653s: None
+[2026-12-23 03:36:27,781: INFO/MainProcess] Task yuchion.consultation_note[2265aa1b-cff6-4723-9cf1-0d9f0625ff61] succeeded in 1.5180583170000546s: None
+[2026-12-23 03:36:28,688: INFO/MainProcess] Task yuchion.request_agent[77d3ecc7-423c-408f-9ccd-bd1531363c13] succeeded in 2.4305872900000622s: None
+  . yuchion.agent_dispatch
+  . yuchion.class_photo
+  . yuchion.consultation_note
+  . yuchion.daily_note_drafts
+  . yuchion.growth_video
+  . yuchion.request_agent
+  . yuchion.request_redraft
+[2026-12-23 03:36:31,857: INFO/MainProcess] Task yuchion.class_photo[a08ef84b-b8cb-40b7-9d5d-b9bc82276442] succeeded in 0.9128260859999955s: None
+[2026-12-23 03:36:32,076: INFO/MainProcess] Task yuchion.growth_video[f6fa33d6-3b4b-4052-9f34-ec8aff4ae659] succeeded in 1.1300226920000114s: None
+default 0
+notes 0
+media 0
+video 0

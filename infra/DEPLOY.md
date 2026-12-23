@@ -474,7 +474,9 @@ NODE_IP=<추가 서버의 사설 주소>
 infra/team-server/deploy.sh                     # 기본 서버와 같은 명령이에요
 ```
 
-DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 늘릴 때마다 전체 합이 DB 한도를 넘지 않는지 봐요.
+DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 늘릴 때마다 전체 합이 DB 한도를 넘지 않는지 봐요. 계산은 [배포 아키텍처의 '더 커지면'](../Docs/Step5/T66_배포_아키텍처.md#더-커지면-무엇이-먼저-막히나요)에 있어요.
+
+**바쁠 때만 켜고 싶으면** 손으로 배포하는 대신 5-10처럼 붙여요. 저장소를 밖으로 뺀 뒤에도 GPU 서버(5-8)와 추가 서버(5-10)의 켜고 끄기, 배포할 때 잠깐 비키기가 그대로 돌아요. 밖에 있는 것의 주소는 추가 서버에 그대로 전해져요. GPU 서버에는 EFS를 직접 붙이고 `/etc/yuchion-gpu.env`에 그 경로를 `MEDIA_SOURCE`로 적어요.
 
 **③ 앞단 목록.** 기본 서버의 `/etc/caddy/Caddyfile`에서 API로 보내는 `reverse_proxy` 한 줄을 [`infra/scale/Caddyfile`](scale/Caddyfile)의 `reverse_proxy { … }` 묶음으로 바꾸고, `{$API_UPSTREAMS…}` 자리에 `127.0.0.1:18000 <추가 서버 사설 주소>:18000`을 적어요. 도메인과 화면 주소 쪽은 그대로 둬요. 추가 서버의 API 포트는 보안그룹에서 기본 서버만 들어오게 해요. 답이 없는 서버는 빼고 보내요.
 
@@ -538,13 +540,14 @@ DB 연결은 프로세스마다 최대 `DB_POOL_SIZE` + 10개예요. 서버를 �
 **② 기본 서버에서 내보내기.** `.env.server`에 `GPU_LINK_IP`(기본 서버의 사설 주소), `NODE_IP`(추가 서버의 사설 주소), `NODE_INSTANCE_ID`, `DB_MAX_CONNECTIONS=300`을 적어요. `GPU_LINK_IP`는 GPU 서버를 안 쓰더라도 적어요. DB·Redis를 이 주소로 열어요.
 
 ```bash
-cd "$CHECKOUT_DIR"; NODE_IP=$(sed -n 's/^NODE_IP=//p' infra/team-server/.env.server)
+cd "$CHECKOUT_DIR"; NODE_IP=$(sed -n 's/^NODE_IP=//p' infra/team-server/.env.server | tr , ' ')
 : "${NODE_IP:?추가 서버의 사설 주소를 넣어 주세요}"   # 비어 있으면 폴더가 아무에게나 열리니 멈춰요
 sudo install -d -o ubuntu /srv/yuchion-gpu /srv/yuchion-node && sudo mkdir -p /etc/exports.d
 media=$(sudo docker volume inspect -f '{{.Mountpoint}}' yuchion-server_media_data)
-printf '%s\n' "/srv/yuchion-node $NODE_IP(ro,sync,no_subtree_check,no_root_squash)" \
-  "${media:?} $NODE_IP(rw,sync,no_subtree_check,no_root_squash,insecure)" | sudo tee /etc/exports.d/yuchion-node.exports
-sudo exportfs -ra   # insecure는 1024번보다 큰 포트로 붙는 것을 받는다는 뜻이에요. 들어올 수 있는 곳은 추가 서버 한 대 그대로예요
+for ip in $NODE_IP; do
+  printf '%s\n' "/srv/yuchion-node $ip(ro,sync,no_subtree_check,no_root_squash)" "${media:?} $ip(rw,sync,no_subtree_check,no_root_squash,insecure)"
+done | sudo tee /etc/exports.d/yuchion-node.exports
+sudo exportfs -ra   # insecure는 1024번보다 큰 포트로 붙는 것을 받는다는 뜻이에요. 들어올 수 있는 곳은 추가 서버뿐이에요
 infra/team-server/deploy.sh   # DB·Redis 컨테이너가 새로 만들어져서 잠깐 끊겨요
 ```
 
@@ -564,7 +567,7 @@ journalctl -fu yuchion-node   # "api·worker를 띄웠어요"가 나오면 준�
 **④ 앞단과 스위치.** 먼저 `/etc/caddy/Caddyfile`을 복사해 두고 5-9의 ③처럼 바꿔요. 그다음 스위치를 켜요. 추가 서버가 꺼져 있을 때도 주소를 그대로 둬요. 답이 없는 서버는 앞단이 빼고 보내요.
 
 ```bash
-curl -fsS "http://$NODE_IP:18000/health"      # 추가 서버가 답하는지 먼저 봐요
+for ip in $NODE_IP; do curl -fsS "http://$ip:18000/health"; done   # 추가 서버가 답하는지 먼저 봐요
 sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 sudo install -m 644 infra/scale/yuchion-node-switch.service /etc/systemd/system/
 sudo systemctl enable --now yuchion-node-switch
@@ -581,6 +584,8 @@ sudo systemctl enable --now yuchion-node-switch
 5. `/etc/exports.d/yuchion-node.exports`를 지우고 `sudo exportfs -ra`, 보안그룹의 세 포트도 닫아요.
 
 **롤백·복원 전에는 추가 서버부터 멈춰요.** GPU 서버와 같은 명령이에요(5-8). `infra/gpu-worker/share.sh pause`를 실행하면 추가 서버도 하던 일을 마치고 빠지고, 스위치가 다시 켜지도 않아요.
+
+**두 대 이상 붙이기.** `NODE_IP`와 `NODE_INSTANCE_ID`에 같은 순서로 쉼표로 이어 적고(`NODE_IP=10.0.0.5,10.0.0.6`), 추가 서버마다 ①과 ③을 되풀이하고, ②를 다시 실행하고, 앞단 목록에 주소를 더해요. 역할의 `Resource`에도 한 줄씩 더해요. 바빠지면 한 대를 켜고, 2분 뒤에도 바쁘면 한 대를 더 켜요. 한가해지면 모두 꺼요. `NODE_KEEP_ON`에 적은 시간에는 한가해져도 첫째 서버는 켜 둬요. DB 연결이 모자라지 않게 `DB_MAX_CONNECTIONS`를 먼저 올려요(5-9). DB·Redis·사진을 밖에 두고 두 대로 켜고 끄기를 확인했어요([잰 값](../Docs/Step4/T55_실행증거/자원/outside_stores/README.md)).
 
 **AWS Auto Scaling과 비교.** 지금은 추가 서버가 한 대라 켜고 끄는 스크립트 하나로 충분하고, 꺼 둔 동안에는 디스크 값만 들어요. 추가 서버가 세 대를 넘거나 기본 서버까지 여러 대로 두게 되면 5-9처럼 저장소를 밖으로 빼고 Auto Scaling과 로드밸런서로 옮겨요.
 
@@ -970,3 +975,5 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 매일 05:40에 화면에서 사라진 사진·영상 파일을 지워요. 5-12와 7-3에 DB를 먼저 맞춘 뒤 beat를 켜라고 적었어요. |
 | 2026-12-23 | 태웅 | 5-10의 `NODE_KEEP_ON`은 선택이라고 고쳤어요. 팀 서버는 비워 두고 바쁠 때만 추가 서버를 켜요. `.env.server.example`의 동시 수·CPU·DB 연결 값을 지금 팀 서버(`m7i.xlarge`)에 맞췄어요. 문의·알림장은 24개까지 같이 하고, GPU 서버는 사진이 70장 밀리면 켜요. |
 | 2026-12-23 | 태웅 | 5-8에서 GPU 서버를 여러 대 적으면 한꺼번에 켜게 바꿨어요. 마지막 한 대를 더 켜 두는 `GPU_LAST_STOP_AFTER`를 더했어요. 한 대만 쓰고 이 값을 안 적으면 켜는 때와 기다리는 초가 전과 같아요. 사진이 계속 오는 동안에는 안 끄고, 일꾼이 뜨자마자 죽기를 되풀이하면 GPU 서버를 꺼요. |
+| 2026-12-23 | 태웅 | 서버가 통째로 죽었을 때 살리는 순서를 [recovery/README.md](recovery/README.md)에 더했어요. 배포와 복원은 이제 서로 끝나기를 기다려요([backup/README.md](backup/README.md)). |
+| 2026-12-23 | 태웅 | DB·Redis·사진을 서버 밖으로 빼도 GPU 서버와 추가 서버의 켜고 끄기가 그대로 돌아요(5-9). 추가 서버를 여러 대 적을 수 있어요(5-10). 한 대만 적으면 켜고 끄는 때가 전과 같아요. |
