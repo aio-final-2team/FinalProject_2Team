@@ -818,6 +818,7 @@ CREATE TABLE notifications (
     sent_at       timestamptz,
     read_at       timestamptz,
     next_attempt_at timestamptz NOT NULL DEFAULT now(), -- 노출 시각은 유지하고 다음 발송·재시도를 예약해요.
+    pushed_at     timestamptz,                         -- 휴대폰 알림(FCM)을 맡은 시각(0065). 한 번만 보내요
     FOREIGN KEY (recipient_id, org_id) REFERENCES users(id, org_id),
     FOREIGN KEY (request_id, org_id) REFERENCES requests(id, org_id),
     FOREIGN KEY (card_id, org_id) REFERENCES cards(id, org_id),
@@ -1483,3 +1484,15 @@ CREATE INDEX refresh_tokens_family_idx ON refresh_tokens(family_id);
 CREATE INDEX refresh_tokens_expires_idx ON refresh_tokens(expires_at);
 CREATE INDEX refresh_tokens_user_idx ON refresh_tokens(user_id);
 CREATE INDEX refresh_tokens_account_idx ON refresh_tokens(account_id);
+
+-- 휴대폰 알림을 받을 기기(0065). 토큰은 기기 하나에 하나라 같은 토큰을 다른 사람이 등록하면 그 사람 것으로 옮겨요.
+CREATE TABLE push_devices (
+    token text PRIMARY KEY CHECK (char_length(token) BETWEEN 1 AND 4096),
+    org_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    platform text NOT NULL CHECK (platform IN ('android')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_seen_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (user_id, org_id) REFERENCES users(id, org_id) ON DELETE CASCADE
+);
+CREATE INDEX push_devices_user_idx ON push_devices(user_id, org_id);

@@ -15,6 +15,7 @@ from app.api.routes import consultation_notes
 from app.api.routes import growth_videos
 from app.api.routes import onboarding, invites
 from app.api.routes import face_enrollment, document_audience
+from app.api.routes import push_devices
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
@@ -36,6 +37,7 @@ api_router.include_router(daily_records.router)
 api_router.include_router(note_replies.router)
 api_router.include_router(calendar.router)
 api_router.include_router(notification_settings.router)
+api_router.include_router(push_devices.router)
 api_router.include_router(staff_ask.router)
 api_router.include_router(staff_instructions.router)
 api_router.include_router(teachers.router)

@@ -108,6 +108,7 @@
 | `KAKAO_REST_API_KEY` | 카카오 REST API 앱 키 | `KAKAO_PROVIDER=kakao`일 때 필수, 비우면 기동 오류 | 서버 `.env.server` |
 | `KAKAO_CLIENT_SECRET` | 카카오 토큰 교환 비밀값 | 개발자 앱에서 설정한 값. 기본 빈 값 | 서버 `.env.server` |
 | `KAKAO_REDIRECT_URIS` | 허용할 카카오 콜백 주소 목록 | 쉼표 구분, 주소가 정확히 같아야 해요. 기본 빈 목록은 모든 콜백을 거절해요 | 서버 `.env.server` |
+| `FCM_SERVICE_ACCOUNT_B64` | 휴대폰 알림(FCM HTTP v1) 서비스 계정 | 서비스 계정 JSON을 base64 한 줄로. 비면 폰으로 보내지 않고 앱 안 알림만 가요. worker가 읽어요 | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER` | 알림장 초안 함수 | 기본 `app.modules.daily_notes.stub_writer:write`, 그래프는 `graph` | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER_TIMEOUT` | 초안 함수 대기 제한 | 기본 300초 | 서버 `.env.server` |
 | `NOTE_DRAFT_CONCURRENCY` | 아이별 초안 동시 실행 수 | 기본 5, 지원하는 그래프에서 사용 | 서버 `.env.server` |

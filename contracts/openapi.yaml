@@ -6035,6 +6035,76 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/push/devices:
+    put:
+      tags:
+      - 휴대폰 알림
+      summary: 이 기기로 휴대폰 알림을 받아요
+      operationId: register_api_v1_push_devices_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushDeviceIn'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/push/devices/remove:
+    post:
+      tags:
+      - 휴대폰 알림
+      summary: 이 기기로 휴대폰 알림을 그만 받아요
+      operationId: remove_api_v1_push_devices_remove_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushDeviceRemove'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
   /api/v1/staff/ask:
     post:
       tags:
@@ -13695,6 +13765,35 @@ components:
       required:
       - photo_ids
       title: PublishPhotos
+    PushDeviceIn:
+      properties:
+        token:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Token
+        platform:
+          type: string
+          const: android
+          title: Platform
+          default: android
+      additionalProperties: false
+      type: object
+      required:
+      - token
+      title: PushDeviceIn
+    PushDeviceRemove:
+      properties:
+        token:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Token
+      additionalProperties: false
+      type: object
+      required:
+      - token
+      title: PushDeviceRemove
     QAClassroom:
       properties:
         id:

@@ -475,9 +475,10 @@ def test_every_call_place_is_in_the_table():
     assert set(places) == known, "새 호출 자리는 SITES와 ROUTES에 적고, 없어진 자리는 지워 주세요"
     # 껍데기는 안에서 여러 번 불러도 되지만, 글을 만드는 함수 하나에는 호출이 하나예요.
     assert {place: n for place, n in places.items() if n > 1 and place not in WRAPPERS} == {}
-    # 새 꾸러미로 부르는 자리도 놓치지 않아요. 아래 셋은 AI가 아니에요(카카오 로그인·사업자 확인·오류 종류).
+    # 새 꾸러미로 부르는 자리도 놓치지 않아요. 아래 넷은 AI가 아니에요(카카오 로그인·사업자 확인·오류 종류·휴대폰 알림).
     assert imports == {"agents/llm.py", "agents/consultations.py", "agents/photos/jev.py", API + "core/note_activities.py",
-                       API + "core/kakao.py", API + "core/business_verifier.py", API + "modules/documents/reply_service.py"}
+                       API + "core/kakao.py", API + "core/business_verifier.py", API + "modules/documents/reply_service.py",
+                       API + "modules/notifications/push.py"}
     assert {site for _, rules in ROUTES.values() for site in rules} == set(SITES)
     # 글을 보내는 자리는 모두 입구의 표(agents/ask.py)에도 있어요. 사진과 소리는 글 입구를 지나지 않아요.
     assert set(ask_door.SITES) == set(SITES) - {"사진 활동 글", "사진 흐림", "상담 받아쓰기"}

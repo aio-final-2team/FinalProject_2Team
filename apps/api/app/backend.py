@@ -17,6 +17,7 @@ if settings.data_backend == "mock":
     from app.mock import meetups, missed, bus
     from app.mock import photos, class_photos, face_enrollment
     from app.mock import growth_videos, document_audience
+    from app.mock import push_devices
     users = store
     document_search = documents
 else:
@@ -78,3 +79,4 @@ else:
     from app.modules.cards import cards, card_views
     from app.modules.notifications import notifications
     from app.modules.notifications import settings as notification_settings
+    from app.modules.notifications import push as push_devices

@@ -117,11 +117,11 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
 
     def snapshot():
         with seeded_db.connect() as connection:
-            # 0019의 빈 FK는 복원하고, 0022의 intent와 0040·0050의 빈 칸은 비교에서 빼요.
+            # 0019의 빈 FK는 복원하고, 0022의 intent와 0040·0050·0065의 빈 칸은 비교에서 빼요.
             # 0041의 검색 기록과 0046의 알림 보류 사건은 내릴 때 옛 action(checked)으로 바뀌어 남아요.
             # 0013의 업무 행 보존과 별도로 다루는 사건이라 처음 id로 비교에서 빼요.
             return {table: [{**({"source_note_id": None} if table == "requests" else {}),
-                             **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason", "consult_mode")}}
+                             **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason", "consult_mode", "pushed_at")}}
                             for row in connection.execute(text(f"SELECT * FROM {table}" +
                                 (f" WHERE id NOT IN ({','.join(map(str, renamed)) or 'NULL'})" if table == "events" else "") +
                                 " ORDER BY id")).mappings()]
