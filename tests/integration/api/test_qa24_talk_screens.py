@@ -236,7 +236,7 @@ def test_failed_summary_shows_the_text_and_a_place_to_write(thread):
                                           ai_original=dict(transcript="[TEST] 받아쓴 글이에요.", content=None)))
     open_consult(page, rid, bid, detail, note)
     page.get_by_text("받아쓴 글을 보고 기록을 직접 적어 주세요").wait_for()
-    assert page.get_by_text("[TEST] 받아쓴 글이에요.").is_visible() and page.get_by_text("녹음을 다시 올려 주세요").first.is_visible()
+    assert page.get_by_text("[TEST] 받아쓴 글이에요.").is_visible() and page.get_by_text("요약을 만들지 못했어요", exact=True).is_visible()
     page.get_by_label("요약").fill("[TEST] 직접 적은 요약")
     assert page.get_by_role("button", name="확정", exact=True).is_enabled()
 
@@ -255,6 +255,29 @@ def test_extended_consult_is_not_shown_as_finished(thread):
     open_consult(page, *consult(None, start=-40, end=-10, expected=20))
     page.get_by_text("지금 상담 시간이에요").wait_for()
     assert not page.get_by_text("상담을 마쳤어요").count()
+    ends = datetime.now(timezone(timedelta(hours=9))) + timedelta(minutes=20)
+    assert re.search(rf"~ {ends.hour % 12 or 12}:\d\d", page.locator(".hd .sub").inner_text())
+
+
+def test_review_that_stays_after_confirming_says_so(web):
+    from app.modules.orchestration.interfaces import HoldCode
+    from tests.integration.api.test_a_review_api import prepare
+
+    page, open_page, *_ = web
+    prepare("photo", hold=HoldCode.PHOTO_CONSENT)
+    open_page("teacher", "/teacher/checks")
+    page.locator("main button[aria-expanded]").first.click()
+    page.get_by_role("button", name="검토 확인").click()
+    page.get_by_text("아직 풀리지 않은 것이 있어 목록에 남아 있어요", exact=False).wait_for()
+
+
+def test_consult_waiting_for_a_time_is_named_so_in_ask(thread):
+    page = thread(card(), "/teacher/checks")
+    row = dict(id=CARD, kind="consult_slots", status="pending", status_label="확인 필요", child_name="하늘", request_type="consultation", title="[TEST] 상담")
+    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(items=[row], total=1, counts={})))
+    page.goto("http://localhost/teacher/ask")
+    page.get_by_role("button", name="상담 준비").first.click()
+    page.get_by_text("보호자가 고른 시간을 확정해 주세요", exact=True).wait_for()
 
 
 STAGES = [("awaiting_review", ["chosen_by_parent"], "시간을 확정해 주세요"), ("awaiting_review", [], "받은함에서 확인해 주세요"),

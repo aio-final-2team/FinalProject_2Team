@@ -320,7 +320,7 @@ function TaskReply({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void
     const items = (cards.data ?? []).filter(isConsult);
     const first = items[0];
     const summary = first?.kind === "consult_summary";
-    return { key: t, title: first ? `${who(first)} 상담${items.length > 1 ? ` 외 ${items.length - 1}건` : ""}` : "상담", line: first ? (summary ? "최근 관찰기록 정리 완료" : "상담 시간 후보 준비 완료") : "지금 확인할 상담 요청은 없어요", go: "상담 확인하기", empty: !first };
+    return { key: t, title: first ? `${who(first)} 상담${items.length > 1 ? ` 외 ${items.length - 1}건` : ""}` : "상담", line: first ? (summary ? "최근 관찰기록 정리 완료" : first.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요") : "지금 확인할 상담 요청은 없어요", go: "상담 확인하기", empty: !first };
   };
   const results = ready && !failed ? tasks.map(make) : [];
   const steps = tasks.map((task) => task === "today" ? { name: "원 일정", what: "오늘 일정 조회", done: cal.isSuccess && !cal.isFetching }

@@ -17,15 +17,19 @@ export default function ReviewsV2() {
   const qc = useQueryClient();
   const [open, setOpen] = useState<string>();
   const [done, setDone] = useState<string>();
+  const [last, setLast] = useState<string>();
   const [consult, setConsult] = useState<string>(); // 방금 확인한 상담. 시간 확정은 그 글에서 이어서 한다
   const rows = [...(list.data ?? [])].sort((a, b) => Number(!!b.allowed_actions.length) - Number(!!a.allowed_actions.length));
+
+  /* 보류가 남은 검토는 확인을 남겨도 목록에서 빠지지 않는다(서버 규칙). 눌리지 않은 것처럼 보이지 않게 알린다 */
+  const stays = rows.some((r) => r.id === last);
 
   function act(r: StaffReview, action: ReviewAction) {
     const card = r.kind === "consult_slots" ? r.target.card_id ?? undefined : undefined;
     setConsult(undefined);
     decide.mutate({ id: r.id, version: r.version, action, consultCard: card }, {
-      onSuccess: () => { setDone(ACTION[action].done); setOpen(undefined); if (card) void qc.invalidateQueries({ queryKey: ["v2-card", card] }); if (action === "confirm") setConsult(card); },
-      onError: () => setDone("처리하지 못했어요. 다시 불러온 뒤 확인해 주세요."),
+      onSuccess: () => { setDone(ACTION[action].done); setLast(r.id); setOpen(undefined); if (card) void qc.invalidateQueries({ queryKey: ["v2-card", card] }); if (action === "confirm") setConsult(card); },
+      onError: () => { setLast(undefined); setDone("처리하지 못했어요. 다시 불러온 뒤 확인해 주세요."); },
     });
   }
 
@@ -34,7 +38,7 @@ export default function ReviewsV2() {
   if (list.isSuccess && !rows.length) return <><Empty title="AI가 확인을 기다리는 일이 없어요" sub={done} />{next}</>;
   return (
     <>
-      <p className="fn" style={{ padding: "0 0 8px" }}>{done ?? "보호자에게는 보내지 않아요. 확인만 남겨요."}</p>
+      <p className="fn" style={{ padding: "0 0 8px" }}>{done ?? "보호자에게는 보내지 않아요. 확인만 남겨요."}{done && stays ? ". 아직 풀리지 않은 것이 있어 목록에 남아 있어요. 원래 화면에서 이어서 처리해 주세요." : ""}</p>
       {next}
       <section className="card flush">
         <div className="list">

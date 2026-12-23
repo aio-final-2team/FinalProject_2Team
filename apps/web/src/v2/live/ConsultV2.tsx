@@ -37,7 +37,7 @@ const day = (iso: string) => {
 };
 const MODE = { in_person: "대면", video: "화상" } as const;
 const modeOf = (b: Booking) => (b.mode === "video" ? "video" : "in_person");
-const when = (b: Booking) => `${day(b.period.start)} ${hm(b.period.start)} ~ ${hmShort(b.period.end)}`;
+const when = (b: Booking) => `${day(b.period.start)} ${hm(b.period.start)} ~ ${hmShort(b.expected_end_at ?? b.period.end)}`;
 /* 늦어짐을 알린 상담은 바뀐 끝 시각까지가 상담 시간이다(서버 closes_at과 같은 기준) */
 const span = (b: Booking) => ({ s: new Date(b.period.start).getTime(), e: new Date(b.expected_end_at ?? b.period.end).getTime() });
 /** 앞 상담이 늦어져 이 상담과 겹치면 그 끝 시각(서버 consultation_alerts와 같은 조건: 앞 상담 원래 끝 ≤ 이 상담 시작 < 앞 상담 예상 끝) */
@@ -197,7 +197,7 @@ function Hero({ i, now }: { i: Item; now: number }) {
   return (
     <Link to={`/teacher/consults/${i.req.id}`} className="cs-press" style={{ display: "flex", flexDirection: "column", gap: 6, padding: 16, borderRadius: 18, background: "var(--blue-fill)", color: "#fff", boxShadow: "0 8px 20px rgba(47,91,234,.26)" }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span className="num" style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.92 }}>오늘 {hm(b.period.start)} ~ {hmShort(b.period.end)}</span>
+        <span className="num" style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.92 }}>오늘 {hm(b.period.start)} ~ {hmShort(b.expected_end_at ?? b.period.end)}</span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, height: 24, padding: "0 9px", borderRadius: 999, background: "rgba(255,255,255,.18)", fontSize: 12.5, fontWeight: 700 }}>{video && Ico.video}{MODE[modeOf(b)]}</span>
       </span>
       <span className="dp" style={{ fontWeight: 700, fontSize: 19, lineHeight: "26px" }}>{i.req.title || "상담"}</span>
@@ -584,7 +584,7 @@ function RecordFlow({ bookingId }: { bookingId: string }) {
       {!n && !up.isPending && <section className="card" style={{ gap: 4 }}><p className="hl">상담을 마쳤어요</p><p className="fn">녹음하지 않았다면 이대로 끝이에요. 녹음했다면 아래에 올려 주세요.</p></section>}
       {step === 1 && (
         <section className="card" style={{ gap: 4 }}>
-          <p className="dp" style={{ fontWeight: 700, fontSize: 17 }}>{failed ? "녹음을 다시 올려 주세요" : "녹음 올리기"}</p>
+          <p className="dp" style={{ fontWeight: 700, fontSize: 17 }}>{typed ? "요약을 만들지 못했어요" : failed ? "녹음을 다시 올려 주세요" : "녹음 올리기"}</p>
           <p className="fn" style={{ marginBottom: 8 }}>{failed ? failText(n!.failure_reason) : `녹음 파일을 올리면 ${NOTE_AGENT}가 받아쓰고 상담 기록 초안을 만들어요. 보호자에게는 보이지 않아요.`}</p>
           <label className={`cs-drop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); send(e.dataTransfer.files?.[0]); }}
             style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: 20, borderRadius: 14, border: "1.5px dashed var(--line)", color: "var(--blue-ink)", fontWeight: 700, fontSize: 15, cursor: up.isPending ? "default" : "pointer" }}>
