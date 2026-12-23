@@ -794,7 +794,7 @@ CREATE TABLE notifications (
     recipient_id  uuid NOT NULL,
     request_id    uuid,
     card_id       uuid,
-    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post', 'feed_photo')),  -- 알림장·피드 글·사진
+    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post', 'feed_photo', 'child')),  -- 알림장·피드 글·사진·아이(반 사진 도착)
     subject_id    uuid,
     -- T04 9장 알림 시점 11가지 + 계약표 6장 기본값 2가지(⑥ 상담 시간 잡아 두기 풀림, ⑨ 보류 자동 재개)
     -- T48 상담 예정 종료 10분 전·명시된 지연의 대체 시간 제안 2가지 추가(v0.13)
@@ -805,7 +805,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed','consultation_starting','class_photo_published','join_approved','care_handled')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감

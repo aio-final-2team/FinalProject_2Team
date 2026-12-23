@@ -88,9 +88,10 @@ def test_alternatives_respect_busy_bookings_live_choice_and_approved_rules(ctx):
             FROM rooms WHERE org_id=:org LIMIT 1
         """), {"org": seed.ORG, "card": card, "teacher": seed.TEACHER, "now": NOW,
                "start": NOW.replace(hour=11, minute=30), "end": NOW.replace(hour=12, minute=0)})
-    assert reminders.sweep_consultation_notifications(NOW) == 3
+    assert reminders.sweep_consultation_notifications(NOW) == 5  # 다음 예약의 시작 10분 전 알림 2개를 더해요
     with ctx.engine.connect() as c:
-        bodies = c.scalars(text("SELECT body FROM notifications WHERE request_id=:id"), {"id": rid}).all()
+        bodies = c.scalars(text("SELECT body FROM notifications WHERE request_id=:id AND kind='consultation_delayed'"),
+                           {"id": rid}).all()
         assert len(bodies) == 2
         assert all("12:00~12:30" in body and "12:30~13:00" in body and "13:00~13:30" in body for body in bodies)
         assert c.scalar(text("SELECT count(*) FROM consultation_slots")) == 1

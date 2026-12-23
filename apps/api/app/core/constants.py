@@ -32,6 +32,8 @@ NOTIFICATION_TITLES = {
     "consultation_booked": "상담 예약 확정", "reassigned": "요청이 배정됐어요",
     "consultation_ending": "상담 종료가 가까워요", "consultation_delayed": "상담 대체 시간을 확인해 주세요",
     "consultation_cancelled": "상담이 취소됐어요",
+    "consultation_starting": "곧 상담이 시작돼요", "class_photo_published": "우리 아이 사진이 왔어요",
+    "join_approved": "아이와 연결됐어요", "care_handled": "원장님이 요청을 처리했어요",
 }
 # 위험 알림 kind는 계약이라 이름에 complaint가 남아 있어요. 사람이 보는 제목만 요청 유형에 맞춰요.
 RISK_NOTICE_TYPE_NAMES = {"inquiry": "문의", "consultation": "상담", "complaint": "민원"}

@@ -13259,6 +13259,10 @@ components:
           - join_requested
           - consultation_cancelled
           - class_photo_failed
+          - consultation_starting
+          - class_photo_published
+          - join_approved
+          - care_handled
           title: Kind
         title:
           type: string

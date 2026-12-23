@@ -479,7 +479,7 @@ def publish(user, classroom_id, taken_on, photo_ids):
     with transaction() as connection:
         lock_org(connection, user.org_id)
         faces = ports.face_metadata(connection, user.org_id, photo_ids)
-        _, hidden = ports.family(connection, user.org_id)
+        family, hidden = ports.family(connection, user.org_id)
         photos = []
         for photo_id in photo_ids:
             photo = checked(connection, user, photo_id, teacher=True)
@@ -498,7 +498,14 @@ def publish(user, classroom_id, taken_on, photo_ids):
         connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
             {"user": user.id, "org": user.org_id, "ids": photo_ids})
-        record(connection, user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
+        event = record(connection, user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
+        # 새로 공개한 사진만, 받을 수 있는 집에 아이마다 하루 한 줄 알려요. 숨긴 아이 집에는 가지 않아요.
+        for photo in (dict(p, status="published") for p in photos if p["status"] != "published"):
+            for guardian, child in sorted(rules.receivers(photo, faces[photo["id"]], family,
+                                                          hidden(photo, faces[photo["id"]])), key=str):
+                notifications.enqueue(connection, dict(event, card_id=None), None, guardian, "class_photo_published",
+                                      dedupe_key=f"class_photo_published:{guardian}:{child}:{taken_on}",
+                                      subject_id=child, subject_type="child")
     return {"photo_ids": photo_ids}
 
 

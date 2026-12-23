@@ -60,10 +60,11 @@ def decision(user, request_id, body):
             if body.pickup_guardian_id is not None:
                 snapshot = validate_guardian(connection, user, req["child_id"], body.pickup_guardian_id)
         if target:
+            previous = req["assignee_id"]
             commands.assign(connection, user.org_id, request_id, user.id)
             req["assignee_id"] = user.id
             action = {"confirm": "checked", "complete": "completed", "reject": "dismissed"}[body.decision]
-            set_status(connection, req, target, action=action,
+            event = set_status(connection, req, target, action=action,
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
                        **audit.completion(req, current, body),
@@ -77,7 +78,20 @@ def decision(user, request_id, body):
             if body.decision in ("reject", "complete"):
                 from app.modules.daily_notes.notes import care_changed
                 care_changed(connection, req, target)
+            _tell_teacher(connection, req, previous, user, event)
         return {"request": {"id": req["id"], "status": req["status"]}, "care": view(connection, req)}
+
+
+def _tell_teacher(connection, req, previous, user, event):
+    """담임이 아닌 사람(원장)이 처리하면 원래 담당 교사(없으면 담임)가 같은 일을 또 하지 않게 바로 알려요."""
+    from app.modules.notifications.notifications import enqueue
+    from app.modules.requests import commands
+
+    teacher = previous if previous and connection.scalar(text(
+        "SELECT role='teacher' AND is_active FROM users WHERE id=:id AND org_id=:org"),
+        {"id": previous, "org": req["org_id"]}) else commands.homeroom_teacher(connection, req)
+    if teacher and teacher != user.id:
+        enqueue(connection, event, req, teacher, "care_handled", now=True)
 
 
 def cancel(user, request_id):

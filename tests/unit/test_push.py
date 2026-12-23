@@ -11,8 +11,8 @@ import pytest
 from app.core.constants import NOTIFICATION_TITLES, RISK_NOTICE_TYPE_NAMES
 from app.modules.notifications import push
 
-KINDS = import_module("apps.api.migrations.versions.0062_class_photo_failed")
-ALL_KINDS = {k.strip(" '") for k in KINDS.PREVIOUS_KINDS.split(",")} | {KINDS.NEW_KIND}
+KINDS = import_module("apps.api.migrations.versions.0066_more_notifications")
+ALL_KINDS = {k.strip(" '") for k in f"{KINDS.PREVIOUS_KINDS},{KINDS.NEW_KINDS}".split(",")}
 
 
 def test_every_kind_sends_only_a_fixed_title_and_no_free_text():

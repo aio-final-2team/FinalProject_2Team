@@ -39,6 +39,12 @@ def deliver_after(start: datetime, role: str, risk_level=None, risk_category=Non
     if (request_type == "pickup" or role == "parent"
             or (risk_level == "urgent" and risk_category in settings.immediate_risk_categories)):
         return start
+    if request_type == "medication":
+        # 투약은 근무일 08:30~19:00이면 방해금지 시간이어도 바로, 그 밖이면 다음 근무일 08:30이에요(API 설계 6.6).
+        opening, closing = settings.medication_hours
+        while not working_day(start.date()) or start.time() > closing:
+            start = datetime.combine(start.date() + timedelta(days=1), opening, KST)
+        return max(start, datetime.combine(start.date(), opening, KST))
     if user_id is not None and role in ("teacher", "director"):
         from app import backend
         quiet = (lookup or backend.notification_settings.get)(user_id, connection=connection)
