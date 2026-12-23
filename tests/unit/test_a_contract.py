@@ -136,6 +136,8 @@ def test_owner_signatures_and_existing_functions():
             if name == "started_design":
                 assert args == ["conn", "source_kind", "source_id"]
                 assert get_args(get_type_hints(method)["return"]) == ("a", "legacy")
+            elif name in ("prepare_care", "read_wish"):
+                assert args[0] == "org_id"  # AI를 기다리는 동안 부른 쪽의 연결을 쥐지 않게 연결을 받지 않는다.
             elif name not in ("draft_daily_notes", "consult_prep", "summarize_consultation",
                               "forecast", "law_article", "draft_answer"):
                 assert args[:2] == ["conn", "org_id"]

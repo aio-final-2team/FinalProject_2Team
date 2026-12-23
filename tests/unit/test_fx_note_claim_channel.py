@@ -15,7 +15,7 @@ from tests.unit.test_a_dispatch import EVENT, p as p, run
 def test_each_care_item_receives_its_server_claim(p, parallel):
     seen = {}
 
-    def review(conn, org, event, item):
+    def review(conn, org, event, item, prepared=None):
         seen[item] = item.claim
         return RoleResult(item, needs_info=("[TEST] 돌봄 화면에서 확인해 주세요.",))
 
