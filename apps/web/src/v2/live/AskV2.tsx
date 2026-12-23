@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { useStaffAsk } from "@/api/staff";
 import { useSession } from "@/app/session";
 import { Chev, Send } from "./Icons";
 import { EditField, EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
@@ -195,9 +197,11 @@ export default function AskV2() {
     const put = (x: Partial<Turn>) => setTurns((v) => v.map((o) => (o.id === id ? { ...o, ...x, pending: false } : o)));
     await fetchAnswer(t, put);
   };
+  /* 답까지 20초를 넘길 때가 있어 90초를 기다린다(api/staff.ts) */
+  const staffAsk = useStaffAsk();
   const fetchAnswer = async (q: string, put: (result: Partial<Turn>) => void) => {
     try {
-      const [r] = await Promise.all([api<{ answer: string; evidence: Evidence[]; conflict: boolean }>("/api/v1/staff/ask", { method: "POST", body: JSON.stringify({ question: q }) }), wait(700)]);
+      const [r] = await Promise.all([staffAsk.mutateAsync(q), wait(700)]);
       put({ a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
     } catch {
       put({ a: "답을 가져오지 못했어요.", error: true });
@@ -576,7 +580,13 @@ function CardBody({ c, onDone }: { c: CardItem; onDone: (log: string) => void })
   return (
     <div className="in" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 0 14px" }}>
       {d.request?.body && <p style={{ fontSize: 14, lineHeight: 1.5, color: "var(--ink2)", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", borderRadius: 10, padding: "8px 10px" }}>{d.request.body}</p>}
-      {draft ? (
+      {c.kind === "consult_slots" ? (
+        /* 시간을 확정하는 카드에는 답장을 보낼 수 없다(서버 409). 받은함 글에서 확정한다 */
+        <>
+          <p className="fn">보호자가 고른 시간을 받은함에서 확정해 주세요.</p>
+          <Link to={`/teacher/inbox/${c.id}`} className="btn pri" style={sm}>상담 시간 확정하러 가기</Link>
+        </>
+      ) : draft ? (
         <>
           <p className="fn" style={{ color: "var(--lav)", fontWeight: 700 }}>AI 답장 초안</p>
           {edit === null ? <p style={{ fontSize: 15, lineHeight: 1.55 }}>{draft}</p> : <EditField label="답장" max={2000} value={edit} onChange={setEdit} />}
