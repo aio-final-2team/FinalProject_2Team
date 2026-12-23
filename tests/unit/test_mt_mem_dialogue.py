@@ -154,3 +154,10 @@ def test_single_item_from_the_open_words_is_enough(intent):
     assert [body[a:b] for _, (a, b), _ in pieces] == ["네 감사합니다!"] and whole["intent"] == intent
     _, pieces = classify_items("inquiry", body, SimpleNamespace(json=lambda *_: {"intent": intent, "items": []}))
     assert [body[a:b] for _, (a, b), _ in pieces] == ["네 감사합니다!"]
+
+
+def test_words_left_out_of_the_quote_do_not_bring_back_the_answered_question():
+    """AI가 "다행이네요." 같은 말을 인용에서 빠뜨리면 이미 답한 앞 질문까지 할 일이 되던 것."""
+    body = follow_up("다행이네요. 내일은 등원 안 해요.")
+    model = SimpleNamespace(json=lambda *_: {"intent": "notice", "items": [dict(work_type="inquiry", quote="내일은 등원 안 해요.", intent="notice")]})
+    assert [body[a:b] for _, (a, b), _ in classify_items("inquiry", body, model)[1]] == ["다행이네요. 내일은 등원 안 해요."]

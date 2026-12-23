@@ -79,13 +79,15 @@ export default function ReviewsV2() {
                     {go && <Link to={go.to.startsWith("/teacher/inbox/") ? `${go.to}${go.to.includes("?") ? "&" : "?"}from=ai` : go.to} style={{ color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>{go.label} ›</Link>}
                     {rev ? null : r.allowed_actions.length ? (
                       <div style={{ display: "flex", gap: 8 }}>
-                        {r.allowed_actions.filter((a) => Object.hasOwn(ACTION, a)).map((a, i) => (
+                        {/* 상담을 이어 만들 수 있으면 그 단추가 먼저: '검토 확인'을 먼저 누르면 후속 요청을 만들 수 없게 된다 */}
+                        {r.allowed_actions.filter((a) => Object.hasOwn(ACTION, a)).sort((a, b) => Number(b === "create_followup") - Number(a === "create_followup")).map((a, i) => (
                           <button key={a} type="button" className={`btn sm f1 ${i === 0 ? "pri" : "gray"}`} disabled={decide.isPending || list.isFetching} onClick={() => act(r, a)}>
                             {a === "create_followup" ? "후속 요청" : ACTION[a].label}
                           </button>
                         ))}
                       </div>
                     ) : <p className="fn">다른 담당자가 확인할 차례예요.</p>}
+                    {!rev && r.allowed_actions.includes("create_followup") && <p className="fn">확인만 하면 후속 요청은 만들 수 없어요</p>}
                   </div>
                 )}
               </div>

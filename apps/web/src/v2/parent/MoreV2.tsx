@@ -2,6 +2,7 @@ import { setTheme, useTheme } from "@/app/theme";
 /* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { useSession } from "@/app/session";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
@@ -9,7 +10,7 @@ import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
-import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
+import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
 import { SchedRow, mergeEvents } from "./Todo";
 
@@ -96,6 +97,8 @@ export function AlertsV2() {
   const list = useNotifications();
   const read = useReadNotification();
   const nav = useNavigate();
+  const qc = useQueryClient();
+  const { pick } = useChild();
   const items = list.data?.items ?? [];
   const day = (n: Notification) => kstDay(n.deliver_after);
   const groups: { d: string; items: Notification[] }[] = [];
@@ -114,7 +117,13 @@ export function AlertsV2() {
     if (l.times) items.filter((x) => x.kind === "bus_arriving" && day(x) === day(n) && !x.read_at).forEach((x) => read.mutate(x.id));
     else if (!n.read_at) read.mutate(n.id);
     const to = where(n);
-    if (to) nav(to);
+    if (!to) return;
+    /* 알림장은 그 알림장의 아이와 날짜로 연다. 지난 알림장을 고친 알림은 받은 날과 알림장 날짜가 다르고, 아이가 둘이면 고른 아이의 것이 아닐 수 있다 */
+    if (to.startsWith("/parent/notes/") && n.subject_id) {
+      void findNote(qc, n.subject_id, day(n)).then((hit) => { if (hit) pick(hit.child_id); nav(hit ? `/parent/notes/${hit.note_date}` : to); });
+      return;
+    }
+    nav(to);
   };
   const title = (n: Notification) => n.kind === "note_sent" ? "알림장이 왔어요" : n.kind === "bus_arriving" ? "버스 도착 알림" : n.title;
   return (
