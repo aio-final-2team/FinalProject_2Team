@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import anyio
 from fastapi import BackgroundTasks
+from celery.schedules import crontab
 import pytest
 
 from app import worker
@@ -60,6 +61,7 @@ def test_mock_periodic_tasks_never_open_database(monkeypatch):
     assert worker.consultation_reminders.apply().get() == 0
     assert worker.expire_requests.apply().get() == 0
     assert worker.bus_auto_end.apply().get() == 0
+    assert worker.orphan_media.apply().get() == 0
     worker.daily_note_drafts.apply(args=[str(uuid4())]).get()
     worker.request_agent.apply(args=[str(uuid4())]).get()
 
@@ -68,10 +70,12 @@ def test_beat_intervals():
     entries = worker.celery_app.conf.beat_schedule
     assert {v["task"]: v["schedule"] for v in entries.values()} == {
         "yuchion.sweep": 300.0, "yuchion.deliver_notifications": 60.0, "yuchion.consultation_reminders": 60.0,
-        "yuchion.expire_requests": 60.0, "yuchion.bus_auto_end": 60.0}
+        "yuchion.expire_requests": 60.0, "yuchion.bus_auto_end": 60.0,
+        "yuchion.orphan_media": crontab(hour=5, minute=40)}  # 한국 시각. 디스크 스냅샷(04:30~05:30) 뒤
+    assert worker.celery_app.conf.timezone == "Asia/Seoul"
     assert {v["task"]: v["options"]["expires"] for v in entries.values()} == {
         "yuchion.sweep": 290, "yuchion.deliver_notifications": 55, "yuchion.consultation_reminders": 55,
-        "yuchion.expire_requests": 55, "yuchion.bus_auto_end": 55}
+        "yuchion.expire_requests": 55, "yuchion.bus_auto_end": 55, "yuchion.orphan_media": 3600}
     assert jobs.API_MAINTENANCE_INTERVAL == 300
 
 
@@ -82,7 +86,7 @@ def test_media_notes_and_default_queues():
                         ("yuchion.daily_note_drafts", "notes"), ("yuchion.request_agent", "default"),
                         ("yuchion.sweep", "default"), ("yuchion.deliver_notifications", "default"),
                         ("yuchion.consultation_reminders", "default"), ("yuchion.expire_requests", "default"),
-                        ("yuchion.bus_auto_end", "default")):
+                        ("yuchion.bus_auto_end", "default"), ("yuchion.orphan_media", "default")):
         assert router.route({}, task)["queue"].name == queue
 
 
