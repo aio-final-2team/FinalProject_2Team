@@ -244,3 +244,19 @@ def test_anon_signup_join_pending_approval_login_consents_home(tour, client, tea
     page.get_by_role("heading", name=re.compile("의 오늘")).wait_for()
     if invite_backend == "mock":  # 가입·초대 자료만 DB인 조합은 홈의 반 앨범·버스를 모의 쪽이 읽어 새 아이를 몰라 404·403이 나는 시험 조합 탓이다
         assert not seen["console"], seen["console"]
+
+
+def test_director_hides_a_parent_post_in_org_feed(tour, client, parent):
+    """원장이 원 소식에서 학부모 글을 숨기면 확인을 거쳐 사라지고, 서버에서도 안 보인다."""
+    from tests.integration.api.test_feed import ORG, post as feed_post
+    page, seen = tour
+    made = feed_post(client, parent, root=ORG, body="[TEST] 숨길 원 소식")
+    page.goto("http://localhost/director/feed")
+    page.get_by_text("[TEST] 숨길 원 소식").wait_for()
+    page.get_by_role("button", name="숨기기").first.click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_role("button", name="숨기기").click()
+    page.get_by_text("글을 숨겼어요").wait_for()
+    page.get_by_text("[TEST] 숨길 원 소식").wait_for(state="detached")
+    assert client.get(f"{BASE}/posts/{made['id']}", headers=parent).status_code == 404
+    assert not seen["console"] or all("404" in c for c in seen["console"]), seen["console"]
