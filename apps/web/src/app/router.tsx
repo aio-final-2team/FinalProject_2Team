@@ -67,8 +67,7 @@ const ConsultRoomP2 = lazy(() => import("@/v2/parent/ConsultRoomV2").then((m) =>
 const ConsultP2 = lazy(() => import("@/v2/parent/AlbumConsultV2").then((m) => ({ default: m.ConsultV2 })));
 const RequestsP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ default: m.RequestsV2 })));
 const RequestP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ default: m.RequestDetailV2 })));
-const InboxV2 = lazy(() => import("@/v2/live/InboxV2"));
-const ThreadV2 = lazy(() => import("@/v2/live/ThreadV2"));
+const InboxSplit = lazy(() => import("@/v2/live/InboxSplit"));
 const AiAnsweredV2 = lazy(() => import("@/v2/live/AiAnsweredV2"));
 const ChecksV2 = lazy(() => import("@/v2/live/ChecksV2"));
 const FacesV2 = lazy(() => import("@/v2/live/FacesV2"));
@@ -195,10 +194,10 @@ export const router = createBrowserRouter([
       { path: "old/join-requests", element: <JoinRequestsPage /> },
       { path: "invites", element: <InvitesPage /> },
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
-      { path: "inbox", element: <V2Frame><InboxV2 /></V2Frame> },
+      { path: "inbox", element: <InboxSplit /> }, /* 12/23 PC는 목록+상세 나눠 보기 */
       { path: "photos/faces", element: <V2Frame><FacesV2 /></V2Frame> },
       { path: "inbox/ai/:requestId", element: <V2Frame><AiAnsweredV2 /></V2Frame> }, /* 12/22 AI가 바로 답한 문의(v2) */
-      { path: "inbox/:cardId", element: <V2Frame><ThreadV2 /></V2Frame> },
+      { path: "inbox/:cardId", element: <InboxSplit /> },
       /* 12/22 태웅님 #569 점검: 새 받은함에 없는 판단 필요·보류·거절은 옛 받은함에서 */
       { path: "old/inbox", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
       { path: "old/inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },

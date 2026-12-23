@@ -30,7 +30,7 @@ export type RequestDetail = {
   timeline: { label: string; at: string }[];
   /** 돌봄 메모 확인 대기(서버 #377). 서버가 아직 안 주면 없다 */
   memory_candidates?: { id: number; child_name: string; content: string }[];
-  consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string } } | null } | null;
+  consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string } } | null; cancellations?: { reason: string; cancelled_by: "teacher" | "parent"; rescheduled: boolean }[] } | null;
   sources?: { document_title: string; location: string | null; effective_from: string | null }[];
   rejection?: { reason_code: string; reason_text: string } | null;
   /** 투약·귀가 요청일 때만 있다 */
