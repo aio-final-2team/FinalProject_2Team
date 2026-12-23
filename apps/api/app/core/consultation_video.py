@@ -35,6 +35,11 @@ def entry_token(user, room, now, closes):
                       settings.jitsi_app_secret, algorithm="HS256")
 
 
+def opens_at(booking):
+    """상담 시작 10분 전. 화상 입장과 녹음 켜기가 같이 써요."""
+    return booking["period"]["start"] - timedelta(minutes=10)
+
+
 def closes_at(booking):
     """상담이 끝난 것으로 보는 시각. 화상 입장·입장권·녹음 중 표시가 같이 써요."""
     return (booking["expected_end_at"] or booking["period"]["end"]) + timedelta(minutes=30)
@@ -55,8 +60,7 @@ def view(booking, room, expected_start_at, noted_at, now):
 
 
 def check(booking, now, *, joining=False, user=None):
-    start, closes = booking["period"]["start"], closes_at(booking)
-    opens = start - timedelta(minutes=10)
+    start, opens, closes = booking["period"]["start"], opens_at(booking), closes_at(booking)
     if booking["status"] != "confirmed" or (joining and (
             booking["mode"] != "video" or not opens <= now <= closes)) or (not joining and now >= start):
         raise ApiError(409, "INVALID_TRANSITION")

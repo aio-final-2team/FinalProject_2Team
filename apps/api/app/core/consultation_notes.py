@@ -11,7 +11,7 @@ from app.core import media
 from app.core.config import settings
 from app.core.consents import complete, require_complete
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS, MAX_AUDIO_BYTES
-from app.core.consultation_video import closes_at, recording_since
+from app.core.consultation_video import closes_at, opens_at, recording_since
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.modules.consultations import audit
@@ -65,12 +65,13 @@ def _require_recordable(user, box):
 
 
 def set_recording(user, booking_id, recording):
-    """담임이 녹음을 켜고 끈 것을 두 참여자 화면에 알려요. 끄는 것은 보호자가 동의를 거둔 뒤에도 돼요."""
+    """담임이 녹음을 켜고 끈 것을 두 참여자 화면에 알려요. 켜는 것은 화상 입장과 같은 시간에만,
+    끄는 것은 시간이나 보호자 동의와 상관없이 돼요."""
     with _repo().edit(user, booking_id, for_upload=True) as box:
         booking, note, now = box["booking"], box["note"], datetime.now(KST)
         if recording:
             _require_recordable(user, box)
-        if booking["status"] != "confirmed" or (recording and now > closes_at(booking)):
+        if booking["status"] != "confirmed" or (recording and not opens_at(booking) <= now <= closes_at(booking)):
             raise ApiError(409, "INVALID_TRANSITION")
         since = recording_since(booking, now, note and note["created_at"])
         if recording != (since is not None):

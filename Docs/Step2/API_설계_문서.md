@@ -2916,10 +2916,10 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | ② 요청 헤더 | `Authorization`(필수), `Content-Type: application/json`, `X-Request-ID`(권장). |
 | ③ 경로·쿼리 | `POST /api/v1/consultations/{booking_id}/recording-status`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
 | ④ 요청 본문 | `{"recording": true}`는 시작, `{"recording": false}`는 멈춤이에요. recording은 필수예요. |
-| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원의 보호자·원장·다른 교사는 403, 다른 원·없는 예약은 404예요. 시작할 때는 녹음 업로드(3.44)와 같은 담임·보호자 동의를 확인해요. |
+| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원의 보호자·원장·다른 교사는 403, 다른 원·없는 예약은 404예요. 시작할 때는 녹음 업로드(3.44)와 같은 담임·보호자 동의를 확인해요. 시작은 화상 입장(3.43)과 같이 상담 시작 10분 전부터 종료(늦어졌으면 예상 종료) 30분 뒤까지만 되고, 대면 상담도 같아요. |
 | ⑥ 정상 응답 | 200 `{"recording_started_at":"2026-12-02T15:03:00+09:00"}`. 녹음 중이 아니면 null이에요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED(담임의 필수 확인), 404 NOT_FOUND, 확정 상태가 아니거나 끝난 상담에서 시작하면 409 INVALID_TRANSITION, 보호자 동의가 없으면 422 VALIDATION_FAILED(`details.problem`은 3.44와 같은 문구)예요. |
-| ⑧ 실행 규칙 | 같은 값을 다시 보내도 200이고, 처음 켠 시각과 이력은 그대로예요. 실제로 바뀔 때만 consultation_recording_changed 이력을 남겨요. 보호자가 도중에 동의를 거둬도 멈춤은 받아요. 끄지 않았더라도 종료(늦어졌으면 예상 종료) 30분 뒤가 지났거나 음성이 올라오면 `booking.recording_started_at`은 null로 보여요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED(담임의 필수 확인), 404 NOT_FOUND, 확정 상태가 아니거나 위 시간 밖에서 시작하면 409 INVALID_TRANSITION, 보호자 동의가 없으면 422 VALIDATION_FAILED(`details.problem`은 3.44와 같은 문구)예요. |
+| ⑧ 실행 규칙 | 같은 값을 다시 보내도 200이고, 처음 켠 시각과 이력은 그대로예요. 실제로 바뀔 때만 consultation_recording_changed 이력을 남겨요. 멈춤은 시간을 가리지 않고, 보호자가 도중에 동의를 거둬도 받아요. 끄지 않았더라도 종료(늦어졌으면 예상 종료) 30분 뒤가 지났거나 음성이 올라오면 `booking.recording_started_at`은 null로 보여요. |
 
 상담 대본을 글로 넣는 `POST /api/v1/staff/instructions`(`work_type: consult_summary`)도 AI 처리에 동의한 보호자가 없으면 422 VALIDATION_FAILED(`details.field`는 child_id)로 막아요. 대본에는 예약이 없어서 그 아이의 보호자 가운데 한 명이라도 필수 동의를 마쳤는지 봐요.
 

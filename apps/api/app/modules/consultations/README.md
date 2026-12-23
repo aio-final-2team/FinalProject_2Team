@@ -28,7 +28,7 @@ VIDEO_PROVIDER 기본값 mock은 앱 안 모의 주소, jitsi는 `JITSI_URL`의 
 
 | 경로 | 입력·응답 |
 | --- | --- |
-| `POST /consultations/{booking_id}/recording-status` | `{recording: true/false}`. 200 + `recording_started_at`. 두 참여자의 요청 상세에 "녹음 중"으로 보임 |
+| `POST /consultations/{booking_id}/recording-status` | `{recording: true/false}`. 200 + `recording_started_at`. 두 참여자의 요청 상세에 "녹음 중"으로 보임. 켜기는 대면·화상 모두 화상 입장과 같은 시간(시작 10분 전부터)에만 되고, 끄기는 시간을 가리지 않음 |
 | `POST /consultations/{booking_id}/recordings` | multipart `file`로 mp3·m4a·wav 음성 1개. 202 + pending 기록 |
 | `GET /consultations/{booking_id}/note` | 200 + 현재 기록·분석 상태. 아직 기록이 없으면 404 |
 | `PATCH /consultations/{booking_id}/note` | `{content, confirm:false}`로 draft 편집, confirm=true로 확정. 200 + 기록 |
