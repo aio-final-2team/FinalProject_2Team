@@ -277,14 +277,15 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
   const m = useConsultCancel(requestId);
   const { closing, close } = useSheetClose(onDone);
   const { panel, grab } = useDragDismiss(close);
-  useSheetBack(true, close); /* 휴대폰 뒤로 가기는 화면을 나가지 않고 이 시트만 닫는다 */
+  /* #724와 같게: 시트가 열린 동안 뒤로 가기는 시트만 닫는다 */
+  useSheetBack(true, close);
   const [re, setRe] = useState(true);
   const [reason, setReason] = useState("");
   const n = reason.trim().length;
   const ok = n >= 5 && n <= 300;
   const err = m.error instanceof ApiError ? m.error : null;
   const send = () => m.mutate({ bookingId: b.id, reason: reason.trim(), reschedule: re }, {
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`, { replace: true }); },
   });
   return (
     <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={close}>
