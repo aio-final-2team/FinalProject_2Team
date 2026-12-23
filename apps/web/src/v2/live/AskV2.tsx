@@ -43,10 +43,14 @@ const TASKS: { key: Task; label: string }[] = [
   { key: "notes", label: "알림장 준비" },
   { key: "consult", label: "상담 준비" },
 ];
-/** 서버가 카드로 보라고 한 답(core/staff_ask.py task_answer)이면 그 카드들. 문장이 다르면 글로 그대로 보여 준다 */
+/** 서버가 카드로 보라고 한 답(core/staff_ask.py task_answer)이면 그 카드들. 문장이 다르면 글로 그대로 보여 준다.
+ *  투약·귀가 건수가 앞줄에 붙어 오면 마지막 줄이 카드 문장이다(noteBefore). */
+const lastLine = (answer: string) => answer.slice(answer.lastIndexOf("\n") + 1);
+export const noteBefore = (answer: string) => answer.slice(0, Math.max(0, answer.lastIndexOf("\n")));
 export const cardsIn = (answer: string): Task[] => {
-  const found = TASKS.filter((x) => answer.includes(`'${x.label}'`));
-  return answer === `위의 ${found.map((x) => `'${x.label}'`).join(", ")} 버튼에서 바로 볼 수 있어요.` ? found.map((x) => x.key) : [];
+  const last = lastLine(answer);
+  const found = TASKS.filter((x) => last.includes(`'${x.label}'`));
+  return last === `위의 ${found.map((x) => `'${x.label}'`).join(", ")} 버튼에서 바로 볼 수 있어요.` ? found.map((x) => x.key) : [];
 };
 const who = (c: CardItem) => c.child_name || "반 전체";
 const isConsult = (c: CardItem) => c.kind === "consult_slots" || c.kind === "consult_summary" || c.request_type === "consultation" || c.request_type === "consult";
@@ -200,7 +204,7 @@ export default function AskV2() {
     try {
       const [r] = await Promise.all([staffAsk.mutateAsync(q), wait(700)]);
       const tasks = cardsIn(r.answer);
-      put(tasks.length ? { tasks, error: false } : { a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
+      put(tasks.length ? { tasks, a: noteBefore(r.answer) || undefined, error: false } : { a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
     } catch {
       put({ a: "답을 가져오지 못했어요.", error: true });
     }
@@ -235,7 +239,8 @@ export default function AskV2() {
             <div key={t.id} className="col" style={{ gap: 10 }}>
               {t.log ? <OnGroup mood="happy"><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
-                {t.tasks ? <TaskReply tasks={t.tasks} onOpen={setOpen} /> : <Answer turn={t} onRetry={retry} />}
+                {t.tasks && <TaskReply tasks={t.tasks} onOpen={setOpen} />}
+                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} />}
               </>}
             </div>
           ))}

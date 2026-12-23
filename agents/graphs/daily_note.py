@@ -216,6 +216,8 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
     checker = checker or Door("알림장 검사")
     names = _roster(payload)
     common = common_lines(payload)
+    if "meal" not in common:  # 그날 식단이 없으면 다른 날 식단을 AI에도 주지 않는다
+        payload = {**payload, "menu": None}
     def run(child):
         try:
             toolbox = None
@@ -260,25 +262,36 @@ def common_lines(payload: dict) -> dict:
         lines["supplies"] = {"key": "supplies", "label": "준비물", "value": payload["supplies"],
                              "source": {"type": "teacher_input"}}
     menu = payload.get("menu")
-    if menu:
-        lines["meal"] = {"key": "meal", "label": "식사", "value": meal_text(menu["text"], payload["note_date"]),
+    if menu and (meal := meal_text(menu["text"], payload["note_date"])).strip():
+        lines["meal"] = {"key": "meal", "label": "식사", "value": meal,
                          "source": {"type": "document", "document_id": menu["document_id"], "document_title": menu["title"]}}
     return lines
 
 
-def meal_text(text: str, note_date: str) -> str:
-    """주간 식단표 본문에서 그날 행만 '점심: … / 오후 간식: …'으로. 행을 못 찾으면 원문 그대로."""
-    mmdd = str(note_date)[5:10]
-    lines = [line.strip() for line in text.splitlines() if line.strip().startswith("|")]
-    row = next((line for line in lines if re.match(rf"\|\s*{re.escape(mmdd)}\b", line)), None)
-    if row is None:
-        return text
-    def cells(line):
-        return [cell.strip() for cell in line.strip("|").split("|")]
+def menu_day(note_date) -> str:
+    """식단표 첫 칸에서 그날을 찾는 정규식. '12-24'·'12/24(목)'·'12월 24일'·'2026-12-24'를 읽는다. SQL에서도 같이 쓴다."""
+    month, day = (int(part) for part in str(note_date)[5:10].split("-"))
+    return rf"(?:\d{{4}}\s*[-/.년]\s*)?0?{month}\s*[-/.월]\s*0?{day}(?!\d)"
 
-    header = cells(lines[0]) if lines and lines[0] != row else []
-    values = cells(row)[1:]
-    names = header[1:] if len(header) == len(values) + 1 else [""] * len(values)
+
+def menu_row(text: str, note_date: str) -> tuple[list, list] | None:
+    """날짜별 식단표에서 (표 머리, 그날 줄)."""
+    rows = [[cell.strip() for cell in line.strip().strip("|").split("|")]
+            for line in text.splitlines() if line.strip().startswith("|")]
+    first = re.compile(menu_day(note_date))
+    row = next((row for row in rows if first.match(row[0])), None)
+    return row and (rows[0] if rows[0] is not row else [], row)
+
+
+def meal_text(text: str, note_date: str) -> str:
+    """주간 식단표에서 그날 줄만 '점심: … / 오후 간식: …'으로. 표가 아닌 글은 그대로 쓴다.
+    표에 그날 줄이 없으면(방학·휴원) 빈 글이다. 표 원문이나 다른 날 식단이 알림장에 실리지 않게 한다."""
+    found = menu_row(text, note_date)
+    if found is None:
+        return "" if any(line.strip().startswith("|") for line in text.splitlines()) else text
+    header, row = found
+    values = row[1:]
+    names = header[1:] if len(header) == len(row) else [""] * len(values)
     return " / ".join(f"{name}: {value}" if name else value for name, value in zip(names, values) if value)
 
 

@@ -66,8 +66,8 @@ else:
         def __getattr__(self, name):
             return getattr(daily_notes, name)
 
-        def reply(self, user, note_id, body, background_tasks, trace_id):
-            response = daily_notes.reply(user, note_id, body, background_tasks, trace_id)
+        def reply(self, user, note_id, body, background_tasks, trace_id, client_request_id=None):
+            response = daily_notes.reply(user, note_id, body, background_tasks, trace_id, client_request_id)
             jobs.dispatch_if_a(response["request_id"], background_tasks)
             return response
 

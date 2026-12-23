@@ -537,6 +537,20 @@ def test_menu_with_that_days_row_wins_over_newer_preview(db_client, teacher, see
                          for l in meals)
 
 
+@pytest.mark.parametrize("written", ["{0.month}월 {0.day}일", "{0:%m/%d}(오늘)", None])
+def test_menu_day_written_differently_or_missing(db_client, teacher, seeded_db, written):
+    """날짜를 다르게 적은 식단표도 읽고, 그날 줄이 없으면(방학) 표 원문을 알림장에 싣지 않아요."""
+    today = datetime.now(KST).date()
+    day = written.format(today) if written else f"{today + timedelta(days=7):%m-%d}"
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE document_chunks SET content=:content WHERE document_id=:id"), {
+            "id": seed.MENU, "content": f"## [TEST] 주간 식단표\n| 날짜 | 점심 |\n| --- | --- |\n| {day} | [TEST] 카레 |\n- 원산지 안내"})
+    draft(db_client, teacher)
+    listed = notes(db_client, teacher)
+    meals = {l["value"] for n in listed for l in n["content"]["items"] if l["key"] == "meal"}
+    assert len(listed) == 20 and meals == ({"점심: [TEST] 카레"} if written else set())
+
+
 def test_notification_error_rolls_back_entire_batch(db_client, teacher, seeded_db):
     draft(db_client, teacher)
     for note in notes(db_client, teacher):
