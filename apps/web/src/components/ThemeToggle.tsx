@@ -42,6 +42,7 @@ function ThemeToggleButton() {
   return (
     <button
       type="button"
+      data-theme-toggle
       onClick={toggle}
       aria-label={dark ? "라이트 모드로 바꾸기" : "다크 모드로 바꾸기"}
       style={{ bottom: lift ? `${lift + 12}px` : "calc(env(safe-area-inset-bottom) + 16px)" }}

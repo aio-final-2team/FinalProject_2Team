@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, type ReactNode } from "react";
+import { useSheetBack } from "./useSheetBack";
 
 const SPRING = { type: "spring", bounce: 0, duration: 0.45 } as const;
 
@@ -13,27 +14,7 @@ const SPRING = { type: "spring", bounce: 0, duration: 0.45 } as const;
 export function Sheet({ open, onClose, title, children, full = false, left, right }: { open: boolean; onClose: () => void; title: string; children: ReactNode; full?: boolean; /** full 머리의 왼쪽·오른쪽 버튼(예: 취소 · 저장). 없으면 오른쪽 [닫기] */ left?: ReactNode; right?: ReactNode }) {
   const reduce = useReducedMotion();
   const titleId = useId();
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (!open) return;
-    let pushed = false;
-    let popped = false;
-    const mark = `sheet-${Math.random()}`;
-    const onPop = () => { popped = true; closeRef.current(); };
-    /* 개발 모드의 이중 실행에서 기록이 어긋나지 않도록 한 박자 뒤에 쌓는다 */
-    const t = window.setTimeout(() => {
-      window.history.pushState({ ...(window.history.state ?? {}), sheet: mark }, "");
-      window.addEventListener("popstate", onPop);
-      pushed = true;
-    }, 0);
-    return () => {
-      window.clearTimeout(t);
-      if (!pushed) return;
-      window.removeEventListener("popstate", onPop);
-      if (!popped && window.history.state?.sheet === mark) window.history.back();
-    };
-  }, [open]);
+  useSheetBack(open, onClose);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();

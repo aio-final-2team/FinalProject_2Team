@@ -7,6 +7,8 @@ import { dateLabel, todayKST } from "@/domain/notes";
 import { BackLink as SharedBackLink } from "@/components/BackLink";
 import { SkeletonRows, StateView } from "@/components/StateView";
 import { Pill, WeightIcon } from "@/components/Tags";
+import { Icon } from "@/components/Icon";
+import { ChildAvatar } from "@/components/ChildAvatar";
 import { INBOX_FILTERS, INTENT_LABEL, TYPE_LABEL, type InboxFilter } from "@/domain/status";
 import { reviewRank, type Card, type Role } from "@/domain/types";
 import { CardDetail } from "./CardDetail";
@@ -84,25 +86,115 @@ function Row({ c, active, to, role }: { c: Card; active: boolean; to: string; ro
   );
 }
 
+
+/* 12/18 선생님 받은함(프로토타입 v2): 탭 3개, 긴급은 맨 위 진한 카드, 나머지는 아이별 묶음.
+   목록에는 AI 안내를 두지 않는다. 확인할 것 한 줄과 AI가 한 일은 카드 안에서 보여 준다 */
+const TEACHER_TABS: { key: InboxFilter; label: string }[] = [
+  { key: "review", label: "확인 필요" },
+  /* #569 태웅님 점검: 새 받은함에 없는 판단 필요·보류 글을 여기서 열어 일반/긴급·재개를 고른다 */
+  { key: "judge", label: "판단 필요" },
+  { key: "hold", label: "보류" },
+  { key: "progress", label: "진행 중" },
+  { key: "done", label: "끝남" },
+];
+
+/* 12/18 줄 규칙: 제목 = 종류 · 요약, 보조 줄 = 지금 상태 하나. 기한·보낸 분은 목록에 쓰지 않는다 */
+function nextStep(c: Card) {
+  if (c.inboxFilter !== "review") return null;
+  return { t: c.type === "consult" ? "확정" : "확인", tone: "text-accent-ink" };
+}
+function stateOf(c: Card) {
+  if (c.parentChoiceCount) return "보호자가 시간 고름";
+  if (c.inboxFilter === "progress") return "진행 중";
+  if (c.inboxFilter === "done") return "끝남";
+  if (c.kind === "rule_proposal") return "켤지 정해 주세요";
+  return c.check ? "AI 초안 있음" : "AI 초안 없음";
+}
+
+function TeacherList({ list, moving, base, q, cardId, aiCount }: { list: Card[]; moving: Card[]; base: string; q: string; cardId?: string; aiCount: number }) {
+  const urgent = list.filter((c) => c.risk === "urgent");
+  const groups = new Map<string, Card[]>();
+  for (const c of list) if (c.risk !== "urgent") groups.set(c.childName, [...(groups.get(c.childName) ?? []), c]);
+  /* 확인할 카드가 있는 아이는 진행 중인 카드도 같은 묶음에 함께 보여 준다(같은 아이 일을 한곳에서) */
+  for (const c of moving) if (c.childName && groups.has(c.childName)) groups.get(c.childName)!.push(c);
+  const remember = () => { listScroll = window.scrollY; };
+  return (
+    <>
+      {urgent.map((c) => (
+        <Link key={c.id} to={`${base}/${c.id}${q}`} onClick={remember} aria-current={c.id === cardId ? "page" : undefined} className="flex min-h-16 items-center gap-3 rounded-[20px] bg-ink px-4 py-3 text-card shadow-card transition-opacity active:opacity-80">
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-card text-ink"><Icon name="siren" className="size-5" /></span>
+          <span className="grid min-w-0 flex-1">
+            <b className="truncate text-body">{[c.childName, c.title].filter(Boolean).join(" · ")}</b>
+            {c.escalated && <span className="truncate text-footnote opacity-75">원장님께도 전달됨</span>}
+          </span>
+          <Icon name="chevR" className="size-5 shrink-0 opacity-75" />
+        </Link>
+      ))}
+      {[...groups].map(([child, cards]) => (
+        <section key={child || "-"} className="rounded-[20px] bg-card px-4 pt-3 pb-1 shadow-card" aria-label={child || "반 전체"}>
+          <div className="flex items-center gap-2 pb-1">
+            {child ? <ChildAvatar name={child} size={28} textClass="text-footnote font-bold" /> : <span className="grid size-7 place-items-center rounded-full bg-fill"><Icon name="bell" className="size-4" /></span>}
+            <b className="text-callout">{child || "반 전체"}</b>
+          </div>
+          <div className="grid [&>*+*]:border-t [&>*+*]:border-sep">
+            {cards.map((c) => {
+              const step = nextStep(c);
+              const kind = c.kind === "rule_proposal" ? "규칙 제안" : TYPE_LABEL[c.type];
+              const title = c.title.startsWith(kind) ? c.title : `${kind} · ${c.title}`;
+              return (
+                <Link key={c.id} to={`${base}/${c.id}${q}`} onClick={remember} aria-current={c.id === cardId ? "page" : undefined} className={`flex min-h-14 items-center gap-2 py-2.5 transition-opacity active:opacity-60 ${c.id === cardId ? "text-accent-ink" : ""}`}>
+                  <span className="grid min-w-0 flex-1">
+                    <span className="truncate text-body font-bold">{title}</span>
+                    <span className="truncate text-footnote text-ink2">{stateOf(c)}</span>
+                  </span>
+                  {step && <span className={`shrink-0 text-footnote font-bold ${step.tone}`}>{step.t}</span>}
+                  <Icon name="chevR" className="size-5 shrink-0 text-ink3" />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {aiCount > 0 && (
+        <section className="rounded-[20px] bg-card px-4 py-1 shadow-card" aria-label="따로 모아 보기">
+          <div className="grid [&>*+*]:border-t [&>*+*]:border-sep">
+            {aiCount > 0 && (
+              <Link to={`${base}?filter=done`} className="flex min-h-14 items-center gap-3 py-2.5 active:opacity-60">
+                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[rgba(90,79,216,.10)] text-lav"><Icon name="spark" className="size-5" /></span>
+                <span className="grid min-w-0 flex-1"><b className="text-body">AI가 바로 답한 것 {aiCount}</b><span className="truncate text-footnote text-ink2">원 자료로 답한 문의 · 선생님 확인 없이 갔어요</span></span>
+                <Icon name="chevR" className="size-5 shrink-0 text-ink3" />
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 /**
  * T-01 · D-01 받은함. 교사와 원장이 같은 화면을 쓴다.
  * 1024px 이상: 왼쪽 목록 + 오른쪽 카드 상세. 좁은 화면: 목록 → 상세로 이동.
  * 고른 필터는 주소(?filter=)에 남아 뒤로 가도 유지된다.
  */
-export function InboxPage({ role }: { role: Exclude<Role, "parent"> }) {
+export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "parent">; base?: string }) {
   const { cardId } = useParams();
   const [params, setParams] = useSearchParams();
   const filter = (params.get("filter") as InboxFilter) || "review";
   const type = (params.get("type") as TypeFilter) || "all";
   const { data, isLoading, isError, refetch, dataUpdatedAt } = useCards(filter, type);
   /* 카드 없이 AI가 끝낸 요청은 끝난 일이므로 "완료" 필터 아래에 둔다 */
-  const aiAnswered = useAiAnswered(filter === "done").data ?? [];
+  const aiAnswered = useAiAnswered(filter === "done" || role === "teacher").data ?? [];
+  const teacher = role === "teacher";
+  /* 선생님 확인 필요 탭: 진행 중 카드도 같은 아이 묶음과 "밀린 것"에 쓴다 */
+  const moving = useCards("progress", "all").data?.items ?? [];
   const counts = data?.counts ?? Object.fromEntries(INBOX_FILTERS.map((f) => [f.key, 0]));
   const list = (data?.items ?? [])
     .sort((a, b) => (filter === "review" ? reviewRank(a) - reviewRank(b) : 0) || +new Date(a.createdAt) - +new Date(b.createdAt));
   const q = `?filter=${filter}${type === "all" ? "" : `&type=${type}`}`;
   const TYPES: { key: TypeFilter; label: string }[] = [{ key: "all", label: "전체" }, { key: "complaint", label: "민원" }, { key: "consultation", label: "상담" }, { key: "inquiry", label: "문의" }, ...(data?.typeCounts.rule || type === "rule" ? [{ key: "rule" as const, label: "규칙 제안" }] : [])];
-  const base = `/${role}/inbox`;
+  /* 12/22: 선생님은 새 받은함(v2)을 쓰고, 판단 필요·보류·거절은 /teacher/old/inbox의 이 화면에서 한다 */
+  const base = baseProp ?? `/${role}/inbox`;
   /* 상세에서 목록으로 돌아오면(휴대폰) 보던 위치로 되돌린다. 받은함을 완전히 떠나면 위치를 지운다 */
   useEffect(() => {
     if (!cardId && !isLoading && listScroll > 0) window.scrollTo(0, listScroll);
@@ -116,7 +208,7 @@ export function InboxPage({ role }: { role: Exclude<Role, "parent"> }) {
           title="받은함"
           sub={
             <>
-              {role === "teacher" ? "우리 반" : "원 전체"} · {dateLabel(todayKST())}
+              {role === "teacher" ? "보호자 글" : "원 전체"} · {dateLabel(todayKST())}
               {role === "director" && counts.review > 0 && (
                 <>
                   <br />원장 보고 <b className="text-ink">{data?.items.filter((c) => c.escalated).length ?? 0}건</b>을 먼저 봐 주세요
@@ -125,34 +217,47 @@ export function InboxPage({ role }: { role: Exclude<Role, "parent"> }) {
             </>
           }
         />
+        {teacher ? (
+          <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto [scrollbar-width:none] border-b border-sep px-4 lg:mx-0 lg:px-0" role="tablist" aria-label="받은함 필터">
+            {TEACHER_TABS.map((f) => (
+              <button key={f.key} role="tab" aria-selected={filter === f.key} onClick={() => { listScroll = 0; setParams({ filter: f.key }); }} className={`-mb-px h-11 shrink-0 whitespace-nowrap border-b-2 text-callout font-bold transition-colors ${filter === f.key ? "border-ink text-ink" : "border-transparent text-ink2"}`}>
+                {f.label}
+                {counts[f.key] > 0 && <span className={`ml-1 tabular-nums ${f.key === "review" ? "text-accent-ink" : ""}`}>{counts[f.key]}</span>}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <>
         <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0" role="tablist" aria-label="받은함 필터">
-          {INBOX_FILTERS.map((f) => (
-            <button
-              key={f.key}
-              role="tab"
-              aria-selected={filter === f.key}
-              onClick={() => { listScroll = 0; setParams({ filter: f.key, ...(type === "all" ? {} : { type }) }); }}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium transition-[transform,background] duration-200 active:scale-95 ${filter === f.key ? "bg-ink text-card" : "bg-card text-ink hover:bg-fill2"}`}
-            >
-              {f.label}
-              <span className="ml-1 tabular-nums opacity-60">{counts[f.key]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="mt-1.5 flex items-center gap-1" role="group" aria-label="요청 종류">
-          {TYPES.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              aria-pressed={type === t.key}
-              onClick={() => { listScroll = 0; setParams({ filter, ...(t.key === "all" ? {} : { type: t.key }) }); }}
-              className={`inline-flex h-9 items-center rounded-md px-2.5 text-footnote transition-colors active:scale-95 ${type === t.key ? "bg-fill font-bold text-ink" : "font-medium text-ink2"}`}
-            >
-              {t.label}
-              <span className="ml-1 tabular-nums opacity-60">{data?.typeCounts[t.key] ?? 0}</span>
-            </button>
-          ))}
-        </div>
+            {INBOX_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                role="tab"
+                aria-selected={filter === f.key}
+                onClick={() => { listScroll = 0; setParams({ filter: f.key, ...(type === "all" ? {} : { type }) }); }}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium transition-[transform,background] duration-200 active:scale-95 ${filter === f.key ? "bg-ink text-card" : "bg-card text-ink hover:bg-fill2"}`}
+              >
+                {f.label}
+                <span className="ml-1 tabular-nums opacity-60">{counts[f.key]}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-1.5 flex items-center gap-1" role="group" aria-label="요청 종류">
+            {TYPES.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                aria-pressed={type === t.key}
+                onClick={() => { listScroll = 0; setParams({ filter, ...(t.key === "all" ? {} : { type: t.key }) }); }}
+                className={`inline-flex h-9 items-center rounded-md px-2.5 text-footnote transition-colors active:scale-95 ${type === t.key ? "bg-fill font-bold text-ink" : "font-medium text-ink2"}`}
+              >
+                {t.label}
+                <span className="ml-1 tabular-nums opacity-60">{data?.typeCounts[t.key] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+          </>
+        )}
       </div>
       <div className="grid gap-2 px-3 pb-6 lg:px-4">
         {isLoading && <SkeletonRows />}
@@ -160,7 +265,8 @@ export function InboxPage({ role }: { role: Exclude<Role, "parent"> }) {
           <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" sub={dataUpdatedAt ? `마지막으로 불러온 시각 ${new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : "연결을 확인해 주세요"} action={{ label: "다시 시도", run: () => refetch() }} />
         )}
         {data && list.length === 0 && <StateView kind="empty" audience="staff" title={EMPTY[filter]} sub="새 요청이 오면 숫자로 알려 드려요" />}
-        {aiAnswered.length > 0 && (
+        {teacher && <TeacherList list={list} moving={filter === "review" ? moving : []} base={base} q={q} cardId={cardId} aiCount={filter === "done" ? 0 : aiAnswered.length} />}
+        {aiAnswered.length > 0 && (!teacher || filter === "done") && (
           <section className="mt-4 grid gap-2" aria-label="바로 안내한 요청">
             <h3 className="px-1 text-sub font-medium text-ink2">바로 안내한 요청 <span className="tabular-nums">{aiAnswered.length}건</span></h3>
             {aiAnswered.map((r) => (
@@ -171,7 +277,7 @@ export function InboxPage({ role }: { role: Exclude<Role, "parent"> }) {
             ))}
           </section>
         )}
-        {list.map((c) => (
+        {!teacher && list.map((c) => (
           <Row key={c.id} c={c} role={role} active={c.id === cardId} to={`${base}/${c.id}${q}`} />
         ))}
       </div>
