@@ -6,6 +6,8 @@ from app.core.schedule import KST
 from app.mock import seed
 from app.modules.documents import ports, reply_service
 from app.modules.orchestration.interfaces import Scope
+from app.modules.requests import commands
+from tests.integration.db.test_a_reply import start
 from tests.integration.db.test_public_sources_t52 import FakeLaw
 
 TODAY = datetime.now(KST).date()
@@ -20,8 +22,10 @@ def test_law_article_body_reaches_writer_candidates(seeded_db, monkeypatch):
 
     monkeypatch.setattr("tools.public_apis.law.LawClient", Law)
     law = ports.law_article(STAFF, "child_safety")
-    req = dict(type="inquiry", body="[TEST] 아동복지법 신체적 행위 금지는 몇 조에 어떻게 적혀 있나요?")
     with seeded_db.begin() as conn:
+        rid = start(conn, body="[TEST] 아동복지법 신체적 행위 금지는 몇 조에 어떻게 적혀 있나요?")
+        req = commands.get_request(conn, seed.ORG, rid)
         candidates = reply_service._candidates(conn, STAFF, req, [law])
-    assert [c["content"] for c in candidates] == [f"아동복지법 제17조\n{BODY}"]
-    print("[TEST] candidate_keys", sorted(candidates[0]))
+    # 법령만 모았으면 원 안내문도 함께 찾는다. 조문 본문은 그대로 남아야 한다.
+    assert f"아동복지법 제17조\n{BODY}" in [c["content"] for c in candidates]
+    print("[TEST] candidate_keys", sorted(next(c for c in candidates if BODY in c["content"])))

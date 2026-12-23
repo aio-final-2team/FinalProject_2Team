@@ -152,10 +152,9 @@ def references(req, *, prompt_limits=False):
     try:
         with transaction() as conn:
             preferences = memories.load_preferences(conn, org, parent)
-            notes = memories.load_child_notes(conn, org, req["child_id"], parent, prompt_limits=prompt_limits, query=req.get("body", ""))
     except Exception:
-        preferences, notes = [], []
-    return dict(memories=tones, preferences=preferences, child_notes=notes,
+        preferences = []
+    return dict(memories=tones, preferences=preferences,
                 prior_answer=saved_answers.find_saved_answer(req))
 
 

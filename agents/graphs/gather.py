@@ -56,13 +56,15 @@ def pick_candidates(results):
 _pick = pick_candidates
 
 
-def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -> list[dict] | None:
+def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, empty=()) -> list[dict] | None:
+    """empty는 부르기 전에 이미 조회했지만 비어 있던 (도구, 날짜)다. found에 0건으로 알려 준다."""
     trace = trace if trace is not None else []
     model = model if model is not None else OpenAIModel("GATHER")
     prompt = _common(today, who) + "\n" + _prompt("gather.md", "# 자료 찾기")
     specs = toolbox.specs()
     names = {spec["name"] for spec in specs}
-    results, summary, called = [], [], set()
+    results, called = [], set()
+    summary = [{"tool": row["tool"], "args": {"date": row["date"]}, "count": 0, "items": []} for row in empty]
     for round_no in range(1, MAX_ROUNDS + 1):
         payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "tools": specs,
                    "found": [{key: mask_nested(value) if key in {"args", "error"} else value
