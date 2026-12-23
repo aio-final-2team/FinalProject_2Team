@@ -3,10 +3,10 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
-import { useCareDecision, useCareRequests, type CareItem } from "@/api/care";
+import { useCareRequests, type CareItem } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Chev } from "./Icons";
-import { CARE_TYPE, CareSheet, careTimeOf } from "./CareV2";
+import { CARE_TYPE, CareSheet, careTimeOf, useCareAct } from "./CareV2";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import { Face, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
@@ -37,7 +37,7 @@ export default function ChildV2() {
   const { today } = thisWeek();
   const kids = useKids();
   const care = useCareRequests(cls);
-  const decide = useCareDecision();
+  const { act, busy } = useCareAct();
   const { day } = useClassPhotos(cls, today);
   const notes = useTodayNotes();
   const recs = useQuery({ queryKey: ["v2-day-records", cls, today], queryFn: () => api<{ items: Rec[] }>(`/api/v1/classrooms/${cls}/records?date=${today}`).then((r) => r.items) });
@@ -98,7 +98,7 @@ export default function ChildV2() {
         </Link>
       </main>
 
-      {sheet && <CareSheet c={sheet} onClose={() => setSheet(null)} onAct={(d, why) => { decide.mutate({ id: sheet.id, decision: d, version: sheet.version, type: sheet.type, reason_text: why }); if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); }} />}
+      {sheet && <CareSheet c={sheet} busy={busy} onClose={() => setSheet(null)} onAct={(d, why) => act(sheet, d, why, { stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
       {writing && <RecordSheet preset={[id]} onClose={() => setWriting(false)} />}
       {view !== null && <PhotoViewer photos={photos} start={view} onClose={() => setView(null)} name={name} />}
     </>

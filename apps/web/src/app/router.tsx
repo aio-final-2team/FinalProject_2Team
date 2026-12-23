@@ -187,6 +187,7 @@ export const router = createBrowserRouter([
       { path: "inbox/:cardId", element: <V2Frame><ThreadV2 /></V2Frame> },
       /* 12/22 태웅님 #569 점검: 새 받은함에 없는 판단 필요·보류·거절은 옛 받은함에서 */
       { path: "old/inbox", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
+      { path: "old/inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
       { path: "old/inbox/:cardId", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
     ],
   },

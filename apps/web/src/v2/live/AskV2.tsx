@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { useStaffAsk } from "@/api/staff";
 import { useSession } from "@/app/session";
 import { Chev, Send } from "./Icons";
 import { EditField, EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
@@ -195,9 +196,11 @@ export default function AskV2() {
     const put = (x: Partial<Turn>) => setTurns((v) => v.map((o) => (o.id === id ? { ...o, ...x, pending: false } : o)));
     await fetchAnswer(t, put);
   };
+  /* 답까지 20초를 넘길 때가 있어 90초를 기다린다(api/staff.ts) */
+  const staffAsk = useStaffAsk();
   const fetchAnswer = async (q: string, put: (result: Partial<Turn>) => void) => {
     try {
-      const [r] = await Promise.all([api<{ answer: string; evidence: Evidence[]; conflict: boolean }>("/api/v1/staff/ask", { method: "POST", body: JSON.stringify({ question: q }) }), wait(700)]);
+      const [r] = await Promise.all([staffAsk.mutateAsync(q), wait(700)]);
       put({ a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
     } catch {
       put({ a: "답을 가져오지 못했어요.", error: true });
