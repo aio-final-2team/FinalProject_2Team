@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from agents import llm
+from agents import ask, llm
 from agents.graphs import daily_note as graph
 from agents.graphs.note_gather import FixtureToolbox
 from app.api.schemas.actions import NoteLine
@@ -237,7 +237,7 @@ def test_note_toolbox_switch_off_preserves_legacy_graph_output(
     assert response.status_code == 202
     assert models["GATHER"] == [] and all("found" not in v for v in models["DOCUMENT"] + models["CHECKER"])
     payload = payloads[0]
-    expected = original(payload, writer=llm.OpenAIModel("DOCUMENT"), checker=llm.OpenAIModel("CHECKER"), workers=1)
+    expected = original(payload, writer=ask.OpenAIModel("DOCUMENT"), checker=ask.OpenAIModel("CHECKER"), workers=1)
     with seeded_db.connect() as connection:
         stored = connection.execute(text("SELECT child_id::text,content FROM daily_notes")).all()
     assert dict(stored) == {n["child_id"]: n["content"] for n in runner._validated(expected, payload)}

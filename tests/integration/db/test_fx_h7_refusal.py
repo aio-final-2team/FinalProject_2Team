@@ -80,11 +80,11 @@ def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch,
     rid, tasks = queued(f"{PRIVATE} 대신 송금해 주시겠습니까?")
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
-    plan = SimpleNamespace(json=lambda *_: {"out_of_scope_kind": "payment", "formal": True})
-    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: plan)
     calls = []
 
     def write(system, user):
+        if "body" in json.loads(user):  # 분류
+            return {"out_of_scope_kind": "payment", "formal": True}
         with seeded_db.begin() as conn:
             conn.execute(text("SELECT id FROM requests WHERE id=:id FOR UPDATE NOWAIT"), dict(id=rid))
         calls.append(json.loads(user))
