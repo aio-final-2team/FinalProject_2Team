@@ -87,8 +87,9 @@ def request_snapshot(seeded_db, request_id):
                 SELECT card_id,chunk_id,quote FROM card_evidence
                 WHERE card_id IN (SELECT id FROM cards WHERE request_id=:id) ORDER BY card_id,chunk_id
             """), {"id": request_id}).all(),
-            "events": connection.execute(text("SELECT id,action,detail FROM events WHERE request_id=:id ORDER BY id"),
-                                         {"id": request_id}).all(),
+            "events": connection.execute(text("""
+                SELECT id,action,detail FROM events WHERE request_id=:id AND detail->>'record_only' IS NULL ORDER BY id
+            """), {"id": request_id}).all(),
             "notifications": connection.execute(text("""
                 SELECT id,kind FROM notifications WHERE request_id=:id ORDER BY id
             """), {"id": request_id}).all(),
@@ -364,6 +365,46 @@ def test_a_recover_only_expired_item_or_handoff_after_second_interval(seeded_db,
     assert len(cards_of(seeded_db, rid)) == 2 and a_owners == [2]
 
 
+def test_a_retry_exhaustion_hands_off_once_with_parallel_sweeps(seeded_db, a_owners, monkeypatch):
+    from app.modules.orchestration import entry, store
+
+    executions = []
+    original_execute = entry._Run.execute
+
+    def counted(self, row):
+        executions.append(self.root.dispatch_id)
+        return original_execute(self, row)
+
+    monkeypatch.setattr(entry._Run, "execute", counted)
+
+    rid, _ = queued()
+    for _ in range(3):
+        with seeded_db.begin() as conn:
+            key = conn.scalar(text("SELECT id FROM agent_dispatch WHERE incident_id=:id AND seq IS NULL"),
+                              {"id": rid})
+            assert store.claim(conn, seed.ORG, key, datetime.now(KST) + entry.INTERVAL)
+            until = store.get_dispatch(conn, seed.ORG, key)["lease_until"]
+            store.recover_expired(conn, seed.ORG, until)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda _: entry.sweep(datetime.now(KST), "api"), range(2)))
+    # 겹친 순회에서 잠긴 항목을 건너뛸 수 있어 한 번 더 회수한다.
+    entry.sweep(datetime.now(KST) + entry.INTERVAL + timedelta(seconds=1), "api")
+    assert handoff_reasons(seeded_db, rid) == ["card_missing"]
+    assert executions == []
+    assert len(cards_of(seeded_db, rid)) == 1
+    assert entry.sweep(datetime.now(KST), "api") == 0
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT status FROM agent_dispatch WHERE id=:id"), {"id": key}) != "open"
+        assert conn.scalar(text("""
+            SELECT count(*) FROM events WHERE detail->>'dispatch_id'=:id
+              AND detail->>'retry_exhausted'='true'
+        """), {"id": str(key)}) == 1
+    with seeded_db.begin() as conn:
+        assert store.reopen_dispatch(conn, seed.ORG, key)
+    assert entry.sweep(datetime.now(KST), "api") == 1
+    assert executions == [key]
+
+
 def test_a_consultation_saves_slots_before_booking(seeded_db, a_owners):
     rid, tasks = queued("[TEST] 상담 희망", "consultation")
     anyio.run(tasks)
@@ -389,6 +430,29 @@ def test_a_event_conflict_registers_correction_once(seeded_db, a_owners):
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM agent_holds WHERE code='H1'")) == 1
     assert a_owners == [2]
+
+
+def test_event_inputs_exception_hands_off_after_second_sweep(seeded_db, a_owners, monkeypatch):
+    from app.modules.documents import ingest
+    from app.modules.orchestration import entry
+    from tests.integration.db.test_a_sources import EVENT, upload
+
+    doc, _ = upload(f"- {EVENT}: 2026-12-23(금)")
+
+    def broken(*args):
+        raise RuntimeError("injected event inputs failure")
+
+    monkeypatch.setattr(ingest, "event_check_calendar", broken)
+    with pytest.raises(RuntimeError, match="injected event inputs failure"):
+        entry.run_source("event_check", doc["id"])
+    now = datetime.now(KST)
+    entry.sweep(now, "api")
+    entry.sweep(now + entry.INTERVAL + timedelta(seconds=1), "api")
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("""
+            SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id
+              AND seq IS NOT NULL AND status='open'
+        """), {"id": str(doc["id"])}) == 0
 
 
 def test_a_new_message_uses_original_design_after_rollback(db_client, seeded_db, a_owners, monkeypatch):

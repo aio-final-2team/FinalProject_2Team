@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.modules.cards import audit
 from app.core.errors import ApiError
 from app.core.schedule import due_at
 from app.modules.cards import ports
@@ -143,7 +144,7 @@ def _recheck_reply(conn, item, row, draft):
     changes = {k: payload.pop(k) for k in ("evidence", "check_result", "check_attempts") if k in payload}
     update_card(conn, org, cid, card["version"], dict(changes, draft=payload))
     if get_card(conn, org, cid)["version"] == card["version"] + 1:
-        store.release_hold(conn, org, gap.id, gap.actor_id)
+        store.release_hold(conn, org, gap.id, gap.actor_id, reason="reply_rechecked")
 
 
 def save_card(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraft) -> UUID:
@@ -207,6 +208,7 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
     """), dict(args, draft=json.dumps(draft), check=json.dumps(check) if check is not None else None,
                attempts=checks.get("check_attempts", 0)))
     _evidence(conn, org_id, card_id, chunks)
+    audit.redraft_card(conn, req, args)
     conn.execute(text("""
         UPDATE agent_reviews SET payload=CAST(:payload AS jsonb),version=version+1,updated_at=clock_timestamp()
         WHERE org_id=:org AND card_id=:id AND status IN ('pending','unassigned')

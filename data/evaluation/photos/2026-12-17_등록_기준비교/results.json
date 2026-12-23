@@ -1,0 +1,570 @@
+{
+  "runtime": {
+    "backend": "insightface",
+    "model": "buffalo_l",
+    "provider": "CPUExecutionProvider",
+    "det_size": [
+      640,
+      640
+    ],
+    "packages": {
+      "numpy": "2.5.5",
+      "insightface": "0.7.3",
+      "onnxruntime": "1.32.0"
+    }
+  },
+  "sample": {
+    "children": 21,
+    "test_photos": 133,
+    "split_seed": 0,
+    "original_metadata_sha256": "67626e97ce2cda3c4f5e60363a933876506028250daad281364dabc340dba7b1",
+    "registration_jpeg_sha256": "96ac172dda866655127be0fbeb3ecdc0408e3cc09f606a264e61feb16028134d"
+  },
+  "current_api_matches_f2": true,
+  "baseline": [
+    {
+      "name": "A 기준 2장",
+      "per_child": 2.0,
+      "scene_hit": 159,
+      "scene_total": 221,
+      "blur_hit": 8,
+      "blur_total": 53,
+      "wrong": 1,
+      "tags": 168,
+      "unknown_tags": 0,
+      "scene_recall": 0.7195,
+      "blur_recall": 0.1509
+    },
+    {
+      "name": "H 기준 2장 + 등록 방향별 평균",
+      "per_child": 6.3,
+      "scene_hit": 164,
+      "scene_total": 221,
+      "blur_hit": 9,
+      "blur_total": 53,
+      "wrong": 0,
+      "tags": 173,
+      "unknown_tags": 0,
+      "scene_recall": 0.7421,
+      "blur_recall": 0.1698
+    }
+  ],
+  "criteria": [
+    {
+      "name": "20장·방향 5묶음",
+      "per_child": 3.4,
+      "scene_hit": 157,
+      "scene_total": 221,
+      "blur_hit": 7,
+      "blur_total": 53,
+      "wrong": 1,
+      "tags": 165,
+      "unknown_tags": 0,
+      "scene_recall": 0.7104,
+      "blur_recall": 0.1321,
+      "id": "current",
+      "min_valid_images": 20,
+      "min_direction_groups": 4,
+      "registered": 6,
+      "failure_counts": {
+        "insufficient": 8,
+        "directions": 7,
+        "mismatch": 0,
+        "detector_error": 0
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-02",
+          "status": "failed",
+          "used": 17,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-03",
+          "status": "ready",
+          "used": 23,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-04",
+          "status": "failed",
+          "used": 16,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-05",
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-06",
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-07",
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-08",
+          "status": "failed",
+          "used": 15,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-09",
+          "status": "ready",
+          "used": 29,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-10",
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-11",
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-12",
+          "status": "failed",
+          "used": 18,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-13",
+          "status": "failed",
+          "used": 14,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-14",
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-15",
+          "status": "ready",
+          "used": 24,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-16",
+          "status": "failed",
+          "used": 19,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-17",
+          "status": "failed",
+          "used": 22,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "C4-18",
+          "status": "ready",
+          "used": 20,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "SEED-HANEUL",
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "SEED-NOEUL",
+          "status": "failed",
+          "used": 22,
+          "gallery": 2,
+          "reason": "directions"
+        },
+        {
+          "key": "SEED-BADA",
+          "status": "failed",
+          "used": 20,
+          "gallery": 2,
+          "reason": "directions"
+        }
+      ]
+    },
+    {
+      "name": "15장·방향 3묶음 이상",
+      "per_child": 6.1,
+      "scene_hit": 161,
+      "scene_total": 221,
+      "blur_hit": 9,
+      "blur_total": 53,
+      "wrong": 0,
+      "tags": 170,
+      "unknown_tags": 0,
+      "scene_recall": 0.7285,
+      "blur_recall": 0.1698,
+      "id": "fifteen",
+      "min_valid_images": 15,
+      "min_direction_groups": 3,
+      "registered": 20,
+      "failure_counts": {
+        "insufficient": 1,
+        "directions": 0,
+        "mismatch": 0,
+        "detector_error": 0
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-02",
+          "status": "ready",
+          "used": 17,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-03",
+          "status": "ready",
+          "used": 23,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-04",
+          "status": "ready",
+          "used": 16,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-05",
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-06",
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-07",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-08",
+          "status": "ready",
+          "used": 15,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-09",
+          "status": "ready",
+          "used": 29,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-10",
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-11",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-12",
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-13",
+          "status": "failed",
+          "used": 14,
+          "gallery": 2,
+          "reason": "insufficient"
+        },
+        {
+          "key": "C4-14",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-15",
+          "status": "ready",
+          "used": 24,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-16",
+          "status": "ready",
+          "used": 19,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-17",
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-18",
+          "status": "ready",
+          "used": 20,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "SEED-HANEUL",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "SEED-NOEUL",
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "SEED-BADA",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "name": "장수 기준 없이 정면 평균 + 있는 방향",
+      "per_child": 6.3,
+      "scene_hit": 164,
+      "scene_total": 221,
+      "blur_hit": 9,
+      "blur_total": 53,
+      "wrong": 0,
+      "tags": 173,
+      "unknown_tags": 0,
+      "scene_recall": 0.7421,
+      "blur_recall": 0.1698,
+      "id": "available",
+      "min_valid_images": 0,
+      "min_direction_groups": 0,
+      "registered": 21,
+      "failure_counts": {
+        "insufficient": 0,
+        "directions": 0,
+        "mismatch": 0,
+        "detector_error": 0
+      },
+      "registrations": [
+        {
+          "key": "C4-01",
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-02",
+          "status": "ready",
+          "used": 17,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-03",
+          "status": "ready",
+          "used": 23,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-04",
+          "status": "ready",
+          "used": 16,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-05",
+          "status": "ready",
+          "used": 26,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-06",
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-07",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-08",
+          "status": "ready",
+          "used": 15,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-09",
+          "status": "ready",
+          "used": 29,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-10",
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-11",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-12",
+          "status": "ready",
+          "used": 18,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-13",
+          "status": "ready",
+          "used": 14,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-14",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-15",
+          "status": "ready",
+          "used": 24,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "C4-16",
+          "status": "ready",
+          "used": 19,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-17",
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "C4-18",
+          "status": "ready",
+          "used": 20,
+          "gallery": 7,
+          "reason": null
+        },
+        {
+          "key": "SEED-HANEUL",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "SEED-NOEUL",
+          "status": "ready",
+          "used": 22,
+          "gallery": 6,
+          "reason": null
+        },
+        {
+          "key": "SEED-BADA",
+          "status": "ready",
+          "used": 20,
+          "gallery": 6,
+          "reason": null
+        }
+      ]
+    }
+  ]
+}

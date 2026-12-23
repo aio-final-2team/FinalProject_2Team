@@ -39,6 +39,28 @@ def notice_rows():
             .mappings().all()
 
 
+def tried(pid, age):
+    """정리를 시도했다가 실패한 기록을 남겨요."""
+    with transaction() as conn:
+        conn.execute(text("""INSERT INTO events(org_id,actor_type,action,detail,created_at)
+            VALUES (:org,'system','tool_failed',jsonb_build_object('tool','photo_analysis','photo_id',CAST(:id AS text)),
+                    now()-CAST(:age AS interval))"""), dict(org=seed.ORG, id=str(pid), age=age))
+
+
+def test_late_consent_photo_is_tried_before_it_expires(teacher, seeded_db, monkeypatch):
+    design(monkeypatch, "a")
+    pid = upload(teacher)
+    with transaction() as conn:
+        conn.execute(text("UPDATE class_photos SET created_at=now()-interval '3 days' WHERE id=:id"), dict(id=pid))
+    assert class_photos.expire_failed() == []  # 동의가 늦어 아직 한 번도 정리해 보지 않았어요
+    assert pid in class_photos.pending()
+    tried(pid, "23 hours")
+    assert class_photos.expire_failed() == []
+    tried(pid, "25 hours")
+    assert class_photos.expire_failed() == [pid]
+    assert photo_status(pid) == "failed"
+
+
 def test_expired_photo_is_failed_and_teacher_is_told(expired_photo):
     assert class_photos.expire_failed() == [expired_photo]
     assert photo_status(expired_photo) == "failed"
@@ -123,6 +145,7 @@ def test_batch_review_starts_when_last_photo_expires(teacher, seeded_db, monkeyp
             ON (d.org_id,d.id)=(r.org_id,r.dispatch_id) WHERE d.source_kind='photo' AND d.source_id=ANY(:ids)"""),
                              dict(ids=[str(i) for i in ids]))
         assert before == 0
+    tried(expired, "25 hours")
     assert class_photos.expire_failed() == [expired]
     with transaction() as conn:
         assert conn.scalar(text("""SELECT count(*) FROM agent_reviews r JOIN agent_dispatch d
@@ -136,6 +159,7 @@ def test_review_error_still_marks_photo_failed(teacher, seeded_db, monkeypatch, 
     pid = upload(teacher)
     with transaction() as conn:
         conn.execute(text("UPDATE class_photos SET created_at=now()-interval '25 hours' WHERE id=:id"), dict(id=pid))
+    tried(pid, "25 hours")
     monkeypatch.setattr(review, "finish", lambda *_: (_ for _ in ()).throw(RuntimeError("review failed")))
     assert class_photos.expire_failed() == [pid]
     assert photo_status(pid) == "failed"

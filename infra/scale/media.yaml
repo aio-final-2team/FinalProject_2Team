@@ -1,0 +1,9 @@
+# 사진 폴더를 서버 여러 대가 같이 쓰는 NFS(EFS 등)로 바꿀 때 더해요.
+# Docker가 직접 붙여서, NFS에 못 닿으면 서버 디스크에 몰래 쓰지 않고 컨테이너가 뜨지 않아요.
+volumes:
+  media_data:
+    name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME을 설정해 주세요}_media_shared
+    driver_opts:
+      type: nfs
+      o: addr=${MEDIA_NFS_HOST:?MEDIA_NFS_HOST를 설정해 주세요},nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,noresvport
+      device: ":${MEDIA_NFS_PATH:-/}"

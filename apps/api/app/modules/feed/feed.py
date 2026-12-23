@@ -10,6 +10,7 @@ from app.core import class_photos as class_photo_rules, config, feed as rules, f
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.access_log import mark
 from app.core.request_id import active_trace_id
 from app.modules.notifications.notifications import enqueue
 
@@ -106,11 +107,18 @@ def neighborhood_photos(connection, post_ids):
 
 
 def engagement(connection, user, post_id):
-    return dict(connection.execute(text("""
-        SELECT (SELECT count(*) FROM feed_likes WHERE post_id=:post) AS like_count,
-          EXISTS(SELECT 1 FROM feed_likes WHERE post_id=:post AND user_id=:user) AS liked_by_me,
-          (SELECT count(*) FROM feed_comments WHERE post_id=:post AND deleted_at IS NULL) AS comment_count
-    """), {"post": post_id, "user": user.id}).mappings().one())
+    return engagements(connection, user, [post_id])[post_id]
+
+
+def engagements(connection, user, post_ids):
+    """글마다 좋아요·댓글 수. 목록은 글 수만큼 묻지 않고 한 번에 읽어요."""
+    return {row["id"]: {k: row[k] for k in ("like_count", "liked_by_me", "comment_count")}
+            for row in connection.execute(text("""
+        SELECT p.id,(SELECT count(*) FROM feed_likes WHERE post_id=p.id) AS like_count,
+          EXISTS(SELECT 1 FROM feed_likes WHERE post_id=p.id AND user_id=:user) AS liked_by_me,
+          (SELECT count(*) FROM feed_comments WHERE post_id=p.id AND deleted_at IS NULL) AS comment_count
+        FROM unnest(CAST(:posts AS uuid[])) AS p(id)
+    """), {"posts": [str(i) for i in post_ids], "user": user.id}).mappings()}
 
 
 def view(connection, user, post, photos, children):
@@ -217,7 +225,8 @@ def listing(user, lane, target_id, page, size, sort):
         grouped = {p["id"]: [] for p in rows}
         for photo in photos(connection, user.org_id, list(grouped)):
             grouped[photo["post_id"]].append(photo)
-        return {"items": [view(connection, user, p, grouped[p["id"]], children) for p in rows],
+        counts = engagements(connection, user, list(grouped))
+        return {"items": [rules.post_view(user, p, grouped[p["id"]], children) | counts[p["id"]] for p in rows],
                 "total": total, "page": page, "size": size}
 
 
@@ -237,7 +246,8 @@ def neighborhood(user, page, size, sort):
         grouped = {p["id"]: [] for p in rows}
         for photo in neighborhood_photos(connection, list(grouped)):
             grouped[photo["post_id"]].append(photo)
-        return {"items": [rules.neighborhood_view(p, p["name"], grouped[p["id"]]) | engagement(connection, user, p["id"]) for p in rows],
+        counts = engagements(connection, user, list(grouped))
+        return {"items": [rules.neighborhood_view(p, p["name"], grouped[p["id"]]) | counts[p["id"]] for p in rows],
                 "total": total, "page": page, "size": size}
 
 
@@ -268,7 +278,8 @@ def create(user, lane, target_id, body, uploads):
             detected = [class_photo_rules.detect(data) for data, _, _ in uploads]
             engine.lock_org(connection, user.org_id)
             _, consented = engine.context(connection, user.org_id)
-            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org "
+                                              "AND source IS DISTINCT FROM 'enrollment' ORDER BY id"),
                                          {"org": user.org_id}).mappings().all()
             post = dict(connection.execute(text("""
                 INSERT INTO feed_posts(org_id,lane,classroom_id,author_id,body)
@@ -299,7 +310,7 @@ def create(user, lane, target_id, body, uploads):
                     connection.execute(text("""
                         INSERT INTO feed_photo_children(photo_id,org_id,child_id) VALUES (:photo,:org,:child)
                     """), {"photo": photo_id, "org": user.org_id, "child": child_id})
-            event = record(connection, user, "feed_post_created", post_id=str(post["id"]))
+            event = record(connection, user, "feed_post_created", post_id=str(post["id"]), similar_pairs=grouped.pairs)
             for group in grouped:
                 for i in group:
                     connection.execute(text("UPDATE feed_photos SET similar_photo_ids=:ids WHERE id=:id"),
@@ -337,10 +348,14 @@ def album(user, lane, target_id, child_id, page, size, sort):
 
 def file(user, photo_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT post_id,org_id FROM feed_photos WHERE id=:id"),
+        row = connection.execute(text("""SELECT f.post_id,f.org_id,p.lane FROM feed_photos f
+            JOIN feed_posts p ON (p.org_id,p.id)=(f.org_id,f.post_id) WHERE f.id=:id"""),
                                  {"id": photo_id}).mappings().one_or_none()
         if row is None:
+            mark(resource="feed_photo")
             deny(user, photo_id, 404)
+        lane = "neighborhood" if row["org_id"] != user.org_id else row["lane"]
+        mark(resource=f"feed_photo.{lane}", result="denied")
         if row["org_id"] != user.org_id:
             region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
             if not config.settings.optional_features or user.role != "parent" or not region or not region.strip():

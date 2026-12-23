@@ -8,13 +8,17 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
+    "predev": "node scripts/face-assets.mjs",
+    "prebuild": "node scripts/face-assets.mjs",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
     "android:doctor": "cap doctor android"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.3",
     "@capacitor/core": "8.6.3",
+    "@mediapipe/tasks-vision": "1.4.0",
     "@tanstack/react-query": "5.76.1",
     "motion": "12.12.1",
     "pretendard": "1.3.9",

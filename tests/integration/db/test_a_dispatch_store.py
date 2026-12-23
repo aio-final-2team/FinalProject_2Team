@@ -123,6 +123,141 @@ def test_rollback_and_redelivery(seeded_db, incident):
         assert recovery.list_ready(conn, ORG) == [item]
 
 
+def test_expired_claim_stops_after_two_automatic_retries(seeded_db, incident):
+    with seeded_db.begin() as conn:
+        root = store.enqueue(conn, ORG, incident)
+    for _ in range(3):
+        with seeded_db.begin() as conn:
+            claim = store.claim(conn, ORG, root, deadline(conn))
+            assert claim is not None
+            until = store.get_dispatch(conn, ORG, root)["lease_until"]
+            store.recover_expired(conn, ORG, until)
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("""
+            SELECT count(*) FROM events WHERE action='checked'
+              AND detail->>'dispatch_id'=:id AND detail->>'retry_exhausted'='true'
+        """), {"id": str(root)}) == 1
+
+
+def test_expired_handoff_recovery_records_once_and_manual_reopen_resets(seeded_db, incident):
+    with seeded_db.begin() as conn:
+        root = store.enqueue(conn, ORG, incident)
+    for _ in range(5):
+        with seeded_db.begin() as conn:
+            assert store.claim(conn, ORG, root, deadline(conn))
+            until = store.get_dispatch(conn, ORG, root)["lease_until"]
+            store.recover_expired(conn, ORG, until)
+    with seeded_db.begin() as conn:
+        assert conn.scalar(text("""
+            SELECT count(*) FROM events WHERE detail->>'dispatch_id'=:id
+              AND detail->>'retry_exhausted'='true'
+        """), {"id": str(root)}) == 1
+        conn.execute(text("UPDATE agent_dispatch SET status='failed' WHERE id=:id"), {"id": root})
+        assert store.reopen_dispatch(conn, ORG, root)
+        assert store.claim(conn, ORG, root, deadline(conn))
+        until = store.get_dispatch(conn, ORG, root)["lease_until"]
+        store.recover_expired(conn, ORG, until)
+        assert conn.scalar(text("""
+            SELECT detail->>'retry_exhausted' FROM events WHERE detail->>'dispatch_id'=:id
+              AND detail->>'retry_expired'='true' ORDER BY id DESC LIMIT 1
+        """), {"id": str(root)}) == "false"
+
+
+@pytest.mark.parametrize("source_kind,work_type", [("photo", "photo"), ("daily_note", "daily_note")])
+def test_recheck_exception_hands_off_once(seeded_db, incident, monkeypatch, source_kind, work_type):
+    from app.modules.orchestration import entry
+
+    photo = replace(incident, incident_id=uuid4(), source_kind=source_kind, source_id=uuid4())
+    with seeded_db.begin() as conn:
+        root = store.enqueue(conn, ORG, photo)
+        claim = store.claim(conn, ORG, root, deadline(conn))
+        item, = store.register_items(conn, ORG, claim, (WorkItem(1, work_type),))
+        store.claim(conn, ORG, item, deadline(conn))
+        until = store.get_dispatch(conn, ORG, item)["lease_until"]
+        store.recover_expired(conn, ORG, until)
+
+    def broken(*args):
+        raise RuntimeError("injected recheck failure")
+
+    monkeypatch.setattr(entry, "_recheck", broken)
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="injected recheck failure"):
+            entry.run_dispatch(item, handoff=True, expected_attempt=2)
+    entry.run_dispatch(item, handoff=True, expected_attempt=2)
+    entry.run_dispatch(item, handoff=True, expected_attempt=2)
+    with seeded_db.connect() as conn:
+        assert store.get_dispatch(conn, ORG, item)["status"] != "open"
+        assert conn.scalar(text("""
+            SELECT count(*) FROM agent_reviews WHERE dispatch_id=:id AND kind='director_report'
+              AND status='pending'
+        """), {"id": item}) == 1
+        assert conn.scalars(text("""
+            SELECT (detail->>'retry_count')::integer FROM events WHERE detail->>'dispatch_id'=:id
+              AND detail->>'recheck_failed'='true' ORDER BY id
+        """), {"id": str(item)}).all() == [0, 1, 2]
+    with seeded_db.begin() as conn:
+        assert store.reopen_dispatch(conn, ORG, item)
+        new_attempt = store.get_dispatch(conn, ORG, item)["attempt"]
+    entry.run_dispatch(f"{item}:2", handoff=True)
+    with seeded_db.connect() as conn:
+        assert store.get_dispatch(conn, ORG, item)["status"] == "open"
+        assert not conn.scalar(text("""
+            SELECT count(*) FROM events WHERE detail->>'dispatch_id'=:id
+              AND detail->>'recheck_failed'='true' AND detail->>'retry_count'='0'
+              AND id>(SELECT max(id) FROM events WHERE detail->>'dispatch_id'=:id
+                AND detail->>'retry_reset'='true')
+        """), {"id": str(item)})
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="injected recheck failure"):
+            entry.run_dispatch(f"{item}:{new_attempt}", handoff=True)
+    entry.run_dispatch(f"{item}:{new_attempt}", handoff=True)
+    with seeded_db.connect() as conn:
+        assert store.get_dispatch(conn, ORG, item)["status"] != "open"
+        review = conn.execute(text("""
+            SELECT version,payload FROM agent_reviews WHERE dispatch_id=:id AND kind='director_report'
+        """), {"id": item}).mappings().one()
+        assert review["payload"]["evidence_ids"]
+        if source_kind == "photo":
+            assert review["version"] > 1
+
+
+def test_photo_needs_info_updates_after_recheck(conn, incident):
+    from app.modules.cards import reviews
+
+    photo = replace(incident, incident_id=uuid4(), source_kind="photo", source_id=uuid4())
+    root = store.enqueue(conn, ORG, photo)
+    claim = store.claim(conn, ORG, root, deadline(conn))
+    item, = store.register_items(conn, ORG, claim, (WorkItem(1, "photo"),))
+    first = reviews.save_review(conn, ORG, item, CardDraft("needs_info", "human", {"text": "[TEST] 첫 확인"}))
+    conn.execute(text("UPDATE agent_dispatch SET attempt=2 WHERE id=:id"), {"id": item})
+    second = reviews.save_review(conn, ORG, item, CardDraft("needs_info", "human", {"text": "[TEST] 새 확인"}))
+    assert first == second
+    assert conn.scalar(text("SELECT payload->>'text' FROM agent_reviews WHERE id=:id"), {"id": first}) == "[TEST] 새 확인"
+
+
+@pytest.mark.parametrize("kind", ["photo", "daily_note"])
+def test_expired_recheck_hands_off_at_limit(seeded_db, incident, kind):
+    from app.modules.orchestration import entry
+
+    source = replace(incident, incident_id=uuid4(), source_kind=kind, source_id=uuid4())
+    with seeded_db.begin() as conn:
+        root = store.enqueue(conn, ORG, source)
+        claim = store.claim(conn, ORG, root, deadline(conn))
+        item, = store.register_items(conn, ORG, claim, (WorkItem(1, kind),))
+    for _ in range(3):
+        with seeded_db.begin() as conn:
+            assert store.claim(conn, ORG, item, deadline(conn))
+            until = store.get_dispatch(conn, ORG, item)["lease_until"]
+            store.recover_expired(conn, ORG, until)
+    entry.run_dispatch(item, handoff=True, expected_attempt=4)
+    entry.run_dispatch(item, handoff=True, expected_attempt=4)
+    with seeded_db.connect() as conn:
+        assert store.get_dispatch(conn, ORG, item)["status"] != "open"
+        assert conn.scalar(text("""
+            SELECT count(*) FROM agent_reviews WHERE dispatch_id=:id AND kind='director_report'
+        """), {"id": item}) == 1
+
+
 def test_expiry_fences_late_results_per_item(conn, incident):
     first, second = assign(conn, incident, QUESTION, CONSULT)
     until = deadline(conn)

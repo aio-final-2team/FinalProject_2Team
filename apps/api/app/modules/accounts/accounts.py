@@ -1,15 +1,17 @@
 """계정 행을 읽어요. 가입·소속 변경도 이 저장소에 모아요."""
 
+import logging
 from datetime import timedelta
 from types import SimpleNamespace
 
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.core import media, signup, sms
+from app.core import access_log, media, signup, sms
 from app.core.constants import CONSENT_VERSION, SIGNUP_PHONE_MESSAGE, SIGNUP_PHONE_WINDOW_SECONDS
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.log_policy import row_counts
 from app.core.signup import Account
 
 
@@ -105,10 +107,22 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
     """), {**key, "org": m["org_id"]}) for m in members)
     if check:
         signup.check_withdrawal(account, password, last)
+    mine = "(SELECT id FROM users WHERE account_id=:account)"
+    posts = f"(SELECT id FROM feed_posts WHERE author_id IN {mine})"
+    photos = f"(SELECT id FROM feed_photos WHERE post_id IN {posts})"
+    targets = dict(tags=f"feed_photo_children WHERE photo_id IN {photos}", photos=f"feed_photos WHERE post_id IN {posts}",
+                   posts=f"feed_posts WHERE author_id IN {mine} AND deleted_at IS NULL",
+                   comments=f"feed_comments WHERE author_id IN {mine}", likes=f"feed_likes WHERE user_id IN {mine}",
+                   videos=f"growth_videos WHERE requester_id IN {mine}", consents=f"user_consents WHERE user_id IN {mine}",
+                   guardians=f"child_guardians WHERE user_id IN {mine}", rules=f"memory_rules WHERE owner_id IN {mine}",
+                   memories=f"memories WHERE owner_id IN {mine} AND (content<>'' OR structured<>'{{}}'::jsonb)",
+                   joins="join_requests WHERE account_id=:account", phones="phone_verifications WHERE phone=:phone",
+                   identity="accounts WHERE id=:account AND (phone IS NOT NULL OR kakao_id IS NOT NULL OR password_hash IS NOT NULL)")
+    params = dict(key, phone=account.phone)
+    before = row_counts(connection, targets, params)
     for member in members:
         names.extend(_delete_content(connection, member))
     # 기억해 둔 정보(말투·돌봄 메모·거절 이유)와 내 응대 규칙도 탈퇴와 함께 지워요. 규칙 제안 카드에 적힌 규칙 글도 비워요.
-    mine = "(SELECT id FROM users WHERE account_id=:account)"
     connection.execute(text(f"""UPDATE memories SET deleted_at=now(),content='',structured='{{}}'::jsonb
         WHERE owner_id IN {mine} AND deleted_at IS NULL"""), key)
     connection.execute(text(f"""UPDATE cards SET draft=jsonb_build_object('summary','')
@@ -125,6 +139,7 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
     connection.execute(text("DELETE FROM join_requests WHERE account_id=:account"), key)
     connection.execute(text("""UPDATE invites SET revoked_at=coalesce(revoked_at,now()) WHERE used_at IS NULL AND
         (phone=:phone OR created_by IN (SELECT id FROM users WHERE account_id=:account))"""), {**key, "phone": account.phone})
+    auto_tags = 0
     for child in children:
         agreed = connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM child_guardians g
             JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
@@ -133,13 +148,23 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
             AND s.item='child_face' AND s.terms_version=:version)"""),
             {"child": child["id"], "org": child["org_id"], "version": CONSENT_VERSION})
         if not agreed:
+            source = dict(n="feed_photo_children WHERE child_id=:id AND org_id=:org_id")
+            tagged = row_counts(connection, source, child)
             clear_faces(connection, child["id"], child["org_id"])
+            left = row_counts(connection, source, child)
+            if tagged and left:
+                auto_tags += tagged["n"] - left["n"]
     connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone})
     connection.execute(text("""UPDATE accounts SET phone=NULL,password_hash=NULL,kakao_id=NULL,phone_verified_at=NULL,
         display_name='탈퇴한 사용자',is_active=false,deleted_at=now(),token_version=token_version+1,join_failures='{}'
         WHERE id=:account"""), key)
     for member in members:
         record(connection, SimpleNamespace(**member), "member_withdrawn")
+    after = row_counts(connection, targets, params)
+    if before and after:
+        deleted = {k: before[k] - after[k] for k in targets}
+        logging.getLogger(__name__).info("withdrawn removed_tag_count=%d due=%s deleted=%s remaining_counts=%s",
+                                         deleted["tags"] + auto_tags, before, deleted, after)
     return names
 
 
@@ -162,6 +187,8 @@ def start_phone(phone):
             INSERT INTO phone_verifications(id,phone,purpose,code_hash,expires_at,created_at)
             VALUES (:id,:phone,'signup',:code_hash,:expires_at,:created_at)
         """), vars(row))
+        if count:
+            access_log.mark(result="reissued")
         return code
 
 

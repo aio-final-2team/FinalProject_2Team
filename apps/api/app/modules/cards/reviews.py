@@ -8,6 +8,7 @@ from sqlalchemy.engine import Connection
 
 from agents.graphs.role_policy import WRITE_KINDS
 from agents.guardrails.sensitive import mask_nested
+from app.modules.cards import audit as review_audit
 from app.core import scope, users
 from app.core.errors import ApiError
 from app.modules.cards import ports
@@ -58,7 +59,7 @@ def _references(conn, item, draft, child):
     if draft.consultation_note_id and (not item["teacher_id"] or str(draft.consultation_note_id) != str(item["source_id"])):
         raise ApiError(404, "NOT_FOUND")
     if draft.daily_note_id or draft.kind == "daily_note":
-        teacher = users.get_user(item["teacher_id"])
+        teacher = users.get_user(item["teacher_id"], conn)
         if draft.kind != "daily_note" or not teacher or not teacher.is_active or teacher.org_id != item["org_id"]:
             raise ApiError(404, "NOT_FOUND")
         batch = scope.note_input_in_scope(teacher, UUID(str(item["source_id"])), connection=conn)
@@ -123,10 +124,13 @@ def reserve(conn, org_id, dispatch_id, draft):
     if locked["card_id"] != row["card_id"]:
         raise ApiError(409, "INVALID_TRANSITION")
     row = locked
-    # 사진 재점검은 같은 검토를 유지하고, 가린 문구나 근거가 달라질 때만 새 판으로 올린다.
-    changed_photo = (item["source_kind"] == "photo" and item["attempt"] > 1 and not card
-                     and row["status"] in ("pending", "unassigned") and row["payload"] != payload)
-    if changed_photo or (card or row)["status"] == "rejected" or (row["status"] == "unassigned" and assignee and not card):
+    # 재점검은 같은 검토를 유지하고, 가린 문구나 근거가 달라질 때만 새 판으로 올린다.
+    changed_recheck = (item["source_kind"] == "photo" or
+                       (item["source_kind"] == "daily_note" and draft.kind == "director_report"))
+    changed_recheck = (changed_recheck and item["attempt"] > 1 and not card
+                       and row["status"] in ("pending", "unassigned") and row["payload"] != payload)
+    if changed_recheck or (card or row)["status"] == "rejected" or (row["status"] == "unassigned" and assignee and not card):
+        review_audit.redraft(conn, req, row)
         row = conn.execute(text("""
             UPDATE agent_reviews SET status=:state,assignee_id=:assignee,payload=CAST(:payload AS jsonb),
                 daily_note_id=:daily,consultation_note_id=:consultation,card_id=NULL,

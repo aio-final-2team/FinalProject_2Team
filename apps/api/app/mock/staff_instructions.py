@@ -1,8 +1,9 @@
 """교직원 검토함의 메모리 대역."""
 from agents.compare import holds
 from agents.guardrails.sensitive import mask_sensitive
+from app.core.consultation_notes import require_transcript_consent
 from app.core.errors import ApiError
-from app.mock import agent_reviews, daily_records, store
+from app.mock import agent_reviews, consultation_notes, daily_records, store
 from app.mock.onboarding import _roster_classroom
 from app.modules.consultations import notes, preparation
 from app.modules.requests.supervisor import validate_proposal
@@ -49,6 +50,8 @@ def submit(user, data):
             store.deny(user)
         if any(r["source_id"] == str(key) for r in store.state().agent_reviews.values()):
             return key
+        if data.work_type == "consult_summary":
+            require_transcript_consent(consultation_notes.child_guardians(user.org_id, data.child_id))
         stop = holds.classification(validate_proposal("inquiry", data.body, {}))
         if stop and stop.skip_worker:
             agent_reviews.add(user.org_id, data.classroom_id, store.director_of(user.org_id), "director_report",

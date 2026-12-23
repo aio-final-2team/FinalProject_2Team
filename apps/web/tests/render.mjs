@@ -4,10 +4,12 @@ import { dirname, relative, resolve } from 'node:path';
 
 /** 실제 화면을 그리되 API와 화면 바깥 연결만 바꿔요. */
 export async function fixture(source, mocks = {}) {
-  const result = await build({ stdin: { contents: source, resolveDir: process.cwd(), loader: 'tsx' },
+  const result = await build({ stdin: { contents: source, resolveDir: process.cwd(), loader: 'tsx' }, loader: { '.svg': 'text' },
     define: { 'import.meta.env': '{}' }, bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic',
     packages: 'external', external: ['react', 'react/*', 'react-dom/*'], plugins: [{ name: 'fixtures', setup(b) {
-      b.onResolve({ filter: /^react$/ }, ({ path, namespace }) =>
+      b.onResolve({ filter: /.*/ }, ({ path, namespace }) =>
+        namespace !== 'fixture' && path in mocks ? { path, namespace: 'fixture' } : undefined);
+      b.onResolve({ filter: /^(react|@capacitor\/.+)$/ }, ({ path, namespace }) =>
         namespace !== 'fixture' && path in mocks ? { path, namespace: 'fixture' } : undefined);
       b.onResolve({ filter: /^\./ }, ({ path, importer, namespace }) => {
         if (namespace === 'fixture' || !importer) return;

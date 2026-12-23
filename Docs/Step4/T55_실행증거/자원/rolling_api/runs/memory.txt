@@ -1,0 +1,12 @@
+[TEST] 자료 검색 모델(bge-m3)을 읽은 api와 읽지 않은 api2. docker stats의 메모리와 커널이 적은 최고치(VmHWM)
+worker-1 172.1MiB / 4GiB
+worker-media-1 860.2MiB / 4GiB
+beat-1 45.86MiB / 15.33GiB
+api-1 824.4MiB / 3GiB
+api2-1 146.9MiB / 3GiB
+redis-1 4.887MiB / 15.33GiB
+web-1 4.816MiB / 15.33GiB
+db-1 168.9MiB / 15.33GiB
+Mem:           15701        3174         316          93       12653       12527
+api 최대 VmHWM: 2347004 kB
+api2 최대 VmHWM: 296296 kB

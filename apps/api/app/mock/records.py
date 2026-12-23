@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from copy import deepcopy
 from datetime import date, datetime
 from uuid import UUID
+from app.core import config
 from app.core.schedule import KST
 
 
@@ -35,6 +36,7 @@ class Booking:
     expected_end_at: datetime | None = None
     mode: str = "in_person"
     video_room: str | None = None
+    recording_started_at: datetime | None = None
 
 
 @dataclass
@@ -120,6 +122,7 @@ class NoteInput:
     created_at: datetime = field(default_factory=lambda: datetime.now(KST))
     child_memos: list[dict] = field(default_factory=list)
     activity_items: list[dict] = field(default_factory=list)
+    started_design: str = field(default_factory=lambda: config.settings.agent_design)
 
 
 @dataclass

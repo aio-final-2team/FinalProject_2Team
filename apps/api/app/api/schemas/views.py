@@ -9,7 +9,7 @@ from pydantic import Field
 from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
-from app.api.schemas.requests import (MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
+from app.api.schemas.requests import (ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
                                       RequestView, PickupTime)
 from app.api.schemas.actions import CardKind, NoteLine
 
@@ -144,7 +144,7 @@ class CardItem(BaseModel):
     child_id: UUID | None
     child_name: str | None
     requester_name: str | None
-    request_type: Literal["inquiry", "consultation", "complaint"] | None
+    request_type: RequestType | None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
     title: str
     urgency: str | None
@@ -237,6 +237,7 @@ class CardDetail(BaseModel):
     evidence: list[EvidenceView]
     warnings: list[str]
     parent_choices: list[ParentChoice]
+    requested_mode: ConsultMode | None = Field(default=None, description="상담 신청 때 보호자가 고른 방식. 고르지 않았거나 상담이 아니면 null")
     rule: RuleView | None
     director_instruction: InstructionView | None = Field(
         description="같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.",
@@ -300,7 +301,7 @@ class NotificationView(BaseModel):
                   "slot_hold_expired", "hold_resumed", "consultation_ending", "consultation_delayed", "care_requested", "care_confirmed",
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
                   "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
-                  "join_requested", "class_photo_failed"]
+                  "join_requested", "consultation_cancelled", "class_photo_failed"]
     title: str
     body: str | None
     request_id: UUID | None
@@ -397,6 +398,9 @@ class NoteListItem(NoteView):
 
 class NoteList(Page):
     items: list[NoteListItem]
+    missing_fields: dict[UUID, list[Literal["activity", "observation", "care", "photo"]]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value,
+        description="A 마감의 아이별 빈 입력 코드(담임만). 안내이며 발송을 막지 않아요")
     pending_medication_count: int | None = Field(
         default=None, ge=0, description="그날 아직 완료하지 않은 투약 요청 수(교직원만). 알림장 발송은 막지 않아요")
 
@@ -495,6 +499,22 @@ class DelayedBooking(BaseModel):
     period: Period
     status: Literal["confirmed"]
     expected_end_at: datetime
+
+
+class CancelledBooking(BaseModel):
+    id: UUID
+    status: Literal["cancelled"]
+
+
+class CancelledRequest(BaseModel):
+    id: UUID
+    status: Literal["rejected", "needs_info"]
+    status_label: str
+
+
+class ConsultationCancelResponse(BaseModel):
+    booking: CancelledBooking
+    request: CancelledRequest
 
 
 class ConsultationDelayResponse(BaseModel):

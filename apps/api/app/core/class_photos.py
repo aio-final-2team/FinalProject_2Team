@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 from io import BytesIO
 
-from agents.photos import faces, quality
+from agents.photos import audit, faces, quality
 from agents.photos.decide import decide
 from app.core.errors import ApiError
 
@@ -44,9 +44,18 @@ def validate_image(data):
         raise ApiError(422, "VALIDATION_FAILED", field="files", problem="읽을 수 있는 사진을 올려 주세요.") from None
 
 
+def opened(data, half=None):
+    """크기를 정하지 않으면 정리할 때 쓰는 크기로 풀어요. 큰 사진은 절반 크기예요."""
+    photo = quality.Photo(data)
+    if faces.real():
+        faces.decode(photo, half=faces.big(photo) if half is None else half)
+    return photo
+
+
 def detect(data):
     """흐림 점수와 얼굴 찾기. 가장 무거운 일이라 원 잠금 밖에서 먼저 불러요."""
-    return quality.blur_score(data), faces.detect(data)
+    photo = opened(data)
+    return quality.blur_score(photo), faces.detect(photo)
 
 
 def analyze(photo, data, gallery_rows, children, consented, detected=None):
@@ -61,6 +70,7 @@ def analyze(photo, data, gallery_rows, children, consented, detected=None):
     return score, [kept({"id": uuid4(), "photo_id": photo["id"], "org_id": photo["org_id"],
                          "box": row["face"].box, "det": row["face"].det, "embedding": pack(row["face"].emb),
                          "decision": row["decision"], "child_id": row["child_id"],
+                         "bands": row.get("bands"),
                          "candidates": [{**c, "child_id": str(c["child_id"])} for c in row["candidates"]],
                          "decided_by": None, "decided_at": None}) for row in rows]
 
@@ -85,9 +95,20 @@ def erased(face):
 
 
 def face_embedding(data, box):
-    """특징값을 남기지 않은 얼굴을 선생님이나 보호자가 아이로 정할 때, 사진에서 그 자리의 얼굴만 다시 읽어요."""
-    found = max(faces.detect(data), key=lambda face: overlap(face.box, box), default=None)
-    return pack(found.emb) if found is not None and overlap(found.box, box) >= 0.5 else None
+    """특징값을 남기지 않은 얼굴을 선생님이나 보호자가 아이로 정할 때, 사진에서 그 자리의 얼굴만 다시 읽어요.
+    지금 정리하는 크기로 먼저 찾고, 없으면 다른 크기로 찾아요. 크기에 따라 찾히는 얼굴이 조금 다르고,
+    PHOTO_HALF_OVER를 바꾸기 전에 정리한 사진도 있어요."""
+    half = None
+    for _ in range(2):
+        photo = opened(data, half)
+        found = max(faces.detect(photo), key=lambda face: overlap(face.box, box), default=None)
+        score = overlap(found.box, box) if found is not None else None
+        result = pack(found.emb) if score is not None and score >= 0.5 else None
+        if result:
+            break
+        half = photo.times == 1
+    audit.reread(score, None if result else "missing" if found is None else "low_overlap")
+    return result
 
 
 def photo_view(photo, face_rows=(), *, parent=False):
@@ -186,9 +207,23 @@ def photo_send_check(classroom_id, children, face_consented, ai_children, galler
     return allowed
 
 
-def can_receive(user, photo, face_rows, children):
+def hidden_children(face_rows, children, consented):
+    """이 사진을 보여 주지 않을 아이예요. 그 아이의 얼굴 동의만 보고, 같이 찍힌 다른 아이는 따지지 않아요.
+    이름표까지 지운 얼굴은 누구였는지 알 수 없어서, 얼굴 동의가 없는 아이는 모두 넣어요."""
+    tagged = {f["child_id"] for f in face_rows if f["child_id"]}
+    return (set(children) if any(erased(f) for f in face_rows) else tagged) - set(consented)
+
+
+def nobody_left(face_rows, hidden):
+    """사진 속 아이가 모두 퇴소·탈퇴·철회해서 받을 집이 남지 않은 사진이에요."""
+    tagged = {f["child_id"] for f in face_rows if f["child_id"]}
+    return not tagged - hidden and (bool(tagged) or any(erased(f) for f in face_rows))
+
+
+def can_receive(user, photo, face_rows, children, hidden=()):
     return photo["status"] == "published" and any(
-        f["child_id"] in children and user.id in children[f["child_id"]]["guardian_ids"] for f in face_rows)
+        f["child_id"] in children and f["child_id"] not in hidden
+        and user.id in children[f["child_id"]]["guardian_ids"] for f in face_rows)
 
 
 def eligible(child_id, photo, children, consented):

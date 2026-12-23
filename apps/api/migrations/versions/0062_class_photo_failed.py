@@ -4,15 +4,15 @@ from importlib import import_module
 
 from alembic import op
 
-previous = import_module("apps.api.migrations.versions.0035_child_withdrawn_at")
-accounts = import_module("apps.api.migrations.versions.0032_accounts_signup")
+screen = import_module("apps.api.migrations.versions.0050_consultation_screen")
+cancel = import_module("apps.api.migrations.versions.0051_consultation_cancelled")
 revision = "0062"
-down_revision = "0044"
+down_revision = "0051"
 branch_labels = depends_on = None
 NEW_ACTION = "class_photo_failed"
 NEW_KIND = "class_photo_failed"
-PREVIOUS_ACTIONS = f"{previous.PREVIOUS_ACTIONS},'{previous.NEW_ACTION}'"
-PREVIOUS_KINDS = f"{accounts.PREVIOUS_KINDS},'join_requested'"
+PREVIOUS_ACTIONS = screen.ACTIONS
+PREVIOUS_KINDS = f"{cancel.PREVIOUS_KINDS},'consultation_cancelled'"
 
 
 def replace_check(table, column, values):

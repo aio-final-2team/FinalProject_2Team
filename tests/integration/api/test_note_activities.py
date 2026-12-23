@@ -491,6 +491,8 @@ def test_note_activity_suggest_accepts_short_answers_and_keeps_first_six(
     assert result["unused_photo_ids"] == ids[1:]
     assert seen["calls"] == 1
     event = suggestion_events(suggest_env)[0]
+    if suggest_env == "db":
+        assert event.pop("elapsed_ms") >= 0  # DB 판은 사진 모델을 부른 사건에 걸린 시간 칸이 더 붙어요
     assert {k: v for k, v in event.items() if k != "trace_id"} == {
         "photo_count": 2, "activity_count": min(count, 6), "provider": "openai"}
 
@@ -721,13 +723,17 @@ def test_note_activity_photos_drop_deleted_or_out_of_scope_covers_after_send(
     field, value = {"removed": ("status", "removed"),
                     "other_date": ("taken_on", date(2020, 1, 1)),
                     "other_class": ("classroom_id", seed.CLASS_SUN)}[change]
-    if note_photo_env == "mock":
+    before = [n["content"] for n in note_list(client, teacher).json()["items"]]
+    if change == "removed":
+        assert client.delete(f"{BASE}/class-photos/{key}", headers=teacher).status_code == 204
+    elif note_photo_env == "mock":
         store.state().class_photos[UUID(key)][field] = value
     else:
         with transaction() as connection:
             connection.execute(text(f"UPDATE class_photos SET {field}=:value WHERE id=:id"),
                                {"value": value, "id": UUID(key)})
-    assert all(note["photos"] == [] for note in note_list(client, teacher).json()["items"])
+    after = note_list(client, teacher).json()["items"]
+    assert all(note["photos"] == [] for note in after) and [n["content"] for n in after] == before
     public = client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]}).json()["items"]
     assert len(public) == 1 and public[0]["photos"] == []
     err(client.get(f"{BASE}/class-photos/{key}/file", headers=parent), 404, "NOT_FOUND")

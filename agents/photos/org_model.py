@@ -2,14 +2,22 @@
 
 from dataclasses import dataclass
 from hashlib import sha256
+from threading import Lock, Timer
 
 import numpy as np
 
 _cache = {}
+_learning = {}  # 원마다 하나. 여러 사진을 동시에 정리해도 한 번만 배우고 나머지는 그 결과를 써요
+KEEP_SECONDS = 600
 
 
 def forget(org_id):
     _cache.pop(org_id, None)
+
+
+def _expire(org_id, digest):
+    if (cached := _cache.get(org_id)) and cached[0] == digest:
+        forget(org_id)
 
 
 @dataclass
@@ -36,9 +44,18 @@ def get_model(org_id, gallery):
         signature.update(str((child, array.shape)).encode())
         signature.update(array.tobytes())
     digest = signature.digest()
+    if cached := _cached(org_id, digest):
+        return cached
+    with _learning.setdefault(org_id, Lock()):
+        return _cached(org_id, digest) or _learn(org_id, digest, children, arrays)
+
+
+def _cached(org_id, digest):
     cached = _cache.get(org_id)
-    if cached is not None and cached[0] == digest:
-        return cached[1]
+    return cached[1] if cached is not None and cached[0] == digest else None
+
+
+def _learn(org_id, digest, children, arrays):
     samples = np.concatenate(arrays) if arrays else np.empty((0, 512))
     weights, bias = np.zeros((len(children), samples.shape[1])), np.zeros(len(children))
     if children:
@@ -53,4 +70,8 @@ def get_model(org_id, gallery):
     model = OrgModel(children, samples, weights, bias)
     # 이전 판을 남기지 않아 삭제한 얼굴이 캐시에 계속 쌓이지 않아요.
     _cache[org_id] = digest, model
+    # 퇴소·동의 철회 때 forget은 그 일을 한 프로세스만 지워요. 다른 서버와 일꾼은 배운 지 10분이 지나면 스스로 버려요.
+    timer = Timer(KEEP_SECONDS, _expire, (org_id, digest))
+    timer.daemon = True
+    timer.start()
     return model

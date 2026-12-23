@@ -11,6 +11,7 @@ from sqlalchemy.engine import Connection
 from agents.compare.design_a.ports import DATE, event_check as compare_dates
 from agents.guardrails.injection import suspicious_chunk
 from app.core import users
+from app.modules.consultations import audit
 from app.modules.documents import ports
 from app.modules.documents.conflicts import normalize_label
 from app.modules.documents.tools import checked_query
@@ -36,7 +37,7 @@ def _assigned_incident(conn, incident, dispatch):
     doc = ports.document_row(conn, org, incident.source_id)
     if not doc or doc["classroom_ids"] or doc["uploaded_by"] != scope.actor_id:
         return incident
-    uploader = users.get_user(scope.actor_id)
+    uploader = users.get_user(scope.actor_id, conn)
     if not uploader or uploader.role != "teacher" or not uploader.is_active or uploader.org_id != org:
         return incident
     actor = dispatch["teacher_id"] or conn.scalar(text("""
@@ -47,7 +48,7 @@ def _assigned_incident(conn, incident, dispatch):
 
 def _target(conn, org, incident, event_key):
     scope = incident.scope
-    actor = users.get_user(scope.actor_id)
+    actor = users.get_user(scope.actor_id, conn)
     if (org != incident.org_id or incident.request_type or scope.guardian_id or not actor
             or actor.role not in ("teacher", "director") or not isinstance(incident.source_id, UUID)
             or incident.source_kind not in ("event_check", "daily_note")
@@ -198,7 +199,7 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, even
                 or any(f.get("id") in refs for f in pending["facts"] + pending["conflicts"])):
             raise ValueError("미결 정정 이후의 새 원문이 필요해요")
         if result["facts"] and not result["conflicts"]:
-            conn.execute(text("UPDATE event_checks SET resolved_at=clock_timestamp() WHERE id=:id"), pending)
+            audit.resolve(conn, pending["id"], confirmed_by)
             pending = None
     if not pending:
         # 원장 확인으로 닫는 행과 새 판의 근거도 한 트랜잭션으로 남긴다.

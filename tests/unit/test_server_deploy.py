@@ -1,5 +1,6 @@
 """배포 실패가 기동으로 이어지지 않고 서버 포트가 닫히는지 확인해요."""
 
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.parametrize("failure", ["dirty", "pull", "config", "missing-media", None])
+@pytest.mark.parametrize("failure", ["locked", "dirty", "pull", "config", "missing-media", None])
 def test_deployment_stops_before_starting_on_failure(tmp_path, failure):
     log = tmp_path / "calls"
     env_file = tmp_path / "server.env"
@@ -38,13 +39,60 @@ if [[ "$*" == *'config --quiet' && "$FAILURE" == config ]]; then exit 42; fi
     docker.chmod(0o755)
     env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}",
                CALL_LOG=str(log), FAILURE=failure or "")
+    log.touch()
+    folder = os.open(ROOT, os.O_RDONLY)
+    if failure == "locked":  # 복원이나 다른 배포가 도는 중
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        env["LOCK_WAIT"] = "0"
     result = subprocess.run(["bash", str(ROOT / "infra/team-server/deploy.sh"), str(env_file)],
                             cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
+    os.close(folder)
     calls = log.read_text()
     assert (result.returncode == 0) == (failure is None), result.stderr
     assert ("up -d --build" in calls) == (failure is None)
-    assert ("git pull --ff-only" in calls) == (failure != "dirty")
-    assert ("config --quiet" in calls) == (failure not in ("dirty", "pull"))
+    assert ("git pull --ff-only" in calls) == (failure not in ("locked", "dirty"))
+    assert ("config --quiet" in calls) == (failure not in ("locked", "dirty", "pull"))
+
+
+@pytest.mark.parametrize("boxes,kept", [
+    ({"worker": "false true sha256:old healthy", "api": "true true sha256:new "}, "sha256:old"),            # 새 API가 안 떠서 일꾼만 옛 판이에요
+    ({"worker": "false false sha256:old unhealthy", "api": "true true sha256:new "}, "sha256:old"),         # 배포하려고 멈춰 둔 일꾼
+    ({"worker": "false true sha256:odd starting", "api": "false true sha256:old healthy"}, "sha256:old"),
+    ({"api": "false true sha256:new unhealthy"}, None),   # 멀쩡한 것이 없으면 전에 남긴 판을 덮지 않아요
+])
+def test_the_image_to_go_back_to_comes_from_what_is_running(tmp_path, boxes, kept):
+    # 실패한 배포를 다시 돌리면 이미지 이름은 이미 새 판을 가리켜요.
+    log, env_file = tmp_path / "calls", tmp_path / "server.env"
+    env_file.write_text("COMPOSE_PROFILES=worker\n")
+    build = {"build": {}, "image": "yuchion-api:local", "environment": {"RUN_IN": "worker"}}
+    config = json.dumps({"name": "t", "services": {"api": build, "worker": build, "worker-media": build, "db": {}}})
+    states = "".join(f"""*"ps -aq {name}") echo box-{name} ;; *box-{name}) echo '{state}' ;;\n""" for name, state in boxes.items())
+    (tmp_path / "git").write_text("#!/bin/bash\n")
+    (tmp_path / "docker").write_text(f"""#!/bin/bash
+echo "$*" >> "{log}"
+case "$*" in
+*"config --format json") echo '{config}' ;;
+{states}esac
+""")
+    for name in ("git", "docker"):
+        (tmp_path / name).chmod(0o755)
+    result = subprocess.run(["bash", str(ROOT / "infra/team-server/deploy.sh"), str(env_file)], check=False, capture_output=True, text=True,
+                            env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}"))
+    assert result.returncode == 0, result.stderr
+    assert [line for line in log.read_text().splitlines() if line.startswith("tag")] == ([f"tag {kept} yuchion-api:prev"] if kept else [])
+    assert ("직전 이미지를 남겼어요" in result.stdout) == bool(kept)  # 자동 배포가 이 말을 보고 되돌려요
+
+
+@pytest.mark.parametrize("line,linked", [("GPU_LINK_IP=10.0.0.5", True), ("GPU_LINK_IP=", False), ("", False)])
+def test_every_compose_call_keeps_the_gpu_link_when_it_is_attached(tmp_path, line, linked):
+    env_file, docker = tmp_path / "server.env", tmp_path / "docker"
+    env_file.write_text(line + "\n")
+    docker.write_text('#!/bin/bash\necho "$*"\n')
+    docker.chmod(0o755)
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", SERVER_ENV_FILE=str(env_file))
+    result = subprocess.run([str(ROOT / "infra/team-server/compose.sh"), "up", "-d", "--no-build"], env=env, capture_output=True, text=True, check=True)
+    assert result.stdout.startswith(f"compose --env-file {env_file} -f compose.yaml ") and result.stdout.endswith(" up -d --no-build\n")
+    assert ("compose.link.yaml" in result.stdout) == linked
 
 
 @pytest.mark.parametrize("backend", [None, "mock", "db"])
@@ -107,3 +155,9 @@ def test_server_compose_replaces_ports_and_preserves_database_volume(backend, ov
         assert services[name]["image"] == image
         assert {key: services[name]["environment"][key] for key in expected} == expected
     assert services["web"]["depends_on"]["api"]["condition"] == "service_healthy"
+    # API를 둘로 나누면 주소와 시작 명령만 달라요. 한도와 환경 값이 어긋나면 어느 쪽이 받느냐에 따라 결과가 달라져요.
+    result = subprocess.run([*command, "--profile", "api2", "config", "--format", "json"], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+    services = json.loads(result.stdout)["services"]
+    differ = {key for key in services["api"] | services["api2"] if services["api"].get(key) != services["api2"].get(key)}
+    assert differ == {"profiles", "entrypoint", "ports", "depends_on"}
+    assert services["api2"]["ports"][0]["host_ip"] == "127.0.0.1" and services["api2"]["ports"][0]["published"] == "18001"

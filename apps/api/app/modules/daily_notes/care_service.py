@@ -48,7 +48,7 @@ def _snapshot(conn, incident, item, *, lock=False):
         raise PermissionError("배정과 돌봄 요청의 대상이 달라요")
     if req["status"] not in ("received", "assigned"):
         return None
-    parent = users.get_user(scope.guardian_id)
+    parent = users.get_user(scope.guardian_id, conn)
     if not parent or parent.role != "parent":
         raise PermissionError("보호자 계정을 확인할 수 없어요")
     build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id)
@@ -65,14 +65,14 @@ def _snapshot(conn, incident, item, *, lock=False):
     return current["version"], req["status"], req["care_detail"], body
 
 
-def _proposal(kind, snapshot):
+def _proposal(kind, snapshot, target):
     _, status, detail, body = snapshot
     # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
     if not fields or status != "received" or not body or suspicious_chunk(body) or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
     model = care_read.OpenAIModel("SUPERVISOR", retry_delays=())
-    return care_read.propose(kind, body, fields, model)
+    return care_read.propose(kind, body, fields, care_read.scoped_model(model, target))
 
 
 def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkItem) -> RoleResult:
@@ -97,7 +97,7 @@ def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkIt
     snapshot = _snapshot(conn, incident, item)
     if not snapshot:
         return SupersededCare(item)
-    values = _proposal(kind, snapshot)
+    values = _proposal(kind, snapshot, dict(org_id=org_id, child_id=incident.scope.child_id))
     if snapshot != _snapshot(conn, incident, item, lock=True):
         return SupersededCare(item)
     claimed = store.get_dispatch(conn, org_id, claim.dispatch_id, lock=True)

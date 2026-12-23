@@ -22,8 +22,7 @@ from app.core.jobs import dispatch
 from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core.schedule import KST, deliver_after, due_at
 from app.modules.cards import commands as card_commands
-from app.modules.daily_notes import review
-from app.modules.documents import ports as documents_port
+from app.modules.daily_notes import audit, missing_fields, review
 from app.modules.photos import ports as photos_port
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.runner import care_requests, requeued
@@ -44,20 +43,22 @@ def suggest_activities(user, classroom_id, body):
             WHERE org_id=:org AND classroom_id=:class AND user_id=:user AND is_homeroom
               AND (valid_from IS NULL OR valid_from<=:today) AND (valid_to IS NULL OR valid_to>=:today))"""), values)
         note_activities.suggest_access(user.role, homeroom)
-        require_complete(user)
+        require_complete(user, connection)
         target = review.user_scope(connection, user, classroom_id)
-        photos = photos_port.activity_photos(connection, user, target, body.photo_ids)
+        rows = []
+        photos = photos_port.activity_photos(connection, user, target, body.photo_ids, record=rows.extend)
         faces, allowed = note_activities.suggestion_consent(connection, user.org_id, classroom_id, body.photo_ids)
         skipped = note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id, faces, allowed)
+        audit.transfer(rows, {p["id"] for p in photos} - {p.photo_id for p in skipped})
         records = list(connection.scalars(text("""SELECT body FROM daily_records
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
             ORDER BY child_id,created_at,id"""), values))
         names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))
-    result, provider = note_activities.suggest(body, photos, records, names, skipped)
+    result, provider, metrics = audit.suggest(user, classroom_id, body, photos, records, names, skipped)
     from app.modules.feed.feed import record as record_event
     with transaction() as connection:
         record_event(connection, user, "note_activities_suggested", photo_count=len(photos) - len(skipped),
-                     activity_count=len(result.activities), provider=provider)
+                     activity_count=len(result.activities), provider=provider, **metrics)
     return result
 
 
@@ -86,17 +87,25 @@ def supplies_check(user, note_id):
 
 
 def batch_view(connection, input_id, org_id):
-    entry = connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org"),
-                               {"id": input_id, "org": org_id}).mappings().one_or_none()
-    if entry is None:
-        return None
-    children = connection.execute(text("""
-        SELECT c.id AS child_id,c.display_name,n.id AS note_id,coalesce(n.status,'missing') AS status
-        FROM children c LEFT JOIN daily_notes n
-          ON (n.child_id,n.org_id,n.input_id)=(c.id,c.org_id,:id)
-        WHERE c.org_id=:org AND c.classroom_id=:class ORDER BY c.display_name,c.id
-    """), {"id": input_id, "org": entry["org_id"], "class": entry["classroom_id"]}).mappings()
-    return {"input_id": input_id, "draft_status": entry["draft_status"], "children": [dict(c) for c in children]}
+    return batch_views(connection, [input_id], org_id).get(input_id)
+
+
+def batch_views(connection, input_ids, org_id):
+    """알림장 묶음마다 초안 상태와 반 아이들. 받은함은 묶음이 여럿이라 한 번에 읽어요."""
+    values = {"ids": sorted({str(i) for i in input_ids}), "org": org_id}
+    views = {entry["id"]: {"input_id": entry["id"], "draft_status": entry["draft_status"], "children": []}
+             for entry in connection.execute(text("""
+                 SELECT id,draft_status FROM daily_note_inputs WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))
+             """), values).mappings()}
+    if views:
+        for row in connection.execute(text("""
+            SELECT i.id,c.id AS child_id,c.display_name,n.id AS note_id,coalesce(n.status,'missing') AS status
+            FROM daily_note_inputs i JOIN children c ON (c.org_id,c.classroom_id)=(i.org_id,i.classroom_id)
+            LEFT JOIN daily_notes n ON (n.child_id,n.org_id,n.input_id)=(c.id,c.org_id,i.id)
+            WHERE i.org_id=:org AND i.id=ANY(CAST(:ids AS uuid[])) ORDER BY c.display_name,c.id
+        """), values).mappings():
+            views[row["id"]]["children"].append({k: row[k] for k in ("child_id", "display_name", "note_id", "status")})
+    return views
 
 
 def _sync_request(connection, note, req, change="received"):
@@ -191,7 +200,7 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
     proposed = False
     with transaction() as connection:
         children = classroom_children(user, body.classroom_id, connection=connection)["items"]
-        require_complete(user)
+        require_complete(user, connection)
         target = review.close_scope(connection, user, body.classroom_id, child_id) if closing else None
         child_ids = {child["id"] for child in children}
         memos, items = ([], []) if empty else (body.child_memos, body.activity_items)
@@ -258,9 +267,9 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
     return draft_view(entry), created or proposed
 
 
-def photos_by_input(connection, org_id, input_ids):
+def photos_by_note(connection, org_id, notes):
     entries = connection.execute(text("""SELECT id,classroom_id,note_date,activity_items FROM daily_note_inputs
-        WHERE org_id=:org AND id=ANY(:ids)"""), {"org": org_id, "ids": input_ids}).mappings().all()
+        WHERE org_id=:org AND id=ANY(:ids)"""), {"org": org_id, "ids": list({n["input_id"] for n in notes})}).mappings().all()
     covers = list({item["cover_photo_id"] for entry in entries for item in entry["activity_items"]
                    if item.get("cover_photo_id")})
     photos = photos_port.cover_photos(connection, org_id, covers)
@@ -268,8 +277,11 @@ def photos_by_input(connection, org_id, input_ids):
     result = {}
     for entry in entries:
         active = len(finished) != len(photos) and review.active(connection, entry["id"])
-        result[entry["id"]] = note_activities.note_photos(
-            entry["activity_items"], finished if active else photos, org_id, entry["classroom_id"], entry["note_date"])
+        for note in notes:
+            if note["input_id"] == entry["id"]:
+                result[note["id"]] = note_activities.note_photos(
+                    entry["activity_items"], finished if active else photos, org_id,
+                    entry["classroom_id"], entry["note_date"], note["child_id"])
     return result
 
 
@@ -317,7 +329,7 @@ def view(note, *, connection=None, requests=None, photos=None, user=None):
             if requests is None:
                 requests = _note_requests(connection, user, [note])
             if photos is None:
-                photos = photos_by_input(connection, note["org_id"], [note["input_id"]]).get(note["input_id"], [])
+                photos = photos_by_note(connection, note["org_id"], [note]).get(note["id"], [])
     result["photos"] = photos
     result["content"] = note_content(note["content"], {key: r for key, r in requests.items()
                                                     if r["child_id"] == note["child_id"]})
@@ -330,7 +342,7 @@ def view(note, *, connection=None, requests=None, photos=None, user=None):
 def regenerate(user, input_id, background_tasks):
     with transaction() as connection:
         input_in_scope(user, input_id, connection=connection)
-        require_complete(user)
+        require_complete(user, connection)
         values = {"id": input_id, "org": user.org_id}
         entry = connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org FOR UPDATE"),
                                    values).mappings().one()
@@ -383,19 +395,20 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
     with transaction() as connection:
         if classroom_id is not None and user.role != "parent":
             scope.classroom_in_scope(user, classroom_id, connection=connection)
+        gaps = missing_fields.for_class(connection, user, classroom_id, note_date)
         total = connection.scalar(text("SELECT count(*)" + query), values)
         pending = None if user.role == "parent" else pending_medications(connection, user.org_id, note_date, classroom_id, user=user)
         if values["offset"] >= total:
-            return {"items": [], "total": total, "page": page, "size": size, "pending_medication_count": pending}
+            return {"items": [], "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps}
         items = connection.execute(text("SELECT n.*" + query +
                                    f" ORDER BY n.created_at {direction}, c.created_at {direction},"
                                    f" c.id {direction}, n.id {direction} LIMIT :limit OFFSET :offset"),
                                    values).mappings().all()
         requests = _note_requests(connection, user, items)
-        photos = photos_by_input(connection, user.org_id, list({row["input_id"] for row in items}))
-        return {"items": [{**view(row, requests=requests, photos=photos.get(row["input_id"], [])),
+        photos = photos_by_note(connection, user.org_id, items)
+        return {"items": [{**view(row, requests=requests, photos=photos.get(row["id"], [])),
                            "input_id": row["input_id"]} for row in items],
-                "total": total, "page": page, "size": size, "pending_medication_count": pending}
+                "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps}
 
 
 def pending_medications(connection, org_id, note_date, classroom_id, *, user=None):
@@ -428,7 +441,7 @@ def _check_sources(user, content, child_id, connection):
                     line.key in ("medication", "pickup") and request["type"] != line.key):
                 raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.request_id")
         if line.source.type == "document":
-            row = documents_port.document_in_scope(user, line.source.document_id)
+            row = audit.document(connection, user, line.source.document_id, child_id)
             rooms = row["classroom_ids"]
             if rooms and child_room is None:
                 child_room = scope.child_in_scope(user, child_id, connection=connection)["classroom_id"]
@@ -468,7 +481,8 @@ def patch(user, note_id, body):
                "status": "ready" if body.confirm else ("needs_check" if remaining else "draft"),
                "actor": user.id if body.confirm else None, "at": datetime.now(KST) if body.confirm else None}).mappings().one()
         if updated["content"] != note["content"]:
-            record(connection, updated, "daily_note_edited", actor_id=user.id, from_status=note["status"])
+            audit.record_edit(connection, note, updated, user.id)
+        audit.resolved(connection, note, updated, user.id, body.resolved_checks)
         if note["status"] == "ready" and updated["status"] != "ready":
             record(connection, updated, "returned", actor_id=user.id, from_status="ready")
         if note["status"] == "needs_check" and updated["status"] == "draft":
@@ -514,6 +528,7 @@ def correct(user, note_id, body):
                "content": json.dumps(restore_supplies(body.content.model_dump(mode="json", exclude_none=True), [], [],
                    connection.scalar(text("SELECT supplies FROM daily_note_inputs WHERE id=:id"),
                                      {"id": note["input_id"]})))}).mappings().one()
+        audit.record_sent_version(connection, updated, now, body.reason_text, note)
         record(connection, updated, "daily_note_corrected", actor_id=user.id, from_status="sent",
                reason_text=body.reason_text, version=updated["version"])
         _notify_guardians(connection, updated, "note_corrected",
@@ -549,10 +564,11 @@ def send(user, body):
         for note in selected:
             validate_content(note["content"])
         now = datetime.now(KST)
+        snapshot = audit.care_snapshot(connection, entry, user) if selected else None
         for note in selected:
             connection.execute(text("UPDATE daily_notes SET status='sent', sent_at=:now,content=CAST(:content AS jsonb) WHERE id=:id AND org_id=:org"),
                                {"id": note["id"], "org": user.org_id, "now": now, "content": json.dumps(note["content"])})
-            record(connection, {**note, "status": "sent"}, "daily_note_sent", actor_id=user.id, from_status="ready")
+            audit.sent(connection, note, user.id, now, snapshot, entry["supplies"])
             _notify_guardians(connection, note, "note_sent", f"daily_note:{note['id']}", now)
         if not any(c["status"] != "sent" for c in batch_view(connection, entry["id"], user.org_id)["children"]):
             if review.active(connection, entry["id"]):

@@ -8,6 +8,7 @@ import httpx
 from app.core.account_auth import issue_scoped_token, read_scoped_token
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.core.request_id import log_failure
 
 AUTHORIZE_URL = "https://kauth.kakao.com/oauth/authorize"
 TOKEN_URL = "https://kauth.kakao.com/oauth/token"
@@ -54,8 +55,10 @@ def identity(code: str, redirect_uri: str, state: str, *, http=None) -> dict:
             raise ValueError("회원번호와 닉네임이 필요해요.")
         return {"kakao_id": str(data["id"]), "nickname": nickname}
     except httpx.HTTPStatusError as exc:
+        log_failure(exc, "kakao")
         if exc.response.status_code in (400, 401):
             raise ApiError(401, "KAKAO_AUTH_FAILED", "카카오 로그인을 다시 해 주세요.") from None
         raise ApiError(503, "KAKAO_UNAVAILABLE", "카카오 로그인이 잠시 어려워요.") from None
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        log_failure(exc, "kakao")
         raise ApiError(503, "KAKAO_UNAVAILABLE", "카카오 로그인이 잠시 어려워요.") from None

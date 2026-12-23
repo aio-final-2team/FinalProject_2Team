@@ -5,12 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
 from threading import Barrier
+from typing import get_args
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
 
 from agents import llm
+from app.api.schemas.actions import InboxFilter
 from app.api.schemas.agent_reviews import ReviewDecision
 from app.api.schemas.staff_instructions import StaffInstruction
 from app.core import config, users
@@ -18,7 +20,7 @@ from app.core.schedule import KST
 from app.mock import seed
 from app.modules.consultations import ports as schedule
 from app.modules.documents import reply_service
-from app.modules.orchestration import review_actions, staff_instructions
+from app.modules.orchestration import entry, review_actions, staff_instructions
 from app.modules.requests import commands, requests, runner
 from tests.integration.db.test_a_sources import upload
 from tests.integration.db.test_cards import BASE, auth
@@ -75,9 +77,9 @@ def scenario(seeded_db, monkeypatch):
     monkeypatch.setattr(llm.OpenAIModel, "json", model)
     parent = users.get_user(seed.PARENT)
 
-    def create(parts, *, proposal=None, concurrent=False, design="a"):
+    def create(parts, *, proposal=None, concurrent=False, design="a", **fields):
         key = str(uuid4())
-        plan.update(items=items(parts) if proposal is None else proposal)
+        plan.update(items=items(parts) if proposal is None else proposal, **fields)
         body = " ".join(part for _, part in parts)
         barrier = Barrier(2) if concurrent else None
 
@@ -108,13 +110,13 @@ def scenario(seeded_db, monkeypatch):
     return create, calls, questions, slots
 
 
-def results(engine, rid, *, notices=0):
+def results(engine, rid, *, notices=0, handoffs=()):
     with engine.connect() as conn:
         messages = commands.messages(conn, seed.ORG, rid)
         # 권한 밖 안내는 보호자 글 하나에 같은 종류를 한 번만 남긴다.
         assert [m["sender_type"] for m in messages] == ["user", *["agent"] * notices]
-        assert not conn.scalar(text("SELECT 1 FROM events WHERE request_id=:id AND detail ? 'handoff_reason'"),
-                               dict(id=rid))
+        assert conn.scalars(text("SELECT detail->>'handoff_reason' FROM events WHERE request_id=:id AND detail ? 'handoff_reason'"),
+                            dict(id=rid)).all() == list(handoffs)
         return conn.execute(text("""
             SELECT d.work_type,d.status,d.evidence_start,d.evidence_end,r.kind,r.payload,r.card_id,h.code
             FROM agent_dispatch d LEFT JOIN agent_reviews r ON r.dispatch_id=d.id
@@ -191,9 +193,8 @@ def test_m23_tool_failure_keeps_schedule(seeded_db, monkeypatch, scenario):
 
     monkeypatch.setattr(reply_service, "draft_answer", failed)
     rid = create(M23)
-    rows = results(seeded_db, rid)
-    assert [r.status for r in rows] == ["held", "done"]
-    assert [r.code for r in rows] == ["H2", None]
+    rows = results(seeded_db, rid, handoffs=["ai_failed"])
+    assert [(r.status, r.kind, r.code) for r in rows] == [("failed", "reply_draft", None), ("done", "needs_info", None)]
     assert rows[1].kind == "needs_info" and "다른" in rows[1].payload["text"]
 
 
@@ -223,9 +224,34 @@ def test_urgent_secondary_blocks_all_workers(seeded_db, scenario):
     create, _, questions, _ = scenario
     proposal = items(X15)
     proposal[-1]["risk_level"] = "urgent"
-    row, = results(seeded_db, create(X15, proposal=proposal))
-    assert (row.work_type, row.status, row.kind) == ("pickup", "escalated", "director_report")
+    rows = results(seeded_db, create(X15, proposal=proposal))
+    assert [(r.work_type, r.status, r.kind) for r in rows] == [
+        ("pickup", "escalated", "director_report"), ("inquiry", "done", "reply_draft"),
+        ("consultation", "done", "needs_info")]
+    assert (rows[0].evidence_start, rows[0].evidence_end) == (0, len(" ".join(s for _, s in X15)))
     assert not questions
+
+
+def test_urgent_complaint_reports_first_and_keeps_consultation(seeded_db, scenario):
+    create, calls, questions, _ = scenario
+    parts = [("complaint", "[TEST] 어제 친구가 밀어서 무릎을 다쳤는데 연락이 없었어요."), X14[1]]
+    rid = create(parts)
+    report, consult = results(seeded_db, rid)
+    assert (report.work_type, report.status, report.kind) == ("complaint", "escalated", "director_report")
+    assert (consult.work_type, consult.status, consult.kind, consult.code) == (
+        "consultation", "done", "needs_info", None)
+    assert report.card_id and not consult.card_id
+    assert len(calls) == 1 and not questions
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, rid)["status"] == "escalated"
+        assert conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid)) == 1
+    teacher = users.get_user(seed.TEACHER)
+    row, = [r for r in review_actions.listing(teacher, None, None, 1, 100)["items"]
+            if r["target"]["source_id"] == str(rid)]
+    linked = review_actions.decide(teacher, row["id"], ReviewDecision(action="create_followup", version=row["version"]))
+    with seeded_db.connect() as conn:
+        followup = commands.get_request(conn, seed.ORG, linked.followup_request_id)
+    assert (followup["type"], followup["body"]) == X14[1]
 
 
 def test_scope_hold_is_per_item(seeded_db, scenario):
@@ -322,3 +348,213 @@ def test_complaint_can_link_confirmed_consultation(seeded_db, scenario, entrypoi
             linked = commands.create_followup(conn, seed.ORG, key, confirmed_by=teacher.id)
             req = commands.get_request(conn, seed.ORG, linked)
             assert (req["type"], req["body"]) == ("consultation", X14[1][1])
+
+
+def staff_rows(client, path, rid, *, key="source_id"):
+    page = client.get(f"{BASE}/{path}", headers=auth(seed.TEACHER)).json()["items"]
+    return [r for r in page if str(r.get("target", r).get(key)) == str(rid)]
+
+
+@pytest.mark.parametrize("kind", ["inquiry", "consultation"])
+def test_chosen_type_differs_from_text(seeded_db, db_client, scenario, kind):
+    create, _, questions, _ = scenario
+    medicine, ride = "[TEST] 점심 뒤에 콧물약 3ml 부탁드려요.", "오늘은 삼촌이 4시에 데리러 가요."
+    proposal = [dict(work_type="medication", quote=medicine, medication_name="콧물약", medication_dose="3ml"),
+                dict(work_type="pickup", quote=ride, pickup_relation="삼촌", pickup_time="4시")]
+    rid = create([(kind, medicine), ("pickup", ride)], proposal=proposal)
+    rows = results(seeded_db, rid)
+    assert [(r.work_type, r.kind, r.status, bool(r.card_id)) for r in rows[:2]] == [
+        ("medication", "needs_info", "done", False), ("pickup", "needs_info", "done", False)]
+    assert (rows[2].work_type, rows[2].status, bool(rows[2].card_id)) == (kind, "done", True)
+    assert not questions
+    with seeded_db.connect() as conn:
+        req = commands.get_request(conn, seed.ORG, rid)
+        card, = conn.execute(text("SELECT kind,draft,check_result FROM cards WHERE request_id=:id"), dict(id=rid)).all()
+    assert (req["type"], req["status"]) == (kind, "awaiting_review")
+    assert card.kind == "reply_draft" and not card.draft.get("text") and "고른 종류" in str(card.check_result)
+    assert {r["target"]["work_type"] for r in staff_rows(db_client, "staff/reviews", rid)} == {"medication", "pickup"}
+    assert any(c["id"] == str(rows[2].card_id) for c in db_client.get(
+        f"{BASE}/cards?size=100", headers=auth(seed.TEACHER)).json()["items"])
+
+
+def test_notice_without_card_stays_in_teacher_reviews(seeded_db, db_client, scenario):
+    create, _, questions, _ = scenario
+    body = "[TEST] 내일부터 새 물통을 보내요."
+    rid = create([("inquiry", body)], proposal=[dict(work_type="inquiry", quote=body, intent="notice")], intent="notice")
+    row, = results(seeded_db, rid)
+    assert (row.work_type, row.status, row.kind, row.card_id) == ("inquiry", "done", "reply_draft", None)
+    assert not questions
+    review, = staff_rows(db_client, "staff/reviews", rid)
+    assert review["request_preview"] == body and "create_followup" not in review["allowed_actions"]
+    done = db_client.post(f"{BASE}/staff/reviews/{review['id']}/decisions", headers=auth(seed.TEACHER),
+                          json=dict(version=review["version"], action="confirm"))
+    assert done.status_code == 200, done.text
+    assert not staff_rows(db_client, "staff/reviews", rid)
+
+
+HURT = ("어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요.", "상담도 하고 싶어요.")
+
+
+@pytest.fixture
+def hurt(scenario):
+    """실제 모델처럼 함께 적은 상담까지 긴급으로 매긴다."""
+    urgent = dict(urgency="urgent", risk_level="urgent", risk_category="child_safety")
+    parts = list(zip(("complaint", "consultation"), HURT))
+    proposal = [dict(p, **urgent) for p in items(parts)]
+    return lambda: scenario[0](parts, proposal=proposal, topic_key="peer_conflict", **urgent)
+
+
+def test_consultation_in_urgent_complaint_is_on_teacher_list(db_client, hurt):
+    review, = staff_rows(db_client, "staff/reviews", hurt())
+    assert review["target"]["work_type"] == "consultation" and review["request_preview"] == HURT[1]
+    assert "create_followup" in review["allowed_actions"]
+
+
+@pytest.mark.parametrize("before", [0, 2], ids=["first", "repeated"])
+def test_director_gets_one_report_for_urgent_complaint(seeded_db, db_client, hurt, before):
+    for _ in range(before):
+        hurt()
+    rid = hurt()
+    with seeded_db.connect() as conn:
+        req = commands.get_request(conn, seed.ORG, rid)
+        cards = conn.execute(text("SELECT id,kind,draft FROM cards WHERE request_id=:id"), dict(id=rid)).all()
+        alerts = conn.execute(text("""
+            SELECT kind,recipient_id FROM notifications WHERE request_id=:id ORDER BY recipient_id
+        """), dict(id=rid)).all()
+    card, = cards
+    # 반복 민원이 겹쳐도 긴급이라는 사실과 원문은 그 한 장에 남는다.
+    assert card.kind == "director_report" and "긴급" in card.draft["summary"]
+    assert ("반복 민원" in card.draft["summary"]) == bool(before)
+    assert (req["status"], req["risk_level"], req["risk_category"]) == ("escalated", "urgent", "child_safety")
+    assert alerts == [("urgent_complaint", seed.TEACHER), ("urgent_complaint", seed.DIRECTOR)]
+    listed = db_client.get(f"{BASE}/cards?size=100", headers=auth(seed.DIRECTOR)).json()["items"]
+    assert [c["id"] for c in listed if c["id"] == str(card.id)] == [str(card.id)]
+    detail = db_client.get(f"{BASE}/cards/{card.id}", headers=auth(seed.DIRECTOR))
+    assert detail.status_code == 200 and all(part in detail.text for part in HURT)
+
+
+@pytest.mark.parametrize("kind,body", [("medication", "[TEST] 진통제 3ml 먹여 주세요. 어제 원에서 손을 다쳤어요."),
+                                       ("pickup", "[TEST] 아이가 다쳐서 할머니가 지금 데리러 가요.")])
+def test_urgent_care_report_opens_with_urgent_complaint(seeded_db, db_client, scenario, kind, body):
+    create, _, _, _ = scenario
+    urgent = dict(urgency="urgent", risk_level="urgent", risk_category="child_safety")
+    care, complaint = (create([(job, part)], proposal=[dict(work_type=job, quote=part)], **urgent)
+                       for job, part in ((kind, body), ("complaint", "[TEST] 아이가 다쳤어요.")))
+    for user in (seed.TEACHER, seed.DIRECTOR):
+        tabs = {}
+        for tab in ("", *(f"&filter={f}" for f in get_args(InboxFilter))):
+            page = db_client.get(f"{BASE}/cards?size=100{tab}", headers=auth(user))
+            assert page.status_code == 200, page.text
+            tabs[tab] = {c["request_id"]: c["request_type"] for c in page.json()["items"]}
+        both = {str(care): kind, str(complaint): "complaint"}
+        for tab in ("", "&filter=needs_review"):
+            assert both.items() <= tabs.pop(tab).items()
+        assert not any(both.keys() & rows for rows in tabs.values())
+
+
+@pytest.mark.parametrize("kind,body,name", [("medication", "[TEST] 해열제 3ml 먹여 주세요. 어제 원에서 손을 다쳤어요.", "투약"),
+                                            ("pickup", "[TEST] 아이가 다쳐서 이모가 지금 데리러 가요.", "귀가")])
+def test_director_is_told_once_about_urgent_care(seeded_db, db_client, scenario, kind, body, name):
+    create, _, _, _ = scenario
+
+    def alerts(rid):
+        with seeded_db.connect() as conn:
+            return conn.execute(text("""
+                SELECT kind,recipient_id,title,body,card_id,deliver_after=created_at AS now FROM notifications
+                WHERE request_id=:id ORDER BY recipient_id
+            """), dict(id=rid)).all()
+
+    plain = "[TEST] 점심 뒤에 부탁드려요."
+    quiet = create([(kind, plain)], proposal=[dict(work_type=kind, quote=plain)], urgency="normal")
+    assert [(a.kind, a.recipient_id) for a in alerts(quiet)] == [("care_requested", seed.TEACHER)]
+    rid = create([(kind, body)], proposal=[dict(work_type=kind, quote=body)], urgency="urgent", risk_level="urgent",
+                 risk_category="child_safety")
+    runner.run_request(rid)
+    teacher, director = alerts(rid)
+    assert (teacher.kind, teacher.recipient_id) == ("care_requested", seed.TEACHER)
+    assert (director.kind, director.recipient_id, director.title) == ("director_report", seed.DIRECTOR, "원장 보고 카드")
+    assert director.body == f"{name} 요청에 긴급한 내용이 있어요. 먼저 확인해 주세요." and body not in director.body
+    for user in (seed.TEACHER, seed.DIRECTOR):
+        first = db_client.get(f"{BASE}/cards?size=100", headers=auth(user)).json()["items"][0]
+        assert first["id"] == str(director.card_id) and first["is_urgent"]
+        detail = db_client.get(f"{BASE}/cards/{first['id']}", headers=auth(user))
+        assert body in detail.json()["request"]["body"]
+
+
+ASK = ("inquiry", "[TEST] 재원 신청은 종이 신청서도 가능한가요?")
+
+
+def inbox(engine, client, rid):
+    """담임 받은함 카드, 새 카드 알림을 받은 사람, 요청 상태"""
+    with engine.connect() as conn:
+        told = conn.scalars(text("SELECT recipient_id FROM notifications WHERE request_id=:id AND kind='new_card'"),
+                            dict(id=rid)).all()
+        status = conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid))
+    return staff_rows(client, "cards?size=100", rid, key="request_id"), told, status
+
+
+@pytest.fixture
+def broken(monkeypatch, scenario):
+    """분류 모델은 두고 답 작성 모델만 실패시킨다. fixed를 넣으면 다시 살아난다."""
+    works, state = llm.OpenAIModel.json, {}
+
+    def model(self, system, user):
+        if self.role != "SUPERVISOR" and not state.get("fixed"):
+            raise llm.ModelError("[TEST] 장애") from state.get("cause")
+        return works(self, system, user)
+
+    monkeypatch.setattr(llm.OpenAIModel, "json", model)
+    return state
+
+
+RIDE = ("pickup", "[TEST] 오늘 이모가 4시에 데리러 가요.")
+
+
+@pytest.mark.parametrize("parts,cause", [
+    *(pytest.param(parts, cause, id=f"{name}-{type(cause).__name__}") for name, parts in (("one", [ASK]), ("mixed", [ASK, RIDE]))
+      for cause in (None, ConnectionError(), TimeoutError())),
+    pytest.param([ASK, ("inquiry", "[TEST] 방학은 언제 시작하나요?")], None, id="two"),
+    pytest.param([("complaint", "[TEST] 안내가 늦어서 속상했어요.")], None, id="complaint")])
+def test_failed_answer_goes_to_teacher(seeded_db, db_client, scenario, broken, parts, cause):
+    broken["cause"] = cause
+    rid = scenario[0](parts, urgency="normal", risk_level="normal")
+    runner.run_request(rid)
+    (card,), told, status = inbox(seeded_db, db_client, rid)
+    assert (card["kind"], told, status) == ("reply_draft", [seed.TEACHER], "awaiting_review")
+    detail = db_client.get(f"{BASE}/cards/{card['id']}", headers=auth(seed.TEACHER))
+    assert runner.HANDOFF_FACTS["ai_failed"] in detail.text
+    with seeded_db.connect() as conn:
+        assert "director_report" not in conn.scalars(text(
+            "SELECT kind FROM agent_reviews WHERE incident_id=:id"), dict(id=rid)).all()
+
+
+def test_failed_slot_search_goes_to_teacher(seeded_db, db_client, scenario, monkeypatch):
+    def fail(*args):
+        raise ConnectionError("[TEST] 장애")
+
+    monkeypatch.setattr(schedule, "available", fail)
+    monkeypatch.setattr(schedule, "consult_slots", fail)
+    rid = scenario[0]([("consultation", "[TEST] 오늘 오후에 상담하고 싶어요.")], urgency="normal", risk_level="normal")
+    (card,), told, status = inbox(seeded_db, db_client, rid)
+    assert (card["kind"], told, status) == ("reply_draft", [seed.TEACHER], "awaiting_review")
+
+
+def test_failed_answer_is_sent_once(seeded_db, db_client, scenario, broken):
+    rid = scenario[0]([ASK, RIDE], urgency="normal", risk_level="normal")
+    (card,), _, _ = inbox(seeded_db, db_client, rid)
+    sent = db_client.post(f"{BASE}/cards/{card['id']}/decisions", headers=auth(seed.TEACHER), json=dict(
+        decision="edit_approve", version=card["version"], edited_content={"text": "[TEST] 종이 신청서도 가능해요."}))
+    assert sent.status_code == 200, sent.text
+    # 원장 화면에도 이 문의를 다시 처리할 항목이 없고, 재전달과 점검이 와도 답장·카드·알림은 그대로다.
+    listed = db_client.get(f"{BASE}/staff/reviews?size=100", headers=auth(seed.DIRECTOR)).json()["items"]
+    assert all(r["target"]["work_type"] == "pickup" and not r["allowed_actions"]
+               for r in listed if r["target"]["source_id"] == str(rid))
+    broken["fixed"] = True
+    runner.run_request(rid)
+    entry.sweep(datetime.now(KST) + timedelta(hours=1), "api")
+    _, told, status = inbox(seeded_db, db_client, rid)
+    assert (told, status) == ([seed.TEACHER], "sent_or_booked")
+    with seeded_db.connect() as conn:
+        assert conn.scalars(text("SELECT id::text FROM cards WHERE request_id=:id"), dict(id=rid)).all() == [card["id"]]
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id AND sender_id=:teacher"),
+                           dict(id=rid, teacher=seed.TEACHER)) == 1

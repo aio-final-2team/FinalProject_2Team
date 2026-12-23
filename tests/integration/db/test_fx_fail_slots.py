@@ -46,9 +46,9 @@ def test_one_consultation_one_result(seeded_db, schedule, mode, attempts):
         assert len(commands.messages(conn, ORG, rid)) == 1
         assert not conn.scalar(text("SELECT 1 FROM consultation_bookings WHERE request_id=:id"), dict(id=rid))
         count = conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid))
-        assert count == int(mode in ("slots", "empty"))
+        assert count == 1
         if mode in ("error", "timeout"):
-            assert row.kind == "director_report" and row.status == "held" and row.card_id is None
+            assert row.kind == "needs_info" and row.status == "failed" and row.card_id
             assert [h.code for r in results for h in r.holds] == ["H2"]
             assert not any(r.reports for r in results)
         elif mode == "empty":

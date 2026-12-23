@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import anyio
 from fastapi import BackgroundTasks
+from celery.schedules import crontab
 import pytest
 
 from app import worker
@@ -60,6 +61,7 @@ def test_mock_periodic_tasks_never_open_database(monkeypatch):
     assert worker.consultation_reminders.apply().get() == 0
     assert worker.expire_requests.apply().get() == 0
     assert worker.bus_auto_end.apply().get() == 0
+    assert worker.orphan_media.apply().get() == 0
     worker.daily_note_drafts.apply(args=[str(uuid4())]).get()
     worker.request_agent.apply(args=[str(uuid4())]).get()
 
@@ -68,22 +70,42 @@ def test_beat_intervals():
     entries = worker.celery_app.conf.beat_schedule
     assert {v["task"]: v["schedule"] for v in entries.values()} == {
         "yuchion.sweep": 300.0, "yuchion.deliver_notifications": 60.0, "yuchion.consultation_reminders": 60.0,
-        "yuchion.expire_requests": 60.0, "yuchion.bus_auto_end": 60.0}
+        "yuchion.expire_requests": 60.0, "yuchion.bus_auto_end": 60.0,
+        "yuchion.orphan_media": crontab(hour=5, minute=40)}  # 한국 시각. 디스크 스냅샷(04:30~05:30) 뒤
+    assert worker.celery_app.conf.timezone == "Asia/Seoul"
     assert {v["task"]: v["options"]["expires"] for v in entries.values()} == {
         "yuchion.sweep": 290, "yuchion.deliver_notifications": 55, "yuchion.consultation_reminders": 55,
-        "yuchion.expire_requests": 55, "yuchion.bus_auto_end": 55}
+        "yuchion.expire_requests": 55, "yuchion.bus_auto_end": 55, "yuchion.orphan_media": 3600}
     assert jobs.API_MAINTENANCE_INTERVAL == 300
 
 
 def test_media_notes_and_default_queues():
     router = worker.celery_app.amqp.Router()
-    for task, queue in (("yuchion.class_photo", "media"), ("yuchion.growth_video", "media"),
+    for task, queue in (("yuchion.class_photo", "media"), ("yuchion.growth_video", "video"),
                         ("yuchion.request_redraft", "default"), ("yuchion.consultation_note", "default"),
                         ("yuchion.daily_note_drafts", "notes"), ("yuchion.request_agent", "default"),
                         ("yuchion.sweep", "default"), ("yuchion.deliver_notifications", "default"),
                         ("yuchion.consultation_reminders", "default"), ("yuchion.expire_requests", "default"),
-                        ("yuchion.bus_auto_end", "default")):
+                        ("yuchion.bus_auto_end", "default"), ("yuchion.orphan_media", "default")):
         assert router.route({}, task)["queue"].name == queue
+
+
+def test_one_media_worker_takes_turns_between_photos_and_videos():
+    from kombu.utils.scheduling import cycle_by_name
+
+    turns = cycle_by_name(worker.celery_app.conf.broker_transport_options["queue_order_strategy"])(["media", "video"])
+    # 두 줄에 일이 남아 있는 동안 한쪽이 자리를 다 차지하지 않는다.
+    assert [turns.rotate(turns.consume(2)[0]) for _ in range(6)] == ["media", "video"] * 3
+
+
+def test_compose_workers_take_every_routed_queue():
+    import yaml
+
+    compose = yaml.safe_load((Path(__file__).resolve().parents[2] / "compose.yaml").read_text())
+    commands = [compose["services"][name]["command"] for name in ("worker", "worker-media")]
+    taken = [queue for command in commands for queue in command[command.index("-Q") + 1].split(",")]
+    conf = worker.celery_app.conf
+    assert sorted(taken) == sorted({conf.task_default_queue, *(r["queue"] for r in conf.task_routes.values())})
 
 
 @pytest.mark.parametrize("backend,run_in,warns", [("db", "worker", False), ("db", "api", True),
@@ -138,7 +160,8 @@ def test_worker_compose_shares_api_configuration_and_initializes_database_once()
     media = services["worker-media"]
     assert media["volumes"] == services["worker"]["volumes"]
     command = media["command"]
-    assert command[command.index("-Q")+1] == "media"
+    assert command[command.index("-Q")+1] == "media,video"
+    assert media["stop_grace_period"] in ("60s", "1m0s")
     assert command[command.index("-n")+1] == "media@%h"
     assert "--pool=threads" in command
     assert "--concurrency=" + os.getenv("MEDIA_WORKER_CONCURRENCY", "1") in command
@@ -199,3 +222,16 @@ def test_sweep_step_failure_does_not_skip_later_recovery(monkeypatch, caplog):
     assert published == [("daily_note", note_id), ("class_photo", photo_id)]
     assert expired == ["photo", "consultation", "care"]
     assert "unread_care" in caplog.text and "RuntimeError" in caplog.text and "private memo" not in caplog.text
+
+
+@pytest.mark.parametrize("queue,expected", [("default", [["준비"]]), ("media", [])])
+def test_only_the_inquiry_worker_reads_the_search_model_early(monkeypatch, queue, expected):
+    from types import SimpleNamespace
+    from app.modules.documents import embedding
+    seen, threads = [], []
+    monkeypatch.setattr(worker, "enabled", lambda: True)
+    monkeypatch.setattr(embedding, "embed", seen.append)
+    monkeypatch.setattr(worker, "Thread", lambda target, args, **kw: SimpleNamespace(start=lambda: (threads.append(kw), target(*args))))
+    monkeypatch.setattr(worker.celery_app.amqp.queues, "_consume_from", {queue: None})
+    worker.warm_search_model(SimpleNamespace(app=worker.celery_app))
+    assert seen == expected and all(kw["daemon"] for kw in threads)

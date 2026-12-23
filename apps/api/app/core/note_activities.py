@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from app.api.schemas.base import BaseModel as InputModel
 
 from agents import llm
+from agents.graphs import note_audit
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
@@ -59,9 +60,9 @@ def validate_covers(ids, photos, org_id, classroom_id, note_date):
                            problem="그 반·그 날짜의 삭제하지 않은 사진을 골라 주세요.")
 
 
-def note_photos(items, photos, org_id, classroom_id, note_date):
+def note_photos(items, photos, org_id, classroom_id, note_date, child_id):
     allowed = {str(p["id"]): p for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
-               and p["taken_on"] == note_date and p["status"] != "removed"}
+               and p["taken_on"] == note_date and p["status"] != "removed" and child_id not in p["hidden"]}
     result, seen = [], set()
     for item in items:
         key = str(item.get("cover_photo_id"))
@@ -176,15 +177,16 @@ def openai_suggest(payload, photos):
                 {"type": "image_url", "image_url": {
                     "url": "data:image/jpeg;base64," + base64.b64encode(photo_jpeg(photo)).decode("ascii")}},
             ])
-        client = OpenAI(timeout=llm.TIMEOUT_SECONDS, max_retries=0)
-        response = client.chat.completions.create(
-            model=llm.model_name("PHOTO"),
-            messages=[{"role": "system", "content": (
-                Path(llm.__file__).resolve().parent / "prompts/note_activities.md").read_text(encoding="utf-8")},
-                {"role": "user", "content": content}],
-            response_format={"type": "json_object"},
-        )
-        return json.loads(response.choices[0].message.content)
+        model = llm.model_name("PHOTO")
+        system = (Path(llm.__file__).resolve().parent / "prompts/note_activities.md").read_text(encoding="utf-8")
+        with llm.model_call(model, "PHOTO", system=system, user="".join(p.get("text", "") for p in content)) as call:
+            client = OpenAI(timeout=llm.TIMEOUT_SECONDS, max_retries=0)
+            response = client.chat.completions.create(
+                model=model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
+                response_format={"type": "json_object"},
+            )
+            return json.loads(call.chat_text(response))
     except Exception as error:  # noqa: BLE001 - 추적 오류에도 원문·이미지·모델 답을 남기지 않아요
         raise llm.ModelError(type(error).__name__) from None
 
@@ -241,11 +243,13 @@ def normalize_suggestions(answer, payload):
             or (s == "photo" and item.photo_ids))))
         if not set(item.sources).intersection(("teacher_text", "daily_record")):
             item.confirmed = False
-        # 확인된 후보에는 안내를 붙이지 않고, 확인 안 된 후보에는 안내가 꼭 있게 해요.
-        item.check_note = None if item.confirmed else ((item.check_note or "").strip() or CHECK_NOTE)
         activities.append(item)
     if not activities:
         raise ValueError("활동 후보가 없어요.")
+    note_audit.candidates(activities, CHECK_NOTE)
+    # 확인된 후보에는 안내를 붙이지 않고, 확인 안 된 후보에는 안내가 꼭 있게 해요.
+    for item in activities:
+        item.check_note = None if item.confirmed else ((item.check_note or "").strip() or CHECK_NOTE)
     used = {str(p) for item in activities for p in item.photo_ids}
     return ActivitySuggestions(activities=activities, unused_photo_ids=[p for p in payload["photo_ids"] if p not in used])
 

@@ -65,7 +65,7 @@ def test_reply_keeps_teacher_literal_in_saved_output(db_client, seeded_db, monke
     monkeypatch.setattr(writing, 'OpenAIModel', Model)
     monkeypatch.setattr(supervisor, 'OpenAIModel', Model)
     monkeypatch.setattr(reply._Model, 'json', lambda self, system, user: Model(self.role).json(system, user))
-    monkeypatch.setattr(answer, 'references', lambda _: {})
+    monkeypatch.setattr(answer, 'references', lambda req, **_: {})
     monkeypatch.setattr(agent_stub, 'prefetch_public', lambda *a, **kw: {})
     with seeded_db.begin() as conn:
         if design == 'a':

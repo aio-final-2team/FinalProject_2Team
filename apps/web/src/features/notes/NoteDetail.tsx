@@ -4,7 +4,7 @@ import { QueryState } from "@/components/QueryState";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
-import { useChildren, useNotes, usePatchNote } from "@/api/notes";
+import { useChildren, useNotePage, usePatchNote } from "@/api/notes";
 import { CorrectSheet } from "./CorrectSheet";
 import { useSession } from "@/app/session";
 import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
@@ -13,20 +13,20 @@ import { useRecords } from "@/features/records/store";
 import { fmtDateTime } from "@/domain/datetime";
 import { careStatusText } from "@/domain/notes";
 import { useCareRequests } from "@/api/care";
-import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type MissingField, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { MissingHint } from "./MissingFields";
 import { NotePhotos } from "./NotePhotos";
-import { SymbolMark } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
-import { AiName, SourceChips } from "@/components/AiNote";
+import { AiLog, CheckLine, SourceChips } from "@/components/AiNote";
 
-/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '검사 AI'로 부르지 않는다 */
+/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '알림장 AI'로 부르지 않는다 */
 const isCare = (c: OpenCheck) => c.item_key === "medication" || c.item_key === "pickup";
 
-/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 자료 AI가 쓴다 */
+/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 알림장 AI가 쓴다 */
 function lineSource(it: NoteItem): { source?: string; ai?: string } {
   if (it.source.type === "document") return { source: it.source.document_title ?? "원 자료" };
   if (it.source.type === "request") return { source: "보호자 요청" };
-  if (it.key === "child") return { source: "관찰 기록", ai: "자료 AI" };
+  if (it.key === "child") return { source: "관찰 기록" }; /* 12/18: 줄마다 AI 이름은 붙이지 않고 맨 아래 접은 기록에서 보여 준다 */
   if (COMMON_KEYS.includes(it.key)) return { source: "반 공통" };
   return { source: "선생님 입력" };
 }
@@ -48,7 +48,7 @@ function CareOriginal({ requestId, label }: { requestId: string; label: string }
 }
 
 /**
- * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 검사 AI가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
+ * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 알림장 AI가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
  * AI 초안 테두리(디자인 시스템 7.16), 확인하면 ready, 보내기 전까지 되돌릴 수 있다.
  */
 export function NoteDetail() {
@@ -56,10 +56,10 @@ export function NoteDetail() {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
-  const notes = useNotes(cid, date);
+  const notes = useNotePage(cid, date);
   const kids = useChildren(cid);
   const names = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name])), [kids.data]);
-  const note = notes.data?.find((n) => n.id === noteId);
+  const note = notes.data?.items.find((n) => n.id === noteId);
 
   if (notes.isLoading || (notes.isError && notes.data === undefined))
     return (
@@ -76,10 +76,10 @@ export function NoteDetail() {
         </Link>
       </div>
     );
-  return <Detail key={note.id} note={note} notes={notes.data!} name={names[note.child_id] ?? "아이"} names={names} />;
+  return <Detail key={note.id} note={note} notes={notes.data!.items} missing={notes.isError ? undefined : notes.data?.missing_fields?.[note.child_id]} name={names[note.child_id] ?? "아이"} names={names} />;
 }
 
-function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNote[]; name: string; names: Record<string, string> }) {
+function Detail({ note, notes, name, names, missing }: { missing?: MissingField[]; note: DailyNote; notes: DailyNote[]; name: string; names: Record<string, string> }) {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
@@ -108,13 +108,15 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
   const { records } = useRecords(cid, date);
   const entries = records[note.child_id] ?? [];
 
-  const save = (body: Parameters<typeof patch.mutate>[0]["body"], done?: string) =>
+  /* 화면의 글은 저장된 뒤에만 바꾼다(after). 실패했는데 고친 글이 보이면 저장된 줄 알고 옛 글을 확인하게 된다 */
+  const save = (body: Parameters<typeof patch.mutate>[0]["body"], done?: string, after?: () => void) =>
     patch.mutate(
       { id: note.id, body },
       {
         onSettled: () => { lock.current = false; },
         onSuccess: () => {
           setErr("");
+          after?.();
           if (done) toast({ kind: "ok", title: done });
         },
         onError: (e) => setErr(e instanceof ApiError ? e.message : "저장하지 못했어요. 다시 눌러 주세요."),
@@ -125,8 +127,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
   const removeSentence = (c: OpenCheck) => {
     if (isCare(c)) return;
     const nextItems = items.map((it) => (it.key === c.item_key && c.sentence ? { ...it, value: it.value.replace(c.sentence, "").replace(/\s{2,}/g, " ").trim() } : it));
-    setItems(nextItems);
-    save({ content: { items: nextItems }, resolved_checks: [c.id] }, "문장을 뺐어요");
+    save({ content: { items: nextItems }, resolved_checks: [c.id] }, "문장을 뺐어요", () => setItems(nextItems));
   };
   const keep = (c: OpenCheck) => save({ resolved_checks: [c.id] }, "확인할 곳을 해결했어요");
   /* 짚은 줄을 고치기 상태로 열고 입력칸에 커서를 둔다(#407 '답 한 줄 쓰기' 동작). 아이 메모 줄이 빠졌으면 빈 줄을 하나 연다 */
@@ -149,6 +150,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
     if (added && editing !== null) setItems(items.filter((_, j) => j !== editing));
     setAdded(false);
     setEditing(null);
+    setErr("");
   };
   /* 빠진 보호자 요청은 요청 원문을 읽어 그 줄(귀가·투약·오늘 하루)로 넣는다 */
   const missed = open.find((c) => c.kind === "request_missed" && c.request_id);
@@ -162,15 +164,15 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
     if (!body) return;
     const label = c.item_key === "pickup" ? "귀가" : c.item_key === "medication" ? "투약" : "보호자 요청";
     const nextItems = [...items, { key: c.item_key, label, value: body, source: { type: "request" as const, request_id: c.request_id ?? null } }];
-    setItems(nextItems);
-    save({ content: { items: nextItems }, resolved_checks: [c.id] }, `${label} 줄을 넣었어요`);
+    save({ content: { items: nextItems }, resolved_checks: [c.id] }, `${label} 줄을 넣었어요`, () => setItems(nextItems));
   };
   const saveEdit = (i: number) => {
     const nextItems = items.map((it, j) => (j === i ? { ...it, value: draftText.trim() } : it));
-    setItems(nextItems);
-    setEditing(null);
-    setAdded(false);
-    save({ content: { items: nextItems }, resolved_checks: open.filter((c) => c.item_key === items[i].key).map((c) => c.id) }, "고친 내용을 저장했어요");
+    save({ content: { items: nextItems }, resolved_checks: open.filter((c) => c.item_key === items[i].key).map((c) => c.id) }, "고친 내용을 저장했어요", () => {
+      setItems(nextItems);
+      setEditing(null);
+      setAdded(false);
+    });
   };
   /* 확인·확인 취소·되돌리기가 같은 순간 두 번 눌려도 요청은 한 번만 보낸다(알림장 이력이 불어나지 않게) */
   const lock = useRef(false);
@@ -279,6 +281,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         title={`${name} 알림장`} sub={<>{user?.display_name} · {dateLabel(note.note_date)} · <span className={`font-bold ${st.cls}`}>{st.label}</span></>} />
       {/* 12/08 성주·시안 35: 넘길수록 바뀌는 '1 / 3' 대신 남은 아이 수를 고정 표현으로 */}
       {remaining > 0 && <p className="mb-3 mt-2 w-fit rounded-md bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">{note.status === "needs_check" || flaggedLeft ? `먼저 확인할 아이 ${remaining}명 남음` : `확인 전 ${remaining}명 남음`}</p>}
+      <MissingHint fields={missing} />
       <div className="mb-4" />
       {undo && (
         <div role="status" className="m-fade mb-4 flex items-center justify-between gap-2 rounded-xl bg-tint px-3.5 py-3 text-callout text-ink">
@@ -289,14 +292,11 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
 
       {open.length > 0 && (
         <section className="mb-4 grid gap-2">
-          <div className="flex items-end justify-between gap-3 px-1">
-            <h2 className="shrink-0 font-display text-[18px] font-bold">{open.every(isCare) ? "선생님 확인" : "검사 AI가 짚은 곳"}</h2>
-            <span className="truncate text-footnote font-semibold text-ink2">{open.length}개 남음{open.length > topChecks.length ? ` · 본문에 ${open.length - topChecks.length}개 표시` : ""}</span>
-          </div>
+          {/* 12/18 성주: 맨 위는 확인할 것 한 문장만(AI 이름 없이). 어떤 AI가 짚었는지는 맨 아래 접은 기록 */}
+          <CheckLine>{open.every(isCare) ? "보호자 요청과 처리 상태를 확인해 주세요." : `표시한 문장 ${open.length}곳을 확인해 주세요.`}{open.length > topChecks.length ? ` 본문에 ${open.length - topChecks.length}곳 더 있어요.` : ""}</CheckLine>
           {topChecks.map((c) => (
             <div key={c.id} className="grid gap-2 rounded-[22px] bg-card p-3 shadow-card">
               <div className="flex gap-2">
-                {!isCare(c) && <SymbolMark motion="blink2" className="mt-0.5 size-6 shrink-0" />}
                 <div className="grid min-w-0 flex-1 gap-2">
                   {isCare(c) && <span className="inline-flex h-5 w-fit items-center gap-1 rounded-[6px] bg-g pl-1 pr-1.5 text-caption font-bold text-ink2"><Icon name={c.item_key === "pickup" ? "handover" : "medication"} className="size-3.5" />{c.item_key === "pickup" ? "귀가 요청" : "투약 요청"}</span>}
                   {checkBody(c)}
@@ -309,16 +309,12 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
 
       <h2 className="mb-2.5 px-1 font-display text-[18px] font-bold">보호자에게 이렇게 보여요</h2>
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
-        <div className="flex flex-wrap items-center gap-2 text-footnote text-ink2">
-          <AiName>자료 AI</AiName>
-          <span>아이별 글 초안을 준비했어요</span>
-        </div>
         <NotePhotos photos={note.photos} teacher preview />
         {!!note.photos?.length && <p className="mb-2 text-caption text-ink2">{notes.length}가정 알림장에 같이 들어가는 대표 사진이에요.</p>}
         {items.map((it, i) => {
           return (
             <div key={i} className={`py-2.5 ${i ? "border-t border-sep" : ""}`}>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-footnote font-semibold text-ink2">{it.key === "child" ? `${name} 이야기` : itemLabel(it)}</span>
                 {careStatusText(it) && <span className="rounded-md bg-tint px-1.5 text-caption font-bold text-accent-ink">{careStatusText(it)}</span>}
                 <span className="ml-auto" />
@@ -343,14 +339,16 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
                     onChange={(e) => setDraftText(e.target.value)}
                     rows={3}
                     autoFocus
+                    readOnly={patch.isPending}
                     aria-label={`${itemLabel(it)} 고치기`}
                     className="resize-none rounded-md border-[1.5px] border-accent bg-card px-3 py-2 text-body outline-none shadow-[0_0_0_3px_var(--tint)]"
                   />
+                  {err && <p role="alert" className="text-footnote font-medium text-danger">{err}</p>}
                   <div className="flex justify-end gap-2">
-                    <SubButton small tone="gray" onClick={cancelEdit}>
+                    <SubButton small tone="gray" onClick={cancelEdit} disabled={patch.isPending}>
                       취소
                     </SubButton>
-                    <SubButton small onClick={() => saveEdit(i)} disabled={!draftText.trim()}>
+                    <SubButton small onClick={() => saveEdit(i)} disabled={patch.isPending || !draftText.trim()}>
                       저장
                     </SubButton>
                   </div>
@@ -360,7 +358,6 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
                   <p className="mt-0.5 text-body">{marked(noMd(it.value), open.filter((c) => c.item_key === it.key && c.sentence && it.value.includes(c.sentence)).map((c) => noMd(c.sentence!)))}</p>
                   {open.filter((c) => c.item_key === it.key && inline(c)).map((c) => (
                     <div key={c.id} className="relative mt-2 grid gap-2 rounded-xl bg-lav-tint p-3 before:absolute before:-top-1.5 before:left-5 before:size-3 before:rotate-45 before:bg-lav-tint">
-                      {!isCare(c) && <AiName motion="blink2">검사 AI</AiName>}
                       {checkBody(c)}
                     </div>
                   ))}
@@ -387,7 +384,12 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
           )}
         </div>
       </details>
-      {err && (
+      <AiLog className="mt-3" steps={[
+        ...(note.photos?.length ? [{ who: "사진 AI", did: <>반 활동 대표 사진 {note.photos.length}장을 골랐어요.</> }] : []),
+        { who: "알림장 AI", did: <>관찰 기록으로 {name} 이야기 초안을 썼어요.</> },
+        { who: "알림장 AI", did: open.some((c) => !isCare(c)) ? <>기록과 대조해 확인할 곳 {open.filter((c) => !isCare(c)).length}곳을 짚었어요.</> : <>기록과 대조해 검사를 마쳤어요.</> },
+      ]} />
+      {err && editing === null && (
         <p role="alert" className="mt-2 text-footnote font-medium text-danger">
           {err}
         </p>
@@ -401,13 +403,13 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         </div>
       )}
       {!locked && (
-        <Dock reason={open.length ? `확인할 곳 ${open.length}개를 먼저 정리해 주세요` : note.status === "ready" ? "확인했어요. 반 전체를 보낼 때 함께 나가요" : undefined} reasonIcon={open.length ? "lock" : "check"}>
+        <Dock reason={open.length ? `확인할 곳 ${open.length}개를 먼저 정리해 주세요` : note.status === "ready" ? "확인했어요. 반 전체를 보낼 때 함께 나가요" : editing !== null ? "고치던 글을 먼저 저장하거나 취소해 주세요" : undefined} reasonIcon={open.length || note.status !== "ready" ? "lock" : "check"}>
           {note.status === "ready" ? (
             <SubButton tone="gray" className="h-[52px] w-full" disabled={patch.isPending} onClick={() => once(() => save({ confirm: false }, "확인을 취소했어요"))}>
               확인 취소하기
             </SubButton>
           ) : (
-            <PrimaryButton disabled={open.length > 0} loading={patch.isPending} onClick={confirm}>
+            <PrimaryButton disabled={open.length > 0 || editing !== null} loading={patch.isPending} onClick={confirm}>
               {next ? "확인하고 다음 아이" : "확인하기"}
             </PrimaryButton>
           )}

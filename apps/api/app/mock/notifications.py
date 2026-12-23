@@ -10,6 +10,7 @@ from app.core.schedule import deliver_after
 from app.core.errors import ApiError
 from app.mock import store, notification_settings
 from app.mock.records import Notification
+from app.mock import note_delivery
 
 
 
@@ -51,6 +52,11 @@ def notify_event(ev, req, card):
                 if guardian and guardian.role == "parent" and guardian.is_active:
                     create(ev, guardian_id, "note_corrected", subject_id=note.id,
                            dedupe_key=f"daily_note_corrected:{note.id}:{note.version}:{guardian_id}")
+        return
+    if req.type == "consultation" and ev.action == "cancelled":
+        from app.mock import consultation_cancellation
+
+        consultation_cancellation.notify(ev, req)
         return
     if req.type == "consultation" and (
         (ev.action == "created" and card and card.kind == "consult_slots" and not card.assignee_id)
@@ -101,7 +107,7 @@ def notify_event(ev, req, card):
             booking = store.confirmed_booking_of(req.id)
             if booking:
                 kind = "consultation_booked"
-                body = consultation_booking_body(booking.period["start"], booking.period["end"])
+                body = consultation_booking_body(**booking.period, mode=booking.mode)
         if ev.to_status == "on_hold":
             body += f" · 예정일 {card.hold_until}"
         if ev.action == "dismissed":
@@ -143,6 +149,7 @@ def visible(user):
         for n in items:
             if n.status == "pending":
                 n.status, n.sent_at = "sent", store.now()
+                note_delivery.record(n, "sent")
         return items
 
 

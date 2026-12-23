@@ -4,6 +4,7 @@ from typing import get_args
 
 from sqlalchemy import text
 
+from app.modules.consultations import bookings, slot_audit
 from app.api.labels import parent_label, staff_label
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
@@ -13,8 +14,9 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as card_commands
-from app.modules.consultations import commands as schedule
+from app.modules.consultations import cancellation, commands as schedule
 from app.modules.requests import care, commands, ports, supervisor
 from app.modules.requests.commands import set_status
 from app.modules.requests.events import record
@@ -26,53 +28,90 @@ def _lock(connection, request_id):
 
 
 def mixed_items(kind, body, proposal):
-    """한 보호자 글을 빠짐없이 인용한 복수 유형만 받는다. 대상과 권한은 접수에서 가져온다."""
+    """한 보호자 글에 섞인 업무를 순서대로 나눈다. 대상과 권한은 접수에서 가져온다.
+
+    인사말·이음말이 인용에서 빠져도 이웃한 업무에 붙여 원문을 잃지 않는다. 긴급은 글 전체를 한 항목으로 먼저 보고하고
+    함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다. 고른 종류의 업무가 글에 없어도 접수 종류는 바꾸지 않고,
+    글에 있는 업무를 따로 남긴다. by_hand는 AI를 부르지 않고 담임에게 맡기는 까닭이다.
+    """
     whole = supervisor.validate_proposal(kind, body, proposal)
     parts = proposal.get("items")
     parts = parts if isinstance(parts, list) else []
-    if whole["urgency"] == "urgent" or supervisor.child_harm(body) or any(
-            isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts]):
+    urgent = whole["urgency"] == "urgent" or supervisor.child_harm(body) or any(
+        isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
+    if urgent:
         whole["urgency"] = "urgent"
-        return whole, []
-    masked, end, items = supervisor.safe_body(body), getattr(body, "latest_start", 0), []
+    masked, first, starts = supervisor.safe_body(body), getattr(body, "latest_start", 0), []
+    end = first
     for p in parts:
         if not isinstance(p, dict) or p.get("work_type") not in get_args(RequestType):
             return whole, []
-        job, quote = p["work_type"], p.get("quote")
+        quote = p.get("quote")
         start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
-        if start < 0 or masked[end:start].strip():
+        if start < 0:
             return whole, []
+        starts.append(start)
         end = start + len(quote)
-        fields = supervisor.validate_proposal(job, body[start:end], p)
-        if fields["urgency"] == "urgent":
-            return dict(whole, urgency="urgent"), []
-        if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
+    items, begin = [], first
+    for i, (p, start) in enumerate(zip(parts, starts, strict=True)):
+        job, quote = p["work_type"], p["quote"]
+        end = start + len(quote) if i + 1 < len(parts) else len(masked.rstrip())
+        begin += len(masked[begin:end]) - len(masked[begin:end].lstrip())
+        fields = supervisor.validate_proposal(job, body[begin:end], p)
+        if "urgent" in (fields["urgency"], p.get("risk_level"), p.get("urgency")):
+            fields["urgency"] = whole["urgency"] = "urgent"
+            urgent = True
+        if not urgent and whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
             fields["risk_level"] = "uncertain"
         if job in CARE_REQUEST_TYPES:
             from app.modules.requests.care_read import quoted_values
             keys = ("pickup_relation", "pickup_time") if job == "pickup" else MEDICATION_FIELDS
             values = quoted_values(quote, p, keys)
             # 이력에는 글이나 약 이름 대신 검증한 인용 위치만 남긴다.
-            fields["care_spans"] = [(i, i+len(v)) for v in values.values() if (i := quote.find(v)) >= 0]
-        items.append((job, (start, end), fields))
+            fields["care_spans"] = [(start - begin + i, start - begin + i + len(v))
+                                    for v in values.values() if (i := quote.find(v)) >= 0]
+        items.append((job, (begin, end), fields))
+        begin = end
     jobs = {job for job, _, _ in items}
-    if len(jobs) < 2 or kind not in jobs or masked[end:].strip():
+    if jobs <= {kind}:
         return whole, []
+    if urgent:
+        # 원장은 글 전체를 첫 항목으로 한 번만 보고받는다. 한 항목에서만 드러난 위험도 그 보고에 올린다.
+        # 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
+        danger = next((c for p in parts if p.get("risk_level") == "urgent"
+                       and isinstance(c := p.get("risk_category"), str) and c in supervisor.RISK_CATEGORIES), None)
+        if danger and whole.get("risk_level", "urgent") != "urgent":
+            whole.update(risk_level="urgent", risk_category=danger, out_of_scope_kind=None)
+        others = [(job, span, dict(fields, by_hand="urgent", intent="ask"))
+                  for job, span, fields in items if job != kind and not fields["out_of_scope_kind"]]
+        return whole, [(kind, (0, len(body)), whole), *others] if others else []
     if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in items):
         return whole, []
+    if kind not in jobs:
+        if any(f["out_of_scope_kind"] for _, _, f in items):
+            return whole, []
+        whole["intent"] = "ask"
+        # 문의와 민원은 둘 다 답장 한 장으로 답한다. 고른 종류의 카드에서 답을 쓰고 글의 종류는 확인 항목으로만 남긴다.
+        answers = [span for job, span, _ in items if job in RECLASSIFY_TYPES] if kind in RECLASSIFY_TYPES else []
+        items = [(job, span, dict(f, by_hand="answered") if answers and job in RECLASSIFY_TYPES else f)
+                 for job, span, f in items]
+        span = (answers[0][0], answers[-1][1]) if answers else (first, len(body))
+        own = whole if answers or kind in CARE_REQUEST_TYPES else dict(whole, by_hand="mismatch")
+        return whole, [*items, (kind, span, own)]
     primary = [f for job, _, f in items if job == kind]
     whole["intent"] = "ask" if any(f["intent"] == "ask" for f in primary) else "notice"
     return whole, items
 
 
 def create(user, *, background_tasks, client_request_id, type, body, child_id, previous_request_id, trace_id,
-           pickup_guardian_id=None, source_note_id=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, **care_fields):
     design = config.settings.agent_design
     with transaction() as connection:
         req, created = commands.intake(
             connection, user, design=design, client_request_id=client_request_id, type=type, body=body,
             child_id=child_id, previous_request_id=previous_request_id, trace_id=trace_id,
-            pickup_guardian_id=pickup_guardian_id, source_note_id=source_note_id, **care_fields)
+            pickup_guardian_id=pickup_guardian_id, source_note_id=source_note_id, consult_mode=consult_mode,
+            **care_fields)
     if not created or design == "a":
         return req, created
     if req["type"] not in CARE_REQUEST_TYPES:
@@ -159,11 +198,20 @@ def _expire(connection, req):
 
 
 def _hold_until(connection, req):
-    return connection.scalar(text("""
-        SELECT hold_until FROM cards WHERE request_id=:id AND org_id=:org AND status='on_hold'
-          AND (kind<>'director_report' OR :type<>'consultation')
-        ORDER BY created_at,id LIMIT 1
-    """), {"id": req["id"], "org": req["org_id"], "type": req["type"]})
+    return _hold_untils(connection, [req]).get(req["id"])
+
+
+def _hold_untils(connection, requests):
+    """보류한 요청마다 다시 볼 날. 목록은 요청 수만큼 묻지 않고 한 번에 읽어요."""
+    if not requests:
+        return {}
+    return dict(connection.execute(text("""
+        SELECT DISTINCT ON (c.request_id) c.request_id,c.hold_until
+        FROM cards c JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
+        WHERE c.org_id=:org AND c.request_id=ANY(CAST(:ids AS uuid[])) AND c.status='on_hold'
+          AND (c.kind<>'director_report' OR r.type<>'consultation')
+        ORDER BY c.request_id,c.created_at,c.id
+    """), {"org": requests[0]["org_id"], "ids": [str(r["id"]) for r in requests]}).all())
 
 
 def sweep_expired_requests():
@@ -208,11 +256,45 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
         if explicit.get("weekdays") and day.weekday() not in explicit["weekdays"]:
             continue
         candidates.extend(slots.find_consult_slots(connection, teacher, day, org_id=org, request_id=req["id"],
-                                                    now=now, rules=rules, preference=ranking))
+                                                    now=now, rules=rules, preference=ranking,
+                                                    mode=req.get("consult_mode")))
         if len(candidates) >= count and not ranking:
             break
     ranked = sorted(candidates, key=slots.preference_key(ranking, now))[:count]
-    return [dict(row, teacher_id=teacher) for row in ranked]
+    return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in ranked), explicit, ranking)
+
+
+def reoffer_candidates(connection, req, card, dispatch_ids, now, preference):
+    """A의 새 후보를 찾고, 희망 시간을 묻는 카드를 만들거나 닫아요. 카드를 잠그니 시간 후보를 잠그기 전에 불러요."""
+    from agents.graphs.role_tools import slot_question
+    from app.modules.cards import commands as cards
+    from app.modules.cards.cards import touch
+    from app.modules.orchestration.interfaces import CardDraft
+
+    if len(dispatch_ids) != 1:
+        raise ApiError(409, "INVALID_TRANSITION")
+    org, key = req["org_id"], dispatch_ids[0]
+    candidates = _slot_candidates(connection, req, card["assignee_id"], now, preference)
+    if question := slot_question(candidates):
+        cards.save_review(connection, org, key, CardDraft("needs_info", "consultation", {"text": question}))
+    else:
+        for review in cards.reviews(connection, org, key):
+            if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
+                old = cards.get_card(connection, org, review["card_id"], lock=True)
+                if old["status"] in ("pending", "in_review", "unassigned"):
+                    touch(connection, old, "rejected")
+    return candidates
+
+
+def reoffer(connection, req, card, candidates, *, preferred_times, round_no):
+    """옛 후보를 버리고 새 후보를 내요. candidates는 A에서 미리 찾은 후보이고, None이면 여기서 찾아요."""
+    from app.modules.consultations import slots as timetable
+
+    org = req["org_id"]
+    if candidates is None:
+        schedule.discard_slots(connection, org, card["id"])
+        return timetable.propose_slots(connection, req, card, card["assignee_id"], round_no, preferred_times=preferred_times)
+    return [dict(id=value, status="proposed") for value in schedule.repropose_slots(connection, org, card["id"], candidates)]
 
 
 def choices(user, request_id, body):
@@ -222,6 +304,7 @@ def choices(user, request_id, body):
     from app.modules.consultations.bookings import lock_resources
     from app.modules.orchestration import store
 
+    candidates = None
     with transaction() as connection:
         initial = scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"
@@ -230,7 +313,7 @@ def choices(user, request_id, body):
             if initial["type"] != "consultation" or initial["status"] != "needs_info":
                 raise ApiError(409, "INVALID_TRANSITION")
             now = datetime.now(KST)
-            preference = timetable.read_preference(body.preferred_times, now) or {}
+            preference = timetable.read_preference(timetable.nameless(connection, initial, body.preferred_times), now) or {}
         req = _lock(connection, request_id)
         if repropose:
             # 만료 처리도 카드를 잠그므로 먼저 재개 가능한 상담까지 배정 ID 순으로 잠근다.
@@ -256,26 +339,9 @@ def choices(user, request_id, body):
             SELECT detail->>'preferred_times' FROM events
             WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
         """), dict(id=request_id, card=card["id"]))
-        teacher = card["assignee_id"]
         if repropose and not repeat:
-            from agents.graphs.role_tools import slot_question
-            from app.modules.cards import commands as cards
-            from app.modules.cards.cards import touch
-            from app.modules.orchestration.interfaces import CardDraft
-
             keys = [link.dispatch_id for link in links if link.id == card["id"]]
-            if len(keys) != 1:
-                raise ApiError(409, "INVALID_TRANSITION")
-            key = keys[0]
-            candidates = _slot_candidates(connection, req, teacher, now, preference)
-            if question := slot_question(candidates):
-                cards.save_review(connection, user.org_id, key, CardDraft("needs_info", "consultation", {"text": question}))
-            else:
-                for review in cards.reviews(connection, user.org_id, key):
-                    if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
-                        old = cards.get_card(connection, user.org_id, review["card_id"], lock=True)
-                        if old["status"] in ("pending", "in_review", "unassigned"):
-                            touch(connection, old, "rejected")
+            candidates = reoffer_candidates(connection, req, card, keys, now, preference)
         current_round = connection.scalar(text("SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"),
                                           {"id": card["id"]})
         slots = connection.execute(text("""
@@ -285,13 +351,8 @@ def choices(user, request_id, body):
         if repeat:
             slots = [dict(id=row["id"], status=row["status"]) for row in slots]
         elif body.none_fit:
-            if is_a:
-                ids = schedule.repropose_slots(connection, user.org_id, card["id"], candidates)
-                slots = [dict(id=value, status="proposed") for value in ids]
-            else:
-                schedule.discard_slots(connection, user.org_id, card["id"])
-                slots = timetable.propose_slots(connection, req, card, teacher, current_round + 1,
-                                                 preferred_times=body.preferred_times)
+            slots = reoffer(connection, req, card, candidates, preferred_times=body.preferred_times,
+                            round_no=current_round + 1)
             record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
                    preferred_times=body.preferred_times)
         else:
@@ -306,15 +367,16 @@ def choices(user, request_id, body):
                     SELECT EXISTS (
                       SELECT 1 FROM consultation_bookings b
                       WHERE b.org_id=:org AND b.status='confirmed' AND b.request_id<>:request
-                        AND (b.teacher_id=:teacher OR b.room_id=:room)
+                        AND (b.teacher_id=:teacher OR (b.room_id=:room AND :in_person AND b.mode='in_person'))
                         AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && :period
                       UNION ALL
-                      SELECT 1 FROM consultation_slots s JOIN cards c ON c.id=s.card_id
+                      SELECT 1 FROM consultation_slots s JOIN cards c ON c.id=s.card_id JOIN requests r ON r.id=c.request_id
                       WHERE s.org_id=:org AND c.request_id<>:request AND s.status='chosen_by_parent'
                         AND s.chosen_at>clock_timestamp()-interval '24 hours'
-                        AND (s.teacher_id=:teacher OR s.room_id=:room) AND s.period && :period)
+                        AND (s.teacher_id=:teacher OR (s.room_id=:room AND :in_person
+                             AND r.consult_mode IS DISTINCT FROM 'video')) AND s.period && :period)
                 """), {"org": user.org_id, "request": request_id, "teacher": row["teacher_id"],
-                       "room": row["room_id"], "period": row["period"]})
+                       "room": row["room_id"], "in_person": req["consult_mode"] != "video", "period": row["period"]})
                 if taken:
                     raise ApiError(409, "SLOT_TAKEN")
             if is_a:
@@ -347,10 +409,11 @@ def detail(user, request_id):
         label = parent_label if user.role == "parent" else staff_label
         timeline = []
         for event in connection.execute(text("""
-            SELECT to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
+            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
         """), values).mappings():
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                         cancelled_by_parent=event["detail"].get("cancelled_by_parent", False))
+                         cancelled_by_parent=event["detail"].get("cancelled_by_parent", False),
+                         consult_cancelled=event["action"] == "cancelled")
             if not timeline or timeline[-1]["label"] != name:
                 timeline.append({"label": name, "at": event["created_at"]})
         consultation = None
@@ -361,15 +424,11 @@ def detail(user, request_id):
                 JOIN rooms r ON (r.id,r.org_id)=(s.room_id,s.org_id)
                 WHERE c.request_id=:id AND c.org_id=:org AND s.status<>'discarded' ORDER BY s.round,s.rank,s.id
             """), values).mappings().all()
-            booking = connection.execute(text("""
-                SELECT b.id,b.mode,lower(b.period) AS start,upper(b.period) AS end,r.name AS room
-                FROM consultation_bookings b JOIN rooms r ON (r.id,r.org_id)=(b.room_id,b.org_id)
-                WHERE b.request_id=:id AND b.org_id=:org AND b.status='confirmed'
-            """), values).mappings().one_or_none()
-            def period(row):
-                return {"id": row["id"], "period": {"start": row["start"], "end": row["end"]}, "room": row["room"]}
-            consultation = {"slots": [period(row) | {"status": row["status"]} for row in slots],
-                            "booking": period(booking) | {"mode": booking["mode"]} if booking else None}
+            consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
+                                       "room": row["room"], "status": row["status"]} for row in slots],
+                            "booking": bookings.confirmed(connection, user.org_id, request_id),
+                            "requested_mode": req["consult_mode"],
+                            "cancellations": cancellation.history(connection, user.org_id, request_id)}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1
@@ -393,7 +452,8 @@ def detail(user, request_id):
         return {"request": {**{key: req[key] for key in (
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at")},
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                                          cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"])),
+                                          cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
+                                          consult_cancelled=cancellation.is_cancelled(connection, req)),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
@@ -416,7 +476,10 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         requests = [req for req in requests if status is None or req["status"] == status]
         requests.sort(key=lambda req: (req[sort.lstrip("-")], str(req["id"])), reverse=sort.startswith("-"))
         items = []
-        for req in requests[(page-1)*size:page*size]:
+        shown = requests[(page-1)*size:page*size]
+        cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
+        holds = _hold_untils(connection, shown)
+        for req in shown:
             action = None
             if req["status"] == "needs_info":
                 choose = req["type"] == "consultation"
@@ -432,9 +495,10 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at")},
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
-                                                       if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False),
+                                                       if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
+                                                       consult_cancelled=req["id"] in cancelled),
                           "next_action": action,
-                          "hold_until": _hold_until(connection, req)})
+                          "hold_until": holds.get(req["id"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
@@ -475,22 +539,26 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 requests.append(req)
         requests.sort(key=lambda r: (r[sort.lstrip("-")], str(r["id"])), reverse=sort.startswith("-"))
         items = []
-        for req in requests[(page-1)*size:page*size]:
+        shown = requests[(page-1)*size:page*size]
+        consult_cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
+        holds = _hold_untils(connection, shown)
+        for req in shown:
             is_care = req["type"] in CARE_REQUEST_TYPES
             cancelled = care.view(connection, req)["cancelled_by_parent"] if is_care and req["status"] == "rejected" else False
             items.append({**{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
                                                "child_id", "child_name", "requester_name", "answered_by")},
                           "intent": request_intent(req["type"], req["intent"]),
-                          "status_label": staff_label(req["status"], req["type"], cancelled_by_parent=cancelled),
+                          "status_label": staff_label(req["status"], req["type"], cancelled_by_parent=cancelled,
+                                                      consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else
                                           "complete" if req["status"] == "assigned" else None) if is_care else None,
-                          "hold_until": _hold_until(connection, req)})
+                          "hold_until": holds.get(req["id"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
 def parent_message(connection, user, request_id, body):
     scope.request_in_scope(user, request_id, connection=connection)
-    require_complete(user)
+    require_complete(user, connection)
     req = _expire(connection, _lock(connection, request_id))
     msg, is_a = commands.add_message(connection, req, user, body)
     reopened = False

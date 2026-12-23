@@ -1,5 +1,12 @@
+x-logging: &service-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   api:
+    logging: *service-logging
     image: ${API_IMAGE:-yuchion-api:local}
     pull_policy: never
     build:
@@ -11,6 +18,12 @@ services:
     environment: &api-environment
       MEDIA_DIR: ${MEDIA_DIR:-/media}
       AGENT_DESIGN: ${AGENT_DESIGN:-a}
+      LLM_PRICE_VERSION: ${LLM_PRICE_VERSION:-}
+      LOG_DETAIL: ${LOG_DETAIL:-basic}
+      QUALITY_SCORING: ${QUALITY_SCORING:-off}
+      LLM_MODEL_QUALITY: ${LLM_MODEL_QUALITY:-}
+      AI_RUN_RETENTION_DAYS: ${AI_RUN_RETENTION_DAYS:-30}
+      ACCESS_LOG_RETENTION_DAYS: ${ACCESS_LOG_RETENTION_DAYS:-730}
       DATA_BACKEND: ${DATA_BACKEND:-mock}
       VIDEO_PROVIDER: ${VIDEO_PROVIDER:-mock}
       JITSI_URL: ${JITSI_URL:-https://meet.jit.si}
@@ -74,8 +87,11 @@ services:
       PHOTO_MODEL_DIR: ${PHOTO_MODEL_DIR:-/opt/insightface}
       PHOTO_INFER_CONCURRENCY: ${PHOTO_INFER_CONCURRENCY:-1}
       PHOTO_INFER_THREADS: ${PHOTO_INFER_THREADS:-0}
+      PHOTO_HALF_OVER: ${PHOTO_HALF_OVER:-2560}
+      PHOTO_INFER_DEVICE: ${PHOTO_INFER_DEVICE:-cpu}
       GROWTH_VIDEO_THREADS: ${GROWTH_VIDEO_THREADS:-1}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      OPENBLAS_NUM_THREADS: 1 # 아이 분류기는 작은 계산을 2,000번 되풀이해요. 여러 스레드로 나누면 서로 기다리느라 CPU만 몇 배 써요.
       OMP_NUM_THREADS: # 자료 검색 모델(torch)의 스레드 수. 환경 파일에 없으면 넣지 않아요(torch 기본 = 물리 코어 수).
     volumes:
       - media_data:${MEDIA_DIR:-/media}
@@ -94,6 +110,7 @@ services:
       start_period: 10s
 
   redis:
+    logging: *service-logging
     image: redis:7-alpine
     profiles: [worker, monitoring]
     command: ["redis-server", "--appendonly", "yes"]
@@ -106,6 +123,7 @@ services:
       retries: 10
 
   worker: &worker
+    logging: *service-logging
     image: ${API_IMAGE:-yuchion-api:local}
     pull_policy: never
     restart: unless-stopped
@@ -132,12 +150,15 @@ services:
 
   worker-media:
     <<: *worker
-    command: ["-A", "app.worker:celery_app", "worker", "-n", "media@%h", "-Q", "media", "--pool=threads", "--concurrency=${MEDIA_WORKER_CONCURRENCY:-1}", "--loglevel=INFO"]
+    # 배포할 때 만들던 성장 영상을 끝내고 꺼져요. 하던 일이 없으면 기다리지 않고 바로 꺼져요.
+    stop_grace_period: 60s
+    command: ["-A", "app.worker:celery_app", "worker", "-n", "media@%h", "-Q", "media,video", "--pool=threads", "--concurrency=${MEDIA_WORKER_CONCURRENCY:-1}", "--loglevel=INFO"]
     healthcheck:
       <<: *worker-health
       test: ["CMD-SHELL", "celery -A app.worker:celery_app inspect ping -d media@$$HOSTNAME --timeout=5"]
 
   beat:
+    logging: *service-logging
     image: ${API_IMAGE:-yuchion-api:local}
     pull_policy: never
     restart: unless-stopped
@@ -154,6 +175,7 @@ services:
         condition: service_healthy
 
   web:
+    logging: *service-logging
     build:
       context: apps/web
       args:
@@ -173,6 +195,7 @@ services:
       start_period: 10s
 
   db:
+    logging: *service-logging
     image: pgvector/pgvector:pg16
     command:
       - postgres
@@ -184,6 +207,8 @@ services:
       - log_parameter_max_length=0
       - -c
       - log_parameter_max_length_on_error=0
+      - -c
+      - max_connections=${DB_MAX_CONNECTIONS:-100}
       - -c
       - log_lock_waits=on
       - -c
@@ -203,6 +228,7 @@ services:
       retries: 10
 
   prometheus:
+    logging: *service-logging
     image: prom/prometheus:v3.17.0
     profiles: [monitoring]
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2d"]
@@ -213,6 +239,7 @@ services:
     depends_on: [api, node-exporter, cadvisor, postgres-exporter, celery-exporter]
 
   grafana:
+    logging: *service-logging
     image: grafana/grafana:13.3.3
     profiles: [monitoring]
     ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
@@ -226,6 +253,7 @@ services:
     depends_on: [prometheus]
 
   node-exporter:
+    logging: *service-logging
     image: prom/node-exporter:v1.13.1
     profiles: [monitoring]
     command: ["--path.rootfs=/host"]
@@ -235,6 +263,7 @@ services:
     cpus: 0.1
 
   cadvisor:
+    logging: *service-logging
     image: ghcr.io/google/cadvisor:v0.61.1
     profiles: [monitoring]
     privileged: true
@@ -247,6 +276,7 @@ services:
     cpus: 0.2
 
   postgres-exporter:
+    logging: *service-logging
     image: prometheuscommunity/postgres-exporter:v0.21.1
     profiles: [monitoring]
     environment:
@@ -260,6 +290,7 @@ services:
         condition: service_healthy
 
   celery-exporter:
+    logging: *service-logging
     image: danihodovic/celery-exporter:0.12.2
     profiles: [monitoring]
     command: ["--broker-url=redis://redis:6379/0"]

@@ -4,6 +4,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from app.modules.consultations import bookings, slot_audit
 from app.core import consultation_video as rules, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -39,8 +40,7 @@ def change_mode(user, booking_id, mode, *, now=None):
         booking = _booking(connection, user, booking_id)
         rules.check(booking, now or datetime.now(KST))
         if booking["mode"] != mode:
-            connection.execute(text("UPDATE consultation_bookings SET mode=:mode,video_room=:room WHERE id=:id"),
-                               {"id": booking_id, "mode": mode, "room": rules.new_room() if mode == "video" else None})
+            bookings.set_mode(connection, booking, mode)
             req = connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                      {"id": booking["request_id"]}).mappings().one()
             event = record(connection, req, "consultation_mode_changed", actor_type="user", actor_id=user.id,
@@ -50,9 +50,12 @@ def change_mode(user, booking_id, mode, *, now=None):
 
 
 def join(user, booking_id, *, now=None):
-    with transaction() as connection:
+    with transaction() as connection, slot_audit.joining() as attempt:
         booking = _booking(connection, user, booking_id, joining=True)
-        result = rules.check(booking, now or datetime.now(KST), joining=True, user=user)
+        now = now or datetime.now(KST)
+        slot_audit.matched(attempt, booking, now)
+        result = rules.check(booking, now, joining=True, user=user)
         record(connection, {"id": booking["request_id"], "org_id": user.org_id}, "consultation_joined",
-               actor_type="user", actor_id=user.id, booking_id=str(booking_id))
+               actor_type="user", actor_id=user.id, booking_id=str(booking_id),
+               **attempt, denied=False, denied_count=0, ticket_issued=True)
         return result

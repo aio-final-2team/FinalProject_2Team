@@ -20,13 +20,15 @@ from tests.integration.db.test_cards import auth
 
 def test_private_evidence_reaches_only_current_booking_teacher(db_client, seeded_db, booked, monkeypatch):
     bid, teacher = booked
-    now = datetime.now(KST)
+    # 이 시험은 근거·권한을 검사해요. 예약 지연이 자정을 넘지 않게 같은 날 정오를 써요.
+    now = datetime.now(KST).replace(hour=12, minute=0, second=0, microsecond=0)
     prior, _ = booking(SimpleNamespace(engine=seeded_db), now - timedelta(days=3), status="done")
     cancelled, _ = booking(SimpleNamespace(engine=seeded_db), now - timedelta(days=1), status="cancelled")
     with seeded_db.begin() as conn:
         req = conn.scalar(text("SELECT request_id FROM consultation_bookings WHERE id=:id"), dict(id=bid))
-        conn.execute(text("""UPDATE consultation_bookings SET expected_end_at=upper(period)+interval '10 minutes'
-            WHERE id=:id"""), dict(id=bid))
+        conn.execute(text("""UPDATE consultation_bookings SET period=tstzrange(:start,:end,'[)'),
+            expected_end_at=:delayed WHERE id=:id"""),
+            dict(id=bid, start=now, end=now + timedelta(minutes=30), delayed=now + timedelta(minutes=40)))
         conn.execute(text("""INSERT INTO consultation_notes(org_id,booking_id,created_by,status,content,
             ai_original,confirmed_at,confirmed_by) VALUES (:org,:bid,:teacher,'confirmed',
             '{"summary":"[TEST] 이전 식사 상담"}','{}',now(),:teacher)"""),

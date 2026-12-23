@@ -15,8 +15,10 @@ from app.core.db import transaction
 from app.api.schemas.consultation_notes import ConsultationContent
 from app.core import config
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS
+from app.modules.consultations import audit
 from app.modules.consultations.video import _booking
 from app.modules.orchestration import store
+from app.modules.requests.events import record
 
 is_mock = False
 JSON_FIELDS = ("ai_original", "content")
@@ -34,6 +36,16 @@ def guardian(connection, org_id, request_id):
               AND c.item='ai_processing' AND c.terms_version=:version
     """), {"request": request_id, "org": org_id, "version": CONSENT_VERSION}).mappings().one_or_none()
     return SimpleNamespace(**row) if row is not None else None
+
+
+def child_guardians(connection, org_id, child_id):
+    """지금 AI 처리에 동의한 그 아이의 보호자들이에요."""
+    return [SimpleNamespace(**row) for row in connection.execute(text("""
+            SELECT p.id,p.org_id,p.role FROM child_guardians g JOIN users p ON (p.org_id,p.id)=(g.org_id,g.user_id)
+            JOIN user_consents c ON (c.org_id,c.user_id)=(p.org_id,p.id)
+            WHERE g.org_id=:org AND g.child_id=:child AND p.role='parent'
+              AND c.item='ai_processing' AND c.terms_version=:version ORDER BY p.id
+    """), {"org": org_id, "child": child_id, "version": CONSENT_VERSION}).mappings()]
 
 
 def booking_guardian(connection, org_id, booking_id):
@@ -57,10 +69,16 @@ def edit(user, booking_id, *, for_upload=False):
         original = dict(row) if row else None
         box = {"note": deepcopy(original)}
         if for_upload:
-            box["booking_status"] = booking["status"]
+            box["booking"] = booking
             box["guardian"] = guardian(connection, user.org_id, booking["request_id"])
             box["guardian_ai_consent"] = box["guardian"] is not None
         yield box
+        if "recording_started_at" in box:
+            since = box["recording_started_at"]
+            connection.execute(text("UPDATE consultation_bookings SET recording_started_at=:since WHERE id=:id"),
+                               {"id": booking_id, "since": since})
+            record(connection, {"id": booking["request_id"], "org_id": user.org_id}, "consultation_recording_changed",
+                   actor_type="user", actor_id=user.id, booking_id=str(booking_id), recording=since is not None)
         if box["note"] != original:
             note = box["note"]
             fields = list(note)
@@ -69,6 +87,7 @@ def edit(user, booking_id, *, for_upload=False):
             connection.execute(text(f"INSERT INTO consultation_notes ({','.join(fields)}) VALUES ({','.join(values)}) "
                                     f"ON CONFLICT (booking_id) DO UPDATE SET {updates}"),
                                {k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in note.items()})
+            audit.note_changed(connection, user, booking, original, note)
 
             if config.settings.agent_design == "a" and note["status"] == "pending" and (
                     not original or original["id"] != note["id"]):
@@ -83,7 +102,7 @@ def claim(note_id):
         row = connection.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() "
                                       "WHERE id=:id AND status='pending' RETURNING *"),
                                  {"id": note_id}).mappings().one_or_none()
-        return dict(row) if row else None
+        return dict(row, child_id=audit.legacy_child(connection, row)) if row else None
 
 
 def finish(note_id, *, pending=False, **changes):
@@ -92,6 +111,7 @@ def finish(note_id, *, pending=False, **changes):
             return
         connection.execute(text("""
             UPDATE consultation_notes SET status=:status,ai_original=CAST(:ai_original AS jsonb),
+              drafted_at=CASE WHEN :status='draft' THEN now() END,
               content=CAST(:content AS jsonb),failure_reason=:failure_reason,updated_at=now()
             WHERE id=:id AND status=:previous
         """), {"id": note_id, "previous": "pending" if pending else "processing",
@@ -144,6 +164,7 @@ def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) 
         raise ValueError("상담 대본과 초안을 확인해 주세요")
     saved = conn.scalar(text("""
         UPDATE consultation_notes n SET status='draft', updated_at=clock_timestamp(),
+          drafted_at=clock_timestamp(),
           content=CAST(:content AS jsonb), ai_original=CAST(:original AS jsonb)
         FROM consultation_bookings b
         WHERE n.id=:id AND n.org_id=:org AND n.booking_id=:booking AND n.created_by=:teacher
