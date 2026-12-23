@@ -280,7 +280,7 @@ function Answer({ turn, onRetry }: { turn: Turn; onRetry: (id: number) => void }
   return (
     <OnGroup mood={typed ? "happy" : "talk"}>
       {turn.conflict && <span className="chip ai in">자료끼리 날짜가 달라요</span>}
-      <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>
+      <div className="bub ans in"><Typed text={turn.a} onDone={() => setTyped(true)} /></div>
       {typed && turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
       {turn.error && <button type="button" className="pill chipb in" onClick={() => onRetry(turn.id)}>다시 시도</button>}
     </OnGroup>
