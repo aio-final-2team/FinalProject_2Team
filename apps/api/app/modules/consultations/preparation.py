@@ -193,7 +193,7 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
         # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
         problem = consultation_notes.consent_problem(notes.booking_guardian(conn, org, booking),
                                                      lambda user: consents._get(conn, user)["complete"])
-        who = audit.situation_card(conn, org, scope.child_id, scope.classroom_id)
+        who = audit.situation_card(conn, org, scope.child_id, scope.classroom_id, booking)
     if note["status"] == "pending":
         if problem:
             notes.finish(key, status="failed", ai_original=None, content=None, failure_reason=problem)

@@ -56,10 +56,11 @@ MODEL_FILES = {
 
 
 def pick(kind, who):
-    """상황 카드에서 명시적으로 제외된 칸을 뺀 사본을 돌려준다."""
-    card = CARDS[kind]
-    return {key: value for key, value in (who or {}).items()
-            if key in card and card[key] != "never"}
+    """안 받는 칸은 빼고, 꼭 받는 칸이 비면 '모름'으로 적히게 None으로 채운다. 날짜는 부르는 쪽이 정한다."""
+    card, who = CARDS[kind], who or {}
+    return {key: who.get(key) for key, rule in card.items()
+            if key in who and rule != "never"
+            or rule == "required" and key not in ("today", "event_day")}
 
 
 def _label(value):

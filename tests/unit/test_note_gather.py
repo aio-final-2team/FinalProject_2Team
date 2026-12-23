@@ -283,7 +283,7 @@ def test_switch_off_preserves_legacy_model_calls_and_no_found(monkeypatch):
     for system in (writer.systems[0], checker.systems[0]):
         assert "{today}" not in system
         assert "- 오늘: " in system and "- 알림장 날짜: 2026-12-07(월)" in system
-        assert "- 이 아이의 반: 별빛반" in system and "- 이 아이의 나이:" not in system
+        assert "- 이 아이의 반: 별빛반" in system and "- 이 아이의 나이: 모름" in system
     assert "photo_id" not in writer.systems[0] and "found" not in writer.users[0]
     assert "찾은 자료" not in checker.systems[0] and "found" not in checker.users[0]
     assert writer.users[0].keys() == {"note_date", "classroom", "activities", "supplies", "menu", "child_name",

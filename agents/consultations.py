@@ -46,10 +46,11 @@ def summarize(transcript, *, stub, day, names=(), who=None):
         raise ValueError("등록되지 않은 시험 대본이에요.")
     from agents.situation import lines, pick
     context = pick("consultation", who)
-    context.setdefault("today", datetime.now(ZoneInfo("Asia/Seoul")).date())
+    context["today"] = context.get("today") or datetime.now(ZoneInfo("Asia/Seoul")).date()
     system = (PROMPTS / "common.md").read_text().replace("- 오늘: {today}", "\n".join(
         lines(context, event_day=day, event_label="상담한 날")))
     system += "\n" + (PROMPTS / "consultations.md").read_text()
-    protected = (context.get("child"), context.get("classroom"))
+    # names는 다른 아이 이름뿐이다. 반 이름이 그중 하나와 같으면 가리는 쪽을 따른다.
+    protected = [name for name in (context.get("child"), context.get("classroom")) if name not in names]
     return NameModel(OpenAIModel("DOCUMENT"), names, protected=protected).json(system, json.dumps({
         "transcript": mask_sensitive(transcript), "untrusted_data_fields": ["transcript"]}, ensure_ascii=False))

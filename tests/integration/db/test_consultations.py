@@ -78,6 +78,8 @@ def test_summary_uses_classroom_from_consultation_request_after_child_moves(seed
         assert "request_classroom_id" not in target
         assert target["who"]["classroom"] == original["name"]
         assert target["who"]["age_group"] == original["age_group"]
+        # 녹음을 올린 날이 아니라 예약된 상담 날이에요.
+        assert target["who"]["event_day"] == day
 
 
 def test_candidates_respect_work_hours_busy_blocks_half_open_bounds_and_limit(seeded_db, monkeypatch):

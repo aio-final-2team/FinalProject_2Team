@@ -212,7 +212,7 @@ def test_daily_note_and_consultation_prompts_replace_today_without_identity(monk
 
     common = daily_note.note_common("2026-12-22")
     assert "{today}" not in common and "- 알림장 날짜: 2026-12-22(화)" in common
-    assert "- 이 아이의 반:" not in common and "- 이 아이의 나이:" not in common
+    assert "- 이 아이의 반: 모름" in common and "- 이 아이의 나이: 모름" in common
     captured = {}
 
     class SummaryModel:

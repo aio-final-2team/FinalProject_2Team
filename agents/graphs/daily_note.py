@@ -152,21 +152,22 @@ def _room(payload):
     return room if isinstance(room, dict) else {"name": room}
 
 
+def _protected(payload, child):
+    """이 아이 이름과 반 이름은 가리지 않는다. 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따른다."""
+    room = _room(payload).get("name")
+    return child["display_name"], None if room in _mask_roster(payload) else room
+
+
 def _who(payload, child):
-    """알림장 payload의 존재하는 칸만 상황 카드에 넣는다."""
+    """알림장 payload에서 상황 카드 칸을 읽는다. 비어 있으면 카드에 '모름'으로 적힌다."""
     room = _room(payload)
-    who = {"child": child["display_name"], "today": datetime.now(KST).date()}
-    if "name" in room:
-        who["classroom"] = room["name"]
-    if "age_group" in room:
-        who["age_group"] = room["age_group"]
-    return who
+    return {"child": child["display_name"], "classroom": room.get("name"), "age_group": room.get("age_group")}
 
 
 def mask_note_names(value, payload, child):
     """아이별로 글만 가린 사본을 만든다. 원문은 교사 확인에, 참조 ID는 출처 대조에 필요하다."""
     others = [name for name in _mask_roster(payload) if name != child["display_name"]]
-    protected = (child["display_name"], _room(payload).get("name"))
+    protected = _protected(payload, child)
     if not others:
         return value
     from app.core.memory_rules import mask_child_names
@@ -188,8 +189,7 @@ class _ChildModel:
         self.model, self.payload, self.child = model, payload, child
 
     def ask(self, system, data):
-        model = NameModel(self.model, _mask_roster(self.payload), protected=(self.child["display_name"],
-                          _room(self.payload).get("name")))
+        model = NameModel(self.model, _mask_roster(self.payload), protected=_protected(self.payload, self.child))
         observe = getattr(self.model, "observed", None)  # 기록 모델은 가림 모델 바깥에서 감싼다
         return (observe(model) if observe else model).json(system, json.dumps(data, ensure_ascii=False))
 

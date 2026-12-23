@@ -8,7 +8,7 @@ from agents import consultations
 from agents.dates import date_facts
 from agents.graphs import answer, daily_note
 from agents.graphs.gather import gather
-from agents.situation import CARDS, MODEL_FILES, NO_CARD
+from agents.situation import CARDS, MODEL_FILES, NO_CARD, pick
 from app.core import staff_ask
 from app.modules.documents import answer as answer_api
 from app.modules.requests import supervisor
@@ -94,14 +94,16 @@ def test_card_table_and_every_model_file_have_a_declared_ai():
     assert MODEL_FILES["apps/api/app/modules/requests/supervisor.py"] == ("classify_care", "classify")
 
 
-def test_daily_note_omits_absent_classroom_fields_but_marks_unknown_values():
-    child = {"display_name": "새봄"}
-    missing = daily_note._who({"classroom": {}}, child)
-    unknown = daily_note._who({"classroom": {"name": None, "age_group": None}}, child)
-    assert "classroom" not in missing and "age_group" not in missing
-    assert unknown["classroom"] is None and unknown["age_group"] is None
-    system = daily_note.note_common(str(EVENT), unknown)
-    assert "- 이 아이의 반: 모름" in system and "- 이 아이의 나이: 모름" in system
+def test_missing_required_fields_are_written_as_unknown():
+    """꼭 받는 칸을 못 읽었을 때 줄이 조용히 사라지면 AI가 모른다는 것도 몰라요."""
+    for payload in ({}, {"classroom": {}}, {"classroom": {"name": None, "age_group": None}}):
+        system = daily_note.note_common(str(EVENT), daily_note._who(payload, {"display_name": "새봄"}))
+        assert "- 이 아이의 반: 모름" in system and "- 이 아이의 나이: 모름" in system
+    for kind, card in CARDS.items():
+        picked = pick(kind, {"child": "새봄", "classroom": "햇님반"})
+        for key in ("role", "child", "classroom", "age_group"):
+            assert (key in picked) == (card[key] == "required"), (kind, key)
+    assert pick("consultation", None) == {"child": None, "classroom": None, "age_group": None}
 
 
 def test_actual_product_calls_send_the_card_for_each_ai(monkeypatch):
@@ -190,6 +192,19 @@ def test_actual_product_calls_send_the_card_for_each_ai(monkeypatch):
     assert sent_note["classroom"] == "햇님반" and "PRIVATE-ID" not in json.dumps(sent_note)
     assert "햇님" not in sent_note["child_memo"] and "바다" not in sent_note["child_memo"]
     assert "햇님반" in systems["note_writer"][0]
+
+
+def test_other_child_named_like_the_classroom_is_masked_in_notes_and_summaries(monkeypatch):
+    payload = {"classroom": {"name": "바다", "age_group": 5}, "mask_names": ["새봄", "바다"]}
+    note = Recorder({"checks": []})
+    daily_note._ChildModel(note, payload, {"display_name": "새봄"}).ask("반: 바다", {"memo": "바다가 새봄을 도왔어요"})
+    summary = Recorder({})
+    monkeypatch.setattr(consultations, "OpenAIModel", lambda *_: summary)
+    consultations.summarize("바다가 새봄을 도왔어요", stub=False, day=EVENT, names=["바다"],
+                            who={"child": "새봄", "classroom": "바다", "age_group": 5})
+    for system, user in (note.calls[0], summary.calls[0]):
+        sent = system + json.dumps(user, ensure_ascii=False)
+        assert "바다" not in sent and "새봄" in sent
 
 
 def test_date_facts_cover_past_explicit_and_ambiguous_dates():

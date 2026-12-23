@@ -66,7 +66,30 @@ def test_analyze_stub_runs_without_a_situation_card(monkeypatch):
     monkeypatch.setattr(notes.audit, "model_run", lambda *_: nullcontext())
     result = notes.analyze({"id": uuid4(), "audio_path": "fixture", "created_at": datetime.now(KST)})
     assert result["content"]["summary"] == "요약"
-    assert observed == [(True, None)]
+    assert observed == [(True, {})]
+
+
+def test_summary_reads_relative_dates_from_the_booked_day_not_the_upload_day(monkeypatch):
+    """22일 상담의 녹음을 23일에 올려도 '내일'은 23일이에요. 예약보다 먼저 올리면 올린 날을 써요."""
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="stub"))
+    monkeypatch.setattr(notes, "media", SimpleNamespace(path=lambda _: "fixture-audio"))
+    monkeypatch.setattr(analysis, "transcribe", lambda path, *, stub: "담임: [TEST] 내일 연락드릴게요")
+    monkeypatch.setattr(notes.audit, "model_run", lambda *_: nullcontext())
+    days = []
+
+    def summarize(transcript, *, stub, day, who=None):
+        days.append(day)
+        return {"summary": "요약", "parent_concerns": [], "agreed_actions": [],
+                "sensitive_mentions": [], "follow_up_date": None}
+
+    monkeypatch.setattr(analysis, "summarize", summarize)
+    uploaded = datetime(2026, 12, 23, 9, tzinfo=KST)
+    for booked in (22, 24):
+        notes.analyze({"id": uuid4(), "audio_path": "fixture", "created_at": uploaded,
+                       "who": {"event_day": uploaded.date().replace(day=booked)}})
+    assert [day.day for day in days] == [22, 23]
 
 
 def test_direct_consultation_summary_masks_transcript(monkeypatch):
