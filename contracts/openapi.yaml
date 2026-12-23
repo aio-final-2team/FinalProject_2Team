@@ -3983,6 +3983,180 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/documents/{document_id}/audience:
+    get:
+      tags:
+      - 알림장·자료
+      summary: Audience View
+      description: 문장마다 AI 제안과 사람이 확인한 대상을 보여요. 답에는 확인된 것만 쓰여요.
+      operationId: audience_view_api_v1_documents__document_id__audience_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudienceResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    put:
+      tags:
+      - 알림장·자료
+      summary: Audience Confirm
+      description: 문장별 대상을 확인하거나 고쳐요. target을 비우면 확인을 풀어요. 담임은 자기 반 자료만, 원 전체 자료는
+        원장만 해요.
+      operationId: audience_confirm_api_v1_documents__document_id__audience_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AudienceIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudienceResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/documents/{document_id}/audience/suggestions:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Audience Suggest
+      description: AI가 조각 안의 문장마다 대상을 제안해요. 확인된 값은 건드리지 않아요.
+      operationId: audience_suggest_api_v1_documents__document_id__audience_suggestions_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudienceResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Service Unavailable
   /api/v1/daily-notes/drafts/{input_id}/delivery:
     get:
       tags:
@@ -8093,6 +8267,189 @@ components:
       - assignee
       - version
       title: AssignmentView
+    AudienceChunk:
+      properties:
+        chunk_index:
+          type: integer
+          title: Chunk Index
+        location:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location
+        content:
+          type: string
+          title: Content
+        lines:
+          items:
+            $ref: '#/components/schemas/AudienceLine'
+          type: array
+          title: Lines
+      type: object
+      required:
+      - chunk_index
+      - location
+      - content
+      - lines
+      title: AudienceChunk
+    AudienceIn:
+      properties:
+        lines:
+          items:
+            $ref: '#/components/schemas/AudienceItemIn'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Lines
+      type: object
+      required:
+      - lines
+      title: AudienceIn
+    AudienceItemIn:
+      properties:
+        chunk_index:
+          type: integer
+          minimum: 0.0
+          title: Chunk Index
+        text:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Text
+        target:
+          anyOf:
+          - $ref: '#/components/schemas/AudienceTarget'
+          - type: 'null'
+      type: object
+      required:
+      - chunk_index
+      - text
+      title: AudienceItemIn
+    AudienceLine:
+      properties:
+        text:
+          type: string
+          title: Text
+        proposed:
+          anyOf:
+          - $ref: '#/components/schemas/AudienceTarget'
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        confirmed:
+          anyOf:
+          - $ref: '#/components/schemas/AudienceTarget'
+          - type: 'null'
+        confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Confirmed At
+      type: object
+      required:
+      - text
+      - proposed
+      - reason
+      - confirmed
+      - confirmed_at
+      title: AudienceLine
+    AudienceResponse:
+      properties:
+        audience:
+          $ref: '#/components/schemas/AudienceView'
+      type: object
+      required:
+      - audience
+      title: AudienceResponse
+    AudienceRoom:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        age_group:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Age Group
+      type: object
+      required:
+      - id
+      - name
+      - age_group
+      title: AudienceRoom
+    AudienceTarget:
+      properties:
+        kind:
+          type: string
+          enum:
+          - all
+          - classrooms
+          - age
+          title: Kind
+        classroom_ids:
+          anyOf:
+          - items:
+              type: string
+              format: uuid
+            type: array
+          - type: 'null'
+          title: Classroom Ids
+        ages:
+          anyOf:
+          - items:
+              type: integer
+              maximum: 5.0
+              minimum: 3.0
+            type: array
+          - type: 'null'
+          title: Ages
+      type: object
+      required:
+      - kind
+      title: AudienceTarget
+      description: '대상 하나: 원 전체 / 반 목록 / 만 나이.'
+    AudienceView:
+      properties:
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        classrooms:
+          items:
+            $ref: '#/components/schemas/AudienceRoom'
+          type: array
+          title: Classrooms
+        chunks:
+          items:
+            $ref: '#/components/schemas/AudienceChunk'
+          type: array
+          title: Chunks
+        confirmed_count:
+          type: integer
+          title: Confirmed Count
+        proposed_count:
+          type: integer
+          title: Proposed Count
+        reconfirm_needed:
+          type: boolean
+          title: Reconfirm Needed
+      type: object
+      required:
+      - document_id
+      - classrooms
+      - chunks
+      - confirmed_count
+      - proposed_count
+      - reconfirm_needed
+      title: AudienceView
     Body_recording_api_v1_consultations__booking_id__recordings_post:
       properties:
         file:

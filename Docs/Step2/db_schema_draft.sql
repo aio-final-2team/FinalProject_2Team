@@ -1435,6 +1435,26 @@ CREATE INDEX ai_eval_scores_run_idx ON ai_eval_scores (ai_run_id);
 CREATE INDEX ai_eval_scores_created_idx ON ai_eval_scores (created_at);
 CREATE INDEX ai_eval_scores_feature_idx ON ai_eval_scores (org_id, feature, created_at);
 
+-- 안내문 조각 안의 문장마다 대상(반·나이)을 AI 제안과 사람 확인으로 나눠 담아요(0063).
+CREATE TABLE document_chunk_audiences (
+        id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        chunk_id        bigint NOT NULL,
+        org_id          uuid NOT NULL,
+        line_text       text NOT NULL CHECK (length(line_text) BETWEEN 1 AND 500),
+        proposed        jsonb,
+        proposed_reason text,
+        proposed_at     timestamptz,
+        confirmed       jsonb,
+        confirmed_by    uuid REFERENCES users(id),
+        confirmed_at    timestamptz,
+        FOREIGN KEY (chunk_id, org_id) REFERENCES document_chunks(id, org_id) ON DELETE CASCADE,
+        UNIQUE (chunk_id, line_text),
+        CHECK ((confirmed IS NULL) = (confirmed_by IS NULL) AND (confirmed IS NULL) = (confirmed_at IS NULL)),
+        CHECK (proposed IS NULL OR jsonb_typeof(proposed) = 'object'),
+        CHECK (confirmed IS NULL OR jsonb_typeof(confirmed) = 'object'),
+        CHECK (proposed IS NOT NULL OR confirmed IS NOT NULL)
+    );
+
 -- 보호자 연결을 먼저 지워도 해당 아이의 등록분만 지워요(0049).
 CREATE FUNCTION forget_unlinked_face_enrollment() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN

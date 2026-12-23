@@ -14,7 +14,7 @@ from app.api.routes import teachers, qa_reset, qa_sandbox, photos, class_photos
 from app.api.routes import consultation_notes
 from app.api.routes import growth_videos
 from app.api.routes import onboarding, invites
-from app.api.routes import face_enrollment
+from app.api.routes import face_enrollment, document_audience
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
@@ -27,6 +27,7 @@ api_router.include_router(cards.router)
 api_router.include_router(agent_reviews.router)
 api_router.include_router(insights.router)
 api_router.include_router(resources.router)
+api_router.include_router(document_audience.router)
 api_router.include_router(note_delivery.router)
 api_router.include_router(feed.router)
 api_router.include_router(consents.router)

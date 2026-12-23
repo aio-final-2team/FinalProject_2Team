@@ -2,7 +2,7 @@
 from alembic import op
 
 revision = "0064"
-down_revision = "0051"  # 머지 직전에 0063으로 맞춰요(0062 → 0063 → 0064)
+down_revision = "0051"
 branch_labels = depends_on = None
 
 

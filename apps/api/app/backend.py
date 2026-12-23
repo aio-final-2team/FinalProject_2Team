@@ -16,7 +16,7 @@ if settings.data_backend == "mock":
     from app.mock import feed, consents, busy_blocks, daily_records, calendar, notification_settings, staff_ask
     from app.mock import meetups, missed, bus
     from app.mock import photos, class_photos, face_enrollment
-    from app.mock import growth_videos
+    from app.mock import growth_videos, document_audience
     users = store
     document_search = documents
 else:
@@ -41,7 +41,7 @@ else:
     from app.core import users
     from app.modules.daily_notes import notes as daily_notes
     from app.modules.documents import documents, search as document_search
-    from app.modules.documents import calendar
+    from app.modules.documents import calendar, audience as document_audience
     from app.modules.documents import staff_ask
     from app.modules.memories import memories
     from app.modules.requests import requests
