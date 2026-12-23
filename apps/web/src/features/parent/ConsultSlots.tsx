@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { useChooseSlots, type RequestDetail } from "@/api/requests";
-import { BuddyLine, Decide } from "./chat";
+import { Decide } from "./chat";
 
 /** 칩에 쓰는 짧은 시간: "12월 7일(월) 오후 2:00" */
 export const slotShort = (p: { start: string }) => {
@@ -48,8 +48,8 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
   }
   return (
     <>
-      <BuddyLine live>선생님이 상담 가능한 시간을 보냈어요. 선생님이 그중 하나로 확정해요.</BuddyLine>
-      <Decide title="상담 시간 고르기" q={noFit ? "원하는 때를 적어 주세요" : "편한 시간을 1~3개 골라 주세요"} label="상담 시간 고르기"><div data-quick className="grid gap-2">
+      {/* 12/24 성주: 위 상태(시간을 골라 주세요)·버디 줄·카드 제목이 같은 말을 되풀이해 카드 하나로 */}
+      <Decide q={noFit ? "원하는 때를 적어 주세요" : "선생님이 보낸 시간 중 1~3개 골라 주세요"} sub={noFit ? "선생님이 새 시간을 다시 보내요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
         {!noFit && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="후보 시간">
             {live.map((s) => {

@@ -119,7 +119,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   /* "○○으로 선생님께 전했어요" 아래 한 줄: 지금 상태와 다음 일. 보호자 차례·끝은 뒤에 따로 말하므로 비운다 */
   const now = !r ? "" : closed || canConfirm || r.status === "needs_info" ? ""
     : r.status === "escalated" ? "원장님도 함께 보고 있어요. 답이 오면 알려 드릴게요."
-    : step >= 2 ? (isCare ? "" : "선생님 답이 왔어요.")
+    : step >= 2 ? "" /* 12/24: 바로 아래 선생님 말풍선과 겹쳐 뺌 */
     : isCare ? (r.status === "assigned" ? `선생님이 확인했어요. ${r.type === "medication" ? "투약" : "인계"}하면 알려 드릴게요.` : `선생님이 확인하면 알림으로 알려 드릴게요.${care?.unregistered_pickup ? " 등록되지 않은 분이라 선생님이 한 번 더 확인해요." : ""}`)
     : chosen.length ? "선생님이 확인하고 있어요." : "";
 
@@ -209,7 +209,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
 
             {/* 투약·귀가 고치기·취소(12/03 1A): 칩으로 시작해 대화로 */}
             {careEditable && !editing && !asking && !cancel.isPending && (
-              <Decide q="선생님이 확인하기 전에는 고치거나 취소할 수 있어요"><Quick items={[["edit", "고칠래요", "act"], ["cancel", "취소할래요", "danger"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} /></Decide>
+              <Decide q="바꿀 게 있나요?"><Quick items={[["edit", "고칠래요", "act"], ["cancel", "취소할래요", "danger"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} /></Decide>
             )}
             {careEditable && editing === "pick" && (
               <>
