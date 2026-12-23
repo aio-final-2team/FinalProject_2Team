@@ -64,7 +64,7 @@ export default function HomeV2() {
                 <h3>{soon.title ?? "선생님과 상담"}</h3>
                 <div className="row">
                   <Link className="btn primary" to={`/parent/requests/${soon.requestId}`}>{Ic.video}상담 보기</Link>
-                  {soon.booking.room && <p style={{ fontSize: 12.5 }}>{soon.booking.room}</p>}
+                  {soon.booking.mode !== "video" && soon.booking.room && <p style={{ fontSize: 12.5 }}>{soon.booking.room}</p>}
                 </div>
               </section>
             ) : busOn && !SHOW_OPTIONAL_FEATURES ? (
