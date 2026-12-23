@@ -8,6 +8,7 @@ import { Chev } from "./Icons";
 import { Face, dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
+import { isLate } from "./careClock";
 
 /**
  * 우리 반 홈의 데이터 부분(12/18 설계 1번).
@@ -41,7 +42,7 @@ export function HomeCare() {
       <div className="sh"><h2>오늘 케어</h2><Link to="/teacher/care" className="lk">전체 {open.length}<Chev /></Link></div>
       <div className="care">
         {open.slice(0, 3).map((c, i) => (
-          <div key={c.id} className={i === 0 ? "on" : ""}><b>{timeOf(c) ?? "오늘"}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
+          <div key={c.id} className={i === 0 ? "on" : ""}><b>{timeOf(c) ?? "오늘"}{isLate(c, timeOf(c)) && <em className="late">지남</em>}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
         ))}
       </div>
     </section>
