@@ -706,7 +706,6 @@ def test_photos_sorted_at_the_same_time_are_detected_once(queued_photos, monkeyp
         assert conn.scalar(text("SELECT count(*) FROM class_photos WHERE status='ready'")) == 6
 
 
-
 def test_photo_turns_are_ranked_once_however_many_are_sorted_together(queued_photos, monkeypatch, seeded_db):
     """동시에 정리하는 장수가 늘어도 순번은 한 장에 한 번만 세요. 순서도 그대로예요."""
     from sqlalchemy import event
