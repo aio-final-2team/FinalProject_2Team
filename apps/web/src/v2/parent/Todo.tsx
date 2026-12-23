@@ -119,15 +119,10 @@ export function splitByStatus(rs: RequestSummary[]) {
   };
 }
 
-/** 오늘 확인할 일: 오늘 하원·투약 칸 + 보호자 차례인 요청(같은 일은 한 줄로 묶음). 홈과 웹 오른쪽 칸이 같이 쓴다.
-    note는 홈의 알림장 칸. 확인할 요청이 '없어요'·'아직'만 있는 칸보다 아래로 내려가지 않게 같이 놓는다(12/29 #740) */
-export function TodayTodo({ className = "", rail = false, note, noted = true }: { className?: string; rail?: boolean; note?: ReactNode; noted?: boolean }) {
-  const { actNow: all, items: everyone, reqs } = useTodayRequests();
-  /* 아이가 둘 이상이면 고른 아이의 투약·하원만(서버가 12/24부터 child_id를 준다). 값이 없는 옛 요청은 그대로 둔다 */
-  const { child, kids } = useChild();
-  const many = kids.length > 1;
-  const items = many && child ? everyone.filter((r) => !r.child_id || r.child_id === child.id) : everyone;
-  const careTitle = many && child ? `오늘 ${nameI(child.display_name)} 하원·투약` : "오늘 하원·투약";
+/** 오늘 확인할 일: 오늘 하원·투약 칸 + 보호자 차례인 요청(같은 일은 한 줄로 묶음). 홈과 웹 오른쪽 칸이 같이 쓴다 */
+export function TodayTodo({ className = "", rail = false }: { className?: string; rail?: boolean }) {
+  const { actNow: all, items, reqs } = useTodayRequests();
+  const multipleChildren = (useMe().data?.children.length ?? 0) > 1;
   const acts = all.filter((r) => r.type !== "medication" && r.type !== "pickup");
   const careOf = (type: "pickup" | "medication") => {
     /* 12/24 오늘 할 일만(care_date). care_date가 없는 옛 응답은 지금처럼 센다 */
@@ -147,13 +142,18 @@ export function TodayTodo({ className = "", rail = false, note, noted = true }: 
       <h2 className="sec" id={id}>오늘 하원·투약</h2>
       <BState face="sorry"><h3>확인할 일을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
     </section>
-  </>;
-  /* 12/23 성주 A안: 하원·투약 두 칸은 요청이 없어도 늘 보인다. 없으면 그 칸에서 바로 부탁한다 */
-  const cares = (["pickup", "medication"] as const).map((type) => ({ type, reqs: careOf(type) }));
-  const care = (
-    <section className={`grp h-care ${className}`} aria-labelledby={id}>
-      <h2 className="sec" id={id}>{careTitle}</h2>
-      <div className={`tiles care${rail ? " stack" : ""}`}>{cares.map((c) => <CareTile key={c.type} {...c} />)}</div>
+  );
+  if (!careKinds.length && !groups.size) {
+    return rail ? <section className="grp" aria-labelledby={id}><h2 className="sec" id={id}>오늘 확인할 일</h2><p className="rail-none">지금 확인할 일이 없어요</p></section> : null;
+  }
+  return (
+    <section className={`grp ${className}`} aria-labelledby={id}>
+      <h2 className="sec" id={id}>오늘 확인할 일</h2>
+      {careKinds.length > 0 && <div className="grp">
+        {multipleChildren && <p className="small">가족 전체의 투약·귀가 요청이에요.</p>}
+        <div className={`tiles n${rail ? 1 : careKinds.length}${rail ? " stack" : ""}`}>{careKinds.map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>
+      </div>}
+      {groups.size > 0 && <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>}
     </section>
   );
   const asks = groups.size > 0 && (
