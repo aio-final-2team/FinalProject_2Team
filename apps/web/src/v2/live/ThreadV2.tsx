@@ -18,7 +18,7 @@ import { AiNote, OnState, Who } from "./OnState";
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null };
-  request: { id?: string; type: string; child_name: string } | null;
+  request: { id?: string; type: string; status?: string; child_name: string } | null;
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
   parent_choices?: { slot_id: number; period: { start: string; end: string }; room: string }[];
@@ -117,18 +117,26 @@ export default function ThreadV2() {
   const warnText = d.card.draft.risk_reason ? [d.card.draft.risk_reason, extra].filter(Boolean).join(" ") : extra ?? (review ? reasonText(review.reason) : "");
   /* #569 태웅님 점검: 보호자가 아직 시간을 안 고른 상담은 보낼 답장이 없다(보내면 409). 되묻는 글(reply_draft)만 답장 칸을 연다 */
   const waitingParent = !choices.length && d.request?.type === "consultation" && d.card.kind !== "reply_draft" && !sentDone0(d.card.status);
-  const who = choices.length || waitingParent ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
+  /* 이미 처리한 글은 다시 보낼 수 없다(보내면 409). 답장 칸 대신 어떻게 끝났는지를 보여 준다 */
+  const closed = sentDone0(d.card.status) || d.card.status === "rejected";
+  const consultType = d.request?.type === "consultation";
+  const dropped = d.card.status === "rejected" || (consultType && d.request?.status === "rejected");
+  const reply = d.card.kind === "reply_draft";
+  const booked = consultType && ["sent_or_booked", "completed"].includes(d.request?.status ?? "");
+  const who = (closed && consultType && !reply) || choices.length || waitingParent ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
   const n = d.evidence.length;
   /* 12/22 성주: 맨 앞에 선생님께 지금 바라는 것 한 문장(굵게) → 왜(확인할 이유) → 어디서 하나 → 맨 아래 작게 AI가 한 일과 근거 */
   const flagged = !!(d.card.draft.risk_reason || extra);
-  const ask = waitingParent ? "보호자가 시간을 고르는 중이에요"
+  const ask = closed ? (dropped ? (consultType ? "진행하지 않는 상담이에요" : "진행하지 않기로 한 글이에요") : reply ? "보호자에게 보낸 글이에요" : booked ? "상담 시간을 확정했어요" : "처리가 끝난 글이에요")
+    : waitingParent ? "보호자가 시간을 고르는 중이에요"
     : choices.length ? "상담 시간을 하나 골라 확정해 주세요"
     : !originalDraft ? "답장을 직접 써 주세요"
     : flagged ? "보내기 전에 확인할 것이 있어요"
     : review ? reasonText(review.reason).replace(/[.。]\s*$/, "")
     : "초안을 확인하고 보내 주세요";
-  const why = waitingParent || choices.length ? "" : !originalDraft ? warnText || "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : flagged ? warnText : "";
-  const hint = waitingParent ? "보호자가 시간을 고르면 여기에서 확정할 수 있어요."
+  const why = closed || waitingParent || choices.length ? "" : !originalDraft ? warnText || "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : flagged ? warnText : "";
+  const hint = closed ? ""
+    : waitingParent ? "보호자가 시간을 고르면 여기에서 확정할 수 있어요."
     : choices.length ? `보호자가 고른 시간 ${choices.length}개예요. 고른 뒤 아래 확정을 눌러 주세요.`
     : originalDraft ? "아래 입력창에서 바로 고칠 수 있고, 보내기를 눌러야 보호자에게 가요."
     : "아래 입력창에 쓰고 보내기를 누르면 보호자에게 가요.";
@@ -136,9 +144,9 @@ export default function ThreadV2() {
   const first = d.messages[0]?.created_at;
   /* 12/22 학부모 상세처럼 맨 위 4단계 + 시각. 시각은 처리 기록(timeline)에서 */
   const consult = choices.length > 0 || d.request?.type === "consultation";
-  const STEPS = consult ? ["접수", "시간 후보", "보호자 선택", "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
+  const STEPS = consult ? ["접수", "시간 후보", "보호자 선택", dropped ? "취소됨" : "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
   const sentDone = ["approved", "sent", "sent_or_booked", "done", "completed"].includes(d.card.status);
-  const nowStep = sentDone ? 4 : consult ? (choices.length ? 3 : 1) : 2;
+  const nowStep = sentDone && (!consult || booked || dropped) ? 4 : consult ? (choices.length ? 3 : 1) : 2;
   const at = (k: string) => d.timeline.find((t) => t.action === k)?.created_at;
   const stepAt = [at("created") ?? first, at("drafted"), at("approved"), at("sent")];
   return (
@@ -187,12 +195,12 @@ export default function ThreadV2() {
               ))}
             </div>
           )}
-          <span className="l2 hint">{hint}</span>
+          {hint && <span className="l2 hint">{hint}</span>}
           {did && <span className="l2 src">{did}{n > 0 && <EvidenceChips items={d.evidence} />}</span>}
         </AiNote>
         {consult && sentDone && d.request?.id && (
           <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>
-            <span className="f1"><span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>확정된 상담 보기</span><span className="fn" style={{ display: "block" }}>화상 들어가기, 늦어짐 알리기, 녹음 올리기는 상담 화면에서 해요</span></span><Chev />
+            <span className="f1"><span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>{dropped ? "취소한 상담 보기" : booked ? "확정된 상담 보기" : "상담 보기"}</span><span className="fn" style={{ display: "block" }}>{dropped ? "취소한 이유를 볼 수 있어요" : !booked ? "지금 어디까지 왔는지 볼 수 있어요" : "화상 들어가기, 늦어짐 알리기, 녹음 올리기는 상담 화면에서 해요"}</span></span><Chev />
           </Link>
         )}
         {d.timeline.length > 0 && (
@@ -206,7 +214,9 @@ export default function ThreadV2() {
       </main>
       <div className="bbar" ref={barRef}>
         {sendError && <p role="alert" className="why" style={{ color: "#B42318", fontWeight: 700, marginBottom: 6 }}>{sendError}</p>}
-        {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : waitingParent ? (
+        {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : closed ? (
+          <p className="why" style={{ fontWeight: 700 }}>처리가 끝난 글이에요</p>
+        ) : waitingParent ? (
           <p className="why" style={{ fontWeight: 700 }}>보호자 선택을 기다리고 있어요</p>
         ) : choices.length ? (
           <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
