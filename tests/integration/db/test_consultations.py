@@ -559,16 +559,10 @@ def test_a_empty_day_asks_for_another_day_without_holding(seeded_db, owners):
             assert not conn.scalar(text(f"SELECT count(*) FROM {table}"))
 
 
-def test_a_preference_before_locks_and_idempotent_three_half_hours(seeded_db, owners, monkeypatch):
+def test_a_search_inside_transaction_never_calls_ai_and_idempotent_three_half_hours(seeded_db, owners, monkeypatch):
+    monkeypatch.setattr(slots, "read_preference", lambda *_: pytest.fail("[TEST] 트랜잭션 안에서 AI를 불렀어요"))
     with seeded_db.begin() as conn:
         rid = new_request(conn)
-        read = slots.read_preference
-
-        def preference(body, now):
-            assert not conn.scalar(text("SELECT count(*) FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='advisory'"))
-            return read(body, now)
-
-        monkeypatch.setattr(slots, "read_preference", preference)
         rows = candidates(conn, rid)
         assert len(rows) == 3 and all(r["start"].astimezone(KST).hour >= 12 for r in rows)
         assert not conn.scalar(text("SELECT count(*) FROM consultation_slots"))

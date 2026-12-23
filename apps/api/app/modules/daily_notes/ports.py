@@ -13,13 +13,13 @@ from app.api.labels import parent_label
 from app.core import users
 from app.core.care import care_view
 from app.core.memory_rules import mask_child_names
-from app.modules.daily_notes.care_service import care_changed, review_care
+from app.modules.daily_notes.care_service import care_changed, prepare_care, review_care
 from app.modules.documents.tools import DAYS_BEFORE
 from app.modules.orchestration.interfaces import Scope
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests
 
-__all__ = ["child_records", "daily_notes", "care", "care_changed", "review_care"]
+__all__ = ["child_records", "daily_notes", "care", "care_changed", "prepare_care", "review_care"]
 
 
 def _target(conn, org_id, scope, day):

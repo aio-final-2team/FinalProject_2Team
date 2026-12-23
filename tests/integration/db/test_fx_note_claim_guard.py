@@ -30,6 +30,13 @@ def claimed_care(client, engine, kind):
     return event, item, claim
 
 
+def review(engine, event, item):
+    """실행기처럼 AI로 먼저 읽고, 새 트랜잭션에서 적용해요."""
+    prepared = ports.prepare_care(seed.ORG, event, item)
+    with engine.begin() as conn:
+        return ports.review_care(conn, seed.ORG, event, item, prepared)
+
+
 @pytest.mark.parametrize("kind", ["medication", "pickup"])
 @pytest.mark.parametrize("reclaimed", [False, True])
 def test_current_attempt_can_fill_empty_fields(db_client, seeded_db, agent, kind, reclaimed):
@@ -42,9 +49,8 @@ def test_current_attempt_can_fill_empty_fields(db_client, seeded_db, agent, kind
             assert claim.attempt == 2
     field, value = ("medication_dose", "2.5ml") if kind == "medication" else ("pickup_relation", "할머니")
     agent.answer = {field: value}
-    with seeded_db.begin() as conn:
-        result = ports.review_care(conn, seed.ORG, event, replace(item, claim=claim))
-        assert result.needs_info and not result.cards
+    result = review(seeded_db, event, replace(item, claim=claim))
+    assert result.needs_info and not result.cards
     with seeded_db.connect() as conn:
         req = conn.execute(text("SELECT status,care_detail FROM requests WHERE id=:id"),
                            dict(id=event.source_id)).mappings().one()
@@ -66,13 +72,11 @@ def test_invalid_claim_never_changes_care(db_client, seeded_db, agent, invalid):
         with seeded_db.begin() as conn:
             conn.execute(text("UPDATE agent_dispatch SET lease_until=clock_timestamp()-interval '1s' WHERE id=:id"),
                          dict(id=claim.dispatch_id))
-    with seeded_db.begin() as conn:
-        if invalid == "missing":
-            with pytest.raises(ValueError, match="실행자의 돌봄 선점"):
-                ports.review_care(conn, seed.ORG, event, item)
-        else:
-            assert isinstance(ports.review_care(conn, seed.ORG, event, replace(item, claim=claim)),
-                              care_service.SupersededCare)
+    if invalid == "missing":
+        with pytest.raises(ValueError, match="실행자의 돌봄 선점"):
+            review(seeded_db, event, item)
+    else:
+        assert isinstance(review(seeded_db, event, replace(item, claim=claim)), care_service.SupersededCare)
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT care_detail->>'pickup_relation' FROM requests WHERE id=:id"),
                                dict(id=event.source_id))
@@ -89,9 +93,7 @@ def test_claim_replaced_during_model_call_cannot_write(db_client, seeded_db, age
         return {"pickup_relation": "할머니"}
 
     monkeypatch.setattr(agent, "json", reclaim)
-    with seeded_db.begin() as conn:
-        assert isinstance(ports.review_care(conn, seed.ORG, event, replace(item, claim=claim)),
-                          care_service.SupersededCare)
+    assert isinstance(review(seeded_db, event, replace(item, claim=claim)), care_service.SupersededCare)
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT care_detail->>'pickup_relation' FROM requests WHERE id=:id"),
                                dict(id=event.source_id))

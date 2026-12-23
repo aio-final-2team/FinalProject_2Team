@@ -74,34 +74,51 @@ def owner_ports(note_review=None, *, consult_body=None):
         save = schedule.save_proposal if draft.kind == "consult_slots" else cards.save_card
         return save(conn, org, key, draft)
 
-    def review_care(conn, org, event, item):
+    def extra_care(event, item):
         # 추가 돌봄은 검토만 요청한다. 보호자가 선택한 돌봄만 양식을 채울 수 있다.
-        if event.source_kind == "request" and item.work_type != event.request_type:
-            return RoleResult(item, needs_info=("보호자에게 돌봄 신청을 확인해 주세요.",))
-        return notes.review_care(conn, org, event, item)
+        return event.source_kind == "request" and item.work_type != event.request_type
 
-    def consult_slots(conn, org, scope, day, rid, wanted=None):
+    def prepare_care(org, event, item):
+        return None if extra_care(event, item) else notes.prepare_care(org, event, item)
+
+    def review_care(conn, org, event, item, prepared=None):
+        if extra_care(event, item):
+            return RoleResult(item, needs_info=("보호자에게 돌봄 신청을 확인해 주세요.",))
+        return notes.review_care(conn, org, event, item, prepared)
+
+    def last_body(conn, org, rid):
+        return consult_body or next(m["body"] for m in reversed(commands.messages(conn, org, rid))
+                                    if m["sender_role"] == "parent")
+
+    def read_wish(org, scope, day, rid, wanted=None):
+        """하루가 정해진 희망만 AI로 읽는다. 나머지는 consult_slots가 규칙으로 읽는다."""
+        from app.modules.consultations.slots import fallback_preference
+
+        if day == scope.today:
+            with transaction() as conn:
+                found = fallback_preference(last_body(conn, org, rid), datetime.now(KST))
+            if not found or found.get("date_from") != day.isoformat():
+                return None
+        return slots.read_wish(org, scope, day, rid, wanted or consult_body)
+
+    def consult_slots(conn, org, scope, day, rid, wish=None):
         from app.modules.consultations.slots import fallback_preference
         from app.modules.requests.requests import _slot_candidates
 
         # 무모델 경로의 기본 날짜가 오늘이면 서버가 마지막 희망 글에서 날짜 범위를 복원한다.
-        if day != scope.today:
-            return slots.consult_slots(conn, org, scope, day, rid, wanted=wanted or consult_body)
+        if day != scope.today or wish is not None:
+            return slots.consult_slots(conn, org, scope, day, rid, wish)
         req = commands.get_request(conn, org, rid)
         if (req["classroom_id"], req["child_id"], req["requester_id"], req["assignee_id"]) != (
                 scope.classroom_id, scope.child_id, scope.guardian_id, scope.teacher_id):
             raise PermissionError("상담 대상 불일치")
-        body = consult_body or next(m["body"] for m in reversed(commands.messages(conn, org, rid))
-                                    if m["sender_role"] == "parent")
         now = datetime.now(KST)
-        preference = fallback_preference(body, now)
-        if preference and preference.get("date_from") == day.isoformat():
-            return slots.consult_slots(conn, org, scope, day, rid, wanted=wanted or consult_body)
+        preference = fallback_preference(last_body(conn, org, rid), now)
         return _slot_candidates(conn, req, scope.teacher_id, now, preference)
 
     return OwnerPorts(transaction, store, commands, _Ports(cards, save_card=save_card), PhotoTools(),
-                      _Ports(notes, note_review or review, review_care=review_care),
-                      _Ports(slots, schedule, preparation, event_checks, consult_slots=consult_slots),
+                      _Ports(notes, note_review or review, prepare_care=prepare_care, review_care=review_care),
+                      _Ports(slots, schedule, preparation, event_checks, read_wish=read_wish, consult_slots=consult_slots),
                       _Ports(documents, reply_service), memories.load_tones, memories.load_preferences,
                       memories.load_child_notes, saved_answers.find_saved_answer)
 

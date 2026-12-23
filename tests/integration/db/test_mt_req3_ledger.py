@@ -95,7 +95,8 @@ def test_rejection_compares_only_structured_slots(seeded_db, db_client):
     assert choice.status_code == 200
     assert decide(db_client, cid, "reject", reason_code="slot_unavailable", reason_text=PRIVATE).status_code == 200
     initial, new = recorded(seeded_db, "preference_source")[prior:]
-    assert initial["preference_source"] == new["preference_source"] == "default"
+    # 이 준비 코드는 희망 없이 하루만 조회해요. 새 후보는 그 하루를 이어 써요.
+    assert initial["preference_source"] == "default" and new["preference_source"] == "current"
     assert initial["compared_count"] == 0 and new["compared_count"] == 3
     assert new["repeated_condition_count"] == 0
 

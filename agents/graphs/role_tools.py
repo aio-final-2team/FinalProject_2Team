@@ -74,8 +74,8 @@ inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 �
         return proposal
 
 
-def _care_review(ports, conn, event, item, gaps):
-    result = ports.notes.review_care(conn, event.org_id, event, item)
+def _care_review(ports, conn, event, item, gaps, prepared):
+    result = ports.notes.review_care(conn, event.org_id, event, item, prepared)
     if not result.needs_info or result.item != item:
         return result  # 취소·교체·만료로 폐기한 판도 그대로 돌려준다.
     req = ports.requests.get_request(conn, event.org_id, event.source_id)
@@ -317,21 +317,27 @@ class Toolbox:
             if args.get("key") not in law_topics():
                 raise ValueError("법령 키 확인 필요")
             return p.reply.law_article(s, args["key"])
+        # AI를 기다리는 동안 DB를 붙잡지 않게 먼저 읽고, 아래 트랜잭션에서는 그 사이 바뀐 것이 없는지 보고 쓴다.
+        prepared = None
+        claimed = replace(item, claim=data.get("claims", {}).get(item))
+        if name == "care" and job in ("medication", "pickup"):
+            prepared = p.notes.prepare_care(org, event, claimed)
+        elif name == "consult_slots":
+            if not in_slot_window(s.today, day):
+                raise ValueError("상담 범위 밖")
+            if read_wish := getattr(p.schedule, "read_wish", None):  # 교직원 지시는 희망을 이미 읽어 두었다.
+                # 접수 때 뽑은 희망 시간 구절이 있으면 상담 사연이 든 글 전체 대신 그 구절만 넘긴다.
+                prepared = read_wish(org, s, day, event.source_id, data.get("slot_wanted", {}).get(item))
         with p.transaction() as conn:
             scope = conn, org, s
             if name == "photo_results":
                 rows = p.photos.photo_results(*scope, data.get("photo_ids", (event.source_id,)))
                 return stopped(p.photos.review_photos(conn, org, event, item), holds.photo_consent(rows))
             if name == "care" and job in ("medication", "pickup"):
-                return _care_review(p, conn, event, replace(item, claim=data.get("claims", {}).get(item)),
-                                    data.get("care_gaps"))
+                return _care_review(p, conn, event, claimed, data.get("care_gaps"), prepared)
             if name == "consult_slots":
-                if not in_slot_window(s.today, day):
-                    raise ValueError("상담 범위 밖")
-                # 접수 때 뽑은 희망 시간 구절이 있으면 상담 사연이 든 글 전체 대신 그 구절만 넘긴다.
-                wanted = data.get("slot_wanted", {}).get(item)
                 rows = _response(p.schedule.consult_slots(*scope, day, event.source_id,
-                                                          **({"wanted": wanted} if wanted else {})), list)
+                                                          **({} if prepared is None else {"wish": prepared})), list)
                 if args.get("date"):
                     from app.core.schedule import KST
 
