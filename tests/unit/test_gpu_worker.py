@@ -195,6 +195,21 @@ def test_switch_does_not_start_while_paused_or_over_the_daily_limit(tmp_path, bl
     assert (tmp_path / "calls").read_text().split() == (["stop-instances"] if blocked == "하루 한도" else [])
 
 
+@pytest.mark.parametrize("waiting, started", [(69, False), (70, True)])
+def test_switch_starts_at_the_default_count_when_the_env_file_has_none(tmp_path, waiting, started):
+    for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; [ $n -le 3 ]',
+                       "docker": f"echo {waiting}", "aws": 'echo "$2" >> "$T/calls"; echo stopped pending'}.items():
+        (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    for name in ("calls", "ready"):
+        (tmp_path / name).touch()
+    env_file = tmp_path / "server.env"
+    env_file.write_text("COMPOSE_PROJECT_NAME=test\nGPU_INSTANCE_ID=i-1\n")
+    subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(env_file)], timeout=30, check=False, capture_output=True,
+                   env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path)))
+    assert ("start-instances" in (tmp_path / "calls").read_text().split()) == started
+
+
 def test_switch_keeps_the_server_on_while_a_new_image_is_built(tmp_path):
     for name, body in {"sleep": 'n=$(($(cat "$T/n" 2>/dev/null || echo 0) + 1)); echo $n > "$T/n"; [ $n -le 3 ]',
                        "docker": "echo 0", "aws": 'echo "$2" >> "$T/calls"; echo running stopping'}.items():

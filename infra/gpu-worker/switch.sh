@@ -22,7 +22,7 @@ if [[ $kind == NODE ]]; then
     fi
 else
     share=${GPU_SHARE_DIR:-/srv/yuchion-gpu}
-    : "${start_at:=100}" "${stop_after:=180}" "${daily:=240}"
+    : "${start_at:=70}" "${stop_after:=180}" "${daily:=240}"
     # 몇 장씩 계속 들어와도 끌 수 있게, 기준의 10분의 1 아래면 잠잠한 걸로 봐요.
     stop_below=$((start_at / 10))
 fi
