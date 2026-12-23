@@ -30,7 +30,7 @@ def test_version_and_preferences_reach_answer_graph(entry):
                                      model, model, preferences=preferences)
     assert result["check_result"]["passed"]
     system, data = calls[0]
-    assert "version: t14-v0.6" in system
+    assert "version: t14-v0.7" in system
     assert "그 선택을 적용한 답을 쓴다" in system
     assert "이번 질문이 다르게 요청하면 질문을 따른다" in system
     assert "바람 자체를 원이 정한 사실처럼 쓰지 않는다" in system

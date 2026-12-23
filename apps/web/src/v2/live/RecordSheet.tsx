@@ -6,6 +6,7 @@ import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
 import { Face, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * 관찰 기록 남기기 시트(v2) · 프로토타입 1211 '기록 남기기'. 12/21 성주: 어디서든 이 시트 하나로 쉽게 남긴다.
@@ -16,6 +17,7 @@ import { useTodayNotes } from "./NotesFlowV2";
 type Rec = { child_id: string };
 
 export default function RecordSheet({ preset = [], onClose, start = "rec", date }: { preset?: string[]; onClose: () => void; start?: "rec" | "photo"; date?: string }) {
+  useSheetBack(true, onClose);
   const [tab, setTab] = useState(start);
   const nav = useNavigate();
   const cls = useClassId();
@@ -65,7 +67,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
   };
   const send = () => {
     const fs = onList.map((x) => x.f);
-    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); onClose(); nav(`/teacher/photos/faces?return=upload${date && date !== today ? `&date=${date}` : ""}`); } });
+    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); nav(`/teacher/photos/faces?return=upload${date && date !== today ? `&date=${date}` : ""}`, { replace: true }); onClose(); } });
   };
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
@@ -119,7 +121,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
                   <span>+ 사진 고르기<br /><span className="cap" style={{ fontWeight: 400 }}>한 번에 20장까지</span></span>
                 </button>
                 <p className="cap" role="status" style={up ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{up ? `${up}장 올렸어요` : "보내기 전엔 가정에 보이지 않아요."}</p>
-                <Link to="/teacher/photos" className="btn" style={{ flex: "none", height: 48 }} onClick={onClose}>사진 보기{day.data?.items.length ? ` · ${day.data.items.length}장` : ""}</Link>
+                <Link to="/teacher/photos" replace className="btn" style={{ flex: "none", height: 48 }} onClick={onClose}>사진 보기{day.data?.items.length ? ` · ${day.data.items.length}장` : ""}</Link>
               </>
             ) : (
               <>

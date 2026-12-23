@@ -6,6 +6,7 @@ import pytest
 
 from agents.graphs.daily_note import (CHECK_FORMAT, GATHER_CHECK_FORMAT, GATHER_WRITE_FORMAT, WRITE_FORMAT,
                                       draft_daily_notes, masked, section)
+from agents.graphs.daily_note import note_common
 from agents.dates import date_facts
 from agents.graphs.note_gather import FixtureToolbox, MAX_CALLS, MAX_ROUNDS, PROMPT, gather
 from agents.llm import ModelError
@@ -274,10 +275,14 @@ def test_switch_off_preserves_legacy_model_calls_and_no_found(monkeypatch):
     [note] = draft_daily_notes(_payload(), writer, checker, workers=1,
                                toolbox_for=lambda child: pytest.fail("toolbox must not be called"))
     assert writer.calls == checker.calls == 1
-    assert writer.systems[0] == section("common.md", "# 공통 규칙") + section(
+    assert writer.systems[0] == note_common("2026-12-07") + section(
         "documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT
-    assert checker.systems[0] == section("common.md", "# 공통 규칙") + section(
+    assert checker.systems[0] == note_common("2026-12-07") + section(
         "checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
+    for system in (writer.systems[0], checker.systems[0]):
+        assert "{today}" not in system
+        assert "- 오늘: " in system and "- 알림장 날짜: 2026-12-07(월)" in system
+        assert "- 이 아이의 반:" not in system and "- 이 아이의 나이:" not in system
     assert "photo_id" not in writer.systems[0] and "found" not in writer.users[0]
     assert "찾은 자료" not in checker.systems[0] and "found" not in checker.users[0]
     assert writer.users[0].keys() == {"note_date", "classroom", "activities", "supplies", "menu", "child_name",

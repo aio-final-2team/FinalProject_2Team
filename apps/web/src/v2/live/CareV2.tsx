@@ -6,6 +6,7 @@ import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem } from "
 import { Back, Check, Chev } from "./Icons";
 import { Face, useClassId, useKidPhotos } from "./media";
 import { Empty } from "./InboxV2";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * 오늘 케어(v2). 흐름은 팀 프로토타입 tCare: 지금 챙길 일 · 다음 예정 → 줄을 누르면 아래 시트 → 완료·반려하면 '마친 일'로.
@@ -112,6 +113,7 @@ export default function CareV2() {
 
 /** 투약·하원 처리 시트. 오늘 케어와 아이 화면이 같이 쓴다(12/21) */
 export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: boolean; onClose: () => void; onAct: CareAct }) {
+  useSheetBack(true, onClose);
   const photoOf = useKidPhotos();
   const [reject, setReject] = useState(false);
   return (

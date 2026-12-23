@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { usePhotoUrl } from "@/api/feed";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * 사진 크게 보기(v2). 검은 바탕에서 넘겨 본다. 얼굴 상자가 있으면(반 사진 TeacherPhoto.faces, box = 원본 픽셀 x1,y1,x2,y2)
@@ -23,13 +24,14 @@ function FaceTaggedPhoto({ p, name, dateQuery }: { p: ViewPhoto; name: (id: stri
         const label = q ? "누구?" : name(f.child_id!);
         const tag = <span style={{ position: "absolute", left: "50%", top: "calc(100% + 4px)", transform: "translateX(-50%)", whiteSpace: "nowrap", lineHeight: "18px", fontSize: 12, fontWeight: 700, padding: "1px 7px", borderRadius: 7, background: q ? "var(--blue-fill)" : "#fff", color: q ? "#fff" : "var(--ink)" }}>{label}</span>;
         const st: React.CSSProperties = { position: "absolute", left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%`, borderRadius: 10, border: q ? "2px dashed #fff" : "2px solid rgba(255,255,255,.95)", boxShadow: "0 0 0 1px rgba(0,0,0,.25)" };
-        return q ? <Link key={f.id} to={`/teacher/photos/faces${dateQuery}`} aria-label="누구인지 고르기" style={st}>{tag}</Link> : <span key={f.id} style={st}>{tag}</span>;
+        return q ? <Link key={f.id} to={`/teacher/photos/faces${dateQuery}`} replace aria-label="누구인지 고르기" style={st}>{tag}</Link> : <span key={f.id} style={st}>{tag}</span>;
       })}
     </div>
   );
 }
 
 export default function PhotoViewer({ photos, start, onClose, name, caption, date }: { photos: ViewPhoto[]; start: number; onClose: () => void; name: (id: string) => string; caption?: React.ReactNode; date?: string }) {
+  useSheetBack(true, onClose);
   const [i, setI] = useState(start);
   const [x0, setX0] = useState<number | null>(null);
   useEffect(() => {
