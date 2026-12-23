@@ -84,6 +84,12 @@ def test_node_runs_only_what_was_picked_and_never_migrates(profiles, expected):
         assert [(p["host_ip"], p["target"]) for p in api["ports"]] == [("10.0.0.5", 8000)]
 
 
+def test_node_mounts_the_new_address_when_the_base_server_moves():
+    # 이름이 같으면 Docker가 옛 주소의 볼륨을 그대로 써서, 기본 서버를 바꾼 뒤 추가 서버가 뜨지 못해요.
+    names = {config(("db", "redis", "media", "node"), "api", MEDIA_NFS_HOST=host)["volumes"]["media_data"]["name"] for host in ("10.0.0.9", "10.0.0.10")}
+    assert len(names) == 2
+
+
 def test_node_first_kills_what_docker_brought_back_after_a_power_cut(tmp_path):
     log = tmp_path / "calls"
     (tmp_path / "docker").write_text(f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nif [[ $1 == ps ]]; then printf "%s\\n" $LEFT; fi\n')
@@ -96,6 +102,30 @@ def test_node_first_kills_what_docker_brought_back_after_a_power_cut(tmp_path):
         subprocess.run(["bash", str(ROOT / "infra/scale/node.sh")], env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", LEFT=left),
                        capture_output=True, timeout=20, check=False)
         assert log.read_text().splitlines() == ["ps -q", *killed, "mount"]
+
+
+def test_node_does_not_start_code_that_got_old_while_building(tmp_path):
+    share, app, log = tmp_path / "share", tmp_path / "app", tmp_path / "calls"
+    (share / "app/infra/team-server").mkdir(parents=True)
+    (share / "app/infra/scale").mkdir()
+    shutil.copy(ROOT / "infra/scale/node.sh", share / "app/infra/scale/node.sh")
+    # 첫 이미지를 만드는 사이에 배포가 끝나 새 판이 나와요. 두 번째에는 아무 일도 없어요.
+    compose = share / "app/infra/team-server/compose.sh"
+    compose.write_text(f"""#!/usr/bin/env bash
+echo "$1 $(cat sha)" >> "{log}"
+if [[ $1 == build && $(cat sha) == old ]]; then rm "{share}/ready"; echo new > "{share}/app/sha"; touch "{share}/ready" -d tomorrow; fi
+if [[ $1 == up ]]; then kill "$(cat "{tmp_path}/pid")"; fi
+""")
+    (share / "app/sha").write_text("old")
+    (share / "ready").touch()
+    for name, body in {"docker": "exit 0", "sleep": "exit 0", "mountpoint": "exit 0", "rsync": f'rm -rf "{app}"; cp -r "{share}/app" "{app}"'}.items():
+        (tmp_path / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    compose.chmod(0o755)
+    Path(f"{app}.model").touch()
+    subprocess.run(["bash", "-c", f'echo $$ > "{tmp_path}/pid"; exec bash "$0"', str(share / "app/infra/scale/node.sh")], timeout=20, check=False, capture_output=True,
+                   env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", NODE_MOUNT=str(share), NODE_APP_DIR=str(app)))
+    assert log.read_text().splitlines() == ["build old", "build new", "up new"]
 
 
 def test_backup_refuses_when_data_lives_outside(tmp_path):
