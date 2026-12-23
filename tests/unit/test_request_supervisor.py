@@ -193,3 +193,21 @@ def test_validate_proposal_ignores_non_text_fields_instead_of_crashing():
         assert fields["intent"] == "ask"
         if "risk_level" in fields:
             assert fields["risk_level"] == fallback["risk_level"]
+
+
+@pytest.mark.parametrize("private", [True, False])
+def test_linking_word_left_out_of_quotes_keeps_a_sensitive_split(private):
+    from types import SimpleNamespace
+
+    from app.modules.requests import supervisor
+
+    first, second = "[TEST] 오늘 약 먹었나요?", "의뢰서는 어떻게 내요?"
+    body = f"{first} 그리고 {second} 감사합니다"
+    base = dict(work_type="inquiry", intent="ask", risk_level="normal")
+    plan = {"items": [dict(base, quote=first, child_info="medication" if private else None), dict(base, quote=second)]}
+    whole, pieces = supervisor.classify_items("inquiry", body, SimpleNamespace(json=lambda *_: plan))
+    if not private:
+        assert len(pieces) == 1 and "child_info" not in whole
+        return
+    assert [body[slice(*span)] for _, span, _ in pieces] == [first, f" 그리고 {second} 감사합니다"]
+    assert [fields.get("child_info") for _, _, fields in pieces] == ["medication", None]

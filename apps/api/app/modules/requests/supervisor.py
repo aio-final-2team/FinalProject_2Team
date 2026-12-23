@@ -119,14 +119,20 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     if isinstance(items, list) and kind in RISK_TYPES:
         if any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in items):
             whole["urgency"] = "urgent"
+        # 민감한 질문이 섞였으면 이음말이 인용에서 빠졌다고 나눈 결과를 버리지 않는다. 나머지 질문의 답까지 비게 된다.
+        private = "child_info" in whole
         for part in items:
             if not isinstance(part, dict) or part.get("work_type") not in allowed:
                 break
             quote = part.get("quote")
             start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
-            if start < 0 or masked[end:start].strip():
+            if start < 0 or masked[end:start].strip() and not private:
                 break
-            end = start + len(quote)
+            if masked[end:start].strip():
+                start = end  # 인용에서 빠진 이음말은 뒤 항목에 붙인다
+            end = masked.index(quote, start) + len(quote)
+            if private and part is items[-1]:
+                end = len(masked)
             job = part["work_type"]
             pieces.append((job, (start, end), checked(job, body[start:end], part)))
         else:
