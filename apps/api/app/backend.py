@@ -7,7 +7,7 @@ from app.core.config import settings
 
 if settings.data_backend == "mock":
     from app.mock import note_delivery
-    from app.mock import accounts, onboarding, invites
+    from app.mock import accounts, onboarding, invites, refresh_tokens
     from app.mock import qa_reset
     from app.mock import cards, card_views, documents, memories, notes, notifications, request_actions, store
     from app.mock import consultation_reminders, consultation_cancellation
@@ -21,7 +21,7 @@ if settings.data_backend == "mock":
     document_search = documents
 else:
     from app.modules.daily_notes import delivery as note_delivery
-    from app.modules.accounts import accounts, onboarding, invites
+    from app.modules.accounts import accounts, onboarding, invites, refresh_tokens
     from app.modules.daily_notes import reset as qa_reset
     from app.modules.daily_records import records as daily_records
     from app.modules.consultations import busy_blocks

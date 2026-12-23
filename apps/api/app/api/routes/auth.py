@@ -14,7 +14,7 @@ from app.core.auth import CurrentUser, current_user, issue_token
 from app.core.account_auth import (
     CurrentAccount, current_account, issue_account_token, issue_phone_token,
     read_kakao_link_token, read_phone_token, issue_kakao_link_token, withdrawal_account,
-    issue_refresh_token, read_refresh_token,
+    advance_refresh_token, issue_refresh_token, read_refresh_token,
 )
 from app.core import access_log, kakao
 from app.core.config import settings
@@ -48,11 +48,11 @@ def _account_view(account):
     return AccountOut(id=account.id, phone=account.phone, display_name=account.display_name)
 
 
-def _user_login(user) -> LoginOut:
-    return LoginOut(access_token=issue_token(user), **_me(user).model_dump(), **issue_refresh_token(user))
+def _user_login(user, successor=None) -> LoginOut:
+    return LoginOut(access_token=issue_token(user), **_me(user).model_dump(), **issue_refresh_token(user, successor=successor))
 
 
-def account_login(account, user_id=None) -> LoginOut:
+def account_login(account, user_id=None, successor=None) -> LoginOut:
     memberships = backend.accounts.memberships(account.id)
     user_id = user_id or (memberships[0]["user_id"] if memberships else None)
     detail = {"user": None, "children": [], "memberships": memberships}
@@ -66,7 +66,7 @@ def account_login(account, user_id=None) -> LoginOut:
     if member is None:
         access_log.mark(account=account.id)
     return LoginOut(access_token=access_token, account_token=issue_account_token(account),
-                    account=_account_view(account), **detail, **issue_refresh_token(member, account))
+                    account=_account_view(account), **detail, **issue_refresh_token(member, account, successor))
 
 
 @router.post("/auth/phone/start", status_code=202, response_model=PhoneStartOut,
@@ -118,8 +118,9 @@ def login(body: LoginIn) -> LoginOut:
 @router.post("/auth/refresh", response_model=LoginOut, responses=errors(401, 422),
              summary="로그인을 유지할 토큰을 다시 받아요")
 def refresh(body: RefreshIn) -> LoginOut:
-    account, user = read_refresh_token(body.refresh_token)
-    return account_login(account, user.id if user else None) if account else _user_login(user)
+    account, user, claims = read_refresh_token(body.refresh_token)
+    successor = advance_refresh_token(body.refresh_token, claims, account, user)
+    return account_login(account, user.id if user else None, successor) if account else _user_login(user, successor)
 
 
 @router.post("/auth/switch", response_model=LoginOut, responses=errors(401, 404, 422),

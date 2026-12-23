@@ -1464,3 +1464,22 @@ CREATE FUNCTION forget_unlinked_face_enrollment() RETURNS trigger LANGUAGE plpgs
         END $$;
 CREATE TRIGGER face_enrollment_guardian_unlinked AFTER DELETE ON child_guardians
     FOR EACH ROW EXECUTE FUNCTION forget_unlinked_face_enrollment();
+
+-- 0064: 재발급 토큰을 한 번 쓰면 다음 토큰으로 바꾸는(회전) 기록. 토큰 글자는 남기지 않고 번호(id)와 시각만 둬요.
+CREATE TABLE refresh_tokens (
+    id text PRIMARY KEY,
+    family_id uuid NOT NULL,
+    user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    account_id uuid REFERENCES accounts(id) ON DELETE CASCADE,
+    org_id uuid REFERENCES organizations(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    used_at timestamptz,
+    replaced_by text,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (user_id IS NOT NULL OR account_id IS NOT NULL)
+);
+CREATE INDEX refresh_tokens_family_idx ON refresh_tokens(family_id);
+CREATE INDEX refresh_tokens_expires_idx ON refresh_tokens(expires_at);
+CREATE INDEX refresh_tokens_user_idx ON refresh_tokens(user_id);
+CREATE INDEX refresh_tokens_account_idx ON refresh_tokens(account_id);

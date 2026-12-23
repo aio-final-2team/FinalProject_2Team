@@ -3,7 +3,7 @@
 from alembic import op
 
 revision = "0063"
-down_revision = "0051"
+down_revision = "0064"  # 0064(재발급 토큰) 다음이에요
 branch_labels = depends_on = None
 
 
