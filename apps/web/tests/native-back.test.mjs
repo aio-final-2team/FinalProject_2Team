@@ -7,7 +7,8 @@ const { backAction, openAfterEntry } = await fixture(`export { backAction, openA
   '@capacitor/app': 'export const App = {};',
   '@capacitor/core': 'export const Capacitor = { isNativePlatform: () => false };',
   '@/app/router': 'export const router = {};',
-  '@/app/session': 'export const HOME = { parent: "/parent/home", teacher: "/teacher/home", director: "/director/overview" };',
+  '@/app/session': 'export const HOME = { parent: "/parent/home", teacher: "/teacher/home", director: "/director/overview" }; export const savedUser = () => null;',
+  '@/app/push': 'export const onPushTap = () => {}; export const startPush = async () => {};',
 });
 
 test('열린 시트가 있으면 홈에서도 시트만 닫아요', () => {

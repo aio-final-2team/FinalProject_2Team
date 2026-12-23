@@ -5,6 +5,7 @@ import { ScreenTop } from "@/components/ScreenTop";
 import { Link, useNavigate } from "react-router";
 import { QueryState, StaleBanner } from "@/components/QueryState";
 import { useAllCards } from "@/api/cards";
+import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { SymbolMark } from "@/components/Brand";
 import { TYPE_LABEL } from "@/domain/status";
@@ -37,6 +38,7 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
     }
   };
 
+  usePushOpen(list, open);
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
       <ScreenTop back={{ to: back, label: role === "teacher" ? "홈" : "현황" }} title="알림" sub={list.data ? `${items.filter((n) => !n.read_at).length}개 안 읽음` : " "} right={role === "teacher" ? <Link to="/teacher/notify-settings" className="inline-flex h-9 items-center rounded-md px-2.5 text-footnote font-semibold text-accent-ink active:scale-[.97]">알림 받는 시간</Link> : undefined} />
