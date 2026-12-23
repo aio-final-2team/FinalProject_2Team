@@ -51,7 +51,7 @@ def reply(conn, scope, req, kind, one_question, sources):
     result["evidence"] += [writing.personal_entry(row) for row in rows]
     if not care:
         when = "·".join(f"{day.month}월 {day.day}일" for day in days)
-        problem = ("아이의 민감한 정보라 AI가 답을 쓰지 않았어요. " + (
+        problem = ("아이의 민감한 정보일 수 있어 AI가 답을 쓰지 않았어요. " + (
             f"{', '.join(titles)}에 기록이 있어요. 보고 답을 직접 써 주세요." if titles else
             f"{when} 관찰 기록과 알림장이 없어요. 확인한 내용을 직접 써 주세요."))
         result.update(no_evidence=not titles, check_result={
