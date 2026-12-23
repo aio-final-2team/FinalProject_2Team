@@ -27,18 +27,51 @@ export function parseMenu(content: string, year: number): MealDay[] {
   return out;
 }
 
+/** 목록은 서버에서 등록 최신순으로 받는다. 같은 날짜에 두 자료가 있으면 앞쪽 자료가 우선이다. */
+export function weekMeals(docs: Doc[], from: string, to: string) {
+  const meals = new Map<string, MealDay>();
+  const morning = new Map<string, string>();
+  for (const doc of docs) {
+    const year = Number(doc.effective_from.slice(0, 4));
+    const morningByDay = new Map<string, string>();
+    for (const chunk of doc.chunks ?? []) {
+      for (const meal of parseMenu(chunk.content, year)) {
+        const date = doc.effective_from.slice(5, 7) === "12" && meal.date.slice(5, 7) === "01"
+          ? `${year + 1}${meal.date.slice(4)}` : meal.date;
+        if (date < from || date > to || meals.has(date)) continue;
+        const day = DAY[new Date(`${date}T00:00:00Z`).getUTCDay()];
+        meals.set(date, { ...meal, date, label: `${Number(date.slice(5, 7))}/${Number(date.slice(8))}(${day})` });
+      }
+      if (doc.title.includes("오전 간식")) {
+        for (const row of chunk.content.matchAll(/^\|\s*([월화수목금])(?:요일)?\s*\|([^|]+)\|\s*$/gm)) {
+          if (!morningByDay.has(row[1])) morningByDay.set(row[1], plain(row[2]));
+        }
+      }
+    }
+    const last = doc.title.match(/~\s*(\d{1,2})\/(\d{1,2})\)/);
+    const endYear = last && Number(last[1]) < Number(doc.effective_from.slice(5, 7)) ? year + 1 : year;
+    const end = doc.effective_to ?? (last ? `${endYear}-${last[1].padStart(2, "0")}-${last[2].padStart(2, "0")}` : to);
+    for (let date = from > doc.effective_from ? from : doc.effective_from; date <= end && date <= to; date = addDays(date, 1)) {
+      const weekday = DAY[new Date(`${date}T00:00:00Z`).getUTCDay()];
+      const snack = morningByDay.get(weekday);
+      if (snack && !morning.has(date)) morning.set(date, snack);
+    }
+  }
+  return [...meals.values()].sort((a, b) => a.date.localeCompare(b.date)).map((meal) => ({ ...meal, morning: morning.get(meal.date) }));
+}
+
 /**
  * 오늘 식단, 없으면 가장 가까이 돌아오는 날짜의 식단.
- * 오늘 기준 앞 7일~뒤 14일에 시작한 적용 중인 식단표만 읽는다.
+ * 적용 시작일이 2주 안에 오는 자료의 본문 식단 날짜를 확인한다.
  */
 export function useNextMeal(today: string) {
-  const docs = useDocuments();
-  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.title.includes("식단표") && !d.title.startsWith("가상") && d.effective_from >= addDays(today, -7) && d.effective_from <= addDays(today, 14));
+  const docs = useDocuments(true);
+  const to = addDays(today, 14);
+  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.effective_from <= to && (!d.effective_to || d.effective_to >= today));
   const details = useQueries({
     queries: picked.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${d.id}`).then((r) => r.document), staleTime: 5 * 60_000 })),
   });
-  const days = details.flatMap((q) => (q.data?.chunks ?? []).flatMap((c) => parseMenu(c.content, Number(q.data!.effective_from.slice(0, 4)))));
-  const next = days.filter((d) => d.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const [next] = weekMeals(details.flatMap((q) => q.data ? [q.data] : []), today, to);
   return { data: next ? { ...next, today: next.date === today } : null, isLoading: docs.isLoading || details.some((q) => q.isLoading) };
 }
 
@@ -55,6 +88,6 @@ export function menuWeek(d: Doc): { start: string; end: string } | null {
 /** 가정통신문 한 줄: 적용 중인 통신문 중 오늘 기준 7일 뒤까지 시작한 것 가운데 가장 최근 것 */
 export function pickNotice(docs: Doc[] | undefined, today: string): Doc | undefined {
   return (docs ?? [])
-    .filter((d) => d.doc_type === "notice" && d.status === "active" && d.effective_from <= addDays(today, 7) && !d.title.startsWith("가상"))
+    .filter((d) => d.doc_type === "notice" && d.status === "active" && d.effective_from <= addDays(today, 7))
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0];
 }

@@ -11,6 +11,7 @@ import { draftReasons, editOnly } from "./cardState";
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
 import { AiNote, OnState, Who } from "./OnState";
+import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type SheetKind } from "./ThreadActions";
 
 /**
  * 받은함 글 한 건(v2). 데이터는 카드 상세 API 그대로(card.draft.text·check_result·evidence·messages·timeline).
@@ -21,7 +22,7 @@ import { AiNote, OnState, Who } from "./OnState";
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null };
-  request: { id?: string; type: string; status?: string; risk_level?: string | null; child_name: string } | null;
+  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; parent_confirmed_at?: string | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
@@ -61,6 +62,13 @@ export default function ThreadV2() {
   const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState<number>();
   const [typing, setTyping] = useState(false);
+  /* 12/23 상태별 행동: 이유 시트, 보류 날짜(카드 상세엔 없어 보류 목록에서 찾음) */
+  const [sheet, setSheet] = useState<SheetKind | null>(null);
+  const holdQ = useQuery({
+    queryKey: ["v2-hold-list"],
+    queryFn: () => api<{ items: { id: string; hold_until: string | null }[] }>("/api/v1/cards?filter=on_hold&size=100").then((r) => r.items),
+    enabled: q.data?.card.status === "on_hold",
+  });
   /* 아래 입력창 높이만큼 대화 아래 여백을 둔다(입력창이 글 길이로 늘어남) */
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(120);
@@ -135,6 +143,33 @@ export default function ThreadV2() {
       failed(error, "상담 시간을 확정하지 못했어요. 다시 시도해 주세요.");
     } finally { setBusy(false); }
   };
+  const DONE: Partial<Record<SheetKind, (b: ActionBody) => string>> = {
+    hold: (b) => `보류했어요 · ${b.until ? dayText(b.until) : ""}에 다시 볼게요`,
+    dismiss: () => "거절했어요. 고른 이유가 보호자에게 갔어요",
+    consult_dismiss: () => "상담을 거절했어요. 고른 이유가 보호자에게 갔어요",
+    reject_time: () => `${AGENT.schedule}가 다른 시간을 다시 고르고 있어요`,
+    complete: () => "처리 완료했어요",
+  };
+  /* 시트에서 고른 행동. 실패는 시트가 보여 주므로 여기서 잡지 않는다 */
+  const submit = async (b: ActionBody) => {
+    await submitAction(cardId, d.card.version, b);
+    setSheet(null);
+    refresh();
+    const msg = DONE[b.kind]?.(b);
+    if (msg) done(msg);
+  };
+  /* 시트 없이 바로 하는 행동(일반으로·재개·원장님께 보고·이유 없이 처리 완료) */
+  const quick = async (path: "reclassify" | "decisions", body: object, ok?: string) => {
+    if (busy) return;
+    setBusy(true); setSendError("");
+    try {
+      await api(`/api/v1/cards/${cardId}/${path}`, { method: "POST", body: JSON.stringify({ version: d.card.version, ...body }) });
+      refresh();
+      if (ok) done(ok);
+    } catch (error) {
+      setSendError(error instanceof ApiError && error.status === 409 ? "글 상태가 바뀌었어요. 화면을 다시 열어 주세요." : "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    } finally { setBusy(false); }
+  };
   /* 온 줄: AI가 한 일 한 줄(맨 위 확인할 것 라벨은 붙이지 않는다, 12/21) */
   /* 12/22 성주: 온 줄 = 무엇을 했나(근거) + 무엇을 확인할까(있으면) + 선생님이 할 일. 이유는 구체적인 것부터(초안 위험 이유 → 검사 문제 → 검토 이유) */
   /* 초안이 비었거나 확인이 필요한 까닭은 서버가 준 것을 모두 보인다. 까닭이 없으면 지어내지 않는다 */
@@ -158,10 +193,6 @@ export default function ThreadV2() {
   const paused = open && !notMine && d.card.status === "on_hold";
   const toCheck = open && !notMine && !paused ? review : undefined;
   const directed = closed || held ? "" : d.director_instruction?.text ?? "";
-  /* 위험 판단이 필요한 문의·민원은 급한 일인지 정하기 전에는 답을 보낼 수 없다(서버 규칙). 정하는 버튼은 옛 받은함에 있다 */
-  const judge = !closed && !reported && d.request?.risk_level === "uncertain" && ["inquiry", "complaint"].includes(d.request.type);
-  /* 보류했거나 담당이 아직 없는 글도 답을 보낼 수 없다(서버 규칙: 카드가 확인 필요일 때만). 보류를 푸는 버튼은 옛 받은함에 있다 */
-  const stopped = !closed && !reported && !held && !judge && d.card.kind === "reply_draft" && ["on_hold", "unassigned"].includes(d.card.status) ? d.card.status : undefined;
   /* 검사를 통과하지 못한 초안과 근거가 모자라 멈춘 초안은 고친 글만 나간다(서버 규칙). 막힐 보내기 대신 고쳐 쓰기를 먼저 낸다 */
   const limit = editOnly(d);
   const mustEdit = !!limit && draft.trim() === originalDraft.trim();
@@ -169,15 +200,27 @@ export default function ThreadV2() {
   const dropped = d.card.status === "rejected" || (consultType && d.request?.status === "rejected");
   const reply = d.card.kind === "reply_draft";
   const booked = consultType && ["sent_or_booked", "completed"].includes(d.request?.status ?? "");
-  const who = (closed && consultType && !reply) || choices.length || waitingParent ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
+  /* 12/23 상태: 긴급인지 정하기(risk uncertain) · 보류 · 보낸 뒤 마무리(민원이거나 보호자가 읽음) · 긴급 */
+  const risk = d.request?.risk_level ?? "";
+  const judge = risk === "uncertain" && !closed && !reported && !held; /* 원장님이 맡은 글은 원장님이 정한다 */
+  const onHold = d.card.status === "on_hold";
+  /* 담당이 아직 없는 답장도 보낼 수 없다(서버 규칙: 카드가 확인 필요일 때만) */
+  const stopped = !closed && !reported && !held && !judge && !onHold && d.card.kind === "reply_draft" && ["on_hold", "unassigned"].includes(d.card.status) ? d.card.status : undefined;
+  const holdUntil = holdQ.data?.find((x) => x.id === cardId)?.hold_until ?? null;
+  const readAt = d.request?.parent_confirmed_at ?? null;
+  const wrap = !consultType && d.request?.status === "sent_or_booked" && (!!readAt || d.request?.type === "complaint");
+  const urgent = risk === "urgent";
+  const escalated = d.request?.status === "escalated";
+  const afterRead = !!readAt && d.messages.some((m) => m.sender_role === "parent" && m.created_at > readAt);
+  const who0 = (closed && consultType && !reply) || choices.length || waitingParent ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
   const n = d.evidence.length;
   /* 12/22 성주: 맨 앞에 선생님께 지금 바라는 것 한 문장(굵게) → 왜(확인할 이유) → 어디서 하나 → 맨 아래 작게 AI가 한 일과 근거 */
   const flagged = reasons.length > 0;
-  const ask = closed ? (dropped ? (consultType ? "진행하지 않는 상담이에요" : "진행하지 않기로 한 글이에요") : reply ? "보호자에게 보낸 글이에요" : booked ? "상담 시간을 확정했어요" : "처리가 끝난 글이에요")
+  const who = judge ? "유치온 AI" : wrap || onHold ? AGENT.reply : who0;
+  const ask0 = closed ? (dropped ? (consultType ? "진행하지 않는 상담이에요" : "진행하지 않기로 한 글이에요") : reply ? "보호자에게 보낸 글이에요" : booked ? "상담 시간을 확정했어요" : "처리가 끝난 글이에요")
     : told ? "AI가 정해진 안내를 보냈어요"
     : reported ? "원장님이 확인하는 글이에요"
     : held ? "원장님 지시를 기다리고 있어요"
-    : judge ? "급한 일인지 먼저 정해 주세요"
     : stopped ? (stopped === "on_hold" ? "보류해 둔 글이에요" : "담당 선생님을 정하고 있는 글이에요")
     : waitingParent ? "보호자가 시간을 고르는 중이에요"
     : notMine ? "지금 담당인 선생님만 시간을 확정할 수 있어요"
@@ -188,13 +231,18 @@ export default function ThreadV2() {
     : flagged ? "보내기 전에 확인할 것이 있어요"
     : review ? reasonText(review).replace(/[.。]\s*$/, "")
     : "초안을 확인하고 보내 주세요";
-  const why = toCheck ? reasonText(toCheck) : closed || reported || held || waitingParent || choices.length ? "" : judge ? warnText
+  const ask = judge ? "일반인지 긴급인지 정해 주세요" : onHold ? "보류한 글이에요" : wrap ? (readAt ? `보호자가 ${hm(readAt)}에 답을 읽었어요` : "보호자가 아직 답을 읽지 않았어요") : ask0;
+  const why0 = toCheck ? reasonText(toCheck) : closed || reported || held || waitingParent || choices.length ? ""
     : !originalDraft ? warnText || (flags.no_evidence && d.card.check_result ? "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : "") : flagged ? warnText : "";
-  const hint = closed ? ""
+  /* 긴급인지 못 정한 까닭은 서버가 준 것(위험 이유·검사 지적·경고)을 모두 보인다 */
+  const why = judge ? (warnText || "글만으로는 긴급인지 알기 어려워요.")
+    : onHold ? (holdUntil ? `${dayText(holdUntil)}에 다시 볼게요. 그날이 되면 선생님 차례로 다시 올라와요.` : "다시 볼 날이 되면 선생님 차례로 다시 올라와요.")
+    : wrap ? (!readAt ? "지금 마무리하려면 이유를 한 줄 남겨 주세요." : afterRead ? "그 뒤로 보호자가 글을 남겼어요. 읽어 보고 마무리해 주세요." : "그 뒤로 새 글은 없어요. 더 할 일이 없으면 마무리해 주세요.")
+    : why0;
+  const hint = judge || onHold || wrap ? "" : closed ? ""
     : told ? "선생님이 답할 일은 없어요. 원장님께도 알려 두었어요."
     : reported ? "원장님이 확인한 뒤 이어서 처리돼요."
-    : held ? `지시가 오면 여기에서 이어서 할 수 있어요.${judge ? " 급한 일인지는 지금 정할 수 있어요." : ""}`
-    : judge ? "정하고 나면 이 글에 답장을 보낼 수 있어요."
+    : held ? "지시가 오면 여기에서 이어서 할 수 있어요."
     : stopped ? (stopped === "on_hold" ? "보류를 풀면 답장을 보낼 수 있어요." : "원장님이 담당을 정하면 그 선생님이 답장을 보낼 수 있어요.")
     : waitingParent ? "보호자가 시간을 고르면 여기에서 확정할 수 있어요."
     : notMine ? "담당은 원장님이 바꿀 수 있어요."
@@ -204,7 +252,18 @@ export default function ThreadV2() {
     : mustEdit ? `${limit === "unchecked" ? "검사를 통과하지 못한" : "근거가 모자란"} 초안이에요. 고쳐 쓴 글만 보호자에게 보낼 수 있어요.`
     : originalDraft ? "아래 입력창에서 바로 고칠 수 있고, 보내기를 눌러야 보호자에게 가요."
     : "아래 입력창에 쓰고 보내기를 누르면 보호자에게 가요.";
-  const did = originalDraft && !held ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
+  /* ⋯ 메뉴: 끝난 글·마무리·긴급인지 정하기·보류 중·원장님이 맡은 글에는 없다 */
+  const menu = closed || wrap || judge || onHold || reported || held ? [] : choices.length || (consultType && !reply)
+    ? [
+      ...(choices.length ? [{ label: "시간 거절", sub: "다른 시간을 다시 받아요", onClick: () => setSheet("reject_time" as const) }] : []),
+      { label: "상담 거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet("consult_dismiss" as const) },
+    ]
+    : [
+      { label: "보류", sub: "다시 볼 날을 정해요", onClick: () => setSheet("hold" as const) },
+      { label: escalated || urgent ? "원장님께 보고됨" : "원장님께 보고", disabled: escalated || urgent, onClick: () => quick("decisions", { decision: "escalate" }, "원장님께 보고했어요") },
+      { label: "거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet(consultType ? "consult_dismiss" as const : "dismiss" as const) },
+    ];
+  const did = judge || wrap || held ? "" : originalDraft ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
   const first = d.messages[0]?.created_at;
   /* 12/22 학부모 상세처럼 맨 위 4단계 + 시각. 시각은 처리 기록(timeline)에서 */
   const consult = choices.length > 0 || d.request?.type === "consultation";
@@ -223,11 +282,14 @@ export default function ThreadV2() {
       <header className="hd sm">
         <div className="f1">
           <Link to={back.to} className="back"><Back />{back.label}</Link>
-          <h1>{child ? `${child} · ` : ""}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
+          <h1>{child && <>{child}<span className="dot">·</span></>}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
           {first && <p className="sub num">{hm(first)}에 받은 글</p>}
         </div>
+        <MoreMenu items={menu} />
       </header>
+      {sheet && <ReasonSheet kind={sheet} onClose={() => setSheet(null)} onSubmit={submit} />}
       <main ref={mainRef} className="main bb" style={{ gap: 10, paddingBottom: barH + 16 }}>
+        {urgent && <p className="uband">긴급{escalated ? " · 원장님께 보고됨" : ""}</p>}
         <ol className="stepbar" aria-label="진행 단계" style={{ gridTemplateColumns: `repeat(${STEPS.length},1fr)` }}>
           {STEPS.map((n, i) => (
             <li key={n} className={i < step ? "d" : i === step ? "n" : ""}>
@@ -289,18 +351,25 @@ export default function ThreadV2() {
       </main>
       <div className="bbar" ref={barRef}>
         {sendError && <p role="alert" className="why" style={{ color: "#B42318", fontWeight: 700, marginBottom: 6 }}>{sendError}</p>}
-        {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : closed ? (
+        {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : wrap ? (
+          readAt
+            ? <button type="button" className="b1" disabled={busy} onClick={() => quick("decisions", { decision: "complete" }, "처리 완료했어요")}>{busy ? "처리하는 중" : "처리 완료"}</button>
+            : <button type="button" className="btn" style={{ width: "100%", height: 52, fontSize: 17 }} onClick={() => setSheet("complete")}>이유 남기고 처리 완료</button>
+        ) : closed ? (
           <p className="why" style={{ fontWeight: 700 }}>처리가 끝난 글이에요</p>
         ) : reported ? (
           <p className="why" style={{ fontWeight: 700 }}>{told ? "답할 일이 없는 글이에요" : "원장님 확인을 기다리고 있어요"}</p>
-        ) : held && !judge ? (
+        ) : held ? (
           <p className="why" style={{ fontWeight: 700 }}>원장님 지시를 기다리고 있어요</p>
         ) : judge ? (
-          <Link to={`/teacher/old/inbox/${cardId}?filter=judge`} className="b1">급한 일인지 정하기</Link>
-        ) : stopped === "on_hold" ? (
-          <Link to={`/teacher/old/inbox/${cardId}?filter=hold`} className="b1">보류 풀러 가기</Link>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <button type="button" className="btn" style={{ height: 52, fontSize: 17 }} disabled={busy} onClick={() => quick("reclassify", { risk_level: "normal", reason: "담임 판단" })}>일반으로</button>
+            <button type="button" className="b1" style={{ background: "var(--navy)" }} disabled={busy} onClick={() => setSheet("urgent")}>긴급으로</button>
+          </div>
+        ) : onHold ? (
+          <button type="button" className="b1" disabled={busy} onClick={() => quick("decisions", { decision: "resume" })}>{busy ? "여는 중" : "지금 다시 보기"}</button>
         ) : stopped ? (
-          <p className="why" style={{ fontWeight: 700 }}>담당이 정해지기를 기다리고 있어요</p>
+          <p className="why" style={{ fontWeight: 700 }}>{stopped === "on_hold" ? "보류가 끝나기를 기다리고 있어요" : "담당이 정해지기를 기다리고 있어요"}</p>
         ) : waitingParent ? (
           <p className="why" style={{ fontWeight: 700 }}>보호자 선택을 기다리고 있어요</p>
         ) : notMine || paused ? (

@@ -30,11 +30,14 @@ type Photo = { id: string; file_url: string; status?: string; faces?: unknown[] 
 const TICK = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;
 const STEP_NAMES = ["자료", "활동", "초안", "확인", "보냄"];
 /** 알림장 다섯 단계. at = 지금 단계(0~4), 5면 모두 끝 */
-export function NoteSteps({ at }: { at: number }) {
+export function NoteSteps({ at, onStep }: { at: number; onStep?: (i: number) => void }) {
   return (
     <div className="steps" aria-label="알림장 단계">
       <span className="fill" style={{ width: `${Math.min(at, 4) * 20}%` }} />
-      {STEP_NAMES.map((n, i) => <div key={n} className={i < at ? "d" : i === at ? "c" : ""}><i>{i < at ? TICK : null}</i>{n}</div>)}
+      {STEP_NAMES.map((n, i) => onStep && i < at
+        /* 지난 단계는 눌러서 돌아간다(12/23) */
+        ? <button key={n} type="button" className="d" onClick={() => onStep(i)} aria-label={`${n} 단계로 돌아가기`}><i>{TICK}</i>{n}</button>
+        : <div key={n} className={i < at ? "d" : i === at ? "c" : ""}><i>{i < at ? TICK : null}</i>{n}</div>)}
     </div>
   );
 }
@@ -187,22 +190,6 @@ const loadSup = (d: string) => { try { return sessionStorage.getItem(SUP_KEY(d))
 const PICK_KEY = (d: string) => `yuchion.v2.notePick.${d}`;
 const loadPick = (d: string): { acts: Activity[]; picked: number[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(d)) ?? "null"); } catch { return null; } };
 
-/** 얼굴을 못 찾아 AI에 못 보낸 사진: 선생님이 사진을 보고 '우리 반 아이가 없음'을 확인하면 보낼 수 있다(PUT /class-photos/{id}/no-children) */
-function NoChildPhoto({ photo, onDone }: { photo: Photo; onDone: () => void }) {
-  const url = usePhotoUrl(photo.file_url);
-  const confirm = useMutation({
-    mutationFn: () => api(`/api/v1/class-photos/${photo.id}/no-children`, { method: "PUT", body: JSON.stringify({ confirmed: true }) }),
-    onSuccess: onDone,
-  });
-  return (
-    <div className="row" style={{ gap: 10, alignItems: "center" }}>
-      {url.data ? <img src={url.data} alt="얼굴을 찾지 못한 사진" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 10 }} /> : <span style={{ width: 64, height: 64, borderRadius: 10, background: "var(--tint)" }} aria-busy />}
-      <button type="button" className="btn gray f1" disabled={confirm.isPending} onClick={() => confirm.mutate()}>{confirm.isPending ? "확인하는 중" : "우리 반 아이가 없는 사진이에요"}</button>
-      {confirm.isError && <span className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>저장하지 못했어요</span>}
-    </div>
-  );
-}
-
 function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   onBack: () => void;
   onStarted: (inputId: string) => void;
@@ -227,15 +214,16 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   const [editing, setEditing] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [err, setErr] = useState("");
-  const [manualOpen, setManualOpen] = useState(false);
   const [manual, setManual] = useState("");
   /* 서버가 동의·교사 확인 때문에 AI에 못 보낸 사진(skipped_photos). 알려 주지 않으면 사진이 말없이 빠진다(옛 화면과 같은 안내) */
   const skipped = suggest.data?.skipped_photos ?? [];
   const skipNotice = skipped.length ? `사진 ${skipped.length}장은 동의·교사 확인이 필요해서 ${acts.length ? "빼고 찾았어요." : "활동 찾기에 쓰지 못했어요."} ${[...new Set(skipped.map((p) => p.reason))].join(" ")}` : "";
-  const requestSuggestions = () => suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities) });
+  /* 얼굴을 못 찾은 사진은 사진 화면에서 '아이 없음'을 확인하면 쓸 수 있다 */
+  const faceless = (photos.data?.items ?? []).some((p) => skipped.some((x) => x.photo_id === p.id) && (p.faces ?? []).length === 0);
+  const requestSuggestions = () => suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities ?? []) });
   useEffect(() => {
     if (!inputId && !redoInput && usable.length && !acts.length && !suggest.data && !suggest.isPending && !suggest.isError) {
-      suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities) });
+      suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities ?? []) });
     }
   }, [inputId, redoInput, usable.length, suggest, acts.length]);
   const create = useMutation({
@@ -263,6 +251,9 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
     onError: () => setErr("초안 만들기를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요."),
   });
   const working = !!inputId || create.isPending;
+  /* 12/23 성주: 후보를 못 찾았을 때만 직접 쓰기(찾기 실패, 후보 0개, 쓸 사진 없음). 입력칸을 바로 연다 */
+  const noPhotos = !photos.isPending && !usable.length;
+  const manualOpen = !redoInput && !suggest.isPending && (suggest.isError || (suggest.isSuccess && !acts.length) || noPhotos);
   const hint = err || (limit ? `활동은 6개, 대표 사진은 ${MAX_COVERS}장까지 골라 주세요.` : !manualOpen && acts.length && !picked.length ? "활동을 한 개 이상 골라 주세요." : "");
   const canCreate = redoInput ? true :
     (manualOpen ? !!manual.trim() : !!(picked.length && acts.length && editing === null));
@@ -271,30 +262,14 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
     <>
       <header className="hd sm"><div className="f1"><button type="button" className="back" disabled={working} onClick={onBack}><Back />{redoInput ? "알림장 확인" : "알림장 자료"}</button><h1>{redoInput ? "초안 다시 만들기" : "활동 고르기"}</h1></div></header>
       <main className="main bb">
-        <NoteSteps at={inputId ? 2 : 1} />
+        <NoteSteps at={inputId ? 2 : 1} onStep={working ? undefined : (i) => { if (i === 0) onBack(); }} />
         {inputId && <DraftProgress inputId={inputId} />}
         {redoInput && !inputId && <AiLine who={AGENT.note}>처음에 쓴 활동과 관찰 기록, 준비물로 초안을 다시 만들어요. 문장을 바꾸려면 확인 화면의 아이별 알림장에서 고칠 수 있어요.</AiLine>}
-        {!redoInput && !inputId && (
-          <section className="card">
-            <button type="button" className="ln" aria-expanded={manualOpen} disabled={working} onClick={() => setManualOpen((value) => !value)}>활동 직접 쓰기</button>
-            {manualOpen && <EditField label="오늘 반 활동" max={2000} value={manual} onChange={setManual} />}
-          </section>
-        )}
         {suggest.isPending && <AiLine who={AGENT.photo}>오늘 사진으로 활동 후보를 찾고 있어요.</AiLine>}
-        {skipNotice && !redoInput && !manualOpen && <AiLine who={AGENT.photo} tone="warn">{skipNotice}</AiLine>}
-        {!redoInput && !manualOpen && (() => {
-          const empty = (photos.data?.items ?? []).filter((p) => skipped.some((x) => x.photo_id === p.id) && (p.faces ?? []).length === 0);
-          return empty.length > 0 && (
-            <section className="card" aria-label="얼굴을 찾지 못한 사진">
-              <p className="cap">사진을 보고 아이가 없으면 눌러 주세요. 그러면 활동 찾기에 쓸 수 있어요.</p>
-              {empty.map((p) => <NoChildPhoto key={p.id} photo={p} onDone={() => { void photos.refetch(); requestSuggestions(); }} />)}
-            </section>
-          );
-        })()}
-        {suggest.isError && !redoInput && !manualOpen && <section className="card">
-          <AiLine who={AGENT.photo} tone="warn">활동 후보를 찾지 못했어요.</AiLine>
-          <button type="button" className="btn" onClick={requestSuggestions}>활동 다시 찾기</button>
-        </section>}
+        {skipNotice && !redoInput && !inputId && <AiLine who={AGENT.photo} tone="warn">{skipNotice}</AiLine>}
+        {faceless && !redoInput && !inputId && (
+          <Link to="/teacher/photos" onClick={() => { try { sessionStorage.setItem(PICK_KEY(today), JSON.stringify({ acts, picked })); } catch { /* 처음부터 고르면 된다 */ } }} className="m" style={{ display: "block", color: "var(--blue)", fontWeight: 700 }}>사진 화면에서 아이 없는 사진 확인하기 ›</Link>
+        )}
         {!redoInput && !manualOpen && acts.length > 0 && (() => {
           /* 서버 문구가 아니라 suggest 응답(activities·사진)으로 만든 안내(가안) */
           const used = new Set([...acts.flatMap((a) => a.photo_ids), ...skipped.map((p) => p.photo_id)]);
@@ -302,6 +277,17 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
           const recN = records.data?.length ?? 0;
           return <AiLine who={AGENT.photo}>오늘 사진 {suggestionPhotos.length}장{recN ? `과 관찰 기록 ${recN}개를` : "을"} 보고 반 활동 후보 {acts.length}개를 만들었어요. 활동마다 알림장에 넣을 문장과 대표 사진을 골라 두었어요.{left ? ` 맞는 활동이 없는 사진 ${left}장은 뺐어요.` : ""}</AiLine>;
         })()}
+        {!inputId && manualOpen && (
+          <section className="card" style={{ display: "grid", gap: 10 }}>
+            <AiLine who={AGENT.photo} tone="warn">{noPhotos ? "오늘 올린 사진이 없어 활동 후보를 만들지 못했어요. 오늘 반 활동을 직접 써 주세요." : "활동 후보를 찾지 못했어요. 오늘 반 활동을 직접 써 주세요."}</AiLine>
+            <label className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>오늘 반 활동</label>
+            <EditField label="오늘 반 활동" max={2000} value={manual} onChange={setManual} placeholder="예) 낙엽을 주워 크기대로 놓아 봤어요." />
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+              {!noPhotos ? <button type="button" className="ln" disabled={working || suggest.isPending} onClick={requestSuggestions} style={{ width: "auto", color: "var(--blue-ink)", fontWeight: 700, minHeight: 44 }}>↻ 활동 후보 다시 찾기</button> : <span />}
+              <span className="cap num">{manual.length} / 2000</span>
+            </div>
+          </section>
+        )}
         {!redoInput && !manualOpen && acts.length > 0 && (
           <>
             <div className="sh" style={{ padding: "4px 4px 0" }}><h2>활동 후보 {acts.length}개</h2><span className="cap">{picked.length}개 고름</span></div>

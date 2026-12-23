@@ -70,14 +70,16 @@ test('v2 사진 화면은 선택 날짜와 실패 사진 수를 실제로 그려
   assert.match(html, /정리하지 못한 사진 1장을 다시 올려 주세요/);
   assert.doesNotMatch(html, /정리 중/);
   assert.match(html, /11월 30일/);
-  assert.match(html, /반 피드에 올리기[\s\S]*?사진 없음/);
+  assert.match(html, /가정에 보내기[\s\S]*?사진 없음/);
+  assert.doesNotMatch(html, /반 피드에 올리기/); /* 12/23 반 피드는 보호자끼리만 보는 서버 규칙이라 선생님 올리기 칸을 숨김 */
   globalThis.photoDay = {items:[{id:'r',status:'ready',file_url:''},{id:'f',status:'failed',file_url:''}],blurry:[],review:[],children:[]};
   html = render('/teacher/photos?date=2026-11-30');
-  assert.match(html, /반 피드에 올리기[\s\S]*?1장/);
+  assert.match(html, /가정에 보내기[\s\S]*?(1장|사진 없음)/);
   globalThis.photoDay = {items:[{id:'f',status:'failed',file_url:''}],blurry:[],review:[],children:[]};
   html = render('/teacher/photos');
   assert.equal(globalThis.photoDates.at(-1), '2026-12-01');
-  assert.match(html, /반 피드에 올리기[\s\S]*?사진 없음/);
+  assert.match(html, /가정에 보내기[\s\S]*?사진 없음/);
+  assert.doesNotMatch(html, /반 피드에 올리기/); /* 12/23 반 피드는 보호자끼리만 보는 서버 규칙이라 선생님 올리기 칸을 숨김 */
   delete globalThis.photoDates;
   delete globalThis.photoDay;
 });

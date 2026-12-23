@@ -41,5 +41,8 @@ export function useClassPhotos(cid: string, date: string) {
         signal: AbortSignal.timeout(40_000),
       }),
   });
-  return { day, upload, assign, publish, suggest, remove };
+  /* 얼굴을 찾지 못한 사진에 아이가 없음을 확인하거나 취소(PUT /class-photos/{id}/no-children). 확인한 사진만 알림장 초안 AI가 볼 수 있다 */
+  const noChildren = useMutation({ mutationFn: (v: { photo: string; confirmed: boolean }) =>
+    api(`/api/v1/class-photos/${v.photo}/no-children`, { method: "PUT", body: JSON.stringify({ confirmed: v.confirmed }) }) });
+  return { day, upload, assign, publish, suggest, remove, noChildren };
 }
