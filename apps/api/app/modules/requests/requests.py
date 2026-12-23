@@ -512,7 +512,12 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                     AND e.action='out_of_scope_answered') THEN 'agent'
                 WHEN r.status IN ('sent_or_booked','completed') OR EXISTS (
                     SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
-                    AND e.to_status IN ('sent_or_booked','completed')) THEN 'staff' END AS answered_by
+                    AND e.to_status IN ('sent_or_booked','completed')) THEN 'staff'
+                -- A는 안내를 checked 이력에 남겨요. 담임이 처리할 카드가 따로 있으면 그 카드에서 찾게 두고 여기선 빼요.
+                WHEN EXISTS (SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
+                    AND e.action='checked' AND e.detail ? 'scope_notice_kind')
+                  AND NOT EXISTS (SELECT 1 FROM cards k WHERE k.org_id=r.org_id AND k.request_id=r.id
+                    AND k.kind<>'director_report') THEN 'agent' END AS answered_by
             FROM requests r
             LEFT JOIN children c ON (c.id,c.org_id)=(r.child_id,r.org_id)
             JOIN users u ON (u.id,u.org_id)=(r.requester_id,r.org_id)
