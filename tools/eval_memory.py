@@ -94,7 +94,7 @@ def retrieve(case):
                   "categories": [m["category"] for m in care if "category" in m], "memo": [child["memo"]],
                   "expired": [expired], "states": [m.confirm_status for m in store.state().memories.values()],
                   "active": [before["answer"]] if before else [], "prior": [prior["answer"]] if prior else []}
-        inputs = dict(preferences=prefs, child_notes=notes, prior_answer=prior, today=date.fromisoformat(case["date"]))
+        inputs = dict(preferences=prefs, prior_answer=prior, today=date.fromisoformat(case["date"]))
         if "memo" in case:
             inputs = dict(input_id=case["id"], note_date=case["date"], classroom="별빛반",
                           activities=case["activities"], children=[child])
