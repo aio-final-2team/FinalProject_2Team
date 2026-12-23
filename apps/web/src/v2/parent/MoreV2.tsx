@@ -106,7 +106,10 @@ export function AlertsV2() {
   for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }
   /* 눌렀을 때 갈 곳. 갈 곳이 없는 알림(얼굴 확인 알림 같은)은 null이고 눌리는 것처럼 보이지 않게 칸만 그린다 */
   const where = (n: Notification): string | null =>
-    n.request_id ? `/parent/requests/${n.request_id}`
+    n.kind === "consultation_starting" && n.request_id ? `/parent/consultations/${n.request_id}/room` /* 곧 시작: 화상이면 들어가는 방, 대면이면 시간·장소 */
+    : n.kind === "class_photo_published" ? "/parent/child"
+    : n.kind === "join_approved" ? "/parent/home"
+    : n.request_id ? `/parent/requests/${n.request_id}`
     : n.subject_type === "daily_note" || n.kind.startsWith("note_") ? `/parent/notes/${day(n)}`
     : n.kind === "bus_arriving" ? "/parent/bus"
     /* 요청·알림장에 매이지 않은 알림은 그 소식이 있는 피드로 보낸다 */
@@ -119,6 +122,7 @@ export function AlertsV2() {
     else if (!n.read_at) read.mutate(n.id);
     const to = where(n);
     if (!to) return;
+    if (n.kind === "class_photo_published" && n.subject_type === "child" && n.subject_id) pick(n.subject_id); /* 아이가 둘이면 그 사진의 아이 앨범으로 */
     /* 알림장은 그 알림장의 아이와 날짜로 연다. 지난 알림장을 고친 알림은 받은 날과 알림장 날짜가 다르고, 아이가 둘이면 고른 아이의 것이 아닐 수 있다 */
     if (to.startsWith("/parent/notes/") && n.subject_id) {
       void findNote(qc, n.subject_id, day(n)).then((hit) => { if (hit) pick(hit.child_id); nav(hit ? `/parent/notes/${hit.note_date}` : to); });

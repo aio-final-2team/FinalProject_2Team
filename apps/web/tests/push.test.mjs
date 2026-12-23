@@ -99,3 +99,14 @@ test('매니페스트에 알림 허용·기본 채널·작은 아이콘이 있�
   assert.ok(existsSync(new URL('app/src/main/res/drawable/ic_stat_notify.xml', root)));
   assert.match(readFileSync(new URL('.gitignore', root), 'utf8'), /^google-services\.json$/m);
 });
+
+test('새 알림 4종은 푸시로 눌러도 알림 목록에서 눌러도 같은 곳으로 가요', () => {
+  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const teacher = src('v2/live/MoreV2.tsx'), parent = src('v2/parent/MoreV2.tsx');
+  assert.match(teacher, /n\.kind === "consultation_starting"\) && n\.request_id\) return `\/teacher\/consults\/\$\{n\.request_id\}`/);
+  assert.match(teacher, /n\.kind === "care_handled"\) return "\/teacher\/care"/);
+  assert.match(parent, /consultation_starting" && n\.request_id \? `\/parent\/consultations\/\$\{n\.request_id\}\/room`/);
+  assert.match(parent, /class_photo_published" \? "\/parent\/child"/);
+  assert.match(parent, /join_approved" \? "\/parent\/home"/);
+  assert.match(parent, /class_photo_published" && n\.subject_type === "child" && n\.subject_id\) pick\(n\.subject_id\)/);
+});
