@@ -113,6 +113,7 @@ def test_extra_reply_uses_day_the_request_arrived(monkeypatch):
     monkeypatch.setattr(reply_service, "current_input", lambda *_: True)
     monkeypatch.setattr(reply_service, "_candidates", lambda *_: [])
     monkeypatch.setattr(documents, "request_who", lambda _: who)
+    monkeypatch.setattr(entry.supervisor, "scoped_model", lambda model, _: model)
 
     def write(question, candidates, writer, checker, **kwargs):
         seen.update(kwargs)
