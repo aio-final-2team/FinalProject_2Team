@@ -11,7 +11,7 @@ if [[ ! -f "$env_file" ]]; then
     echo "환경 파일이 없어요. .env.server.example을 복사하고 실제 값을 넣어 주세요." >&2
     exit 1
 fi
-source infra/team-server/lock.sh # 다른 배포나 복원이 돌고 있으면 기다려요
+source infra/team-server/lock.sh # 다른 배포나 백업·복원이 돌고 있으면 기다려요
 if [[ -n "$(git status --porcelain)" ]]; then
     echo "작업 폴더에 변경이 있어요. 정리한 뒤 다시 배포해 주세요." >&2
     exit 1
@@ -35,13 +35,21 @@ services = c["services"]
 if not sys.argv[1] and services["api"]["environment"]["RUN_IN"] == "worker" and "worker-media" not in services:
     sys.exit("RUN_IN=worker이면 COMPOSE_PROFILES=worker로 worker-media도 함께 띄워 주세요.")
 project = c["name"]
-print("\n".join(sorted({s.get("image") or project + "-" + n for n, s in services.items() if "build" in s})))' "$node")
-while IFS= read -r image; do
-    [[ -n "$image" ]] || continue
-    if docker image inspect "$image" >/dev/null 2>&1; then
-        docker tag "$image" "${image%:*}:prev"
+users = {}
+for name in sorted(services, key=lambda name: (name.startswith("api"), name)):  # 배포할 때 맨 나중에 바뀌는 일꾼부터 적어요
+    users.setdefault(services[name].get("image") or project + "-" + name, []).append(name)
+print("\n".join(" ".join([image, *names]) for image, names in users.items() if any("build" in services[name] for name in names)))' "$node")
+# 실패한 배포를 다시 돌릴 때는 이미지 이름이 이미 새 판을 가리켜요. 그래서 컨테이너가 쓰는 이미지에 찍고, 뜨지 못한 컨테이너는 건너뛰어요.
+while read -r image names; do
+    for name in $names; do
+        box=$("${compose[@]}" ps -aq "$name" </dev/null | head -1)
+        [[ -n "$box" ]] || continue
+        read -r restarting running id health < <(docker inspect -f '{{.State.Restarting}} {{.State.Running}} {{.Image}} {{with .State.Health}}{{.Status}}{{end}}' "$box") || continue
+        [[ $restarting == true || ($running == true && -n "$health" && $health != healthy) ]] && continue
+        docker tag "$id" "${image%:*}:prev"
         echo "직전 이미지를 남겼어요: ${image%:*}:prev"
-    fi
+        break
+    done
 done <<< "$built"
 # 마이그레이션이 도는 동안 GPU 서버의 옛 일꾼이 DB에 쓰지 않게 먼저 멈춰요. 배포가 실패하면 멈춘 채로 두고 기본 서버가 사진을 정리해요.
 if [[ -n "$gpu" ]]; then infra/gpu-worker/share.sh pause; fi
@@ -66,7 +74,9 @@ if [[ " ${services//$'\n'/ } " == *" api2 "* ]]; then
         done
         build=--no-build # 이미 만든 그대로 써야 방금 바꾼 API가 또 새로 뜨지 않아요
     else
-        "${compose[@]}" stop -t 40 api2 # 옛 코드가 새 DB에 붙지 않게 먼저 멈춰요
+        # 옛 코드가 새 DB에 붙지 않게 먼저 멈춰요. 일꾼은 하던 일을 60초까지 마치고, 못 마친 일은 줄에 남아 새 일꾼이 다시 받아요(task_acks_late).
+        # shellcheck disable=SC2046
+        "${compose[@]}" stop -t 60 api2 $(grep -xE 'worker|worker-media|beat' <<< "$services" || true)
     fi
 fi
 "${compose[@]}" up -d "$build"

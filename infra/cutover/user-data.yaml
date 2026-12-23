@@ -1,0 +1,5 @@
+#cloud-config
+# 이미지로 새로 띄운 서버가 처음 켜질 때예요. SSH 호스트 키를 지키고, 이미지 속 앱 컨테이너가 저절로 뜨지 않게 해요(도커가 뜨기 전에 돌아요)
+ssh_deletekeys: false
+bootcmd:
+  - [cloud-init-per, instance, yc-no-autostart, sh, -c, 'cd /var/lib/docker/containers && for d in $(grep -l "\"Name\":\"/yuchion-server-" */config.v2.json | cut -d/ -f1); do sed -i "s/\"RestartPolicy\":{\"Name\":\"[a-z-]*\"/\"RestartPolicy\":{\"Name\":\"no\"/" $d/hostconfig.json; done; date > /run/yc-no-autostart']
