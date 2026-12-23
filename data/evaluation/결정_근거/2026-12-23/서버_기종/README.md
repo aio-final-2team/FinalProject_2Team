@@ -39,6 +39,9 @@
 | m7i-flex.xlarge | $0.23542 | 5% 싸요 | |
 | m6i.xlarge | $0.2360 | 5% 싸요 | 한 세대 앞의 CPU예요 |
 | t3.xlarge | $0.2080 | 16% 싸요 | CPU를 오래 많이 쓰면 추가 요금이 붙어요 |
-| m7g.xlarge | $0.2006 | 19% 싸요 | ARM이라 컨테이너 이미지를 새로 만들어야 해요 |
+| m7g.xlarge | $0.2006 | 19% 싸요 | ARM 칩이에요. 아래 까닭으로 뺐어요 |
 
-한 달 내내 켜 두는 기본 서버를 가장 싼 m7g.xlarge로 바꾸면 월 $34쯤 덜 들어요(계산). 우리 앱이 거기서 도는지, 얼마나 빠른지는 재지 않았어요.
+**ARM 칩 서버(m7g.xlarge)는 한 달에 $34쯤 싸지만(계산), 지금처럼 서비스를 끊지 않고 옮길 수 없어서 뺐어요. 성능은 재지 않았어요.**
+- 끊지 않고 옮길 때는 지금 서버를 디스크째 복사해 새 서버를 띄우고, DB를 실시간으로 복제해요([배포 가이드](../../../../../infra/DEPLOY.md) 5-12). 지금 서버의 복사본으로는 ARM 서버를 켤 수 없어요.
+- 이 DB 복제는 두 서버의 칩 종류가 같아야 해요. PostgreSQL 공식 문서에 "In any case the hardware architecture must be the same"이라고 적혀 있어요([PostgreSQL 16 문서](https://www.postgresql.org/docs/16/warm-standby.html), 2026-12-23 확인). x86과 ARM 사이의 복제는 지원하지 않는다는 [개발자의 답변](https://www.postgresql.org/message-id/3335675.1713884256@sss.pgh.pa.us)도 있어요.
+- 우리가 쓰는 부품은 대부분 ARM판이 있어요. 얼굴 찾기 라이브러리(insightface)는 직접 만들어 봐야 알 수 있어서 확인하지 않았어요.
