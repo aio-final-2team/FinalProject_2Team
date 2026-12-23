@@ -85,3 +85,35 @@ def test_child_without_draft_gets_a_box_to_write(day, client, teacher, width):
     assert patch[2]["confirm"] is True
     posts = [w for w in writes if w[0] == "POST" and w[1].endswith("/records")]
     assert posts and posts[0][2]["body"] == "[TEST] 오늘 블록을 높이 쌓았어요." and posts[0][2]["child_id"] == str(seed.CHILD)
+
+
+def test_record_that_fails_to_save_is_told_and_can_be_retried(day, client, teacher):
+    """알림장에는 들어갔지만 오늘 기록 저장이 실패하면 말없이 넘기지 않고 알린 뒤 다시 남길 수 있다."""
+    page, open_page, writes = day
+    client.post(f"{BASE}/daily-notes/drafts", headers=teacher, json={**batch(), "activities": "[TEST] 산책", "supplies": "", "child_memos": []})
+    note, = [n for n in store.state().notes.values() if n.child_id == seed.CHILD]
+    note.content["items"] = [i for i in note.content["items"] if i["key"] != "child"]
+    note.status = "needs_check"
+    note.open_checks = [{"id": str(uuid4()), "item_key": "child", "kind": "draft_failed", "problem": "이 아이 초안을 만들지 못했어요.",
+                         "action": None, "sentence": None, "request_id": None}]
+    failures = []
+
+    def flaky(route):
+        if route.request.method == "POST" and not failures:
+            failures.append(1)
+            return route.fulfill(status=500, json={"error": {"code": "INTERNAL", "message": "x"}})
+        return route.fallback()
+
+    page.route("http://localhost/api/v1/classrooms/*/records", flaky)
+    open_page("teacher", "/teacher/notes/check")
+    page.get_by_text("이 아이 초안을 만들지 못했어요.").first.click()
+    page.get_by_role("button", name="아이 이야기 쓰기").click()
+    page.get_by_role("textbox", name="아이 메모 쓰기").fill("[TEST] 오늘 블록을 높이 쌓았어요.")
+    page.get_by_role("button", name="고친 대로 저장").click()
+    page.get_by_text("오늘 기록에는 못 남겼어요").wait_for()
+    assert [w for w in writes if w[0] == "PATCH" and w[1] == f"{BASE}/daily-notes/{note.id}"]
+    page.get_by_role("button", name="다시 남기기").click()
+    page.get_by_text("오늘 기록에는 못 남겼어요").wait_for(state="detached")
+    records = client.get(f"{BASE}/classrooms/{seed.CLASS_STAR}/records", headers=teacher,
+                         params={"date": batch()["note_date"]}).json()["items"]
+    assert [r["body"] for r in records] == ["[TEST] 오늘 블록을 높이 쌓았어요."]
