@@ -376,7 +376,7 @@ def _check_result(passed, issues, attempt):
 
 @feature("문의 답변 초안")
 def draft_answer(question: str, search, writer=None, checker=None, *, memories=(), prior_answer=None, preferences=(), child_notes=(),
-                 today: date | None = None, gather_tools=None, who=None, explain_conflict=False,
+                 today: date | None = None, gather_tools=None, gather_model=None, who=None, explain_conflict=False,
                  reply_card=False) -> dict:
     """gather_tools가 있고 ANSWER_GATHER가 agent(기본)면 자료 찾는 AI가 도구로 근거를 모은다.
     못 모았거나(None) 하나도 없으면([]) 아래 고정 검색 그대로 간다. 자료 찾는 AI가 모았으면 결과에 gathered가 붙는다.
@@ -386,7 +386,7 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
     candidates = None
     if gather_tools is not None and gather_on():
         from agents.graphs.gather import gather
-        candidates = gather(question, gather_tools, OpenAIModel("GATHER"), today=today, trace=trace, who=who) or None
+        candidates = gather(question, gather_tools, gather_model or OpenAIModel("GATHER"), today=today, trace=trace, who=who) or None
     meta = {} if candidates is None else {
         "gathered": True, **({"law_unchecked": True} if getattr(gather_tools, "law_unchecked", False) else {})}
 

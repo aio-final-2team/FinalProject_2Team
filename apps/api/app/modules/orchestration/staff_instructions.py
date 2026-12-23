@@ -198,10 +198,11 @@ def _run(owners, event, data, draft):
     if not jobs:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE")
     reply = SimpleNamespace(draft_answer=lambda incident, job, sources: _reply(owners, incident, job, body))
-    available = _schedule(body, scope.today) if "consultation" in jobs else None
+    names = supervisor.request_names(dict(org_id=event.org_id, child_id=scope.child_id))
+    available = _schedule(supervisor.mask_request_names(body, names), scope.today) if "consultation" in jobs else None
 
     def summarize(incident, item):
-        draft.update(preparation.text_draft(data.transcript, scope.today))
+        draft.update(preparation.text_draft(data.transcript, scope.today, names=names))
         return preparation.summary_review(incident, item)
 
     schedule = SimpleNamespace(consult_prep=_prepare, consult_slots=available, summarize_consultation=summarize)

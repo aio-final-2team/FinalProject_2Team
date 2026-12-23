@@ -20,6 +20,7 @@ from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.db import transaction
 from app.modules.orchestration import store
+from app.modules.requests.supervisor import scoped_model
 
 log = logging.getLogger(__name__)
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "care_read.md"
@@ -86,7 +87,7 @@ def read_care(request_id, model=None):
     if model is None and not os.getenv("LLM_MODEL_SUPERVISOR"):
         return False
     with transaction() as connection:
-        req = connection.execute(text("SELECT id,type,body,status,care_detail FROM requests WHERE id=:id"),
+        req = connection.execute(text("SELECT id,org_id,child_id,type,body,status,care_detail FROM requests WHERE id=:id"),
                                  {"id": request_id}).mappings().one_or_none()
         if req is None or req["type"] not in CARE_REQUEST_TYPES or req["status"] not in ("received", "assigned"):
             return False
@@ -96,7 +97,7 @@ def read_care(request_id, model=None):
     if not fields:
         return False
     try:  # 모델은 요청 행 잠금 밖에서 불러요
-        values = propose(req["type"], req["body"], fields, model or OpenAIModel("SUPERVISOR"))
+        values = propose(req["type"], req["body"], fields, scoped_model(model or OpenAIModel("SUPERVISOR"), req))
     except ModelError as error:
         log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__)
         return False  # 이력을 남기지 않아 주기 점검이 다시 읽어요
