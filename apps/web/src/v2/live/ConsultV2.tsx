@@ -265,6 +265,8 @@ export function ConsultV2() {
               <section className="card" style={{ gap: 6 }}>
                 <p className="hl">{phase === "during" ? "지금 상담 시간이에요" : `${day(b.period.start)} ${hm(b.period.start)}에 만나요`}</p>
                 <p className="fn">{b.room ? `${b.room}에서 대면으로 상담해요.` : "대면으로 상담해요."}</p>
+                {/* 12/23 성주 A안(장부 화면-32): 대면은 녹음 버튼이 없어 문구로만 알린다. 보호자 화면은 "녹음할 수도 있어요" */}
+                <p className="fn">녹음하려면 시작할 때 보호자께 먼저 말씀해 주세요. 녹음 파일은 끝난 뒤 여기에서 올려요.</p>
               </section>
             )}
             {phase === "during" && !video && <DelayCard b={b} requestId={requestId} />}

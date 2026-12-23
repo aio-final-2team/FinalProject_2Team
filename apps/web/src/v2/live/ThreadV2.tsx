@@ -219,7 +219,7 @@ export default function ThreadV2() {
       <header className="hd sm">
         <div className="f1">
           <Link to={back.to} className="back"><Back />{back.label}</Link>
-          <h1>{child ? `${child} · ` : ""}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
+          <h1>{child && <>{child}<span className="dot">·</span></>}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
           {first && <p className="sub num">{hm(first)}에 받은 글</p>}
         </div>
         <MoreMenu items={menu} />
