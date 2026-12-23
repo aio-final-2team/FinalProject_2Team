@@ -28,7 +28,7 @@ test('v2 사진 실패 알림과 다른 알림의 이동 경로를 확인해요'
     '@/app/session': `export const useSession=()=>({});`,
     '@/api/client': `export const api=()=>{};`,
     '@/api/documents': `export const DOC_TYPE_LABEL={}; export const useDocuments=()=>({});`,
-    '@/api/memory': `export const isDeletable=()=>false; export const KIND_LABEL={}; export const REASON_LABEL={}; export const useDeleteMemory=()=>({}); export const useMemories=()=>({});`,
+    '@/api/memory': `export const isDeletable=()=>false; export const KIND_LABEL={}; export const REASON_LABEL={}; export const useDeleteMemory=()=>({}); export const useMemories=()=>({}); export const statusOf=()=>undefined; export const useRuleDecision=()=>({}); export const useSavedAnswerStatus=()=>({});`,
     '@/api/account': `export const RELATION_LABEL={}; export const useDecideJoinRequest=()=>({}); export const useJoinRequests=()=>({});`,
     '@/api/staff': `export const BUSY_LABEL={}; export const kstDate=()=>''; export const kstDay=()=>''; export const kstHm=()=>''; export const useBusyBlocks=()=>({}); export const useCreateBusyBlock=()=>({}); export const useDeleteBusyBlock=()=>({}); export const useNotificationSettings=()=>({}); export const useSaveNotificationSettings=()=>({});`,
     '@/api/notifications': `export const useNotifications=()=>({}); export const useReadNotification=()=>({});`,

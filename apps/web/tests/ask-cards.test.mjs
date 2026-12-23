@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { fixture } from './render.mjs';
 
 const { default: AskV2, cardsIn } = await fixture(`export { default, cardsIn } from '@/v2/live/AskV2';`, {
-  '@/api/client': 'export const api = () => new Promise(() => {});',
+  '@/api/client': 'export class ApiError extends Error {}; export const api = () => new Promise(() => {});',
   '@/api/staff': 'export const useStaffAsk = () => ({});',
   '@/app/session': 'export const useSession = () => ({ user: { id: "t" } });',
   '@/components/useSheetBack': 'export const useSheetBack = () => {};',
