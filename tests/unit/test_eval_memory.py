@@ -16,12 +16,9 @@ def test_retrieval_across_all_cases_without_models(monkeypatch):
     original = ev.store.state()
     rows = ev.evaluate(cases())
     assert {row["id"] for row in rows} == {f"M{i:02}" for i in range(1, 9)}
-    # M06의 정답은 귀가 메모도 알림장에 보내던 때 것이에요. 이제 그 한 건만 빠지고 일반 메모는 순서까지 같아야 해요.
-    failed, = [row for row in rows if not row["passed"]]
-    answer = next(case for case in cases() if case["id"] == "M06")["must_include"]
-    assert (failed["id"], failed["leaks"]) == ("M06", {})
-    assert failed["mismatches"] == dict(categories=answer["categories"], daily=answer["daily"])
-    assert (failed["actual"]["categories"], failed["actual"]["daily"]) == ([], answer["daily"][1:])
+    assert all(row["passed"] for row in rows), [row for row in rows if not row["passed"]]
+    # 확인한 돌봄 메모는 어느 사례에서도 글 쓰는 AI의 입력에 없어요.
+    assert not any(care["content"] in str(row["inputs"]) for case, row in zip(cases(), rows) for care in case.get("care", []))
     assert ev.store.state() is original
 
 
@@ -66,8 +63,8 @@ def test_mock_drafts_and_judgments_only_for_retrieval_passes(monkeypatch, tmp_pa
     out = tmp_path / "drafts.json"
     assert not ev.score_writing(data, rows, out)
     report = json.loads(out.read_text(encoding="utf-8"))
-    assert judged == [c["id"] for c in data[1:] if c["id"] != "M06"]
-    assert (report["eligible"], report["passed"], report["failed"]) == (6, 4, 1)
+    assert judged == [c["id"] for c in data[1:]]
+    assert (report["eligible"], report["passed"], report["failed"]) == (7, 5, 1)
     assert report["counts"] == dict(wrong_family=0, habit_as_today=1, outdated=0, ignored=0)
     assert "draft" not in report["results"][0]
     assert report["results"][1]["draft"] == data[1]["notice"]

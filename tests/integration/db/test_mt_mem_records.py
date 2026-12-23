@@ -28,8 +28,7 @@ def test_readers_attach_only_selected_ids(seeded_db, monkeypatch, level, caplog)
     with seeded_db.begin() as c:
         tone = memory(c, 'tone')
         pref = memory(c, 'preference')
-        care = memory(c)
-        memory(c, status='pending')
+        memory(c)
         rule = c.scalar(text("""INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json,status)
             VALUES (:org,:owner,'other',:body,'{}','active') RETURNING id"""),
             dict(org=seed.ORG, owner=seed.TEACHER, body=PRIVATE))
@@ -37,14 +36,13 @@ def test_readers_attach_only_selected_ids(seeded_db, monkeypatch, level, caplog)
         with seeded_db.begin() as c:
             assert memories.load_tones(c, seed.ORG, seed.TEACHER) == [dict(kind='tone', content=PRIVATE)]
             memories.load_preferences(c, seed.ORG, seed.PARENT)
-            memories.load_child_notes(c, seed.ORG, seed.CHILD, seed.PARENT)
             memories.active_rules(c, seed.ORG, seed.TEACHER)
         ai_runs.record(model='fake', output_text=PRIVATE)
     with seeded_db.connect() as c:
         row = c.execute(text('SELECT * FROM ai_runs')).mappings().one()
-    assert set(row.memory_ids) == {tone, pref, care}
+    assert set(row.memory_ids) == {tone, pref}
     assert row.rule_ids == [str(rule)]
-    assert 'tone_count=1' in caplog.text and 'category_code=general' in caplog.text
+    assert 'tone_count=1' in caplog.text
     assert PRIVATE not in str(dict(row)) + caplog.text
 
 
@@ -150,11 +148,9 @@ def test_logging_failure_does_not_change_memory_reads(seeded_db, monkeypatch, ca
     from app.modules.memories import records
     with seeded_db.begin() as c:
         memory(c, 'tone')
-        memory(c)
     monkeypatch.setattr(records, 'note_used', lambda *a,**k: (_ for _ in ()).throw(RuntimeError(PRIVATE)))
     with seeded_db.begin() as c:
         assert memories.load_tones(c, seed.ORG, seed.TEACHER) == [dict(kind='tone',content=PRIVATE)]
-        assert memories.load_child_notes(c, seed.ORG, seed.CHILD, seed.PARENT) == [dict(kind='care_note',content=PRIVATE)]
     assert 'RuntimeError' in caplog.text and PRIVATE not in caplog.text
 
 
@@ -176,16 +172,14 @@ def test_writer_and_checker_contexts_preserve_selected_ids(seeded_db):
     assert PRIVATE not in str([dict(r) for r in rows])
 
 
-def test_real_note_graph_records_only_each_childs_selected_sources(db_client, seeded_db, monkeypatch):
+def test_real_note_graph_records_only_the_tone_it_sent(db_client, seeded_db, monkeypatch):
     from agents.graphs import daily_note
     from app.core.auth import issue_token
     from tests.integration.db.test_daily_notes_runner import draft, set_writer
     with seeded_db.begin() as c:
         tone = memory(c, 'tone')
         children = c.scalars(text('SELECT id FROM children WHERE classroom_id=:room ORDER BY id'), dict(room=seed.CLASS_STAR)).all()
-        care = {child:c.scalar(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content)
-            VALUES (:org,:owner,:child,'care_note',:body) RETURNING id"""),
-            dict(org=seed.ORG,owner=seed.PARENT,child=child,body=PRIVATE)) for child in children}
+        memory(c)  # 돌봄 메모는 보내지 않으니 쓴 기억으로도 남기지 않아요.
     class Model:
         def json(self, system, user):
             if 'draft' in json.loads(user):
@@ -199,5 +193,5 @@ def test_real_note_graph_records_only_each_childs_selected_sources(db_client, se
     with seeded_db.connect() as c:
         rows = c.execute(text("SELECT * FROM ai_runs WHERE model='per-child'")).mappings().all()
     assert set(row.child_id for row in rows)==set(children)
-    assert all(set(row.memory_ids)=={tone,care[row.child_id]} for row in rows)
+    assert all(row.memory_ids==[tone] for row in rows)
     assert PRIVATE not in str([dict(r) for r in rows])

@@ -112,7 +112,7 @@ class Toolbox(Ports):
                                      today=self.s.today, who=reply.answer_context(self, picked),
                                      reply_card=bool(self.event.request_types),
                                      explain_conflict=not self.event.request_types,
-                                     **{k: v for k, v in self.memory.items() if k != "child_notes"})
+                                     **self.memory)
         check = result["check_result"]
         if check["attempt"] == 0:
             self.trace.fallbacks.append({"kind": "draft_answer", "reason": check["issues"][0]["problem"],

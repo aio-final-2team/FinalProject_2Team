@@ -1,7 +1,10 @@
 """[TEST] A의 상한은 프롬프트에만 적용하며 이전 방식의 입력과 원본은 보존한다."""
 
+from types import SimpleNamespace
+
 from sqlalchemy import text
 
+from agents.graphs import daily_note
 from app.core.constants import REJECTION_REASON_LABELS
 from app.mock import seed
 from app.modules.daily_notes import runner
@@ -25,30 +28,18 @@ def test_active_rules_filter_before_limit(seeded_db):
         assert len(memories.active_rules(conn, ORG, seed.TEACHER)) == 100
 
 
-def test_safety_notes_stay_home_and_general_notes_are_limited(seeded_db):
+def test_no_care_note_reaches_the_daily_note_writer(seeded_db):
+    """분류가 있든 없든 확인한 돌봄 메모는 알림장을 쓰는 AI에 가지 않아요."""
+    sent = []
     with seeded_db.begin() as conn:
         rid = start(conn, body=MESSAGE)
-        grow(conn, rid, 0, 100)
-        conn.execute(text("""
-            INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status)
-            SELECT :org,:owner,:child,'care_note',:marker || i,
-                CASE WHEN i <= 10 THEN '{}'::jsonb ELSE jsonb_build_object('category','귀가') END,
-                CASE WHEN i=21 THEN 'pending' ELSE 'confirmed' END
-            FROM generate_series(1,21) i ORDER BY i
-        """), dict(org=ORG, owner=seed.PARENT, child=seed.CHILD, marker=MARKER))
-        entry = note_entry()
-
-        def notes():
+        grow(conn, rid, 0, 8)
+        grow(conn, rid, 8, 16, safety=False)
+        for entry in (note_entry(), {k: v for k, v in note_entry().items() if k != "target"}):
             payload = runner._payload(conn, entry)
-            return next(c["care_notes"] for c in payload["children"] if c["child_id"] == str(seed.CHILD))
-
-        selected = notes()
-        # 투약·알레르기·귀가·건강으로 분류한 110건은 알림장 AI에 보내지 않아요.
-        assert selected == [dict(kind="care_note", content=MARKER + str(i)) for i in range(10, 5, -1)]
-        assert not memories.load_child_notes(conn, ORG, seed.CHILD, seed.PARENT_OTHER)
-        entry.pop("target")
-        assert notes() == selected  # 관련 낱말이 없으면 이전 방식과 같은 입력이에요.
-        assert conn.scalar(text("SELECT count(*) FROM memories WHERE kind='care_note'")) == 121
+            child = next(c for c in payload["children"] if c["child_id"] == str(seed.CHILD))
+            daily_note.write(SimpleNamespace(json=lambda *prompt: sent.append(prompt) or {"child": ""}), payload, child, [])
+    assert len(sent) == 2 and all(f"{MARKER} tone" in str(prompt) and "care_note" not in str(prompt) for prompt in sent)
 
 
 def test_legacy_reply_and_stored_messages_are_complete(seeded_db, monkeypatch):

@@ -39,7 +39,6 @@ def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch):
            'note_date':datetime.now(KST).date(),'child_memos':[],'activities':'[TEST] 놀이','supplies':''}
     with transaction() as c:
         payload=_payload(c,entry)
-        assert all(child['care_notes']==[] for child in payload['children'])
         c.execute(text("UPDATE memories SET confirm_status='confirmed',confirmed_at=now() WHERE kind='care_note'"))
     graph_agent._write_request(state)
     assert 'child_notes' not in seen[-1][1] and CARE['content'] not in json.dumps(
@@ -49,13 +48,11 @@ def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch):
     with transaction() as c:
         payload=_payload(c,entry)
     own=next(x for x in payload['children'] if x['child_id']==str(seed.CHILD))
-    assert own['care_notes']==[CARE]
-    assert all(x['care_notes']==[] for x in payload['children'] if x!=own)
+    assert CARE['content'] not in json.dumps(payload,ensure_ascii=False)
     model=SimpleNamespace(json=lambda s,u: seen.append(('daily',json.loads(u))) or {'child':'','checks':[]})
     daily_note.write(model,payload,own,[])
-    assert seen[-1][1]['care_notes']==[CARE]
     daily_note.review(model,payload,own,[])
-    assert 'care_notes' not in seen[-1][1]
+    assert all('care_notes' not in sent and CARE['content'] not in str(sent) for _,sent in seen[-2:])
 
 
 def test_memory_parent_disabled_and_failure_use_fallback_without_changing_request(db_client, monkeypatch):

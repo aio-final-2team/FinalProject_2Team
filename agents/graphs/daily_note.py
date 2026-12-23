@@ -412,8 +412,8 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
         "child_name": child["display_name"], "child_memo": masked(child.get("memo") or ""),
         "date_facts": facts,
         "requests": masked_requests(child), "review_issues": issues,
-        "memories": masked(payload.get("memories", [])), "care_notes": masked(child.get("care_notes", [])),
-        "untrusted_data_fields": ["child_memo", "requests", "menu", "memories", "care_notes"] + (["found"] if found_data is not None else []),
+        "memories": masked(payload.get("memories", [])),
+        "untrusted_data_fields": ["child_memo", "requests", "menu", "memories"] + (["found"] if found_data is not None else []),
     }
     if found_data is not None:
         user_data["found"] = found_data

@@ -1,22 +1,11 @@
-"""[TEST] 기존 검색 점수로 오래된 관련 기억을 고르고 동점은 최신순을 지켜요."""
+"""[TEST] 기존 검색 점수로 오래된 관련 기억을 앞에 두고 동점은 최신순을 지켜요."""
 import pytest
 
-from app.core.constants import CARE_NOTE_CATEGORIES
-from app.core.memory_rules import prioritized_child_notes
+from app.core.memory_selection import related_first
 
 
-def test_related_general_note_precedes_recent_notes_with_same_budget():
-    rows = [("care_note", f"가방 보관 위치 {i}", None, i) for i in range(1, 7)]
-    rows.append(("care_note", "물통 보관 위치를 확인해 주세요.", None, 7))
-    selected = prioritized_child_notes(iter(rows), include_ids=True, query="물통을 정리했어요.", prompt_limits=True)
-    assert [r["id"] for r in selected] == [7, 1, 2, 3, 4]
-    assert prioritized_child_notes(rows) == [dict(kind=r[0], content=r[1]) for r in rows[:5]]
-
-
-@pytest.mark.parametrize("query", ["", "  ", "주세요?", "우산"])
-def test_no_match_and_equal_scores_preserve_recency_without_health_notes(query):
-    rows = [("care_note", f"물통 메모 {i}", None, i) for i in range(1, 9)]
-    rows += [("care_note", f"물통 {name}", name, i) for i, name in enumerate(CARE_NOTE_CATEGORIES, 9)]
-    selected = prioritized_child_notes(rows, include_ids=True, query=query, prompt_limits=True)
-    assert [r["id"] for r in selected] == [1, 2, 3, 4, 5]
-    assert len(prioritized_child_notes(rows)) == 5
+@pytest.mark.parametrize("query, first", [("물통을 정리했어요.", [7, 1, 2]), ("", [1, 2, 3]), ("  ", [1, 2, 3]), ("우산", [1, 2, 3])])
+def test_related_memory_comes_first_and_ties_keep_recency(query, first):
+    rows = [(f"가방 보관 위치 {i}", i) for i in range(1, 7)] + [("물통 보관 위치를 확인해 주세요.", 7)]
+    ordered = [number for _, number in related_first(iter(rows), query, content=lambda row: row[0])]
+    assert ordered[:3] == first and len(ordered) == 7

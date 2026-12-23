@@ -86,12 +86,3 @@ def test_search_binding_uses_the_text_that_reaches_the_card(monkeypatch):
     detail = json.loads(saved[0]['extra'])
     assert detail['draft_sha']==log_policy.fingerprint('[TEST] 검사한 솔직한 답')['sha']
     assert '[TEST] 검사한 솔직한 답' not in saved[0]['extra']
-
-
-def test_shared_care_selection_keeps_default_shape_and_selected_ids():
-    from app.core.memory_rules import prioritized_child_notes
-    rows = [('care_note',str(i),None,i) for i in range(8)] + [('care_note','[TEST] 중요 돌봄','건강',10)]
-    plain = prioritized_child_notes([r[:3] for r in rows])
-    tracked = prioritized_child_notes(rows, include_ids=True)
-    assert plain == [{k:v for k,v in r.items() if k!='id'} for r in tracked]
-    assert [r['id'] for r in tracked] == [0,1,2,3,4]

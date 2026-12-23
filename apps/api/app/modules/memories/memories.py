@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-from datetime import datetime
 from pathlib import Path
 
 import agents
@@ -14,7 +13,6 @@ from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT, ACTIVE_RULE_READ_LIMIT,
                                 MEMORY_REPLACEMENT_READ_LIMIT)
 from app.core.db import transaction
-from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
                                     fallback_parent_candidates, checked_rule)
@@ -117,22 +115,6 @@ def load_preferences(connection, org_id, owner_id):
           AND kind='preference' AND child_id IS NULL AND confirm_status='confirmed' AND {CURRENT_MEMORY}
         ORDER BY created_at DESC,id DESC LIMIT 5
     """), {"org": org_id, "owner": owner_id}).mappings())
-
-
-def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False, query=""):
-    rows = connection.execute(text(f"""
-        SELECT m.kind,m.content,m.structured->>'category' AS category,m.id
-        FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
-        WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
-          AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
-          AND (EXISTS (SELECT 1 FROM child_guardians g WHERE (g.child_id,g.org_id,g.user_id)=(c.id,c.org_id,:reader))
-            OR EXISTS (SELECT 1 FROM classroom_staff s JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
-              WHERE s.org_id=c.org_id AND s.classroom_id=c.classroom_id AND s.user_id=:reader
-                AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
-                AND (s.valid_to IS NULL OR s.valid_to>=:today)))
-        ORDER BY m.created_at DESC,m.id DESC
-    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
-    return records.read_memories(rows.mappings(), care=True, child_id=child_id, query=query, prompt_limits=prompt_limits)
 
 
 def _memory_kinds(connection, req):

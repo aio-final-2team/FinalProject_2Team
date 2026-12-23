@@ -3,8 +3,7 @@
 import re
 
 from app.core.errors import ApiError
-from app.core.constants import CARE_NOTE_CATEGORIES, CARE_GENERAL_READ_LIMIT, RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
-from app.core.memory_selection import related_first
+from app.core.constants import CARE_NOTE_CATEGORIES, RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
 from agents.guardrails.sensitive import SENSITIVE
 
 HHMM = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
@@ -104,13 +103,6 @@ def parent_candidates(candidates, body, names, existing=()):
         if type(old) is int and any(m["id"] == old and m["kind"] == item["kind"] for m in existing):
             candidate["replaces"] = old
         yield candidate
-
-
-def prioritized_child_notes(rows, *, include_ids=False, query="", prompt_limits=False):
-    """글을 쓰는 AI에 보낼 일반 메모를 상한까지 골라요. 투약·알레르기·귀가·건강 메모는 빼요. A는 관련 메모부터, legacy는 최신순이에요."""
-    general = [row for row in rows if row[2] not in CARE_NOTE_CATEGORIES]
-    return [{"kind": row[0], "content": row[1], **({"id": row[3]} if include_ids else {})}
-            for row in related_first(general, query if prompt_limits else "", content=lambda row: row[1])[:CARE_GENERAL_READ_LIMIT]]
 
 
 def fallback_parent_candidates(body):

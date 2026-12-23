@@ -21,14 +21,10 @@ _search = ContextVar("memory_answer_search", default=None)
 _sources = ContextVar("memory_sources", default=None)
 
 
-def read_memories(rows, *, care=False, tone_count=None, child_id=None, query="", prompt_limits=False):
+def read_memories(rows, *, tone_count=None):
     rows = [dict(r) for r in rows]
-    if care:
-        from app.core.memory_rules import prioritized_child_notes
-        rows = prioritized_child_notes([(r['kind'],r['content'],r['category'],r['id']) for r in rows],
-                                       include_ids=True, query=query, prompt_limits=prompt_limits)
     if (sources := _sources.get()) is not None:
-        sources[str(child_id)] = tuple(r["id"] for r in rows)
+        sources[:] = [r["id"] for r in rows]
     memory_usage(rows, tone_count)
     return [{k: v for k, v in r.items() if k != 'id'} for r in rows]
 
@@ -38,8 +34,6 @@ def memory_usage(rows, tone_count=None):
     note_used(memory_ids=[r['id'] for r in rows])
     counts = Counter(r['kind'] for r in rows)
     log.info('tone_count=%d preference_count=%d', counts['tone'] if tone_count is None else tone_count, counts['preference'])
-    if care := [r for r in rows if r['kind']=='care_note']:
-        log.info('category_code=general selected_count=%d chars=%d', len(care), sum(len(r['content']) for r in care))
 
 
 def read_rules(rows):
@@ -108,7 +102,7 @@ def draft_run(feature, target_type):
                     return fn(first, *args, **kwargs)
             with ai_run(feature, 'writer', org_id=meta['org_id'], child_id=meta.get('child_id'),
                         target_type=target_type, target_id=meta['id']):
-                source_token = _sources.set({})
+                source_token = _sources.set([])
                 token = _search.set(None)
                 try:
                     result = fn(first, *args, **kwargs)
@@ -221,7 +215,7 @@ def note_child(fn):
             return fn(payload, child, *args, **kwargs)
         with ai_run('daily_note', 'writer', child_id=str(UUID(child['child_id'])),
                     target_type='daily_note_input', target_id=payload['input_id']):
-            note_used((*sources.get('None', ()), *sources.get(child['child_id'], ())))
+            note_used(sources)
             return fn(payload, child, *args, **kwargs)
     return run
 

@@ -218,7 +218,7 @@ EXISTING_FUNCTIONS = {
     "app.modules.requests.events": ("record", "set_status"),
     "app.modules.notifications.notifications": ("enqueue", "notify_event"),
     "app.modules.notifications.delivery": ("deliver_pending",),
-    "app.modules.memories.memories": ("load_tones", "load_preferences", "load_child_notes", "active_rules",
+    "app.modules.memories.memories": ("load_tones", "load_preferences", "active_rules",
                                       "after_request", "after_approval"),
     "app.modules.memories.saved_answers": ("find_saved_answer", "remember_answer"),
 }
@@ -240,6 +240,5 @@ class OwnerPorts:
     reply: ReplyPorts
     load_tones: Callable[[Connection, UUID, UUID], list[dict]]
     load_preferences: Callable[[Connection, UUID, UUID], list[dict]]
-    load_child_notes: Callable[[Connection, UUID, UUID, UUID], list[dict]]
     find_saved_answer: Callable[[dict], dict | None]
     final_check: Callable[[Incident, tuple[RoleResult, ...]], tuple[RoleResult, ...]] = final_check

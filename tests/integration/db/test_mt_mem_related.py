@@ -1,4 +1,4 @@
-"""[TEST] 기억-4·기억-16의 같은 30개 표본을 실제 읽기와 작성 입력으로 재측정해요."""
+"""[TEST] 기억-16의 같은 30개 표본을 실제 읽기로 재측정해요."""
 import json
 import os
 from dataclasses import replace
@@ -6,22 +6,14 @@ from pathlib import Path
 from statistics import mean
 from types import SimpleNamespace
 
-import pytest
 
 from sqlalchemy import text
 
-from agents.graphs import daily_note
-from app.core import ai_runs, config, users
-from app.core.constants import CARE_NOTE_CATEGORIES
+from app.core import config, users
 from app.mock import seed
-from app.modules.daily_notes import runner
 from app.modules.memories import memories
 from tests.integration.db.test_a_reply import start
-from tests.integration.db.test_mt_mem_scale import note_entry
 
-# 관리자 표본 기억-4/measure.py의 순서·문장·개수 그대로예요.
-TOPICS = ["색종이", "그림책", "크레파스", "손수건", "여벌옷", "물통", "간식통", "실내화", "모자", "우산",
-          "수건", "칫솔", "스케치북", "앞치마", "가방"]
 KINDS = ["preference", "care_note"]
 
 
@@ -35,51 +27,13 @@ def insert(conn, content, rank, kind="care_note", category=None, **overrides):
              status="confirmed", rank=rank), **overrides))
 
 
-class Capture:
-    def json(self, system, user):
-        self.notes = json.loads(user)["care_notes"]
-        self.chars = len(user)
-        return dict(child="", requests=[])
-
-
 def summary(cases):
     return dict(miss=sum(row["miss"] for row in cases), mean_chars=round(mean(r["chars"] for r in cases), 1))
 
 
 def test_same_samples_related_first_without_larger_limits(seeded_db, capsys):
-    observations, replacements = [], []
+    replacements = []
     with seeded_db.connect() as conn:
-        for case in range(30):
-            with conn.begin_nested() as savepoint:
-                rank = case % 15 + 1
-                normal = [f"{name} 보관 위치를 확인해 주세요." for name in TOPICS]
-                for i, content in enumerate(normal, 1):
-                    insert(conn, content, i)
-                count = (0, 1, 2, 4, 8, 12)[case // 5]
-                for n in range(count):
-                    insert(conn, f"돌봄 확인 항목 {n+1}을 살펴 주세요.", 20+n,
-                           category=CARE_NOTE_CATEGORIES[n % 4])
-                entry = note_entry()
-                entry.update(activities="[TEST] 소지품을 정리했어요.",
-                             child_memos=[dict(child_id=str(seed.CHILD), memo=f"{TOPICS[rank-1]} 정리를 도왔어요.")])
-                payload = runner._payload(conn, entry)
-                child = next(c for c in payload["children"] if c["child_id"] == str(seed.CHILD))
-                selected = child["care_notes"]
-                assert conn.scalar(text("SELECT count(*) FROM memories")) == 15 + count
-                assert len(selected) == 5 and all(n["content"] in normal for n in selected)  # 분류한 메모는 보내지 않아요.
-                for repeat in (1, 2, 3):
-                    capture = Capture()
-                    daily_note.write(capture, dict(note_date="2026-12-17", activities=entry["activities"]),
-                                     dict(child, display_name=f"가상{case+1}"), [])
-                    observations.append(dict(case=case+1, repeat=repeat, rank=rank, classified_input=count,
-                        classified_sent=sum(n["content"] not in normal for n in capture.notes), chars=capture.chars,
-                        miss=normal[rank-1] not in [n["content"] for n in capture.notes]))
-                # 같은 관찰을 넘겨도 legacy 선택·순서는 예전 그대로예요.
-                entry.pop("target")
-                legacy = runner._payload(conn, entry)
-                old = next(c for c in legacy["children"] if c["child_id"] == str(seed.CHILD))["care_notes"]
-                assert [n["content"] for n in old] == normal[:5]
-                savepoint.rollback()
         for case in range(30):
             with conn.begin_nested() as savepoint:
                 rank = case % 15 + 1
@@ -110,51 +64,20 @@ def test_same_samples_related_first_without_larger_limits(seeded_db, capsys):
                 assert [r["id"] for r in legacy] == ids[:10]
                 savepoint.rollback()
         conn.rollback()
-    result = dict(observations=dict(summary=summary(observations), cases=observations),
-                  replacements=dict(summary=summary(replacements), cases=replacements))
+    result = dict(replacements=dict(summary=summary(replacements), cases=replacements))
     baseline = Path("data/evaluation/memory_scale/2026-12-17/related_first_before.json")
     if baseline.exists():
         before = json.loads(baseline.read_text())
         result["comparison"] = {key: dict(before=before[key]["summary"], after=result[key]["summary"],
             added_mean_chars=round(result[key]["summary"]["mean_chars"]-before[key]["summary"]["mean_chars"], 1))
-            for key in ("observations", "replacements")}
+            for key in result}
     encoded = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
-    assert all(word not in encoded for word in TOPICS + ["챙겨 주세요", "문자로 연락"])
+    assert all(word not in encoded for word in ("챙겨 주세요", "문자로 연락"))
     if output := os.getenv("MT_MEM_RELATED_OUTPUT"):
         Path(output).write_text(encoded)
     with capsys.disabled():  # 결과 파일 없이도 CI 기록에서 글자 수를 볼 수 있어요.
-        print("\n[TEST] memory_related", json.dumps({k: result[k]["summary"] for k in ("observations", "replacements")}))
-    assert result["observations"]["summary"]["miss"] == 0
+        print("\n[TEST] memory_related", json.dumps(result["replacements"]["summary"]))
     assert result["replacements"]["summary"]["miss"] == 0
-
-
-@pytest.mark.parametrize("level", ["basic", "debug"])
-def test_related_selection_records_only_visible_selected_ids(seeded_db, monkeypatch, caplog, level):
-    monkeypatch.setattr(config, "settings", replace(config.settings, log_detail=level))
-    body = "[TEST] 우산 보관 위치를 확인해 주세요."
-    with seeded_db.begin() as conn:
-        old = insert(conn, body, 30)
-        for rank in range(1, 8):
-            insert(conn, f"[TEST] 일반 메모 {rank}", rank)
-        insert(conn, body, 0, status="pending")
-        gone = insert(conn, body, 0)
-        conn.execute(text("UPDATE memories SET deleted_at=now() WHERE id=:id"), dict(id=gone))
-        superseded = insert(conn, body, 0)
-        conn.execute(text("UPDATE memories SET structured=jsonb_build_object('superseded_by',:new) WHERE id=:id"),
-                     dict(new=old, id=superseded))
-        insert(conn, body, 0, child=seed.CHILD_OTHER)
-    with ai_runs.ai_run("daily_note", "writer", org_id=seed.ORG, child_id=seed.CHILD):
-        with seeded_db.begin() as conn:
-            selected = memories.load_child_notes(conn, seed.ORG, seed.CHILD, seed.TEACHER,
-                                                 prompt_limits=True, query="우산 정리를 도왔어요.")
-            assert selected[0]["content"] == body
-            assert not memories.load_child_notes(conn, seed.ORG, seed.CHILD, seed.PARENT_OTHER,
-                                                 prompt_limits=True, query="우산")
-        ai_runs.record(model="fake", output_text=body)
-    with seeded_db.connect() as conn:
-        row = dict(conn.execute(text("SELECT * FROM ai_runs")).mappings().one())
-        assert old in row["memory_ids"] and len(row["memory_ids"]) == 5
-        assert body not in str(row) + caplog.text + str(conn.scalars(text("SELECT detail FROM events")).all())
 
 
 def test_old_replacement_reaches_model_after_setting_flip_and_waits_for_confirmation(seeded_db, monkeypatch):
@@ -185,9 +108,8 @@ def test_old_replacement_reaches_model_after_setting_flip_and_waits_for_confirma
         assert conn.scalar(text("SELECT content FROM memories WHERE id=:id"), dict(id=old)) == before
     memories.confirm(users.get_user(seed.PARENT), new["id"], "remember")
     with seeded_db.connect() as conn:
-        selected = memories.load_child_notes(conn, seed.ORG, seed.CHILD, seed.PARENT,
-                                             query="평소 낮잠", prompt_limits=True)
-        assert [r["content"] for r in selected] == [after]
+        kept = conn.scalars(text(f"SELECT content FROM memories m WHERE kind='care_note' AND {memories.CURRENT_MEMORY}")).all()
+        assert kept == [after]
         assert conn.scalar(text("SELECT content FROM memories WHERE id=:id"), dict(id=old)) == before
         detail = str(conn.scalars(text("SELECT detail FROM events")).all())
         assert before not in detail and after not in detail

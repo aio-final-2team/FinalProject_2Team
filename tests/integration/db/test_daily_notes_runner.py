@@ -355,8 +355,7 @@ def test_background_claims_running_and_deduplicates_concurrent_input(db_client, 
     assert payload["activity_items"] == []
     assert payload["memories"] == []
     assert payload["classroom"] == {"id": str(seed.CLASS_STAR), "name": "만 4세 별빛반", "age_group": 4}
-    assert set(payload["children"][0]) == {"child_id", "display_name", "memo", "requests", "care_notes"}
-    assert all(child["care_notes"] == [] for child in payload["children"])
+    assert set(payload["children"][0]) == {"child_id", "display_name", "memo", "requests"}
     assert payload["menu"]["document_id"] == str(seed.MENU)
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM daily_note_inputs")) == 1

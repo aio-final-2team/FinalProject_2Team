@@ -104,11 +104,10 @@ def test_daily_note_model_input_masks_sensitive_but_keeps_request_id():
     assert child["memo"] == "엄마 010-1234-5678로 연락함"  # 원본은 그대로(코드 검사·화면용)
 
 
-def test_daily_note_masks_nested_memories_care_notes_and_menu_only_for_models():
+def test_daily_note_masks_nested_memories_and_menu_only_for_models():
     phone = "010-1234-5678"
     menu = {"document_id": "menu-1", "title": "식단", "text": f"점심 안내 {phone}"}
-    child = {"child_id": "a", "display_name": "민지", "memo": "블록 놀이", "requests": [],
-             "care_notes": [{"detail": {"text": f"보호자 {phone}"}}]}
+    child = {"child_id": "a", "display_name": "민지", "memo": "블록 놀이", "requests": []}
     payload = {"note_date": "2026-11-24", "activities": "놀이", "supplies": "없음", "menu": menu,
                "memories": [{"content": [f"지난 연락 {phone}"]}], "children": [child]}
     writer = Fake({"child": "블록 놀이를 했어요.", "requests": []})

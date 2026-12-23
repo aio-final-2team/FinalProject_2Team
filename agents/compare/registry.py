@@ -263,16 +263,13 @@ class Toolbox:
 
     @tool
     def memories(self):
-        """승인된 말투·선호·돌봄 기억과 유사 승인 답을 참고해요. 사실 근거로 인용하지 않아요."""
+        """승인된 말투·선호와 유사 승인 답을 참고해요. 사실 근거로 인용하지 않아요."""
         s = self.s
         clock = s.fixtures.clock(s.now)
         with self.engine.connect() as conn:
             self.memory = {"memories": memories.load_tones(conn, s.org_id, s.teacher_id)}
             if s.guardian_id:
                 self.memory["preferences"] = memories.load_preferences(conn, s.org_id, s.guardian_id)
-            if s.child_id and "complaint" not in self.event.request_types:
-                notes = _bind(memories.load_child_notes, datetime=clock)
-                self.memory["child_notes"] = notes(conn, s.org_id, s.child_id, s.guardian_id or s.teacher_id)
         if "inquiry" in self.event.request_types:
             mask = _bind(saved_answers.masked, transaction=self.engine.connect)
             find = _bind(saved_answers.find_saved_answer, transaction=self.engine.connect, datetime=clock,
@@ -437,7 +434,7 @@ class Toolbox:
                                      SimpleNamespace(json=write), self.trace.model("CHECKER"),
                                      today=self.s.today, reply_card=bool(self.event.request_types),
                                      explain_conflict=not self.event.request_types,
-                                     **{k: v for k, v in self.memory.items() if k != "child_notes"})
+                                     **self.memory)
         check = result["check_result"]
         if check["attempt"] == 0:
             self.trace.fallbacks.append({"kind": "draft_answer", "reason": check["issues"][0]["problem"],
