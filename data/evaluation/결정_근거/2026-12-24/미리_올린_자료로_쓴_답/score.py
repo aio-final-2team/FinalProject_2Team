@@ -72,3 +72,14 @@ for group, label in (("1월", "답 못 받음"), ("나머지 20문항", "답 못
     part = [r for r in other if r["묶음"] == group]
     count = [sum(r["판정"] == label for r in part if r["판"] == arm) for arm in ("전", "후")]
     print(f"  {group} {label}: {len(part) // 2}번 중 {count[0]} → {count[1]}")
+
+print("\n선생님이 쓰는 'AI에게 묻기'")
+staff = load("AI에게_묻기_답별.jsonl")
+ahead = [r for r in staff if r["묶음"] == "앞일"]
+present = [r for r in staff if r["묶음"] == "지금"]
+others = [r for r in staff if r["묶음"] == "나머지"]
+three = [r for r in staff if r["번호"] in ("D02", "F04", "F12")]
+line("1. 앞일 9문항: 맞음이 8번 이상 늘어남", ahead, lambda r: r["판정"] == "맞음", lambda b, a, n: a >= b + 8)
+line("2. 지금 일 6문항: 틀린 말이 늘지 않음", present, lambda r: r["판정"] == "틀린 말", lambda b, a, n: a <= b)
+line("3. 나머지 45문항: 틀린 말이 늘지 않음", others, lambda r: r["판정"] == "틀린 말", lambda b, a, n: a <= b)
+line("4. 못 찾던 세 문항: '자료에서 못 찾았어요'가 절반 이하", three, lambda r: r["답"] == "자료에서 못 찾았어요", lambda b, a, n: a <= b / 2)
