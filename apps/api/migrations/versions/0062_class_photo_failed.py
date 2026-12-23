@@ -9,9 +9,9 @@ cancel = import_module("apps.api.migrations.versions.0051_consultation_cancelled
 revision = "0062"
 down_revision = "0051"
 branch_labels = depends_on = None
-NEW_ACTION = "class_photo_failed"
+NEW_ACTIONS = "'class_photo_failed'"
+ACTIONS = f"{screen.ACTIONS},{NEW_ACTIONS}"
 NEW_KIND = "class_photo_failed"
-PREVIOUS_ACTIONS = screen.ACTIONS
 PREVIOUS_KINDS = f"{cancel.PREVIOUS_KINDS},'consultation_cancelled'"
 
 
@@ -22,7 +22,7 @@ def replace_check(table, column, values):
 
 def upgrade():
     replace_check("class_photos", "status", "'processing','blurry','ready','published','removed','failed'")
-    replace_check("events", "action", f"{PREVIOUS_ACTIONS},'{NEW_ACTION}'")
+    replace_check("events", "action", ACTIONS)
     replace_check("notifications", "kind", f"{PREVIOUS_KINDS},'{NEW_KIND}'")
 
 
@@ -31,5 +31,5 @@ def downgrade():
     op.execute("DELETE FROM events WHERE action='class_photo_failed'")
     op.execute("UPDATE class_photos SET status='processing' WHERE status='failed'")
     replace_check("notifications", "kind", PREVIOUS_KINDS)
-    replace_check("events", "action", PREVIOUS_ACTIONS)
+    replace_check("events", "action", screen.ACTIONS)
     replace_check("class_photos", "status", "'processing','blurry','ready','published','removed'")
