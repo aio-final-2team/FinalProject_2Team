@@ -55,8 +55,10 @@ def upload(client, slots=SLOTS, count=30, data=jpeg(), actor=seed.PARENT):
 def status(client):
     response = client.get(URL, headers=auth())
     assert response.status_code == 200
-    assert set(response.json()) == {"status", "used", "total", "updated_at"}
-    return response.json()
+    body = response.json()
+    # 이유(reason)는 실패했을 때만 오는 선택 칸이에요
+    assert set(body) == {"status", "used", "total", "updated_at"} | ({"reason"} if body["status"] == "failed" else set())
+    return body
 
 
 def gallery():
@@ -196,14 +198,17 @@ def test_failed_retry_keeps_previous_and_hides_input(client, monkeypatch, caplog
     def broken(_):
         raise RuntimeError(MARKER)
     mismatch = diverse_detector(UNIT[1])
+    reasons = []
     for detector in (iter([detect(UNIT[0])] * 19 + [[]] * 11), iter([[]] * 6 + [detect(UNIT[0])] * 24),
                      iter([mismatch(None) for _ in range(30)]), None):
         monkeypatch.setattr(faces, "detect", broken if detector is None else lambda data: next(detector))
         assert upload(client).status_code == 202
         view = status(client)
         assert view["status"] == "failed"
+        reasons.append(view["reason"])
         assert set(enrolled()) == previous
         assert MARKER not in caplog.text + json.dumps(view)
+    assert reasons == ["few", "few", "mismatch", "error"]
     with transaction() as conn:
         details = conn.scalars(text("SELECT detail FROM events WHERE detail->>'feature'='face_enrollment'")).all()
     assert any(d.get("reason") == "mismatch" for d in details)
@@ -313,6 +318,8 @@ def test_classroom_list_expires_and_blocks_others(client, monkeypatch):
             WHERE detail->>'feature'='face_enrollment'"""))
     states = {i["child_id"]: i["status"] for i in client.get(ROOM, headers=auth(seed.TEACHER)).json()["items"]}
     assert states[str(seed.CHILD)] == status(client)["status"] == "failed"
+    assert status(client)["reason"] == "error"  # 정리 중에 시간이 넘으면 서버가 끝내지 못한 거예요
+    assert all(set(i) == {"child_id", "display_name", "status", "updated_at"} for i in client.get(ROOM, headers=auth(seed.TEACHER)).json()["items"])
     for actor in (seed.PARENT, seed.TEACHER_OTHER, seed.TEACHER_AIDE, seed.DIRECTOR):
         response = client.get(ROOM, headers=auth(actor))
         assert response.status_code == 403 and response.json()["error"]["code"] == "FORBIDDEN_ROLE"
