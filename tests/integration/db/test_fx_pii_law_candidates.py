@@ -33,6 +33,11 @@ def source(kind="law"):
                 fetched_at=datetime.now(KST).isoformat(), score=0.9)
 
 
+def asked(conn, job):
+    return commands.intake(conn, users.get_user(seed.PARENT), type=job, child_id=seed.CHILD, body=QUESTION,
+                           client_request_id=str(uuid4()), trace_id="[TEST]", design="a")[0]
+
+
 @pytest.mark.parametrize("job", ["inquiry", "complaint"])
 @pytest.mark.parametrize("stored", [False, True])
 def test_law_candidate_matches_final_verifier(seeded_db, job, stored, law_scope):
@@ -41,8 +46,9 @@ def test_law_candidate_matches_final_verifier(seeded_db, job, stored, law_scope)
         if stored:
             ref = ports.save_public_source(conn, seed.ORG, law)
             law = dict(chunk_id=ref, content="[TEST] 전달한 본문을 신뢰하면 안 돼요", score=0.9)
-        chunks = reply._candidates(conn, law_scope, dict(type=job), [law])
-        assert len(chunks) == 1 and chunks[0]["content"] == QUOTE
+        # 법령만 모았으면 원 안내문도 함께 찾는다. 법령은 등록된 원문 하나로 남는다.
+        chunks = [c for c in reply._candidates(conn, law_scope, asked(conn, job), [law]) if c["content"] == QUOTE]
+        assert len(chunks) == 1
         evidence = [dict(chunk_id=chunks[0]["chunk_id"], quote=QUOTE, score=0.9)]
         assert reply._verify(conn, law_scope, job, evidence) == evidence
         assert chunks[0]["chunk_id"] > 0
@@ -89,7 +95,8 @@ def test_complaint_still_excludes_forecast(seeded_db, law_scope):
         forecast = source("public_data")
         ref = ports.save_public_source(conn, seed.ORG, forecast)
         for supplied in (forecast, dict(chunk_id=ref)):
-            assert reply._candidates(conn, law_scope, dict(type="complaint"), [supplied]) == []
+            found = reply._candidates(conn, law_scope, asked(conn, "complaint"), [supplied])
+            assert QUOTE not in [c["content"] for c in found]
         assert reply._candidates(conn, law_scope, dict(type="inquiry"), [dict(chunk_id=ref)])
 
 

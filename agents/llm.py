@@ -26,6 +26,8 @@ from typing import Protocol
 log = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 30.0
 RETRY_DELAYS = (1.0, 2.0)
+# 지시문 파일(prompts/*.md)에서 실행할 때 코드가 채우는 칸. 다른 `{이름}`은 함께 보내는 자료의 칸을 가리키는 말이라 그대로 나간다.
+PROMPT_SLOTS = ("{today}",)
 # data/evaluation/photos/2026-12-14_사진_처리_위치_비교.md의 단가표. 배포판을 지정하면 우선한다.
 PRICE_VERSIONS = {"gpt-6-luna": "photos-2026-12-14"}
 
@@ -197,6 +199,8 @@ def model_call(model, role, *, system="", user="", audio=None):
     started = time.monotonic()
     error_type = detail = None
     try:
+        if left := [slot for slot in PROMPT_SLOTS if slot in system]:
+            raise ModelError(f"지시문의 {', '.join(left)} 칸을 채우지 않아 보내지 않았어요")
         yield call
     except Exception as error:
         cause = error.__cause__ if isinstance(error, ModelError) else None

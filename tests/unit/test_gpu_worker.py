@@ -267,7 +267,8 @@ def test_extra_servers_come_one_by_one_while_it_stays_busy(tmp_path):
 
 
 def test_only_the_first_extra_server_stays_on_during_the_hours_we_set(tmp_path):
-    (tmp_path / "date").write_text('#!/bin/bash\nexec /bin/date -d "2026-12-23 12:00" "$@"\n')
+    # '5분 뒤'처럼 묻는 것도 같은 낮 12시에서 세요. 진짜 시계로 세면 밤 0시부터 아침 8시 25분까지 이 시험이 깨져요.
+    (tmp_path / "date").write_text('#!/bin/bash\nafter=; [[ $1 == -d ]] && { after=" $2"; shift 2; }\nexec /bin/date -d "2026-12-23 12:00$after" "$@"\n')
     (tmp_path / "date").chmod(0o755)
     # 켜 두기로 한 시간에 바빠서 둘째를 켰어도, 한가해지면 둘째만 꺼요. 다시 바빠지면 또 켜요.
     calls = run_switch(tmp_path, [20] * 30 + [0] * 200 + [20] * 5, 'NODE_INSTANCE_ID=i-1,i-2\nNODE_STOP_AFTER=600\nNODE_KEEP_ON="1-5 08:30-18:30"\n', kind="NODE")

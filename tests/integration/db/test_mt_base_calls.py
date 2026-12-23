@@ -141,7 +141,7 @@ def test_photo_thread_transcription_and_summary(seeded_db, sdk, tmp_path, monkey
     assert sdk.chat.completions.create.call_count == 2 and sdk.audio.transcriptions.create.call_count == 1
     photo, audio, summary = records(seeded_db)
     assert (photo.feature, photo.role, photo.trace_id, photo.prompt_version) == (
-        "photo_activity", "suggest", "test-photo", "1.1")
+        "photo_activity", "suggest", "test-photo", "1.2")
     assert photo.input_chars > len(INPUT) and photo.prompt_tokens == 91 and photo.output_sha == digest(ANSWER)
     assert (audio.feature, audio.role, audio.child_id) == ("consultation", "transcribe", seed.CHILD)
     assert (audio.prompt_tokens, audio.completion_tokens, audio.output_chars, audio.output_sha) == (

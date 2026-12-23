@@ -37,7 +37,8 @@ def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
     monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
     monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(
         claim=lambda _: {"id": uuid4(), "audio_path": path.name, "created_at": datetime.now(KST)},
-        finish=lambda *args, **kwargs: writes.append(kwargs), guardian_of=lambda _: SimpleNamespace(role="parent")))
+        finish=lambda *args, **kwargs: writes.append(kwargs), guardian_of=lambda _: SimpleNamespace(role="parent"),
+        other_child_names=lambda _: []))
     monkeypatch.setattr(notes, "complete", lambda guardian: True)
     monkeypatch.delenv("LLM_MODEL_TRANSCRIBE", raising=False)
     notes.run(uuid4())
@@ -54,10 +55,11 @@ def test_analyze_stub_runs_without_a_situation_card(monkeypatch):
 
     monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="stub"))
     monkeypatch.setattr(notes, "media", SimpleNamespace(path=lambda _: "fixture-audio"))
+    monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(other_child_names=lambda _: []))
     monkeypatch.setattr(analysis, "transcribe", lambda path, *, stub: "담임: [TEST] 상담 대화")
     observed = []
 
-    def summarize(transcript, *, stub, day, who=None):
+    def summarize(transcript, *, stub, day, who=None, names=()):
         observed.append((stub, who))
         return {"summary": "요약", "parent_concerns": [], "agreed_actions": [],
                 "sensitive_mentions": [], "follow_up_date": None}
@@ -75,11 +77,12 @@ def test_summary_reads_relative_dates_from_the_booked_day_not_the_upload_day(mon
 
     monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="stub"))
     monkeypatch.setattr(notes, "media", SimpleNamespace(path=lambda _: "fixture-audio"))
+    monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(other_child_names=lambda _: []))
     monkeypatch.setattr(analysis, "transcribe", lambda path, *, stub: "담임: [TEST] 내일 연락드릴게요")
     monkeypatch.setattr(notes.audit, "model_run", lambda *_: nullcontext())
     days = []
 
-    def summarize(transcript, *, stub, day, who=None):
+    def summarize(transcript, *, stub, day, who=None, names=()):
         days.append(day)
         return {"summary": "요약", "parent_concerns": [], "agreed_actions": [],
                 "sensitive_mentions": [], "follow_up_date": None}

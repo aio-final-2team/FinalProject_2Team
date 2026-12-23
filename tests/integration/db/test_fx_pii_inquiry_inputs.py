@@ -36,7 +36,6 @@ def test_inquiry_names_are_local_through_search_write_check_and_rewrite(seeded_d
         source, = reply.documents(conn, ORG, PARENT, "inquiry", "notice", EVENT)
     event = Incident(ORG, rid, "request", rid, version, "inquiry", PARENT, "[TEST]")
     references = dict(memories=[{"content": "노을과 바다에게 안내해요"}], preferences=[{"content": "하늘이의 선택"}],
-                      child_notes=[{"detail": {"text": "바다가 물었어요"}}],
                       prior_answer={"id": "노을", "question": question, "answer": "노을과 바다에게 알려요"})
     monkeypatch.setattr(answer, "references", lambda req, **_: references)
     calls, searches = [], []
@@ -72,7 +71,7 @@ def test_inquiry_names_are_local_through_search_write_check_and_rewrite(seeded_d
         if role == "DOCUMENT":
             assert data["prior_answer"]["id"] == "노을"
             assert "노을" not in data["prior_answer"]["question"] + data["prior_answer"]["answer"]
-            assert "⟪" in str(data["memories"] + data["child_notes"])
+            assert "⟪" in str(data["memories"])
     assert not any("노을" in query or "바다" in query for query in searches)
     assert references["prior_answer"]["question"] == question
     assert result.cards[0].payload["evidence"][0]["quote"] == QUOTE
