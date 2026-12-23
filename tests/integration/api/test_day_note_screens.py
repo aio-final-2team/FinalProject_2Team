@@ -54,3 +54,34 @@ def test_long_child_records_are_not_cut_by_the_screen(day, client, teacher):
                        params={"date": batch()["note_date"], "classroom_id": str(seed.CLASS_STAR)}).json()["items"]
     child, = [n for n in notes if n["child_id"] == str(seed.CHILD)]
     assert "맨 끝 알레르기 기록" in next(i["value"] for i in child["content"]["items"] if i["key"] == "child")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_child_without_draft_gets_a_box_to_write(day, client, teacher, width):
+    """AUDIT 8번: 초안을 못 만든 아이는 확인 화면에서 직접 쓰고 저장할 수 있고, 그 글은 오늘 기록에도 남는다."""
+    page, open_page, writes = day
+    page.set_viewport_size({"width": width, "height": 844})
+    created = client.post(f"{BASE}/daily-notes/drafts", headers=teacher, json={
+        **batch(), "activities": "[TEST] 산책", "supplies": "", "child_memos": []})
+    assert created.status_code == 202
+    note, = [n for n in store.state().notes.values() if n.child_id == seed.CHILD]
+    note.content["items"] = [i for i in note.content["items"] if i["key"] != "child"]
+    note.status = "needs_check"
+    note.open_checks = [{"id": str(uuid4()), "item_key": "child", "kind": "draft_failed",
+                         "problem": "이 아이 초안을 만들지 못했어요.", "action": "다시 만들거나 직접 써 주세요.",
+                         "sentence": None, "request_id": None}]
+    open_page("teacher", "/teacher/notes/check")
+    page.get_by_text("이 아이 초안을 만들지 못했어요.").first.click()
+    page.get_by_role("button", name="아이 이야기 쓰기").click()
+    page.get_by_role("textbox", name="아이 메모 쓰기").fill("[TEST] 오늘 블록을 높이 쌓았어요.")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="고친 대로 저장").click()
+    page.get_by_text("이 아이 초안을 만들지 못했어요.").wait_for(state="detached")
+    patch, = [w for w in writes if w[0] == "PATCH" and w[1] == f"{BASE}/daily-notes/{note.id}"]
+    lines = patch[2]["content"]["items"]
+    assert [l["key"] for l in lines].count("child") == 1
+    child = next(l for l in lines if l["key"] == "child")
+    assert child["value"] == "[TEST] 오늘 블록을 높이 쌓았어요." and child["source"] == {"type": "teacher_input"}
+    assert patch[2]["confirm"] is True
+    posts = [w for w in writes if w[0] == "POST" and w[1].endswith("/records")]
+    assert posts and posts[0][2]["body"] == "[TEST] 오늘 블록을 높이 쌓았어요." and posts[0][2]["child_id"] == str(seed.CHILD)
