@@ -3,6 +3,7 @@ import test from 'node:test';
 import { fixture } from './render.mjs';
 
 const { failureLine } = await fixture(`export { failureLine } from '@/features/face/failure';`);
+const cap = await fixture(`export { ringPoint, directionName, guideBin } from '@/features/face/capture';`);
 
 test('이유마다 보호자가 바로 할 행동을 말해요', () => {
   assert.equal(failureLine('few', 12, 30), '30장 중 12장만 얼굴이 또렷하게 찍혔어요. 밝은 곳에서 아이 얼굴이 크게 나오게 다시 찍어 주세요');
@@ -18,4 +19,42 @@ test('다른 사람으로 보인 경우에 밝은 곳에서 다시라고 틀리�
 
 test('이유를 모르는 옛 응답은 지금 문구 그대로예요', () => {
   assert.equal(failureLine(undefined, 0, 30), '얼굴이 잘 안 보인 사진이 많아요. 밝은 곳에서 다시 찍어 주세요');
+});
+
+test('모자란 방향은 앞 카메라에서 고개를 돌리라고 말해요', () => {
+  assert.equal(failureLine('directions', 30, 30, ['left']), '왼쪽으로 돌린 얼굴이 모자라요. 고개를 왼쪽으로 돌려서 다시 찍어 주세요');
+  assert.equal(failureLine('directions', 30, 30, ['right']), '오른쪽으로 돌린 얼굴이 모자라요. 고개를 오른쪽으로 돌려서 다시 찍어 주세요');
+  assert.equal(failureLine('directions', 30, 30, ['up']), '위를 본 얼굴이 모자라요. 고개를 위로 들어서 다시 찍어 주세요');
+  assert.equal(failureLine('directions', 30, 30, ['down']), '아래를 본 얼굴이 모자라요. 고개를 아래로 숙여서 다시 찍어 주세요');
+  assert.equal(failureLine('directions', 0, 30, ['front']), '정면 얼굴이 모자라요. 화면을 똑바로 보고 다시 찍어 주세요');
+});
+
+test('뒤 카메라는 폰을 옮기라고 말하고 위·아래가 서로 바뀌어요', () => {
+  assert.equal(failureLine('directions', 30, 30, ['left'], true), '왼쪽 방향 얼굴이 모자라요. 폰을 왼쪽으로 옮겨서 다시 찍어 주세요');
+  assert.equal(failureLine('directions', 30, 30, ['up'], true), '아래 방향 얼굴이 모자라요. 폰을 아래로 옮겨서 다시 찍어 주세요');
+  assert.equal(failureLine('directions', 30, 30, ['down'], true), '위 방향 얼굴이 모자라요. 폰을 위로 옮겨서 다시 찍어 주세요');
+  assert.equal(failureLine('directions', 0, 30, ['front'], true), '정면 얼굴이 모자라요. 아이 얼굴이 정면으로 보이게 폰을 들고 다시 찍어 주세요');
+});
+
+test('여러 방향이 비어도 두 개까지만 말해요', () => {
+  assert.equal(failureLine('directions', 30, 30, ['right', 'up', 'left']), '오른쪽·위 방향 얼굴이 모자라요. 별을 따라 고개를 그쪽으로 돌려서 다시 찍어 주세요');
+  assert.equal(failureLine('directions', 30, 30, ['left', 'down'], true), '왼쪽·위 방향 얼굴이 모자라요. 별을 따라 폰을 그쪽으로 옮겨서 다시 찍어 주세요');
+});
+
+test('방향을 모르는 directions는 크게 돌리라고만 말해요', () => {
+  assert.match(failureLine('directions', 30, 30, []), /더 크게 돌려서 다시 찍어 주세요$/);
+  assert.match(failureLine('directions', 30, 30), /더 크게 돌려서 다시 찍어 주세요$/);
+});
+
+test('말하는 방향이 화면 게이지에서 별이 그려지는 쪽과 같아요', () => {
+  const at = (bin, rear) => cap.ringPoint(bin * Math.PI / 6, 97, rear);
+  // 앞 카메라: 거울 화면이라 게이지의 왼쪽 칸(6번)은 화면 왼쪽이고 이름도 "왼쪽"이다
+  assert.ok(at(6, false).x < 160 && cap.directionName(cap.guideBin(6, false)) === '왼쪽');
+  assert.ok(at(0, false).x > 160 && cap.directionName(cap.guideBin(0, false)) === '오른쪽');
+  assert.ok(at(3, false).y < 160 && cap.directionName(cap.guideBin(3, false)) === '위');
+  assert.ok(at(9, false).y > 160 && cap.directionName(cap.guideBin(9, false)) === '아래');
+  // 뒤 카메라: 세로만 뒤집혀 그려지고, 말하는 이름도 위·아래가 바뀐다
+  assert.ok(at(3, true).y > 160 && cap.directionName(cap.guideBin(3, true)) === '아래');
+  assert.ok(at(9, true).y < 160 && cap.directionName(cap.guideBin(9, true)) === '위');
+  assert.ok(at(6, true).x < 160 && cap.directionName(cap.guideBin(6, true)) === '왼쪽');
 });

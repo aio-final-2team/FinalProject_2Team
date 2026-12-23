@@ -2,10 +2,14 @@
 
 import json
 
+import numpy as np
+
 from agents.photos import faces
 from app.core.class_photos import unpack
 from app.mock import seed, store
-from tests.integration.db.test_mt_face_enrollment import MARKER, SLOTS, URL, diverse_detector, jpeg
+from tests.integration.db.test_mt_face_enrollment import MARKER, SLOTS, URL, detect, diverse_detector, jpeg
+
+UNIT0 = np.eye(512)[0]
 
 
 def test_registration(client, parent, parent_other, monkeypatch):
@@ -83,6 +87,10 @@ def test_failed_registration_tells_the_parent_why_and_never_the_teacher(client, 
     monkeypatch.setattr(faces, "detect", lambda data: [])  # 얼굴이 하나도 안 잡힘
     view = upload()
     assert view["status"] == "failed" and view["reason"] == "few" and view["used"] == 0
+    shots = iter([[] if slot["slot"] == "center" else detect(UNIT0) for slot in SLOTS])
+    monkeypatch.setattr(faces, "detect", lambda data: next(shots))  # 정면만 안 잡힘 → 장수 문제가 아니라 정면이 빈 것
+    view = upload()
+    assert (view["reason"], view["missing"]) == ("directions", ["front"])
     monkeypatch.setattr(faces, "detect", lambda data: (_ for _ in ()).throw(RuntimeError("x")))  # 서버 안에서 터짐
     assert upload()["reason"] == "error"
     monkeypatch.setattr(faces, "detect", diverse_detector(unpack(reference["embedding"])))
@@ -94,4 +102,4 @@ def test_failed_registration_tells_the_parent_why_and_never_the_teacher(client, 
     # 담임용 목록은 상태와 시각만 줘요
     items = client.get(room, headers=teacher).json()["items"]
     assert all(set(i) == {"child_id", "display_name", "status", "updated_at"} for i in items)
-    assert "reason" not in json.dumps(items) and "mismatch" not in json.dumps(items)
+    assert "reason" not in json.dumps(items) and "mismatch" not in json.dumps(items) and "missing" not in json.dumps(items)

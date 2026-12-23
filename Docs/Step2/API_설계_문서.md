@@ -2902,16 +2902,17 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | ③ 경로·쿼리 | child_id·classroom_id는 UUID예요. 쿼리와 쪽 나눔은 없어요 |
 | ④ 요청 본문 | 142만 `files`(480×480 JPEG 30장, 장당 300KB 이하)와 `slots`(같은 순서의 JSON 배열)를 받아요 |
 | ⑤ 검증·권한 | 141~143은 그 아이와 연결된 보호자이면서 child_face에 동의한 사람만, 144는 지금 그 반을 맡은 담임만 써요 |
-| ⑥ 정상 응답 | 141은 200 `{status,used,total,updated_at}`(`failed`이면 `reason`이 더해져요), 142는 202 `{status:"processing"}`, 143은 204, 144는 200 `{items:[{child_id,display_name,status,updated_at}]}`예요 |
+| ⑥ 정상 응답 | 141은 200 `{status,used,total,updated_at}`(`failed`이면 `reason`, 방향이 모자라면 `missing`이 더해져요), 142는 202 `{status:"processing"}`, 143은 204, 144는 200 `{items:[{child_id,display_name,status,updated_at}]}`예요 |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED. 141~143은 연결되지 않은 아이 403 FORBIDDEN_ROLE, 동의가 없으면 403 CONSENT_REQUIRED, 정리 중에 다시 올리면 409 INVALID_TRANSITION, 장수·크기·칸이 틀리면 422 VALIDATION_FAILED예요. 144는 보호자·원장과 다른 반 담임, 없는 반 모두 403 FORBIDDEN_ROLE이에요 |
-| ⑧ 실행 규칙 | 142는 사진을 메모리에서만 읽고 정면·네 방향의 평균 특징값 5개만 남겨요. 144는 재원 중인 아이를 이름순으로 모두 주고, 사진·장수·실패 이유는 주지 않아요(실패 이유 `reason`은 141의 보호자 응답에만 있어요). 조회는 접근 이력(`access_logs`)에, 등록과 삭제는 업무 이력(`events`)에 남아요 |
+| ⑧ 실행 규칙 | 142는 사진을 메모리에서만 읽고 정면·네 방향의 평균 특징값 5개만 남겨요. 144는 재원 중인 아이를 이름순으로 모두 주고, 사진·장수·실패 이유는 주지 않아요(실패 이유 `reason`·`missing`은 141의 보호자 응답에만 있어요). 조회는 접근 이력(`access_logs`)에, 등록과 삭제는 업무 이력(`events`)에 남아요 |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `status` | 141·144 응답 | string | 항상 | 불가 | none·processing·ready·failed | 등록 전 · 정리 중 · 등록됨 · 다시 찍어야 함. 두 API의 판정이 같아요. 동의하지 않았거나 동의를 거두면 none, 300초 넘게 정리 중이면 failed예요 |
 | `used`·`total` | 141 응답 | integer | 항상 | 불가 | 0~30 | 실제로 쓴 장수와 올린 장수 |
 | `updated_at` | 141·144 응답 | string 또는 null | 항상 | null 가능 | ISO 8601 | 그 상태가 된 시각. none이면 null |
-| `reason` | 141 응답 | string | 선택 | 칸 자체가 없음 | few·directions·mismatch·error | `status`가 failed일 때만 와요. few=또렷하게 찍힌 얼굴이 모자람, directions=고개 방향이 고르지 않음, mismatch=원에 등록된 아이 얼굴과 달라 보임, error=서버가 끝내지 못함(정리 중 300초 초과 포함). 화면은 이 값으로 보호자가 할 행동을 안내해요. 144(담임)에는 없어요 |
+| `reason` | 141 응답 | string | 선택 | 칸 자체가 없음 | few·directions·mismatch·error | `status`가 failed일 때만 와요. few=또렷하게 찍힌 얼굴이 모자람, directions=고개 방향이 고르지 않음, mismatch=원에 등록된 아이 얼굴과 달라 보임, error=서버가 끝내지 못함(정리 중 300초 초과 포함). 정면이 하나도 안 잡힌 경우는 장수 문제가 아니라 directions+front예요. 화면은 이 값으로 보호자가 할 행동을 안내해요. 144(담임)에는 없어요 |
+| `missing` | 141 응답 | string[] | 선택 | 칸 자체가 없음 | front·right·up·left·down 중에서만 | reason이 directions이고 모자란 방향을 가릴 수 있을 때만 와요. front=정면, 나머지 넷은 촬영 게이지의 네 방향 묶음(오른쪽·위·왼쪽·아래)이에요. 방향 이름 외에 사진·특징값·점수는 어디에도 남기지 않아요. 144(담임)에는 없어요 |
 | `slots[]` | 142 본문 | object | 필수 | 불가 | `{slot,yaw,pitch}` | 사진마다 고개 방향 칸과 각도 |
 | `items[]` | 144 응답 | object[] | 항상 | 빈 목록 가능 | child_id·display_name·status·updated_at | 반 아이 한 명씩 |
 
@@ -3685,4 +3686,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.24 | 2026-12-22 | [제안] 예약 응답에 예상 종료·예상 시작·녹음 시작 시각을 더하고, 상담 녹음 상태 API 145(3.69)를 더해요. 종료 10분 전 알림과 늦어짐 알림이 상담 중인 보호자에게도 가요. 화상 입장과 입장권은 늦어진 종료 시각을 따라요(3.43). 상담 대본 글 입력도 보호자 동의를 확인해요. 상담 방식은 신청 때 고르고(`consult_mode`) 확정 때 정하며(`mode`), 화상은 상담실을 막지 않아요(3.1·3.4·3.42). 활성 API는 143개예요(DB 연결 36·제안 107). | 태웅 |
 | v0.22.25 | 2026-12-22 | [제안] 확정한 상담을 이유를 적고 취소하거나 같은 대화에서 시간을 다시 잡는 API 146(3.70)을 더해요. 요청 상세 `consultation.cancellations[]`, 알림 종류 `consultation_cancelled`, 표시 이름 "상담 취소됨"이 새로 생겨요. 활성 API는 144개예요. | 태웅 |
 | v0.22.26 | 2026-12-22 | 3.51의 단체 사진은 같이 찍힌 다른 아이가 퇴소·탈퇴·동의 철회·반 이동을 해도 남은 아이 집에 원본 그대로 보여요. [제안] 선생님이 사진 한 장을 내리는 API 147을 더해요. 활성 API는 145개예요. | 태웅 |
-| v0.22.27 | 2026-12-23 | [제안] 3.68의 141 응답에 선택 칸 `reason`을 더해요. 등록이 `failed`일 때만 오고(few·directions·mismatch·error), 담임용 144에는 주지 않아요. 지금 있는 칸과 주소는 그대로예요. 활성 API 수는 그대로예요. | 태웅 |
+| v0.22.27 | 2026-12-23 | [제안] 3.68의 141 응답에 선택 칸 `reason`·`missing`을 더해요. 등록이 `failed`일 때만 오고(`reason`은 few·directions·mismatch·error, `missing`은 모자란 방향 이름), 담임용 144에는 주지 않아요. 모자란 방향 이름은 업무 이력(`events`)의 같은 JSON에 `missing`으로 한 칸만 더 남겨요. 지금 있는 칸과 주소는 그대로예요. 활성 API 수는 그대로예요. | 태웅 |

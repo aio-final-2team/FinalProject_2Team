@@ -28,6 +28,9 @@ class State(BaseModel):
         default=None,
         description="status가 failed일 때만 와요. few=또렷한 얼굴이 모자람, directions=고개 방향이 고르지 않음, "
                     "mismatch=등록해 둔 얼굴과 달라 보임, error=서버가 끝내지 못함")
+    missing: list[Literal["front", "right", "up", "left", "down"]] | None = Field(
+        default=None,
+        description="reason이 directions일 때만, 모자란 방향 이름(정면·오른쪽·위·왼쪽·아래). 방향을 가릴 수 없으면 칸이 없어요")
 
 
 class ChildFaceState(BaseModel):

@@ -57,7 +57,9 @@ def status(client):
     assert response.status_code == 200
     body = response.json()
     # 이유(reason)는 실패했을 때만 오는 선택 칸이에요
-    assert set(body) == {"status", "used", "total", "updated_at"} | ({"reason"} if body["status"] == "failed" else set())
+    assert set(body) - {"missing"} == {"status", "used", "total", "updated_at"} | ({"reason"} if body["status"] == "failed" else set())
+    if "missing" in body:  # 모자란 방향은 방향 문제로 실패했을 때만, 정해진 이름만
+        assert body["reason"] == "directions" and body["missing"] and set(body["missing"]) <= {"front", "right", "up", "left", "down"}
     return body
 
 
@@ -139,7 +141,7 @@ def test_seven_directions_to_five_means_replace_and_delete(client, monkeypatch, 
                                       ORDER BY id""")).all()
     assert [d["status"] for d in details] == ["processing", "ready"]
     assert details[-1]["used"] == 20 and details[-1]["total"] == 30
-    assert all(set(d) <= {"feature", "child_id", "status", "used", "total", "trace_id", "reason", "consent_id"}
+    assert all(set(d) <= {"feature", "child_id", "status", "used", "total", "trace_id", "reason", "consent_id", "missing"}
                for d in details)
     assert MARKER not in json.dumps(details) + caplog.text
     assert "embedding" not in json.dumps(details) + caplog.text
@@ -198,7 +200,7 @@ def test_failed_retry_keeps_previous_and_hides_input(client, monkeypatch, caplog
     def broken(_):
         raise RuntimeError(MARKER)
     mismatch = diverse_detector(UNIT[1])
-    reasons = []
+    reasons, gaps = [], []
     for detector in (iter([detect(UNIT[0])] * 19 + [[]] * 11), iter([[]] * 6 + [detect(UNIT[0])] * 24),
                      iter([mismatch(None) for _ in range(30)]), None):
         monkeypatch.setattr(faces, "detect", broken if detector is None else lambda data: next(detector))
@@ -206,12 +208,18 @@ def test_failed_retry_keeps_previous_and_hides_input(client, monkeypatch, caplog
         view = status(client)
         assert view["status"] == "failed"
         reasons.append(view["reason"])
+        gaps.append(view.get("missing"))
         assert set(enrolled()) == previous
         assert MARKER not in caplog.text + json.dumps(view)
-    assert reasons == ["few", "few", "mismatch", "error"]
+    # 19장뿐 → few, 정면이 하나도 없음 → 장수가 아니라 정면이 빈 것(directions+front), 다른 얼굴 → mismatch, 장애 → error
+    assert reasons == ["few", "directions", "mismatch", "error"]
+    assert gaps == [None, ["front"], None, None]
     with transaction() as conn:
         details = conn.scalars(text("SELECT detail FROM events WHERE detail->>'feature'='face_enrollment'")).all()
     assert any(d.get("reason") == "mismatch" for d in details)
+    # 이벤트에 남는 방향은 정해진 다섯 이름뿐이에요(사진·특징값·점수는 없어요)
+    assert [d["missing"] for d in details if "missing" in d] == [["front"]]
+    assert all(set(d["missing"]) <= {"front", "right", "up", "left", "down"} for d in details if "missing" in d)
     assert MARKER not in json.dumps(details)
 
 
