@@ -84,6 +84,12 @@ def test_node_runs_only_what_was_picked_and_never_migrates(profiles, expected):
         assert [(p["host_ip"], p["target"]) for p in api["ports"]] == [("10.0.0.5", 8000)]
 
 
+def test_node_mounts_the_new_address_when_the_base_server_moves():
+    # 이름이 같으면 Docker가 옛 주소의 볼륨을 그대로 써서, 기본 서버를 바꾼 뒤 추가 서버가 뜨지 못해요.
+    names = {config(("db", "redis", "media", "node"), "api", MEDIA_NFS_HOST=host)["volumes"]["media_data"]["name"] for host in ("10.0.0.9", "10.0.0.10")}
+    assert len(names) == 2
+
+
 def test_node_first_kills_what_docker_brought_back_after_a_power_cut(tmp_path):
     log = tmp_path / "calls"
     (tmp_path / "docker").write_text(f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nif [[ $1 == ps ]]; then printf "%s\\n" $LEFT; fi\n')
@@ -98,6 +104,32 @@ def test_node_first_kills_what_docker_brought_back_after_a_power_cut(tmp_path):
         assert log.read_text().splitlines() == ["ps -q", *killed, "mount"]
 
 
+def test_node_does_not_start_code_that_got_old_while_building(tmp_path):
+    share, app, log = tmp_path / "share", tmp_path / "app", tmp_path / "calls"
+    (share / "app/infra/team-server").mkdir(parents=True)
+    (share / "app/infra/scale").mkdir()
+    shutil.copy(ROOT / "infra/scale/node.sh", share / "app/infra/scale/node.sh")
+    # 첫 이미지를 만드는 사이에 배포가 끝나 새 판이 나와요. 두 번째에는 아무 일도 없어요.
+    compose = share / "app/infra/team-server/compose.sh"
+    compose.write_text(f"""#!/usr/bin/env bash
+echo "$1 $(cat sha)" >> "{log}"
+if [[ $1 == build && $(cat sha) == old ]]; then rm "{share}/ready"; echo new > "{share}/app/sha"; touch "{share}/ready" -d tomorrow; fi
+if [[ $1 == up ]]; then kill "$(cat "{tmp_path}/pid")"; fi
+""")
+    (share / "app/sha").write_text("old")
+    (share / "ready").touch()
+    for name, body in {"docker": "exit 0", "sleep": "exit 0", "mountpoint": "exit 0", "ip": "echo '10.0.0.1 dev ens5 src 10.0.0.6 uid 0'", "rsync": f'rm -rf "{app}"; cp -r "{share}/app" "{app}"'}.items():
+        (tmp_path / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    compose.chmod(0o755)
+    Path(f"{app}.model").touch()
+    subprocess.run(["bash", "-c", f'echo $$ > "{tmp_path}/pid"; exec bash "$0"', str(share / "app/infra/scale/node.sh")], timeout=20, check=False, capture_output=True,
+                   env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", NODE_MOUNT=str(share), NODE_APP_DIR=str(app), BASE_IP="10.0.0.1"))
+    assert log.read_text().splitlines() == ["build old", "build new", "up new"]
+    # 추가 서버가 여러 대면 같은 폴더를 받아요. 포트는 저마다 제 주소로 열어요.
+    assert "NODE_IP=10.0.0.6" in (app / "infra/team-server/.env.server").read_text().splitlines()
+
+
 def test_backup_refuses_when_data_lives_outside(tmp_path):
     env_file = tmp_path / "server.env"
     env_file.write_text('SCALE_OUT="db"\n')
@@ -106,7 +138,8 @@ def test_backup_refuses_when_data_lives_outside(tmp_path):
     assert result.returncode == 1 and "서버 밖" in result.stderr and not (tmp_path / "backups").exists()
 
 
-def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
+def publish(tmp_path, settings):
+    """기본 서버에서 share.sh publish를 돌려요. (추가 서버가 받는 값, aws를 부른 기록)을 돌려줘요."""
     repo, node, share = (tmp_path / name for name in ("repo", "node", "share"))
     for path in (node, share):
         path.mkdir()
@@ -118,13 +151,11 @@ def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
         (repo / name).mkdir()
         (repo / name / "a.txt").write_text("a")
     env_file = tmp_path / "server.env"
-    env_file.write_text("COMPOSE_PROJECT_NAME=test\nPOSTGRES_PASSWORD=pw\nDATABASE_URL=postgresql://u:${POSTGRES_PASSWORD}@db:5432/y\n"
-                        "JWT_SECRET=same-on-both\nSCALE_OUT=\nCOMPOSE_PROFILES=worker\nGPU_LINK_IP=10.0.0.1\nNODE_IP=10.0.0.5\n"
-                        "NODE_INSTANCE_ID=i-node\nNODE_START_AT=70\n")
+    env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nJWT_SECRET=same-on-both\nCOMPOSE_PROFILES=worker\nGPU_LINK_IP=10.0.0.1\nNODE_START_AT=70\n{settings}")
     (tmp_path / "docker").write_text("""#!/bin/bash
 [[ $1 == volume ]] && echo /var/lib/media || echo '{"services":{"worker-media":{"environment":{}}}}'
 """)
-    (tmp_path / "aws").write_text(f'#!/bin/bash\necho "$2 $4" >> {tmp_path}/calls; echo 1\n')
+    (tmp_path / "aws").write_text(f'#!/bin/bash\necho "$2 ${{*:4}}" >> {tmp_path}/calls; echo 1\n')
     for name in ("docker", "aws"):
         (tmp_path / name).chmod(0o755)
     env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", GPU_SHARE_DIR=str(share), NODE_SHARE_DIR=str(node),
@@ -136,13 +167,44 @@ def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
     made = node / "app/infra/team-server/.env.server"
     values = dict(line.split("=", 1) for line in made.read_text().splitlines())
     assert made.stat().st_mode & 0o077 == 0 and (node / "ready").exists()
-    assert values["DATABASE_URL"] == "postgresql://u:${POSTGRES_PASSWORD}@10.0.0.1:5432/y"
-    assert values["CELERY_BROKER_URL"] == "redis://10.0.0.1:6379/0" and values["JWT_SECRET"] == "same-on-both"
-    assert (values["MEDIA_NFS_HOST"], values["MEDIA_NFS_PATH"]) == ("10.0.0.1", "/var/lib/media")
-    assert values["SCALE_OUT"] == "db redis media node" and values["COMPOSE_PROFILES"] == "api,worker"
+    assert values["SCALE_OUT"] == "db redis media node" and values["COMPOSE_PROFILES"] == "api,worker" and values["JWT_SECRET"] == "same-on-both"
     assert not {"GPU_LINK_IP", "NODE_INSTANCE_ID", "NODE_START_AT"} & set(values)
+    return values, (tmp_path / "calls").read_text()
+
+
+def test_share_gives_the_node_addresses_of_the_base_server(tmp_path):
+    values, calls = publish(tmp_path, "POSTGRES_PASSWORD=pw\nDATABASE_URL=postgresql://u:${POSTGRES_PASSWORD}@db:5432/y\nSCALE_OUT=\n"
+                                      "NODE_IP=10.0.0.5\nNODE_INSTANCE_ID=i-node\n")
+    assert values["DATABASE_URL"] == "postgresql://u:${POSTGRES_PASSWORD}@10.0.0.1:5432/y"
+    assert values["CELERY_BROKER_URL"] == "redis://10.0.0.1:6379/0"
+    assert (values["MEDIA_NFS_HOST"], values["MEDIA_NFS_PATH"]) == ("10.0.0.1", "/var/lib/media")
     # 배포 때마다 한 번 켜서 새 판의 이미지를 미리 만들어 둬요.
-    assert "start-instances i-node" in (tmp_path / "calls").read_text()
+    assert "start-instances i-node " in calls
+
+
+def test_share_keeps_the_addresses_of_what_lives_outside(tmp_path):
+    outside = {"DATABASE_URL": "postgresql://u:pw@db.example.invalid:5432/y", "CELERY_BROKER_URL": "rediss://redis.example.invalid:6379/0",
+               "MEDIA_NFS_HOST": "efs.example.invalid"}
+    values, calls = publish(tmp_path, 'SCALE_OUT="db redis media"\nNODE_IP=10.0.0.5,10.0.0.6\nNODE_INSTANCE_ID=i-1,i-2\n'
+                            + "".join(f"{name}={value}\n" for name, value in outside.items()))
+    assert {name: values[name] for name in outside} == outside and "MEDIA_NFS_PATH" not in values
+    assert "start-instances i-1 i-2 " in calls
+
+
+@pytest.mark.parametrize("asked,code", [("172.31.0.9", 0), (None, 1)])
+def test_deploy_stops_when_it_cannot_ask_the_outside_stores(tmp_path, asked, code):
+    # 못 물어봤는데 '붙어 있는 서버 없음'으로 보고 지나가면 옛 코드가 새 DB에 써요.
+    for name, body in {"docker": f"echo {asked}" if asked else "exit 1", "curl": f'echo "$*" >> "{tmp_path}/asked"; exit 7'}.items():
+        (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    env_file = tmp_path / "server.env"
+    env_file.write_text('COMPOSE_PROJECT_NAME=test\nSCALE_OUT="db redis media"\nNODE_IP=10.0.0.5,10.0.0.6\nSERVER_API_PORT=18000\n')
+    result = subprocess.run(["bash", str(ROOT / "infra/gpu-worker/share.sh"), "pause"], timeout=60, check=False, capture_output=True, text=True,
+                            env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", SERVER_ENV_FILE=str(env_file), GPU_EXPORTS=str(tmp_path / "none"),
+                                     GPU_SHARE_DIR=str(tmp_path), NODE_SHARE_DIR=str(tmp_path)))
+    assert result.returncode == code and ("못 읽어서 멈춰요" in result.stderr) == bool(code)
+    if not code:  # 추가 서버마다 아직 답하는지 물어봐요
+        assert [line.split("/")[2] for line in (tmp_path / "asked").read_text().splitlines()] == ["10.0.0.5:18000", "10.0.0.6:18000"]
 
 
 def node_switch(tmp_path, cpu, settings, api=10, queue=0, clock="2026-12-23 03:00"):

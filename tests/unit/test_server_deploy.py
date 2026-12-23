@@ -1,5 +1,6 @@
 """배포 실패가 기동으로 이어지지 않고 서버 포트가 닫히는지 확인해요."""
 
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.parametrize("failure", ["dirty", "pull", "config", "missing-media", None])
+@pytest.mark.parametrize("failure", ["locked", "dirty", "pull", "config", "missing-media", None])
 def test_deployment_stops_before_starting_on_failure(tmp_path, failure):
     log = tmp_path / "calls"
     env_file = tmp_path / "server.env"
@@ -38,13 +39,19 @@ if [[ "$*" == *'config --quiet' && "$FAILURE" == config ]]; then exit 42; fi
     docker.chmod(0o755)
     env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}",
                CALL_LOG=str(log), FAILURE=failure or "")
+    log.touch()
+    folder = os.open(ROOT, os.O_RDONLY)
+    if failure == "locked":  # 복원이나 다른 배포가 도는 중
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        env["LOCK_WAIT"] = "0"
     result = subprocess.run(["bash", str(ROOT / "infra/team-server/deploy.sh"), str(env_file)],
                             cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
+    os.close(folder)
     calls = log.read_text()
     assert (result.returncode == 0) == (failure is None), result.stderr
     assert ("up -d --build" in calls) == (failure is None)
-    assert ("git pull --ff-only" in calls) == (failure != "dirty")
-    assert ("config --quiet" in calls) == (failure not in ("dirty", "pull"))
+    assert ("git pull --ff-only" in calls) == (failure not in ("locked", "dirty"))
+    assert ("config --quiet" in calls) == (failure not in ("locked", "dirty", "pull"))
 
 
 @pytest.mark.parametrize("line,linked", [("GPU_LINK_IP=10.0.0.5", True), ("GPU_LINK_IP=", False), ("", False)])

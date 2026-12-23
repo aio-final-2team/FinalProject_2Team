@@ -13,7 +13,8 @@ tools/smoke.sh "$API_BASE_URL"
 
 환경 파일은 Git에서 제외돼요. 예시 JWT 키는 DB 기동 검사를 통과하지 못해요.
 현재 브랜치에 upstream을 먼저 지정해요. 배포는 변경이 없는 작업 폴더에서
-`git pull --ff-only` 후 Compose 기동을 요청해요. API는 하나만 실행해요.
+`git pull --ff-only` 후 Compose 기동을 요청해요. 팀 서버는 API를 둘(`api`·`api2`) 띄워서
+배포할 때 하나씩 바꿔요(DEPLOY.md 5-11). `COMPOSE_PROFILES`에 `api2`가 없으면 하나만 떠요.
 DB 모드는 기존 엔트리포인트가 마이그레이션 → 데모 시드 → API 순서로 시작해요.
 
 API·웹은 기본 loopback 포트 18000·15173만 써요. `SERVER_API_PORT`·

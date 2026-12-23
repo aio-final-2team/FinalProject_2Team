@@ -31,17 +31,24 @@ start() {
 }
 
 log "켜짐 (부팅하고 $(cut -d. -f1 /proc/uptime)초)"
-last=
+last= tries=0
 while :; do
+    [[ -e $share/ready ]] || tries=0 # 배포나 복원 뒤에는 10분을 새로 줘요
     box=$(docker ps -q --filter label=com.docker.compose.project=yuchion-gpu)
     if [[ -z $box ]]; then
-        if start; then last=$SECONDS && log "일꾼을 띄웠어요"; else log "아직 못 띄웠어요. 다시 해 볼게요"; fi
+        if start; then
+            # 뜨자마자 죽기를 되풀이하면 세 번까지만 10분을 새로 줘요. 고장 난 채로 계속 켜져 있지 않게요.
+            (( ++tries > 3 )) || last=$SECONDS
+            log "일꾼을 띄웠어요"
+        else
+            log "아직 못 띄웠어요. 다시 해 볼게요"
+        fi
     elif [[ ! -e $share/ready ]]; then
         log "배포나 복원이 시작돼 하던 사진만 마치고 멈춰요"
         docker stop -t 60 "$box" >/dev/null
     # grep -q는 찾자마자 끝나서 docker logs가 실패로 끝나요. pipefail 때문에 일하는 중에도 '한 일 없음'이 되니 끝까지 읽어요.
     elif docker logs --since 20s "$box" 2>&1 | grep 'succeeded in' >/dev/null; then
-        last=$SECONDS
+        last=$SECONDS tries=0
     fi
     : "${last:=$SECONDS}" # 첫 준비(이미지 만들기)가 길어도 그 뒤부터 10분을 세요
     if (( SECONDS - last >= idle_limit )); then
