@@ -16,6 +16,7 @@ import threading
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar, copy_context
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -27,10 +28,13 @@ sys.path[:0] = [str(ROOT / "apps/api"), str(ROOT)]
 
 import agents.llm as llm  # noqa: E402
 from agents import consultations  # noqa: E402
-from agents.graphs import answer as graph, daily_note  # noqa: E402
+from agents.graphs import daily_note  # noqa: E402
+from app.core import users  # noqa: E402
 from app.core.db import transaction  # noqa: E402
 from app.core.schedule import KST  # noqa: E402
 from app.modules.documents import answer as documents  # noqa: E402
+from app.modules.orchestration import entry  # noqa: E402
+from app.modules.requests import commands  # noqa: E402
 
 CASES = ROOT / "data/evaluation/answer_scope/questions.json"
 ASKED = datetime(2026, 12, 22, 10, 0, tzinfo=KST)
@@ -99,7 +103,7 @@ def _children(org):
     return found
 
 
-_seen, _call = threading.local(), llm.OpenAIModel._call
+_seen, _call = ContextVar("calls", default=None), llm.OpenAIModel._call
 
 
 def _recorded(self, system, user):
@@ -114,11 +118,11 @@ def _recorded(self, system, user):
         raise
     finally:
         row["초"] = round(time.monotonic() - start, 2)
-        if getattr(_seen, "calls", None) is not None:
-            _seen.calls.append(row)
+        if (calls := _seen.get()) is not None:
+            calls.append(row)
 
 
-TODAY = re.compile(r'(?:오늘: |"today": ")(\d{4}-\d{2}-\d{2})')
+TODAY = re.compile(r'(?:오늘: |오늘은 |"today": ")(\d{4}-\d{2}-\d{2})')
 
 
 def _asked_today(who):
@@ -129,19 +133,37 @@ def _asked_today(who):
     return card
 
 
+class _AskedClock(datetime):
+    """알림장 AI가 읽는 시계. '오늘'을 돌린 날이 아니라 질문한 날로 보여 줘요."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return ASKED.astimezone(tz)
+
+
 def other_days(calls):
     """AI가 받은 글에 적힌 '오늘' 가운데 질문한 날이 아닌 날짜예요. 있으면 그 결과는 쓸 수 없어요."""
     return sorted({day for call in calls for day in TODAY.findall(call["지시"] + call["자료"])} - {str(ASKED.date())})
 
 
 def ask(case, children, org):
-    child, complaint = dict(children[case["아이"]]), case["유형"] == "민원"
-    child.pop("age_group")
-    result = documents.answer_for_request(dict(
-        child, id=uuid4(), org_id=org, type="complaint" if complaint else "inquiry", body=case["글"],
-        intent="complain" if complaint else "ask", urgency="normal", risk_level="normal", created_at=ASKED))
-    return {"답": graph.card_text(result), "담임 메모": result.get("teacher_note") or "",
-            "검사": (result.get("check_result") or {}).get("issues", [])}
+    """보호자 글을 앱과 똑같이 접수하고 처리해서, 담임 받은함에 온 카드를 돌려줘요.
+    답 쓰는 함수만 따로 부르면 접수 AI가 고른 자료와 '질문과 근거' 지시문이 빠져서 앱과 다른 답이 나와요."""
+    child = children[case["아이"]]
+    with transaction() as conn:
+        parent = users.get_user(child["requester_id"], conn)
+        req, _ = commands.intake(conn, parent, client_request_id=str(uuid4()), type="complaint" if case["유형"] == "민원" else "inquiry",
+                                 body=case["글"], child_id=child["child_id"], trace_id="eval", design="a")
+        for table, key in (("requests", "id"), ("request_messages", "request_id")):
+            conn.execute(text(f"UPDATE {table} SET created_at=:asked WHERE {key}=:id"), {"asked": ASKED, "id": req["id"]})
+    entry.run_source("request", req["id"])
+    with transaction() as conn:
+        status = conn.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": req["id"]})
+        card = conn.execute(text("SELECT draft,check_result FROM cards WHERE request_id=:id AND kind='reply_draft' ORDER BY created_at LIMIT 1"),
+                            {"id": req["id"]}).mappings().one_or_none()
+    draft = card["draft"] if card else {}
+    return {"답": draft.get("text") or "", "담임 메모": draft.get("teacher_note") or "", "처리": status,
+            "검사": ((card and card["check_result"]) or {}).get("issues", [])}
 
 
 def write_note(case):
@@ -159,35 +181,39 @@ def summarize(case):
 
 
 def run(args):
-    if os.getenv("ANSWER_WRITER") != "graph" or os.getenv("ANSWER_GATHER") != "agent":
-        raise SystemExit("ANSWER_WRITER=graph ANSWER_GATHER=agent 로 돌려 주세요(실제 앱과 같은 길)")
+    app = {"AGENT_DESIGN": "a", "ANSWER_WRITER": "graph", "ANSWER_GATHER": "agent", "REQUEST_COLLAB_GRAPH": "1"}
+    if any(os.getenv(key) != value for key, value in app.items()):
+        raise SystemExit("실제 앱과 같은 설정으로 돌려 주세요: " + " ".join(f"{key}={value}" for key, value in app.items()))
     org = _org(args.org)
     children, cases = _children(org), json.loads(args.questions.read_text(encoding="utf-8"))
     makers = {"문의": lambda case: ask(case, children, org), "알림장": write_note, "상담": summarize}
     ages = {name: child["age_group"] for name, child in children.items()}
     llm.OpenAIModel._call = _recorded
     documents.request_who = _asked_today(documents.request_who)
+    if hasattr(daily_note, "datetime"):
+        daily_note.datetime = _AskedClock
     lock, wrong_day = threading.Lock(), []
 
     def one(job):
         number, part, case = job
-        _seen.calls, start = [], time.monotonic()
+        calls, start = [], time.monotonic()
+        _seen.set(calls)
         try:
             result = makers[part](case)
         except Exception as error:  # 한 문항 오류로 나머지를 멈추지 않아요
             result = {"답": "", "담임 메모": "", "검사": [], "오류": f"{type(error).__name__}: {error}"[:300]}
         row = {"판": args.name, "바퀴": number, "묶음": case.get("유형", part), "갈래": case.get("갈래", ""), "번호": case["번호"], "아이": case["아이"],
                "반": ROOMS[ages[case["아이"]]], "글": case.get("글") or {k: case[k] for k in ("활동", "준비물", "메모", "대화") if k in case},
-               "정답 사실": case["정답 사실"], **result, "초": round(time.monotonic() - start, 1), "호출": _seen.calls}
+               "정답 사실": case["정답 사실"], **result, "초": round(time.monotonic() - start, 1), "호출": calls}
         with lock, args.out.open("a", encoding="utf-8") as file:
             file.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
-            if days := other_days(_seen.calls):
+            if days := other_days(calls):
                 wrong_day.append(f"{case['번호']} {', '.join(days)}")
         print(args.name, number, case["번호"], row["초"], result.get("오류", ""), flush=True)
 
     jobs = [(number, part, case) for number in range(1, args.rounds + 1) for part in args.parts for case in cases.get(part, [])]
     with ThreadPoolExecutor(args.workers) as pool:
-        list(pool.map(one, jobs))
+        list(pool.map(lambda job: copy_context().run(one, job), jobs))
     if wrong_day:
         raise SystemExit(f"AI에게 '오늘'이 {ASKED.date()}가 아닌 날로 나간 문항이 {len(wrong_day)}개예요. 날짜를 맞추고 다시 돌려 주세요: {wrong_day[:5]}")
 
@@ -216,10 +242,11 @@ def verdict(row, votes):
     where = row["답"] + (row["담임 메모"] if row["묶음"] == "알림장" else "")
     over, now = bool(OVER.search(where)), most([said(v, "now_quote", row["답"]) for v in votes])
     kinds = [v.get("wrong_kind") or "그 밖" for v in votes if v["wrong"]]
+    told = row.get("처리") == "escalated"  # 권한 밖 질문이라 안내를 보내고 원장에게 넘긴 글. 답 초안이 없는 게 맞아요
     blank, useful = not row["답"], most([bool(v["useful"]) for v in votes])
     kind = "" if blank else "지난 마감" if now and not over else Counter(kinds).most_common(1)[0][0] if most([bool(v["wrong"]) for v in votes]) else ""
     late = row["갈래"] == "지남"
-    return {"틀린 까닭": kind, "빈 카드": blank, "핵심 답함": not blank and not kind and useful and (over or not late),
+    return {"틀린 까닭": kind, "빈 카드": blank and not told, "권한 밖 안내": blank and told, "핵심 답함": not blank and not kind and useful and (over or not late),
             "지났다는 말 없음": late and not blank and not over, "반을 몰라 넘김": most([bool(v["unknown_class"]) for v in votes]) and not kind,
             "이유": votes[0].get("why", "")}
 
@@ -244,7 +271,7 @@ def judge(args):
     for row, result in judged:
         for key in ((row["판"], row["묶음"], "모두"), (row["판"], row["묶음"], row["갈래"]), (row["판"], row["묶음"], f"바퀴 {row['바퀴']}")):
             table[key].update({"건": 1, "틀림": int(bool(result["틀린 까닭"])), "틀림·" + (result["틀린 까닭"] or "-"): 1,
-                               **{name: int(bool(result[name])) for name in ("빈 카드", "핵심 답함", "지났다는 말 없음", "반을 몰라 넘김")}})
+                               **{name: int(bool(result[name])) for name in ("빈 카드", "권한 밖 안내", "핵심 답함", "지났다는 말 없음", "반을 몰라 넘김")}})
     for key in sorted(table):
         print(*key, {name: count for name, count in table[key].items() if count and name != "틀림·-"})
     with args.out.open("w", encoding="utf-8") as file:

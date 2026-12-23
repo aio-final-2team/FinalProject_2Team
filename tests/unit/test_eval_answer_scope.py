@@ -1,7 +1,12 @@
 """채점 규칙: 지난 마감은 판정 AI의 느낌이 아니라 답에 실제로 있는 말로 정해요."""
 
+from contextlib import nullcontext
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
 import pytest
 
+from tools import eval_answer_scope as tool
 from tools.eval_answer_scope import ASKED, _asked_today, other_days, verdict
 
 
@@ -41,11 +46,37 @@ def test_today_in_the_card_is_the_day_of_the_question():
     assert _asked_today(lambda req: {"반": "새싹반"})({}) == {"반": "새싹반"}
 
 
+def test_note_clock_shows_the_day_of_the_question():
+    assert tool._AskedClock.now(ASKED.tzinfo) == ASKED
+
+
 @pytest.mark.parametrize(("sent", "found"), [
     ("- 오늘: 2026-12-22(화)", []),
     ("- 오늘: 2026-12-23(수)\n- 글이 온 날: 2026-12-22(화)", ["2026-12-23"]),
     ('{"today": "2026-12-24(목)"}', ["2026-12-24"]),
+    ("오늘은 2026-12-25(금)이다.", ["2026-12-25"]),
     ("- 오늘: {today}", []),
 ])
 def test_a_run_with_another_today_is_reported(sent, found):
     assert other_days([{"지시": sent, "자료": ""}]) == found
+
+
+def test_answers_come_through_the_same_door_as_the_app(monkeypatch):
+    """답 쓰는 함수만 따로 부르면 앱에서만 붙는 지시문과 자료가 빠져요. 접수해서 나온 카드를 읽는지 봐요."""
+    steps, conn = [], MagicMock()
+    conn.scalar.return_value = "awaiting_review"
+    conn.execute.return_value.mappings.return_value.one_or_none.return_value = {
+        "draft": {"text": "답이에요.", "teacher_note": "메모"}, "check_result": {"issues": []}}
+    monkeypatch.setattr(tool, "transaction", lambda: nullcontext(conn))
+    monkeypatch.setattr(tool.users, "get_user", lambda *_: SimpleNamespace(id="p"))
+    monkeypatch.setattr(tool.commands, "intake", lambda *_, **kw: steps.append(("접수", kw["type"], kw["design"])) or ({"id": "r"}, True))
+    monkeypatch.setattr(tool.entry, "run_source", lambda kind, rid: steps.append(("처리", kind, rid)))
+    row = tool.ask({"아이": "소담", "유형": "민원", "글": "글"}, {"소담": {"requester_id": "p", "child_id": "c"}}, "org")
+    assert steps == [("접수", "complaint", "a"), ("처리", "request", "r")]
+    assert (row["답"], row["담임 메모"], row["처리"]) == ("답이에요.", "메모", "awaiting_review")
+
+
+def test_notice_for_questions_outside_the_scope_is_not_a_blank_card():
+    row = _row("", 처리="escalated")
+    result = verdict(row, [_vote()] * 3)
+    assert (result["빈 카드"], result["권한 밖 안내"]) == (False, True)
