@@ -186,6 +186,7 @@ class _State:
         self.join_requests = {}
         self.guardian_relations = {}
         self.membership_used_at = {}
+        self.refresh_tokens = {}
         org = seed.ORG
         self.organizations = {org: {"name": "가상 햇살유치원", "region": seed.NEIGHBORHOOD_REGION, "is_virtual": True},
                               seed.NEIGHBORHOOD_ORG: {"name": seed.NEIGHBORHOOD_NAME,
