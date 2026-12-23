@@ -31,8 +31,10 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
   const list = [...(kids.data ?? [])].sort((a, b) => Number(has.has(a.id)) - Number(has.has(b.id)));
   const drafted = (notes.data ?? []).length > 0;
   const save = useMutation({
-    mutationFn: async () => { for (const id of pick) await api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: id, body: text.trim(), note_date: today }) }); },
-    onSuccess: () => { setSaved(pick.length); setText(""); setPick(preset); void qc.invalidateQueries({ queryKey: ["v2-day-records"] }); },
+    /* 저장된 아이는 바로 고른 목록에서 뺀다. 중간에 실패해도 다시 누르면 남은 아이만 저장한다 */
+    mutationFn: async () => { for (const id of pick) { await api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: id, body: text.trim(), note_date: today }) }); setPick((a) => a.filter((x) => x !== id)); } return pick.length; },
+    onSuccess: (n) => { setSaved(n); setText(""); setPick(preset); },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["v2-day-records"] }),
   });
   const { day, upload } = useClassPhotos(cls, today);
   const file = useRef<HTMLInputElement>(null);
@@ -106,6 +108,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
         <label htmlFor="observation-record" className="cap" style={{ fontWeight: 700, color: "var(--ink)" }}>관찰한 일을 적어 주세요</label>
         <textarea id="observation-record" className="srch" style={{ flex: "none", minHeight: 96, padding: 12, resize: "vertical", color: "var(--ink)", fontSize: 15 }} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setSaved(0); }} placeholder="예: 블록 탑이 무너지자 다시 쌓자고 했어요." aria-label="관찰 기록" />
         <p className="cap" role="status" style={saved ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{saved ? `${saved}명 저장했어요` : drafted ? "이미 만든 오늘 알림장에는 추가되지 않아요." : "보거나 들은 행동을 중심으로 적어 주세요."}</p>
+        {save.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>기록을 저장하지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.</p>}
         <button type="button" className="b1" style={{ flex: "none" }} disabled={!pick.length || !text.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "저장하는 중" : !pick.length ? "아이를 먼저 골라 주세요" : pick.length > 1 ? `${pick.length}명 기록 저장` : "기록 저장"}</button>
           </>
         ) : (
