@@ -277,6 +277,7 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
   const m = useConsultCancel(requestId);
   const { closing, close } = useSheetClose(onDone);
   const { panel, grab } = useDragDismiss(close);
+  useSheetBack(true, close); /* 휴대폰 뒤로 가기는 화면을 나가지 않고 이 시트만 닫는다 */
   const [re, setRe] = useState(true);
   const [reason, setReason] = useState("");
   const n = reason.trim().length;

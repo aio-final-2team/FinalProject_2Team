@@ -5,6 +5,7 @@ import { ApiError } from "@/api/client";
 import { MAX_PHOTOS, PHOTO_TYPES, useCreatePost, type Lane } from "@/api/feed";
 import { PhotoFileError } from "@/lib/photoFile";
 import { useToast } from "@/components/Toast";
+import { useSheetBack } from "@/components/useSheetBack";
 import { Ic } from "./ParentV2Layout";
 import { useDragDismiss, useSheetClose } from "./motion";
 
@@ -27,6 +28,8 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
   const askRef = useRef(ask);
   askRef.current = ask;
+  /* 휴대폰 뒤로 가기: 화면을 나가지 않고, 쓰던 글이 있으면 묻는 창을 먼저 띄운다(묻는 중에 또 누르면 그 창만 닫는다) */
+  useSheetBack(true, () => (askDrop ? setAskDrop(false) : askRef.current()), true);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") askRef.current(); };
     addEventListener("keydown", esc);
