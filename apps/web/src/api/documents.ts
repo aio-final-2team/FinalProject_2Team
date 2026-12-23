@@ -14,7 +14,11 @@ export type Doc = { id: string; title: string; doc_type: string; status: string;
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
-export const useDocuments = () => useQuery({ queryKey: ["documents"], queryFn: () => api<{ items: Doc[] }>("/api/v1/documents?size=100").then((r) => r.items) });
+export const useDocuments = (refresh = false) => useQuery({
+  queryKey: ["documents"],
+  queryFn: () => api<{ items: Doc[] }>("/api/v1/documents?size=100&sort=-created_at").then((r) => r.items),
+  refetchInterval: refresh ? 30_000 : false,
+});
 export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };

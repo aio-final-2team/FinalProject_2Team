@@ -3,7 +3,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useDocuments, type Doc } from "@/api/documents";
 import { usePhotoUrl } from "@/api/feed";
-import { parseMenu, type MealDay } from "@/api/meals";
+import { weekMeals } from "@/api/meals";
 import type { MealPhoto } from "@/api/mealPhotos";
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useSession } from "@/app/session";
@@ -15,14 +15,17 @@ import { useSheetBack } from "@/components/useSheetBack";
  * 12/21 목데이터를 지우고 팀 서버 응답을 그대로 쓴다(Docker 빌드가 apps/web 밖 시드 파일을 읽지 못해서).
  */
 export function useWeekMenu(from: string, to: string) {
-  const docs = useDocuments();
-  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.title.includes("식단표") && !d.title.startsWith("가상"));
+  const docs = useDocuments(true);
+  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.effective_from <= to && (!d.effective_to || d.effective_to >= from));
   const details = useQueries({
     queries: picked.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${d.id}`).then((r) => r.document), staleTime: 5 * 60_000 })),
   });
-  const days: MealDay[] = details.flatMap((q) => (q.data?.chunks ?? []).flatMap((c) => parseMenu(c.content, Number(q.data!.effective_from.slice(0, 4)))));
-  const uniq = new Map(days.filter((d) => d.date >= from && d.date <= to).map((d) => [d.date, d]));
-  return { data: [...uniq.values()].sort((a, b) => a.date.localeCompare(b.date)), isLoading: docs.isLoading || details.some((q) => q.isLoading) };
+  return {
+    data: weekMeals(details.flatMap((q) => q.data ? [q.data] : []), from, to),
+    isLoading: docs.isLoading || details.some((q) => q.isLoading),
+    isError: docs.isError || details.some((q) => q.isError),
+    refetch: () => Promise.all([docs.refetch(), ...details.filter((q) => q.isError).map((q) => q.refetch())]),
+  };
 }
 
 export const useMealPhotos = (from: string, to: string) =>
