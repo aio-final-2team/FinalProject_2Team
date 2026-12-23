@@ -349,6 +349,23 @@ def broken(_):
     raise RuntimeError("[TEST] 오류")
 
 
+@pytest.mark.parametrize("field,text_kept", [("날짜", True), ("민감정보", False)])
+def test_failed_rewrite_hands_off_the_first_note_and_reasons(field, text_kept):
+    from agents.graphs.answer import WRITE_FAILED
+    drafts = iter([{"draft": {**GOOD_DRAFT, "teacher_note": "[TEST] 담임 메모"}}])
+    found = {"field": field, "problem": "[TEST] 걸린 이유"}
+    _, answer = captured_answer(write=lambda _: next(drafts), check=lambda _: {"passed": False, "issues": [found]})
+    assert answer["handoff"] and answer["check_result"]["passed"] is False
+    assert answer["teacher_note"] == "[TEST] 담임 메모" and bool(answer["text"]) is text_kept
+    assert answer["check_result"]["issues"] == [found, {"field": "출처", "problem": WRITE_FAILED}]
+
+
+def test_rejected_honest_reply_hands_off_with_the_checker_reason():
+    found = {"field": "누락", "problem": "[TEST] 걸린 이유"}
+    _, answer = captured_answer(write=lambda _: {"draft": {**NO_EVIDENCE_DRAFT, "honest_issues": [found]}})
+    assert answer["text"] == "" and answer["check_result"]["issues"][1:] == [found]
+
+
 @pytest.mark.parametrize("steps", [
     {"write": lambda _: {"draft": dict(NO_EVIDENCE_DRAFT)}},                                    # 근거 없음(AI 사정)
     {"write": lambda _: {"draft": {**NO_EVIDENCE_DRAFT, "teacher_note": ""}}},                  # 근거 없음(사정 없음)

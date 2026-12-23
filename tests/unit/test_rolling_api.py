@@ -20,7 +20,7 @@ def deploy(tmp_path, *, two=True, ready=True, broken="", alive=("api", "api2")):
 all="$*"; echo "${{all##*compose.server.yaml }}" >> "$CALL_LOG"
 case "$all" in
 *"config --format json") echo '{{"name":"t","services":{{"api":{{"environment":{{"RUN_IN":"worker"}}}},"worker-media":{{}}}}}}' ;;
-*"config --services") printf 'api\\nworker\\n{"api2" if two else ""}\\n' ;;
+*"config --services") printf 'api\\nworker\\nworker-media\\nbeat\\nweb\\n{"api2" if two else ""}\\n' ;;
 *"ps --format"*) printf '%s\\n' {" ".join(f'"{name} healthy"' for name in alive)} "worker healthy" ;;
 *app.maintenance.rolling) exit {0 if ready else 1} ;;
 *"--wait {broken or "없음"}") exit 1 ;;
@@ -54,7 +54,7 @@ def test_the_only_answering_api_is_replaced_last(tmp_path, alive, order):
 
 def test_old_code_leaves_before_a_change_it_cannot_run_on(tmp_path):
     code, calls = deploy(tmp_path, ready=False)
-    assert code == 0 and calls[1:] == ["stop -t 40 api2", "up -d --build"]
+    assert code == 0 and calls[1:] == ["stop -t 60 api2 worker worker-media beat", "up -d --build"]
 
 
 def test_one_api_deploys_as_before(tmp_path):
