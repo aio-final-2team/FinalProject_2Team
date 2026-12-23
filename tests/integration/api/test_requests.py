@@ -423,7 +423,8 @@ def test_a_mock_out_of_scope_inquiry_sends_notice_and_waits_for_review(
     assert reply["body"].strip() and body not in reply["body"] and "[TEST]" not in reply["body"]
     assert client.get(path, headers=teacher).json()["messages"] == data["messages"]
     assert not audit(request_backend, rid, "out_of_scope_answered")
-    assert client.get("/api/v1/requests?answered_by=agent", headers=teacher).json()["total"] == 0
+    # 원장이 검토하는 동안에도 담임은 어떤 안내가 나갔는지 목록에서 찾는다.
+    assert [r["id"] for r in client.get("/api/v1/requests?answered_by=agent", headers=teacher).json()["items"]] == [rid]
     cards = client.get("/api/v1/cards?size=100", headers=teacher).json()["items"]
     assert not any(c["request_id"] == rid for c in cards)
     reports = client.get("/api/v1/cards?size=100", headers=director).json()["items"]

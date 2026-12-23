@@ -1,0 +1,134 @@
+{
+ "V2T01Afternoon": {
+  "tabs": true,
+  "tab": "home",
+  "cls": "scr",
+  "title": "선생님 홈 15:52"
+ },
+ "V2T01Busy": {
+  "tabs": true,
+  "tab": "home",
+  "cls": "scr",
+  "title": "선생님 홈 11:50 바쁜 날"
+ },
+ "V2T01Morning": {
+  "tabs": true,
+  "tab": "home",
+  "cls": "scr",
+  "title": "선생님 홈 08:20"
+ },
+ "V2T01Quiet": {
+  "tabs": true,
+  "tab": "home",
+  "cls": "scr",
+  "title": "선생님 홈 조용한 날"
+ },
+ "V2T02Child": {
+  "tabs": true,
+  "tab": "home",
+  "cls": "scr",
+  "title": "선생님 아이 한 명"
+ },
+ "V2T03Record": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 기록 남기기"
+ },
+ "V2T05Sent": {
+  "tabs": true,
+  "tab": "notes",
+  "cls": "scr",
+  "title": "선생님 알림장 보낸 뒤"
+ },
+ "V2T05Source": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 알림장 자료"
+ },
+ "V2T06Activity": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 활동 고르기"
+ },
+ "V2T07Check": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 알림장 확인"
+ },
+ "V2T08Send": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 알림장 보내기 확인"
+ },
+ "V2T09Pick": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 사진 올리기 1 고르기"
+ },
+ "V2T09Post": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 사진 올리기 4 글과 공개"
+ },
+ "V2T09Tag": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 사진 올리기 3 사람 태그"
+ },
+ "V2T09Tidy": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 사진 올리기 2 정리"
+ },
+ "V2T10Photos": {
+  "tabs": true,
+  "tab": "all",
+  "cls": "scr",
+  "title": "선생님 오늘 사진"
+ },
+ "V2T10Viewer": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr dark",
+  "title": "선생님 사진 보기"
+ },
+ "V2T11Feed": {
+  "tabs": true,
+  "tab": "all",
+  "cls": "scr",
+  "title": "선생님 반 피드"
+ },
+ "V2T12Inbox": {
+  "tabs": true,
+  "tab": "inbox",
+  "cls": "scr",
+  "title": "선생님 받은함"
+ },
+ "V2T13Thread": {
+  "tabs": false,
+  "tab": null,
+  "cls": "scr",
+  "title": "선생님 받은함 상세"
+ },
+ "V2T14Ask": {
+  "tabs": true,
+  "tab": "ask",
+  "cls": "scr",
+  "title": "선생님 AI에게 묻기"
+ },
+ "V2T22All": {
+  "tabs": true,
+  "tab": "all",
+  "cls": "scr",
+  "title": "선생님 전체"
+ }
+}

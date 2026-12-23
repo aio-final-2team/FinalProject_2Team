@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, getRefresh, refreshSession, setRefresh, setToken, type Refreshed } from "@/api/client";
+import { api, getRefresh, refreshSession, serverUp, setRefresh, setToken, type Refreshed } from "@/api/client";
 import { switchMembership, type AccountInfo, type LoginOut, type Membership } from "@/api/account";
 import type { Role } from "@/domain/types";
 import { RestoreFailed } from "@/components/RestoreFailed";
@@ -102,13 +102,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
     );
   }, [restoring]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* 인터넷이 돌아오면 누르지 않아도 한 번 다시 시도한다 */
+  /* 인터넷이나 서버가 돌아오면 누르지 않아도 다시 시도한다. 서버는 알려 주지 않으니 화면을 보고 있는 동안 10초마다 물어본다 */
   useEffect(() => {
-    if (!restoreError) return;
-    const h = () => setRestoring(true);
-    window.addEventListener("online", h);
-    return () => window.removeEventListener("online", h);
-  }, [restoreError]);
+    if (!restoreError || restoring) return;
+    let on = true;
+    const again = () => { if (on) setRestoring(true); };
+    window.addEventListener("online", again);
+    const timer = window.setInterval(() => { if (!document.hidden) void serverUp().then((up) => up && again()); }, 10_000);
+    return () => { on = false; window.removeEventListener("online", again); window.clearInterval(timer); };
+  }, [restoreError, restoring]);
   /* 다른 요청이 재발급하면 최신 사용자·계정 정보로 맞춘다 */
   useEffect(() => {
     const h = (e: Event) => acceptLogin((e as CustomEvent<Refreshed>).detail as unknown as LoginOut, false);

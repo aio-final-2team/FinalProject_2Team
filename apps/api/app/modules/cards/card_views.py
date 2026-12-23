@@ -218,6 +218,11 @@ def detail(user, card_id):
         personal = (card["draft"].get("note_evidence") or card["draft"].get("record_evidence")
                     or card["draft"].get("care_evidence"))
         has_reply = card["kind"] == "reply_draft"
+        if has_reply and req and req["type"] == "consultation" and card["draft"].get("text"):
+            # 다른 날짜를 되묻는 정해진 글이에요. 자료로 답한 글이 아니라 근거·검사 경고를 붙이지 않아요.
+            has_reply = not connection.scalar(text(
+                "SELECT EXISTS (SELECT FROM agent_reviews WHERE org_id=:org AND card_id=:id AND kind='needs_info')"),
+                {"org": user.org_id, "id": card_id})
         if has_reply and ((not evidence and not personal) or card["draft"].get("no_evidence")):
             warnings.append("no_evidence")
         if card["draft"].get("law_unchecked"):

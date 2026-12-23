@@ -36,6 +36,8 @@ export type Card = {
   draft?: string;
   sources: Source[];
   check?: { passed: boolean; note?: string; issues?: string[]; attempt?: number };
+  /** 답을 다 쓰지 못한 AI가 담임에게 적어 둔 글 (draft.teacher_note). 검사를 거치지 않았다 */
+  teacherNote?: string;
   /** API warnings[]: stale_evidence · no_evidence · law_unchecked · check_unavailable · notify_failed */
   warnings?: string[];
   /** 초안 AI가 근거를 못 찾아 초안 없이 담임에게 넘긴 카드 (draft.no_evidence) */
