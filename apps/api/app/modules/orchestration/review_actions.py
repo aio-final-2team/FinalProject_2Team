@@ -96,8 +96,8 @@ def active(row):
 def reason_note(row):
     """담당이 사람에게 남긴 확인 이유만 고른다. 보류 코드의 내부 값·답장 초안·상담 기록·보호자 글은 넣지 않는다."""
     payload = row["payload"]
-    held = [h["reason"] for h in row["holds"].values()]
-    notes = [h["reason"] for code, h in row["holds"].items() if code in _NOTED]
+    held = [h.get("reason") for h in row["holds"].values()]
+    notes = [h.get("reason") for code, h in row["holds"].items() if code in _NOTED]
     if row["kind"] == "needs_info":
         notes.append(payload.get("reason") or payload.get("text"))
     elif row["kind"] == "reply_draft" and row["purpose"] == "notice":
