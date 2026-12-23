@@ -124,10 +124,11 @@ def test_mixed_sources_keep_record_document_and_medication(seeded_db, monkeypatc
 def test_lookup_failure_absence_and_denied_queries(seeded_db, monkeypatch, outcome):
     with seeded_db.begin() as conn:
         rid = start(conn, "complaint" if outcome == "complaint" else "inquiry", QUESTION)
-    attempts = []
+    attempts, children = [], set()
 
     def read(conn, org, scope, day):
         attempts.append(day)
+        children.add(scope.child_id)
         if outcome == "timeout":
             raise TimeoutError("[TEST]")
         return []
@@ -140,7 +141,8 @@ def test_lookup_failure_absence_and_denied_queries(seeded_db, monkeypatch, outco
     if outcome == "outside":
         plan["out_of_scope_kind"] = "other_family"
     result, = run(seeded_db, rid, Reader(plan))
-    assert attempts == {"empty": [DAY], "timeout": [DAY, DAY]}.get(outcome, [])
+    assert attempts == {"empty": [DAY], "wrong_id": [DAY], "timeout": [DAY, DAY]}.get(outcome, [])
+    assert children <= {seed.CHILD}  # AI가 다른 아이 번호를 붙여도 물은 아이 것만 읽는다
     expected = {"timeout": "H2", "outside": "H7"}.get(outcome, "H3")
     assert [h.code for h in result.holds] == [expected]
     if outcome in ("outside", "timeout"):

@@ -198,6 +198,8 @@ class Toolbox:
             name, args, quote = call["tool"], call["args"], call["quote"]
             if not isinstance(quote, str) or not quote.strip() or quote not in body or not isinstance(name, str):
                 continue
+            if isinstance(args, dict):  # 아이는 서버가 정한다. AI가 붙인 child_id는 맞든 틀리든 쓰지 않고 조회만 한다.
+                args = {key: value for key, value in args.items() if key != "child_id"}
             try:
                 check_tool("reply", self.item.work_type, name, args)
                 if name == "documents":

@@ -10,10 +10,13 @@ const walk = (dir) => readdirSync(dir).flatMap((name) => {
   return statSync(path).isDirectory() ? walk(path) : path.endsWith('.tsx') ? [path] : [];
 });
 
-test('aria-modal 창을 직접 그리는 파일은 모두 뒤로 가기로 닫혀요', () => {
+test('aria-modal 창을 직접 그리는 파일은 창마다 뒤로 가기로 닫혀요', () => {
+  /* 한 파일에 창이 둘이면 useSheetBack도 둘이어야 한다(하나만 있으면 다른 창은 뒤로 버튼이 화면을 나가 버린다) */
   const missing = walk('src')
-    .filter((file) => /aria-modal=/.test(readFileSync(file, 'utf8')))
-    .filter((file) => !/useSheetBack/.test(readFileSync(file, 'utf8')))
-    .map((file) => file.replaceAll('\\', '/'));
+    .map((file) => {
+      const src = readFileSync(file, 'utf8');
+      return { file: file.replaceAll('\\', '/'), modals: (src.match(/aria-modal=/g) ?? []).length, backs: (src.match(/useSheetBack\(/g) ?? []).length };
+    })
+    .filter((f) => f.modals > f.backs);
   assert.deepEqual(missing, []);
 });

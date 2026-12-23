@@ -244,3 +244,61 @@ def test_anon_signup_join_pending_approval_login_consents_home(tour, client, tea
     page.get_by_role("heading", name=re.compile("의 오늘")).wait_for()
     if invite_backend == "mock":  # 가입·초대 자료만 DB인 조합은 홈의 반 앨범·버스를 모의 쪽이 읽어 새 아이를 몰라 404·403이 나는 시험 조합 탓이다
         assert not seen["console"], seen["console"]
+
+
+def test_director_hides_a_parent_post_in_org_feed(tour, client, parent):
+    """원장이 원 소식에서 학부모 글을 숨기면 확인을 거쳐 사라지고, 서버에서도 안 보인다."""
+    from tests.integration.api.test_feed import ORG, post as feed_post
+    page, seen = tour
+    made = feed_post(client, parent, root=ORG, body="[TEST] 숨길 원 소식")
+    page.goto("http://localhost/director/feed")
+    page.get_by_text("[TEST] 숨길 원 소식").wait_for()
+    page.get_by_role("button", name="숨기기").first.click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_role("button", name="숨기기").click()
+    page.get_by_text("글을 숨겼어요").wait_for()
+    page.get_by_text("[TEST] 숨길 원 소식").wait_for(state="detached")
+    assert client.get(f"{BASE}/posts/{made['id']}", headers=parent).status_code == 404
+    assert not seen["console"] or all("404" in c for c in seen["console"]), seen["console"]
+
+
+def test_director_sends_teacher_and_guardian_invites_and_revokes_one(tour, client):
+    """원장 초대 보내기: 선생님·보호자 초대가 나가고 코드가 보이며, 보낸 초대 목록에서 취소된다."""
+    page, seen = tour
+    page.goto("http://localhost/director/invites")
+    page.get_by_role("heading", name="초대 보내기").wait_for()
+    page.get_by_label("받는 사람 휴대폰 번호").fill("010-2222-4444")
+    page.get_by_role("button", name="초대 보내기").click()
+    page.get_by_text("초대 코드는").wait_for()
+    assert page.get_by_text("010-2222-4444").count() >= 1
+    page.get_by_role("button", name="보호자", exact=True).click()
+    page.get_by_label("받는 사람 휴대폰 번호").fill("010-2222-5555")
+    select = page.locator("select").first
+    options = select.locator("option")
+    assert options.count() > 1, ("보호자 초대에 고를 아이가 없어요", page.locator("body").inner_text()[:300])
+    select.select_option(index=1)
+    page.get_by_role("button", name="초대 보내기").click()
+    page.get_by_text("010-2222-5555").first.wait_for()
+    page.get_by_role("button", name="취소").first.click()
+    assert not seen["console"], seen["console"]
+
+
+def test_director_setup_makes_a_class_and_adds_a_child(tour, client, director, invite_backend):
+    """원 준비: 반 만들기 → 반을 열어 아이 넣기. 서버에도 반·아이가 생긴다."""
+    page, seen = tour
+    page.goto("http://localhost/director/setup")
+    page.get_by_role("heading", name="반 만들기").wait_for()
+    page.get_by_label("반 이름").fill("[TEST] 새싹반")
+    page.get_by_role("button", name="반 만들기", exact=True).click()
+    page.get_by_text("반을 만들었어요").wait_for()
+    card = page.get_by_role("button", name=re.compile("새싹반"))
+    card.wait_for()
+    if card.get_attribute("aria-expanded") != "true":
+        card.click()
+    page.get_by_label("아이 이름").fill("[TEST] 새아이")
+    page.get_by_label("생년월일").fill("2022-05-06")
+    page.get_by_role("button", name="아이 넣기").click()
+    page.get_by_text("아이를 넣었어요").wait_for()
+    page.get_by_text("[TEST] 새아이").first.wait_for()
+    if invite_backend == "mock":  # 반·아이 만들기만 DB인 조합은 아이 명단을 모의 쪽이 읽어 새 반을 몰라 404가 나는 시험 조합 탓이다
+        assert not seen["console"], seen["console"]
