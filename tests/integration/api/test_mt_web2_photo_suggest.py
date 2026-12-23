@@ -17,6 +17,7 @@ def test_virtual_only_guides_teacher_to_manual_entry(notebook, note_photo_env):
     assert page.get_by_text("포토 에이전트", exact=True).is_visible()
     assert not page.get_by_role("button", name="다시 찾기").count()
     assert not page.get_by_role("link", name="활동 사진에 사진 더 넣기").count()
+    page.get_by_role("textbox", name="오늘 반 활동").fill(MEMO)
     page.get_by_role("button", name="활동 글 직접 적고 계속").click()
     page.get_by_role("region", name="가정에 보낼 공통 내용").get_by_text(MEMO).wait_for()
     assert not writes and not suggestion_events(note_photo_env)

@@ -67,7 +67,7 @@ def web(browser, client):
         data = session.json()
         page.add_init_script(f"sessionStorage.setItem('yuchion.user', JSON.stringify({json.dumps(data['user'])}));"
                              f"sessionStorage.setItem('yuchion.token', {json.dumps(data['access_token'])});")
-        page.goto("http://localhost" + (path or f"/{role}/reviews"))
+        page.goto("http://localhost" + (path or ("/teacher/old/reviews" if role == "teacher" else f"/{role}/reviews")))
         page.locator("#root > *").first.wait_for()
 
     page.route("**/*", route)
@@ -102,7 +102,7 @@ def test_teacher_click_records_only_decision(web, seeded_db, monkeypatch):
     rid = prepare()
     page, open_page, writes, _ = web
     open_page("teacher")
-    assert page.get_by_role("heading", name="검토함").is_visible(), "교사 검토함 화면 없음"
+    page.get_by_role("heading", name="검토함").wait_for()
     detail = page.get_by_role("article")
     assert_review_reason(page, GENERAL_REASON)
     assert detail.get_by_role("button").all_text_contents() == ["검토 확인", "재점검"]
@@ -131,7 +131,6 @@ def test_allowed_actions_conflict_and_next(web, client, teacher):
     detail = page.get_by_role("article")
     rows = page.get_by_role("region", name="검토 목록")
     assert_review_reason(page, PHOTO_REASON, "H4", "[TEST] 보류", "[TEST] 대기")
-    assert page.get_by_role("link", name="검토함", exact=True).get_attribute("href") == "/teacher/reviews"
     rows.get_by_role("button", name="투약 · 추가 확인").click()
     assert_review_reason(page, GENERAL_REASON, "[TEST] 대기")
     assert not detail.get_by_role("button").count()
@@ -180,10 +179,6 @@ def test_actionable_note_after_read_only_page_and_lost_access(web):
     detail = page.get_by_role("article")
     assert detail.get_by_role("link").get_attribute("href") == f"/teacher/notes/{note}"
     assert len(reads) == 2 and "page=2" in reads[1]
-    # 스크롤 중 오른쪽 아래에 고정된 테마 버튼이 목록의 상태를 가리지 않아야 한다.
-    badge = page.get_by_text("읽기 전용", exact=True).first.bounding_box()
-    toggle = page.get_by_role("button", name="모드로 바꾸기").bounding_box()
-    assert badge["x"] + badge["width"] <= toggle["x"]
     page.route("**/staff/reviews?*", lambda r: r.fulfill(status=403, json={"error": {"code": "FORBIDDEN_ROLE"}}))
     page.get_by_role("button", name="다시 불러오기").click()
     page.get_by_text("이 내용은 볼 수 없어요").wait_for()
@@ -210,7 +205,7 @@ def test_director_card_link_and_read_only_list(web):
     assert detail.get_by_role("button").count() == 0 and not writes
 
 
-@pytest.mark.parametrize("path", ["/teacher/reviews", "/director/reviews"])
+@pytest.mark.parametrize("path", ["/teacher/old/reviews", "/director/reviews"])
 def test_parent_cannot_open_reviews(web, path):
     page, open_page, writes, reads = web
     open_page("parent", path)

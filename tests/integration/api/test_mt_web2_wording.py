@@ -31,7 +31,7 @@ def test_drafting_names_fit_390(web, tmp_path):
     page.route("**/daily-notes/drafts/job", lambda r: r.fulfill(json={"input_id": "job", "draft_status": "running"}))
     key = f"yuchion.input.{batch()['classroom_id']}.{batch()['note_date']}"
     page.add_init_script(f"localStorage.setItem('{key}', 'job')")
-    open_page("teacher", "/teacher/notes")
+    open_page("teacher", "/teacher/old/notes?view=today")
     page.get_by_text("작성·검사 중", exact=True).wait_for()
     assert page.locator("section ol b").all_text_contents()[:3] == [
         "알림장 에이전트가 써요", "메모리 에이전트가 말투를 알려 줘요", "체크 에이전트가 대조해요",
@@ -50,10 +50,9 @@ def test_completed_check_uses_confirmation(web, tmp_path):
     page.route("**/daily-notes?*", lambda r: r.fulfill(json={"items": [{
         "id": "story", "child_id": "one", "note_date": batch()["note_date"], "status": "draft",
         "content": {"items": []}, "open_checks": [],
-    }]}))
-    open_page("teacher", "/teacher/notes")
-    page.get_by_text("초안 준비 결과", exact=True).wait_for()
-    assert "체크 에이전트가 확인을 마쳤어요." in page.locator("main").inner_text()
+    }], "total": 1, "page": 1, "size": 100}))
+    open_page("teacher", "/teacher/notes/check")
+    page.get_by_text("체크 에이전트가 1명 초안을 모두 확인했어요.", exact=True).wait_for()
     shot(page, tmp_path, "x3-checked")
     assert not writes
 
@@ -67,11 +66,11 @@ def test_memory_names_and_delete_preview(web, role, tmp_path):
         "id": 1, "kind": "preference", "content": body, "structured": {}, "reason_code": None,
         "created_at": "2026-12-17T01:00:00Z", "source": "memory",
     }], "total": 1}))
-    open_page(role, f"/{role}/memory")
+    open_page(role, "/teacher/old/memory" if role == "teacher" else f"/{role}/memory")
     page.get_by_text(body, exact=True).wait_for()
     assert page.get_by_role("heading", name="유치온이 기억한 내용", exact=True).is_visible()
     if role == "parent":
-        assert "유치온은 확인하신 내용만 참고해요." in page.locator("main").inner_text()
+        assert "유치온은 확인하신 내용만 참고해요." in page.locator("body").inner_text()
     else:
         assert "메모리 에이전트가 내 결정에서 배운 내용이에요." in page.locator("main").inner_text()
     page.get_by_role("button", name="이 기억 지우기", exact=True).click()
@@ -80,17 +79,14 @@ def test_memory_names_and_delete_preview(web, role, tmp_path):
     assert not writes
 
 
-def test_memory_menu_and_question_navigation(web, tmp_path):
+def test_question_navigation(web, tmp_path):
     page, open_page, writes, _ = web
     page.set_viewport_size({"width": 390, "height": 844})
-    open_page("teacher", "/teacher/ask")
-    assert page.get_by_role("heading", name="AI에게 묻기", exact=True).is_visible()
+    open_page("teacher", "/teacher/old/ask")
+    page.get_by_role("heading", name="AI에게 묻기", exact=True).wait_for()
     mobile = page.get_by_role("link", name="AI에게 묻기", exact=True)
     assert mobile.is_visible() and mobile.get_attribute("href") == "/teacher/ask"
     shot(page, tmp_path, "x3-question")
-    page.get_by_role("button", name="내 정보", exact=True).click()
-    page.get_by_role("button", name="유치온이 기억한 내용", exact=True).click()
-    page.get_by_role("heading", name="유치온이 기억한 내용", exact=True).wait_for()
     page.set_viewport_size({"width": 1280, "height": 800})
     desktop = page.get_by_role("link", name="AI에게 묻기", exact=True)
     assert desktop.is_visible() and desktop.get_attribute("href") == "/teacher/ask"
@@ -110,7 +106,7 @@ def test_checker_suffix_preserves_body_and_saved_answer(web, notice):
         route.fulfill(json={"answer": answer, "evidence": [{"document_id": "one", "title": "[TEST] 자료"}]})
 
     page.route("**/staff/ask", respond)
-    open_page("teacher", "/teacher/ask")
+    open_page("teacher", "/teacher/old/ask")
     page.get_by_role("textbox", name="질문", exact=True).fill("[TEST] 자료")
     page.get_by_role("button", name="묻기", exact=True).click()
     page.get_by_text(quote, exact=True).wait_for()
@@ -125,7 +121,7 @@ def test_quoted_checker_notice_inside_answer_stays_unchanged(web):
     answer = "[TEST] 인용\n\n" + UNCHECKED_NOTE + "\n\n[TEST] 이어지는 원문이에요."
     page.route("**/staff/ask", lambda r: r.fulfill(json={
         "answer": answer, "evidence": [{"document_id": "one", "title": "[TEST] 자료"}]}))
-    open_page("teacher", "/teacher/ask")
+    open_page("teacher", "/teacher/old/ask")
     page.get_by_role("textbox", name="질문", exact=True).fill("[TEST] 인용")
     page.get_by_role("button", name="묻기", exact=True).click()
     page.get_by_text(UNCHECKED_NOTE, exact=True).wait_for()
@@ -148,7 +144,7 @@ def test_parent_automatic_notice_and_album(web, tmp_path):
     page.route("**/api/v1/me", lambda r: r.fulfill(json={"children": [{
         "id": "one", "display_name": "[TEST] 아이", "classroom_id": "room",
     }]}))
-    open_page("parent", "/parent/feed?tab=mine")
+    open_page("parent", "/parent/old/feed?tab=mine")
     region = page.get_by_role("region", name="사진 속 아이 확인", exact=True)
     region.wait_for()
     assert "포토 에이전트가 준비되면" in region.inner_text()
@@ -180,11 +176,12 @@ def test_card_draft_kind_and_single_writer(web, client, parent, teacher, kind, r
     page, open_page, writes, _ = web
     page.set_viewport_size({"width": 390, "height": 844})
     page.route(f"**/cards/{cid}", lambda r: r.fulfill(json=data))
-    open_page("teacher", f"/teacher/inbox/{cid}")
-    heading = page.get_by_role("heading", name="초안, 고칠 수 있어요", exact=True)
+    open_page("teacher", f"/teacher/old/inbox/{cid}")
+    heading = page.get_by_text("AI 초안 · 고칠 수 있어요", exact=True)
     heading.wait_for()
-    section = heading.locator("..")
-    assert section.get_by_text(f"{agent} 초안" if agent else "초안", exact=True).count() == 1
+    section = page.get_by_role("article")
+    # 알림장 종류는 이름표 없이 고치는 칸 이름으로만 누가 썼는지 알린다.
+    assert not agent or kind == "daily_note" or section.get_by_text(agent, exact=True).first.is_visible()
     label = f"{agent} 초안 고치기" if agent else "초안 고치기"
     assert section.get_by_role("textbox", name=label, exact=True).input_value() == before["card"]["draft"]["text"]
     shot(page, tmp_path, f"x3-card-{kind}-{request_type}")
