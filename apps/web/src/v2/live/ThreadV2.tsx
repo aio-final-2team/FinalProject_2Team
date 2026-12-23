@@ -165,6 +165,7 @@ export default function ThreadV2() {
   const consult = choices.length > 0 || d.request?.type === "consultation";
   const STEPS = told ? ["접수", "AI 안내", "보냄"] : consult ? ["접수", "시간 후보", "보호자 선택", dropped ? "취소됨" : "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
   const sentDone = ["approved", "sent", "sent_or_booked", "done", "completed"].includes(d.card.status);
+  const memo = !sentDone && d.card.draft.teacher_note?.trim() ? d.card.draft.teacher_note.trim() : "";
   const nowStep = sentDone && (!consult || booked || dropped) ? 4 : consult ? (choices.length ? 3 : 1) : 2;
   const at = (k: string) => d.timeline.find((t) => t.action === k)?.created_at;
   const step = told ? STEPS.length : nowStep;
@@ -204,9 +205,14 @@ export default function ThreadV2() {
         <AiNote who={who}>
           {directed && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>원장님 지시</b><br />{directed}</span>}
           <p className="ask">{ask}</p>
-          {why && <span className="l2 w">{why}</span>}
-          {/* 검사를 거치지 않은 글이라 이름을 따로 붙인다. 선생님만 보고 답장 칸에는 넣지 않는다 */}
-          {!sentDone && d.card.draft.teacher_note && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>AI 메모(확인 전)</b><br />{d.card.draft.teacher_note}</span>}
+          {/* 12/23 성주 C안: 멈춘 이유와 AI 메모를 한 상자에. 검사를 거치지 않은 글이라 '확인 전'을 붙이고, 선생님만 본다(답장 칸에 넣지 않음) */}
+          {memo ? (
+            <div className="memo">
+              <p className="mt">{why ? why.replace(/[.。]\s*$/, "") : "AI 메모"}</p>
+              <p className="mb">{memo}</p>
+              <p className="mf">AI 메모 · 확인 전이에요. 보호자에게는 보이지 않아요.</p>
+            </div>
+          ) : why && <span className="l2 w">{why}</span>}
           {choices.length > 0 && (
             <div className="slots" style={held ? { display: "none" } : undefined} role="radiogroup" aria-label="보호자가 고른 시간">
               {choices.map((c) => (
@@ -217,7 +223,7 @@ export default function ThreadV2() {
               ))}
             </div>
           )}
-          {hint && <span className="l2 hint">{hint}</span>}
+          {hint && <span className={memo ? "l2 src" : "l2 hint"}>{hint}</span>}
           {did && <span className="l2 src">{did}{n > 0 && <EvidenceChips items={d.evidence} />}</span>}
         </AiNote>
         {consult && sentDone && d.request?.id && (

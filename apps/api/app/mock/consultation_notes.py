@@ -36,6 +36,13 @@ def guardian_of(note):
         return parent if _consented(state, req, note["org_id"], parent) else None
 
 
+def other_child_names(note):
+    with store._lock:
+        state = store.state()
+        own = state.requests[state.bookings[note["booking_id"]].request_id].child_id
+        return [c.display_name for c in state.children.values() if c.org_id == note["org_id"] and c.id != own]
+
+
 @contextmanager
 def edit(user, booking_id, *, for_upload=False):
     with store._lock:

@@ -558,7 +558,8 @@ class Toolbox:
                                      SimpleNamespace(json=write), self.trace.model("CHECKER"),
                                      today=self.s.today, who=consult_reply.answer_context(self),
                                      reply_card=bool(self.event.request_types),
-                                     explain_conflict=not self.event.request_types, **self.memory.get(self.job, {}))
+                                     explain_conflict=not self.event.request_types,
+                                     **{k: v for k, v in self.memory.get(self.job, {}).items() if k != "child_notes"})
         check = result["check_result"]
         if check["attempt"] == 0:
             self.trace.fallbacks.append({"kind": "draft_answer", "reason": check["issues"][0]["problem"],

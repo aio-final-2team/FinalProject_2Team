@@ -184,3 +184,23 @@
     backdrop-filter: none !important;
   }
 }
+
+/* 키보드가 올라오거나(app/keyboard.ts) 얼굴 등록처럼 화면 전체를 쓰는 화면이면 아래 탭 막대를 숨기고, 그 위에 띄워 둔 보내기 줄은 맨 아래에 붙인다 */
+html[data-keyboard] nav[data-bottom-bar],
+html[data-hide-tabs] nav[data-bottom-bar] {
+  display: none;
+}
+html[data-keyboard] [data-bottom-bar]:not(nav),
+html[data-hide-tabs] [data-bottom-bar]:not(nav),
+html[data-keyboard] .pv2 .dock,
+html[data-hide-tabs] .pv2 .dock {
+  bottom: 0 !important;
+}
+html[data-keyboard] main,
+html[data-hide-tabs] main {
+  padding-bottom: 0 !important;
+}
+html[data-keyboard] .v2.v2-in .scr,
+html[data-hide-tabs] .v2.v2-in .scr {
+  height: 100dvh;
+}

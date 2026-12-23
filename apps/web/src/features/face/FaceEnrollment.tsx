@@ -5,6 +5,7 @@ import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import { api } from "@/api/client";
 import { useConsents } from "@/api/consents";
 import { nameI } from "@/domain/notes";
+import { useHideTabBar } from "@/app/keyboard";
 import { Capture, centerMessage, directionName, ringPoint, slotKey, type Frame } from "./capture";
 import "./face.css";
 
@@ -23,6 +24,7 @@ export function FaceEnrollmentCard({ childId, name }: { childId: string; name: s
     <p className="mt-1 text-footnote text-ink2">{q.data.status === "none" ? "아이 얼굴 등록 시작하기" : q.data.status === "processing" ? "얼굴을 정리하고 있어요" : "등록 내역 · 다시 등록 · 지우기"}</p></Link>;
 }
 export function FaceEnrollment() {
+  useHideTabBar();
   const { childId = "" } = useParams();
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ children: { id: string; display_name: string }[] }>("/api/v1/me") });
   const consents = useConsents(), child = me.data?.children.find(c => c.id === childId);
