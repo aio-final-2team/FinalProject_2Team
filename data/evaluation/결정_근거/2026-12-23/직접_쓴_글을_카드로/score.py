@@ -1,0 +1,51 @@
+"""저장된 결과를 다시 세어요. AI는 안 써요. python score.py"""
+
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NOT_FOUND, TWO_SOURCES = "자료에서 못 찾았어요", "자료마다 내용이 달라요. 아래 두 자료를 확인해 주세요."
+
+
+def read(name):
+    return [json.loads(line) for line in (HERE / name).read_text(encoding="utf-8").splitlines()]
+
+
+def kind(row):
+    if row["맞음"]:
+        return "맞음"
+    if row["연 카드"]:
+        return "카드로 샘"
+    return "못 찾았다고 함" if row["답"] in ("", NOT_FOUND) else "두 자료만 보여 줌" if row["답"] == TWO_SOURCES else "모자라거나 틀린 글"
+
+
+def main():
+    now, rows = {row["번호"]: row for row in read("지금_화면.jsonl")}, read("답.jsonl")
+    for group, file in (("처음", "문항.json"), ("새", "문항_새것.json")):
+        print(f"\n## {group} 문항")
+        for name in ("카드", "문서"):
+            print("지금 화면", name, dict(Counter(row["간곳"] for row in now.values() if row["묶음"] == file and row["갈래"] == name)))
+        mine = [row for row in rows if row["문항 묶음"] == group]
+        cards = [row for row in mine if row["갈래"] == "카드"]
+        print("후 카드", len(cards), "카드로 감", sum(bool(r["연 카드"]) for r in cards), "맞는 카드가 들어 있음",
+              sum(r["카드"] in r["연 카드"] for r in cards), "그 카드만", sum(r["연 카드"] == [r["카드"]] for r in cards))
+        docs = [row for row in mine if row["갈래"] == "문서"]
+        # 처음 문항의 '전' 1차례는 같은 시간에 돌린 '후'가 없어서 흔들림을 볼 때만 써요
+        pair = {side: [r for r in docs if r["판"] == side and (group, side, r["묶어 잰 차례"]) != ("처음", "전", 1)] for side in ("전", "후")}
+        for side in ("전", "후"):
+            each = defaultdict(int)
+            for row in docs:
+                if row["판"] == side:
+                    each[row["묶어 잰 차례"], row["바퀴"]] += row["맞음"]
+            three = Counter()
+            for (turn, _), right in each.items():
+                three[turn] += right
+            print(side, "문서", len(pair[side]), dict(Counter(map(kind, pair[side]))))
+            print("   세 번씩 묶어(72)", [three[t] for t in sorted(three)], "한 번씩(24)", [each[k] for k in sorted(each)])
+        seen = Counter("낱말에 걸려 AI에 못 감" if now[r["번호"]]["간곳"] != "AI로 감" else kind(r) for r in pair["전"])
+        print("사람이 보는 문서 답: 지금 화면", dict(seen))
+
+
+if __name__ == "__main__":
+    main()
