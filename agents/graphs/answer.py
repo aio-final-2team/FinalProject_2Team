@@ -177,6 +177,13 @@ def _situation_rules(who):
     return rules if "classroom" in (who or {}) else re.sub(r"(?m)^1\. .*\n", "", rules)
 
 
+def _audience_rule(candidates):
+    """원이 확인한 문장별 대상(audience_lines)이 자료에 있을 때만 그 읽는 법을 붙인다. 없으면 지시문이 한 글자도 안 바뀐다."""
+    if any(c.get("audience_lines") for c in candidates or ()):
+        return "\n" + _prompt("audience_lines.md", "## 안내 대상").rstrip() + "\n"
+    return ""
+
+
 def _question_context(prompt, payload):
     if (reads := empty_reads.get()) is not None:
         undated = [c["chunk_id"] for c in payload["chunks"] if c.get("chunk_id") is not None
@@ -346,7 +353,7 @@ _MISSING_ANSWER = object()
 @request_model("checker")
 def _review(model, question, draft, candidates, attempt, trace, today=None, who=None):
     prompt = (_common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다")
-              + "\n" + _situation_rules(who) + CHECK_FORMAT)
+              + "\n" + _situation_rules(who) + _audience_rule(candidates) + CHECK_FORMAT)
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."
     prompt += "\nsource=daily_record는 담임이 그 아이에 대해 남긴 관찰 기록이다. record_id와 record_date·quote를 대조하고 기록에 없는 일을 초안이 덧붙였는지 본다."
     prompt += "\nsource=care_request는 그 아이 보호자가 낸 투약·귀가 요청과 처리 상태다. request_id와 request_date·quote를 대조하고 요청·처리 상태에 없는 일을 초안이 덧붙였는지 본다."
@@ -451,7 +458,7 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
     candidates = _model_candidates(candidates)
     common = _common(today, who)
     write_prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
-                    + "\n" + _situation_rules(who) + WRITE_FORMAT)
+                    + "\n" + _situation_rules(who) + _audience_rule(candidates) + WRITE_FORMAT)
     writer = writer if writer is not None else OpenAIModel("DOCUMENT")
     checker = checker if checker is not None else OpenAIModel("CHECKER")
     issues = []

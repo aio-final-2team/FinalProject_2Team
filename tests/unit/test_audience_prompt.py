@@ -1,6 +1,9 @@
 """[TEST] 확인된 문장별 대상(audience_lines)이 쓰기 AI·검사 AI가 받는 글에 들어가고, 근거 저장·응답에는 새지 않는다 (Y-430)."""
 
+from pathlib import Path
+
 from agents import audience
+from agents.graphs import answer
 from agents.graphs.answer import _verified_evidence, draft_answer
 from tests.unit.test_answer_graph import Checker, Writer
 
@@ -50,3 +53,17 @@ def test_only_whole_sentences_are_accepted_as_targets():
     assert not audience.is_sentence("낮잠은 만 3세 새싹반만 잡니다. 만 4세 별빛반은 쉽니다.", content)  # 문장 둘을 묶으면 안 된다
     assert not audience.is_sentence("3세", content) and not audience.is_sentence("이불은 2주에", content)
     assert not audience.is_sentence("", content)
+
+
+def test_the_reading_rule_is_attached_only_when_a_chunk_has_audience_lines(monkeypatch):
+    rule = answer._prompt("audience_lines.md", "## 안내 대상").rstrip()
+    plain = {k: v for k, v in CHUNK.items() if k != "audience_lines"}
+    _, w_plain, c_plain = run(plain)
+    _, w_with, c_with = run(CHUNK)
+    for without, with_rule in ((w_plain.system, w_with.system), (c_plain.system, c_with.system)):
+        assert "audience_lines" not in without and rule not in without
+        assert with_rule.replace("\n" + rule + "\n", "", 1) == without  # 붙는 것은 이 규칙 하나뿐이다
+    assert "audience_lines" not in Path(answer.PROMPTS, "situation.md").read_text(encoding="utf-8")  # 상황 카드 규칙 본문은 그대로
+    monkeypatch.setattr(answer, "_audience_rule", lambda candidates: "")
+    _, w_old, c_old = run(plain)
+    assert (w_old.system, c_old.system) == (w_plain.system, c_plain.system)  # 확인된 문장이 없으면 지시문이 한 글자도 안 바뀐다
