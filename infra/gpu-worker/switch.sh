@@ -116,8 +116,9 @@ while sleep 5; do
     # 오늘 켜 둔 시간(대수 × 초). 계속 실패하는 사진이나 고장 난 GPU 때문에 하루 종일 켜 두지 않게 막아요. 켜 두기로 한 시간은 세지 않아요.
     file=$state/$(date +%F)
     used=$(cat "$file" 2>/dev/null || echo 0)
-    (( on && ! hold )) && used=$((used + on * (SECONDS - tick))) && echo "$used" > "$file"
-    tick=$SECONDS
+    at=$SECONDS # 시계를 두 번 읽으면 그 사이에 넘어간 1초를 빠뜨려요
+    (( on && ! hold )) && used=$((used + on * (at - tick))) && echo "$used" > "$file"
+    tick=$at
     # 켜 두기로 한 시간에도 한가하면 둘째부터는 꺼요. 남기는 것은 첫 대예요.
     busy=$((n > stop_below || (hold && on < 2)))
     [[ $kind == GPU ]] && (( on && ! busy )) && coming && busy=1
