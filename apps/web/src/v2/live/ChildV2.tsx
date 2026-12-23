@@ -6,7 +6,7 @@ import { useClassPhotos } from "@/api/classPhotos";
 import { useCareRequests, type CareItem } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Chev } from "./Icons";
-import { CARE_TYPE, CareSheet, careTimeOf, useCareAct } from "./CareV2";
+import { CARE_TYPE, CareSheet, careWhen, useCareAct } from "./CareV2";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import { Face, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
@@ -71,7 +71,7 @@ export default function ChildV2() {
 
         {open.map((c) => (
           <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
-            <p style={{ fontWeight: 700, fontSize: 14 }}>{[careTimeOf(c), CARE_TYPE[c.type]].filter(Boolean).join(" ")}</p>
+            <p style={{ fontWeight: 700, fontSize: 14 }}>{`${careWhen(c)} ${CARE_TYPE[c.type]}`}</p>
             <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all" }}>{c.title}</p>
             <button type="button" className="btn" style={{ background: "#fff", color: "var(--blue-ink)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
           </section>

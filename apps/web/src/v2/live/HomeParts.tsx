@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
+import { careOrder, careWhen } from "./CareV2";
 import { Chev } from "./Icons";
 import { Face, dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
@@ -16,9 +17,8 @@ import RecordSheet from "./RecordSheet";
  * - 아이들: GET /classrooms/{id}/children. 챙길 일(투약·하원·상담)이 있는 아이가 앞, 두 줄(10명)까지, 'N명 ›'으로 전체.
  */
 const TYPE = { medication: "투약", pickup: "하원" } as const;
-const timeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
 const openCare = (items?: CareItem[]) =>
-  (items ?? []).filter((c) => c.status === "received" || c.status === "assigned").sort((a, b) => (timeOf(a) ?? "99").localeCompare(timeOf(b) ?? "99"));
+  (items ?? []).filter((c) => c.status === "received" || c.status === "assigned").sort((a, b) => careOrder(a) - careOrder(b)); /* 12/23 오늘 케어 화면과 같은 순서 */
 
 export function HomeHeader({ actions }: { actions: React.ReactNode }) {
   const user = useSession().user;
@@ -42,7 +42,7 @@ export function HomeCare() {
       {!open.length && !care.isError && <p className="fn">{care.isPending ? "요청을 불러오고 있어요." : "지금 챙길 투약·귀가 요청이 없어요."}</p>}
       {open.length > 0 && <div className="care">
         {open.slice(0, 3).map((c, i) => (
-          <div key={c.id} className={i === 0 ? "on" : ""}><b>{timeOf(c) ?? "오늘"}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
+          <div key={c.id} className={i === 0 ? "on" : ""}><b style={careWhen(c).length > 6 ? { fontSize: 14 } : undefined}>{careWhen(c)}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
         ))}
       </div>}
     </section>
