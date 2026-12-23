@@ -127,17 +127,21 @@ def _candidates(connection, photo_id):
     # 순번은 반과 날짜마다 따로라, 기다리는 사진이 없는 반과 날짜는 세지 않아요. 지난 사진이 쌓여도 느려지지 않게요.
     # 순번은 한 번에 여러 장(TURNS) 뽑아 두고 앞에서부터 잡아 봐요. 동시에 정리하는 일꾼마다 앞 사진을 이미 잡고 있어서,
     # 잡힌 사진을 만날 때마다 순번을 다시 세면 일꾼이 늘수록 DB가 같은 계산을 되풀이해요.
+    # 기다리는 반과 날짜는 먼저 한 번만 찾아 둬요(MATERIALIZED). 한 질의로 합치면 사진이 몰린 때의 통계로
+    # 줄마다 끝난 사진을 훑는 실행 계획이 골라져서, 사진이 끝날수록 느려질 수 있어요.
     skipped = _recent_failures(photo_id)
     while True:
         turns = connection.scalars(text("""
-            WITH ranked AS (
+            WITH waiting AS MATERIALIZED (
+                SELECT DISTINCT classroom_id, taken_on FROM class_photos
+                WHERE org_id=(SELECT org_id FROM class_photos WHERE id=:id) AND status='processing'
+            ), ranked AS (
                 SELECT id, status, created_at, row_number() OVER (
                     PARTITION BY classroom_id, taken_on ORDER BY created_at, id
                 ) AS turn
                 FROM class_photos
                 WHERE org_id=(SELECT org_id FROM class_photos WHERE id=:id)
-                  AND (classroom_id, taken_on) IN (SELECT classroom_id, taken_on FROM class_photos
-                      WHERE org_id=(SELECT org_id FROM class_photos WHERE id=:id) AND status='processing')
+                  AND (classroom_id, taken_on) IN (SELECT classroom_id, taken_on FROM waiting)
             )
             SELECT id FROM ranked
             WHERE status='processing' AND id <> ALL(CAST(:skipped AS uuid[]))
