@@ -218,7 +218,7 @@ function Call({ requestId, room, start, end, extendedTo, recording, onLeave }: {
             <img src={waitingUrl} alt="" width={72} height={72} />
             <h2>상담 중이에요</h2>
             <p>화상 창은 따로 열려 있어요. 닫았다면 다시 열 수 있어요.</p>
-            <a className="cbtn main" href={room.room_url} target="_blank" rel="noreferrer">화상 창 다시 열기</a>
+            <a className="cbtn main" href={jitsiRoomUrl(room.room_url)} target="_blank" rel="noreferrer">화상 창 다시 열기</a>
             <button type="button" className="cbtn link clight" onClick={() => setPopped(false)}>여기서 보기</button>
           </section>
         : <iframe key={key} className="cframe" src={jitsiRoomUrl(room.room_url)} title="화상 상담" allow="camera; microphone; fullscreen; display-capture; autoplay" />}
@@ -227,7 +227,7 @@ function Call({ requestId, room, start, end, extendedTo, recording, onLeave }: {
         <button type="button" className="cend" onClick={() => setAsk(true)}>
           <span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 14c5-5 11-5 16 0l-2 2-3-1v-2a10 10 0 0 0-6 0v2l-3 1z" /></svg></span>나가기
         </button>
-        {!lost && !popped && <a className="copen" href={room.room_url} target="_blank" rel="noreferrer" onClick={() => setPopped(true)}>화면이 안 보이면 새 창으로 열기</a>}
+        {!lost && !popped && <a className="copen" href={jitsiRoomUrl(room.room_url)} target="_blank" rel="noreferrer" onClick={() => setPopped(true)}>화면이 안 보이면 새 창으로 열기</a>}
       </div>
       {ask && (
         <div className="csheet-bg" onClick={() => setAsk(false)}>
