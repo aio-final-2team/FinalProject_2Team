@@ -87,11 +87,12 @@ def test_check_blocks_until_teacher_confirms_and_never_reaches_guardian_or_ai(
     (dict(content="달걀 알레르기가 있어요.", extra={"superseded_by": 1}), "달걀말이①"),
     (dict(content="달걀을 좋아해요.", category=None), "달걀말이①"),
     (dict(content="달걀 먹고 약을 먹어요.", category="투약"), "달걀말이①")])
-def test_other_days_and_other_memos_stay_quiet(db_client, teacher, seeded_db, memo, lunch):
+def test_other_days_and_other_memos_stay_quiet(db_client, teacher, seeded_db, caplog, memo, lunch):
     put_menu(seeded_db, lunch)
     remember(seeded_db, **memo)
     draft(db_client, teacher)
     assert not flagged(notes(db_client, teacher))
+    assert "식단 알레르기 확인" not in caplog.text  # 오류로 못 본 것과 안 걸린 것을 가려요.
 
 
 def test_uncategorized_allergy_memo_and_morning_snack_table_are_used(db_client, teacher, seeded_db):

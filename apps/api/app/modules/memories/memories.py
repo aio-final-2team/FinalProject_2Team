@@ -13,7 +13,7 @@ from app.core import scope
 from app.core.consents import memory_kinds
 from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT, ACTIVE_RULE_READ_LIMIT,
-                                MEMORY_REPLACEMENT_READ_LIMIT)
+                                MEMORY_REPLACEMENT_READ_LIMIT, CARE_NOTE_CATEGORIES)
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
