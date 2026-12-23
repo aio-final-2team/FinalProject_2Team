@@ -7,7 +7,7 @@ queued를 한 실행만 가져간다. writer는 트랜잭션 밖에서 호출하
 from app.modules.memories.records import draft_run, observed_model
 import json
 import logging
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, time, timedelta
 from importlib import import_module
@@ -380,6 +380,50 @@ def _write(payload, run_token, *, toolbox_for):
         return finished
 
 
+def _supplies_text(prepared, payload):
+    """준비물 원문 줄마다 AI를 한 번 불러 {원문: 다듬은 글} 표를 만든다. 트랜잭션 밖에서 부른다.
+
+    표의 값이 None이면 통신문에 챙길 것이 없어 줄을 만들지 않는다. 표에 없는 원문은 그대로 저장한다.
+    다듬지 못한 통신문 줄은 따로 돌려줘 선생님 확인을 붙인다. 선생님 줄은 원문 그대로가 곧 안전한 값이다.
+    """
+    from agents import supplies
+    from agents.ask import About
+
+    names = payload.get("mask_names") or ()
+    room = payload["classroom"].get("name")
+    about = About(names, () if room in names else (room,))
+    table, unpolished = {}, set()
+    for line in prepared:
+        kind, value = line["source"]["type"], line["value"]
+        if value in table or value in unpolished:
+            continue
+        try:
+            table[value] = supplies.polish(kind, value, about)
+        except Exception as error:  # noqa: BLE001 - 모델·답 모양·숫자 검사 실패는 모두 원문으로 돌린다
+            log.warning("준비물 다듬기 실패 kind=%s error_type=%s", kind, type(error).__name__)
+            if kind == "document":
+                unpolished.add(value)
+    return table, unpolished
+
+
+def _polished(prepared, polished):
+    """저장 직전 줄에 다듬은 글을 넣는다. 원문이 그사이 바뀌어 표에 없으면 원문 그대로 둔다."""
+    table, unpolished = polished
+    lines, checks = [], []
+    for line in prepared:
+        value = line["value"]
+        if value in table:
+            if table[value] is None:
+                continue
+            line = dict(line, value=table[value])
+        elif value in unpolished:
+            checks.append(dict(id=str(uuid4()), item_key="supplies", kind="check_failed",
+                               problem="준비물을 다듬지 못해 통신문 원문을 그대로 넣었어요.",
+                               action="보호자가 챙길 것만 남았는지 직접 읽고 확인해 주세요.", sentence=value, request_id=None))
+        lines.append(line)
+    return lines, checks
+
+
 @draft_run("daily_note", "daily_note_input")
 def run_daily_note_drafts(input_id):
     with transaction() as connection:
@@ -425,9 +469,16 @@ def run_daily_note_drafts(input_id):
                                activity_items=entry["activity_items"],
                                target=replace(target, child_id=UUID(child["child_id"])) if target else None)
 
-        rows = []
+        rows, polished = [], ({}, set())
         if payload["children"] and (not is_a or any(inputs)):
-            rows = _validated(_write(payload, entry["run_token"], toolbox_for=toolbox_for), payload)
+            from agents.llm import keep_trace
+
+            # 준비물은 반 공통 줄이라 아이마다가 아니라 원문 줄마다 한 번, 알림장 쓰기와 나란히 부른다.
+            with ThreadPoolExecutor(1, thread_name_prefix="daily-note-supplies") as pool:
+                pending = (pool.submit(keep_trace(_supplies_text), prepared, payload)
+                           if prepared and settings.daily_note_writer == "graph" else None)
+                rows = _validated(_write(payload, entry["run_token"], toolbox_for=toolbox_for), payload)
+                polished = pending.result() if pending else polished
         with transaction() as connection:
             current = connection.execute(text("SELECT xmin::text FROM daily_note_inputs WHERE id=:id FOR UPDATE"),
                                          {"id": input_id}).scalar_one_or_none()
@@ -450,7 +501,7 @@ def run_daily_note_drafts(input_id):
                     prepared = fresh
 
             def apply():
-                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared)
+                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared, polished)
 
             if is_a:
                 reason = review.NoteReview(connection, entry, apply, hold).finish(version, inputs)
@@ -505,7 +556,7 @@ def run_daily_note_drafts(input_id):
                                                               exclude_protected=True))
 
 
-def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None):
+def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None, polished=None):
     input_id = entry["id"]
     if not entry.get("target") and entry["supplies"].strip():
         prepared, hold = review.supplies_lines(connection, review.user_scope(
@@ -546,8 +597,15 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
             items[:] = [line for line in items if line["key"] != "supplies"]
             checks = [c for c in checks if c["item_key"] != "supplies"]
             if prepared and not hold:
+                lines, failed = _polished(prepared, polished or ({}, set()))
                 position = next((i for i, line in enumerate(items) if line["key"] == "meal"), len(items))
-                items[position:position] = prepared
+                items[position:position] = lines
+                checks += failed
+                if lines != prepared:
+                    # 다듬은 줄도 AI가 쓴 글이라 원본에 같이 남긴다. 선생님이 손대지 않으면 수정량이 0이다.
+                    kept = json.loads(original)
+                    kept["items"] = [line for line in kept.get("items", []) if line["key"] != "supplies"] + lines
+                    original = json.dumps(kept, default=str)
             if hold:
                 checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
                                    problem=hold.reason, sentence=entry["supplies"], request_id=None))
