@@ -81,7 +81,8 @@ def lines(who, *, event_day=None, event_label="글이 온 날"):
             continue
         value = (who or {}).get(key)
         if key == "age_group":
-            value = f"만 {value}세" if value is not None else "모름"
+            # 보호자는 만 5세 반을 '7세 반'이라고도 불러요. 같은 반인 줄 모르면 다른 집 아이 이야기로 보고 막아요.
+            value = f"만 {value}세(흔히 {value + 2}세 반이라고도 불러요)" if value is not None else "모름"
         else:
             value = value or "모름"
         result.append(f"- {title}: {value}")
