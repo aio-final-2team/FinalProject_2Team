@@ -163,16 +163,15 @@ def _write_request(state):
     payload = {"question": mask_sensitive(req["body"]), "asked_on": answer_graph.day_label(asked_on(req)), "chunks": chunks, "memories": state["parallel"].get("memories", []),
                "prior_answer": find_saved_answer(req),
                "review_issues": state.get("issues", [])}
-    from app.modules.memories.memories import load_preferences, load_child_notes
+    from app.modules.memories.memories import load_preferences
     from app.modules.memories.records import supplied
     supplied(req, payload["memories"])
     try:
         with transaction() as connection:
             payload["preferences"] = load_preferences(connection, req["org_id"], req["requester_id"])
-            payload["child_notes"] = load_child_notes(connection, req["org_id"], req["child_id"], req["requester_id"])
     except Exception:  # 기억 조회 실패가 이번 답변을 막지 않아요
-        payload["preferences"], payload["child_notes"] = [], []
-    payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]
+        payload["preferences"] = []
+    payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences"]
     with audit.request_run(req, "writer", state["request_id"]):
         reply = answer_graph._ask_writer(_masked(req, "DOCUMENT", observe=True), prompt, payload, [])
     if reply is None:  # 협업 그래프가 작성 실패(write_failed)로 받아 "AI가 답을 쓰지 못했어요"를 카드에 적어요

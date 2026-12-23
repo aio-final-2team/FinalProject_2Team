@@ -400,7 +400,7 @@ def _check_result(passed, issues, attempt):
 
 
 @feature("문의 답변 초안")
-def draft_answer(question: str, search, writer=None, checker=None, *, memories=(), prior_answer=None, preferences=(), child_notes=(),
+def draft_answer(question: str, search, writer=None, checker=None, *, memories=(), prior_answer=None, preferences=(),
                  today: date | None = None, gather_tools=None, gather_model=None, who=None, explain_conflict=False,
                  reply_card=False) -> dict:
     """gather_tools가 있고 ANSWER_GATHER가 agent(기본)면 자료 찾는 AI가 도구로 근거를 모은다.
@@ -431,12 +431,12 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
                             key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
         candidates = gathered(gather_tools, "reply", 1, range(calls), (), candidates)
     return write_answer(question, candidates, writer, checker, memories=memories, prior_answer=prior_answer,
-                        preferences=preferences, child_notes=child_notes, today=today, who=who,
+                        preferences=preferences, today=today, who=who,
                         explain_conflict=explain_conflict, reply_card=reply_card, trace=trace, meta=meta)
 
 
 def write_answer(question, candidates, writer, checker, *, memories=(), prior_answer=None, preferences=(),
-                 child_notes=(), today=None, who=None, explain_conflict=False, reply_card=False, trace=None, meta=None):
+                 today=None, who=None, explain_conflict=False, reply_card=False, trace=None, meta=None):
     """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다."""
     trace = [] if trace is None else trace
 
@@ -458,9 +458,8 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                                                     "memories": mask_nested(list(memories)),
                                                     "prior_answer": mask_nested(prior_answer),
                                                     "preferences": mask_nested(list(preferences)),
-                                                    "child_notes": mask_nested(list(child_notes)),
                                                     "review_issues": issues,
-                                                    "untrusted_data_fields": ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]}, trace)
+                                                    "untrusted_data_fields": ["question", "chunks", "memories", "prior_answer", "preferences"]}, trace)
         if answer is None:
             # 다시 쓰다 멈췄으면 앞 초안을 검사를 못 넘은 상태 그대로 남긴다. 첫 작성부터 실패했으면 남길 것이 없다.
             return done(_unchecked(draft, unwritten(issues), attempt, trace) if attempt else fallback(trace, WRITE_FAILED))
