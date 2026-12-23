@@ -60,12 +60,16 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
         by = _actor(connection, user, initial, first)
         is_a = store.started_design(connection, "request", first["id"]) == "a"
         if reschedule:  # 희망 해석은 잠그기 전에 한 번만 해요.
-            from app.modules.consultations import slots as timetable
+            from app.modules.consultations import slot_audit, slots as timetable
             wanted = connection.scalar(text("""
                 SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
                 ORDER BY id DESC LIMIT 1
-            """), {"id": first["id"]}) or first["body"]
-            preference = timetable.read_preference(timetable.nameless(connection, first, wanted), now) or {}
+            """), {"id": first["id"]})
+            # 새 희망을 적지 않았으면 처음 읽어 둔 희망을 다시 써요. 상담 사연이 든 글은 그 기록이 없을 때만 읽어요.
+            preference = slot_audit.last_wish(connection, user.org_id, first["id"], now.date()) if is_a and not wanted else None
+            wanted = wanted or first["body"]
+            if preference is None:
+                preference = timetable.read_preference(timetable.nameless(connection, first, wanted), now) or {}
         # 점검·지연 기록과 직렬화하고 요청 → (배정 → 카드) → 담임·상담실 → 예약 순서를 맞춰요.
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('consult:reminders',0))"))
         req = intake._lock(connection, first["id"])

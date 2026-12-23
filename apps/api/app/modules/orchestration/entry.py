@@ -80,13 +80,13 @@ def owner_ports(note_review=None, *, consult_body=None):
             return RoleResult(item, needs_info=("보호자에게 돌봄 신청을 확인해 주세요.",))
         return notes.review_care(conn, org, event, item)
 
-    def consult_slots(conn, org, scope, day, rid):
+    def consult_slots(conn, org, scope, day, rid, wanted=None):
         from app.modules.consultations.slots import fallback_preference
         from app.modules.requests.requests import _slot_candidates
 
         # 무모델 경로의 기본 날짜가 오늘이면 서버가 마지막 희망 글에서 날짜 범위를 복원한다.
         if day != scope.today:
-            return slots.consult_slots(conn, org, scope, day, rid)
+            return slots.consult_slots(conn, org, scope, day, rid, wanted=wanted or consult_body)
         req = commands.get_request(conn, org, rid)
         if (req["classroom_id"], req["child_id"], req["requester_id"], req["assignee_id"]) != (
                 scope.classroom_id, scope.child_id, scope.guardian_id, scope.teacher_id):
@@ -96,9 +96,7 @@ def owner_ports(note_review=None, *, consult_body=None):
         now = datetime.now(KST)
         preference = fallback_preference(body, now)
         if preference and preference.get("date_from") == day.isoformat():
-            if consult_body:
-                return slots.available(conn, org, req, scope.teacher_id, day, body) if scope.teacher_id else []
-            return slots.consult_slots(conn, org, scope, day, rid)
+            return slots.consult_slots(conn, org, scope, day, rid, wanted=wanted or consult_body)
         return _slot_candidates(conn, req, scope.teacher_id, now, preference)
 
     return OwnerPorts(transaction, store, commands, _Ports(cards, save_card=save_card), PhotoTools(),
@@ -362,14 +360,15 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
         body = self.body
         initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
-        grouped, preferences = consultation_items(
+        grouped, preferences, wanted = consultation_items(
             initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
             proposal.get("items", ()), merge=True)
         items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
         return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
-                {new: preferences[old] for new, old in zip(items, grouped, strict=True) if old in preferences})
+                *({new: found[old] for new, old in zip(items, grouped, strict=True) if old in found}
+                  for found in (preferences, wanted)))
 
-    def split(self, whole, pieces, planner, slot_preferences):
+    def split(self, whole, pieces, planner, slot_preferences, slot_wanted):
         """분류와 모든 항목을 함께 등록한 뒤 항목별 재개 경로로 실행한다."""
         event, keys = self.event, []
         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
@@ -377,7 +376,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             if supervisor.record_classification(conn, self.ports.requests, event, whole):
                 next(self.plan[i] for i, (job, _, _) in enumerate(pieces, 1) if job == event.request_type)["repeat"] = True
             keys = self.register(conn, event.org_id, self.root, items)
-            inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences)
+            inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences,
+                          slot_wanted=slot_wanted)
         with ThreadPoolExecutor(max_workers=3) as pool:
             list(pool.map(keep_trace(lambda key: run_dispatch(key, inputs=inputs)), keys))
 
@@ -517,14 +517,14 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                         isinstance(p, dict) and p.get("work_type") != kind for p in proposal["items"]):
                     proposal = dict(proposal, items=[])
                 model = SimpleNamespace(json=lambda *_: proposal)
-                slot_preferences = {}
+                slot_preferences, slot_wanted = {}, {}
                 if pieces:
-                    pieces, slot_preferences = self.group_consultations(pieces, proposal)
+                    pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
                 self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
                 self.prepare_notices(whole, proposal)
                 if pieces:
-                    return self.split(whole, pieces, planner, slot_preferences)
+                    return self.split(whole, pieces, planner, slot_preferences, slot_wanted)
             return dispatch(event, self.ports, self.root, lease_until=datetime.now(KST) + INTERVAL,
                             body=self.body, inputs=self.inputs, supervisor=model)
         # 분류가 이미 닫힌 경우 원문 위치와 배정 키를 재사용한다. 완료한 형제 항목은 호출하지 않는다.

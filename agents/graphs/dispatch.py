@@ -183,10 +183,10 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     if kind in ("consultation", "inquiry"):
         if planner and not urgent and whole.get("intent") == "ask":
             initial = handoff_items(incident, initial, masked, latest, planner)
-        initial, preferences = consultation_items(
+        initial, preferences, wanted = consultation_items(
             initial, masked, incident.scope.today, latest, planner.items if planner else (),
             merge=(workers or {}).get("schedule") is None)
-        inputs = dict(inputs, slot_preferences=preferences)
+        inputs = dict(inputs, slot_preferences=preferences, slot_wanted=wanted)
     next_seq = len(pieces) + 1
     bundles = list(_reply_groups(initial, latest))
     paths = {item: {ROUTES[item.work_type]} for item in initial}
@@ -269,7 +269,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                             if initial.get(item, {}).get("handoff") == job:
                                 inputs = dict(inputs, handoff_item=follow)
                                 if job == "consultation":
-                                    inputs["slot_preferences"] = {follow: inputs["slot_preferences"][item]}
+                                    for key in ("slot_preferences", "slot_wanted"):
+                                        inputs[key] = {follow: inputs[key][item]} if item in inputs[key] else {}
                             next_seq += 1
                             paths[follow] = paths[item] | {ROUTES[job]}
                             pending[claims[item]][follow] = {"report": request}
