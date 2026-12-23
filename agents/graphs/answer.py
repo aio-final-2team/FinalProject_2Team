@@ -12,6 +12,7 @@ from agents.ask import Door
 from agents.llm import ModelError, feature
 from agents.situation import lines as situation_lines
 from agents.graphs.answer_audit import request_model
+from agents.graphs.missed_reads import RULE as MISSED_RULE, missed_reads
 from agents.guardrails.injection import suspicious_chunk
 from agents.graphs.search_audit import gathered
 from agents.guardrails.sensitive import SENSITIVE, mask_nested, mask_sensitive
@@ -238,6 +239,9 @@ def _question_context(prompt, payload):
         payload["source_context"] = dict(undated_documents=undated, empty_reads=reads)
         payload["untrusted_data_fields"].append("source_context")
         prompt += "\n" + _prompt("answer_scope.md", "## 질문과 근거")
+    if names := missed_reads.get():
+        payload["missed_reads"] = list(names)
+        prompt += MISSED_RULE
     if related := related_questions.get():
         payload["related_questions"] = list(related)
         payload["untrusted_data_fields"].append("related_questions")
@@ -516,6 +520,9 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
 
     def done(result):
         result = {**result, **(meta or {})}
+        if names := missed_reads.get():
+            note = f"불러오지 못한 자료가 있어요: {', '.join(names)}. {result.get('teacher_note', '')}"
+            result["teacher_note"] = note.strip()[:NOTE_MAX]
         return with_care(result, care) if care else result
 
     if not without_care(candidates or ()):

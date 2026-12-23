@@ -4,12 +4,14 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from agents.compare import holds
+from agents.graphs.missed_reads import FORECAST, LAW, MissedRead, missed, missed_reads
 from agents.graphs.role_policy import check_tool
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.modules.orchestration import flow_audit
 from app.core.constants import MEDICATION_FIELDS
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.documents.tools import CHILD_TOOLS, DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
 
@@ -177,7 +179,7 @@ class Toolbox:
     def __init__(self, ports, incident, item, inputs):
         self.ports, self.incident, self.item, self.inputs = ports, incident, item, inputs
         self.sources, self.candidates, self.seen = [], [], set()
-        self.empty_reads = []
+        self.empty_reads, self.missed = [], []
         self.result = RoleResult(item)
 
     def reply_reads(self, body):
@@ -229,10 +231,21 @@ class Toolbox:
         if key in self.seen:
             raise ValueError("이미 호출한 도구")
         self.seen.add(key)
+        # 답을 쓰는 업무는 바깥 자료 하나가 안 되어도 남은 자료로 계속한다. 원 자료와 기록을 읽는 DB 장애는 그대로 올린다.
+        token = missed_reads.set(self.missed) if job in RECLASSIFY_TYPES and missed_reads.get() is None else None
         try:
-            value = self._invoke(name, args)
-        except (TimeoutError, ConnectionError):
-            value = self._invoke(name, args)
+            try:
+                value = self._invoke(name, args)
+            except (TimeoutError, ConnectionError):
+                value = self._invoke(name, args)
+        except Exception as exc:
+            source = {"forecast": FORECAST, "law_article": LAW}.get(name)
+            if not source or not holds.tool_failure(name, exc) or not missed(source):
+                raise
+            raise MissedRead(f"{source}: 지금 불러오지 못했어요") from exc
+        finally:
+            if token:
+                missed_reads.reset(token)
         if isinstance(value, RoleResult):
             if value.item != self.item:
                 raise PermissionError("다른 배정의 결과")

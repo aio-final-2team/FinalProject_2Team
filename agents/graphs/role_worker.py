@@ -5,6 +5,7 @@ from datetime import date, datetime, time
 
 from agents.compare import holds
 from agents.graphs.answer import child_about_question, child_info, related_questions
+from agents.graphs.missed_reads import MissedRead
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
 from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
 from agents.graphs.work_types import ROUTES
@@ -251,12 +252,12 @@ def run_worker(ports, incident, assignments, inputs, model):
                 if isinstance(value, RoleResult):
                     break
             except Exception as exc:
-                error = type(exc).__name__
+                error = type(exc.__cause__ if isinstance(exc, MissedRead) else exc).__name__
                 if stop := holds.tool_failure(name, exc):
                     box.result = stopped(box.result, stop)
                     break
                 value = {"error": type(exc).__name__}
-                if model is None:
+                if model is None and not isinstance(exc, MissedRead):
                     break
             finally:
                 flow_audit.step(calls, tools, name, error)
