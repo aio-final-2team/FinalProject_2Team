@@ -175,7 +175,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     from app.core.request_rules import RECLASSIFY_TYPES
 
     start = body.latest_start if isinstance(body, Dialogue) and not proposal and kind in RECLASSIFY_TYPES else 0
-    if answered and proposal and not parts:  # 인사뿐이라 AI가 할 일을 꼽지 않았다
+    if answered and proposal:  # 인사뿐이라 할 일이 없거나 인용이 글과 어긋나도, 이미 답한 앞 질문은 다시 할 일로 만들지 않는다
         start = answered
     if kind == "inquiry" and not proposal and not model and body.count("?", start) > 1:
         edges = [start, *(i + 1 for i, ch in enumerate(body[start:], start) if ch == "?"), len(body)]
