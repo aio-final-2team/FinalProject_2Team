@@ -1,0 +1,77 @@
+import { useEffect, useRef } from "react";
+import { useAudience, useAudienceActions, type Audience, type AudienceTarget } from "@/api/documents";
+
+/**
+ * 안내문 문장별 대상 확인(장부 Y-430). 한 조각에 여러 반의 말이 섞여 있어서 대상은 문장마다 붙는다.
+ * AI가 제안한 대상을 선생님·원장이 확인하거나 고치고, 확인한 것만 학부모 질문 답에 쓰인다. 대상을 안 정한 문장은 지금처럼 그대로 쓰인다.
+ */
+const label = (t: AudienceTarget, a: Audience) =>
+  t.kind === "all" ? "원 전체" : t.kind === "age" ? (t.ages ?? []).map((n) => `만 ${n}세 반`).join("·")
+    : (t.classroom_ids ?? []).map((id) => a.classrooms.find((c) => c.id === id)?.name ?? "반").join("·");
+const same = (x: AudienceTarget | null, y: AudienceTarget | null) => JSON.stringify(x) === JSON.stringify(y);
+const OPTIONS: { v: string; t: AudienceTarget | null; name: string }[] = [
+  { v: "none", t: null, name: "정해지지 않음" }, { v: "all", t: { kind: "all" }, name: "원 전체" },
+  ...[3, 4, 5].map((n) => ({ v: `age${n}`, t: { kind: "age", ages: [n] } as AudienceTarget, name: `만 ${n}세 반` })),
+];
+
+export default function AudienceCard({ id, autoSuggest = false, onClose }: { id: string; autoSuggest?: boolean; onClose?: () => void }) {
+  const q = useAudience(id);
+  const { suggest, save } = useAudienceActions(id);
+  const asked = useRef(false);
+  const a = q.data;
+  useEffect(() => {
+    if (autoSuggest && a && !asked.current && a.confirmed_count === 0 && a.proposed_count === 0) { asked.current = true; suggest.mutate(); }
+  }, [autoSuggest, a]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (q.isError) return null; /* 이 계정으로 확인할 수 없는 자료(원 전체는 원장만)면 카드를 안 보인다 */
+  if (!a) return null;
+  const lines = a.chunks.flatMap((c) => c.lines.map((l) => ({ ...l, i: c.chunk_index })));
+  const open = lines.filter((l) => l.proposed && !same(l.proposed, l.confirmed));
+  const rooms = a.classrooms.map((c) => ({ v: c.id, t: { kind: "classrooms", classroom_ids: [c.id] } as AudienceTarget, name: c.name }));
+  const optionsFor = (l: (typeof lines)[number]) => {
+    const all = [...OPTIONS, ...rooms];
+    /* 여러 반을 묶은 확인값처럼 고르기 목록에 없는 값은 그대로 한 칸 보여 준다(없으면 '정해지지 않음'으로 잘못 보인다) */
+    return l.confirmed && !all.some((o) => same(o.t, l.confirmed)) ? [...all, { v: "cur", t: l.confirmed, name: label(l.confirmed, a) }] : all;
+  };
+  const choose = (l: (typeof lines)[number], v: string) => {
+    const t = optionsFor(l).find((o) => o.v === v)?.t ?? null;
+    save.mutate([{ chunk_index: l.i, text: l.text, target: t }]);
+  };
+  return (
+    <section className="card" aria-label="안내 대상 확인" style={{ gap: 12 }}>
+      <div>
+        <p className="t" style={{ fontWeight: 700 }}>이 안내는 누구에게 해당하나요?</p>
+        <p className="cap">한 안내문 안에 반마다 다른 말이 섞여 있으면, 문장마다 대상을 확인해 두면 AI가 짐작하지 않아요. 확인한 것만 답에 쓰여요.</p>
+      </div>
+      {a.reconfirm_needed && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>새 판이라 이전 확인이 이어지지 않아요. 다시 확인해 주세요.</p>}
+      {suggest.isError && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>AI 제안을 받지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+      {save.isError && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>저장하지 못했어요. 다시 눌러 주세요.</p>}
+      {!lines.length && <p className="m">{suggest.isPending ? "AI가 대상을 살피는 중이에요" : "대상이 한정된 문장이 아직 없어요. AI에게 살펴 달라고 할 수 있어요."}</p>}
+      {lines.map((l) => (
+        <div key={`${l.i}|${l.text}`} style={{ display: "grid", gap: 6, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
+          <p className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>{l.text}</p>
+          {l.reason && l.reason !== l.text && <p className="cap" style={{ wordBreak: "keep-all" }}>AI가 본 근거 · {l.reason}</p>}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <span className="cap" style={{ fontWeight: 700, color: l.confirmed ? "var(--ink)" : "#D14343" }}>
+              {l.confirmed ? `확인함 · ${label(l.confirmed, a)}` : l.proposed ? `AI 제안 · ${label(l.proposed, a)} (확인 전)` : "정해지지 않음"}
+            </span>
+            {l.proposed && !same(l.proposed, l.confirmed) && (
+              <button type="button" className="btn pri sm" disabled={save.isPending} onClick={() => save.mutate([{ chunk_index: l.i, text: l.text, target: l.proposed }])}>제안대로 확인</button>
+            )}
+            <select aria-label="대상 고르기" className="srch" style={{ height: 36, padding: "0 10px", flex: "none" }} disabled={save.isPending}
+              value={optionsFor(l).find((o) => same(o.t, l.confirmed))?.v ?? "none"} onChange={(e) => choose(l, e.target.value)}>
+              {optionsFor(l).map((o) => <option key={o.v} value={o.v}>{o.name}</option>)}
+            </select>
+          </div>
+        </div>
+      ))}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="btn gray sm" disabled={suggest.isPending} onClick={() => suggest.mutate()}>{suggest.isPending ? "살피는 중이에요" : lines.length ? "AI 제안 다시 받기" : "AI에게 대상 제안받기"}</button>
+        {open.length > 1 && (
+          <button type="button" className="btn pri sm" disabled={save.isPending}
+            onClick={() => save.mutate(open.map((l) => ({ chunk_index: l.i, text: l.text, target: l.proposed })))}>제안대로 모두 확인 ({open.length})</button>
+        )}
+        {onClose && <button type="button" className="btn gray sm" onClick={onClose}>나중에 할게요</button>}
+      </div>
+    </section>
+  );
+}

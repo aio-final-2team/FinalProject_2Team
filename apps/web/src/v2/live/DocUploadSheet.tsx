@@ -4,6 +4,7 @@ import { ApiError } from "@/api/client";
 import { DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { useSheetBack } from "@/components/useSheetBack";
+import AudienceCard from "./AudienceCard";
 
 /**
  * 자료 올리기(v2 생김새). 동작·문구는 팀 UploadSheet(features/teacher, API 27)와 같다:
@@ -36,6 +37,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
   const [from, setFrom] = useState(todayKST());
   const [err, setErr] = useState("");
   const [held, setHeld] = useState<Doc | null>(null);
+  const [uploaded, setUploaded] = useState<Doc | null>(null);
 
   const pick = (f: File | undefined) => {
     if (!f) return;
@@ -49,7 +51,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
       onSuccess: (d) => {
         if (d.status === "conflict_pending") { setHeld(d); setFile(null); return; }
         if (d.ingest_status === "failed") { setErr("자료를 읽지 못했어요. 글 파일(.md, .txt)이 맞는지 확인해 주세요"); return; }
-        onDone(`${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}로 올렸어요`);
+        setUploaded(d); /* 올린 뒤 바로 문장별 대상을 확인할 수 있게 한다 */
       },
       onError: (e) => setErr(e instanceof ApiError && (e.status === 413 || e.status === 422) ? "자료를 올리지 못했어요. 파일 크기와 날짜를 확인해 주세요" : "올리지 못했어요. 연결을 확인하고 다시 눌러 주세요"),
     },
@@ -65,6 +67,14 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
           <p className="hl dp" style={{ fontSize: 20 }}>자료 올리기</p>
           <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
+        {uploaded ? (
+          <>
+            <p className="m">{DOC_TYPE_LABEL[uploaded.doc_type] ?? "자료"}로 올렸어요.</p>
+            <AudienceCard id={uploaded.id} autoSuggest />
+            <button type="button" className="b1" style={{ flex: "none" }} onClick={() => onDone(`${DOC_TYPE_LABEL[uploaded.doc_type] ?? "자료"}로 올렸어요`)}>완료</button>
+          </>
+        ) : (
+          <>
         {held && (
           <div role="alert" style={{ flex: "none", display: "grid", gap: 6, padding: 14, borderRadius: 14, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
             <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>게시가 보류됐어요</p>
@@ -91,6 +101,8 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
         </label>
         {err && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>{err}</p>}
         <button type="button" className="b1" style={{ flex: "none" }} disabled={!file || !from || up.isPending} onClick={submit}>{up.isPending ? "올리는 중이에요" : "올리기"}</button>
+          </>
+        )}
       </div>
     </>,
     document.querySelector(".v2.v2-in > .scr") ?? document.body,
