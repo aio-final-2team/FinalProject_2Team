@@ -47,7 +47,7 @@ def test_common_separates_today_from_day_the_question_arrived():
     assert "- 글이 온 날: 2026-12-22(화)" in prompt
     assert "- 이 요청의 아이: 새봄이" in prompt
     assert "- 이 아이의 반: 햇님반" in prompt
-    assert "- 이 아이의 나이: 만 5세" in prompt
+    assert "- 이 아이의 나이: 만 5세(흔히 7세 반이라고도 불러요)" in prompt
 
 
 def test_missing_classroom_values_are_unknown_but_missing_keys_are_omitted():
@@ -70,7 +70,7 @@ def test_gather_writer_and_checker_share_card_and_only_writer_checker_get_situat
     assert SITUATION.exists()
     rules = answer._prompt("situation.md", "# 상황 카드 규칙").strip()
     context = ["- 오늘: 2026-12-23(수)", "- 글이 온 날: 2026-12-22(화)", "- 이 요청의 아이: 새봄이",
-               "- 이 아이의 반: 햇님반", "- 이 아이의 나이: 만 5세"]
+               "- 이 아이의 반: 햇님반", "- 이 아이의 나이: 만 5세(흔히 7세 반이라고도 불러요)"]
     gather_system = gathered.calls[0][0]
     gather_payload = gathered.calls[0][1]
     writer_system, writer_payload = writer.calls[0]

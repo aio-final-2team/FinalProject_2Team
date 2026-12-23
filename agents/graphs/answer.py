@@ -169,7 +169,8 @@ def _common(today=None, who=None):
     if "classroom" in (who or {}):
         lines.append(f"- 이 아이의 반: {who['classroom'] or '모름'}")
     if "age_group" in (who or {}):
-        age = f"만 {who['age_group']}세" if who["age_group"] is not None else "모름"
+        # 보호자는 만 5세 반을 '7세 반'이라고도 불러요. 같은 반인 줄 모르면 다른 집 아이 이야기로 보고 막아요.
+        age = f"만 {who['age_group']}세(흔히 {who['age_group'] + 2}세 반이라고도 불러요)" if who["age_group"] is not None else "모름"
         lines.append(f"- 이 아이의 나이: {age}")
     return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(lines))
 
