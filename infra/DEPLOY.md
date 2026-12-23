@@ -112,7 +112,7 @@
 | `PHOTO_HALF_OVER` | 긴 변이 이 픽셀보다 큰 사진은 절반 크기로 풀어서 얼굴을 찾아요 | 기본 2560. 0이면 늘 원래 크기로 풀어요. GPU 서버를 붙였다면 바꾼 뒤 5-8의 `pause`·`publish`도 실행해요 | 서버 `.env.server` |
 | `GPU_LINK_IP` | 이 서버의 사설 주소. 적으면 DB·Redis를 이 주소로도 열어 GPU 서버가 붙어요 | 비우면 GPU 서버를 쓰지 않고 지금과 똑같이 돌아요. 5-8 | 서버 `.env.server` |
 | `GPU_INSTANCE_ID` | 켜고 끌 GPU 서버. 여러 대면 쉼표로 이어요 | 기본 빈 값 | 서버 `.env.server` |
-| `GPU_START_AT`·`GPU_STOP_AFTER` | 사진이 몇 장 밀리면 켜고, 잠잠해진 뒤 몇 초 있다 끌지 | 스크립트 기본값은 100·180이고 팀 서버와 예시 파일은 70·180이에요. 70은 재서 골랐어요([고른 이유](../Docs/Step5/서버_구성을_바꾼_이유.md)) | 서버 `.env.server` |
+| `GPU_START_AT`·`GPU_STOP_AFTER` | 사진이 몇 장 밀리면 켜고, 잠잠해진 뒤 몇 초 있다 끌지 | 기본 70·180. 70은 재서 골랐어요([고른 이유](../Docs/Step5/서버_구성을_바꾼_이유.md)) | 서버 `.env.server` |
 | `GPU_DAILY_MINUTES` | GPU 서버를 하루에 모두 몇 분까지 켤지. 다 쓰면 다음 날까지 기본 서버만 정리해요 | 기본 240 | 서버 `.env.server` |
 | `GROWTH_VIDEO_THREADS` | 성장 영상 하나를 만들 때 쓸 스레드 수 | 기본 1 | 서버 `.env.server` |
 | `DB_POOL_SIZE` | API와 워커가 프로세스마다 DB 연결을 몇 개까지 열어 둘지 | 기본 5, 팀 서버 24. 몰릴 때는 10개를 더 빌려요. 한 작업이 연결을 두 개까지 겹쳐 쓰기도 해서 작업 동시 수를 올리면 같이 올려요. api·worker·worker-media가 각각 이만큼 쓰니 합이 DB 한도(`DB_MAX_CONNECTIONS`)를 넘지 않게 해요 | 서버 `.env.server` |
