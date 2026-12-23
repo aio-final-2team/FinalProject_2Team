@@ -313,11 +313,108 @@ def test_care_only_memo_with_different_request_wording_needs_no_rewrite():
     assert note["end"] == "needs_check" and not any(check["kind"] == "return_limit" for check in note["open_checks"])
 
 
-def test_memo_beyond_care_ignores_time_and_number_only_phrases_and_keeps_unsplit_phrases_together():
+def test_memo_beyond_care_ignores_time_only_but_keeps_observation_in_care_phrase():
     from agents.graphs.daily_note import memo_beyond_care
 
     req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
-    assert not memo_beyond_care("16:00, 5, 오후 4시, 약 먹음 블록 놀이", [req])
+    assert not memo_beyond_care("16:00, 5, 오후 4시", [req])
+    assert memo_beyond_care("약 먹음 블록 놀이", [req])
+
+
+@pytest.mark.parametrize("kind, memo, request_text, care, expected", [
+    ("pickup", "오늘 블록 놀이를 열심히 했어요. 할머니가 하원해요.", "오늘 하원은 할머니가 하세요.", {"pickup_name": "할머니"}, True),
+    ("medication", "점심을 잘 먹었어요, 해열제 1시.", "점심 먹고 해열제 먹여 주세요.", {"medication_name": "해열제", "medication_time": "점심 먹고"}, True),
+    ("medication", "해열제 2.5ml 먹여주세요.", "해열제 2.5 ml 먹여 주세요.", {"medication_name": "해열제", "medication_dose": "2.5 ml"}, False),
+    ("medication", "약 먹고 블록 놀이.", "점심 뒤 약 부탁.", {"medication_name": "약", "medication_time": "점심 뒤"}, True),
+    ("medication", "점심 약 먹음. 블록으로 탑을 쌓음", "점심 뒤 약 부탁", {}, True),
+    ("medication", "약 먹인 뒤 점심밥을 조금 먹음", "점심 뒤 약 부탁", {}, True),
+    ("pickup", "할머니께 인계함. 색종이로 배를 접음", "할머니께 인계 부탁", {}, True),
+    ("medication", "오늘 점심 뒤 약 먹였음", "점심 뒤 약 부탁", {}, False),
+    ("pickup", "오늘 아버지께 인계함", "아버지께 인계 부탁", {}, False),
+    ("medication", "점심 먹고 해열제 5ml", "점심 뒤 해열제 부탁", {"medication_name": "해열제", "medication_dose": "5 ml", "medication_time": "점심 먹고"}, False),
+    ("medication", "16:00, 5, 오후 4시, 약 먹음", "약 부탁", {}, False),
+    ("medication", "약 잘 먹었어요", "약 부탁", {}, False),
+    ("pickup", "할머니가 4시에 데리러 오세요", "할머니 인계 부탁", {"pickup_name": "할머니", "pickup_time": "4시"}, False),
+    ("medication", "해열제 2.5 ml, 점심 먹고 먹여주세요", "투약 부탁", {"medication_name": "해열제", "medication_dose": "2.5 ml", "medication_time": "점심 먹고"}, False),
+    ("medication", "약 먹음 블록 놀이", "약 부탁", {}, True),
+    ("medication", "약 먹음, 블록 놀이", "약 부탁", {}, True),
+    ("pickup", "할머니랑 블록 놀이 하고 하원", "할머니께 하원 부탁", {"pickup_name": "할머니"}, True),
+    ("medication", "약 먹고 밥 잘 먹음", "약 부탁", {}, True),
+    ("medication", "약 먹였는데 열 남", "약 부탁", {}, True),
+    ("medication", "약 안 먹음", "약 부탁", {}, True),
+    ("medication", "약속 이야기를 함", "약 부탁", {}, True),
+    ("medication", "해열제 5. 블록 놀이", "해열제 부탁", {}, True),
+    ("medication", "점심을 잘 먹었어요", "점심 먹고 해열제 먹여 주세요", {}, True),
+    ("pickup", "하원했어요", "하원 부탁", {}, False),
+    ("medication", "해열제 2.5ml.", "해열제 2.5 ml 부탁", {"medication_name": "해열제", "medication_dose": "2.5 ml"}, False),
+    ("medication", "밥을 먹여 줌", "약 부탁", {}, True),
+    ("medication", "투약 완료", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, False),
+    ("medication", "투약 완료함", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, False),
+    ("medication", "약 줌", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, False),
+    ("medication", "점심 식후 해열제 복용 완료", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, False),
+    ("medication", "시럽 먹임", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, False),
+    ("medication", "약 먹여주시기 바랍니다", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, False),
+    ("medication", "약 먹고 토함", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, True),
+    ("medication", "해열제 먹인 뒤 열 내림", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, True),
+    ("medication", "약 먹고 낮잠 잠", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, True),
+    ("medication", "점심 조금 먹음", "점심 먹고 해열제 5ml 먹여주세요", {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후"}, True),
+    ("pickup", "할머니가 데리러 옴", "오늘 4시에 할머니가 데리러 가요", {"pickup_name": "김영희", "pickup_relation": "할머니", "pickup_time": "16:00"}, False),
+    ("pickup", "할머니께서 데리러 오셨어요", "오늘 4시에 할머니가 데리러 가요", {"pickup_name": "김영희", "pickup_relation": "할머니", "pickup_time": "16:00"}, False),
+    ("pickup", "16:00 귀가 완료", "오늘 4시에 할머니가 데리러 가요", {"pickup_name": "김영희", "pickup_relation": "할머니", "pickup_time": "16:00"}, False),
+    ("pickup", "김영희님 인계", "오늘 4시에 할머니가 데리러 가요", {"pickup_name": "김영희", "pickup_relation": "할머니", "pickup_time": "16:00"}, False),
+    ("pickup", "하원 전 넘어짐", "오늘 4시에 할머니가 데리러 가요", {"pickup_name": "김영희", "pickup_relation": "할머니", "pickup_time": "16:00"}, True),
+    ("pickup", "할머니 오셔서 울었음", "오늘 4시에 할머니가 데리러 가요", {"pickup_name": "김영희", "pickup_relation": "할머니", "pickup_time": "16:00"}, True),
+])
+def test_memo_beyond_care_table(kind, memo, request_text, care, expected):
+    from agents.graphs.daily_note import memo_beyond_care
+
+    req = {"request_id": "r1", "type": kind, "text": request_text, "care": care}
+    assert memo_beyond_care(memo, [req]) is expected
+
+
+@pytest.mark.parametrize("recovered", [True, False], ids=["writer-recovers", "return-limit"])
+@pytest.mark.parametrize("case", ["A", "B", "D"])
+def test_checker_false_observation_is_recovered_or_handed_off(case, recovered):
+    cases = {
+        "A": ("pickup", "오늘 하원은 할머니가 하세요.", {"pickup_name": "할머니"},
+              "오늘 블록 놀이를 열심히 했어요. 할머니가 하원해요.", "오늘 블록 놀이를 열심히 했어요."),
+        "B": ("medication", "점심 먹고 해열제 먹여 주세요.", {"medication_name": "해열제", "medication_time": "점심 먹고"},
+              "점심을 잘 먹었어요, 해열제 1시.", "점심을 잘 먹었어요."),
+        "D": ("medication", "점심 뒤 약 부탁.", {"medication_name": "약", "medication_time": "점심 뒤"},
+              "약 먹고 블록 놀이.", "블록 놀이를 했어요."),
+    }
+    kind, text, care, memo, observation = cases[case]
+    req = {"request_id": "r1", "type": kind, "text": text, "care": care}
+    answers = [{"child": None, "requests": []}]
+    if recovered:
+        answers.append({"child": observation, "requests": []})
+    else:
+        answers.extend([{"child": None, "requests": []}] * MAX_RETURNS)
+    writer = Script(*answers)
+    checker = Script(*([{"checks": [], "memo_has_other": False}] * (2 if recovered else MAX_RETURNS + 1)))
+    [note] = draft_daily_notes(payload([kid("a", "가온", memo, [req])]), writer, checker)
+    assert writer.calls == checker.calls == (2 if recovered else MAX_RETURNS + 1)
+    if recovered:
+        assert "child" in keys(note) and note["end"] != "handoff"
+        returns = [step for step in note["trace"] if step["step"] == "return"]
+        assert any("care_memo_left_out" in step["kinds"] for step in returns)
+        assert next(line for line in note["content"]["items"] if line["key"] == "child")["value"] == observation
+    else:
+        assert note["end"] == "handoff" and note["handoff_reason"] == "return_limit"
+        handoff = next(check for check in note["open_checks"] if check["kind"] == "return_limit")
+        assert handoff["item_key"] == "child" and "메모" in handoff["problem"] and "메모" in handoff["action"]
+    care_line = next(line for line in note["content"]["items"] if line["key"] == kind)
+    assert care_line["source"]["request_id"] == "r1"
+
+
+def test_checker_false_w2_c_does_not_rewrite_medication_spacing_difference():
+    req = {"request_id": "r1", "type": "medication", "text": "해열제 2.5 ml 먹여 주세요.",
+           "care": {"medication_name": "해열제", "medication_dose": "2.5 ml"}}
+    writer = Script({"child": None, "requests": []})
+    checker = Script({"checks": [], "memo_has_other": False})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "해열제 2.5ml 먹여주세요.", [req])]), writer, checker)
+    assert writer.calls == checker.calls == 1
+    assert not any(check["item_key"] == "child" for check in note["open_checks"])
 
 
 def test_writer_failure_handoff_reason():
