@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { ToastProvider } from "@/components/Toast";
 import { SessionProvider, useSession } from "./session";
 
@@ -15,7 +14,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={qc}>
       <SessionProvider>
         <Toasts>{children}</Toasts>
-        <ThemeToggle />
+        {/* 떠 있는 화면 모드 버튼은 폰에서 저장·고치기 버튼을 가려서(#569 태웅님 점검) 뺐다. 화면 모드는 선생님 전체, 학부모 내 정보에서 바꾼다 */}
       </SessionProvider>
     </QueryClientProvider>
   );

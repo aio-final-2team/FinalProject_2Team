@@ -121,6 +121,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
     rule: data.rule ? { id: data.rule.id, reasonCode: data.rule.reason_code, text: data.rule.rule_text, status: data.rule.status } : undefined,
     previousText: typeof data.card.draft.previous_text === "string" && data.card.draft.previous_text ? data.card.draft.previous_text : undefined,
     check: data.card.check_result ? { passed: !!data.card.check_result.passed, note: data.card.check_result.note, issues: (data.card.check_result.issues ?? []).map(issueText).filter(Boolean), attempt: data.card.check_result.attempt } : undefined,
+    teacherNote: typeof data.card.draft.teacher_note === "string" && data.card.draft.teacher_note.trim() ? data.card.draft.teacher_note.trim() : undefined,
     warnings: data.warnings ?? [], noEvidence: !!data.card.draft?.no_evidence,
     hasDispatch: data.timeline.some((e) => !!e.detail?.dispatch_id),
     riskReleased: data.card.kind === "consult_slots" && riskReleased(data.timeline),
