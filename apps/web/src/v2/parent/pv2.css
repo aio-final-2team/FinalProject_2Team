@@ -955,7 +955,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .ipost-dots button.on{background:var(--now)}
 @media (min-width:1024px){.pv2.home-wide .h-cal>.between{align-items:baseline}.pv2.home-wide .h-cal>.between .sec{margin:0}}
 /* 12/23 점검: 글 칸은 포커스 때 테두리 위에 한 줄로(두 겹 금지), 모서리는 그대로 */
-.pv2 :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select):focus-visible{outline:2px solid var(--now);outline-offset:-2px}
+.pv2 :where(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select):focus-visible{outline:2px solid var(--now);outline-offset:-2px}
 .pv2 .field :is(input,textarea):focus-visible{outline:0}
 .pv2 .field:focus-within{box-shadow:0 0 0 2px var(--now)}
 /* 팀 부품의 회색 채움 버튼은 흰 바탕 + 테두리로(회색 채움 금지) */

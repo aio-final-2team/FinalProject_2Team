@@ -398,6 +398,8 @@ html.v2-call [data-bottom-bar]{display:none}
 .v2 .cs-drop{transition:background .18s,border-color .18s,color .18s}
 .v2 .cs-drop:hover,.v2 .cs-drop.over{background:var(--tint);border-color:var(--blue)!important}
 .v2 .cs-drop:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+/* 끌어다 놓기는 마우스가 있는 화면에서만 안내한다(폰은 손가락으로 끌어다 놓을 곳이 없다) */
+@media (hover:none){.v2 .cs-dragtip{display:none}}
 .v2 .seg button{transition:background .2s,color .2s,box-shadow .2s}
 .v2 .cs-opt{transition:box-shadow .16s,background .16s,color .16s,transform .14s}
 .v2 .cs-opt:active{transform:scale(.97)}

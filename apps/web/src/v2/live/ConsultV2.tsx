@@ -588,7 +588,7 @@ function RecordFlow({ bookingId }: { bookingId: string }) {
           <p className="fn" style={{ marginBottom: 8 }}>{failed ? failText(n!.failure_reason) : `녹음 파일을 올리면 ${NOTE_AGENT}가 받아쓰고 상담 기록 초안을 만들어요. 보호자에게는 보이지 않아요.`}</p>
           <label className={`cs-drop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); send(e.dataTransfer.files?.[0]); }}
             style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: 20, borderRadius: 14, border: "1.5px dashed var(--line)", color: "var(--blue-ink)", fontWeight: 700, fontSize: 15, cursor: up.isPending ? "default" : "pointer" }}>
-            {Ico.up}{up.isPending ? "올리는 중" : over ? "여기에 놓으세요" : "파일 고르기"}<span className="fn" style={{ fontWeight: 500 }}>mp3 · m4a · wav 1개 · 끌어다 놓아도 돼요</span>
+            {Ico.up}{up.isPending ? "올리는 중" : over ? "여기에 놓으세요" : "파일 고르기"}<span className="fn" style={{ fontWeight: 500 }}>mp3 · m4a · wav 1개<span className="cs-dragtip"> · 끌어다 놓아도 돼요</span></span>
             <input type="file" accept=".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/wav" hidden disabled={up.isPending} onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
           {up.isError && <p className="fn" role="alert" style={{ marginTop: 6 }}>{upErr?.status === 409 ? "지금은 녹음을 올릴 수 없어요. 이미 올린 녹음을 정리하고 있거나 끝난 기록이 있을 수 있어요." : upErr?.status === 422 ? why(upErr, "mp3, m4a, wav 파일 하나만 올릴 수 있어요.") : "올리지 못했어요. 잠시 뒤 다시 해 주세요."}</p>}
