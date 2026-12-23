@@ -436,7 +436,8 @@ class Toolbox:
         result = answer.draft_answer(self.event.body, lambda kind, _: picked if kind == "notice" else [],
                                      SimpleNamespace(json=write), self.trace.model("CHECKER"),
                                      today=self.s.today, reply_card=bool(self.event.request_types),
-                                     explain_conflict=not self.event.request_types, **self.memory)
+                                     explain_conflict=not self.event.request_types,
+                                     **{k: v for k, v in self.memory.items() if k != "child_notes"})
         check = result["check_result"]
         if check["attempt"] == 0:
             self.trace.fallbacks.append({"kind": "draft_answer", "reason": check["issues"][0]["problem"],

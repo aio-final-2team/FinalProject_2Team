@@ -94,7 +94,7 @@ export default function PhotosV2() {
   const [view, setView] = useState<number | null>(null);
   const [q] = useSearchParams();
   const nav = useNavigate();
-  const fromFeed = q.get("feed") === "1";
+  const fromFeed = false; /* 12/23 반 피드 올리기를 숨겨서 ?feed=1로 시트를 열지 않는다 */
   const destinationStep = q.get("step") === "destination";
   const destinationRef = useRef<HTMLElement>(null);
   useEffect(() => { void day.refetch(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- 얼굴 확인에서 돌아오면 새로 받는다
@@ -215,7 +215,7 @@ export default function PhotosV2() {
             <div role="group" aria-label="보낼 곳" style={{ display: "grid", gap: 8, paddingBottom: 12 }}>
               {([
                 { k: "home" as const, t: "가정에 보내기", who: "사진 속 아이 가정만 봐요", n: sendable.length ? `${sendable.length}장` : "사진 없음", ok: sendable.length > 0 },
-                { k: "feed" as const, t: "반 피드에 올리기", who: "반 보호자 모두 봐요", n: usable.length ? `${usable.length}장` : "사진 없음", ok: usable.length > 0 },
+                /* 12/23 반 피드는 보호자끼리만 보는 서버 규칙이라 선생님은 올릴 수 없다(403). 올리기 칸은 숨긴다 */
               ]).map((o) => (
                 <button key={o.k} type="button" disabled={!o.ok} onClick={() => openSheet(o.k)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: "var(--card)", boxShadow: "inset 0 0 0 1.5px var(--btn2)", ...dimIf(o.ok) }}>
                   <div className="f1" style={{ minWidth: 0 }}>

@@ -351,9 +351,11 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         );
       })()}
       {!director && isOpen && c.teacherNote && (
-        <div className="grid gap-1 rounded-2xl bg-card px-4 py-3">
-          <p className="text-footnote font-bold text-ink2">AI 메모(확인 전)</p>
+        /* 12/23 성주 C안: 새 받은함과 같은 묶음 상자(이유 제목 + 메모 + 확인 전 안내) */
+        <div className="grid gap-1 rounded-2xl border border-[color-mix(in_srgb,var(--lav)_32%,transparent)] bg-card px-4 py-3">
+          <p className="text-callout font-bold text-[var(--lav)]">{(c.check && !c.check.passed && c.check.issues?.[0] ? c.check.issues[0].replace(/^[^:]{1,8}:\s*/, "") : "AI 메모").replace(/[.。]\s*$/, "")}</p>
           <p className="whitespace-pre-line text-callout text-ink text-pretty">{c.teacherNote}</p>
+          <p className="mt-1 text-footnote text-ink2">AI 메모 · 확인 전이에요. 보호자에게는 보이지 않아요.</p>
         </div>
       )}
 
