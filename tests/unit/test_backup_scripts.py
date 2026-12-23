@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 import fcntl
+import gzip
 import hashlib
 import json
 import os
@@ -19,7 +20,8 @@ echo "docker $*" >> "$CALL_LOG"
 if [[ -n "$FAIL" && "$*" == *"$FAIL"* ]]; then exit 42; fi
 case "$*" in
   *"config --format json"*) echo '{json.dumps(CONFIG)}' ;;
-  *"ps --services"*) printf 'api\\napi2\\nworker\\nworker-media\\nbeat\\nweb\\ndb\\n' ;;
+  *"--status running"*) [[ -n "${{DOWN:-}}" ]] || printf 'api\\napi2\\nworker\\nworker-media\\nbeat\\nweb\\ndb\\n' ;;
+  *"--services"*) printf 'api\\napi2\\nworker\\nworker-media\\nbeat\\nweb\\ndb\\n' ;;
   *pg_dump*) echo "-- dump" ;;
   *"--entrypoint tar"*) exit ${{TAR:-0}} ;;
   *alembic_version*) echo 0010 ;;
@@ -76,22 +78,50 @@ def test_restore_stops_at_the_failing_step(tmp_path):
     backup = backup_folder(tmp_path / "backups" / "20261123T050000Z")
     result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail=" stop ")
     assert result.returncode == 42
-    assert "after_restore export --since 2026-11-23T05:00:00Z" in calls and "stop api api2 worker worker-media beat" in calls
-    assert "DROP DATABASE" not in calls and " start " not in calls
+    assert "stop api api2 worker worker-media beat" in calls and "after_restore" not in calls
+    assert "DROP DATABASE" not in calls
+
+
+def test_restore_reads_changes_after_everyone_stopped_and_starts_them_again_if_it_cannot(tmp_path):
+    # 뽑은 뒤에 지운 글은 다시 보이게 돼요. 그래서 먼저 멈추고 뽑아요.
+    backup = backup_folder(tmp_path / "backups" / "20261123T050000Z")
+    calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail="DROP DATABASE")[1]
+    assert calls.index(" stop api ") < calls.index("after_restore export --since 2026-11-23T05:00:00Z") < calls.index("DROP DATABASE")
+    assert " start " not in calls  # DB를 건드린 뒤에는 켜지 않아요
+    for path in backup.glob("reapply-*"):
+        path.unlink()
+    result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail="after_restore export")
+    assert result.returncode == 42 and "DROP DATABASE" not in calls
+    assert calls.splitlines()[-1].endswith(" start api api2 worker worker-media beat") and not list(backup.glob("reapply-*.json"))
+
+
+def test_restore_again_needs_the_changes_already_read_and_starts_everyone(tmp_path):
+    backup = backup_folder(tmp_path / "backups" / "20261123T050000Z")
+    (backup / "db.sql.gz").write_bytes(gzip.compress(b"-- dump"))
+    meta = json.loads((backup / "meta.json").read_text())
+    meta["sha256"]["db.sql.gz"] = hashlib.sha256((backup / "db.sql.gz").read_bytes()).hexdigest()
+    (backup / "meta.json").write_text(json.dumps(meta))
+    made = backup / "reapply-20261124T000000Z.json"
+    made.write_text("{}")
+    result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", DOWN="1")
+    assert result.returncode == 1 and f"REAPPLY_FILE={made}" in result.stderr and " stop " not in calls
+    # 지난번에 멈춘 채라 도는 서비스가 없어도 끝나면 켜요.
+    result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", DOWN="1", REAPPLY_FILE=str(made))
+    assert result.returncode == 0 and calls.splitlines()[-1].endswith(" start api api2 worker worker-media beat"), result.stderr
 
 
 def test_restore_stops_when_current_db_is_unreadable_unless_skip_export(tmp_path):
     backup = backup_folder(tmp_path / "backups" / "20261123T050000Z")
     result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail="alembic_version")
     assert result.returncode == 1 and "SKIP_EXPORT=1" in result.stderr
-    assert "after_restore" not in calls and " stop " not in calls and "DROP DATABASE" not in calls
-    # SKIP_EXPORT=1이면 export 없이 2단계로 넘어간다. 2단계를 일부러 실패시켜 거기까지 간 것만 본다.
-    result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail=" stop ",
+    assert "after_restore" not in calls and calls.splitlines()[-1].endswith(" start api api2 worker worker-media beat") and "DROP DATABASE" not in calls
+    # SKIP_EXPORT=1이면 export 없이 3단계로 넘어간다. 3단계를 일부러 실패시켜 거기까지 간 것만 본다.
+    result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail="DROP DATABASE",
                         SKIP_EXPORT="1")
     assert result.returncode == 42 and "stop api api2 worker worker-media beat" in calls
     assert "alembic_version" not in calls and "after_restore" not in calls
     dry_run = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", SKIP_EXPORT="1")[0].stdout
-    assert "== 1. 지금 DB에서 백업 뒤 변경 뽑기 (SKIP_EXPORT=1이라 건너뜀)" in dry_run
+    assert "== 2. 지금 DB에서 백업 뒤 변경 뽑기 (SKIP_EXPORT=1이라 건너뜀)" in dry_run
 
 
 def test_restore_refuses_a_missing_reapply_file_before_touching_anything(tmp_path):
@@ -125,9 +155,11 @@ def test_backup_survives_photos_changing_while_it_reads(tmp_path, code, kept):
     assert (result.returncode == 0) == kept and len(list(root.iterdir())) == kept
 
 
-def test_restore_waits_for_a_running_deploy(tmp_path):
+def test_backup_and_restore_wait_for_a_running_deploy(tmp_path):
     backup = backup_folder(tmp_path / "backups" / "20261123T050000Z")
     with open_lock():
+        result, calls = run(tmp_path, "backup.sh", tmp_path / "server.env", BACKUP_DIR=str(tmp_path / "new"), LOCK_WAIT="0")
+        assert result.returncode == 1 and "안 끝나서" in result.stderr and "pg_dump" not in calls and not (tmp_path / "new").exists()
         result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", LOCK_WAIT="0")
         assert result.returncode == 1 and "안 끝나서" in result.stderr and " stop " not in calls and "DROP DATABASE" not in calls
         assert run(tmp_path, "restore.sh", backup, tmp_path / "server.env", LOCK_WAIT="0")[0].returncode == 0  # 할 일만 볼 때는 기다리지 않아요

@@ -16,8 +16,9 @@ for type in "$@"; do # 끄기 전에 이 서버가 있는 자리(가용 영역)�
         { echo "$zone에 없는 기종이에요: $type" >&2; exit 1; }
 done
 # shellcheck disable=SC2029
-ssh "$target" "set -e; $dir; test -s '$env_name'; [ -e .env.server.before-resize ] || cp -p .env.server .env.server.before-resize
-    sudo systemctl disable --now yuchion-gpu-switch || true; rm -f /srv/yuchion-gpu/ready"
+ssh "$target" "set -e; cd ~/yuchion; . infra/team-server/lock.sh; $dir; test -s '$env_name'; [ -e .env.server.before-resize ] || cp -p .env.server .env.server.before-resize
+    sudo systemctl disable --now yuchion-gpu-switch || true; rm -f /srv/yuchion-gpu/ready
+    setsid sleep 600 >/dev/null 2>&1 </dev/null &" # 서버가 꺼질 때까지 잠금을 쥐고 있어서 그사이 배포가 시작되지 않아요
 aws ec2 stop-instances --instance-ids "$id" ${gpu//,/ } --query 'StoppingInstances[].[InstanceId,CurrentState.Name]' --output text
 aws ec2 wait instance-stopped --instance-ids "$id" # GPU 서버는 다 꺼지는 데 6분쯤 걸려서 기다리지 않아요
 ok='' tries=0
@@ -33,9 +34,9 @@ until ssh -o ConnectTimeout=5 "$target" true 2>/dev/null; do
     sleep 5
 done
 # shellcheck disable=SC2029
-ssh "$target" "set -e; $dir; cp -p '$env_name' .env.server; cd ~/yuchion
+ssh "$target" "set -e; cd ~/yuchion; . infra/team-server/lock.sh; $dir; cp -p '$env_name' .env.server; cd ~/yuchion
     infra/team-server/compose.sh up -d --no-build
     if [ $switch = on ]; then infra/gpu-worker/share.sh publish; sudo systemctl enable --now yuchion-gpu-switch; fi
-    url=http://127.0.0.1:\$(sed -n 's/^SERVER_API_PORT=//p' infra/team-server/.env.server)/health
+    port=\$(sed -n 's/^SERVER_API_PORT=//p' infra/team-server/.env.server); url=http://127.0.0.1:\${port:-18000}/health
     for i in \$(seq 60); do curl -fsS -m 5 -o /dev/null \$url 2>/dev/null && exit; sleep 5; done; echo 'API가 5분 안에 안 떴어요' >&2; exit 1"
 echo "$ok 로 바꿨어요. GPU 켜고 끄기: $switch"

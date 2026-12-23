@@ -67,6 +67,7 @@ def test_extra_reply_keeps_request_audit_context(monkeypatch):
         return dict(text="[TEST] 초안")
 
     monkeypatch.setattr(entry, "mask_nested", lambda value: value)
+    monkeypatch.setattr(entry.supervisor, "scoped_model", lambda model, req: model)
     monkeypatch.setattr("agents.graphs.answer.write_answer", write)
     result = entry._extra_reply(event, WorkItem(1, "inquiry", (0, len(req["body"]))), [])
     assert result.cards[0].payload["text"] == "[TEST] 초안"

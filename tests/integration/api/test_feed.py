@@ -1,6 +1,7 @@
 """[제안] T54·AC-06: 같은 HTTP 계약을 mock·임시 PostgreSQL에서 검사해요."""
 
 import json
+import re
 from io import BytesIO
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
@@ -1320,7 +1321,11 @@ def test_missed_empty_range_masking_cache_and_separate_guardian_read(client, par
     assert result["post_count"] == 1 and result["status"] == "ok" and len(result["summary"]) == 3
     assert len(calls) == 1 and "아이 이름은 그대로" in calls[0][0] and "다른 집 사정" in calls[0][0]
     payload = calls[0][1]["posts"]
-    assert len(payload) == 1 and payload[0]["body"] == "[TEST] 하늘이 [전화번호] [이메일] [주민등록번호] [계좌번호]"
+    sent = payload[0]["body"]
+    if mode == "db":  # 실제 원 명부의 이름은 자리표로 바꿔 보내요.
+        assert "하늘" not in sent
+        sent = re.sub(r"⟪아이\d+⟫", "하늘", sent)
+    assert len(payload) == 1 and sent == "[TEST] 하늘이 [전화번호] [이메일] [주민등록번호] [계좌번호]"
     assert client.get(url, headers=parent).json() == result and len(calls) == 1
     missed_post(mode)
     assert client.get(url, headers=parent).json()["post_count"] == 2 and len(calls) == 2

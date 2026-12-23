@@ -273,8 +273,8 @@ def _extra_reply(event, item, sources):
         body = supervisor.safe_body(req["body"])[slice(*item.evidence_span)]
         req.update(body=body, type=item.work_type)
         candidates = reply_service._candidates(conn, event.scope, req, sources)
-    draft = answer.write_answer(body, mask_nested(candidates), reply_service._Model("DOCUMENT"),
-                                reply_service._Model("CHECKER"), today=event.scope.today,
+    writer, checker = (supervisor.scoped_model(reply_service._Model(role), req) for role in ("DOCUMENT", "CHECKER"))
+    draft = answer.write_answer(body, mask_nested(candidates), writer, checker, today=event.scope.today,
                                 who=documents.request_who(req), reply_card=True)
     return RoleResult(item, (CardDraft("reply_draft", item.work_type, dict(draft, text=answer.card_text(draft))),))
 
