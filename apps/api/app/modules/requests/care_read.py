@@ -45,16 +45,20 @@ def _squeeze(value):
     return re.sub(r"\s+", "", value)
 
 
-def _quoted(value, source):
+def _quoted(value, body):
     """값이 글에 글자 그대로 있는지. 숫자나 단위를 잘라 온 인용은 다른 값이라 받지 않아요.
-    "2.5ml"에서 "5ml"(앞을 자름)·"2.5"(단위를 뗌)·"2.5m"(단위 중간)은 모두 버려요. 투약 용량은 단위까지 원문 그대로여야 해요."""
+    "2.5ml"에서 "5ml"(앞을 자름)·"2.5"(단위를 뗌)·"2.5m"(단위 중간)은 모두 버려요. 투약 용량은 단위까지 원문 그대로여야 해요.
+    잘렸는지는 띄어쓰기가 있는 원문에서 봐요. "12ml 12시 30분"처럼 띄어쓰기로 나뉜 두 값은 잘린 값이 아니에요."""
     value, start = _squeeze(value), 0
+    places = [i for i, char in enumerate(body) if not char.isspace()]
+    source = "".join(body[i] for i in places)
     while (at := source.find(value, start)) >= 0:
-        before, after = source[:at], source[at + len(value):]
-        cut_front = _plain(value[0]) and re.search(r"[0-9A-Za-z][.,]?$", before)
-        # 숫자로 끝난 값 바로 뒤에 글자가 붙어 있으면(ml·포·시) 단위나 낱말을 뗀 거예요
-        cut_back = (value[-1].isdigit() and after[:1].isalnum()) or (
-            _plain(value[-1]) and re.match(r"[.,]?[0-9A-Za-z]", after))
+        before, after = body[:places[at]], body[places[at + len(value) - 1] + 1:]
+        # 띄어 써도 앞이 숫자면("2. 5ml") 한 값일 수 있고, 숫자로 끝난 값 뒤의 글자("2.5 ml")는 뗀 단위일 수 있어 버려요
+        cut_front = _plain(value[0]) and re.search(r"[0-9A-Za-z][.,]?\Z|[0-9][.,]?\s+\Z", before)
+        # "12:30에"처럼 시:분은 그 자체로 끝난 값이라 뒤의 조사를 단위로 보지 않아요
+        unit = value[-1].isdigit() and not re.search(r"(?<!\d)\d{1,2}:\d{2}$", value) and after.lstrip()[:1].isalnum()
+        cut_back = unit or (_plain(value[-1]) and re.match(r"[.,]?[0-9A-Za-z]", after))
         if not cut_front and not cut_back:
             return True
         start = at + 1
@@ -63,14 +67,13 @@ def _quoted(value, source):
 
 def quoted_values(body, proposal, fields):
     """AI 제안 가운데 보호자 글에 글자 그대로 있는 값만 남겨요(띄어쓰기 차이만 허용)."""
-    source = _squeeze(body)
     values = {}
     for key in fields:
         value = proposal.get(key) if isinstance(proposal, dict) else None
         if not isinstance(value, str):
             continue
         value = " ".join(value.split())
-        if value and len(value) <= VALUE_MAX and _quoted(value, source) and not SENSITIVE.search(value):
+        if value and len(value) <= VALUE_MAX and _quoted(value, body) and not SENSITIVE.search(value):
             values[key] = value
     return values
 
