@@ -83,6 +83,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const care = d?.care ?? null;
   const careEditable = isCare && !!care && (r?.status === "received" || r?.status === "assigned");
   const cancelled = isCare && r?.status === "rejected" && term(r.status_label) === "취소함";
+  const consultCancel = d?.consultation?.cancellations?.at(-1);
   const chosen = d?.consultation?.slots.filter((x) => x.status === "chosen_by_parent") ?? [];
   const booking = d?.consultation?.booking ?? null;
   /* AI가 요청을 정리해 담임에게 넘기기 전(received·classified). 투약·귀가는 AI를 거치지 않는다 */
@@ -189,7 +190,9 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
             {thinking && <BuddyThinking label="선생님께 전하고 있어요" />}
 
             {/* 처리할 수 없는 요청(보호자가 취소한 것 제외): 선생님이 남긴 이유를 그대로 전한다 */}
-            {r.status === "rejected" && !cancelled && <BuddyLine>선생님이 이 요청은 처리하기 어렵대요.{d.rejection?.reason_text ? <><br />“{d.rejection.reason_text}”</> : null}</BuddyLine>}
+            {/* #681 태웅님 4번: 취소한 상담은 서버가 주는 취소 이유(consultation.cancellations)를 그대로 보여 준다 */}
+            {r.status === "rejected" && !cancelled && consultCancel && <BuddyLine>{consultCancel.cancelled_by === "teacher" ? "선생님이 상담을 취소했어요." : "상담을 취소했어요."}{consultCancel.reason ? <><br />“{consultCancel.reason}”</> : null}</BuddyLine>}
+            {r.status === "rejected" && !cancelled && !consultCancel && <BuddyLine>선생님이 이 요청은 처리하기 어렵대요.{d.rejection?.reason_text ? <><br />“{d.rejection.reason_text}”</> : null}</BuddyLine>}
 
             {/* 상담: 시간 고르기는 칩, 고른 시간은 내 말풍선, 확정은 버디 */}
             {r.type === "consultation" && d.consultation && <ConsultSlots requestId={requestId ?? ""} status={r.status} consultation={d.consultation} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}

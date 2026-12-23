@@ -103,7 +103,10 @@ export function ConsultV2() {
             <span className="ctoday-go">들어가기 전에 확인하기</span>
           </Link>
         )}
-        {reqs.isPending ? <div className="skel" /> : (
+        {reqs.isPending ? <div className="skel" /> : reqs.isError ? (
+          /* #681 태웅님 2번: 못 불러왔을 때 "진행 중인 상담이 없어요"로 보이지 않게, 요청 화면과 같은 안내 */
+          <div className="card"><h3>상담을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></div>
+        ) : (
           <>
             {todo.length > 0 && <section className="grp" aria-labelledby="cs-todo"><h2 className="sec" id="cs-todo">할 일</h2>{rows(todo, toReq)}</section>}
             {booked.length > 0 && <section className="grp" aria-labelledby="cs-booked"><h2 className="sec" id="cs-booked">예정</h2>{rows(booked, (r) => `/parent/consultations/${r.id}/room`)}</section>}

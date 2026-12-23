@@ -153,7 +153,8 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
             : <button type="button" className="cbtn main" onClick={enter} disabled={join.isPending}>{Ic.video}{join.isPending ? "들어가는 중" : "들어가기"}</button>}
           {talk}
         </div>
-        {join.isError && !err && <p className="cnote" role="alert">들어가지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
+        {/* #681 태웅님 3번: 403·409는 위에서 따로 안내하고, 서버 오류(500)·연결 끊김은 여기서 알린다 */}
+        {join.isError && err?.status !== 403 && err?.status !== 409 && <p className="cnote" role="alert">들어가지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
       </main>
     </>
   );

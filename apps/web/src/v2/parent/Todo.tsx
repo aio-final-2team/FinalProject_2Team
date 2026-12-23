@@ -79,7 +79,7 @@ export function splitByStatus(rs: RequestSummary[]) {
 
 /** 오늘 확인할 일: 오늘 하원·투약 칸 + 보호자 차례인 요청(같은 일은 한 줄로 묶음). 홈과 웹 오른쪽 칸이 같이 쓴다 */
 export function TodayTodo({ className = "", rail = false }: { className?: string; rail?: boolean }) {
-  const { actNow: all, items } = useTodayRequests();
+  const { actNow: all, items, reqs } = useTodayRequests();
   const acts = all.filter((r) => r.type !== "medication" && r.type !== "pickup");
   const careOf = (type: "pickup" | "medication") => {
     const list = items.filter((r) => r.type === type && !ENDED.has(r.status) && (r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
@@ -90,6 +90,13 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   const groups = new Map<string, RequestSummary[]>();
   for (const r of acts) { const k = `${r.type}|${r.next_action}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
+  /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
+  if (reqs.isError) return (
+    <section className={`grp ${className}`} aria-labelledby={id}>
+      <h2 className="sec" id={id}>오늘 확인할 일</h2>
+      <div className="card"><p className="muted" style={{ margin: 0 }}>확인할 일을 불러오지 못했어요</p><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></div>
+    </section>
+  );
   if (!careKinds.length && !groups.size) {
     return rail ? <section className="grp" aria-labelledby={id}><h2 className="sec" id={id}>오늘 확인할 일</h2><p className="rail-none">지금 확인할 일이 없어요</p></section> : null;
   }
