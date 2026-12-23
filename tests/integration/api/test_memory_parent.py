@@ -25,7 +25,7 @@ def save(mode, candidates, body=None, existing=(), **changes):
     return req
 
 
-def confirmed(mode, child_id):
+def confirmed_notes(mode, child_id):
     """보호자가 확인해 지금 유효한 돌봄 메모예요."""
     from sqlalchemy import text
     if mode == 'db':
@@ -44,7 +44,7 @@ PREF = dict(kind='preference', content='평소 상담은 오후 4시 이후를 �
 def test_memory_parent_pending_dedupe_and_preference(memory_backend):
     req = save(memory_backend, [CARE, PREF])
     save(memory_backend, [CARE, PREF])
-    assert confirmed(memory_backend, req['child_id']) == []
+    assert confirmed_notes(memory_backend, req['child_id']) == []
     if memory_backend == 'db':
         from sqlalchemy import text
         with transaction() as c:
@@ -105,10 +105,10 @@ def test_memory_parent_confirmation_discard_delete(client,parent,parent_other,te
     assert client.post(path,headers=teacher,json={'decision':'remember'}).status_code==403
     confirmed=client.post(path,headers=parent,json={'decision':'remember'})
     assert confirmed.status_code==200 and confirmed.json()['confirmed_at']
-    assert confirmed(memory_backend,req['child_id'])==[CARE]
+    assert confirmed_notes(memory_backend,req['child_id'])==[CARE]
     assert client.post(path,headers=parent,json={'decision':'discard'}).status_code==409
     assert client.delete(f'/api/v1/memories/{mid}',headers=parent).status_code==204
-    assert not confirmed(memory_backend,req['child_id'])
+    assert not confirmed_notes(memory_backend,req['child_id'])
     assert client.post(path,headers=parent,json={'decision':'remember'}).status_code==404
     save(memory_backend,[CARE])
     mid=client.get('/api/v1/memories?kind=care_note',headers=parent).json()['items'][0]['id']
@@ -117,7 +117,7 @@ def test_memory_parent_confirmation_discard_delete(client,parent,parent_other,te
     row=client.get('/api/v1/memories?kind=care_note',headers=parent).json()['items'][0]
     assert row['content']=='' and row['structured']=={} and row['confirmed_at'] is None
     assert client.post(path,headers=parent,json={'decision':'remember'}).status_code==409
-    assert not confirmed(memory_backend,req['child_id'])
+    assert not confirmed_notes(memory_backend,req['child_id'])
 
 
 def test_memory_saved_answer_toggle_scope_and_invalidation(client,teacher,teacher_other,director,parent,saved_case):
@@ -229,9 +229,9 @@ def test_care_update_only_after_confirmation(client, parent, memory_backend, cho
     save(memory_backend, [dict(NEW_CARE, replaces=old["id"])], NEW_CARE["content"], [old])
     new, history = listed(client, parent)
     assert new["structured"]["replaces"] == old["id"] and new["confirm_status"] == "pending"
-    assert confirmed(memory_backend, seed.CHILD) == [CARE]
+    assert confirmed_notes(memory_backend, seed.CHILD) == [CARE]
     assert decide(client, parent, new, choice).status_code == 200
-    assert confirmed(memory_backend, seed.CHILD) == [NEW_CARE if choice == "remember" else CARE]
+    assert confirmed_notes(memory_backend, seed.CHILD) == [NEW_CARE if choice == "remember" else CARE]
     after = listed(client, parent)[1]
     if choice == "remember":
         assert after["structured"]["superseded_by"] == new["id"]
