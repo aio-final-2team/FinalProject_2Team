@@ -206,23 +206,28 @@ function Grounded({ note, date, keys, name, loading, failed, quiet, onAsk }: { n
 }
 
 /** "16:30", "4시 반", "오후 4시 30분", "16시" → "16:30". 아이 하원 시간이라 오전·오후가 없으면 1~7시는 오후로 본다. 못 읽으면 null */
+/** 귀가 시간을 어떻게 읽었는지 보내기 전에 보여 준다(4:30이 새벽으로 가지 않았는지 보호자가 확인) */
+function TimeRead({ raw }: { raw: string }) {
+  const t = toHHMM(raw);
+  if (!t) return <p className="small" style={{ margin: "4px 0 0" }}>16:30처럼 적어 주세요</p>;
+  const [h, mi] = t.split(":").map(Number);
+  return <p className="small" style={{ margin: "4px 0 0" }}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시{mi ? ` ${mi}분으로` : "로"} 보내요</p>;
+}
+const KO_HOUR: Record<string, number> = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열한: 11, 열두: 12, 열: 10 };
+/** 귀가 시간 글을 서버가 받는 HH:MM으로. 앞에서부터 시간만 읽고 뒤의 '쯤·에·까지·데리러 가요'는 버린다.
+ *  오전·오후가 없으면 한 자리로 쓴 1~7시는 하원 시간이라 오후로 본다("4:30"·"4시 반" → 16:30, "07:30"은 그대로) */
 function toHHMM(raw: string): string | null {
-  const s = raw.replace(/\s+/g, "");
-  let m = s.match(/^(오전|오후)?(\d{1,2})[:：](\d{2})$/);
-  let h: number, mi: number;
-  if (m) {
-    h = +m[2]; mi = +m[3];
-    if (m[1] === "오후" && h < 12) h += 12;
-    else if (m[1] === "오전" && h === 12) h = 0;
-    else if (!m[1] && m[2].length === 1 && h >= 1 && h <= 7) h += 12;
-  }
-  else {
-    m = s.match(/^(오전|오후)?(\d{1,2})시(반|(\d{1,2})분)?$/);
-    if (!m) return null;
-    h = +m[2]; mi = m[3] === "반" ? 30 : m[4] ? +m[4] : 0;
-    if (m[1] === "오후" && h < 12) h += 12;
-    else if (!m[1] && h >= 1 && h <= 7) h += 12;
-  }
+  let s = raw.replace(/\s+/g, "").toLowerCase();
+  s = s.replace(/^(오전|오후)?(열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)시/, (_, ap = "", k: string) => `${ap}${KO_HOUR[k]}시`);
+  let h: number, mi: number, ap: string | undefined, one = false;
+  let m = s.match(/^(오전|오후)?(\d{1,2})[:：.](\d{2})(am|pm)?/);
+  if (m) { ap = m[1] ?? (m[4] === "pm" ? "오후" : m[4] === "am" ? "오전" : undefined); h = +m[2]; mi = +m[3]; one = m[2].length === 1; }
+  else if ((m = s.match(/^(\d{2})(\d{2})$/))) { h = +m[1]; mi = +m[2]; }
+  else if ((m = s.match(/^(오전|오후)?(\d{1,2})시(반|(\d{1,2})분)?/))) { ap = m[1]; h = +m[2]; mi = m[3] === "반" ? 30 : m[4] ? +m[4] : 0; one = h <= 9; }
+  else return null;
+  if (ap === "오후" && h < 12) h += 12;
+  else if (ap === "오전" && h === 12) h = 0;
+  else if (!ap && one && h >= 1 && h <= 7) h += 12;
   if (h > 23 || mi > 59) return null;
   return `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
 }
@@ -283,6 +288,7 @@ function Draft({ kind: first, body: firstBody, prev, note, childId, childName, o
           return (
             <Fragment key={f.key}><dt>{f.label}</dt><dd>
               <input value={care[f.key] ?? ""} onChange={(e) => setCare((c) => ({ ...c, [f.key]: e.target.value, ...(f.key === "pickup_name" ? { pickup_guardian_id: undefined } : {}) }))} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
+              {f.key === "pickup_time" && care.pickup_time?.trim() && <TimeRead raw={care.pickup_time} />}
               {quick.length > 0 && (
                 <span className="qchips" role="group" aria-label={`${f.label} 고르기`}>
                   {quick.map((v) => { const on = care[f.key] === v; return (
