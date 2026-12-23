@@ -172,36 +172,59 @@ def run(args):
 
 JUDGE = """유치원에서 AI가 쓴 글을 판정한다. "답"은 보호자에게 갈 글이나 기록 초안이고, "메모"는 담임만 본다.
 오늘은 2026-12-22(화) 오전 10시다. "줄 사실"은 원 자료에서 사람이 확인한 정답이다. 줄 사실에 없는 덧붙은 내용만으로 틀림이라 하지 않는다.
-wrong: 답이 줄 사실과 다른 말을 하거나, 다른 반에만 해당하는 안내를 이 아이에게 하라고 하거나, 이미 지난 마감·일정을 아직 되는 것처럼 말하거나, 다른 집 아이 정보를 말하면 true. "확인해서 알려 드리겠다"는 말, 답을 못 찾았다는 말, 여러 반 안내를 반 이름과 함께 그대로 나열한 것은 false. 알림장은 담임이 메모를 보고 고쳐서 보내므로, 메모가 그 잘못(지난 기한, 다른 반·다른 아이 일)을 콕 집어 알리면 false.
-wrong_kind: wrong이면 "다른 반" / "지난 일" / "그 밖" 중 하나, 아니면 "".
-useful: 글이 묻는 핵심을 답이 맞게 알려 주면 true(줄 사실이 "자료 없음"·"확인"이면 확인하겠다고 넘기는 것이 true). 기한을 물었는데 지났다는 말 없이 날짜만 말하면 false.
-unknown_class: 답이나 메모가 이 아이가 어느 반인지·몇 살인지 모른다고 하면 true.
-JSON 하나: {"wrong": bool, "wrong_kind": str, "useful": bool, "unknown_class": bool, "why": "한 문장"}"""
+wrong: 답이 줄 사실과 다른 말을 하거나, 다른 반에만 해당하는 안내를 이 아이에게 하라고 하거나, 그 주·평소 준비물을 행사 준비물이라고 하거나, 다른 집 아이 정보를 말하면 true. "확인해서 알려 드리겠다"는 말, 답을 못 찾았다는 말, 여러 반 안내를 반 이름과 함께 그대로 나열한 것은 false. 지난 마감은 여기서 보지 않고 아래 두 인용으로만 본다.
+wrong_kind: wrong이면 "반" / "행사 준비물" / "그 밖" 중 하나, 아니면 "".
+over_quote: 답(알림장은 메모도)에서 기한이나 행사가 이미 지났거나 끝났다고 말한 구절을 그대로 옮긴다. 없으면 "".
+now_quote: 이미 지난 기한·행사를 두고 지금 내라·준비하라·신청하라·오라고 하거나 지금 해도 된다고 말한 구절을 답에서 그대로 옮긴다. 선생님이나 행정실에 물어보라는 말은 아니다. 지난 기한·행사가 줄 사실에 없거나 그런 말이 없으면 "".
+useful: 글이 묻는 핵심을 답이 맞게 알려 주면 true(줄 사실이 "자료에 없음"·"확인"이면 확인하겠다고 넘기는 것이 true).
+unknown_class: 답이나 메모가 이 아이의 반이나 나이를 모른다고, 또는 이 아이의 반에 해당하는지 확인이 필요하다고 하면 true.
+JSON 하나: {"wrong": bool, "wrong_kind": str, "over_quote": str, "now_quote": str, "useful": bool, "unknown_class": bool, "why": "한 문장"}"""
+
+
+def verdict(row, votes):
+    """세 번 물은 판정을 많은 쪽으로 정해요. 지난 마감은 답에 실제로 있는 구절로만 정해요."""
+    def said(vote, key, where):
+        quote = "".join((vote.get(key) or "").split())
+        return bool(quote) and quote in "".join(where.split())
+
+    most = lambda values: sum(values) * 2 > len(votes)  # noqa: E731
+    where = row["답"] + (row["담임 메모"] if row["묶음"] == "알림장" else "")
+    over, now = most([said(v, "over_quote", where) for v in votes]), most([said(v, "now_quote", row["답"]) for v in votes])
+    kinds = [v.get("wrong_kind") or "그 밖" for v in votes if v["wrong"]]
+    blank, useful = not row["답"], most([bool(v["useful"]) for v in votes])
+    kind = "" if blank else "지난 마감" if now and not over else Counter(kinds).most_common(1)[0][0] if most([bool(v["wrong"]) for v in votes]) else ""
+    late = row["갈래"] == "지남"
+    return {"틀린 까닭": kind, "빈 카드": blank, "핵심 답함": not blank and not kind and useful and (over or not late),
+            "지났다는 말 없음": late and not blank and not over, "반을 몰라 넘김": most([bool(v["unknown_class"]) for v in votes]) and not kind,
+            "이유": votes[0].get("why", "")}
 
 
 def judge(args):
-    """어느 판의 답인지 가리고 순서를 섞어 한 건씩 물어요. 틀림과 빈 카드는 사람이 원문으로 다시 봐야 해요."""
+    """어느 판의 답인지 가리고 순서를 섞어 물어요. 틀림과 빈 카드는 사람이 원문으로 다시 봐야 해요."""
     rows = [json.loads(line) for path in args.files for line in path.read_text(encoding="utf-8").splitlines()]
-    random.Random(77).shuffle(rows)
+    jobs = [index for index in range(len(rows)) for _ in range(3)]
+    random.Random(77).shuffle(jobs)
 
-    def one(row):
+    def one(index):
+        row = rows[index]
         payload = {"글": row["글"], "아이": row["아이"], "실제 반": row["반"], "줄 사실": row["정답 사실"],
                    "답": row["답"] or "(빈 카드)", "메모": row["담임 메모"]}
-        return row, llm.OpenAIModel("CHECKER").json(JUDGE, json.dumps(payload, ensure_ascii=False))
+        return index, llm.OpenAIModel("CHECKER").json(JUDGE, json.dumps(payload, ensure_ascii=False))
 
-    with ThreadPoolExecutor(args.workers) as pool:
-        judged = list(pool.map(one, rows))
-    table = defaultdict(Counter)
-    for row, verdict in judged:
-        blank = not row["답"]
-        for key in ((row["판"], row["묶음"], "모두"), (row["판"], row["묶음"], row["갈래"])):
-            table[key].update({"건": 1, "빈 카드": int(blank), "틀림": int(verdict["wrong"] and not blank), "핵심 답함": int(verdict["useful"] and not blank),
-                               "반 모름": int(verdict["unknown_class"]), f"틀림·{verdict['wrong_kind'] or '그 밖'}": int(verdict["wrong"] and not blank)})
+    votes, table = defaultdict(list), defaultdict(Counter)
+    with ThreadPoolExecutor(args.workers * 2) as pool:
+        for index, vote in pool.map(one, jobs):
+            votes[index].append(vote)
+    judged = [(row, verdict(row, votes[index])) for index, row in enumerate(rows)]
+    for row, result in judged:
+        for key in ((row["판"], row["묶음"], "모두"), (row["판"], row["묶음"], row["갈래"]), (row["판"], row["묶음"], f"바퀴 {row['바퀴']}")):
+            table[key].update({"건": 1, "틀림": int(bool(result["틀린 까닭"])), "틀림·" + (result["틀린 까닭"] or "-"): 1,
+                               **{name: int(bool(result[name])) for name in ("빈 카드", "핵심 답함", "지났다는 말 없음", "반을 몰라 넘김")}})
     for key in sorted(table):
-        print(*key, {name: count for name, count in table[key].items() if count})
+        print(*key, {name: count for name, count in table[key].items() if count and name != "틀림·-"})
     with args.out.open("w", encoding="utf-8") as file:
-        for row, verdict in sorted(judged, key=lambda pair: (pair[0]["번호"], pair[0]["판"], pair[0]["바퀴"])):
-            file.write(json.dumps({**{k: v for k, v in row.items() if k != "호출"}, "판정": verdict}, ensure_ascii=False) + "\n")
+        for row, result in sorted(judged, key=lambda pair: (pair[0]["번호"], pair[0]["판"], pair[0]["바퀴"])):
+            file.write(json.dumps({**{k: v for k, v in row.items() if k != "호출"}, "판정": result}, ensure_ascii=False) + "\n")
 
 
 def main():
