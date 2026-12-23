@@ -7,7 +7,8 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from agents.llm import ModelError, OpenAIModel, feature
+from agents.ask import NO_PERSON, Door
+from agents.llm import ModelError, feature
 
 MAX_ADVANCES = 20
 RETRYABLE_CODES = {"SAVE_FAILED", "UPSTREAM_UNAVAILABLE"}
@@ -205,7 +206,7 @@ def _result(state):
 
 def build_graph(checkpointer, toolbox, model=None, *, mode=None):
     mode = day_close_mode() if mode is None else mode
-    model = model or OpenAIModel("SUPERVISOR")
+    model = model or Door("오늘 마무리", NO_PERSON)
     builder = StateGraph(DayCloseState)
 
     @feature("오늘 마무리 진행")

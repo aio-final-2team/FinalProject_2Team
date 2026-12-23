@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import text
 
-from agents.graphs import answer, daily_note
+from agents.graphs import daily_note
 from app.core import users
 from app.core.auth import issue_token
 from app.core.db import transaction
@@ -51,7 +51,7 @@ def install_memory(monkeypatch, result):
             if isinstance(result, Exception):
                 raise result
             return result
-    monkeypatch.setattr(memories, "OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     return Model
 
 
@@ -77,7 +77,7 @@ def test_edit_approve_learns_then_next_inquiry_writer_reads(db_client, seeded_db
         def json(self, system, user):
             seen.append(json.loads(user))
             return {"text": "", "evidence": []}
-    monkeypatch.setattr(answer, "OpenAIModel", WriterModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", WriterModel)
     graph_agent._write_request({"request_id": card["request_id"], "parallel": {"chunks": [], "memories": loaded}})
     assert seen[0]["memories"] == [TONE]
 
@@ -85,7 +85,7 @@ def test_edit_approve_learns_then_next_inquiry_writer_reads(db_client, seeded_db
 def test_memory_disabled_does_not_fall_back_to_default(db_client, monkeypatch):
     monkeypatch.setenv("LLM_MODEL_MEMORY", "")
     monkeypatch.setenv("LLM_MODEL_DEFAULT", "must-not-call")
-    monkeypatch.setattr(memories, "OpenAIModel", lambda *args: pytest.fail("[TEST] disabled model called"))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *args: pytest.fail("[TEST] disabled model called"))
     card, _, _ = create_card(db_client, "[TEST] 준비물 알려 주세요")
     approve(db_client, card)
     assert graph_agent._load_request_memory(card["request_id"]) == []

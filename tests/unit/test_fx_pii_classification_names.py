@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from agents.ask import About, Door
 from agents.llm import ModelError
 from app.modules.documents import answer, reply_service
 from app.modules.requests import supervisor
@@ -24,10 +25,10 @@ def test_model_quotes_restore_repeated_names_and_leave_invalid_boundaries_untrus
         one, two, _ = masked["body"].split("?")
         return dict(items=[dict(quote=q) for q in (one + "?", two + "?", "없는 인용")])
 
-    model = supervisor.RequestModel(SimpleNamespace(json=respond), ["긴바다"])
+    model = Door("답 쓰기", About(["긴바다"]), model=SimpleNamespace(json=respond))
     proposal = model.json("[TEST]", json.dumps(dict(body=original, prior_answer=dict(id="긴바다", answer="긴바다에게 알려요"))))
     assert [p["quote"] for p in proposal["items"]] == ["[TEST] 긴바다에게 묻나요?", " 긴바다에게 또 묻나요?", "없는 인용"]
-    partial = supervisor.RequestModel(SimpleNamespace(json=lambda *_: dict(items=[dict(quote="○")])), ["긴바다"])
+    partial = Door("답 쓰기", About(["긴바다"]), model=SimpleNamespace(json=lambda *_: dict(items=[dict(quote="○")])))
     assert partial.json("[TEST]", json.dumps(dict(body="긴바다")))["items"][0]["quote"] == "○"
 
 
@@ -44,14 +45,14 @@ def test_masking_preserves_model_errors_and_never_changes_the_input():
         raise ModelError("[TEST] 장애")
 
     with pytest.raises(ModelError, match="장애"):
-        supervisor.RequestModel(SimpleNamespace(json=fail), ["노을"]).json("[TEST]", json.dumps(payload))
+        Door("답 쓰기", About(["노을"]), model=SimpleNamespace(json=fail)).json("[TEST]", json.dumps(payload))
     assert payload["nested"][0]["title"] == "노을에게"
 
 
 def test_legacy_dependency_binding_is_isolated_and_unchanged_without_other_names(monkeypatch):
     from agents.graphs import answer as writing
 
-    original_answer, original_draft, original_model = answer.answer_for_request, writing.draft_answer, writing.OpenAIModel
+    original_answer, original_draft = answer.answer_for_request, writing.draft_answer
     calls = []
 
     class Model:
@@ -66,7 +67,7 @@ def test_legacy_dependency_binding_is_isolated_and_unchanged_without_other_names
             return dict(text="[TEST] 물통을 준비해요", evidence=[dict(chunk_id=7, quote="물통")])
 
     monkeypatch.setenv("ANSWER_GATHER", "fixed")
-    monkeypatch.setattr(writing, "OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     monkeypatch.setattr(answer, "search_documents", lambda *a, **kw: dict(chunks=[dict(chunk_id=7, content="물통", score=1)]))
     monkeypatch.setattr(answer, "references", lambda _: {})
     monkeypatch.setattr(answer, "request_who", lambda _: {})
@@ -78,11 +79,10 @@ def test_legacy_dependency_binding_is_isolated_and_unchanged_without_other_names
     before = original_answer(req, Model("DOCUMENT"), Model("CHECKER"))
     assert reply_service.legacy_answer(req) == before
     calls.clear()
-    # 두 요청은 서로 다른 이름 목록을 사용한다. 모듈 전역 모델은 같은 객체를 유지한다.
+    # 두 요청은 서로 다른 이름 목록을 사용한다.
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(reply_service.legacy_answer, [dict(req, body=f"[TEST] {name}에게 준비물은?", other=name)
                                                              for name in ("노을", "긴바다")]))
     assert all(r["check_result"]["passed"] for r in results)
     assert all("노을" not in str(data) and "긴바다" not in str(data) for data in calls)
     assert answer.answer_for_request is original_answer and writing.draft_answer is original_draft
-    assert writing.OpenAIModel is Model and original_model is not Model

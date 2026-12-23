@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 
 from agents.graphs import answer
+from agents.llm import OpenAIModel
 from app.core import ai_runs, config
 
 PRIVATE = "[TEST] 민감한 질문"
@@ -31,7 +32,7 @@ def test_only_validated_codes_on_the_matching_call(monkeypatch, caplog, write_fa
         rows[params["id"]].update(params)
 
     monkeypatch.setattr(ai_runs, "write", write)
-    model = answer.OpenAIModel("CHECKER")
+    model = OpenAIModel("CHECKER")
     monkeypatch.setattr(model, "_call", response)
     draft = dict(text=PRIVATE, evidence=[])
     issues = answer._review(model, PRIVATE, draft, [], 1, [])

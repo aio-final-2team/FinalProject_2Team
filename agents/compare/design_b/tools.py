@@ -598,8 +598,7 @@ class Toolbox:
 
         if self.job == "complaint" or not self.s.transcript or not self.s.child_id or self.s.guardian_id:
             raise PermissionError("담임 교사의 상담 녹취록이 필요해요")
-        summarize = _bind(consultations.summarize, OpenAIModel=self.trace.model)
-        summary = summarize(self.s.transcript, stub=False, day=self.s.today)
+        summary = consultations.summarize(self.s.transcript, stub=False, day=self.s.today, model=self.trace.model("DOCUMENT"))
         return consult_reply.save_card(self, "consult_summary", summary)
 
     @tool

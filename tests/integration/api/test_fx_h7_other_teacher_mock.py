@@ -6,7 +6,6 @@ from uuid import UUID
 
 import pytest
 
-from agents.guardrails import refusal
 from app.core import config
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.mock import seed, store
@@ -18,7 +17,7 @@ from tests.integration.api.test_requests import _create
 def test_mock_other_teacher_keeps_homeroom_card(client, parent, director, monkeypatch, design):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     external = Mock(side_effect=AssertionError("[TEST] mock에서 모델 호출 금지"))
-    monkeypatch.setattr(refusal, "OpenAIModel", external)
+    monkeypatch.setattr("agents.ask.OpenAIModel", external)
     response = _create(client, parent, type="consultation", body="[TEST] 옆 반 선생님과 상담하고 싶어요.")
     assert response.status_code == 202, response.text
     rid = response.json()["request"]["id"]

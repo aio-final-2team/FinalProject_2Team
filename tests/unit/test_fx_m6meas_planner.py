@@ -6,6 +6,7 @@ import httpx
 import pytest
 from openai import BadRequestError
 
+from agents.ask import NO_PERSON
 from agents.graphs.dispatch import _assign
 from agents.llm import OpenAIModel
 from app.modules.orchestration.staff_instructions import _Planner
@@ -25,7 +26,7 @@ def test_staff_planner_requests_json_before_assigning(monkeypatch, jobs):
         return json.dumps(proposal)
 
     monkeypatch.setattr(OpenAIModel, "_call", send)
-    planner = _Planner()
+    planner = _Planner(NO_PERSON)
     allowed = {"inquiry", "consultation", "consult_prep"}
     instruction = {"body": "[TEST] 내일 면담에 필요한 자료를 준비해 주세요.", "today": "2026-12-09"}
 

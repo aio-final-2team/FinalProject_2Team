@@ -30,32 +30,6 @@ NO_CARD = {
     "audience_proposal": "안내문 대상 제안은 안내문 글만 보고 문장별 대상을 고른다. 아이 정보는 받지 않는다.",
 }
 
-# 모델 호출 파일별 사용 AI. agents/compare 구현은 시험에서 제외한다.
-MODEL_FILES = {
-    "agents/consultations.py": ("consultation",),
-    "agents/graphs/note_gather.py": ("note",),
-    "agents/graphs/daily_note.py": ("note",),
-    "agents/graphs/gather.py": ("answer",),
-    "agents/graphs/answer.py": ("answer",),
-    "agents/graphs/day_close.py": ("day_close",),
-    "agents/guardrails/refusal.py": ("refusal",),
-    "apps/api/app/modules/memories/memories.py": ("memory",),
-    "apps/api/app/modules/daily_notes/care_service.py": ("care_read",),
-    "apps/api/app/modules/daily_notes/runner.py": ("note",),
-    "apps/api/app/modules/documents/audience.py": ("audience_proposal",),
-    "apps/api/app/modules/requests/graph_agent.py": ("answer", "classify"),
-    "apps/api/app/modules/requests/supervisor.py": ("classify_care", "classify"),
-    "apps/api/app/modules/requests/care_read.py": ("care_read",),
-    "apps/api/app/modules/documents/answer.py": ("answer",),
-    "apps/api/app/modules/documents/reply_service.py": ("answer",),
-    "apps/api/app/modules/orchestration/entry.py": ("classify_care", "classify", "assignment"),
-    "apps/api/app/modules/orchestration/staff_instructions.py": ("answer", "assignment"),
-    "apps/api/app/modules/consultations/slots.py": ("consultation_time",),
-    "apps/api/app/core/online_judge.py": ("answer_score",),
-    "apps/api/app/core/staff_ask.py": ("staff",),
-    "apps/api/app/core/missed.py": ("missed_summary",),
-}
-
 
 def pick(kind, who):
     """안 받는 칸은 빼고, 꼭 받는 칸이 비면 '모름'으로 적히게 None으로 채운다. 날짜는 부르는 쪽이 정한다."""

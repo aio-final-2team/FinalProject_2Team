@@ -8,7 +8,6 @@ import anyio
 import pytest
 from sqlalchemy import text
 
-from agents.guardrails import refusal
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.mock import seed
@@ -81,11 +80,11 @@ def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch,
     rid, tasks = queued(f"{PRIVATE} 대신 송금해 주시겠습니까?")
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
-    plan = SimpleNamespace(json=lambda *_: {"out_of_scope_kind": "payment", "formal": True})
-    monkeypatch.setattr(entry, "OpenAIModel", lambda role: plan)
     calls = []
 
     def write(system, user):
+        if "body" in json.loads(user):  # 분류
+            return {"out_of_scope_kind": "payment", "formal": True}
         with seeded_db.begin() as conn:
             conn.execute(text("SELECT id FROM requests WHERE id=:id FOR UPDATE NOWAIT"), dict(id=rid))
         calls.append(json.loads(user))
@@ -99,7 +98,7 @@ def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch,
     checker.json.return_value = ({"passed": False, "issues": [{"field": "민감정보", "problem": "이름"}]}
                                  if stage == "checker_rejected" else {"passed": True, "issues": []})
     models = {"SUPERVISOR": SimpleNamespace(json=write), "CHECKER": checker}
-    monkeypatch.setattr(refusal, "OpenAIModel", lambda role, **kw: models[role])
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **kw: models[role])
     anyio.run(tasks)
     runner.run_request(rid)
     assert calls == [{"out_of_scope_kind": "payment", "formal": True}]

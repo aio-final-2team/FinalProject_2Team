@@ -49,6 +49,9 @@ class _CurrentRunModel:
     def __init__(self, model, input_id, run_token):
         self.model, self.input_id, self.run_token = model, input_id, run_token
 
+    def scoped(self, about):
+        return _CurrentRunModel(self.model.scoped(about), self.input_id, self.run_token)
+
     def _check(self):
         with transaction() as connection:
             current = connection.scalar(text("SELECT xmin::text FROM daily_note_inputs WHERE id=:id"),
@@ -354,11 +357,11 @@ def _write(payload, run_token, *, toolbox_for):
             module, name = path.split(":", 1)
             write = getattr(import_module(module), name)
             if settings.daily_note_writer == "graph":
-                from agents.llm import OpenAIModel
+                from agents.ask import Door
 
                 future.set_result(write(payload,
-                                        writer=_CurrentRunModel(OpenAIModel("DOCUMENT"), payload["input_id"], run_token),
-                                        checker=_CurrentRunModel(OpenAIModel("CHECKER"), payload["input_id"], run_token),
+                                        writer=_CurrentRunModel(Door("알림장 쓰기"), payload["input_id"], run_token),
+                                        checker=_CurrentRunModel(Door("알림장 검사"), payload["input_id"], run_token),
                                         toolbox_for=toolbox_for))
             else:
                 future.set_result(write(payload))

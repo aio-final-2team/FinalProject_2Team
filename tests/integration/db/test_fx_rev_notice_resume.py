@@ -47,7 +47,7 @@ def mixed(seeded_db, monkeypatch, *, defer=False, question=QUESTION):
     ])
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
-    monkeypatch.setattr(entry, "OpenAIModel", lambda *_: SimpleNamespace(json=lambda *_: proposal))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: SimpleNamespace(json=lambda *_: proposal))
     monkeypatch.setattr(entry.refusal, "compose", lambda kind, **_: OUT_OF_SCOPE_MESSAGES[kind])
     rid, tasks = queued(f"{DENIED} {question}")
     original = store.claim
