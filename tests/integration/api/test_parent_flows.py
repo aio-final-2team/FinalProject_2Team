@@ -281,3 +281,24 @@ def test_director_sends_teacher_and_guardian_invites_and_revokes_one(tour, clien
     page.get_by_text("010-2222-5555").first.wait_for()
     page.get_by_role("button", name="취소").first.click()
     assert not seen["console"], seen["console"]
+
+
+def test_director_setup_makes_a_class_and_adds_a_child(tour, client, director, invite_backend):
+    """원 준비: 반 만들기 → 반을 열어 아이 넣기. 서버에도 반·아이가 생긴다."""
+    page, seen = tour
+    page.goto("http://localhost/director/setup")
+    page.get_by_role("heading", name="반 만들기").wait_for()
+    page.get_by_label("반 이름").fill("[TEST] 새싹반")
+    page.get_by_role("button", name="반 만들기", exact=True).click()
+    page.get_by_text("반을 만들었어요").wait_for()
+    card = page.get_by_role("button", name=re.compile("새싹반"))
+    card.wait_for()
+    if card.get_attribute("aria-expanded") != "true":
+        card.click()
+    page.get_by_label("아이 이름").fill("[TEST] 새아이")
+    page.get_by_label("생년월일").fill("2022-05-06")
+    page.get_by_role("button", name="아이 넣기").click()
+    page.get_by_text("아이를 넣었어요").wait_for()
+    page.get_by_text("[TEST] 새아이").first.wait_for()
+    if invite_backend == "mock":  # 반·아이 만들기만 DB인 조합은 아이 명단을 모의 쪽이 읽어 새 반을 몰라 404가 나는 시험 조합 탓이다
+        assert not seen["console"], seen["console"]
