@@ -9,6 +9,7 @@ import { useNotes as useClassNotes } from "@/api/notes";
 import { CorrectSheet } from "@/features/notes/CorrectSheet";
 import { COMMON_KEYS, type DailyNote, type NoteReply } from "@/domain/notes";
 import { dayLong, Face, thisWeek, useClassId, useKids } from "./media";
+import { AddAfterSend } from "./RevisionV2";
 
 /**
  * 보낸 알림장(아이별 목록) · 지난 알림장(날짜 목록) · 아이 알림장 한 장. 12/18 성주 결정 1-가: 목데이터로 새로 만든다.
@@ -104,6 +105,7 @@ export function SentList() {
   const kids = useKids();
   const [f, setF] = useState<"all" | "reply" | "unsent">("all");
   const [find, setFind] = useState("");
+  const [adding, setAdding] = useState(false);
   const list = notes.data ?? [];
   const sent = list.filter((n) => n.sent_at).length;
   const replied = list.filter((n) => (n.replies?.length ?? 0) > 0).length;
@@ -118,6 +120,16 @@ export function SentList() {
       <Head back="보낸 알림장" to="/teacher/notes/past" title={`${dayLong(date).replace(/ [월화수목금토일]요일$/, "")} 알림장`} sub={replied ? `보호자 답장 ${replied}` : ""} />
       <main className="main">
         {!!sentCount && <p className="hl" role="status">알림장을 {sentCount}명에게 보냈어요</p>}
+        {date === today && sent > 0 && (
+          <button type="button" className="card" onClick={() => setAdding(true)} style={{ width: "100%", textAlign: "left", padding: "12px 14px", display: "flex", flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <div className="f1" style={{ minWidth: 0 }}>
+              <p className="t" style={{ fontSize: 15 }}>보낸 뒤 활동 더하기</p>
+              <p className="m" style={{ marginTop: 2 }}>AI가 아이별 정정 후보를 써요. 확인하기 전까지 보낸 알림장은 그대로예요.</p>
+            </div>
+            <span className="chev"><Chev /></span>
+          </button>
+        )}
+        {adding && <AddAfterSend date={date} onClose={() => setAdding(false)} />}
         {list.find((n) => n.input_id && n.sent_at)?.input_id && <DeliveryBand inputId={list.find((n) => n.input_id && n.sent_at)!.input_id!} />}
         {notes.isError && !notes.data ? (
           <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>

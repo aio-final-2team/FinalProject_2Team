@@ -79,6 +79,7 @@ const MemoryV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m
 const NotificationsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NotificationsV2 })));
 const NotifySettingsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NotifySettingsV2 })));
 const PastList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.PastList })));
+const RevisionV2 = lazy(() => import("@/v2/live/RevisionV2"));
 const SentList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentList })));
 const SentOne = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentOne })));
 const ParentBusPage = lazy(() => import("@/features/parent/ParentFeaturePages").then((m) => ({ default: m.ParentBusPage })));
@@ -146,6 +147,7 @@ export const router = createBrowserRouter([
       { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
       { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
+      { path: "notes/revisions/:reviewId", element: <V2Frame><RevisionV2 /></V2Frame> }, /* 12/23 알림장 정정 후보 */
       { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "reviews", element: <Navigate to="/teacher/checks" replace /> }, /* 12/22 검토함은 홈 → 확인을 기다리는 일(팀 화면은 old/reviews) */
