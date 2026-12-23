@@ -26,10 +26,7 @@ def sent(monkeypatch):
 
     def read(value, now, model=None):
         texts.append(value)
-        found = slots.fallback_preference(value, now) or {}
-        if label(future()) in value:  # 규칙 대역은 "12월 28일"을 못 읽어서 AI처럼 날짜를 채워요.
-            found.update(date_from=str(future()), date_to=str(future()))
-        return found
+        return slots.fallback_preference(value, now)
 
     monkeypatch.setattr(slots, "read_preference", read)
     return texts
@@ -90,10 +87,27 @@ def test_reschedule_reuses_the_wish_read_at_intake(seeded_db, db_client, sent):
 
 
 @pytest.mark.parametrize("wish,want", [("오후 3시 이후", {"after": "15:00"}), ("", {})])
-def test_a_day_the_parent_did_not_ask_for_is_not_kept(seeded_db, sent, wish, want):
+def test_a_day_the_parent_did_not_ask_for_is_not_kept(seeded_db, db_client, sent, wish, want):
     body = f"[TEST] {wish} 상담하고 싶어요."
     rid = request(seeded_db, body, kind="consultation")
     run(seeded_db, rid, split(dict(quote=body, work_type="consultation", **({"slot_quote": wish} if wish else {}))))
+    parent, teacher = auth(seed.PARENT), auth(seed.TEACHER)
+    slot = db_client.get(f"{BASE}/requests/{rid}", headers=parent).json()["consultation"]["slots"][0]
     with seeded_db.connect() as conn:
-        assert [r for r in links(conn, rid) if r.kind == "consult_slots"]
+        card, = [r for r in links(conn, rid) if r.kind == "consult_slots"]
         assert slot_audit.last_wish(conn, ORG, rid, datetime.now(KST).date()) == want
+    assert choose(db_client, parent, rid, [slot]).status_code == 200
+    booked = book(db_client, teacher, card.card_id, slot, version=1)
+    assert booked.status_code == 200, booked.text
+    with seeded_db.begin() as conn:  # 그날은 담임이 하루 종일 바빠졌어요.
+        day = conn.scalar(text("SELECT lower(period) FROM consultation_bookings WHERE request_id=:id"), dict(id=rid)).astimezone(KST).date()
+        conn.execute(text("""INSERT INTO staff_busy_blocks(org_id,user_id,period,kind)
+            VALUES (:org,:user,tstzrange(:start,:end,'[)'),'meeting')"""), dict(org=ORG, user=seed.TEACHER,
+            start=datetime.combine(day, datetime.min.time(), KST), end=datetime.combine(day + timedelta(days=1), datetime.min.time(), KST)))
+    again = db_client.post(f"{BASE}/consultations/{booked.json()['booking']['id']}/cancel", headers=teacher,
+                           json={"reason": "[TEST] 다시 잡아요", "reschedule": True})
+    assert again.status_code == 200, again.text
+    with seeded_db.connect() as conn:
+        starts = [s.astimezone(KST) for s in conn.scalars(text(
+            "SELECT lower(period) FROM consultation_slots WHERE card_id=:id AND status='proposed'"), dict(id=card.card_id))]
+    assert starts and all(s.date() != day and (not wish or s.hour >= 15) for s in starts)
