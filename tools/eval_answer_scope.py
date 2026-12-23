@@ -118,6 +118,22 @@ def _recorded(self, system, user):
             _seen.calls.append(row)
 
 
+TODAY = re.compile(r'(?:오늘: |"today": ")(\d{4}-\d{2}-\d{2})')
+
+
+def _asked_today(who):
+    """카드에 '오늘'이 있으면 돌린 날이 아니라 질문한 날로 맞춰요. 정답이 그날을 기준으로 적혀 있어요."""
+    def card(req):
+        found = who(req)
+        return {**found, "today": ASKED.date()} if "today" in found else found
+    return card
+
+
+def other_days(calls):
+    """AI가 받은 글에 적힌 '오늘' 가운데 질문한 날이 아닌 날짜예요. 있으면 그 결과는 쓸 수 없어요."""
+    return sorted({day for call in calls for day in TODAY.findall(call["지시"] + call["자료"])} - {str(ASKED.date())})
+
+
 def ask(case, children, org):
     child, complaint = dict(children[case["아이"]]), case["유형"] == "민원"
     child.pop("age_group")
@@ -150,7 +166,8 @@ def run(args):
     makers = {"문의": lambda case: ask(case, children, org), "알림장": write_note, "상담": summarize}
     ages = {name: child["age_group"] for name, child in children.items()}
     llm.OpenAIModel._call = _recorded
-    lock = threading.Lock()
+    documents.request_who = _asked_today(documents.request_who)
+    lock, wrong_day = threading.Lock(), []
 
     def one(job):
         number, part, case = job
@@ -164,11 +181,15 @@ def run(args):
                "정답 사실": case["정답 사실"], **result, "초": round(time.monotonic() - start, 1), "호출": _seen.calls}
         with lock, args.out.open("a", encoding="utf-8") as file:
             file.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+            if days := other_days(_seen.calls):
+                wrong_day.append(f"{case['번호']} {', '.join(days)}")
         print(args.name, number, case["번호"], row["초"], result.get("오류", ""), flush=True)
 
     jobs = [(number, part, case) for number in range(1, args.rounds + 1) for part in args.parts for case in cases.get(part, [])]
     with ThreadPoolExecutor(args.workers) as pool:
         list(pool.map(one, jobs))
+    if wrong_day:
+        raise SystemExit(f"AI에게 '오늘'이 {ASKED.date()}가 아닌 날로 나간 문항이 {len(wrong_day)}개예요. 날짜를 맞추고 다시 돌려 주세요: {wrong_day[:5]}")
 
 
 JUDGE = """유치원에서 AI가 쓴 글을 판정한다. "답"은 보호자에게 갈 글이나 기록 초안이고, "메모"는 담임만 본다.

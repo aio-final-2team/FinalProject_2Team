@@ -2,7 +2,7 @@
 
 import pytest
 
-from tools.eval_answer_scope import verdict
+from tools.eval_answer_scope import ASKED, _asked_today, other_days, verdict
 
 
 def _row(answer, **extra):
@@ -33,3 +33,19 @@ def test_majority_of_three_votes_decides_the_reason():
 def test_note_counts_the_warning_shown_to_the_teacher():
     row = _row("준비물: 선물을 12/18까지 보내 주세요", 묶음="알림장", **{"담임 메모": "기한이 이미 지났어요."})
     assert verdict(row, [_vote("선물을 12/18까지 보내 주세요")] * 3)["틀린 까닭"] == ""
+
+
+def test_today_in_the_card_is_the_day_of_the_question():
+    after = _asked_today(lambda req: {"today": "돌린 날", "반": req["반"]})
+    assert after({"반": "새싹반"}) == {"today": ASKED.date(), "반": "새싹반"}
+    assert _asked_today(lambda req: {"반": "새싹반"})({}) == {"반": "새싹반"}
+
+
+@pytest.mark.parametrize(("sent", "found"), [
+    ("- 오늘: 2026-12-22(화)", []),
+    ("- 오늘: 2026-12-23(수)\n- 글이 온 날: 2026-12-22(화)", ["2026-12-23"]),
+    ('{"today": "2026-12-24(목)"}', ["2026-12-24"]),
+    ("- 오늘: {today}", []),
+])
+def test_a_run_with_another_today_is_reported(sent, found):
+    assert other_days([{"지시": sent, "자료": ""}]) == found
