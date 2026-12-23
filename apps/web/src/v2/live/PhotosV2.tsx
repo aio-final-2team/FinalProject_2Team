@@ -250,9 +250,8 @@ export default function PhotosV2() {
         </section>
 
         <section ref={destinationRef} className="card tight" aria-label="사진 올리는 순서" style={{ gap: 0, paddingTop: 2, paddingBottom: 2, scrollMarginTop: 12, boxShadow: destinationStep && currentStep === 3 ? "inset 0 0 0 2px var(--blue)" : undefined }}>
-          {isToday && <Step n={1} title="사진 올리기" state={items.length ? "done" : "now"} note={items.length ? `${selLabel} ${items.length}장 올렸어요` : "한 번에 20장까지 올릴 수 있어요"}>{!items.length && <button type="button" className="btn pri sm" style={{ flex: "none" }} onClick={() => setPickOpen(true)}>사진 고르기</button>}</Step>}
-          {isToday && <div style={{ height: 1, background: "var(--sep)" }} />}
-          <Step n={isToday ? 2 : 1} title="확인하기" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? "사진을 올린 뒤 확인해요" : processing ? `${AGENT.photo}가 얼굴을 살펴보고 있어요` : review.length || faceless.length ? [review.length ? `이름 확인할 얼굴 ${review.length}개` : "", isToday && faceless.length ? `얼굴을 찾지 못한 사진 ${faceless.length}장` : ""].filter(Boolean).join(" · ") : "확인을 마쳤어요"} />
+          <Step n={1} title="확인하기" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? (isToday ? "사진을 올리면 포토 에이전트가 아이별로 나눠요" : "사진을 올린 뒤 확인해요") : processing ? `${AGENT.photo}가 얼굴을 살펴보고 있어요` : review.length || faceless.length ? [review.length ? `이름 확인할 얼굴 ${review.length}개` : "", isToday && faceless.length ? `얼굴을 찾지 못한 사진 ${faceless.length}장` : ""].filter(Boolean).join(" · ") : "확인을 마쳤어요"} />
+          {isToday && !items.length && <button type="button" className="b1" style={{ margin: "0 0 12px" }} onClick={() => setPickOpen(true)}>사진 올리기</button>}
           {!processing && (review.length > 0 || (isToday && faceless.length > 0)) && (
             <div style={{ display: "grid", gap: 12, paddingBottom: 12 }}>
               {review.length > 0 && (
@@ -294,7 +293,7 @@ export default function PhotosV2() {
             </div>
           )}
           <div style={{ height: 1, background: "var(--sep)" }} />
-          <Step n={isToday ? 3 : 2} title={isToday ? "보내기" : "가정에 보내기"} state={currentStep === 3 ? "now" : "wait"} note={currentStep < 3 ? (isToday ? "이름 확인을 마치면 보낼 곳을 고를 수 있어요" : "이름 확인을 마치면 보낼 사진을 고를 수 있어요") : "고른 곳에 맞는 사진만 보여 드려요"} />
+          <Step n={2} title={isToday ? "보내기" : "가정에 보내기"} state={currentStep === 3 ? "now" : "wait"} note={currentStep < 3 ? (isToday ? "이름 확인을 마치면 보낼 곳을 고를 수 있어요" : "이름 확인을 마치면 보낼 사진을 고를 수 있어요") : "고른 곳에 맞는 사진만 보여 드려요"} />
           {currentStep === 3 && (
             <div role="group" aria-label="보낼 곳" style={{ display: "grid", gap: 8, paddingBottom: 12 }}>
               {([
@@ -322,7 +321,7 @@ export default function PhotosV2() {
             {items.map((p, i) => { const t = tagOf(p); return <Thumb key={p.id} p={p} row tag={t?.t} q={t?.q} dim={blurry.includes(p.id)} onClick={() => setView(i)} />; })}
             <i aria-hidden className="jfill" />
             {upload.isPending && <span aria-busy style={{ aspectRatio: "1", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} />}
-          </div> : !day.isLoading ? <p className="cap">오늘 올린 사진이 여기에 모여요.</p> : null}
+          </div> : !day.isLoading ? <p className="cap">{isToday ? "오늘 올린 사진이 여기에 모여요." : "이 날 올린 사진이 없어요."}</p> : null}
         </section>
         <PastAlbum cls={cls} today={today} skip={sel} onOpen={(photos, i) => setPast({ photos, i })} />
       </main>
