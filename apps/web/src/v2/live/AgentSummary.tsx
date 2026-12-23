@@ -5,7 +5,6 @@ import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { thisWeek, useClassId } from "./media";
 import { useReviewList, type StaffReview } from "@/api/reviews";
-import { SymbolMark } from "@/components/Brand";
 
 /**
  * 홈 AI 현황(12/22 성주 가안 · AI별 상태판). AI마다 한 줄: 지금 상황 한 문장 + 상태 칩.
@@ -14,7 +13,7 @@ import { SymbolMark } from "@/components/Brand";
  * 색(12/22): 선생님이 할 일은 파랑(기다려요 = 채운 파랑, 준비됨 = 연한 파랑), AI가 일하는 중은 라벤더(AI 색), 끝남은 회색.
  * 숫자는 팀 API: 알림장 확인 필요(daily-notes status), 답장 초안(cards needs_review), 얼굴 확인·정리 중(class-photos), 일정 확인(calendar conflict).
  */
-type Row = { who: string; line: string; wait: number; ready: number; working?: boolean; to: string };
+type Row = { who: string; place: string; line: string; wait: number; ready: number; working?: boolean; to: string };
 const WAIT_OF: Record<StaffReview["kind"], string> = { reply_draft: AGENT.reply, needs_info: AGENT.reply, daily_note: AGENT.note, consult_slots: AGENT.schedule, consult_summary: "AI", director_report: "AI" };
 const rank = (r: Row) => (r.wait ? 0 : r.ready ? 1 : r.working ? 2 : 3);
 
@@ -41,6 +40,13 @@ function useGrew(rows: Row[]) {
   return grew;
 }
 
+/* 12/23 성주: 홈은 유치온 한 목소리. 실시간 느낌: 유치온이 할 일 줄을 차례로 훑어본다(한 줄씩 옅게 밝아짐) */
+function useScan(n: number) {
+  const [i, setI] = useState(0);
+  useEffect(() => { if (n < 2) return; const t = setInterval(() => setI((v) => v + 1), 2400); return () => clearInterval(t); }, [n]);
+  return n ? i % n : -1;
+}
+
 export function AgentSummary() {
   const cls = useClassId();
   const { today } = thisWeek();
@@ -60,34 +66,36 @@ export function AgentSummary() {
   const n = { notes: notes.data ?? 0, cards: cards.data ?? 0, faces: photos.data?.faces ?? 0, cal: cal.data ?? 0, judge: judge.data?.total ?? 0 };
   /* 12/23 성주: 문장은 상태 한 문장, 숫자는 배지에만. 슈퍼바이저는 선생님 화면에서 "유치온 AI" */
   const rows: Row[] = [
-    { who: "유치온 AI", wait: n.judge, ready: 0, to: "/teacher/inbox", line: "긴급인지 정해 주실 글이 있어요" },
-    { who: AGENT.reply, wait: wait(AGENT.reply), ready: n.cards, to: "/teacher/inbox",
+    { who: "유치온 AI", place: "받은함", wait: n.judge, ready: 0, to: "/teacher/inbox", line: "긴급인지 정해 주실 글이 있어요" },
+    { who: AGENT.reply, place: "받은함", wait: wait(AGENT.reply), ready: n.cards, to: "/teacher/inbox",
       line: wait(AGENT.reply) ? "판단할 답장이 있어요" : n.cards ? "답장 초안을 써 뒀어요" : "새로 쓸 답장이 없어요" },
-    { who: AGENT.note, wait: wait(AGENT.note), ready: n.notes, to: "/teacher/notes/check",
+    { who: AGENT.note, place: "알림장", wait: wait(AGENT.note), ready: n.notes, to: "/teacher/notes/check",
       line: wait(AGENT.note) ? "판단할 초안이 있어요" : n.notes ? "알림장 초안을 써 뒀어요" : "확인할 알림장이 없어요" },
-    { who: AGENT.photo, wait: 0, ready: n.faces, working: photos.data?.working, to: "/teacher/photos/faces",
+    { who: AGENT.photo, place: "사진", wait: 0, ready: n.faces, working: photos.data?.working, to: "/teacher/photos/faces",
       line: n.faces ? "이름 확인할 얼굴이 있어요" : photos.data?.working ? "사진을 아이별로 나누는 중" : "확인할 얼굴이 없어요" },
-    { who: AGENT.schedule, wait: wait(AGENT.schedule), ready: n.cal, to: "/teacher/calendar",
+    { who: AGENT.schedule, place: "일정", wait: wait(AGENT.schedule), ready: n.cal, to: "/teacher/calendar",
       line: wait(AGENT.schedule) ? "판단할 상담 시간이 있어요" : n.cal ? "날짜 확인할 일정이 있어요" : "이번 달 일정에 겹치는 날이 없어요" },
-    ...(wait("AI") ? [{ who: "그 밖의 확인", wait: wait("AI"), ready: 0, to: "/teacher/checks", line: "상담 요약·원장 보고 확인" }] : []),
+    ...(wait("AI") ? [{ who: "그 밖의 확인", place: "확인", wait: wait("AI"), ready: 0, to: "/teacher/checks", line: "상담 요약·원장 보고 확인" }] : []),
   ].map((r) => (r.wait && r.who !== "유치온 AI" ? { ...r, to: "/teacher/checks" } : r)).sort((a, b) => rank(a) - rank(b));
   const waitAll = reviews.length + n.judge;
   const ago = useAgo(Math.max(notes.dataUpdatedAt, cards.dataUpdatedAt, photos.dataUpdatedAt, cal.dataUpdatedAt, judge.dataUpdatedAt));
   const grew = useGrew(rows);
+  const fetching = [notes, cards, photos, cal, judge].some((q) => q.isFetching);
   /* 12/22: 길이를 줄이려고 할 일 있는 AI만 한 줄씩, 할 일 없는 AI는 보이지 않는다(12/22 성주) */
   const busy = rows.filter((r) => r.wait || r.ready || r.working);
+  const scan = useScan(busy.length);
   return (
     <section className="card flush" aria-label="AI 현황" style={{ paddingBottom: 6 }}>
-      <div className="row" style={{ gap: 8, padding: "12px 16px 4px" }}>
-        <SymbolMark motion={waitAll ? "blink" : undefined} className="size-[22px] flex-none" />
-        <h2 className="f1" style={{ fontFamily: "var(--disp)", fontSize: 16 }}>AI 현황</h2>
-        <p className="fn num" aria-live="polite">{busy.length ? ago : "지금 할 일 없어요"}</p>
+      <div className="row" style={{ gap: 8, padding: "12px 16px 4px", alignItems: "center" }}>
+        <img src="/v2/on.svg" alt="" className={`onlive${fetching || waitAll ? " on" : ""}`} style={{ width: 24, height: 24, flex: "none" }} />
+        <h2 className="f1" style={{ fontFamily: "var(--disp)", fontSize: 16 }}>유치온</h2>
+        <p className="fn num livetag" aria-live="polite"><i className={`ldot${fetching ? " spin" : ""}`} aria-hidden="true" />{fetching ? "확인하는 중" : ago || "지켜보는 중"}</p>
       </div>
       {busy.length > 0 && (
         <div className="list">
-          {busy.map((r) => (
-            <Link key={r.who} to={r.to} className={`li arow${grew.has(r.who) ? " sweep" : ""}`} style={{ padding: "0 16px", minHeight: 44, gap: 10 }}>
-              <b style={{ flex: "none", width: 98, fontSize: 14, whiteSpace: "nowrap" }}>{r.who}</b>
+          {busy.map((r, k) => (
+            <Link key={r.who} to={r.to} className={`li arow${grew.has(r.who) ? " sweep" : ""}${k === scan ? " scan" : ""}`} style={{ padding: "0 16px", minHeight: 44, gap: 10 }}>
+              <b className="cap" style={{ flex: "none", width: 48, fontSize: 13, fontWeight: 700, color: "var(--ink2)", whiteSpace: "nowrap" }}>{r.place}</b>
               <p className="m f1" style={{ minWidth: 0, margin: "8px 0", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", lineHeight: 1.4, ...(r.wait ? { color: "var(--blue-ink)", fontWeight: 600 } : {}) }}>
                 {r.line}{r.working && !r.ready && <span className="dots" aria-hidden="true"><i /><i /><i /></span>}
               </p>
