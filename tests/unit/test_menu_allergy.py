@@ -65,6 +65,7 @@ def test_foods_share_one_check_that_fits_the_api_shape():
     meals = [("점심", "달걀말이", {1}), ("점심", "김치", set()), ("오후 간식", "우유", {2})]
     found = check(["달걀이랑 우유 알레르기가 있어요."], meals)
     assert OpenCheck.model_validate(found).kind == "sensitive" and found["sentence"] is None
-    assert found["problem"] == "알레르기 메모가 있는 아이예요. 점심 '달걀말이'에 달걀, 오후 간식 '우유'에 우유가 들어 있어요."
-    assert found["action"] == "실제로 무엇을 먹었는지 확인해 주세요."
+    assert found["problem"] == (
+        "알레르기 메모가 있는 아이예요. 점심 '달걀말이'에 달걀, 오후 간식 '우유'에 우유가 들어 있어요. "
+        "실제로 무엇을 먹었는지 확인해 주세요. 식단표의 번호·음식 이름과 돌봄 메모만 맞춰 봤어요.")
     assert check(["달걀 알레르기"], []) is None and check([], meals) is None

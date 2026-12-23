@@ -93,15 +93,15 @@ def matches(notes, meals):
 
 
 def check(notes, meals):
-    """걸린 음식을 한 확인에 묶어요. 담임 화면에만 보이고 알림장 글에는 넣지 않아요."""
+    """걸린 음식을 한 확인에 묶어요. 담임 화면에만 보여요. 할 일을 안 그리는 화면이 있어 problem에 다 적어요."""
     found = matches(notes, meals)
     if not found:
         return None
     last = found[-1][2][-1]
     foods = ", ".join(f"{meal} '{dish}'에 {'·'.join(names)}" for meal, dish, names in found)
     return dict(id=str(uuid4()), item_key="child", kind="sensitive", sentence=None, request_id=None,
-                problem=f"알레르기 메모가 있는 아이예요. {foods}{'이' if (ord(last[-1]) - 0xAC00) % 28 else '가'} 들어 있어요.",
-                action="실제로 무엇을 먹었는지 확인해 주세요.")
+                problem=f"알레르기 메모가 있는 아이예요. {foods}{'이' if (ord(last[-1]) - 0xAC00) % 28 else '가'} 들어 있어요. "
+                        "실제로 무엇을 먹었는지 확인해 주세요. 식단표의 번호·음식 이름과 돌봄 메모만 맞춰 봤어요.")
 
 
 def checks(connection, entry, child_ids):

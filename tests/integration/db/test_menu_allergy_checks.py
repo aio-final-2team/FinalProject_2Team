@@ -63,12 +63,15 @@ def test_check_blocks_until_teacher_confirms_and_never_reaches_guardian_or_ai(
 
     note = next(n for n in listed if n["child_id"] == CHILD)
     assert MARK not in json.dumps(note["content"], ensure_ascii=False)
-    path = f"{BASE}/daily-notes/{note['id']}"
-    assert db_client.patch(path, headers=teacher, json={"confirm": True}).status_code == 409
-    for row in listed:
-        ready = db_client.patch(f"{BASE}/daily-notes/{row['id']}", headers=teacher, json={
+    def press(row):  # 글은 보내지 않고 확인만 눌러요.
+        return db_client.patch(f"{BASE}/daily-notes/{row['id']}", headers=teacher, json={
             "resolved_checks": [c["id"] for c in row["open_checks"]], "confirm": True})
-        assert ready.status_code == 200, ready.text
+
+    assert db_client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher, json={"confirm": True}).status_code == 409
+    assert all(press(row).status_code == 200 for row in listed if row is not note)
+    blocked = db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch())
+    assert blocked.status_code == 409 and [b["child_id"] for b in blocked.json()["error"]["details"]["blocked"]] == [CHILD]
+    assert press(note).status_code == 200
     assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).json()["sent_count"] == 20
 
     parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
