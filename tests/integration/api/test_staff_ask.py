@@ -361,7 +361,7 @@ def test_staff_ask_keeps_what_was_searched_when_nothing_is_found(client, teacher
             return {"text": "", "evidence": [], "no_evidence": True, "conflict": False,
                     "teacher_note": "[TEST] 준비물 안내를 찾아봤지만 신발 이야기는 없었어요. 010-1234-5678"}
 
-    monkeypatch.setattr("app.core.staff_ask.graph.OpenAIModel", EmptyModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", EmptyModel)
     answer = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "준비물 신발"}).json()
     assert answer["evidence"] == [] and answer["answer"].startswith("자료에서 못 찾았어요")
     assert "신발 이야기는 없었어요" in answer["answer"] and "확인 전" in answer["answer"] and "1234" not in answer["answer"]
@@ -393,7 +393,7 @@ def test_staff_ask_code_tells_the_rest_was_not_found(client, teacher, staff_ask_
             return {"text": fact + (" 끝나는 시각은 모르겠어요." if partial else ""), "evidence": cite, "facts": [{"text": fact, "evidence": cite}],
                     "no_evidence": partial, "partial": partial, "conflict": False, "unanswered": ["행사가 끝나는 시각"] if partial else []}
 
-    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", PartialModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", PartialModel)
     body = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "행사 준비물과 몇 시에 끝나는지 알려 주세요"}).json()
     found, _, note = body["answer"].partition("\n\n")
     assert found == "[TEST] 행사 준비물은 수건이에요." + (REST if partial or rest else "")
