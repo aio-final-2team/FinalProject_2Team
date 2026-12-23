@@ -9807,6 +9807,7 @@ components:
           - ready
           - published
           - removed
+          - failed
           title: Status
         media_type:
           type: string
@@ -13181,6 +13182,7 @@ components:
           - feed_comment
           - join_requested
           - consultation_cancelled
+          - class_photo_failed
           title: Kind
         title:
           type: string
@@ -15665,6 +15667,7 @@ components:
           - ready
           - published
           - removed
+          - failed
           title: Status
         media_type:
           type: string

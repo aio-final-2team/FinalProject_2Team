@@ -17,7 +17,7 @@ import { useSheetBack } from "@/components/useSheetBack";
  */
 type Rec = { child_id: string };
 
-export default function RecordSheet({ preset = [], onClose, start = "rec" }: { preset?: string[]; onClose: () => void; start?: "rec" | "photo" }) {
+export default function RecordSheet({ preset = [], onClose, start = "rec", date }: { preset?: string[]; onClose: () => void; start?: "rec" | "photo"; date?: string }) {
   useSheetBack(true, onClose);
   const [tab, setTab] = useState(start);
   const nav = useNavigate();
@@ -48,7 +48,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["v2-day-records"] }),
   });
-  const { day, upload } = useClassPhotos(cls, today);
+  const { day, upload } = useClassPhotos(cls, date ?? today);
   const file = useRef<HTMLInputElement>(null);
   const [up, setUp] = useState(0);
   /* 12/22 사진 올리기(캔버스 V2T09Pick 느낌): 폰 선택 창에서 고른 뒤 시트 안에서 큰 미리보기 + 번호 격자로 고르고 [N장 올리기].
@@ -77,7 +77,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
   };
   const send = () => {
     const fs = onList.map((x) => x.f);
-    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); nav("/teacher/photos/faces?return=upload", { replace: true }); onClose(); } });
+    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); nav(`/teacher/photos/faces?return=upload${date && date !== today ? `&date=${date}` : ""}`, { replace: true }); onClose(); } });
   };
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 

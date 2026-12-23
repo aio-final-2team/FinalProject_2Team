@@ -4,11 +4,11 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.51 · 2026-12-23 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.52 · 2026-12-23 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 상담 방식 고르기와 녹음 상태는 0050, 확정 상담 취소 알림은 0051이에요 |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0062를 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 상담 방식 고르기와 녹음 상태는 0050, 확정 상담 취소 알림은 0051, 반 사진 정리 못함은 0062예요 |
 | 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.21](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0063·0064까지 적용한 유치온 DB의 표 68개, 뷰 2개, 트리거 4개를 설명해요(FK 154개·컬럼 670개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0062·0063·0064까지 적용한 유치온 DB의 표 68개, 뷰 2개, 트리거 4개를 설명해요(FK 154개·컬럼 670개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · T54 피드·앨범 표 · T50 교사 사진과 원별 얼굴 모음 · T60 동네 공개·성장 영상·반응 · 아이 프로필 사진·급식 참고 사진(0021) · T59 반 모임·놓친 얘기·통학버스 · 회원가입(0032) · 알림장 사진 활동(0033) · A 배정과 검토(0036·0037) · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -524,7 +524,7 @@ erDiagram
 | 150 | `document_chunks` | 1 : N | `document_chunk_audiences` | `document_chunk_audiences.(chunk_id, org_id)` → `document_chunks.(id, org_id)` · 부모를 지우면 같이 지움 |
 | 151 | `users` | 0..1 : N | `document_chunk_audiences` | `document_chunk_audiences.confirmed_by` → `users.id` |
 
-**ERD 선 수 = 표 행 수 = FK 수 = 151.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. 1~70행은 ①~⑧의 관계이고, 71행부터는 뒤에 더한 관계다. FK 수는 0051까지 적용한 DB 카탈로그에서 셌다.
+**ERD 선 수 = 표 행 수 = FK 수 = 151.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. 1~70행은 ①~⑧의 관계이고, 71행부터는 뒤에 더한 관계다. 이 수는 0063까지의 FK이고, 0064의 `refresh_tokens` FK 3개는 다음 판에서 그린다. 카탈로그 전체 FK는 154개다.
 
 FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subject_id`는 대상 종류(`subject_type`)에 따라 가리키는 표가 달라지므로 FK를 두지 않았다. 대신 저장하기 전에 API가 대상이 같은 기관에 있는지 확인한다. 배정의 `agent_dispatch.source_id`와 기록 표의 `target_id`(`ai_runs`·`ai_eval_scores`)·`access_logs.resource_id`도 가리키는 대상이 여러 종류라 글자로만 남긴다. 사진 ID를 배열로 담는 `growth_videos.photo_ids`·`feed_photos.similar_photo_ids`에도 FK가 없다.
 
@@ -722,7 +722,7 @@ FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subj
 | `events` | `actor_id` | `uuid` / NULL 허용, FK (actor_id, org_id) → users | 한 사람(사람일 때만. 시스템·AI면 비움) |
 | `events` | `agent_name` | `text` / NULL 허용 | 한 AI(감독·자료·기억·검사 등) |
 | `events` | `daily_note_id` | `uuid` / NULL 허용, FK (daily_note_id, org_id) → daily_notes | 아이별 알림장 이력 |
-| `events` | `action` | `text` / NOT NULL, 값 87가지 | 처리 이력 종류(2.2 글머리). 전체 목록은 [`db_schema_draft.sql`](db_schema_draft.sql)의 `events` CHECK에 있다 |
+| `events` | `action` | `text` / NOT NULL, 값 88가지 | 처리 이력 종류(2.2 글머리). 전체 목록은 [`db_schema_draft.sql`](db_schema_draft.sql)의 `events` CHECK에 있다 |
 | `events` | `from_status` | `text` / NULL 허용 | 바뀌기 전 상태 |
 | `events` | `to_status` | `text` / NULL 허용 | 바뀐 뒤 상태 |
 | `events` | `detail` | `jsonb` / NOT NULL, 기본값 '{}' | 부가 정보. 비밀값·불필요한 개인정보 금지. 새 escalated의 reason은 risk(위험·장애 인계)·repeat(반복 민원)·manual(사람 올리기·긴급 재분류). risk_reclassified의 reason은 사람이 쓴 재분류 이유 |
@@ -1114,7 +1114,7 @@ T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 �
 
 - `notifications.dedupe_key`: 알림은 처리 이력 한 건에서 생기므로 키를 `event:<events.id>:<받는 사람 ID>`로 만든다. 같은 이력으로 발송을 다시 시도하면 키가 같아서 한 번만 들어간다. 반대로 같은 카드가 다시 보류되는 것처럼 새 이력이 생기면 새 알림이 된다. 상담 종료·지연 알림(T48)은 `consultation:<예약 ID>:<종류>:<받는 사람 ID>`로 만들어, 같은 예약의 같은 안내를 한 번만 남긴다.
 - 발송 시도: 한 알림은 최대 3번까지 보낸다(FR-12, `attempts`). 보내기에 실패하면 60초 뒤, 그다음 실패면 120초 뒤로 `next_attempt_at`을 미뤄 다시 보낸다. 이때 `deliver_after`와 목록에 보이는 시각은 바꾸지 않는다.
-- `notifications.kind`: 다음 31가지만 받는다. `needs_info` · `new_card`(새 카드) · `urgent_complaint`(긴급 요청) · `uncertain_complaint`(판단 필요 요청) · `director_report`(반복 3번째 원장 보고) · `on_hold` · `sent_or_booked` · `parent_confirmed`(학부모가 확인함) · `completed`(민원 완료) · `rejected` · `note_sent`(오늘 알림장) · `slot_hold_expired`(잡아 둔 상담 시간이 풀림 → 담임) · `hold_resumed`(보류 카드가 예정일에 자동 재개 → 담당) · `care_requested`(투약·귀가 요청 접수) · `care_confirmed`(교직원이 투약·귀가 요청을 확인함) · `memory_candidate`(돌봄 메모를 기억할지 보호자에게 물음) · `feed_comment`(내 글에 새 댓글) · `photo_face_candidate`(우리 아이 사진인지 보호자에게 물음) · `class_meetup_fixed`·`class_meetup_cancelled`(반 모임 확정·취소) · `bus_arriving`(버스 도착 예정) · `join_requested`(보호자 연결 요청 → 담임, 없으면 원장). 0012의 여섯 가지는 다음 항목에 있다. 기존 상담 알림 두 가지도 있다. `consultation_ending`은 예정 종료 10분 이내에 담임에게 가는 알림이고, `consultation_delayed`는 앞 상담의 명시된 예상 종료와 겹치는 예약의 담임·학부모에게 대체 시간을 제안하는 알림이다. 자세한 기준은 API 설계 6.6.2에 있다. `consultation_cancelled`(0051)는 확정한 상담을 취소했을 때 상대(담임이 취소하면 신청 보호자, 보호자가 취소하면 담임)에게 한 번 가는 알림이고 본문에 시간과 이유가 들어간다(API 설계 3.69). 두 위험 알림(`urgent_complaint`·`uncertain_complaint`)은 이름에 complaint가 남아 있지만 문의·상담 위험에도 그대로 쓴다. 요청 유형에 따라 달라지는 것은 제목(`title`)뿐이라 '긴급 문의'·'긴급 상담'처럼 붙는다.
+- `notifications.kind`: 다음 32가지만 받는다. `needs_info` · `new_card`(새 카드) · `urgent_complaint`(긴급 요청) · `uncertain_complaint`(판단 필요 요청) · `director_report`(반복 3번째 원장 보고) · `on_hold` · `sent_or_booked` · `parent_confirmed`(학부모가 확인함) · `completed`(민원 완료) · `rejected` · `note_sent`(오늘 알림장) · `slot_hold_expired`(잡아 둔 상담 시간이 풀림 → 담임) · `hold_resumed`(보류 카드가 예정일에 자동 재개 → 담당) · `care_requested`(투약·귀가 요청 접수) · `care_confirmed`(교직원이 투약·귀가 요청을 확인함) · `memory_candidate`(돌봄 메모를 기억할지 보호자에게 물음) · `feed_comment`(내 글에 새 댓글) · `photo_face_candidate`(우리 아이 사진인지 보호자에게 물음) · `class_photo_failed`(반 사진을 정리하지 못해 다시 올려야 함) · `class_meetup_fixed`·`class_meetup_cancelled`(반 모임 확정·취소) · `bus_arriving`(버스 도착 예정) · `join_requested`(보호자 연결 요청 → 담임, 없으면 원장). 0012의 여섯 가지는 다음 항목에 있다. 기존 상담 알림 두 가지도 있다. `consultation_ending`은 예정 종료 10분 이내에 담임에게 가는 알림이고, `consultation_delayed`는 앞 상담의 명시된 예상 종료와 겹치는 예약의 담임·학부모에게 대체 시간을 제안하는 알림이다. 자세한 기준은 API 설계 6.6.2에 있다. `consultation_cancelled`(0051)는 확정한 상담을 취소했을 때 상대(담임이 취소하면 신청 보호자, 보호자가 취소하면 담임)에게 한 번 가는 알림이고 본문에 시간과 이유가 들어간다(API 설계 3.69). 두 위험 알림(`urgent_complaint`·`uncertain_complaint`)은 이름에 complaint가 남아 있지만 문의·상담 위험에도 그대로 쓴다. 요청 유형에 따라 달라지는 것은 제목(`title`)뿐이라 '긴급 문의'·'긴급 상담'처럼 붙는다.
 - 0012에서 더한 알림은 `parent_message`(학부모 추가 글) · `reassigned`(재배정받음) · `consultation_booked`(상담 예약 확정) · `note_corrected`(알림장 정정) · `cancelled`(취소) · `care_rejected`(투약·귀가 반려)다. 추가 글은 parent_message로 열린 카드 담당에게, 재배정은 reassigned("요청이 배정됐어요")로 새 담당에게, 상담 확정은 consultation_booked("상담 예약 확정", 본문 한국 날짜·시간)로 학부모에게 알린다. cancelled는 투약·귀가 학부모 취소 때 담당자(없으면 원장), care_rejected는 교직원 반려 때 사유와 함께 학부모에게 보낸다. note_corrected는 알림장 정정(0015·API 3.30)에서 연결한다. 반려 알림 본문은 사유 코드 표시 이름과 reason_text를 함께 쓴다.
 - `subject_type`·`subject_id`: 요청·카드가 아닌 대상을 가리킨다. `note_sent`·`note_corrected` 및 알림장 확인 안내 알림이 아이별 알림장(`daily_note`)을 가리킬 때 쓴다.
 - `deliver_after`: 이 시각이 지나야 보낸다. 근무 시간(평일 09~18시) 밖에 생긴 알림에는 다음 근무 시작 시각을 넣는다. 긴급 민원 가운데 **아이 안전(`risk_category = child_safety`)만** 지금 시각을 넣어 바로 보내고, 나머지 긴급 3가지와 판단 필요 민원은 다음 근무 시간에 보낸다(FR-21). 발송기는 `status = 'pending' AND deliver_after <= now()`인 알림만 꺼낸다(9.1 F3-5).
@@ -1779,12 +1779,12 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 | size_bytes | integer NOT NULL, CHECK 1~5242880 | 원본 크기 |
 | sha256 | text NOT NULL, CHECK 소문자 16진수 64자리 | 원본 바이트 해시. 중복 업로드를 금지하는 키는 아님 |
 | blur_score | double precision, NULL 허용 | 라플라시안 분산, 정리 전 null |
-| status | text NOT NULL, 기본 processing, CHECK processing·blurry·ready·published·removed | 정리·공개 상태 |
+| status | text NOT NULL, 기본 processing, CHECK processing·blurry·ready·published·removed·failed | 정리·공개 상태 |
 | published_by | uuid NULL 허용, (published_by,org_id) → users | 공개 승인자 |
 | published_at | timestamptz NULL 허용 | 처음 공개한 시각 |
 | created_at | timestamptz NOT NULL, 기본 now() | 접수 시각 |
 
-인덱스 class_photos_day_idx(org_id,classroom_id,taken_on)로 하루 사진을 찾는다. processing에서 정리가 끝나면 점수 130 미만은 blurry, 나머지는 ready다. 고른 사진은 published로 바꾸고 승인자·시각을 기록한다. 흐린 사진도 선택 공개가 가능하다. removed는 조회에서 제외하되 이번 API에는 삭제 경로가 없다.
+인덱스 class_photos_day_idx(org_id,classroom_id,taken_on)로 하루 사진을 찾는다. processing에서 정리가 끝나면 점수 130 미만은 blurry, 나머지는 ready다. 하루 넘게 processing이면 주기 점검이 failed로 닫는다(0062). legacy는 접수한 지 하루, A는 정리를 시도했다가 처음 실패한 지 하루가 기준이고, 동의를 기다리는 사진은 닫지 않는다. 고른 사진은 published로 바꾸고 승인자·시각을 기록한다. 흐린 사진도 선택 공개가 가능하다. removed는 조회에서 제외하되 이번 API에는 삭제 경로가 없다.
 
 ### 검출 얼굴 `class_photo_faces`
 
@@ -1839,7 +1839,7 @@ erDiagram
 
 ### 이력·알림·시드·되돌리기
 
-events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_published·feed_face_decided를 더한다. 기존 events를 쓰며 detail에는 대상 ID·이전/현재 아이·확인 여부·trace_id를 넣고 사진·특징값은 넣지 않는다. notifications.kind에는 photo_face_candidate, subject_type에는 feed_photo를 더한다. 제목은 “혹시 우리 아이인가요?”이고 subject_id는 사진 UUID다. 현재 1등 후보 아이 보호자에게만 저장하며 중복 키는 얼굴·후보·수신자 조합이다.
+events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_published·feed_face_decided를 더한다. 기존 events를 쓰며 detail에는 대상 ID·이전/현재 아이·확인 여부·trace_id를 넣고 사진·특징값은 넣지 않는다. 0062는 `class_photo_failed` 이력 detail에 `photo_ids`·`classroom_id`·`taken_on`·`reason=expired`를 기록한다. notifications.kind에는 photo_face_candidate와 `class_photo_failed`를 더하고, 실패 알림 제목은 “사진을 다시 올려 주세요”다. 실패 알림에는 subject_id를 넣지 않는다. subject_type에는 feed_photo를 더한다. 사진 확인 알림은 제목 “혹시 우리 아이인가요?”이고 subject_id는 사진 UUID다. 현재 1등 후보 아이 보호자에게만 저장하며 중복 키는 얼굴·후보·수신자 조합이다.
 
 가상 데모 원의 21명은 프로필·옆모습 42개 기준 얼굴을 반복 없이 시드한다. 사람별 QA 원은 해당 기관·아이 ID로 나눠 넣는다. 후보 수를 늘리려고 보호자·동의 없는 아이를 넣지 않고, 퇴소한 아이는 다시 시드하지 않는다.
 
@@ -2317,13 +2317,14 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.49 | 2026-12-23 | 그림과 관계 표를 0051 DB와 맞춰 표 66개·FK 149개를 모두 담음. ⑨ 피드부터 ⑬ AI 실행·접근·삭제 기록까지 그림 다섯 장과 2.9 절, 보낸 알림장 판·정정 후보 설명을 더하고, 이력 87가지·알림 31가지로 고침. 적용된 절의 [제안] 표시를 뗌 | 태웅 |
 | v0.50 | 2026-12-23 | 0064에서 재발급 토큰을 한 번 쓰면 다음 토큰으로 바꾸는 기록 표 `refresh_tokens`를 더해요. 토큰 글자는 남기지 않고 번호·묶음·쓴 시각만 두며, 계정·소속·원이 지워지면 함께 지워져요. 표 67·FK 152·컬럼 660(ERD 그림과 1.3 관계 표는 다음 판에서 이 표를 더해요) | 태웅 |
 | v0.51 | 2026-12-23 | 0063에서 안내문 문장별 대상 표 `document_chunk_audiences`(1표·10열·FK 2)를 더해요(0064까지 합쳐 표 68·FK 154·컬럼 670). AI 제안과 사람 확인을 나눠 담고 답에는 확인한 값만 써요. | 태웅 |
+| v0.52 | 2026-12-24 | 0062에서 반 사진 상태 `failed`(정리 못함), 이력·알림 종류 `class_photo_failed`를 더해요. 0063 다음 번호로 이어 head가 0062가 돼요. 되돌리면 실패 사진은 `processing`으로 돌아가고 그 이력·알림은 지워요. 표·뷰·트리거·FK·컬럼 수는 그대로예요(표 68·FK 154·컬럼 670). | 영민 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
-| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.1의 영역 17개에 표 67개를 한 번씩 그렸고, 그림의 선·1.3의 행·DB의 FK가 모두 149개다 |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0051 head는 0047의 기록·감사 사슬과 퇴소 시각·`purged_orgs`를 포함해 650컬럼이에요 |
+| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.1의 영역 17개에 표 67개를 한 번씩 그렸고, 그림의 선·1.3의 행이 모두 151개다(DB의 FK 154개 중 `refresh_tokens`의 3개는 다음 판에서 그린다) |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0062 head는 0047의 기록·감사 사슬과 퇴소 시각·`purged_orgs`를 포함해 0063·0064의 표를 더해 670컬럼이에요 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. feed_likes만 기본키 대신 UNIQUE(post_id,user_id)를 쓴다. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |

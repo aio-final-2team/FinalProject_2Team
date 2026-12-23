@@ -23,7 +23,7 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0063"
+HEAD_REVISION = "0062"
 # 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK.
 HEAD_CATALOG = CATALOG_0038 | {"tables": 68, "triggers": 4, "foreign_keys": 154, "columns": 670}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
@@ -131,6 +131,33 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
         connection.exec_driver_sql((ROOT / "Docs/Step2/db_schema_draft.sql").read_text(encoding="utf-8"))
     assert schema_dump() == first_dump
     command.stamp(alembic_config, "head")
+
+
+def test_0062_downgrade_returns_failed_photo_to_processing(seeded_db, alembic_config):
+    photo_id = uuid4()
+    with seeded_db.begin() as connection:
+        connection.execute(text("""INSERT INTO class_photos
+            (id,org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256,status)
+            VALUES (:id,:org,:class,:user,'2026-11-30','[TEST] 0062','image/jpeg',1,:sha,'failed')"""),
+            {"id": photo_id, "org": seed.ORG, "class": seed.CLASS_STAR, "user": seed.TEACHER, "sha": "0" * 64})
+        connection.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
+            VALUES (:org,'system','class_photo_failed',CAST(:detail AS jsonb))"""),
+            {"org": seed.ORG, "detail": json.dumps({"photo_ids": [str(photo_id)], "reason": "expired"})})
+        connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','child_records_purged')"),
+                           {"org": seed.ORG})
+        connection.execute(text("""INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key)
+            VALUES (:org,:user,'class_photo_failed','[TEST]','[TEST] 0062')"""),
+            {"org": seed.ORG, "user": seed.TEACHER})
+
+    command.downgrade(alembic_config, "0044")
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": photo_id}) == "processing"
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='class_photo_failed'")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='child_records_purged'")) == 1
+        assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind='class_photo_failed'")) == 0
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='child_records_purged'")) == 1
 
 
 def test_withdrawal_0035_backfill_and_round_trip(seeded_db, alembic_config):
