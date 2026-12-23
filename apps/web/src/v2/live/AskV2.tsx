@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useStaffAsk } from "@/api/staff";
@@ -579,7 +580,13 @@ function CardBody({ c, onDone }: { c: CardItem; onDone: (log: string) => void })
   return (
     <div className="in" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 0 14px" }}>
       {d.request?.body && <p style={{ fontSize: 14, lineHeight: 1.5, color: "var(--ink2)", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", borderRadius: 10, padding: "8px 10px" }}>{d.request.body}</p>}
-      {draft ? (
+      {c.kind === "consult_slots" ? (
+        /* 시간을 확정하는 카드에는 답장을 보낼 수 없다(서버 409). 받은함 글에서 확정한다 */
+        <>
+          <p className="fn">보호자가 고른 시간을 받은함에서 확정해 주세요.</p>
+          <Link to={`/teacher/inbox/${c.id}`} className="btn pri" style={sm}>상담 시간 확정하러 가기</Link>
+        </>
+      ) : draft ? (
         <>
           <p className="fn" style={{ color: "var(--lav)", fontWeight: 700 }}>AI 답장 초안</p>
           {edit === null ? <p style={{ fontSize: 15, lineHeight: 1.55 }}>{draft}</p> : <EditField label="답장" max={2000} value={edit} onChange={setEdit} />}
