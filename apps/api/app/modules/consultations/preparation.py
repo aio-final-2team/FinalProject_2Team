@@ -15,7 +15,7 @@ from app.core import access_log, config, consultation_notes, users
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.modules.consents import consents
-from app.modules.consultations import commands, notes, ports
+from app.modules.consultations import audit, commands, notes, ports
 from app.modules.consultations.notes import save_summary as save_summary
 from app.modules.daily_notes import ports as records
 from app.modules.orchestration import store
@@ -147,9 +147,9 @@ def preparation_review(conn, incident, item):
     return RoleResult(item, (CardDraft("director_report", "consult_prep", {"summary": summary}, scope.child_id),))
 
 
-def text_draft(transcript, day, *, mock=False, names=()):
+def text_draft(transcript, day, *, mock=False, names=(), who=None):
     transcript = mask_sensitive(transcript)
-    content = consultations.summarize(transcript, stub=mock or config.settings.consultation_analyzer == "stub", day=day, names=names)
+    content = consultations.summarize(transcript, stub=mock or config.settings.consultation_analyzer == "stub", day=day, names=names, who=who)
     return dict(transcript=transcript, content=ConsultationContent.model_validate(content).model_dump(mode="json"))
 
 
@@ -193,12 +193,13 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
         # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
         problem = consultation_notes.consent_problem(notes.booking_guardian(conn, org, booking),
                                                      lambda user: consents._get(conn, user)["complete"])
+        who = audit.situation_card(conn, org, scope.child_id, scope.classroom_id)
     if note["status"] == "pending":
         if problem:
             notes.finish(key, status="failed", ai_original=None, content=None, failure_reason=problem)
             raise PermissionError(problem)
         try:
-            note.update(org_id=org, child_id=scope.child_id, trace_id=incident.trace_id)
+            note.update(org_id=org, child_id=scope.child_id, who=who, trace_id=incident.trace_id)
             draft = consultation_notes.analyze(note, check_injection=True)
             with transaction() as conn:
                 if not _same_target(conn, org, booking, scope):

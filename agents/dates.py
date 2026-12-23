@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 WEEKDAYS = "월화수목금토일"
 RELATIVE = re.compile(r"(?<![가-힣])(?:이번\s*주|다음\s*주)\s*[월화수목금토일]요일|(?<!\d)\d+일\s*뒤|오늘|내일|모레|어제")
-ABSOLUTE = re.compile(r"(?<!\d)(1[0-2]|0?[1-9])\s*(?:/|월\s*)(3[01]|[12]\d|0?[1-9])\s*일?(?!\d)")
+ABSOLUTE = re.compile(r"(?<!\d)(1[0-2]|0?[1-9])\s*(?:/|월\s*)(3[01]|[12]\d|0?[1-9])(?:\s*일)?(?!\d)")
 
 
 def dated(value: date) -> str:
@@ -38,16 +38,18 @@ def without_year(month: int, day: int, today: date, since: date | None = None, w
     return date(since.year + (month < since.month), month, day)
 
 
-def date_facts(note_date: str, memo: str, draft: list[str], activities: str, supplies: str) -> list[str]:
+def date_facts(note_date: str, memo: str, draft: list[str], activities: str, supplies: str,
+               *, today: date | None = None) -> list[str]:
     """상대 날짜가 있을 때만 메모·초안 해석과 일정의 명시 날짜를 전달한다."""
     base = date.fromisoformat(note_date)
     facts = []
     for label, value in [("메모", memo), *(('초안', line) for line in draft)]:
         for match in RELATIVE.finditer(value or ""):
             facts.append(f"{label} '{match.group()}' = {dated(resolve(match.group(), base))}")
-    if not facts:
+    has_relative_dates = bool(facts)
+    if not facts and today is None:
         return []
-    for label, value in (("활동", activities), ("준비물", supplies)):
+    for label, value in ((("활동", activities), ("준비물", supplies)) if has_relative_dates else ()):
         for match in ABSOLUTE.finditer(value or ""):
             month, day = map(int, match.groups())
             try:
@@ -56,4 +58,21 @@ def date_facts(note_date: str, memo: str, draft: list[str], activities: str, sup
                 continue
             context = value[max(0, match.start() - 18):min(len(value), match.end() + 24)].strip()
             facts.append(f"{label}에 적힌 날짜 '{match.group().strip()}' = {dated(target)} · {context}")
+    if today is not None:
+        for label, value in (("메모", memo), *(('초안', line) for line in draft)):
+            for match in ABSOLUTE.finditer(value or ""):
+                raw = match.group().strip()
+                tail = (value or "")[match.end():match.end() + 12]
+                explicit = "월" in raw or raw.endswith("일") or bool(
+                    re.match(r"\s*(?:까지|\([월화수목금토일]\))", tail))
+                month, day = map(int, match.groups())
+                try:
+                    target = nearest(month, day, base)
+                except ValueError:
+                    continue
+                if target < today:
+                    if explicit:
+                        facts.append(f"{label}에 적힌 날짜 '{raw}' = {dated(target)} · 오늘({dated(today)})보다 앞이에요")
+                    else:
+                        facts.append(f"{label}의 '{raw}'이 날짜라면 {dated(target)} · 오늘({dated(today)})보다 앞이에요")
     return facts

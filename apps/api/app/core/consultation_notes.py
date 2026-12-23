@@ -144,6 +144,7 @@ def update(user, booking_id, body):
 def analyze(note, *, check_injection=False):
     """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
     stub = settings.consultation_analyzer == "stub"
+    who = note.get("who")
     with audit.model_run(note, "transcribe"):
         transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
     if not transcript.strip():
@@ -152,7 +153,7 @@ def analyze(note, *, check_injection=False):
         raise ValueError("대본 확인이 필요해요.")
     with audit.model_run(note, "summary"):
         content = ConsultationContent.model_validate(analysis.summarize(
-            transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
+            transcript, stub=stub, day=note["created_at"].astimezone(KST).date(), who=who)).model_dump(mode="json")
     return dict(ai_original={"transcript": transcript, "content": content}, content=content)
 
 

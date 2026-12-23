@@ -9,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from agents.llm import ModelError, OpenAIModel, feature
+from agents.situation import lines as situation_lines
 from agents.graphs.answer_audit import request_model
 from agents.guardrails.injection import suspicious_chunk
 from agents.graphs.search_audit import gathered
@@ -158,20 +159,16 @@ def day_label(day=None):
 
 def _common(today=None, who=None):
     """실제 오늘과 글이 온 날, 요청의 질문자·아이 정보를 공통 상황에 채운다."""
-    card_today = (who or {}).get("today") or today
-    lines = [f"- 오늘: {day_label(card_today)}"]
-    if today is not None:
-        lines.append(f"- 글이 온 날: {day_label(today)}")
-    if (who or {}).get("role"):
-        lines.append(f"- 질문한 사람: {who['role']}")
-    if (who or {}).get("child"):
-        lines.append(f"- 이 요청의 아이: {who['child']} (요청한 보호자의 아이 1명)")
-    if "classroom" in (who or {}):
-        lines.append(f"- 이 아이의 반: {who['classroom'] or '모름'}")
-    if "age_group" in (who or {}):
-        age = f"만 {who['age_group']}세" if who["age_group"] is not None else "모름"
-        lines.append(f"- 이 아이의 나이: {age}")
-    return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(lines))
+    context = dict(who or {})
+    context["today"] = (who or {}).get("today") or today or datetime.now(KST).date()
+    if not context.get("role"):
+        context.pop("role", None)
+    if not context.get("child"):
+        context.pop("child", None)
+    else:
+        context["child"] = f"{context['child']} (요청한 보호자의 아이 1명)"
+    card_lines = situation_lines(context, event_day=today if today is not None else None)
+    return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(card_lines))
 
 
 def _question_context(prompt, payload):
@@ -343,7 +340,7 @@ _MISSING_ANSWER = object()
 @request_model("checker")
 def _review(model, question, draft, candidates, attempt, trace, today=None, who=None):
     prompt = (_common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다")
-              + "\n" + _prompt("situation.md", "# 상황 카드 규칙") + CHECK_FORMAT)
+              + "\n" + _prompt("situation.md", "# 상황 카드 규칙", "## 알림장") + CHECK_FORMAT)
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."
     prompt += "\nsource=daily_record는 담임이 그 아이에 대해 남긴 관찰 기록이다. record_id와 record_date·quote를 대조하고 기록에 없는 일을 초안이 덧붙였는지 본다."
     prompt += "\nsource=care_request는 그 아이 보호자가 낸 투약·귀가 요청과 처리 상태다. request_id와 request_date·quote를 대조하고 요청·처리 상태에 없는 일을 초안이 덧붙였는지 본다."
@@ -448,7 +445,7 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
     candidates = _model_candidates(candidates)
     common = _common(today, who)
     write_prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
-                    + "\n" + _prompt("situation.md", "# 상황 카드 규칙") + WRITE_FORMAT)
+                    + "\n" + _prompt("situation.md", "# 상황 카드 규칙", "## 알림장") + WRITE_FORMAT)
     writer = writer if writer is not None else OpenAIModel("DOCUMENT")
     checker = checker if checker is not None else OpenAIModel("CHECKER")
     issues = []

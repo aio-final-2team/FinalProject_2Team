@@ -18,6 +18,28 @@ def legacy_child(conn, note):
         return get_request(conn, note["org_id"], request)["child_id"]
 
 
+@best_effort
+def legacy_context(conn, note):
+    """모델 호출 전에 요청 당시 아이·반 상황을 읽는다."""
+    with conn.begin_nested():
+        request_id = conn.scalar(text("SELECT request_id FROM consultation_bookings WHERE org_id=:org AND id=:booking"),
+                                 dict(org=note["org_id"], booking=note["booking_id"]))
+        request = get_request(conn, note["org_id"], request_id)
+        return {"child_id": request["child_id"],
+                "who": situation_card(conn, note["org_id"], request["child_id"], request["classroom_id"])}
+
+
+def situation_card(conn, org_id, child_id, classroom_id):
+    """상담 AI로 보낼 요청 당시 아이·반 정보를 한 번에 읽는다."""
+    child = conn.execute(text("SELECT display_name FROM children WHERE org_id=:org AND id=:child"),
+                         dict(org=org_id, child=child_id)).mappings().one_or_none()
+    room = conn.execute(text("SELECT name,age_group FROM classrooms WHERE org_id=:org AND id=:room"),
+                        dict(org=org_id, room=classroom_id)).mappings().one_or_none()
+    return {"child": child["display_name"] if child else None,
+            "classroom": room["name"] if room else None,
+            "age_group": room["age_group"] if room else None}
+
+
 def model_run(note, role):
     return ai_run("consultation", role, org_id=note.get("org_id"), child_id=note.get("child_id"),
                   target_type="consultation_note", target_id=note["id"],
