@@ -1,12 +1,13 @@
 /* 학부모 v2 · 피드. 12/22 성주: 제목은 '피드', 오른쪽 위에 글쓰기·아이 앨범 아이콘(앨범 카드·글쓰기 버튼·칸 안내는 뺌).
    칸: 우리 반 · 원 소식 · 동네(선택 기능). 올라온 글은 둥근 테두리 카드(인스타 피드형).
    공감·댓글 수는 동네 글만 서버가 준다. 우리 반·원 소식은 시간과 사진 수만. 사진은 원본 비율 그대로. */
-import { useMemo, useState, type UIEvent } from "react";
+import { useMemo, useRef, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
+import PhotoViewer from "@/v2/live/PhotoViewer";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, noMd } from "@/domain/notes";
@@ -70,7 +71,7 @@ export default function FeedV2() {
         ) : !rows.length ? (
           <BState face="guide"><h3>{tab === "org" ? "아직 원 소식이 없어요" : tab === "neighborhood" ? "아직 동네에 공유된 글이 없어요" : "아직 우리 반 이야기가 없어요"}</h3><p className="muted">새 글이 올라오면 여기에 보여요.</p></BState>
         ) : (
-          <div className="ifeed">{rows.map((r) => <InstaPost key={r.id} row={r} />)}</div>
+          <div className="ifeed">{rows.map((r) => tab === "org" ? <OrgPost key={r.id} row={r} /> : <InstaPost key={r.id} row={r} />)}</div>
         )}
       </main>
 
@@ -83,6 +84,37 @@ export default function FeedV2() {
 
 /** 인스타 피드형 글: 머리(누가·어디·언제) → 화면 폭 사진(원본 비율, 여러 장은 옆으로 넘김) → 본문 두 줄과 더 보기.
     동네 글은 팀 화면의 공감·댓글을 그대로 붙인다 */
+/* 12/23 원 소식(벤치마킹: 키즈노트 공지·ClassDojo 스토리): 원 이름은 머리에 한 번, 글을 먼저, 사진은 모아 보기(1장 원본 비율, 2장 반반, 3장 이상 큰 1 + 작은 2, 남은 수 +N). 누르면 크게 넘겨 본다 */
+function OrgPost({ row }: { row: Row }) {
+  const [view, setView] = useState<number | null>(null);
+  const [more, setMore] = useState(false);
+  const text = noMd(row.body).trim();
+  const long = text.length > 120 || text.split("\n").length > 3;
+  const ph = row.photos;
+  const shown = ph.slice(0, 3);
+  return (
+    <article className="ipost opost">
+      <div className="ipost-h">
+        <span className="av sm c3" aria-hidden>{row.who === "나" ? "나" : "원"}</span>
+        <div className="grow"><b>{row.who}</b><span>{when(row.at)}</span></div>
+      </div>
+      {text && <p className={`opost-t${more || !long ? "" : " clamp"}`}>{text}</p>}
+      {text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
+      {ph.length > 0 && (
+        <div className={`opost-g n${Math.min(ph.length, 3)}`} aria-label={`사진 ${ph.length}장`}>
+          {shown.map((p, k) => (
+            <button key={p.id} type="button" className="opost-c" onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}>
+              <AuthPhoto photo={p} alt="" className="photo" fit="cover" />
+              {k === 2 && ph.length > 3 && <span className="opost-more">+{ph.length - 3}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {view !== null && <PhotoViewer photos={ph.map((p) => ({ id: p.id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} />}
+    </article>
+  );
+}
+
 function InstaPost({ row }: { row: Row }) {
   const [i, setI] = useState(0);
   const [more, setMore] = useState(false);
@@ -95,6 +127,10 @@ function InstaPost({ row }: { row: Row }) {
   const text = noMd(row.body).trim();
   const long = text.length > 70 || text.includes("\n");
   const onScroll = (e: UIEvent<HTMLDivElement>) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / el.clientWidth)); };
+  /* 12/23 성주: 웹에서는 옆으로 밀 수 없어 사진을 다 못 봤다 → 좌우 버튼·점 눌러 넘기기, 사진 누르면 크게 보기 */
+  const strip = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<number | null>(null);
+  const go = (k: number) => { const el = strip.current; if (el) el.scrollTo({ left: k * el.clientWidth, behavior: "smooth" }); };
   return (
     <article className="ipost">
       <div className="ipost-h">
@@ -120,10 +156,15 @@ function InstaPost({ row }: { row: Row }) {
       )}
       {row.photos.length > 0 && (
         <>
-          <div className="ipost-ph" onScroll={onScroll} aria-label={`사진 ${row.photos.length}장`}>
-            {row.photos.map((p, k) => <span key={p.id} className="ipost-slot" style={{ aspectRatio: String(ratio) }}><AuthPhoto photo={p} alt={`올린 사진 ${k + 1}`} className="ipost-img" fit="contain" onSize={k === 0 ? (w, h) => setRatio(Math.min(1.91, Math.max(0.8, w / h))) : undefined} /></span>)}
+          <div className="ipost-wrap">
+            <div className="ipost-ph" ref={strip} onScroll={onScroll} aria-label={`사진 ${row.photos.length}장`}>
+              {row.photos.map((p, k) => <button key={p.id} type="button" className="ipost-slot" style={{ aspectRatio: String(ratio) }} onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}><AuthPhoto photo={p} alt={`올린 사진 ${k + 1}`} className="ipost-img" fit="contain" onSize={k === 0 ? (w, h) => setRatio(Math.min(1.91, Math.max(0.8, w / h))) : undefined} /></button>)}
+            </div>
+            {i > 0 && <button type="button" className="ipost-nav l" aria-label="이전 사진" onClick={() => go(i - 1)}>{Ic.prev}</button>}
+            {i < row.photos.length - 1 && <button type="button" className="ipost-nav r" aria-label="다음 사진" onClick={() => go(i + 1)}>{Ic.next}</button>}
           </div>
-          {row.photos.length > 1 && <div className="ipost-dots" aria-hidden>{row.photos.map((_, k) => <span key={k} className={k === i ? "on" : ""} />)}</div>}
+          {row.photos.length > 1 && <div className="ipost-dots" role="group" aria-label="사진 고르기">{row.photos.map((_, k) => <button key={k} type="button" className={k === i ? "on" : ""} aria-label={`${k + 1}번째 사진`} aria-current={k === i} onClick={() => go(k)} />)}</div>}
+          {view !== null && <PhotoViewer photos={row.photos.map((p) => ({ id: p.id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} />}
         </>
       )}
       {row.hood && <div className="teamfit ipost-act"><NeighborhoodActions post={row.hood} page={1} /></div>}

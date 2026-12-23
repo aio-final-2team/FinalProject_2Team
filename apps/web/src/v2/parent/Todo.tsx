@@ -7,7 +7,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary } from "@/api/requests";
-import { kstDate, kstDay, useCalendar } from "@/api/staff";
+import { RELATION_LABEL } from "@/api/account";
+import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
 import { noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
@@ -45,10 +46,10 @@ const TYPE_IC: Record<string, keyof typeof Ic> = { inquiry: "tInquiry", consulta
 export const typeIcon = (type: string) => Ic[TYPE_IC[type] ?? "tInquiry"];
 
 /** 요청 한 줄: 종류 아이콘 · 상태 칩 · 시각 · 제목(두 줄까지) */
-export function ReqLine({ r, to, showWhen = true }: { r: RequestSummary; to?: string; showWhen?: boolean }) {
+export function ReqLine({ r, to, showWhen = true, sel, onPick }: { r: RequestSummary; to?: string; showWhen?: boolean; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
   const me = statusKind(r) === "me";
   return (
-    <Link className="rrow" to={to ?? `/parent/requests/${r.id}`}>
+    <Link className={`rrow${sel ? " picked" : ""}`} to={to ?? `/parent/requests/${r.id}`} onClick={onPick} aria-current={sel ? "true" : undefined}>
       <span className={`ric${me ? " act" : ""}`} aria-hidden="true">{typeIcon(r.type)}</span>
       <span className="rmain">
         {me ? (
@@ -87,26 +88,30 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
     const active = list.filter((r) => r.status !== "completed");
     return active.length ? active : list;
   };
-  const careKinds = (["pickup", "medication"] as const).filter((t) => careOf(t).length > 0);
   const groups = new Map<string, RequestSummary[]>();
   for (const r of acts) { const k = `${r.type}|${r.next_action}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
   /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
   if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return (
     <section className={`grp ${className}`} aria-labelledby={id}>
-      <h2 className="sec" id={id}>오늘 확인할 일</h2>
+      <h2 className="sec" id={id}>오늘 하원·투약</h2>
       <BState face="sorry"><h3>확인할 일을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
     </section>
   );
-  if (!careKinds.length && !groups.size) {
-    return rail ? <section className="grp" aria-labelledby={id}><h2 className="sec" id={id}>오늘 확인할 일</h2><p className="rail-none">지금 확인할 일이 없어요</p></section> : null;
-  }
+  /* 12/23 성주 A안: 하원·투약 두 칸은 요청이 없어도 늘 같은 자리에. 없으면 그 칸에서 바로 부탁한다 */
   return (
-    <section className={`grp ${className}`} aria-labelledby={id}>
-      <h2 className="sec" id={id}>오늘 확인할 일</h2>
-      {careKinds.length > 0 && <div className={`tiles n${rail ? 1 : careKinds.length}${rail ? " stack" : ""}`}>{careKinds.map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>}
-      {groups.size > 0 && <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>}
-    </section>
+    <>
+      <section className={`grp h-care ${className}`} aria-labelledby={id}>
+        <h2 className="sec" id={id}>오늘 하원·투약</h2>
+        <div className={`tiles care${rail ? " stack" : ""}`}>{(["pickup", "medication"] as const).map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>
+      </section>
+      {groups.size > 0 && (
+        <section className={`grp h-req ${className}`} aria-labelledby={`${id}-req`}>
+          <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
+          <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -128,12 +133,24 @@ function TodoRow({ rs }: { rs: RequestSummary[] }) {
   );
 }
 
-/** 오늘 하원·투약 칸: 보호자가 쓴 내용 그대로와 상태 */
+/** 오늘 하원·투약 칸: 보호자가 쓴 내용 그대로와 상태. 없으면 '없어요'와 바로 쓰는 버튼(묻고 전하기의 보내기 전 확인 칸이 바로 열린다) */
 function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: RequestSummary[] }) {
+  const label = type === "pickup" ? "하원" : "투약";
   return (
-    <section className="card tile">
-      <span className="tile-h"><span className="ric" aria-hidden="true">{type === "pickup" ? Ic.tPickup : Ic.tMed}</span><b>{type === "pickup" ? "하원" : "투약"}</b></span>
-      <div className="tile-lines">{reqs.map((r) => <CareLine key={r.id} type={type} r={r} />)}</div>
+    <section className={`card tile${reqs.length ? "" : " empty"}`}>
+      <span className="tile-h"><span className={`ric${reqs.length ? " act" : ""}`} aria-hidden="true">{type === "pickup" ? Ic.tPickup : Ic.tMed}</span><b>{label}</b></span>
+      {reqs.length ? (
+        <>
+          {/* 칸 높이를 맞추려고 두 건까지만. 더 있으면 요청 탭에서 본다 */}
+          <div className="tile-lines">{reqs.slice(0, 2).map((r) => <CareLine key={r.id} type={type} r={r} />)}</div>
+          {reqs.length > 2 && <Link className="tile-more" to="/parent/requests">{label} {reqs.length - 2}건 더 보기</Link>}
+        </>
+      ) : (
+        <>
+          <p className="tile-none">오늘 {label} 요청이 없어요</p>
+          <Link className="tile-add" to={`/parent/buddy?type=${type}&form=1`}>{Ic.plus}{type === "pickup" ? "하원 알리기" : "투약 부탁하기"}</Link>
+        </>
+      )}
     </section>
   );
 }
@@ -141,8 +158,8 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
   const care = useRequest(r.id).data?.care;
   /* 시간은 보호자가 쓴 그대로("점심 먹고" 같은 글도 있다). 시:분:초면 시:분까지만 */
   const t = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
-  const main = type === "pickup" ? care?.pickup_name || care?.pickup_relation : care?.medication_name;
-  const sub = [type === "pickup" ? t(care?.pickup_time) : t(care?.medication_time), type === "pickup" && care?.pickup_name ? care?.pickup_relation : null].filter(Boolean).join(" · ");
+  const main = type === "pickup" ? care?.pickup_name || rel(care?.pickup_relation) : care?.medication_name;
+  const sub = [type === "pickup" ? t(care?.pickup_time) : t(care?.medication_time), type === "pickup" && care?.pickup_name ? rel(care?.pickup_relation) : null].filter(Boolean).join(" · ");
   return (
     <Link className={`tile-line${statusKind(r) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
       <b>{main || r.title || `${TYPE_LABEL[r.type]} 요청`}</b>
@@ -153,9 +170,51 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
 }
 
 /** 웹 오른쪽 칸(1240px 이상): 확인할 일 + 다가오는 원 일정 3개 */
+/* 12/23 원 일정 한 줄(원 일정 화면·웹 홈 같이 씀): 날짜(숫자·요일) · 제목 · 기간 · 엇갈림 안내 · 남은 날 */
+const WDK = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
+function left(d: string, end?: string | null) {
+  const t = kstDate(0), n = dayDiff(t, d);
+  if (n <= 0 && end && end >= t && end !== d) return "진행 중";
+  return n === 0 ? "오늘" : n === 1 ? "내일" : `${n}일 뒤`;
+}
+export function SchedRow({ e }: { e: CalendarItem }) {
+  const range = e.end_date && e.end_date !== e.date;
+  const l = left(e.date, e.end_date);
+  const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
+  return (
+    <div className="rrow pnote sev">
+      <span className="pnote-d"><b>{Number(e.date.slice(8, 10))}</b><span>{WDK(e.date)}</span></span>
+      <span className="sev-m">
+        <b>{e.title}</b>
+        {range && <span className="sev-s">{Number(e.end_date!.slice(5, 7))}월 {Number(e.end_date!.slice(8, 10))}일({WDK(e.end_date!)})까지 · {dayDiff(e.date, e.end_date!) + 1}일간</span>}
+        {diff && <span className="sev-w">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
+      </span>
+      <span className={`sev-l${l === "오늘" || l === "진행 중" ? " now" : ""}`}>{l}</span>
+    </div>
+  );
+}
+
+/** 원 이름표가 영어로 보이지 않게: mother·father 같은 값은 보호자 관계 이름으로 */
+const rel = (r?: string) => (r ? (RELATION_LABEL as Record<string, string>)[r] ?? r : r);
+
+/** 웹 홈의 원 일정 미리보기(가까운 3개). 휴대폰 홈에는 없고 '전체 > 원 일정'에 있다 */
+export function HomeSchedule() {
+  const cal = useCalendar(kstDate(0), kstDate(30));
+  const soon = mergeEvents(cal.data ?? []).slice(0, 3);
+  return (
+    <section className="grp h-cal w-only" aria-labelledby="home-cal">
+      <div className="between"><h2 className="sec" id="home-cal">원 일정</h2><Link className="more" to="/parent/schedule">모두 보기</Link></div>
+      {soon.length ? (
+        <div className="card rlist pnotes">{soon.map((e) => <SchedRow key={`${e.date}-${e.title}`} e={e} />)}</div>
+      ) : <p className="rail-none">{cal.isPending ? "불러오는 중이에요" : cal.isError ? "일정을 불러오지 못했어요" : "앞으로 30일 안에 잡힌 일정이 없어요"}</p>}
+    </section>
+  );
+}
+
 export function WebRail() {
   const cal = useCalendar(kstDate(0), kstDate(30));
-  const soon = (cal.data ?? []).slice(0, 3);
+  const soon = mergeEvents(cal.data ?? []).slice(0, 3);
   return (
     <aside className="rail" aria-label="확인할 일과 원 일정">
       <TodayTodo rail />
@@ -163,15 +222,50 @@ export function WebRail() {
         <div className="between"><h2 className="sec" id="rail-cal">원 일정</h2><Link className="more" to="/parent/schedule">모두 보기</Link></div>
         {soon.length ? (
           <div className="card rlist">
-            {soon.map((e) => (
-              <div key={`${e.date}-${e.title}`} className="rrow">
-                <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
-                <span className="rmain"><b>{e.title}</b><span className="rwhen">{"일월화수목금토"[new Date(`${e.date}T12:00:00Z`).getUTCDay()]}요일</span></span>
-              </div>
-            ))}
+            {soon.map((e) => <EventRow key={`${e.date}-${e.title}`} e={e} />)}
           </div>
         ) : <p className="rail-none">{cal.isPending ? "불러오는 중이에요" : cal.isError ? "일정을 불러오지 못했어요" : "앞으로 30일 안에 잡힌 일정이 없어요"}</p>}
       </section>
     </aside>
+  );
+}
+
+/** 통신문끼리 날짜가 달라 같은 일정이 두 줄로 오면(겨울방학 24일·26일) 앞 날짜 한 줄로 합친다. 다른 날짜는 안내 줄에 남는다 */
+export function mergeEvents(items: CalendarItem[]): CalendarItem[] {
+  const kept = new Map<string, CalendarItem>();
+  const out: CalendarItem[] = [];
+  for (const e of items) {
+    if (!e.conflict || !e.conflict_dates?.length) { out.push(e); continue; }
+    const k = `${e.title}|${[...e.conflict_dates].sort().join(",")}`;
+    const first = kept.get(k);
+    if (!first) { const c = { ...e, sources: [...(e.sources ?? [])] }; kept.set(k, c); out.push(c); continue; }
+    for (const src of e.sources ?? []) if (!first.sources.some((x) => x.document_id === src.document_id)) first.sources.push(src);
+  }
+  return out;
+}
+
+const WD = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
+const mdk = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
+
+/** 원 일정 한 줄: 날짜, 기간(끝나는 날), 통신문끼리 날짜가 다를 때 안내, 어느 통신문에서 왔는지 */
+export function EventRow({ e }: { e: CalendarItem }) {
+  const today = kstDate(0);
+  const range = e.end_date && e.end_date !== e.date;
+  const when = e.date === today ? "오늘" : `${WD(e.date)}요일`;
+  const span = range ? `${mdk(e.date)}(${WD(e.date)}) ~ ${mdk(e.end_date!)}(${WD(e.end_date!)})` : when;
+  const titles = e.sources?.length ? e.sources.map((x) => x.document_title) : [e.document_title];
+  const from = e.conflict ? titles.slice(0, 2).join("·") : titles[0];
+  const others = Math.max(0, titles.length - (e.conflict ? 2 : 1));
+  const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
+  return (
+    <div className="rrow ev" style={{ cursor: "default" }}>
+      <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
+      <span className="rmain">
+        <b>{e.title}</b>
+        <span className={`rst${e.date === today ? " act" : ""}`}>{span}</span>
+        {diff && <span className="ev-diff">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
+        {from && <span className="ev-src">{from}{others ? ` 외 ${others}건` : ""}에서</span>}
+      </span>
+    </div>
   );
 }

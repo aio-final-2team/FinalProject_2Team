@@ -22,7 +22,7 @@ export function BuddyLine({ children, live }: { children: ReactNode; live?: bool
   return (
     <div data-buddy className={`flex items-end gap-2 ${GROUP}`}>
       <span data-avatar className="shrink-0"><Avatar live={live} /></span>
-      <div className="max-w-[78%] rounded-2xl rounded-bl-sm bg-card px-3.5 py-2.5 text-callout leading-relaxed shadow-card">{children}</div>
+      <div data-bubble="buddy" className="max-w-[78%] rounded-2xl rounded-bl-sm bg-card px-3.5 py-2.5 text-callout leading-relaxed shadow-card">{children}</div>
     </div>
   );
 }
@@ -52,16 +52,30 @@ export function BuddyThinking({ label }: { label: string }) {
 
 /** 내 말풍선 */
 export function Mine({ children }: { children: ReactNode }) {
-  return <p className="ml-auto max-w-[78%] whitespace-pre-line rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{children}</p>;
+  return <p data-bubble="mine" className="ml-auto max-w-[78%] whitespace-pre-line rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{children}</p>;
 }
 
-/** 빠른 답 칩(버디 말풍선 아래). value가 비면 label로 구분 */
-export function Quick({ items, onPick }: { items: [string, string][]; onPick: (value: string) => void }) {
+/** 대화 속 버튼. tone(12/23 성주: 선택지·완료·고치기가 같은 모양이라 위계가 안 보였다)
+ *  main=끝내는 행동(채움) · pick=고르는 선택지 · act=다른 행동 · quiet=그만두기·아니요(글자만) · danger=되돌릴 수 없는 취소 */
+export type QuickTone = "main" | "pick" | "act" | "quiet" | "danger";
+export function Quick({ items, onPick }: { items: [string, string, QuickTone?][]; onPick: (value: string) => void }) {
   return (
-    <div className="ml-[60px] flex flex-wrap gap-1.5">
-      {items.map(([v, label]) => (
-        <button key={v || label} type="button" onClick={() => onPick(v)} className="h-10 rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">{label}</button>
+    <div data-quick className="ml-[60px] flex flex-wrap gap-1.5">
+      {items.map(([v, label, tone]) => (
+        <button key={v || label} type="button" data-tone={tone ?? "pick"} onClick={() => onPick(v)} className="h-10 rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">{label}</button>
       ))}
     </div>
+  );
+}
+
+/** 내가 할 일 카드(12/23 A안, 뮤즈 벤치마킹): 고르기·확인·취소는 말풍선이 아니라 카드 한 장. 주 버튼은 카드당 하나 */
+export function Decide({ title, q, sub, children, label }: { title?: string; q: ReactNode; sub?: ReactNode; children: ReactNode; label?: string }) {
+  return (
+    <section data-decide aria-label={label ?? (typeof q === "string" ? q : undefined)} className="ml-[60px] grid gap-2 rounded-2xl bg-card p-3.5 shadow-card">
+      {title && <p data-decide-t className="text-caption font-bold text-accent-ink">{title}</p>}
+      <p data-decide-q className="text-callout font-bold">{q}</p>
+      {sub && <p data-decide-s className="-mt-1 text-footnote text-ink2">{sub}</p>}
+      {children}
+    </section>
   );
 }
