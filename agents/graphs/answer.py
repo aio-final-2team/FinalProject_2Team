@@ -393,6 +393,11 @@ def honest(draft, checker, question, candidates, attempt, trace, today=None, who
 _MISSING_ANSWER = object()
 
 
+def _is_issue(issue):
+    return (isinstance(issue, dict) and issue.get("field") in CHECK_FIELDS
+            and isinstance(issue.get("problem"), str) and bool(issue["problem"].strip()))
+
+
 @request_model("checker")
 def _review(model, question, draft, candidates, attempt, trace, today=None, who=None, scope=None):
     prompt = (_common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다")
@@ -435,10 +440,10 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
             if not isinstance(result.get("answerable", True), bool):
                 continue
             if result.get("answerable") is False and not draft.get("honest") and not draft.get("conflict"):
+                draft["missing_issues"] = [issue for issue in result["issues"] if _is_issue(issue)]
                 return _MISSING_ANSWER
         issues = result["issues"]
-        if any(not isinstance(issue, dict) or issue.get("field") not in CHECK_FIELDS
-               or not isinstance(issue.get("problem"), str) or not issue["problem"].strip() for issue in issues):
+        if not all(map(_is_issue, issues)):
             continue
         if result["passed"] and issues:
             continue
@@ -568,6 +573,12 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         if issues is _MISSING_ANSWER:
             # 근거가 부족하면 검사 실패 때 인용 문장을 보존하는 경로로 보내지 않는다.
             issue = {"field": "누락", "problem": "질문에 필요한 값이 자료에 없어 선생님 확인이 필요해요."}
+            reasons = draft.pop("missing_issues", None)
+            if attempt < MAX_REWRITES:
+                # 검사 AI가 적은 이유를 들고 다시 쓴다. 다시 쓰다 멈춰도 이 글은 카드에 남기지 않는다(kept_text).
+                issues, draft = reasons or [issue], {**draft, "no_evidence": True, "partial": False}
+                trace.append("rewrite:missing")
+                continue
             return done({**fallback(trace), "partial": False, "check_result": _check_result(False, [issue], attempt + 1),
                          **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {})})
         if issues is None:  # 검사 AI가 답하지 못했다. 인용까지 확인된 글은 남긴다

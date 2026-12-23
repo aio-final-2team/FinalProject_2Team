@@ -6,8 +6,9 @@ import pytest
 
 from agents.graphs.answer import card_text, write_answer
 from agents.graphs.role_tools import Toolbox
+from agents.llm import ModelError
 from app.modules.orchestration.interfaces import CardDraft, RoleResult, WorkItem
-from tests.unit.test_answer_graph import CHUNK, Checker, Writer
+from tests.unit.test_answer_graph import CHUNK, Checker, Steps, Writer
 from tests.unit.test_fx_fail_care_plan import EVENT
 
 QUESTION = "[TEST] 가족 입장일이 언제인가요?"
@@ -111,8 +112,31 @@ def test_checker_retries_bad_type_and_does_not_clear_a_missing_answer():
     checker = Checker([dict(answerable="false", passed=True, issues=[]),
                        dict(answerable=False, passed=False, issues=[dict(field="누락", problem="날짜 누락")])])
     draft, holds = invoke(Writer(DRAFT), checker)
-    assert checker.calls == 2 and holds == ["H3"]
+    assert checker.calls == 4 and holds == ["H3"]  # 형식 오류 한 번 + 다시 쓰기 상한까지 세 번
     assert not card_text(draft)
+
+
+REASON = dict(field="출처", problem="[TEST] 자료에는 미정이라고만 적혀 있어요.")
+
+
+@pytest.mark.parametrize("found", [[REASON], []])
+def test_missing_answer_goes_back_to_the_writer_with_the_reason(found):
+    writer = Steps(DRAFT, dict(DRAFT, text="입장일은 아직 정하지 않았어요."))
+    checker = Checker([dict(passed=not found, issues=found, answerable=False), dict(passed=True, issues=[], answerable=True)])
+    draft, holds = invoke(writer, checker)
+    sent, = writer.payloads[1]["review_issues"]
+    assert sent == REASON if found else sent["field"] == "누락"
+    assert not holds and card_text(draft) == "입장일은 아직 정하지 않았어요."
+    assert draft["trace"].count("rewrite:missing") == 1 and "missing_issues" not in draft
+
+
+def test_missing_answer_stays_off_the_card_when_the_rewrite_breaks_or_runs_out():
+    missing = Checker([dict(passed=False, issues=[REASON], answerable=False)])
+    writer = Writer(DRAFT)
+    draft, holds = invoke(writer, missing)
+    assert writer.calls == missing.calls == 3 and holds == ["H3"] and not card_text(draft)
+    draft, holds = invoke(Steps(DRAFT, *[ModelError("[TEST] 500")] * 3), Checker(missing.answers))
+    assert holds == ["H3"] and not card_text(draft) and REASON in draft["check_result"]["issues"]
 
 
 def test_empty_date_context_ends_at_the_tool_boundary():
