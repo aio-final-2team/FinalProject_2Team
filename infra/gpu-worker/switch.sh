@@ -111,7 +111,8 @@ while sleep 5; do
     used=$(cat "$file" 2>/dev/null || echo 0)
     (( on && ! hold )) && used=$((used + on * (SECONDS - tick))) && echo "$used" > "$file"
     tick=$SECONDS
-    busy=$((hold || n > stop_below))
+    # 켜 두기로 한 시간에도 한가하면 둘째부터는 꺼요. 남기는 것은 첫 대예요.
+    busy=$((n > stop_below || (hold && on < 2)))
     [[ $kind == GPU ]] && (( on && ! busy )) && coming && busy=1
     # 새 이미지를 만드는 동안(share.sh)에는 할 일이 없어도 끄지 않아요. 25분이 지나면 그만 기다려요.
     [[ -n $(find "$share/building" -mmin -25 2>/dev/null) ]] && busy=1
@@ -124,21 +125,22 @@ while sleep 5; do
     fi
     # GPU 서버는 켜지는 데 45초쯤 걸려서, 더 밀린 뒤에 두 번째를 켜면 사진이 거의 끝난 때에 붙어요. 그래서 한꺼번에 켜요.
     [[ $kind == GPU ]] && (( want )) && want=${#ids[@]}
-    (( hold && ! want )) && want=1
+    (( hold && ! want )) && want=$((on > 1 ? on : 1))
     if [[ ! -e $share/ready ]]; then
         want=0 # 배포·복원 중에는 켜지 않아요
         [[ $kind == NODE ]] && on=${#ids[@]} up=("${ids[@]}") quiet=$SECONDS # 배포가 끝나면 새 판을 만들려고 모두 켜 두니, 한가해지면 꺼야 해요
     fi
     calm=$((busy ? -1 : SECONDS - quiet))
-    if (( on && ! hold && used >= daily * 60 )) || (( on && calm >= stop_after && calm >= last_after )); then
+    if (( on && ! hold && (used >= daily * 60 || (calm >= stop_after && calm >= last_after)) )); then
         (( used < daily * 60 )) || log "오늘 켤 수 있는 ${daily}분을 다 썼어요. 내일까지 기본 서버가 정리해요"
         on=0 asked=0 up=()
         for id in "${ids[@]}"; do switch stop "$id" || on=1; done
     elif (( on > 1 && calm >= stop_after )); then
         # 곧 또 몰릴 때를 위해 한 대만 더 켜 둬요.
-        on=1 asked=1
-        for id in "${ids[@]}"; do [[ $id == "${up[0]}" ]] || switch stop "$id" || on=2; done
-        (( on > 1 )) || up=("${up[0]}")
+        on=1 asked=1 last=${up[0]}
+        (( hold )) && last=${ids[0]}
+        for id in "${ids[@]}"; do [[ $id == "$last" ]] || switch stop "$id" || on=2; done
+        (( on > 1 )) || up=("$last")
     elif (( want && (hold || used < daily * 60) && (want > asked || SECONDS >= again) )); then
         # 밀려 있는 동안 1분마다 다시 보내요. 도중에 죽은 GPU 서버도 이때 다시 켜져요.
         # 꺼지는 중인 서버는 6분쯤 못 켜요. 켤 수 있는 서버로 먼저 정리하고, 못 켠 서버는 10초마다 다시 봐요.

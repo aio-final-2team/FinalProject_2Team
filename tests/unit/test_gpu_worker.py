@@ -259,6 +259,14 @@ def test_extra_servers_come_one_by_one_while_it_stays_busy(tmp_path):
     assert calls == ["5 start i-1", "125 start i-2", "750 stop i-1", "750 stop i-2"]
 
 
+def test_only_the_first_extra_server_stays_on_during_the_hours_we_set(tmp_path):
+    (tmp_path / "date").write_text('#!/bin/bash\nexec /bin/date -d "2026-12-23 12:00" "$@"\n')
+    (tmp_path / "date").chmod(0o755)
+    # 켜 두기로 한 시간에 바빠서 둘째를 켰어도, 한가해지면 둘째만 꺼요. 다시 바빠지면 또 켜요.
+    calls = run_switch(tmp_path, [20] * 30 + [0] * 200 + [20] * 5, 'NODE_INSTANCE_ID=i-1,i-2\nNODE_STOP_AFTER=600\nNODE_KEEP_ON="1-5 08:30-18:30"\n', kind="NODE")
+    assert calls == ["5 start i-1", "125 start i-2", "750 stop i-2", "1155 start i-2"]
+
+
 def test_switch_remembers_the_running_servers_after_a_restart(tmp_path):
     assert run_switch(tmp_path, [100] * 5, TOGETHER) == ["5 start i-1", "5 start i-2"]
     today = subprocess.run(["date", "+%F"], env=dict(os.environ, TZ="Asia/Seoul"), capture_output=True, text=True, check=True).stdout.strip()
