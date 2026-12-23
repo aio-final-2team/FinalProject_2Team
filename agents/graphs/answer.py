@@ -418,6 +418,11 @@ def honest(draft, checker, question, candidates, attempt, trace, today=None, who
 _MISSING_ANSWER = object()
 
 
+def _is_issue(issue):
+    return (isinstance(issue, dict) and issue.get("field") in CHECK_FIELDS
+            and isinstance(issue.get("problem"), str) and bool(issue["problem"].strip()))
+
+
 @request_model("checker")
 def _review(model, question, draft, candidates, attempt, trace, today=None, who=None, scope=None):
     prompt = (_common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다")
@@ -462,12 +467,12 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
             if not isinstance(result.get("answerable", True), bool):
                 continue
             if result.get("answerable") is False and not draft.get("honest") and not draft.get("conflict"):
+                draft["missing_issues"] = [issue for issue in result["issues"] if _is_issue(issue)]
                 return _MISSING_ANSWER
         if "rest" in draft:
             draft["rest"] = draft["rest"] or result.get("rest") is True
         issues = result["issues"]
-        if any(not isinstance(issue, dict) or issue.get("field") not in CHECK_FIELDS
-               or not isinstance(issue.get("problem"), str) or not issue["problem"].strip() for issue in issues):
+        if not all(map(_is_issue, issues)):
             continue
         if result["passed"] and issues:
             continue
@@ -525,8 +530,10 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
 
 
 def write_answer(question, candidates, writer, checker, *, memories=(), prior_answer=None, preferences=(),
-                 today=None, who=None, explain_conflict=False, reply_card=False, tell_rest=False, trace=None, meta=None):
-    """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다."""
+                 today=None, who=None, explain_conflict=False, reply_card=False, tell_rest=False, trace=None, meta=None,
+                 more=None):
+    """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다.
+    more가 있으면 이어지는 사실이 없다는 답에만 한 번 불러, 처음에 없던 조각이 있을 때 다시 쓴다."""
     trace = [] if trace is None else trace
 
     care = [chunk for chunk in candidates or () if chunk.get("source") == "care_request" and chunk.get("line")]
@@ -543,16 +550,18 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         return done({**fallback(trace), "check_result": _check_result(False, [], 0)} if care else fallback(trace, NOTHING_FOUND))
     candidates = _model_candidates(candidates)
     common = _common(today, who)
-    write_prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
-                    + "\n" + _situation_rules(who) + _audience_rule(candidates) + WRITE_FORMAT)
     scoped = "classroom" in (who or {})
-    if scoped:
-        write_prompt = write_prompt.replace('{"text"', "{" + SCOPE_WRITE + '"text"', 1) + SCOPE_WRITE_RULE
+
+    def write_prompt():  # 다시 찾은 조각에만 확인된 대상이 있어도 그 읽는 법이 붙게 쓸 때마다 만든다
+        prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
+                  + "\n" + _situation_rules(who) + _audience_rule(candidates) + WRITE_FORMAT)
+        return prompt.replace('{"text"', "{" + SCOPE_WRITE + '"text"', 1) + SCOPE_WRITE_RULE if scoped else prompt
+
     writer = writer if writer is not None else Door("답 쓰기")
     checker = checker if checker is not None else Door("답 검사")
     issues = []
     for attempt in range(MAX_REWRITES + 1):
-        answer = _ask_writer(writer, write_prompt, {"question": mask_sensitive(question), "asked_on": day_label(today),
+        answer = _ask_writer(writer, write_prompt(), {"question": mask_sensitive(question), "asked_on": day_label(today),
                                                     "chunks": candidates,
                                                     "memories": mask_nested(list(memories)),
                                                     "prior_answer": mask_nested(prior_answer),
@@ -572,6 +581,13 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         if misquoted and attempt < MAX_REWRITES:
             issues = [REQUOTE]
             continue
+        if (more and draft["no_evidence"] and not (draft["partial"] or draft["conflict"] or misquoted)
+                and attempt < MAX_REWRITES):
+            found, more = more(), None
+            if found:
+                candidates = [*candidates, *_model_candidates(found)]
+                trace.append("search:more")
+                continue
         if (draft["no_evidence"] and not draft["partial"]) or draft["conflict"]:
             problem = handoff_note(draft, misquoted)
             if explain_conflict and draft.get("conflict_text"):
@@ -581,6 +597,11 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                     return done({**explained, "check_result": _check_result(True, [], attempt + 1), "trace": [*trace, "end"]})
             if reply_card:
                 draft = honest(draft, checker, mask_sensitive(question), candidates, attempt + 1, trace, today, who, scope)
+                if draft.get("honest_issues") and attempt < MAX_REWRITES:
+                    # 확인 안내만 쓴 글이 검사에 걸려도 빈 카드로 끝내지 않는다. 지적을 들고 다시 쓴 글은 trace로 센다.
+                    issues = draft["honest_issues"]
+                    trace.append("rewrite:honest")
+                    continue
             problems = [{"field": "출처", "problem": problem}, *draft.pop("honest_issues", [])]
             return done({**draft, "check_result": _check_result(False, problems, attempt + 1),
                          "trace": [*trace, "end"]})
@@ -588,6 +609,12 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         if issues is _MISSING_ANSWER:
             # 근거가 부족하면 검사 실패 때 인용 문장을 보존하는 경로로 보내지 않는다.
             issue = {"field": "누락", "problem": "질문에 필요한 값이 자료에 없어 선생님 확인이 필요해요."}
+            reasons = draft.pop("missing_issues", None)
+            if attempt < MAX_REWRITES:
+                # 검사 AI가 적은 이유를 들고 다시 쓴다. 다시 쓰다 멈춰도 이 글은 카드에 남기지 않는다(kept_text).
+                issues, draft = reasons or [issue], {**draft, "no_evidence": True, "partial": False}
+                trace.append("rewrite:missing")
+                continue
             return done({**fallback(trace), "partial": False, "check_result": _check_result(False, [issue], attempt + 1),
                          **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {})})
         if issues is None:  # 검사 AI가 답하지 못했다. 인용까지 확인된 글은 남긴다
