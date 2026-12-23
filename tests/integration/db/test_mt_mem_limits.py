@@ -1,10 +1,8 @@
 """[TEST] A의 상한은 프롬프트에만 적용하며 이전 방식의 입력과 원본은 보존한다."""
 
-from collections import Counter
-
 from sqlalchemy import text
 
-from app.core.constants import CARE_NOTE_CATEGORIES, REJECTION_REASON_LABELS
+from app.core.constants import REJECTION_REASON_LABELS
 from app.mock import seed
 from app.modules.daily_notes import runner
 from app.modules.documents import answer
@@ -27,7 +25,7 @@ def test_active_rules_filter_before_limit(seeded_db):
         assert len(memories.active_rules(conn, ORG, seed.TEACHER)) == 100
 
 
-def test_every_safety_note_is_sent_and_only_general_notes_are_limited(seeded_db):
+def test_safety_notes_stay_home_and_general_notes_are_limited(seeded_db):
     with seeded_db.begin() as conn:
         rid = start(conn, body=MESSAGE)
         grow(conn, rid, 0, 100)
@@ -45,9 +43,8 @@ def test_every_safety_note_is_sent_and_only_general_notes_are_limited(seeded_db)
             return next(c["care_notes"] for c in payload["children"] if c["child_id"] == str(seed.CHILD))
 
         selected = notes()
-        assert Counter(row.get("category") for row in selected) == {**dict.fromkeys(CARE_NOTE_CATEGORIES, 25), "귀가": 35, None: 5}
-        assert [row["content"] for row in selected[:2]] == [MARKER + "20", MARKER + "19"]
-        assert [row["content"] for row in selected[-5:]] == [MARKER + str(i) for i in range(10, 5, -1)]
+        # 투약·알레르기·귀가·건강으로 분류한 110건은 알림장 AI에 보내지 않아요.
+        assert selected == [dict(kind="care_note", content=MARKER + str(i)) for i in range(10, 5, -1)]
         assert not memories.load_child_notes(conn, ORG, seed.CHILD, seed.PARENT_OTHER)
         entry.pop("target")
         assert notes() == selected  # 관련 낱말이 없으면 이전 방식과 같은 입력이에요.

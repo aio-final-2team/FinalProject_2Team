@@ -94,4 +94,4 @@ def test_shared_care_selection_keeps_default_shape_and_selected_ids():
     plain = prioritized_child_notes([r[:3] for r in rows])
     tracked = prioritized_child_notes(rows, include_ids=True)
     assert plain == [{k:v for k,v in r.items() if k!='id'} for r in tracked]
-    assert [r['id'] for r in tracked] == [10,0,1,2,3,4]
+    assert [r['id'] for r in tracked] == [0,1,2,3,4]

@@ -264,8 +264,7 @@ def 상담_녹음(app):
     entry.run_source("consult_summary", note["id"])
 
 
-@route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(지금은_나감=("돌봄 메모",)),
-       알림장_검사=Rule())
+@route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(), 알림장_검사=Rule())
 def 알림장(app):
     from app.modules.daily_notes import runner
     from tests.integration.db.test_daily_notes_runner import draft

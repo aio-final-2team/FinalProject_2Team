@@ -1,7 +1,6 @@
 """[TEST] 기억-4·기억-16의 같은 30개 표본을 실제 읽기와 작성 입력으로 재측정해요."""
 import json
 import os
-from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 from statistics import mean
@@ -67,21 +66,19 @@ def test_same_samples_related_first_without_larger_limits(seeded_db, capsys):
                 child = next(c for c in payload["children"] if c["child_id"] == str(seed.CHILD))
                 selected = child["care_notes"]
                 assert conn.scalar(text("SELECT count(*) FROM memories")) == 15 + count
-                assert Counter(n.get("category") for n in selected)[None] == 5
-                assert sum("category" in n for n in selected) == count  # 안전 분류 메모는 하나도 빠지지 않아요.
+                assert len(selected) == 5 and all(n["content"] in normal for n in selected)  # 분류한 메모는 보내지 않아요.
                 for repeat in (1, 2, 3):
                     capture = Capture()
                     daily_note.write(capture, dict(note_date="2026-12-17", activities=entry["activities"]),
                                      dict(child, display_name=f"가상{case+1}"), [])
                     observations.append(dict(case=case+1, repeat=repeat, rank=rank, classified_input=count,
-                        classified_sent=sum("category" in n for n in capture.notes), chars=capture.chars,
+                        classified_sent=sum(n["content"] not in normal for n in capture.notes), chars=capture.chars,
                         miss=normal[rank-1] not in [n["content"] for n in capture.notes]))
                 # 같은 관찰을 넘겨도 legacy 선택·순서는 예전 그대로예요.
                 entry.pop("target")
                 legacy = runner._payload(conn, entry)
                 old = next(c for c in legacy["children"] if c["child_id"] == str(seed.CHILD))["care_notes"]
-                assert [n["content"] for n in old if "category" not in n] == normal[:5]
-                assert sum("category" in n for n in old) == count
+                assert [n["content"] for n in old] == normal[:5]
                 savepoint.rollback()
         for case in range(30):
             with conn.begin_nested() as savepoint:

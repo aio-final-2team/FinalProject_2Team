@@ -70,7 +70,7 @@ def test_memory_parent_lines_block_diagnosis_sensitive_paraphrase_and_care_as_pr
         assert not store.state().memories
 
 
-def test_confirmed_care_category_precedes_five_recent_notes(client, parent, memory_backend):
+def test_daily_note_gets_five_recent_notes_without_health_notes(client, parent, memory_backend):
     import json
     from unittest.mock import Mock
     from agents.graphs import daily_note
@@ -94,10 +94,10 @@ def test_confirmed_care_category_precedes_five_recent_notes(client, parent, memo
     daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
     assert model.json.call_count == 1
     assert json.loads(model.json.call_args.args[1])["care_notes"] == [
-        dict(pickup, category="귀가"), dict(CARE, category="알레르기"), *reversed(recent[-5:])]
+        *reversed(recent[-5:])]
 
 
-def test_every_allergy_and_medication_note_reaches_daily_note_but_never_a_reply(memory_backend):
+def test_health_notes_reach_neither_daily_note_nor_reply(memory_backend):
     import json
     from unittest.mock import Mock
     from sqlalchemy import text
@@ -105,7 +105,8 @@ def test_every_allergy_and_medication_note_reaches_daily_note_but_never_a_reply(
     from app.modules.documents.answer import references
 
     notes = {"알레르기": ["견과류 알레르기가 있어요.", "달걀 알레르기가 있어요.", "우유 알레르기가 있어요."],
-             "투약": ["시럽은 점심을 먹고 먹어요.", "안약은 낮잠 뒤에 넣어요.", "연고는 손을 씻고 발라요."]}
+             "투약": ["시럽은 점심을 먹고 먹어요.", "안약은 낮잠 뒤에 넣어요.", "연고는 손을 씻고 발라요."],
+             "귀가": ["수요일은 할머니가 데리러 가요."], "건강": ["땀이 나면 옷을 갈아입혀 주세요."]}
     for category, contents in notes.items():
         for content in contents:
             req = save(memory_backend, [dict(kind="care_note", content=content, structured={"category": category})], content)
@@ -121,9 +122,7 @@ def test_every_allergy_and_medication_note_reaches_daily_note_but_never_a_reply(
     model.json.return_value = {"child": ""}
     child = {"display_name": "[TEST]", "care_notes": load(memory_backend, req["child_id"], seed.TEACHER, **limits)}
     daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
-    rows = json.loads(model.json.call_args.args[1])["care_notes"]
-    assert sorted((r["category"], r["content"]) for r in rows) == sorted(
-        (category, content) for category, contents in notes.items() for content in contents)
+    assert json.loads(model.json.call_args.args[1])["care_notes"] == []
     model.json.return_value = {"text": "", "evidence": [], "no_evidence": True}
     # 문의 답변에서는 사실 근거로 못 쓰는 칸이라 메모를 읽지도 보내지도 않아요.
     context = references(dict(req, type="inquiry"), prompt_limits=True) if memory_backend == "db" else {}

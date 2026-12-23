@@ -12,7 +12,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.ai_runs import ai_run, note_used
-from app.core.constants import CARE_NOTE_CATEGORIES
 from app.core.log_policy import RECORD_ONLY, best_effort, edit_metrics, fingerprint, write
 from app.core.schedule import KST
 from app.modules.requests.events import record
@@ -31,7 +30,7 @@ def read_memories(rows, *, care=False, tone_count=None, child_id=None, query="",
     if (sources := _sources.get()) is not None:
         sources[str(child_id)] = tuple(r["id"] for r in rows)
     memory_usage(rows, tone_count)
-    return [{k: v for k, v in r.items() if k != 'id' and (k != 'category' or v in CARE_NOTE_CATEGORIES)} for r in rows]
+    return [{k: v for k, v in r.items() if k != 'id'} for r in rows]
 
 
 @best_effort
@@ -39,10 +38,8 @@ def memory_usage(rows, tone_count=None):
     note_used(memory_ids=[r['id'] for r in rows])
     counts = Counter(r['kind'] for r in rows)
     log.info('tone_count=%d preference_count=%d', counts['tone'] if tone_count is None else tone_count, counts['preference'])
-    for category in dict.fromkeys(r.get('category') or 'general' for r in rows if r['kind']=='care_note'):
-        selected = [r for r in rows if (r.get('category') or 'general') == category]
-        log.info('category_code=%s selected_count=%d chars=%d',
-                 category if category in CARE_NOTE_CATEGORIES else 'general', len(selected), sum(len(r['content']) for r in selected))
+    if care := [r for r in rows if r['kind']=='care_note']:
+        log.info('category_code=general selected_count=%d chars=%d', len(care), sum(len(r['content']) for r in care))
 
 
 def read_rules(rows):
