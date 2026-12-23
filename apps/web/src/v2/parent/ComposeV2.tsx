@@ -5,6 +5,7 @@ import { ApiError } from "@/api/client";
 import { MAX_PHOTOS, PHOTO_TYPES, useCreatePost, type Lane } from "@/api/feed";
 import { PhotoFileError } from "@/lib/photoFile";
 import { useToast } from "@/components/Toast";
+import { useSheetBack } from "@/components/useSheetBack";
 import { Ic } from "./ParentV2Layout";
 
 export type Kid = { id: string; display_name: string };
@@ -12,6 +13,7 @@ export type Kid = { id: string; display_name: string };
 export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKids = [], onClose }: { lane?: Lane; laneLabel: string; kids: Kid[]; initialFiles?: File[]; initialKids?: string[]; onClose: () => void }) {
   const create = useCreatePost(lane);
   const toast = useToast();
+  useSheetBack(true, onClose);
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [picked, setPicked] = useState<string[]>(initialKids);
