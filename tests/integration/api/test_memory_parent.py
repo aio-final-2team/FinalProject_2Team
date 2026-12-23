@@ -97,11 +97,12 @@ def test_confirmed_care_category_precedes_five_recent_notes(client, parent, memo
         dict(pickup, category="귀가"), dict(CARE, category="알레르기"), *reversed(recent[-5:])]
 
 
-def test_every_allergy_and_medication_note_reaches_reply_and_daily_note(memory_backend):
+def test_every_allergy_and_medication_note_reaches_daily_note_but_never_a_reply(memory_backend):
     import json
     from unittest.mock import Mock
     from sqlalchemy import text
     from agents.graphs import answer, daily_note
+    from app.modules.documents.answer import references
 
     notes = {"알레르기": ["견과류 알레르기가 있어요.", "달걀 알레르기가 있어요.", "우유 알레르기가 있어요."],
              "투약": ["시럽은 점심을 먹고 먹어요.", "안약은 낮잠 뒤에 넣어요.", "연고는 손을 씻고 발라요."]}
@@ -120,14 +121,15 @@ def test_every_allergy_and_medication_note_reaches_reply_and_daily_note(memory_b
     model.json.return_value = {"child": ""}
     child = {"display_name": "[TEST]", "care_notes": load(memory_backend, req["child_id"], seed.TEACHER, **limits)}
     daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
-    sent = [json.loads(model.json.call_args.args[1])["care_notes"]]
+    rows = json.loads(model.json.call_args.args[1])["care_notes"]
+    assert sorted((r["category"], r["content"]) for r in rows) == sorted(
+        (category, content) for category, contents in notes.items() for content in contents)
     model.json.return_value = {"text": "", "evidence": [], "no_evidence": True}
-    answer.write_answer("[TEST] 간식이 뭐예요?", [{"chunk_id": 1, "content": "[TEST] 간식 안내", "score": 1.0}], model, model,
-                        child_notes=load(memory_backend, req["child_id"], seed.PARENT, **limits))
-    sent.append(json.loads(model.json.call_args_list[1].args[1])["child_notes"])
-    for rows in sent:
-        assert sorted((r["category"], r["content"]) for r in rows) == sorted(
-            (category, content) for category, contents in notes.items() for content in contents)
+    # 문의 답변에서는 사실 근거로 못 쓰는 칸이라 메모를 읽지도 보내지도 않아요.
+    context = references(dict(req, type="inquiry"), prompt_limits=True) if memory_backend == "db" else {}
+    answer.write_answer("[TEST] 간식이 뭐예요?", [{"chunk_id": 1, "content": "[TEST] 간식 안내", "score": 1.0}], model, model, **context)
+    replies = [str(call.args) for call in model.json.call_args_list[1:]]
+    assert replies and not any(content in sent for sent in replies for contents in notes.values() for content in contents)
 
 
 def test_memory_child_reader_scope_and_deleted(memory_backend):
