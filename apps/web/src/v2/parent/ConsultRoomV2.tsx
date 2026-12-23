@@ -284,7 +284,7 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
   const ok = n >= 5 && n <= 300;
   const err = m.error instanceof ApiError ? m.error : null;
   const send = () => m.mutate({ bookingId: b.id, reason: reason.trim(), reschedule: re }, {
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`, { replace: true }); },
   });
   return (
     <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={close}>
