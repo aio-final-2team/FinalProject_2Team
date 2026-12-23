@@ -29,7 +29,8 @@ def test_every_kind_sends_only_a_fixed_title_and_no_free_text():
             assert body["data"] == {"notification_id": "42", "kind": kind}
             assert body["android"]["notification"] == {"channel_id": "yuchion_default"}
             assert body["android"]["priority"] == ("high" if kind in (
-                "urgent_complaint", "bus_arriving", "care_requested") else "normal")
+                "urgent_complaint", "bus_arriving", "care_requested", "cancelled", "care_handled",
+                "consultation_starting", "consultation_cancelled", "consultation_delayed") else "normal")
             assert not {"하늘", "바다", "노을", "이유:"} & set(json.dumps(body, ensure_ascii=False).split())
 
 

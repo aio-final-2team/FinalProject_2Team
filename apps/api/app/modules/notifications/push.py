@@ -26,7 +26,9 @@ log = logging.getLogger(__name__)
 PUSH_BODY = "유치온에서 확인해 주세요."
 DEFAULT_TITLE = "새 알림이 왔어요"
 CHANNEL_ID = "yuchion_default"
-URGENT_KINDS = frozenset({"urgent_complaint", "bus_arriving", "care_requested"})
+# 늦으면 안 되는 알림은 high로 보내 폰 절전(Doze) 중에도 바로 떠요.
+URGENT_KINDS = frozenset({"urgent_complaint", "bus_arriving", "care_requested", "cancelled", "care_handled",
+                          "consultation_starting", "consultation_cancelled", "consultation_delayed"})
 MAX_AGE = timedelta(hours=1)  # 처음 켜거나 오래 멈췄다 켜져도 옛 알림이 쏟아지지 않게 해요
 BATCH = 100
 TIMEOUT = httpx.Timeout(5.0, connect=3.0)
@@ -168,10 +170,13 @@ def send_recent(now=None):
     rows = _claim(now or datetime.now(KST))
     deadline = time.monotonic() + PASS_SECONDS
     errors, dead, invalid, sent = Counter(), [], [], 0
+    tried, skipped = set(), set()
     for row in rows:
         if time.monotonic() > deadline:
             errors["SKIPPED"] += 1
+            skipped.add(row.id)
             continue
+        tried.add(row.id)
         code = _send(fcm, message(row.id, row.kind, row.request_type, row.token), deadline)
         if code is None:
             sent += 1
@@ -187,6 +192,11 @@ def send_recent(now=None):
     if dead:
         with transaction() as connection:
             connection.execute(text("DELETE FROM push_devices WHERE token=ANY(:tokens)"), dict(tokens=dead))
+    if skipped - tried:
+        # 한 기기에도 못 보낸 알림만 맡은 표시를 풀어 다음 분에 이어 보내요. 한 기기라도 시도했으면 두 번 가지 않게 둬요.
+        with transaction() as connection:
+            connection.execute(text("UPDATE notifications SET pushed_at=NULL WHERE id=ANY(:ids)"),
+                               dict(ids=sorted(skipped - tried)))
     if rows:
         # 토큰·제목·사람 이름은 남기지 않아요. 개수와 오류 종류만 남겨요.
         log.info("push sent=%d failed=%d removed=%d errors=%s", sent, sum(errors.values()), len(dead),

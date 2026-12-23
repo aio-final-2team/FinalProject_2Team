@@ -138,6 +138,28 @@ def test_google_errors_never_block_in_app_notifications(seeded_db, fcm, monkeypa
                                   {"a": first, "b": second}).all() == [(first, "sent"), (second, "sent")]
 
 
+def test_time_limit_releases_only_untried_notifications(seeded_db, fcm, monkeypatch):
+    clock = type("Clock", (), {"t": 0.0, "monotonic": lambda self: self.t, "sleep": lambda self, s: None})()
+    monkeypatch.setattr(push, "time", clock)
+    real_send = fcm.send
+    def slow(body):
+        clock.t += 100  # 첫 기기에서 한 번에 쓸 시간을 다 써요
+        return real_send(body)
+    fcm.send = slow
+    device(seeded_db, "[TEST] a1")
+    device(seeded_db, "[TEST] a2")
+    device(seeded_db, "[TEST] b", seed.PARENT_OTHER)
+    first, second = insert(seeded_db, "[TEST] first"), insert(seeded_db, "[TEST] second", recipient=seed.PARENT_OTHER)
+    assert delivery.deliver_pending(NOW) == 2 and [m["token"] for m in fcm.sent] == ["[TEST] a1"]
+    with seeded_db.connect() as connection:
+        pushed = dict(connection.execute(text("SELECT id,pushed_at IS NOT NULL FROM notifications WHERE id IN (:a,:b)"),
+                                         {"a": first, "b": second}).all())
+    assert pushed == {first: True, second: False}  # 한 기기라도 시도한 알림은 그대로, 못 보낸 알림만 풀어요
+    clock.t = 0.0
+    assert push.send_recent(NOW + timedelta(minutes=1)) == 1
+    assert [m["token"] for m in fcm.sent] == ["[TEST] a1", "[TEST] b"]
+
+
 def test_no_key_means_no_calls_and_nothing_claimed(seeded_db, monkeypatch):
     monkeypatch.delenv("FCM_SERVICE_ACCOUNT_B64", raising=False)
     monkeypatch.setattr(httpx.Client, "send", lambda *a, **k: pytest.fail("[TEST] 외부 호출"))
