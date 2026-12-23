@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from agents.graphs.answer import exposes, kept_text, masked_candidates
+from agents.guardrails.sensitive import mask_sensitive
 from app.modules.cards.reviews import review_payload
 from app.modules.orchestration.review_actions import view
 
@@ -45,12 +46,14 @@ def test_saved_review_opens_only_the_reply_text(text):
     assert review_payload("reply_draft", dict(text=f"{REPLY} {OWN}", evidence=QUOTED))["text"].count("[") == 2
 
 
-@pytest.mark.parametrize("holds,payload,shown", [
-    ({}, dict(text=REPLY), REPLY),
-    ({}, dict(text=REPLY, reason=OWN), "엄마 [전화번호]"),
-    ({}, dict(summary=OWN), "엄마 [전화번호]"),
-    ({"H3": dict(reason=OWN)}, dict(text=REPLY), "H3 · 엄마 [전화번호]"),
+@pytest.mark.parametrize("work_type,holds,payload,shown", [
+    ("inquiry", {}, dict(text=REPLY), REPLY),
+    ("correction", {}, dict(text=REPLY), mask_sensitive(REPLY)),
+    ("inquiry", {}, dict(text=REPLY, reason=OWN), "엄마 [전화번호]"),
+    ("inquiry", {}, dict(summary=OWN), "엄마 [전화번호]"),
+    ("inquiry", {"H3": dict(reason=OWN)}, dict(text=REPLY), "H3 · 엄마 [전화번호]"),
 ])
-def test_review_list_opens_only_the_reply_text(holds, payload, shown):
-    row = dict(id=1, version=1, kind="reply_draft", work_type="inquiry", payload=payload, holds=holds, dispatch_status="open")
+def test_review_list_opens_only_the_reply_text(work_type, holds, payload, shown):
+    row = dict(id=1, version=1, kind="reply_draft", work_type=work_type, purpose=None, payload=payload, holds=holds,
+               dispatch_status="open")
     assert view(SimpleNamespace(role="teacher", id=1), row)["reason"] == shown

@@ -118,8 +118,9 @@ def view(user, row):
             reason = f"{', '.join(row['holds'])} · {reason}"
     else:
         reason = " / ".join(f"{code} · {h['reason']}" for code, h in row["holds"].items()) or payload.get("reason")
-        # 답변 글은 저장할 때 인용한 공식 자료의 전화번호만 남기고 가렸다(review_payload)
-        reply = not reason and row["kind"] == "reply_draft" and bool(payload.get("text"))
+        # 답변 글은 저장할 때 인용한 공식 자료의 전화번호만 남기고 가렸다(review_payload). 정정은 미리 보기처럼 늘 가린다.
+        reply = (not reason and row["kind"] == "reply_draft" and row["work_type"] != "correction"
+                 and bool(payload.get("text")))
         reason = reason or payload.get("text") or payload.get("summary") or "확인이 필요해요"
     event = None
     if (row["work_type"] == "event_check" and row["kind"] == "director_report") or row["work_type"] == "correction":
