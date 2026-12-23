@@ -65,7 +65,7 @@ export default function InboxV2() {
   const [judgeErr, setJudgeErr] = useState("");
   const settle = (id: string) => {
     setLeaving((v) => [...v, id]);
-    setTimeout(() => { void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-urgent"] }); setLeaving((v) => v.filter((x) => x !== id)); }, 220);
+    setTimeout(() => { void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-urgent"] }); setLeaving((v) => v.filter((x) => x !== id)); }, 260);
   };
   const normal = async (j: CardItem) => {
     setJudgeErr("");
@@ -180,7 +180,7 @@ export default function InboxV2() {
             <button type="button" className="rrow" aria-expanded={openAns} onClick={() => setOpenAns((v) => !v)}>
               <SymbolMark className="size-8 flex-none" />
               <span className="rmain"><span className="rst">권한 밖 문의라 정해진 안내를 보냈어요</span><b>AI가 바로 안내했어요 {answered.length}</b></span>
-              <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform .2s" }}><Chev /></span>
+              <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             {openAns && answered.map((r) => (
               <Link key={r.id} to={`/teacher/inbox/ai/${r.id}`} className="rrow">

@@ -508,3 +508,29 @@ html.v2-call [data-bottom-bar]{display:none}
 @media (prefers-reduced-motion:reduce){.v2 .pulse{animation:none}}
 .v2 .busnow .k{gap:0}.v2 .busnow .k .pulse{margin-right:8px}
 .v2 .rdays.two{grid-template-columns:1fr 1fr}.v2 .rdays.two button{display:grid;place-items:center;height:48px;font-size:16px}
+/* ── 12/23 모션 정리 ──
+   곡선은 하나(빠르게 시작해 부드럽게 멈춤), 길이는 셋: 누름 .14s · 바뀜/들어옴 .24s · 시트 .34s.
+   튀는(넘쳤다 돌아오는) 곡선은 쓰지 않는다. 깜빡임·살아 있음 표시는 1.8s 한 박자. 동작 줄이기면 모두 멈춤 */
+.v2{--ease:cubic-bezier(.22,1,.36,1);--t1:.14s;--t2:.24s;--t3:.34s}
+/* 누름: 큰 버튼·작은 버튼·고르는 칸이 모두 같은 깊이로 눌림 */
+.v2 .b1,.v2 .btn,.v2 .judge .acts button,.v2 .rdays button,.v2 .busband{transition:transform var(--t1) var(--ease),background-color var(--t2) var(--ease),color var(--t2) var(--ease),box-shadow var(--t2) var(--ease)}
+.v2 .b1:not(:disabled):active,.v2 .btn:not(:disabled):active,.v2 .judge .acts button:active,.v2 .rdays button:active,.v2 .busband:active{transform:scale(.97)}
+.v2 .ropt,.v2 .bopt,.v2 .bopt .rd,.v2 .ropt i,.v2 .kebab,.v2 .mmenu button{transition-duration:var(--t1);transition-timing-function:var(--ease)}
+/* 시트: 받은함 이유·운행 끝내기 시트도 상담 시트와 같이 아래에서 올라오고, 뒤는 천천히 어두워짐 */
+.v2 .sheet,.v2 .cs-sheet{animation:cs-up var(--t3) var(--ease)}
+.v2 .scrim,.v2 .cs-bg{animation:cs-fade var(--t2) var(--ease)}
+/* 들어옴: 같은 거리(4px)·같은 길이 */
+.v2 .cs-in,.v2 .arow{animation:cs-in var(--t2) var(--ease)}
+.v2 .mmenu{animation:v2-pop var(--t1) var(--ease)}
+.v2.split .detail .main,.v2.split .detail .hd{animation:v2-in var(--t2) var(--ease) both}
+.v2 .acount span{animation:v2-up var(--t2) var(--ease)}
+/* 완료 표시: 튀지 않게 살짝 커지며 나타남 */
+.v2 .cs-pop{animation:cs-pop var(--t3) var(--ease)}
+@keyframes cs-pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+/* 고른 글이 빠질 때 */
+.v2 .judge{transition:transform var(--t2) var(--ease),opacity var(--t2) var(--ease)}
+@media (prefers-reduced-motion:reduce){
+  .v2 *,.v2 *::before,.v2 *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .v2 .flow,.v2 .dots{display:none}
+  .v2 .b1:active,.v2 .btn:active,.v2 .judge .acts button:active,.v2 .rdays button:active,.v2 .busband:active{transform:none}
+}

@@ -262,7 +262,7 @@ export default function AskV2() {
         )}
         <div className="inp" style={{ paddingLeft: 6, paddingRight: 6, gap: 6 }}>
           <button type="button" aria-label={quick ? "빠른 요청 닫기" : "빠른 요청 열기"} aria-expanded={quick} aria-controls="ask-quick" onClick={() => setQuick((v) => !v)} style={{ width: 34, height: 34, borderRadius: 17, display: "grid", placeItems: "center", color: "var(--ink2)", flex: "none" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ transform: quick ? "rotate(45deg)" : "none", transition: "transform .2s ease-out" }}><path d="M12 5v14" /><path d="M5 12h14" /></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ transform: quick ? "rotate(45deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><path d="M12 5v14" /><path d="M5 12h14" /></svg>
           </button>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="질문하거나 맡길 일을 적어 주세요" aria-label="질문이나 맡길 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
           <button type="submit" className={`go${text.trim() && !busy ? "" : " off"}`} aria-label="보내기" disabled={busy}><Send /></button>
@@ -547,7 +547,7 @@ function CardsPane({ consult, onDone }: { consult: boolean; onDone: (log: string
             <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : c.id)} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 48, padding: "8px 0", textAlign: "left", fontSize: 15 }}>
               {c.is_urgent && <span style={{ background: "#FFE1E3", color: "#9B1C25", borderRadius: 999, padding: "1px 7px", fontSize: 11, fontWeight: 800, flex: "none" }}>긴급</span>}
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: on ? 700 : 500 }}>{who(c)} · {c.title}</span>
-              <span style={{ display: "inline-flex", width: 10, color: "var(--ink3)", transform: on ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform .2s ease-out" }}><Chev /></span>
+              <span style={{ display: "inline-flex", width: 10, color: "var(--ink3)", transform: on ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             {on && <CardBody c={c} onDone={(log) => { setOpen(null); onDone(log); }} />}
           </div>

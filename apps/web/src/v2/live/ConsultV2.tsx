@@ -160,7 +160,7 @@ export function ConsultsV2() {
           <>
             <button type="button" className="card cs-press" aria-expanded={showPast} onClick={() => setShowPast((v) => !v)}
               style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", height: 52, padding: "0 16px", fontSize: 15, fontWeight: 600, color: "var(--ink2)" }}>
-              지난 상담 {past.length}건<span style={{ display: "inline-flex", transform: showPast ? "rotate(90deg)" : undefined, transition: "transform .15s" }}><Chev /></span>
+              지난 상담 {past.length}건<span style={{ display: "inline-flex", transform: showPast ? "rotate(90deg)" : undefined, transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             <div className={`cs-fold${showPast ? " open" : ""}`} aria-hidden={!showPast} inert={!showPast}><div><div className="card flush"><div className="list">
               {past.map((i) => { const b = i.booking!; return <Row key={i.req.id} to={`/teacher/consults/${i.req.id}`} icon={Ico.doc} top={`${who(i.req.child_name)}${day(b.period.start)} · ${MODE[modeOf(b)]}${noteOf(b.id)?.status === "confirmed" ? " · 기록 확정함" : noteOf(b.id) === null ? " · 녹음 없이 마침" : ""}`} title={i.req.title} />; })}
