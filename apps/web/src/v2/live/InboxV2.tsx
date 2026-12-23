@@ -2,8 +2,8 @@ import { useState } from "react";
 import { OnState, type OnMood } from "./OnState";
 import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
-import { Link, Navigate, useSearchParams } from "react-router";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Chev } from "./Icons";
 import { Face, useKidPhotos } from "./media";
@@ -37,6 +37,10 @@ const Siren = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 18v-6a5 5 0 1 1 10 0v6" /><path d="M5 21a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v1H5z" /><path d="M21 12h1" /><path d="M18.5 4.5 18 5" /><path d="M2 12h1" /><path d="M12 2v1" /><path d="m4.93 4.93.7.7" /><path d="M12 12v6" /></svg>
 );
 export default function InboxV2() {
+  const { cardId } = useParams(); /* PC 나눠 보기에서 지금 연 글 표시 */
+  /* 12/23 성주 "인터랙션 스무스하게": 글에 마우스를 올리거나 누르기 시작하면 상세를 미리 받아 두어, 오른쪽이 빈 채로 기다리지 않게 한다 */
+  const qc = useQueryClient();
+  const warm = (id: string) => () => { void qc.prefetchQuery({ queryKey: ["v2-card", id], queryFn: () => api(`/api/v1/cards/${id}`), staleTime: 15_000 }); };
   const [sp] = useSearchParams();
   const ai = sp.get("tab") === "ai";
   const [tab, setTab] = useState<Tab>("needs_review");
@@ -73,7 +77,7 @@ export default function InboxV2() {
         ) : (
           <>
             {urgent.map((i) => (
-              <Link key={i.id} to={`/teacher/inbox/${i.id}`} className="now urg" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "12px 14px" }}>
+              <Link key={i.id} to={`/teacher/inbox/${i.id}`} aria-current={cardId === i.id ? "page" : undefined} onPointerEnter={warm(i.id)} onFocus={warm(i.id)} className="now urg" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "12px 14px" }}>
                 <span className="ibx" style={{ background: "#fff", color: "#0B1F3A" }}><Siren /></span>
                 <div className="f1" style={{ minWidth: 0 }}>
                   <p className="w" style={{ fontSize: 16 }}>{who(i)}</p>
@@ -85,7 +89,7 @@ export default function InboxV2() {
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
-                  <Link key={i.id} to={`/teacher/inbox/${i.id}`} className="rrow">
+                  <Link key={i.id} to={`/teacher/inbox/${i.id}`} aria-current={cardId === i.id ? "page" : undefined} onPointerEnter={warm(i.id)} onFocus={warm(i.id)} className="rrow">
                     <Face name={i.child_name || "?"} photo={photoOf(i.child_name ?? "")} size={32} />
                     <span className="rmain">
                       <span className="rst"><span className={tab === "needs_review" ? "act" : ""}>{todo(i, tab)}</span> · {who(i)} · {KIND[i.request_type ?? ""] ?? "문의"}</span>
