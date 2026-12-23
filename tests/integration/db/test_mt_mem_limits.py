@@ -64,4 +64,4 @@ def test_legacy_reply_and_stored_messages_are_complete(seeded_db, monkeypatch):
         full, rows = redraft.conversation(conn, req, input_version=version)
         assert len(rows) == legacy.count(MESSAGE) == full.count(MESSAGE) == 100
         assert MARKER not in str(conn.scalars(text("SELECT detail FROM events")).all())
-    assert len(answer.references(req)["child_notes"]) == 100
+    assert set(answer.references(req)) == {"memories", "preferences", "prior_answer"}  # 돌봄 메모는 문의 답변에 보내지 않아요.
