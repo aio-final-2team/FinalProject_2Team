@@ -30,7 +30,7 @@ flowchart TD
 
 - **코드 대조 범위** · 아래는 지금 QA 판 `64ee07cf` 코드와 저장된 결과를 대조한 안내이며, 현재 서버에서 통합 QA를 실행한 결과는 아니에요. [설정 적용 코드](../../infra/team-server/deploy.sh#L19) · [요청 처리 방식 확인 코드](../../apps/api/app/modules/orchestration/store.py#L17) (머지된 [PR #550](https://github.com/aio-final-2team/FinalProject_2Team/pull/550)의 파일)
 - **서비스 경로 비교 기준** · 제품 `1992d081`·측정 도구 `f1b0904d` 기준의 저장 결과예요. [서비스 경로 결과 1–18·34–46행](../../data/evaluation/agent_compare/2026-12-16-150/own-real/REPORT.md) (머지된 [PR #554](https://github.com/aio-final-2team/FinalProject_2Team/pull/554)의 파일)
-- **복귀 조건의 확인 범위** · 복귀 판단 조건은 의사결정 기록·배포 코드에서 못 찾았어요. `infra/team-server/deploy.sh:19-38`
+- **복귀 조건의 확인 범위** · 복귀 판단 조건은 의사결정 기록·배포 코드에서 못 찾았어요. `infra/team-server/deploy.sh:19-41`
 
 - **선택한 이유** · [의사결정 기록 · 구조-11](../결정_근거.md#L143)은 A·B 설계 선택, [구조-15](../결정_근거.md#L147)는 실제 서비스의 통합 QA 기준과 복귀 조건을 담고 있어요. 여기서 구조 번호는 의사결정 항목 ID예요.
 - **그림의 배포 커밋 대조·설정 적용·복귀 화살표** · 커밋 기록과 Compose 적용은 `infra/team-server/deploy.sh:19-23,36`, 배포 버전 조회는 `apps/api/app/api/routes/qa_sandbox.py:107-114`, `a`·`legacy` 허용은 `apps/api/app/core/config.py:48-51`이에요. 커밋 불일치 뒤 기준을 맞추는 순서는 QA 작업 절차예요.
@@ -44,7 +44,7 @@ flowchart TD
 |---|---|---|
 | 기준 커밋 | **지금 QA 판 커밋(develop `64ee07cf`)**을 기준으로 삼아요. QA 도구가 켜진 서버(`QA_TOOLS=true`)의 `GET /api/v1/qa/info` 응답 `commit`과 대조해요. 꺼져 있으면 아래 컨테이너 조회 명령을 써요. | [의사결정 기록 · 구조-15](../결정_근거.md#L147) · `64ee07cf` Git 기록 · `apps/api/app/api/router.py:18,37` · `apps/api/app/api/routes/qa_sandbox.py:107-114` · `apps/api/app/api/routes/qa_reset.py:14-23` |
 | 실행 설정 | `infra/team-server/.env.server`에 **`AGENT_DESIGN=a`**를 적어 적용값과 복귀할 줄을 분명히 해요. Compose 기본값도 `a`예요. **Compose 없이 앱을 직접 실행하고 이 값을 비워 두면 `legacy`예요.** | [의사결정 기록 · 구조-15](../결정_근거.md#L147) · 설정 예시 `infra/team-server/.env.server.example:4` · `compose.yaml:13` · `infra/team-server/compose.server.yaml:9,32,41` · `apps/api/app/core/config.py:45-51` |
-| 설정 적용 | 저장소 최상위에서 **`bash infra/team-server/deploy.sh`**를 실행해요. 이 명령은 현재 브랜치의 최신 코드를 가져오고 API·작업 처리기·주기 점검기의 설정을 반영해요. 배포 뒤 커밋을 다시 대조해요. | `infra/team-server/deploy.sh:9,14-23,36-38` · `infra/team-server/compose.server.yaml:9,32,41` |
+| 설정 적용 | 저장소 최상위에서 **`bash infra/team-server/deploy.sh`**를 실행해요. 이 명령은 현재 브랜치의 최신 코드를 가져오고 API·작업 처리기·주기 점검기의 설정을 반영해요. 배포 뒤 커밋을 다시 대조해요. | `infra/team-server/deploy.sh:9,14-23,36-41` · `infra/team-server/compose.server.yaml:9,32,41` |
 | 처리 방식 확인 | API·작업 처리기·주기 점검기의 `AGENT_DESIGN`을 확인한 뒤 **새 보호자 요청**을 만들어요. 그 요청 ID의 `agent_dispatch` 배정 기록이 있으면 A, 없으면 이전 방식으로 시작한 요청이에요. | `apps/api/app/modules/requests/commands.py:104-114` · `apps/api/app/modules/orchestration/store.py:17-21` |
 | 되돌리기 | 같은 줄을 **`AGENT_DESIGN=legacy`**로 고치고 위 배포 명령을 실행한 뒤 새 요청으로 확인해요. 이미 접수된 요청에 후속 메시지를 추가하면 설정 변경 뒤에도 접수 당시 방식을 유지해요. | `apps/api/app/core/config.py:48-51` · `infra/team-server/deploy.sh:22,36` · `apps/api/app/modules/requests/commands.py:124-138` · `apps/api/app/modules/orchestration/store.py:17-21` |
 
@@ -92,4 +92,4 @@ docker compose --env-file infra/team-server/.env.server \
 
 ## 팀이 정할 것
 
-통합 QA 담당·요청 처리 담당·배포 담당이 QA 중 어느 문제가 생기면 이전 방식으로 복귀할지 정해요. [의사결정 기록 · 구조-15](../결정_근거.md#L147) · `infra/team-server/deploy.sh:19-38`
+통합 QA 담당·요청 처리 담당·배포 담당이 QA 중 어느 문제가 생기면 이전 방식으로 복귀할지 정해요. [의사결정 기록 · 구조-15](../결정_근거.md#L147) · `infra/team-server/deploy.sh:19-41`
