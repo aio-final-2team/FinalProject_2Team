@@ -67,7 +67,7 @@ export function weekMeals(docs: Doc[], from: string, to: string) {
 export function useNextMeal(today: string) {
   const docs = useDocuments(true);
   const to = addDays(today, 14);
-  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && !d.title.startsWith("가상") && d.effective_from <= to && (!d.effective_to || d.effective_to >= today));
+  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.effective_from <= to && (!d.effective_to || d.effective_to >= today));
   const details = useQueries({
     queries: picked.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${d.id}`).then((r) => r.document), staleTime: 5 * 60_000 })),
   });
@@ -88,6 +88,6 @@ export function menuWeek(d: Doc): { start: string; end: string } | null {
 /** 가정통신문 한 줄: 적용 중인 통신문 중 오늘 기준 7일 뒤까지 시작한 것 가운데 가장 최근 것 */
 export function pickNotice(docs: Doc[] | undefined, today: string): Doc | undefined {
   return (docs ?? [])
-    .filter((d) => d.doc_type === "notice" && d.status === "active" && d.effective_from <= addDays(today, 7) && !d.title.startsWith("가상"))
+    .filter((d) => d.doc_type === "notice" && d.status === "active" && d.effective_from <= addDays(today, 7))
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0];
 }
