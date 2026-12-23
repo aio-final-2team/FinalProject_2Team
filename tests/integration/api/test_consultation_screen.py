@@ -155,6 +155,59 @@ def test_recording_status_permissions_repeat_and_cleanup(ctx, client, parent, te
     err(send(False), 409, "INVALID_TRANSITION")
 
 
+@pytest.mark.parametrize("mode", ["in_person", "video"])
+def test_recording_starts_only_while_video_room_would_open(ctx, client, parent, teacher, mode):
+    start, second = NOW+timedelta(days=1), timedelta(seconds=1)
+    ctx.freeze(NOW)
+    bid, rid = booking(ctx, start)
+    change(ctx, bid, mode=mode, video_room=consultation_video.new_room() if mode == "video" else None)
+
+    def send(value, at):
+        ctx.freeze(at)
+        return client.post(f"{BASE}/consultations/{bid}/recording-status", headers=teacher, json={"recording": value})
+
+    def check(at, ok):
+        response = send(True, at)
+        if ok:
+            assert response.status_code == 200 and same(response.json()["recording_started_at"], at)
+            assert same(shown(client, parent, rid)["booking"]["recording_started_at"], at)
+            assert send(False, at).json() == {"recording_started_at": None}
+        else:
+            err(response, 409, "INVALID_TRANSITION")
+            assert shown(client, parent, rid)["booking"]["recording_started_at"] is None
+        if mode == "video":  # 화상 방이 열리는 시간과 늘 같아요.
+            joined = client.post(f"{BASE}/consultations/{bid}/join", headers=teacher)
+            assert joined.status_code == (200 if ok else 409), joined.text
+
+    opens, closes = start-timedelta(minutes=10), start+timedelta(minutes=60)
+    for at, ok in ((NOW, False), (opens-second, False), (opens, True), (closes, True), (closes+second, False)):
+        check(at, ok)
+    # 상담이 늦어지면 닫는 시각만 예상 종료를 따라 늘어나요.
+    until = start+timedelta(minutes=100)
+    change(ctx, bid, expected_end_at=until)
+    for at, ok in ((opens-second, False), (closes+second, True), (until+timedelta(minutes=30), True),
+                   (until+timedelta(minutes=30)+second, False)):
+        check(at, ok)
+    # 전날 이미 켜 둔 표시도 시간과 상관없이 끌 수 있어요.
+    change(ctx, bid, recording_started_at=NOW)
+    assert send(False, NOW+second).json() == {"recording_started_at": None}
+    assert shown(client, parent, rid)["booking"]["recording_started_at"] is None
+    assert recorded(ctx) == [True, False]*4 + [False]
+    change(ctx, bid, status="done")
+    err(send(True, start), 409, "INVALID_TRANSITION")
+
+
+def test_recording_opens_by_own_start_even_if_prior_runs_late(ctx, client, teacher):
+    ctx.freeze(NOW)
+    first, _ = booking(ctx)
+    bid, _ = booking(ctx, NOW+timedelta(minutes=30))
+    change(ctx, first, expected_end_at=NOW+timedelta(minutes=50))
+    for at, status in ((NOW+timedelta(minutes=19), 409), (NOW+timedelta(minutes=20), 200)):
+        ctx.freeze(at)
+        assert client.post(f"{BASE}/consultations/{bid}/recording-status", headers=teacher,
+                           json={"recording": True}).status_code == status
+
+
 def test_uploaded_audio_ends_recording_and_closed_booking_cannot_start(ctx, client, parent, teacher, tmp_path, monkeypatch):
     from app.core import media
     monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))

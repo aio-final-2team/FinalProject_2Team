@@ -2,10 +2,11 @@
 
 import json
 import logging
-from functools import wraps
+from functools import lru_cache, wraps
 from hashlib import sha256
 
 from sqlalchemy import text as sql
+from sqlalchemy.dialects.postgresql.psycopg import dialect
 
 from app.core import config
 
@@ -81,13 +82,25 @@ def best_effort(fn):
     return guarded
 
 
-def write(statement, params):
-    """업무 트랜잭션과 분리하고 호출자가 잡은 잠금을 기다리다 멈추지 않게 한다."""
-    from app.core.db import transaction
+@lru_cache(maxsize=32)
+def _driver_sql(statement):
+    return str(sql(statement).compile(dialect=dialect()))
 
-    with transaction() as conn:
-        conn.execute(sql("SET LOCAL lock_timeout = '250ms'"))
-        return conn.scalar(sql(statement), params)
+
+def write(statement, params):
+    """업무 트랜잭션과 분리하고 호출자가 잡은 잠금을 기다리다 멈추지 않게 한다.
+
+    기록은 요청마다 남아서, 시작·잠금 제한·저장·확정을 DB에 한 번에 보내요. 확정됐다는 답을 받은 뒤에 돌아가요."""
+    from app.core.db import get_engine
+
+    with get_engine().connect() as conn:
+        driver = conn.connection.driver_connection
+        with driver.pipeline():
+            driver.execute("SET LOCAL lock_timeout = '250ms'")
+            saved = driver.execute(_driver_sql(statement), params)
+            driver.commit()
+        row = saved.fetchone()
+        return row[0] if row else None
 
 
 def identifier(value):

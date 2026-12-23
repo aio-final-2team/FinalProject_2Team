@@ -18,7 +18,7 @@ from agents.graphs.role_tools import SourceClassifier, stopped
 from agents.graphs.role_worker import consultation_items, run_worker
 from agents.guardrails import refusal
 from agents.guardrails.sensitive import mask_nested
-from agents.llm import OpenAIModel, keep_trace
+from agents.llm import OpenAIModel, feature, keep_trace
 from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.core.memory_context import dialogue_window
@@ -39,6 +39,8 @@ from app.modules.requests.ports import latest_parent_version
 log = logging.getLogger(__name__)
 INTERVAL = timedelta(minutes=5)
 SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
+# LangSmith에서 한 건의 모델 호출을 묶어 보여 줄 이름이다. 상담 준비와 행사 점검은 모델을 부르지 않아 뺀다.
+TRACE_NAMES = dict(request="요청 처리", consult_summary="상담 요약")
 # AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items가 by_hand에 적는다.
 BY_HAND = {
     "urgent": "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요.",
@@ -910,7 +912,8 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
         run = _Run(event, claim, body, inputs)
         if handoff:
             return run.handoff("card_missing")
-        future = runner.start(run.execute, row)
+        name = TRACE_NAMES.get(event.source_kind)
+        future = runner.start(feature(name)(run.execute) if name else run.execute, row)
         timeout = runner.AI_TIMEOUT_SECONDS
         while not wait([future], timeout).done:
             # 같은 담당이 다음 항목을 시작해도 이전 항목의 제한을 물려받지 않는다.

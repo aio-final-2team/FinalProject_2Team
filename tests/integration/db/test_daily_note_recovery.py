@@ -1,5 +1,6 @@
 """알림장 초안 작업이 실패한 뒤 같은 반 묶음 카드에 incident 이력이 쌓이고 정상 복구·대체 응답·사람 이관으로 집계되는지 본다."""
 
+from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timedelta
 from threading import Event
@@ -61,8 +62,12 @@ def test_timeout_then_regenerate_is_one_recovered_incident_with_times(db_client,
     detection = failed.pop("detection_ms")
     assert failed.pop("trigger") == "initial" and failed.pop("queue_wait_ms") >= 0
     assert detection >= 50
+    with seeded_db.connect() as connection:
+        expected_ids = sorted(str(row[0]) for row in connection.execute(text(
+            "SELECT id FROM children WHERE classroom_id=:class"), {"class": seed.CLASS_STAR}))
     assert failed == {"incident_id": input_id, "detected_failure": "writer_timeout", "retry_count": 0,
-                      "fallback_used": False, "validation_result": "job_failed", "recovery_status": "pending"}
+                      "fallback_used": False, "validation_result": "job_failed", "recovery_status": "pending",
+                      "target_child_ids": expected_ids}
     assert requeued == {"incident_id": input_id, "selected_strategy": "retry_by_teacher", "retry_count": 0,
                         "trigger": "teacher_regenerate"}
     assert rows[1]["actor_id"] == seed.TEACHER
@@ -218,6 +223,24 @@ def test_legacy_all_template_history_counts_failure_without_inventing_child_reco
     assert summary(seeded_db)["child_recovery"]["recovered"] == 0
 
 
+def test_legacy_batch_failure_without_roster_is_unmeasurable_input(
+        db_client, teacher, seeded_db, monkeypatch):
+    def broken(_payload):
+        raise RuntimeError("[TEST] whole batch failed")
+
+    set_writer(monkeypatch, broken)
+    input_id = draft(db_client, teacher).json()["input_id"]
+    with seeded_db.begin() as connection:
+        connection.execute(text("""
+            UPDATE events SET detail=detail-'target_child_ids'
+            WHERE action='tool_failed' AND detail->>'incident_id'=:id
+        """), {"id": str(input_id)})
+    children = summary(seeded_db)["child_recovery"]
+    assert children["targets"] == 0
+    assert children["unmeasurable_inputs"] == 1
+    assert children["unmeasurable"] == 0
+
+
 def test_a_empty_close_and_regenerate_hold_each_version(db_client, teacher, seeded_db, design_a, monkeypatch):
     day = datetime.now(KST).date() - timedelta(days=365)
     assert draft(db_client, teacher, activities=" ", note_date=str(day)).status_code == 422
@@ -335,3 +358,186 @@ def test_a_last_observation_removed_during_write_holds_close(seeded_db, design_a
             SELECT h.code,r.kind FROM agent_holds h JOIN agent_reviews r ON r.dispatch_id=h.dispatch_id
             WHERE r.incident_id=:id
         """), dict(id=key)).one() == ("H5", "needs_info")
+
+
+def test_job_failure_counts_whole_roster_once(db_client, teacher, seeded_db, monkeypatch):
+    def broken(payload):
+        raise RuntimeError("[TEST]")
+
+    set_writer(monkeypatch, broken)
+    draft(db_client, teacher)
+    c = summary(seeded_db)["child_recovery"]
+    assert c["targets"] == 20 and c["automatic_targets"] == 20
+    assert c["recovered"] == 0 and c["automatic_recovery_rate"] == 0
+    assert c["unmeasurable_inputs"] == 0
+    ids = [child["child_id"] for child in c["children"]]
+    assert len(ids) == len(set(ids))
+
+
+def test_auto_retry_after_job_failure_recovers_each_child_once(db_client, teacher, seeded_db, monkeypatch):
+    def broken(payload):
+        raise RuntimeError("[TEST]")
+
+    set_writer(monkeypatch, broken)
+    input_id = draft(db_client, teacher).json()["input_id"]
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id"), {"id": input_id})
+        runner.requeued(connection, input_id, "system")
+    set_writer(monkeypatch, clean_drafts)
+    runner.run_daily_note_drafts(input_id)
+    c = summary(seeded_db)["child_recovery"]
+    assert c["targets"] == c["recovered"] == c["automatic_targets"] == 20
+    assert c["automatic_recovery_rate"] == 1
+
+
+def test_later_teacher_regenerate_keeps_automatic_success(db_client, teacher, seeded_db, monkeypatch):
+    def broken(payload):
+        raise RuntimeError("[TEST]")
+
+    set_writer(monkeypatch, broken)
+    input_id = draft(db_client, teacher).json()["input_id"]
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id"), {"id": input_id})
+        runner.requeued(connection, input_id, "system")
+    set_writer(monkeypatch, clean_drafts)
+    runner.run_daily_note_drafts(input_id)
+    assert db_client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher).status_code == 202
+    c = summary(seeded_db)["child_recovery"]
+    assert c["automatic_targets"] == 20
+    assert c["automatic_recovery_rate"] == 1
+    assert c["teacher_regenerate"] == 0
+
+
+def test_requeue_is_pending_then_failure_is_handed_off(db_client, teacher, seeded_db, monkeypatch):
+    def broken(payload):
+        raise RuntimeError("[TEST]")
+
+    set_writer(monkeypatch, broken)
+    input_id = draft(db_client, teacher).json()["input_id"]
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id"), {"id": input_id})
+        runner.requeued(connection, input_id, "system")
+    c = summary(seeded_db)["child_recovery"]
+    assert c["pending"] == 20
+    assert c["handed_off"] == 0
+    assert c["automatic_recovery_rate"] == 0
+
+    runner.run_daily_note_drafts(input_id)
+    c = summary(seeded_db)["child_recovery"]
+    assert c["pending"] == 0
+    assert c["handed_off"] == 20
+
+
+def test_partial_history_keeps_unmeasurable_input(db_client, teacher, seeded_db, monkeypatch):
+    def broken(payload):
+        raise RuntimeError("[TEST]")
+
+    set_writer(monkeypatch, broken)
+    input_id = draft(db_client, teacher).json()["input_id"]
+    with seeded_db.begin() as connection:
+        connection.execute(text("""
+            UPDATE events SET detail=detail-'target_child_ids'
+            WHERE action='tool_failed' AND detail->>'incident_id'=:id
+        """), {"id": str(input_id)})
+    set_writer(monkeypatch, all_templates)
+    assert db_client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher).status_code == 202
+    c = summary(seeded_db)["child_recovery"]
+    assert c["targets"] == 20
+    assert c["unmeasurable_inputs"] == 1
+
+
+def _queued_input(note_date=None):
+    day = note_date or datetime.now(KST).date()
+    body = NoteDraftIn(classroom_id=seed.CLASS_STAR, note_date=day, activities="[TEST] 활동", supplies="")
+    result, _ = db_notes.draft(users.get_user(seed.TEACHER), body, BackgroundTasks())
+    return result["input_id"]
+
+
+def test_queue_failure_counts_whole_roster(seeded_db):
+    input_id = _queued_input()
+    runner.queue_failed(input_id)
+    c = summary(seeded_db)["child_recovery"]
+    assert c["targets"] == 20
+    assert c["handed_off"] == 20
+    assert c["unmeasurable_inputs"] == 0
+
+
+def test_stalled_requeue_is_pending_then_recovered(seeded_db, monkeypatch):
+    input_id = _queued_input()
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id"), {"id": input_id})
+    assert [str(value) for value in runner.requeue_daily_note_drafts()] == [str(input_id)]
+    c = summary(seeded_db)["child_recovery"]
+    assert c["pending"] == 20
+    assert c["automatic_recovery_rate"] == 0
+    set_writer(monkeypatch, clean_drafts)
+    runner.run_daily_note_drafts(input_id)
+    c = summary(seeded_db)["child_recovery"]
+    assert c["recovered"] == 20
+    assert c["automatic_recovery_rate"] == 1
+
+
+def test_retry_exhausted_is_handed_off_once(seeded_db):
+    input_id = _queued_input()
+    for _ in range(3):
+        with seeded_db.begin() as connection:
+            connection.execute(text("UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id"), {"id": input_id})
+        runner.requeue_daily_note_drafts()
+    c = summary(seeded_db)["child_recovery"]
+    assert c["targets"] == 20
+    assert c["handed_off"] == 20
+    assert c["pending"] == 0
+
+
+def test_batch_and_child_failure_count_once(db_client, teacher, seeded_db, monkeypatch):
+    def broken(payload):
+        raise RuntimeError("[TEST]")
+
+    set_writer(monkeypatch, broken)
+    input_id = draft(db_client, teacher).json()["input_id"]
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id"), {"id": input_id})
+        runner.requeued(connection, input_id, "system")
+    set_writer(monkeypatch, all_templates)
+    runner.run_daily_note_drafts(input_id)
+    c = summary(seeded_db)["child_recovery"]
+    assert c["targets"] == 20
+    assert c["recovered"] == 0
+    ids = [child["child_id"] for child in c["children"]]
+    assert len(ids) == len(set(ids))
+
+
+def test_two_batches_are_counted_separately(db_client, teacher, seeded_db, monkeypatch):
+    def broken(payload):
+        raise RuntimeError("[TEST]")
+
+    set_writer(monkeypatch, broken)
+    first = draft(db_client, teacher).json()["input_id"]
+    second = _queued_input(datetime.now(KST).date() - timedelta(days=1))
+    runner.queue_failed(second)
+    c = summary(seeded_db)["child_recovery"]
+    assert c["targets"] == 40
+    per_input = Counter(child["input_id"] for child in c["children"])
+    assert per_input == {str(first): 20, str(second): 20}
+
+
+def test_recovery_events_keep_ids_only_and_skip_protected(db_client, teacher, seeded_db, monkeypatch):
+    set_writer(monkeypatch, clean_drafts)
+    input_id = draft(db_client, teacher).json()["input_id"]
+    target = notes(db_client, teacher)[0]
+    assert db_client.patch(f"{BASE}/daily-notes/{target['id']}", headers=teacher, json={
+        "content": target["content"], "confirm": True,
+        "resolved_checks": [check["id"] for check in target["open_checks"]],
+    }).status_code == 200
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id"), {"id": input_id})
+    assert [str(value) for value in runner.requeue_daily_note_drafts()] == [str(input_id)]
+    rows = history(seeded_db, input_id)
+    detail = rows[-1]["detail"]
+    assert len(detail["target_child_ids"]) == 19
+    assert target["child_id"] not in detail["target_child_ids"]
+    with seeded_db.connect() as connection:
+        names = connection.execute(text("SELECT display_name FROM children WHERE classroom_id=:id"),
+                                   {"id": seed.CLASS_STAR}).scalars().all()
+    serialized = str([row["detail"] for row in rows])
+    assert all(name not in serialized for name in names)

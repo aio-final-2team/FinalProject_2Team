@@ -4,7 +4,7 @@
 두 스크립트는 저장소 루트로 옮겨 가서 실행되고, 환경 파일과 Compose 파일은 배포 스크립트(`infra/team-server/deploy.sh`)와 같은 것을 기본값으로 써요.
 정기 실행은 아직 예약해 두지 않았어요. 주기와 보관 개수가 정해지면 여기에 적을게요.
 
-아래 예시의 `compose`는 `docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml`을 줄여 쓴 거예요.
+아래 예시의 `compose`는 `infra/team-server/compose.sh`를 줄여 쓴 거예요.
 
 ## 백업
 
@@ -43,7 +43,7 @@ SKIP_EXPORT=1 infra/backup/restore.sh backups/<시각> --yes   # 지금 DB를 �
 3. DB를 지우고 덤프로 다시 만들어요. 사진 볼륨도 비운 뒤 백업 파일로 채워요.
 4. 마이그레이션을 올린 다음, 1단계에서 뽑아 둔 변경을 복원한 DB에 다시 적용해요.
 5. 고아 사진 파일을 지워요.
-6. 2단계에서 멈춘 서비스를 다시 켜요.
+6. 2단계에서 멈춘 서비스를 다시 켜요. 손으로 복원할 때도 **DB와 사진을 같은 백업으로 맞춘 뒤에 beat를 켜요.** 매일 05:40에 도는 정리가 DB에 없는 사진 파일을 지우기 때문에, DB만 옛것이면 그 뒤에 올린 사진이 지워져요.
 
 1단계를 마친 뒤에 실패했다면 다시 실행할 때 `REAPPLY_FILE=<1에서 만든 파일>`을 지정해 주세요. 그래야 복원하다 만 DB에서 변경을 다시 뽑지 않아요.
 
@@ -74,13 +74,20 @@ compose exec -T api python -m app.maintenance.after_restore apply - < reapply.js
 
 ## 사진 정리 (고아 파일)
 
+worker가 매일 05:40에 저절로 지워요. 이때는 생긴 지 하루가 안 된 파일을 남기고, 지운 개수만 로그에 적어요(`남은 파일 정리 count=…`). 지울 파일이 남길 파일보다 많으면 잘못된 DB에 붙었을 수 있어서 지우지 않고 오류 로그(`남은 파일 정리 멈춤`)만 남겨요. 목록을 보고 맞으면 직접 지워요. 바로 지워야 하거나 목록을 보고 싶을 때는 아래처럼 직접 돌려요.
+
 ```sh
 compose exec -T api python -m app.maintenance.media_sweep            # 목록만 보여 줘요
 compose exec -T api python -m app.maintenance.media_sweep --apply    # 지워요
 ```
 
-`MEDIA_DIR`에 있는 파일 가운데, 지우지 않은 글의 `feed_photos.storage_path` 어디에도 없는 파일을 고아로 봐요.
-피드 사진은 사진 폴더 바로 아래에만 저장돼서, 그 자리의 파일만 봐요. 모의 모드의 `mock/`이나 다른 기능이 쓰는 하위 폴더(예: 성장 영상 `videos/`)는 들여다보지 않고, 링크도 건너뛰어요. 생긴 지 10분이 안 된 파일도 건너뛰는데, 올리는 중인 사진을 지우지 않으려고 그래요. 이 기준은 `--min-age`로 정하고 단위는 초예요.
+`MEDIA_DIR`에 있는 파일 가운데, DB의 어떤 행도 가리키지 않는 파일을 고아로 봐요. 보는 자리는 세 곳이에요.
+
+- 사진 폴더 바로 아래: 지우지 않은 글의 피드 사진과 내리지 않은 반 사진
+- `profiles/`: 아이 프로필 사진
+- `videos/`: 성장 영상
+
+모의 모드의 `mock/`과 급식 참고 사진 `meals/`, 상담 녹음 `consultations/`는 들여다보지 않고, 링크도 건너뛰어요. 생긴 지 10분이 안 된 파일도 건너뛰는데, 올리는 중인 사진을 지우지 않으려고 그래요. 이 기준은 `--min-age`로 정하고 단위는 초예요.
 지울 경로가 `MEDIA_DIR` 밖을 가리키면 지우지 않고 거부해요.
 
 ## 퇴소 관리 작업

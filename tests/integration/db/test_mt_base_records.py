@@ -93,6 +93,24 @@ def test_write_scoped_calls_and_access(seeded_db, monkeypatch, level, design):
         assert PRIVATE not in str((rows, logs))
 
 
+def test_access_log_is_committed_on_return_and_gives_up_on_a_lock(seeded_db, monkeypatch, caplog):
+    from app.core.access_log import record_access
+
+    def save(action):
+        record_access(user=PARENT, action=action, resource_type="daily_note", resource_id=[uuid4(), uuid4()])
+        with seeded_db.connect() as c:  # 다른 연결에서도 바로 보여야 확정된 거예요
+            return c.scalar(text("SELECT count(*) FROM access_logs WHERE action=:action"), {"action": action})
+
+    monkeypatch.setattr(config, "settings", replace(config.settings, data_backend="db"))
+    assert save("before") == 2
+    with seeded_db.begin() as c:
+        c.execute(text("LOCK TABLE access_logs IN SHARE MODE"))
+        assert save("locked") == 0
+    assert "기록 실패 step=record_access error_type=LockNotAvailable" in caplog.text
+    # 실패한 연결을 다시 써도 앞의 잠금 제한이나 실패가 남지 않아요
+    assert save("after") == save("locked") == 2
+
+
 def add_rows(c, org, child, note):
     key = dict(org=org, child=child, note=note)
     key["run"] = c.scalar(text("""INSERT INTO ai_runs(org_id,child_id,feature,role,model,outcome)

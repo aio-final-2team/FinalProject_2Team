@@ -1,0 +1,15 @@
+# 기본 서버의 /etc/systemd/system/에 둬요. 경로가 다르면 ExecStart만 고쳐요.
+[Unit]
+Description=Yuchion extra server switch
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+StateDirectory=yuchion-node-switch
+ExecStart=/home/ubuntu/yuchion/infra/gpu-worker/switch.sh /home/ubuntu/yuchion/infra/team-server/.env.server NODE
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

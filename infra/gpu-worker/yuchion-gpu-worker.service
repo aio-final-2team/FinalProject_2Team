@@ -1,0 +1,19 @@
+# GPU 서버의 /etc/systemd/system/에 둬요.
+[Unit]
+Description=Yuchion GPU photo worker
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/yuchion-gpu-worker
+# 서버가 꺼질 때 하던 사진을 마치고 끝내요.
+ExecStop=-/bin/sh -c "docker ps -q --filter label=com.docker.compose.project=yuchion-gpu | xargs -r docker stop -t 60"
+# 붙여 둔 폴더를 먼저 떼요. 네트워크가 먼저 끊기면 떼기를 90초 기다리느라 늦게 꺼져요.
+ExecStopPost=-/bin/umount -l /mnt/yuchion/share /mnt/yuchion/media
+TimeoutStopSec=90
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
