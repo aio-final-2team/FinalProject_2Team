@@ -106,7 +106,7 @@ export function FaceEnrollment() {
   if (me.isError || consents.isError) return <p className="p-5">등록 내역을 불러오지 못했어요 <button onClick={() => { void me.refetch(); void consents.refetch(); }}>다시 시도</button></p>;
   if (!child) return <p className="p-5">연결된 아이만 등록할 수 있어요</p>;
   return <main className="face-page">
-    <Link to="/parent/home" className="face-back">← 홈</Link><h1>아이 얼굴 등록</h1><p className="face-sub">{child.display_name} · {rear ? "별 쪽으로 폰을 옮겨요" : "별을 따라 고개를 돌려요"}</p>
+    <Link to="/parent/child" className="face-back">← 아이 앨범</Link><h1>아이 얼굴 등록</h1><p className="face-sub">{child.display_name} · {rear ? "별 쪽으로 폰을 옮겨요" : "별을 따라 고개를 돌려요"}</p>
     {!allowed ? <Link to="/consents/agree">자녀 얼굴로 찾기 동의하기</Link> : <>
       {error && <div role="alert"><p>{error}</p>{error.includes("허용") && <p>브라우저 주소 옆 카메라 권한 또는 휴대폰 설정에서 이 앱의 카메라를 허용한 뒤 다시 시작해 주세요.</p>}</div>}
       {stage === "idle" && <>
