@@ -21,7 +21,13 @@ def kind(row):
 
 
 def main():
-    now, rows = {row["번호"]: row for row in read("지금_화면.jsonl")}, read("답.jsonl")
+    for name in ("답.jsonl", "답_693뒤.jsonl"):
+        print(f"\n# {name}")
+        show(read(name), several=name == "답.jsonl")
+
+
+def show(rows, several):
+    now = {row["번호"]: row for row in read("지금_화면.jsonl")}
     for group, file in (("처음", "문항.json"), ("새", "문항_새것.json")):
         print(f"\n## {group} 문항")
         for name in ("카드", "문서"):
@@ -31,8 +37,8 @@ def main():
         print("후 카드", len(cards), "카드로 감", sum(bool(r["연 카드"]) for r in cards), "맞는 카드가 들어 있음",
               sum(r["카드"] in r["연 카드"] for r in cards), "그 카드만", sum(r["연 카드"] == [r["카드"]] for r in cards))
         docs = [row for row in mine if row["갈래"] == "문서"]
-        # 처음 문항의 '전' 1차례는 같은 시간에 돌린 '후'가 없어서 흔들림을 볼 때만 써요
-        pair = {side: [r for r in docs if r["판"] == side and (group, side, r["묶어 잰 차례"]) != ("처음", "전", 1)] for side in ("전", "후")}
+        # 답.jsonl에서 처음 문항의 '전' 1차례는 같은 시간에 돌린 '후'가 없어서 흔들림을 볼 때만 써요
+        pair = {side: [r for r in docs if r["판"] == side and not (several and (group, side, r["묶어 잰 차례"]) == ("처음", "전", 1))] for side in ("전", "후")}
         for side in ("전", "후"):
             each = defaultdict(int)
             for row in docs:
