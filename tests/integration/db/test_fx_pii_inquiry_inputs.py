@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from datetime import datetime
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -166,13 +167,15 @@ def test_consultation_time_reading_hides_other_names(db_client, seeded_db, sent,
         conn.execute(text("UPDATE requests SET body=:body WHERE id=:id"), {"body": body, "id": rid})
         req = commands.get_request(conn, ORG, rid)
         if path == "slots":
-            rows = schedule.available(conn, ORG, req, seed.TEACHER, future_day(), body)
+            wish = slots.read_preference(slots.nameless(conn, req, body), datetime.now(KST))
+            rows = schedule.available(conn, ORG, req, seed.TEACHER, future_day(), wish)
             assert rows and all(row["start"].astimezone(KST).hour >= 12 for row in rows)
         elif path == "first_offer":
             card = conn.execute(text("INSERT INTO cards(org_id,request_id,kind,status,assignee_id,draft) "
                                      "VALUES (:org,:id,'consult_slots','pending',:teacher,'{}') RETURNING *"),
                                 dict(org=ORG, id=rid, teacher=seed.TEACHER)).mappings().one()
-            slots.propose_slots(conn, req, card, seed.TEACHER)
+            wish = slots.read_preference(slots.wish_text(conn, req), datetime.now(KST))
+            slots.propose_slots(conn, req, card, seed.TEACHER, explicit=wish)
     if path == "staff":
         monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
         sent.answer = lambda role, data: dict(jobs=["consultation"], part_of_day="pm")

@@ -44,7 +44,7 @@ def prepare(engine, kind="inquiry", count=1, question=False, urgent=False, **fie
                 cards.save_review(conn, ORG, key, CardDraft("needs_info", kind, {"text": "[TEST] 다른 희망일은요?"}))
                 cid = cards.reviews(conn, ORG, key)[0]["card_id"]
             elif kind == "consultation":
-                candidates = ports.available(conn, ORG, req, seed.TEACHER, future_day(), "")
+                candidates = ports.available(conn, ORG, req, seed.TEACHER, future_day(), {})
                 draft = CardDraft("consult_slots", kind, {"slots": candidates})
                 cid = schedule.save_proposal(conn, ORG, key, draft)
             else:

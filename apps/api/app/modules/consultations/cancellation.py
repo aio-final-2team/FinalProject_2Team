@@ -44,32 +44,41 @@ def _started(connection, row, now):
     """), {"org": row["org_id"], "request": row["request_id"], "id": row["id"]})
 
 
+def _booking(connection, user, booking_id):
+    """취소할 예약과 요청, 누른 사람을 확인해요."""
+    initial = connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id AND org_id=:org"),
+                                 {"id": booking_id, "org": user.org_id}).mappings().one_or_none()
+    if initial is None:
+        scope._checked(user, None, False, "booking", booking_id)
+    first = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+                                    {"id": initial["request_id"]}).mappings().one())
+    return initial, first, _actor(connection, user, initial, first)
+
+
+def _wish(user, booking_id, now):
+    """다시 잡을 때 쓸 희망 시간이에요. AI를 기다리는 동안 DB를 붙잡지 않게 글만 꺼내고 연결을 돌려준 뒤에 읽어요."""
+    from app.modules.consultations import slot_audit, slots as timetable
+
+    with transaction() as connection:
+        initial, first, _ = _booking(connection, user, booking_id)
+        if initial["status"] != "confirmed":
+            raise ApiError(409, "INVALID_TRANSITION")
+        # 처음 읽어 둔 희망이 있으면 다시 써요. 상담 사연이 든 글은 그 기록이 없을 때만 읽어요.
+        known = slot_audit.last_wish(connection, user.org_id, first["id"], now.date())
+        wanted = timetable.wish_text(connection, first)
+    return (timetable.read_preference(wanted, now) or {}) if known is None else known
+
+
 def cancel(user, booking_id, reason, reschedule=False, *, now=None):
     from app.modules.cards import cards
     from app.modules.orchestration import store
     from app.modules.requests import requests as intake
 
     now = (now or datetime.now(KST)).astimezone(KST)
+    preference = _wish(user, booking_id, now) if reschedule else None
     with transaction() as connection:
-        initial = connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id AND org_id=:org"),
-                                     {"id": booking_id, "org": user.org_id}).mappings().one_or_none()
-        if initial is None:
-            scope._checked(user, None, False, "booking", booking_id)
-        first = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
-                                        {"id": initial["request_id"]}).mappings().one())
-        by = _actor(connection, user, initial, first)
+        initial, first, by = _booking(connection, user, booking_id)
         is_a = store.started_design(connection, "request", first["id"]) == "a"
-        if reschedule:  # 희망 해석은 잠그기 전에 한 번만 해요.
-            from app.modules.consultations import slot_audit, slots as timetable
-            wanted = connection.scalar(text("""
-                SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
-                ORDER BY id DESC LIMIT 1
-            """), {"id": first["id"]})
-            # 새 희망을 적지 않았으면 처음 읽어 둔 희망을 다시 써요. 상담 사연이 든 글은 그 기록이 없을 때만 읽어요.
-            preference = slot_audit.last_wish(connection, user.org_id, first["id"], now.date()) if is_a and not wanted else None
-            wanted = wanted or first["body"]
-            if preference is None:
-                preference = timetable.read_preference(timetable.nameless(connection, first, wanted), now) or {}
         # 점검·지연 기록과 직렬화하고 요청 → (배정 → 카드) → 담임·상담실 → 예약 순서를 맞춰요.
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('consult:reminders',0))"))
         req = intake._lock(connection, first["id"])
@@ -105,7 +114,7 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
             cards.reopen(connection, card)
             set_status(connection, req, "needs_info", action="cancelled", card=card, **detail)
             candidates = intake.reoffer_candidates(connection, req, card, dispatches, now, preference) if is_a else None
-            intake.reoffer(connection, req, card, candidates, preferred_times=wanted, round_no=1 + connection.scalar(text(
+            intake.reoffer(connection, req, card, candidates, preference=preference, round_no=1 + connection.scalar(text(
                                "SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"), {"id": card_id}))
         label = parent_label if user.role == "parent" else staff_label
         return {"booking": {"id": booking_id, "status": "cancelled"},

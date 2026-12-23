@@ -151,7 +151,7 @@ def test_proposal_redelivery_during_dispatch_save(seeded_db):
         item = WorkItem(1, "consultation")
         key, = assign(conn, event, item)
         claim = store.claim(conn, ORG, key, deadline(conn))
-        slots = ports.available(conn, ORG, req, seed.TEACHER, future_day(), "")
+        slots = ports.available(conn, ORG, req, seed.TEACHER, future_day(), {})
         draft = CardDraft("consult_slots", "consultation", {"slots": slots})
     with seeded_db.connect() as other, ThreadPoolExecutor(1) as pool:
         pid = other.scalar(text("SELECT pg_backend_pid()"))
@@ -187,13 +187,13 @@ def test_expired_care_worker_cannot_write_after_reclaim(db_client, seeded_db, ag
     agent.answer = {"pickup_relation": "할머니"}
     review = notes.review_care
 
-    def resume(conn, org, event, item):
+    def resume(conn, org, event, item, prepared):
         with seeded_db.begin() as recovery:
             work, = store.list_items(recovery, org, event.incident_id, event.input_version)
             assert work["attempt"] == 1
             assert store.recover_expired(recovery, org, work["lease_until"]) == [work["id"]]
             assert store.claim(recovery, org, work["id"], deadline(recovery)).attempt == 2
-        return review(conn, org, event, item)
+        return review(conn, org, event, item, prepared)
 
     monkeypatch.setattr(notes, "review_care", resume)
     with pytest.raises(ExceptionGroup) as failed:

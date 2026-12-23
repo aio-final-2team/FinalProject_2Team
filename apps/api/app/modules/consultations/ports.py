@@ -7,15 +7,14 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.modules.consultations import slot_audit
+from app.core.db import transaction
 from app.core.schedule import KST
 from app.modules.consultations import slots
 from app.modules.memories.memories import load_preferences
 from app.modules.orchestration.interfaces import Scope
 
 
-def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, request_id: UUID,
-                  wanted: str | None = None) -> list[dict]:
-    """wanted는 접수 때 뽑은 희망 시간 구절이다. 없을 때만 마지막 보호자 글 전체에서 읽는다."""
+def _request(conn, org_id, scope, day, request_id):
     from app.modules.requests.ports import get_request, messages
 
     if scope.org_id != org_id or not scope.child_id or not scope.today <= day <= scope.today + timedelta(days=14):
@@ -25,21 +24,39 @@ def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, reque
             or (scope.guardian_id and req["requester_id"] != scope.guardian_id)
             or (req["assignee_id"] and req["assignee_id"] != scope.teacher_id)):
         raise PermissionError("상담 대상 불일치")
+    body = next((m["body"] for m in reversed(messages(conn, org_id, request_id))
+                 if m["sender_role"] == "parent"), req["body"])
+    return req, body
+
+
+def read_wish(org_id: UUID, scope: Scope, day: date, request_id: UUID, wanted: str | None = None) -> dict:
+    """희망 시간을 AI로 읽는다. 기다리는 동안 DB를 붙잡지 않게 글만 꺼내고 연결을 돌려준 뒤에 부른다.
+
+    wanted는 접수 때 뽑은 희망 시간 구절이다. 없을 때만 마지막 보호자 글 전체에서 읽는다."""
+    with transaction() as conn:
+        req, body = _request(conn, org_id, scope, day, request_id)
+        body = slots.nameless(conn, req, wanted or body)
+    return (slots.read_preference(body, datetime.now(KST)) or {}) if scope.teacher_id else {}
+
+
+def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, request_id: UUID,
+                  wish: dict | None = None) -> list[dict]:
+    """wish는 read_wish로 읽어 둔 희망이다. 없으면 여기서 AI를 부르지 않고 규칙으로 읽는다."""
+    req, body = _request(conn, org_id, scope, day, request_id)
     if not scope.teacher_id:
         return []
-    body = wanted or next((m["body"] for m in reversed(messages(conn, org_id, request_id))
-                           if m["sender_role"] == "parent"), req["body"])
-    return available(conn, org_id, req, scope.teacher_id, day, body)
+    if wish is None:
+        wish = slots.fallback_preference(body, datetime.now(KST)) or {}
+    return available(conn, org_id, req, scope.teacher_id, day, wish)
 
 
-def available(conn, org_id, req, teacher, day, preferred_times):
-    """재제안도 잠그기 전에 희망일과 글을 받아 같은 방식으로 조회한다."""
+def available(conn, org_id, req, teacher, day, explicit):
+    """읽어 둔 희망으로 그날의 후보를 조회한다."""
     from app.modules.cards.ports import get_card
 
     if req["org_id"] != org_id:
         raise PermissionError("다른 원의 상담")
     now = datetime.now(KST)
-    explicit = slots.read_preference(slots.nameless(conn, req, preferred_times), now) or {}
     # 날짜가 명시된 요청에 모델이 다른 날을 넘겨도 그날의 후보를 내지 않는다.
     if (day.isoformat() < explicit.get("date_from", day.isoformat())
             or day.isoformat() > explicit.get("date_to", day.isoformat())

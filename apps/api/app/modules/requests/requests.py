@@ -286,14 +286,14 @@ def reoffer_candidates(connection, req, card, dispatch_ids, now, preference):
     return candidates
 
 
-def reoffer(connection, req, card, candidates, *, preferred_times, round_no):
+def reoffer(connection, req, card, candidates, *, preference, round_no):
     """옛 후보를 버리고 새 후보를 내요. candidates는 A에서 미리 찾은 후보이고, None이면 여기서 찾아요."""
     from app.modules.consultations import slots as timetable
 
     org = req["org_id"]
     if candidates is None:
         schedule.discard_slots(connection, org, card["id"])
-        return timetable.propose_slots(connection, req, card, card["assignee_id"], round_no, preferred_times=preferred_times)
+        return timetable.propose_slots(connection, req, card, card["assignee_id"], round_no, explicit=preference)
     return [dict(id=value, status="proposed") for value in schedule.repropose_slots(connection, org, card["id"], candidates)]
 
 
@@ -304,16 +304,23 @@ def choices(user, request_id, body):
     from app.modules.consultations.bookings import lock_resources
     from app.modules.orchestration import store
 
-    candidates = None
+    candidates = preference = None
+    now = datetime.now(KST)
+    if body.none_fit:
+        # 희망 해석은 DB 연결을 돌려준 뒤에 한 번만 하고, 아래에서 잠근 뒤 요청 상태를 다시 봐요.
+        with transaction() as connection:
+            initial = scope.request_in_scope(user, request_id, connection=connection)
+            # legacy는 고른 시간이 만료된 요청도 아래에서 다시 열어요.
+            ready = ("needs_info",) if store.started_design(connection, "request", request_id) == "a" else (
+                "needs_info", "awaiting_review")
+            if initial["type"] != "consultation" or initial["status"] not in ready:
+                raise ApiError(409, "INVALID_TRANSITION")
+            wanted = timetable.nameless(connection, initial, body.preferred_times)
+        preference = timetable.read_preference(wanted, now) or {}
     with transaction() as connection:
-        initial = scope.request_in_scope(user, request_id, connection=connection)
+        scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"
         repropose = is_a and body.none_fit
-        if repropose:
-            if initial["type"] != "consultation" or initial["status"] != "needs_info":
-                raise ApiError(409, "INVALID_TRANSITION")
-            now = datetime.now(KST)
-            preference = timetable.read_preference(timetable.nameless(connection, initial, body.preferred_times), now) or {}
         req = _lock(connection, request_id)
         if repropose:
             # 만료 처리도 카드를 잠그므로 먼저 재개 가능한 상담까지 배정 ID 순으로 잠근다.
@@ -351,7 +358,7 @@ def choices(user, request_id, body):
         if repeat:
             slots = [dict(id=row["id"], status=row["status"]) for row in slots]
         elif body.none_fit:
-            slots = reoffer(connection, req, card, candidates, preferred_times=body.preferred_times,
+            slots = reoffer(connection, req, card, candidates, preference=preference,
                             round_no=current_round + 1)
             record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
                    preferred_times=body.preferred_times)
