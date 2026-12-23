@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ApiError, api } from "@/api/client";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * 받은함 글 화면(v2)의 상태별 행동(12/23 성주 결정, 결정 페이지 MghVb1Zmw2ZAZ6ydZp7DQs).
@@ -59,6 +60,7 @@ export const dayText = (iso: string) => {
 
 /** 화면 맨 아래 시트(v2 .scrim + .sheet) */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  useSheetBack(true, onClose); /* 휴대폰 뒤로 가기는 이 시트만 닫는다 */
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
