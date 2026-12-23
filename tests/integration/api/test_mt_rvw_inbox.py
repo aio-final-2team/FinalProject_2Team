@@ -47,6 +47,7 @@ def scene(web):
                 request=dict(id=str(uuid4()), type="consultation", status="awaiting_review", risk_level="uncertain",
                              body="[TEST] 신청 원문", created_at=at),
                 evidence=[], warnings=[], parent_choices=[dict(slot_id=10, period=dict(start=at))],
+                messages=[dict(id=1, sender_type="user", sender_role="parent", body="[TEST] 신청 원문", created_at=at)],
                 timeline=[dict(action="assigned", created_at=at, detail=dict(dispatch_id=str(uuid4())))])
     hold = str(uuid4())
     data["timeline"].extend([
@@ -427,3 +428,13 @@ def test_followup_requires_explicit_selection(web):
     assert [path.split("/")[-2] for _, path, _ in writes] == [str(first), str(followup)]
     assert store.state().agent_reviews[followup]["followup_request_id"]
     assert "내부 원문" not in str(writes) and "상담도 해주세요" not in str(writes)
+
+
+def test_new_thread_waits_for_other_reviewer(scene):
+    page, start, reviews, *_, writes = scene
+    reviews.append(review(readonly=True))
+    start("teacher", f"/teacher/inbox/{CARD}")
+    page.get_by_text("확인을 마치면 여기에서 시간을 확정할 수 있어요.", exact=True).wait_for()
+    assert page.get_by_text("다른 담당자의 확인을 기다리고 있어요", exact=True).count() == 2
+    assert not page.get_by_role("button", name="이 시간으로 확정").count()
+    assert not page.get_by_role("link", name="확인하러 가기").count() and not writes
