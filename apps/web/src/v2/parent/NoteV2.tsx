@@ -12,7 +12,9 @@ import { BackTop } from "./ParentV2Layout";
 import { hm, md, useChild, useMealPhoto, useNotesOn } from "./data";
 import { BState } from "./BState";
 
-const ORDER = ["day", "child", "medication", "pickup", "meal", "supplies"];
+const ORDER = ["day", "child", "medication", "pickup", "inquiry", "meal", "supplies"];
+/* 목록에 없는 줄 종류는 맨 위가 아니라 맨 아래로(indexOf가 -1이면 맨 위로 올라간다) */
+const order = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
 
 export default function NoteV2() {
   const { date = "" } = useParams();
@@ -20,7 +22,7 @@ export default function NoteV2() {
   const notes = useNotesOn(date, !!date);
   const note = notes.data?.find((n) => n.child_id === child?.id);
   const check = useSuppliesCheck(note?.id);
-  const items = [...(note?.content.items ?? [])].filter((i) => i.value?.trim()).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
+  const items = [...(note?.content.items ?? [])].filter((i) => i.value?.trim()).sort((a, b) => order(a.key) - order(b.key));
   const label = (key: string, l: string) => (key === "day" ? "오늘 반 활동" : key === "child" ? `${child ? nameI(child.display_name) : "아이"} 이야기` : key === "meal" ? "오늘 식단" : key === "medication" || key === "pickup" ? "보호자 요청" : l);
   const checked = note?.supplies_checked_at || check.data?.supplies_checked_at;
   /* 12/23 성주: 지난 알림장은 받은 그대로 보는 기록. 답장·챙겼어요 버튼은 오늘 알림장에만 두고, 지난 것엔 내가 보낸 답장만 함께 보인다 */
