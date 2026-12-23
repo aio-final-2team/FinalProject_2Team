@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture } from './render.mjs';
 
-const { api, fetchBlobUrl, refreshSession, getRefresh, setRefresh, setToken, getToken } = await fixture(`export * from '@/api/client';`);
+const { api, fetchBlobUrl, refreshSession, getRefresh, setRefresh, setToken, getToken, isServerDown, serverUp, ApiError } = await fixture(`export * from '@/api/client';`);
 const storage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
 const json = (status, body = {}) => new Response(JSON.stringify(body), { status });
 const NEW = { access_token: 'new', refresh_token: 'r2', user: null };
@@ -62,4 +62,21 @@ test('동시에 난 401 여러 개에서 재발급이 끊겨도 로그인을 지
   assert.equal(seen.refresh, 1);
   assert.equal(getRefresh(), 'r1');
   assert.equal(seen.expired, 0);
+});
+
+test('기기가 인터넷에 붙어 있으면 끊김도 서버 문제로 봐요', () => {
+  const at = (onLine) => Object.defineProperty(globalThis, 'navigator', { value: { onLine }, configurable: true });
+  at(true);
+  assert.equal(isServerDown(new TypeError('Failed to fetch')), true);
+  assert.equal(isServerDown(new ApiError(503, '')), true);
+  assert.equal(isServerDown(new ApiError(404, '')), false);
+  at(false);
+  assert.equal(isServerDown(new TypeError('Failed to fetch')), false);
+});
+
+test('서버가 다시 답할 때만 돌아왔다고 봐요', async () => {
+  for (const [reply, up] of [[() => json(200), true], [() => json(502), false], [() => { throw new TypeError('Failed to fetch'); }, false]]) {
+    globalThis.fetch = async () => reply();
+    assert.equal(await serverUp(), up);
+  }
 });
