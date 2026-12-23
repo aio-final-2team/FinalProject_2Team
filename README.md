@@ -84,7 +84,7 @@ docker compose up
 | AI끼리 어떻게 나눠 일하나 | [협업 아키텍처](Docs/Step3/T47_멀티에이전트_협업_아키텍처_설계서.md) · [에이전트 명세](Docs/Step2/T14_에이전트_명세.md) |
 | API와 DB | [API 설계](Docs/Step2/API_설계_문서.md) · [DB 설계와 ERD](Docs/Step2/DB_스키마_설계서.md) |
 | 개인정보와 안전 | [아이 정보와 사진이 가는 길](Docs/Step5/아동정보_사진_처리경로.md) · [AI 보안 장치](Docs/Step3/T55_AI_보안_가드레일_설계서.md) |
-| **왜 이렇게 정했나요** | [결정 근거 장부](Docs/결정_근거.md) · [기획서 숫자의 출처](Docs/Step3/T17_숫자_출처_검증표.md) |
+| **왜 이렇게 정했나요** | [결정과 그 근거](Docs/결정_근거.md) · [기획서 숫자의 출처](Docs/Step3/T17_숫자_출처_검증표.md) |
 | **어떻게 시험했나요** | [QA 안내와 결과](Docs/QA/README.md) · [AI 스스로 고치기 시험](Docs/Step3/T38_자기성찰_로직_테스트_결과서.md) · [고장 내 보기 시험](Docs/Step4/T58_Auto-Healing_결과서.md) |
 | **어떻게 운영하나요** | [배포 가이드](infra/DEPLOY.md) · [AWS 구성도](Docs/Step5/T66_배포_아키텍처.md#aws에서는-이렇게-돌아가요) |
 | 단계별 제출물 | [1단계](Docs/Step1/README.md) · [2단계](Docs/Step2/README.md) · [3단계](Docs/Step3/README.md) · [4단계](Docs/Step4/README.md) · [5단계](Docs/Step5/README.md) |
