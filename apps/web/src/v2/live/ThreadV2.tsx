@@ -202,7 +202,7 @@ export default function ThreadV2() {
             </div>
           )}
           {hint && <span className={memo ? "l2 src" : "l2 hint"}>{hint}</span>}
-          {did && <span className="l2 src">{did}{n > 0 && <EvidenceChips items={d.evidence} />}</span>}
+          {(did || (reply && n > 0)) && <span className="l2 src">{did}{n > 0 && <EvidenceChips items={d.evidence} />}</span>}
         </AiNote>
         {consult && sentDone && d.request?.id && (
           <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>
