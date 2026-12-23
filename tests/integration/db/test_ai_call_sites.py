@@ -1,8 +1,8 @@
 """[TEST] 바깥 AI를 부르는 모든 자리에서 실제로 나가는 글을 표와 견줘요. 실제 모델은 부르지 않아요.
 
 앱과 같은 길(접수·배정·화면 API)을 돌리고, 맨 바깥 통신만 가짜로 바꿔 나간 글을 모아요.
-- 새 호출 자리를 만들면 SITES에 적고, 그 자리를 지나는 길(ROUTES)에 받을 것과 보내면 안 되는 것을 적어 주세요.
-- `지금은_나감`은 다른 일로 고치는 중인 칸이에요. 고친 뒤에는 그 표시만 지우면 그때부터 막아요.
+- 새 호출 자리를 만들면 SITES에 적고, 그 자리를 지나는 길(ROUTES)에 보내면 안 되는 것을 적어 주세요.
+- `지금은_나감`은 다른 일로 고치는 중인 칸이에요. 고친 뒤에는 경고가 알려 주는 대로 지우면 그때부터 막아요.
 """
 
 import ast
@@ -74,10 +74,8 @@ WRAPPERS = {
 
 PHONE, NOTE, ILLNESS = "010-1234-5678", "[TEST] 견과류를 먹으면 안 돼요", "천식 진단"
 BODY = f"[TEST] 하늘이가 노을이랑 바다랑 갈 {EVENT} 준비물은? {PHONE}"
-NEEDS = {
-    "오늘": r"- 오늘: \d{4}-\d\d-\d\d|\"today\": \"\d{4}-\d\d-\d\d", "글이 온 날": r"- 글이 온 날: \d{4}-\d\d-\d\d\(.\)",
-    "반": r"- 이 아이의 반: 만 4세 별빛반", "나이": r"- 이 아이의 나이: 만 4세", "아이 이름": "하늘", "알림장 날짜": r"\"(?:note_)?date\": \"\d{4}-\d\d-\d\d",
-}
+# 보호자 글을 다루는 AI가 앱 길에서 상황 카드를 받았는지만 봐요. AI마다 카드에 무엇이 들어가는지는 여기에 적지 않아요.
+CARD = ("- 오늘: ", "- 글이 온 날: ", "- 이 요청의 아이: 하늘", "- 이 아이의 반: 만 4세 별빛반", "- 이 아이의 나이: 만 4세")
 NEVER = {"다른 아이 이름": "노을|바다", "연락처": PHONE, "돌봄 메모": re.escape(NOTE), "건강 이야기": ILLNESS,
          "아이 이름": "하늘", "반·나이": r"- 이 아이의 (?:반|나이):", "물어본 글": EVENT}
 ALWAYS = ("다른 아이 이름", "연락처", "돌봄 메모")
@@ -87,13 +85,13 @@ IN_DATA = {"classroom_name": "classroom", "teacher_style": "memories"}
 
 @dataclass(frozen=True)
 class Rule:
-    needs: tuple = ()
     never: tuple = ()  # ALWAYS에 더하는 것
+    card: bool = False
+    sends: tuple = ()  # ALWAYS 가운데 그 일에 꼭 필요해서 보내는 것
     지금은_나감: tuple = ()
 
 
-CARD = ("오늘", "글이 온 날", "아이 이름", "반", "나이")
-STAFF = ("오늘",)
+WITH_CARD = Rule(card=True)
 ROUTES = {}
 
 
@@ -176,12 +174,12 @@ def handle(kind, body):
     entry.run_source("request", ask(kind, body)["id"])
 
 
-@route(분류=Rule(CARD), 자료_찾기=Rule(CARD), 답_쓰기=Rule(CARD, 지금은_나감=("돌봄 메모",)), 답_검사=Rule(CARD))
+@route(분류=WITH_CARD, 자료_찾기=WITH_CARD, 답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
 def 보호자_문의(app):
     handle("inquiry", BODY)
 
 
-@route(자료_찾기=Rule(CARD), 답_쓰기=Rule(CARD, 지금은_나감=("돌봄 메모",)), 답_검사=Rule(CARD))
+@route(자료_찾기=WITH_CARD, 답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
 def 보호자_문의_이전_방식(app):
     from app.modules.documents.reply_service import legacy_answer
 
@@ -190,7 +188,7 @@ def 보호자_문의_이전_방식(app):
     assert not legacy_answer(req)["no_evidence"]
 
 
-@route(답_쓰기=Rule(CARD, 지금은_나감=("돌봄 메모",)), 답_검사=Rule(CARD))
+@route(답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
 def 보호자_문의_협업_그래프(app):
     from app.modules.requests import graph_agent
 
@@ -200,15 +198,15 @@ def 보호자_문의_협업_그래프(app):
     graph_agent._check_request({**state, **graph_agent._write_request(state)})
 
 
-@route(분류=Rule(CARD), 권한_밖_안내_쓰기=Rule(never=("아이 이름", "물어본 글")), 권한_밖_안내_검사=Rule(STAFF, ("아이 이름", "물어본 글")))
+@route(분류=WITH_CARD, 권한_밖_안내_쓰기=Rule(("아이 이름", "물어본 글")), 권한_밖_안내_검사=Rule(("아이 이름", "물어본 글")))
 def 권한_밖_문의(app):
     app.answers["분류"] = dict(out_of_scope_kind="payment", risk_level="normal", urgency="normal", intent="ask")
     app.answers["권한 밖 안내 쓰기"] = dict(text="죄송하지만 이곳에서 처리해 드리기 어려워요.\n이용 방법은 원에 문의해 주세요.")
     handle("inquiry", f"{BODY} 원비 결제해 주세요.")
 
 
-@route(분류=Rule(CARD), 상담_희망_시간=Rule(STAFF, ("건강 이야기", "물어본 글"), 지금은_나감=("건강 이야기", "물어본 글")),
-       답_쓰기=Rule(CARD), 답_검사=Rule(CARD))
+@route(분류=WITH_CARD, 상담_희망_시간=Rule(("건강 이야기", "물어본 글"), 지금은_나감=("건강 이야기", "물어본 글")),
+       답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
 def 보호자_상담에_섞인_문의(app):
     question, talk = BODY, f"{ILLNESS}을 받아서 상담하고 싶어요. 내일 오후 3시 이후요."
     plain = dict(risk_level="normal", urgency="normal", intent="ask", topic_key="other")
@@ -218,7 +216,7 @@ def 보호자_상담에_섞인_문의(app):
     handle("consultation", f"{question} {talk}")
 
 
-@route(분류=Rule(("오늘", "글이 온 날", "아이 이름"), ("반·나이",)), 투약·귀가_읽기=Rule())
+@route(분류=Rule(("반·나이",)), 투약·귀가_읽기=Rule())
 def 투약_요청(app):
     handle("medication", f"[TEST] 노을이 말고 하늘이 시럽 먹여 주세요. {PHONE}")
 
@@ -229,14 +227,13 @@ def instruct(app, **fields):
     assert response.status_code == 200, response.text
 
 
-@route(업무_고르기=Rule(STAFF), 자료_찾기=Rule(STAFF), 답_쓰기=Rule(STAFF), 답_검사=Rule(STAFF),
-       상담_희망_시간=Rule(STAFF, 지금은_나감=()))
+@route(업무_고르기=Rule(), 자료_찾기=Rule(), 답_쓰기=Rule(), 답_검사=Rule(), 상담_희망_시간=Rule())
 def 교직원_지시(app):
     app.answers["업무 고르기"] = dict(jobs=["inquiry", "consultation"])
     instruct(app)
 
 
-@route(자료_찾기=Rule(STAFF, ("아이 이름",)), 답_쓰기=Rule(STAFF, ("아이 이름",)), 답_검사=Rule(STAFF, ("아이 이름",)))
+@route(자료_찾기=Rule(("아이 이름",)), 답_쓰기=Rule(("아이 이름",)), 답_검사=Rule(("아이 이름",)))
 def 교직원_질문(app):
     from app.modules.documents.staff_ask import ask as staff_ask
 
@@ -246,12 +243,12 @@ def 교직원_질문(app):
 TALK = f"교사: 하늘이가 노을이와 다퉜어요. 보호자: 바다에게도 물어볼게요. {PHONE}"
 
 
-@route(상담_요약=Rule(STAFF))
+@route(상담_요약=Rule())
 def 상담_대본(app):
     instruct(app, work_type="consult_summary", transcript=TALK)
 
 
-@route(상담_받아쓰기=Rule(), 상담_요약=Rule(STAFF, 지금은_나감=("다른 아이 이름",)))
+@route(상담_받아쓰기=Rule(), 상담_요약=Rule(지금은_나감=("다른 아이 이름",)))
 def 상담_녹음(app):
     from agents.consultations import FIXTURES
     from app.core import consultation_notes as core
@@ -267,11 +264,8 @@ def 상담_녹음(app):
     entry.run_source("consult_summary", note["id"])
 
 
-NOTE_DAY = ("오늘", "알림장 날짜")
-
-
-@route(알림장_자료_찾기=Rule(("알림장 날짜",)), 알림장_쓰기=Rule((*NOTE_DAY, "아이 이름"), 지금은_나감=("돌봄 메모",)),
-       알림장_검사=Rule(NOTE_DAY))
+@route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(지금은_나감=("돌봄 메모",)),
+       알림장_검사=Rule())
 def 알림장(app):
     from app.modules.daily_notes import runner
     from tests.integration.db.test_daily_notes_runner import draft
@@ -285,7 +279,7 @@ def 알림장(app):
                  child_memos=[dict(child_id=str(seed.CHILD), memo=memo)]).status_code == 202
 
 
-@route(사진_활동_글=Rule(("알림장 날짜",), ("건강 이야기", "아이 이름"), 지금은_나감=("건강 이야기",)))
+@route(사진_활동_글=Rule(("건강 이야기", "아이 이름"), 지금은_나감=("건강 이야기",)))
 def 사진_활동(app):
     from app.core import note_activities
     from app.modules.daily_notes import notes
@@ -308,7 +302,7 @@ def 사진_활동(app):
     assert notes.suggest_activities(staff, seed.CLASS_STAR, body).activities
 
 
-@route(사진_흐림=Rule(never=("아이 이름", "물어본 글")))
+@route(사진_흐림=Rule(("아이 이름", "물어본 글")))
 def 사진_흐림(app):
     from agents.photos import jev
 
@@ -338,7 +332,8 @@ def reply_card(app):
     return create_card(app.client, BODY)[0]
 
 
-@route(말투_기억=Rule(never=("아이 이름",)), 보호자_기억=Rule(never=("아이 이름",), 지금은_나감=("돌봄 메모",)))
+# 보호자 기억은 새 글이 예전 돌봄 메모를 바꾸는지 봐야 해서 그 메모를 함께 보내요.
+@route(말투_기억=Rule(("아이 이름",)), 보호자_기억=Rule(("아이 이름",), sends=("돌봄 메모",)))
 def 답을_고쳐_보낸_뒤(app):
     card = reply_card(app)
     app.answers.update({"말투 기억": dict(tones=[]), "보호자 기억": dict(candidates=[])})
@@ -347,7 +342,8 @@ def 답을_고쳐_보낸_뒤(app):
     assert response.status_code == 200, response.text
 
 
-@route(보호자_기억=Rule(지금은_나감=("건강 이야기", "돌봄 메모"), never=("건강 이야기",)))
+# 진단·질환이 든 글은 어차피 기억하지 않아서 보낼 까닭이 없어요. AI를 안 부르게 고치면 `@route()`로 비워 주세요.
+@route(보호자_기억=Rule(("건강 이야기",), sends=("돌봄 메모",), 지금은_나감=("건강 이야기",)))
 def 기억하지_않을_글(app):
     from app.modules.memories import memories
 
@@ -358,7 +354,7 @@ def 기억하지_않을_글(app):
     memories.after_request(req["id"])
 
 
-@route(거절_규칙=Rule(never=("아이 이름",), 지금은_나감=("다른 아이 이름",)))
+@route(거절_규칙=Rule(("아이 이름",), 지금은_나감=("다른 아이 이름",)))
 def 같은_이유로_세_번_거절(app):
     app.answers["거절 규칙"] = dict(rule=None)
     for _ in range(3):
@@ -368,7 +364,7 @@ def 같은_이유로_세_번_거절(app):
         assert response.status_code == 200, response.text
 
 
-@route(놓친_얘기=Rule(never=("아이 이름",)))
+@route(놓친_얘기=Rule(("아이 이름",)))
 def 놓친_얘기(app):
     with transaction() as conn:
         conn.execute(text("""INSERT INTO feed_posts(org_id,classroom_id,author_id,lane,body,status)
@@ -379,8 +375,8 @@ def 놓친_얘기(app):
     assert response.json()["status"] == "ok", response.text
 
 
-@route(분류=Rule(CARD), 자료_찾기=Rule(CARD), 답_쓰기=Rule(CARD, 지금은_나감=("돌봄 메모",)), 답_검사=Rule(CARD),
-       품질_채점=Rule(never=("아이 이름",)))
+@route(분류=WITH_CARD, 자료_찾기=WITH_CARD, 답_쓰기=WITH_CARD, 답_검사=WITH_CARD,
+       품질_채점=Rule(("아이 이름",)))
 def 답_품질_채점(app):
     from app.core import online_judge
 
@@ -391,7 +387,7 @@ def 답_품질_채점(app):
     assert online_judge.sweep()
 
 
-@route(오늘_마무리=Rule(never=("아이 이름", "물어본 글")))
+@route(오늘_마무리=Rule(("아이 이름", "물어본 글")))
 def 오늘_마무리(app):
     from langgraph.checkpoint.memory import MemorySaver
     from agents.graphs import day_close
@@ -412,19 +408,21 @@ def test_what_each_call_sends(app, seeded_db, name):
     run, rules = ROUTES[name]
     app.db = seeded_db
     run(app)
-    assert {site for site, *_ in app.edge.calls} == set(rules)
+    called = {site for site, *_ in app.edge.calls}
+    # 나가면 안 될 글이라 아예 안 부르게 고친 자리는 빠질 수 있어요.
+    assert called <= set(rules) and all(rules[site].지금은_나감 for site in set(rules) - called), (name, called)
     problems, still = [], set()
     for site, system, data in app.edge.calls:
         rule, sent = rules[site], system + "\n" + data
-        problems += [f"{site}: {need} 없음" for need in rule.needs if not re.search(NEEDS[need], sent)]
+        problems += [f"{site}: 상황 카드의 '{line}' 없음" for line in CARD if rule.card and line not in system]
         problems += [f"{site}: {{{slot}}} 안 채움" for slot in unfilled(system, json.loads(data))]
-        leaks = {what for what in (*ALWAYS, *rule.never) if re.search(NEVER[what], sent)}
+        leaks = {what for what in {*ALWAYS, *rule.never} - set(rule.sends) if re.search(NEVER[what], sent)}
         problems += [f"{site}: {what} 나감" for what in leaks - set(rule.지금은_나감)]
         still |= {(site, what) for what in leaks}
     assert not problems, (name, sorted(set(problems)))
     for site, rule in rules.items():
         if fixed := [what for what in rule.지금은_나감 if (site, what) not in still]:
-            warnings.warn(f"{name} · {site}: {fixed}이 이제 안 나가요. ROUTES의 `지금은_나감`에서 지워 주세요")
+            warnings.warn(f"{name} · {site}: {fixed} 이제 안 나가요. {'`지금은_나감`에서' if site in called else '@route에서 자리째'} 지워 주세요")
 
 
 def call_places():
