@@ -16,7 +16,7 @@ import { useSheetBack } from "@/components/useSheetBack";
  */
 export function useWeekMenu(from: string, to: string) {
   const docs = useDocuments(true);
-  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.effective_from <= to && (!d.effective_to || d.effective_to >= from));
+  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && !d.title.startsWith("가상") && d.effective_from <= to && (!d.effective_to || d.effective_to >= from));
   const details = useQueries({
     queries: picked.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${d.id}`).then((r) => r.document), staleTime: 5 * 60_000 })),
   });
