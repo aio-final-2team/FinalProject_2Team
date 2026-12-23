@@ -260,3 +260,24 @@ def test_director_hides_a_parent_post_in_org_feed(tour, client, parent):
     page.get_by_text("[TEST] 숨길 원 소식").wait_for(state="detached")
     assert client.get(f"{BASE}/posts/{made['id']}", headers=parent).status_code == 404
     assert not seen["console"] or all("404" in c for c in seen["console"]), seen["console"]
+
+
+def test_director_sends_teacher_and_guardian_invites_and_revokes_one(tour, client):
+    """원장 초대 보내기: 선생님·보호자 초대가 나가고 코드가 보이며, 보낸 초대 목록에서 취소된다."""
+    page, seen = tour
+    page.goto("http://localhost/director/invites")
+    page.get_by_role("heading", name="초대 보내기").wait_for()
+    page.get_by_label("받는 사람 휴대폰 번호").fill("010-2222-4444")
+    page.get_by_role("button", name="초대 보내기").click()
+    page.get_by_text("초대 코드는").wait_for()
+    assert page.get_by_text("010-2222-4444").count() >= 1
+    page.get_by_role("button", name="보호자", exact=True).click()
+    page.get_by_label("받는 사람 휴대폰 번호").fill("010-2222-5555")
+    select = page.locator("select").first
+    options = select.locator("option")
+    assert options.count() > 1, ("보호자 초대에 고를 아이가 없어요", page.locator("body").inner_text()[:300])
+    select.select_option(index=1)
+    page.get_by_role("button", name="초대 보내기").click()
+    page.get_by_text("010-2222-5555").first.wait_for()
+    page.get_by_role("button", name="취소").first.click()
+    assert not seen["console"], seen["console"]
