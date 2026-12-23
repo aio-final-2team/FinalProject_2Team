@@ -222,3 +222,21 @@ def test_document_detail_response_does_not_carry_the_audience_lines(db_client, s
 def json_text(value):
     import json
     return json.dumps(value, ensure_ascii=False)
+
+
+def test_org_purge_and_qa_reset_delete_the_audience_rows_too(db_client, sprout, seeded_db):
+    from app.maintenance import purge_org
+    from db.seeds import qa_orgs
+
+    document = upload(db_client, "director01")
+    audience.suggest(who("director01"), document, Fake(proposals()))
+    confirm_all(document)
+    count = "SELECT count(*) FROM document_chunk_audiences WHERE org_id=:org"
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text(count), {"org": seed.ORG}) == 3
+    assert "document_chunk_audiences" in qa_orgs.DELETE_ORDER  # QA 초기화·원 삭제가 같은 목록을 쓴다
+    assert qa_orgs.DELETE_ORDER.index("document_chunk_audiences") < qa_orgs.DELETE_ORDER.index("document_chunks")
+    assert purge_org.purge(seed.ORG)["counts"]["document_chunk_audiences"] == 3
+    assert purge_org.purge(seed.ORG, apply=True)["counts"]["document_chunk_audiences"] == 3
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text(count), {"org": seed.ORG}) == 0

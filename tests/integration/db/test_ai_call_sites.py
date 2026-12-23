@@ -51,6 +51,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "놓친 얘기": (API + "core/missed.py", "summary"),
     "품질 채점": (API + "core/online_judge.py", "evaluate"),
     "오늘 마무리": ("agents/graphs/day_close.py", "build_graph.drive"),
+    "안내문 대상 제안": ("agents/audience.py", "suggest"),
 }
 # 앱에서는 모델을 넣어 주지 않아 부르지 않는 자리예요(비교 시험에서만 모델을 넣어요).
 UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
@@ -395,6 +396,18 @@ def 오늘_마무리(app):
     app.answers["오늘 마무리"] = dict(action="confirm_activities", why="메모로 진행")
     tools = day_close.FixtureDayCloseToolbox("class-1", "2026-12-09", "teacher-1", photos=0, memo_count=1)
     day_close.start(day_close.build_graph(MemorySaver(), tools, mode="agent"), "class-1", "2026-12-09")
+
+
+# 안내문 조각 원문과 그 자료의 반(id·이름·나이)만 나가요. 아이·보호자 정보는 이 길에 들어오지 않아요.
+@route(안내문_대상_제안=Rule(("아이 이름", "물어본 글", "건강 이야기", "반·나이")))
+def 안내문_대상_제안(app):
+    from app.modules.documents import audience
+
+    doc, _ = upload("## 낮잠\n낮잠은 만 4세 별빛반만 잡니다.\n낮잠 이불은 금요일에 보내 주세요.", [seed.CLASS_STAR])
+    app.answers["안내문 대상 제안"] = dict(items=[])
+    audience.suggest(users.get_user(seed.TEACHER), doc["id"])
+    sent = json.loads(app.edge.calls[-1][2])
+    assert sent["chunks"] and {room["name"] for room in sent["classrooms"]} == {"만 4세 별빛반", "만 5세 햇님반"}, sent
 
 
 def unfilled(system, data):
