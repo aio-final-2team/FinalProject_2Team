@@ -130,6 +130,30 @@ if [[ $1 == up ]]; then kill "$(cat "{tmp_path}/pid")"; fi
     assert "NODE_IP=10.0.0.6" in (app / "infra/team-server/.env.server").read_text().splitlines()
 
 
+@pytest.mark.parametrize("base_gone", [False, True])
+def test_node_stays_on_after_a_long_image_build(tmp_path, base_gone):
+    share, app, log = tmp_path / "share", tmp_path / "app", tmp_path / "calls"
+    (share / "app/infra/team-server").mkdir(parents=True)
+    (share / "app/infra/scale").mkdir()
+    shutil.copy(ROOT / "infra/scale/node.sh", share / "app/infra/scale/node.sh")
+    (share / "app/infra/team-server/compose.sh").write_text("#!/bin/bash\n")
+    (share / "app/infra/team-server/compose.sh").chmod(0o755)
+    (share / "ready").touch()
+    for name, body in {"docker": "exit 0", "mountpoint": "exit 0", "ip": "echo 'src 10.0.0.6 uid 0'", "systemctl": f'echo "$*" >> "{log}"',
+                       "rsync": f'rm -rf "{app}"; cp -r "{share}/app" "{app}"'}.items():
+        (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    Path(f"{app}.model").touch()
+    log.touch()
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", NODE_MOUNT=str(share), NODE_APP_DIR=str(app), BASE_IP="10.0.0.1")
+    # 이미지를 만드는 데 700초가 걸린 것처럼 bash의 시계만 옮겨요. 한 바퀴 돌면 끝내요.
+    gone = f'mv "{share}" "{share}.gone";' if base_gone else ""
+    env["BASH_FUNC_timeout%%"] = f'() {{ shift; "$@" || return; if [[ $* == *" build "* ]]; then {gone} unset SECONDS; SECONDS=700; fi; }}'
+    env["BASH_FUNC_sleep%%"] = "() { exit; }"
+    subprocess.run(["bash", str(share / "app/infra/scale/node.sh")], timeout=20, check=False, capture_output=True, env=env)
+    assert log.read_text().splitlines() == (["poweroff"] if base_gone else [])
+
+
 def test_backup_refuses_when_data_lives_outside(tmp_path):
     env_file = tmp_path / "server.env"
     env_file.write_text('SCALE_OUT="db"\n')
@@ -274,15 +298,29 @@ def test_node_switch_refuses_hours_it_cannot_read(tmp_path):
     assert result.returncode == 1 and "1-5 08:30-18:30" in result.stderr and not calls
 
 
-@pytest.mark.parametrize("answers,code", [(False, 0), (True, 1)])
-def test_deploy_stops_while_the_node_still_answers(tmp_path, answers, code):
-    # 갑자기 꺼진 서버의 연결은 넘어가지만, 아직 답하는 추가 서버를 두고 가면 옛 코드가 새 DB에 써요.
-    (tmp_path / "ready").touch()
-    for name, body in {"docker": "exit 0", "curl": f"exit {0 if answers else 7}"}.items():
+@pytest.mark.parametrize("broken", ["redis-cli", "psql"])
+def test_deploy_stops_when_it_cannot_ask_its_own_stores(tmp_path, broken):
+    for name, body in {"docker": f'[[ "$*" == *{broken}* ]] && exit 1; echo "id=1 addr=172.18.0.4:5 name="', "curl": "exit 7", "sleep": "exit 0"}.items():
         (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
         (tmp_path / name).chmod(0o755)
     env_file = tmp_path / "server.env"
-    env_file.write_text("COMPOSE_PROJECT_NAME=test\nNODE_IP=10.0.0.5\nSERVER_API_PORT=18000\n")
+    env_file.write_text("COMPOSE_PROJECT_NAME=test\nNODE_IP=10.0.0.5\n")
+    result = subprocess.run(["bash", str(ROOT / "infra/gpu-worker/share.sh"), "pause"], timeout=60, check=False, capture_output=True, text=True,
+                            env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", SERVER_ENV_FILE=str(env_file), GPU_EXPORTS=str(tmp_path / "none"),
+                                     GPU_SHARE_DIR=str(tmp_path), NODE_SHARE_DIR=str(tmp_path)))
+    assert result.returncode == 1 and "못 읽어서 멈춰요" in result.stderr
+
+
+@pytest.mark.parametrize("port", ["SERVER_API_PORT=18000\n", ""])  # 안 적으면 Compose처럼 18000이에요
+@pytest.mark.parametrize("answers,code", [(False, 0), (True, 1)])
+def test_deploy_stops_while_the_node_still_answers(tmp_path, answers, code, port):
+    # 갑자기 꺼진 서버의 연결은 넘어가지만, 아직 답하는 추가 서버를 두고 가면 옛 코드가 새 DB에 써요.
+    (tmp_path / "ready").touch()
+    for name, body in {"docker": 'echo "id=1 addr=172.18.0.4:5 name="', "curl": f'[[ "$*" == *:18000/* ]] && exit {0 if answers else 7}; exit 3', "sleep": "exit 0"}.items():
+        (tmp_path / name).write_text(f"#!/bin/bash\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    env_file = tmp_path / "server.env"
+    env_file.write_text(f"COMPOSE_PROJECT_NAME=test\nNODE_IP=10.0.0.5\n{port}")
     result = subprocess.run(["bash", str(ROOT / "infra/gpu-worker/share.sh"), "pause"], timeout=60, check=False,
                             env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", SERVER_ENV_FILE=str(env_file),
                                      GPU_SHARE_DIR=str(tmp_path), NODE_SHARE_DIR=str(tmp_path)))

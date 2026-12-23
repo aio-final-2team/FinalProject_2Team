@@ -54,6 +54,35 @@ if [[ "$*" == *'config --quiet' && "$FAILURE" == config ]]; then exit 42; fi
     assert ("config --quiet" in calls) == (failure not in ("locked", "dirty", "pull"))
 
 
+@pytest.mark.parametrize("boxes,kept", [
+    ({"worker": "false true sha256:old healthy", "api": "true true sha256:new "}, "sha256:old"),            # 새 API가 안 떠서 일꾼만 옛 판이에요
+    ({"worker": "false false sha256:old unhealthy", "api": "true true sha256:new "}, "sha256:old"),         # 배포하려고 멈춰 둔 일꾼
+    ({"worker": "false true sha256:odd starting", "api": "false true sha256:old healthy"}, "sha256:old"),
+    ({"api": "false true sha256:new unhealthy"}, None),   # 멀쩡한 것이 없으면 전에 남긴 판을 덮지 않아요
+])
+def test_the_image_to_go_back_to_comes_from_what_is_running(tmp_path, boxes, kept):
+    # 실패한 배포를 다시 돌리면 이미지 이름은 이미 새 판을 가리켜요.
+    log, env_file = tmp_path / "calls", tmp_path / "server.env"
+    env_file.write_text("COMPOSE_PROFILES=worker\n")
+    build = {"build": {}, "image": "yuchion-api:local", "environment": {"RUN_IN": "worker"}}
+    config = json.dumps({"name": "t", "services": {"api": build, "worker": build, "worker-media": build, "db": {}}})
+    states = "".join(f"""*"ps -aq {name}") echo box-{name} ;; *box-{name}) echo '{state}' ;;\n""" for name, state in boxes.items())
+    (tmp_path / "git").write_text("#!/bin/bash\n")
+    (tmp_path / "docker").write_text(f"""#!/bin/bash
+echo "$*" >> "{log}"
+case "$*" in
+*"config --format json") echo '{config}' ;;
+{states}esac
+""")
+    for name in ("git", "docker"):
+        (tmp_path / name).chmod(0o755)
+    result = subprocess.run(["bash", str(ROOT / "infra/team-server/deploy.sh"), str(env_file)], check=False, capture_output=True, text=True,
+                            env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}"))
+    assert result.returncode == 0, result.stderr
+    assert [line for line in log.read_text().splitlines() if line.startswith("tag")] == ([f"tag {kept} yuchion-api:prev"] if kept else [])
+    assert ("직전 이미지를 남겼어요" in result.stdout) == bool(kept)  # 자동 배포가 이 말을 보고 되돌려요
+
+
 @pytest.mark.parametrize("line,linked", [("GPU_LINK_IP=10.0.0.5", True), ("GPU_LINK_IP=", False), ("", False)])
 def test_every_compose_call_keeps_the_gpu_link_when_it_is_attached(tmp_path, line, linked):
     env_file, docker = tmp_path / "server.env", tmp_path / "docker"
