@@ -2,7 +2,7 @@
    캔버스 '상담·화상상담'(483ZvnvsAgRSB9Qyx3tamn) 흐름 그대로:
    상담 목록(오늘 상담 큰 카드 → 할 일 → 예정 → 지난 상담) → 들어가기 전 → 화상 중(Video-T) → 끝난 뒤 녹음 올리기(After-T) → 기록 확인·확정.
    API는 팀 서버 그대로(예약 담임 본인만). 녹음 시작·끝 표시는 서버 API가 없어서 넣지 않았다(녹음은 따로 해서 끝난 뒤 올린다).
-   12/22 성주 결정: 녹음 안 한 상담은 할 일 아님(끝난 일), 녹음 안내는 상담 화면 처음에, 늦어짐은 다음 보호자에게 알림·화상 안에선 둘 다 같은 띠,
+   12/22 성주 결정: 녹음 안 한 상담은 할 일 아님(끝난 일), 늦어짐은 다음 보호자에게 알림·화상 안에선 둘 다 같은 띠,
    밀린 상담은 선생님이 다시 잡기, 취소는 이유 필수, '맞는 시간 없음'이면 원하는 때 한 줄. */
 import { AGENT } from "@/domain/agentNames";
 import { useEffect, useState } from "react";
@@ -265,7 +265,6 @@ export function ConsultV2() {
               <section className="card" style={{ gap: 6 }}>
                 <p className="hl">{phase === "during" ? "지금 상담 시간이에요" : `${day(b.period.start)} ${hm(b.period.start)}에 만나요`}</p>
                 <p className="fn">{b.room ? `${b.room}에서 대면으로 상담해요.` : "대면으로 상담해요."}</p>
-                <p className="fn">녹음한다면 시작할 때 보호자께 먼저 알려 주세요. 녹음은 끝난 뒤 여기에서 올려요.</p>
               </section>
             )}
             {phase === "during" && !video && <DelayCard b={b} requestId={requestId} />}
@@ -356,7 +355,6 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
       {!again && (
         <div className="list">
           <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>카메라·마이크</b><span className="fn">들어가면 사용을 물어봐요. 허용해 주세요.</span></p>
-          <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>녹음</b><span className="fn">들어가면 보호자 화면에 '기록을 위해 녹음해요' 안내가 먼저 떠요. 녹음은 따로 해 두고 끝난 뒤 올려 주세요.</span></p>
         </div>
       )}
       <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={() => join.mutate(b.id, { onSuccess: onJoin })}>
@@ -436,9 +434,7 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
   const end = new Date(extendedTo ?? b.period.end).getTime();
   const left = Math.ceil((end - now) / MIN);
   const [sheet, setSheet] = useState<"delay" | "leave" | null>(null);
-  /* 녹음 안내(12/22 성주): 들어오면 처음에 띄운다. 보호자 화면에도 같은 안내가 뜬다(학부모 상담 방) */
-  const [notice, setNotice] = useState(true);
-  useEffect(() => { const h = setTimeout(() => setNotice(false), 12_000); return () => clearTimeout(h); }, []);
+  /* 12/23 성주: 들어오자마자 띄우던 녹음 안내는 뺐다. 녹음은 [녹음 시작·멈춤](#617 recording-status)이 생기면 그때 붙이고, 보호자 화면은 녹음 중일 때만 안내한다 */
   useEffect(() => {
     document.documentElement.classList.add("v2-call");
     return () => document.documentElement.classList.remove("v2-call");
@@ -454,9 +450,7 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
           <span className="num" style={{ fontSize: 13, color: "#C9D3E6" }}>{hm(b.period.start)} ~ {hmShort(extendedTo ?? b.period.end)} · {left > 0 ? `${left}분 남았어요` : "끝날 시간이 지났어요"}</span>
         </span>
         <div style={{ display: "flex", justifyContent: "center" }}>
-          {notice
-            ? <span className="cs-in">{pill("rgba(255,255,255,.14)", "#fff", <>{Ico.mic}기록을 위해 녹음해요 · 보호자 화면에도 떠요<button type="button" aria-label="녹음 안내 닫기" onClick={() => setNotice(false)} style={{ border: 0, background: "none", padding: 0, color: "#C9D3E6", font: "inherit", cursor: "pointer" }}>닫기</button></>)}</span>
-            : extendedTo
+          {extendedTo
             ? <span className="cs-pop" key={extendedTo}>{pill("#E3EAFD", "#1E3FAE", <>{`${hk(extendedTo)}까지 이어서 상담해요`}<button type="button" onClick={() => setSheet("delay")} style={{ border: 0, background: "none", padding: 0, font: "inherit", fontWeight: 700, color: "#2449C9", textDecoration: "underline", cursor: "pointer" }}>바꾸기</button></>)}</span>
             : left <= 10
               ? pill("#fff", "#0B1F3A", <>끝나기 10분 전이에요<button type="button" onClick={() => setSheet("delay")} style={{ border: 0, background: "none", padding: 0, font: "inherit", fontWeight: 700, color: "#2449C9", textDecoration: "underline", cursor: "pointer" }}>늦어짐 알리기</button></>)
