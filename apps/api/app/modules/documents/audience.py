@@ -1,7 +1,7 @@
 """안내문 문장마다 '누구에게 해당하나'를 AI가 제안하고 사람이 확인한다 (장부 Y-430).
 
 한 조각에 여러 반의 말이 섞여 있을 수 있어서(낮잠은 만 3세만 / 만 4·5세는 휴식 / 이불은 금요일에…) 대상은 조각이 아니라
-문장에 붙는다. 표 `document_chunk_audiences`: 줄 하나 = 조각 원문에서 그대로 옮긴 문장 + 대상(원 전체·반 목록·만 나이).
+문장에 붙는다. 표 `document_chunk_audiences`: 줄 하나 = 조각 원문을 코드가 나눈 문장 하나 + 대상(원 전체·반 목록·만 나이).
 - `proposed`는 AI 제안, `confirmed`는 사람이 확인한 값이다. **답에는 확인된 것만 쓴다**(`annotate`). 확인 전엔 지금과 똑같다.
 - 대상을 안 적은 문장은 줄이 없고 '정해지지 않음'이다. 조각은 어떤 경우에도 빼지 않는다.
 - 해당 여부는 코드가 아이의 반·나이로 계산해 조각의 `audience_lines`로 붙인다. 조각이 새로 만들어지면(새 판·다시 적재)
@@ -47,6 +47,8 @@ def applies(target, room) -> bool | None:
 
 def fact(line_text, target, room, rooms) -> tuple[str, bool | None]:
     result = applies(target, room)
+    if target["kind"] == "all":  # 사람이 원 전체로 고른 문장. 해당 여부를 따로 말하지 않는다
+        return f"'{line_text}' → 원 전체 안내예요.", result
     child = f"{room['name']}" + (f", 만 {room['age_group']}세" if room["age_group"] else "")
     verdict = {True: "해당돼요", False: "해당 안 돼요", None: "나이를 몰라 해당 여부를 알 수 없어요"}[result]
     return f"'{line_text}' → 이 안내의 대상: {label(target, rooms)}. 이 아이({child})는 {verdict}.", result

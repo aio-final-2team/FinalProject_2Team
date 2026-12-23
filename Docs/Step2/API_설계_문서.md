@@ -2973,10 +2973,10 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | ② 요청 헤더 | Authorization 필수 |
 | ③ 경로·쿼리 | `document_id`(UUID). 적재가 끝난(`ingest_status=succeeded`) 자료만 |
 | ④ 요청 본문 | 150만: `{"lines":[{"chunk_index":0,"text":"…","target":{"kind":"age","ages":[3]}}]}`. `target`을 비우면(null) 확인을 풀어요. 1~200줄 |
-| ⑤ 검증·권한 | 담임은 자기 반 자료만(다른 반·없는 자료는 404), 반을 정하지 않은 원 전체 자료는 원장만(담임 403 FORBIDDEN_ROLE), 학부모 403이에요. `text`는 조각 원문의 **한 줄 전체이거나 마침표로 끝나는 문장(이어진 문장 포함)** 이어야 하고 한두 글자 조각은 422예요. 대상은 `all`(원 전체)·`classrooms`(이 원의 반 id 목록. 반 한정 자료는 그 자료의 반 안에서만)·`age`(만 3·4·5세) 중 하나예요 |
+| ⑤ 검증·권한 | 담임은 자기 반 자료만(다른 반·없는 자료는 404), 반을 정하지 않은 원 전체 자료는 원장만(담임 403 FORBIDDEN_ROLE), 학부모 403이에요. `text`는 조각 원문을 서버가 나눈 **문장 하나(표는 한 줄이 하나)** 와 같아야 하고, 한두 글자 조각이나 문장 둘을 묶은 글은 422예요. 대상은 `all`(원 전체)·`classrooms`(이 원의 반 id 목록. 반 한정 자료는 그 자료의 반 안에서만)·`age`(만 3·4·5세) 중 하나예요 |
 | ⑥ 정상 응답 | 200 `{audience:{document_id, classrooms[{id,name,age_group}], chunks[{chunk_index,location,content,lines[{text,proposed,reason,confirmed,confirmed_at}]}], confirmed_count, proposed_count, reconfirm_needed}}`. 대상을 안 적은 문장은 `lines`에 없어요(정해지지 않음) |
 | ⑦ 오류 응답 | 문장·반·나이가 맞지 않으면 422 VALIDATION_FAILED, 적재 중이거나 실패한 자료는 409 INVALID_TRANSITION, AI를 부르지 못하면(149) 503 UPSTREAM_UNAVAILABLE, 모의 백엔드는 501 NOT_IMPLEMENTED예요 |
-| ⑧ 실행 규칙 | 149는 AI에게 이 원의 반 목록(id·이름·나이)과 조각 원문을 보내요(아이 정보는 보내지 않아요). 돌아온 제안은 코드가 검증해서 문장·근거 줄이 원문에 없거나 없는 반·나이면 버려요. 확인한 값은 다시 제안해도 바뀌지 않고 확인 안 된 옛 제안만 바뀌어요. 새 판(`replaces_document_id`)은 옛 판의 확인을 물려받지 않아서 `reconfirm_needed`로 다시 확인을 알려요 |
+| ⑧ 실행 규칙 | 149는 서버가 조각을 문장으로 나눠 번호를 붙여 이 원의 반 목록(id·이름·나이)과 함께 AI에게 보내고(아이 정보는 보내지 않아요), AI는 문장 번호와 대상만 돌려줘요. 없는 문장 번호·근거 번호이거나 없는 반·나이면 버리고, AI가 모든 반 대상으로 본 문장은 제안하지 않아요(정해지지 않음). 사람이 직접 원 전체로 고른 문장은 "원 전체 안내예요"까지만 답 자료에 붙고 "해당돼요"는 붙지 않아요. 확인한 값은 다시 제안해도 바뀌지 않고 확인 안 된 옛 제안만 바뀌어요. 새 판(`replaces_document_id`)은 옛 판의 확인을 물려받지 않아서 `reconfirm_needed`로 다시 확인을 알려요 |
 
 답에는 검색된 조각에 `audience_lines[{text,target,applies,fact}]`로 붙어요(확인된 줄만). 조각 본문·인용 검사·근거 응답은 바뀌지 않고, `applies`는 이 아이의 반·나이로 서버가 계산해요(나이를 모르는 반이면 null).
 

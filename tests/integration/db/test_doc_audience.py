@@ -18,11 +18,18 @@ SPROUT = uuid4()
 
 
 class Fake:
+    """모델 대역: 시험에서는 문장 글로 적은 제안을, 코드가 AI에 준 문장 번호로 바꿔 돌려준다."""
+
     def __init__(self, items):
         self.items = items
 
     def json(self, system, user):
-        return {"items": self.items}
+        import json
+
+        chunks = {c["index"]: {s["text"]: s["n"] for s in c["sentences"]} for c in json.loads(user)["chunks"]}
+        return {"items": [{**{k: v for k, v in item.items() if k not in ("text", "reason")},
+                           "n": chunks[item["index"]][item["text"]], "because": chunks[item["index"]][item["reason"]]}
+                          for item in self.items]}
 
 
 def rooms_json(*ids):
@@ -122,7 +129,7 @@ def test_whole_org_and_unknown_age(db_client, seeded_db):
         connection.execute(text("INSERT INTO classrooms (id,org_id,name,age_group,school_year) VALUES (:id,:org,'미정반',NULL,2026)"),
                            {"id": nameless, "org": seed.ORG})
     lines = {line["text"]: line for line in chunks_for(nameless)[0]["audience_lines"]}
-    assert lines[REST]["applies"] is True and "원 전체" in lines[REST]["fact"]
+    assert lines[REST]["applies"] is True and "원 전체 안내예요" in lines[REST]["fact"] and "해당돼요" not in lines[REST]["fact"]
     assert lines[NAP]["applies"] is None and "알 수 없어요" in lines[NAP]["fact"]
 
 

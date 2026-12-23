@@ -42,9 +42,11 @@ def test_unconfirmed_chunk_has_no_audience_key_so_nothing_changes():
 
 
 def test_only_whole_sentences_are_accepted_as_targets():
-    content = "낮잠은 만 3세 새싹반만 잡니다. 만 4세 별빛반은 쉽니다.\n- 낮잠 이불은 2주에 한 번 보내요.\n"
+    content = "낮잠은 만 3세 새싹반만 잡니다. 만 4세 별빛반은 쉽니다.\n- 낮잠 이불은 2주에 한 번 보내요.\n| 3세 | 숲 체험 |\n"
     assert audience.is_sentence("낮잠은 만 3세 새싹반만 잡니다.", content)
-    assert audience.is_sentence("낮잠은 만 3세 새싹반만 잡니다. 만 4세 별빛반은 쉽니다.", content)
+    assert audience.is_sentence("만 4세 별빛반은 쉽니다.", content)
     assert audience.is_sentence("낮잠 이불은 2주에 한 번 보내요.", content)           # 목록 표시는 뺀다
+    assert audience.is_sentence("| 3세 | 숲 체험 |", content)                         # 표는 한 줄이 문장 하나
+    assert not audience.is_sentence("낮잠은 만 3세 새싹반만 잡니다. 만 4세 별빛반은 쉽니다.", content)  # 문장 둘을 묶으면 안 된다
     assert not audience.is_sentence("3세", content) and not audience.is_sentence("이불은 2주에", content)
     assert not audience.is_sentence("", content)
