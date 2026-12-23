@@ -65,7 +65,7 @@ export const cardHeading = (item: CardItem) => ({
 });
 
 const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
-  id: item.id, version: item.version, kind: item.kind, inboxFilter: filter,
+  id: item.id, version: item.version, kind: item.kind, inboxFilter: filter, delayed: item.is_delayed,
   requestId: item.request_id ?? "-", type: requestType(item.request_type), status: statusFromItem(item, filter), risk: risk(item.risk_level),
   urgentReason: riskLabel(item.risk_category), ...cardHeading(item), guardianName: item.requester_name ?? "보호자",
   className: item.classroom?.name ?? "", classroomId: item.classroom?.id, createdAt: item.due_at ?? new Date().toISOString(), original: item.title, sources: [],
