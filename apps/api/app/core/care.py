@@ -25,6 +25,22 @@ def result_line(req_type, text):
     return (text or "").strip() or RESULT_DONE[req_type]
 
 
+def care_line(req_type, day, status, *, name=None, cancelled=False, result=None):
+    """문의 답에 코드가 쓰는 상태 한 줄. 확인과 완료를 섞지 않고, 완료를 누른 시각은 쓰지 않아요."""
+    label, done = ("투약", "투약 완료") if req_type == "medication" else ("귀가", "인계 완료")
+    subject = f"{day.month}월 {day.day}일에 접수된 {label} 요청{f'({name})' if name else ''}은"
+    if status is None:
+        return f"{subject} 없어요."
+    if status == "completed":
+        tail = f" 선생님이 남긴 결과: {result}" if result and result != RESULT_DONE[req_type] else ""
+        return f"{subject} {done}로 표시돼 있어요.{tail}"
+    if status == "rejected":
+        return f"{subject} {'취소하신 상태예요' if cancelled else '원에서 처리할 수 없다고 답한 상태예요'}."
+    if status == "assigned":
+        return f"{subject} 선생님이 확인했어요. 아직 {done} 표시 전이에요."
+    return f"{subject} 아직 선생님 확인 전이에요."
+
+
 def note_result(line):
     """알림장 입력의 처리 결과. 선생님이 쓴 글이라 모델에 가기 전에 민감정보를 가려요."""
     return mask_sensitive(line) if line else None

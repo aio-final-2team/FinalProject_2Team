@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
 import { ACTION, original, reasonText, title } from "@/features/reviews/ReviewsPage";
 import { Chev } from "./Icons";
@@ -12,22 +13,28 @@ import { Empty } from "./InboxV2";
  */
 export default function ReviewsV2() {
   const { list, decide } = useStaffReviews();
+  const qc = useQueryClient();
   const [open, setOpen] = useState<string>();
   const [done, setDone] = useState<string>();
+  const [consult, setConsult] = useState<string>(); // 방금 확인한 상담. 시간 확정은 그 글에서 이어서 한다
   const rows = [...(list.data ?? [])].sort((a, b) => Number(!!b.allowed_actions.length) - Number(!!a.allowed_actions.length));
 
   function act(r: StaffReview, action: ReviewAction) {
-    decide.mutate({ id: r.id, version: r.version, action, consultCard: r.kind === "consult_slots" ? r.target.card_id ?? undefined : undefined }, {
-      onSuccess: () => { setDone(ACTION[action].done); setOpen(undefined); },
+    const card = r.kind === "consult_slots" ? r.target.card_id ?? undefined : undefined;
+    setConsult(undefined);
+    decide.mutate({ id: r.id, version: r.version, action, consultCard: card }, {
+      onSuccess: () => { setDone(ACTION[action].done); setOpen(undefined); if (card) void qc.invalidateQueries({ queryKey: ["v2-card", card] }); if (action === "confirm") setConsult(card); },
       onError: () => setDone("처리하지 못했어요. 다시 불러온 뒤 확인해 주세요."),
     });
   }
 
   if (list.isError) return <Empty title="확인할 일을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />;
-  if (list.isSuccess && !rows.length) return <Empty title="AI가 확인을 기다리는 일이 없어요" sub={done} />;
+  const next = consult && <Link to={`/teacher/inbox/${consult}`} className="btn sm pri" style={{ alignSelf: "flex-start", marginBottom: 8 }}>상담 이어서 보기</Link>;
+  if (list.isSuccess && !rows.length) return <><Empty title="AI가 확인을 기다리는 일이 없어요" sub={done} />{next}</>;
   return (
     <>
       <p className="fn" style={{ padding: "0 0 8px" }}>{done ?? "보호자에게는 보내지 않아요. 확인만 남겨요."}</p>
+      {next}
       <section className="card flush">
         <div className="list">
           {rows.map((r) => {

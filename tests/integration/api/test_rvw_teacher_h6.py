@@ -1,4 +1,4 @@
-"""[TEST] 교사 로그인부터 검토함, 받은함 예약까지 빌드한 웹에서 확인한다."""
+"""[TEST] 선생님 로그인부터 AI 확인 요청, 받은함 예약까지 빌드한 웹에서 확인한다."""
 
 import os
 from pathlib import Path
@@ -18,9 +18,11 @@ from tests import fake_supervisor
 from tests.integration.api.helpers import BASE, err
 from tests.integration.api.test_a_review_api import URL
 from tests.integration.api.test_consultations import book, choose, consultation_backend as consultation_backend
-from tests.integration.api.test_mt_web_reviews import assert_review_reason, browser as browser, web as web
+from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
 from tests.integration.db.test_consultations import future_day
 from tests.integration.db.test_pr2fix_int import design_a as design_a
+
+REASON = "AI 판단이 확실하지 않아 선생님 확인이 필요해요"
 
 
 def chosen_consultation(client, parent, teacher, mode, monkeypatch):
@@ -63,16 +65,12 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
     page.set_viewport_size({"width": width, "height": 844})
     cid = card["id"]
     card_url = f"{BASE}/cards/{cid}"
-    inbox = f"/teacher/inbox/{cid}?filter=judge"
+    inbox = f"/teacher/inbox/{cid}"
 
-    def check_consultation(article):
-        assert_review_reason(page, "AI 판단이 확실하지 않아 선생님 확인이 필요해요", "H6", "uncertain", body,
-                             body.split("\n")[1], fake_supervisor.REASON)
-        assert card["title"] == body.split("\n")[0][:40] and card["child_name"] and card["requester_name"]
-        heading = f'{card["child_name"]} · {card["requester_name"]} — {card["title"]}'
-        assert article.get_by_role("heading").text_content() == heading
-        assert page.locator('button[aria-current="true"] b').text_content() == heading
-        assert article.get_by_role("link").get_attribute("href") == inbox
+    def check_private():
+        screen = page.locator("body").inner_text()
+        for value in ("H6", "uncertain", body.split("\n")[1], fake_supervisor.REASON):
+            assert value not in screen
 
     def forward(route):
         req = route.request
@@ -99,26 +97,25 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
         page.get_by_role("button", name="선생님으로").click()
     assert login.value.status == 200
     page.wait_for_url("**/teacher/home")
-    page.get_by_role("navigation", name="주 메뉴").wait_for()
-    menu = page.get_by_role("link", name="검토함", exact=True)
-    assert menu.is_visible(), "교사 홈에 검토함 진입점 없음"
-    menu.click()
-    page.wait_for_url("**/teacher/reviews")
-    article = page.get_by_role("article")
-    check_consultation(article)
+    if mode == "db" or width == 1280:
+        # 받은함에서 먼저 열면 확정 버튼 대신 확인할 곳을 알려 준다.
+        page.goto("http://localhost" + inbox)
+        page.get_by_text("시간을 확정하기 전에 확인할 것이 있어요", exact=True).wait_for()
+        page.get_by_text(REASON, exact=True).wait_for()
+        assert not page.get_by_role("button", name="이 시간으로 확정").count()
+        capture("0-thread")
+        page.get_by_role("link", name="확인하러 가기").click()
+    else:
+        page.get_by_role("region", name="AI 현황").get_by_role("link", name="스케줄 에이전트").click()
+    page.wait_for_url("**/teacher/checks")
+    row = page.get_by_role("button", name=REASON)
+    row.wait_for()
+    check_private()
+    row.click()
     capture("1-review")
-    if mode == "mock" or width == 1280:
-        article.get_by_role("link", name="받은함에서 보기").click()
-        page.wait_for_url("http://localhost" + inbox)
-        assert page.locator('[role=tab][aria-selected=true]').inner_text().startswith("판단 필요")
-        resume = page.get_by_role("link", name="검토함에서 상담 확인하기")
-        resume.wait_for()
-        assert not page.get_by_role("button", name="확정하기").count()
-        resume.click()
-        check_consultation(article)
     before = len(reads)
     with page.expect_response("**/staff/reviews/*/decisions") as decision:
-        article.get_by_role("button", name="검토 확인").click()
+        page.get_by_role("button", name="검토 확인").click()
     assert decision.value.status == 200
     page.get_by_text("검토를 확인했어요", exact=True).wait_for()
     assert len(reads) > before and "page=1&size=100" in reads
@@ -137,35 +134,17 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
     else:
         assert body not in str(store.state().agent_reviews[UUID(path.split("/")[-2])]["decisions"])
 
-    to_card = page.get_by_role("link", name="상담 시간 확인하기")
-    assert to_card.get_attribute("href") == inbox
-    if mode == "db" and width == 390:
-        # 검토함에서 바로 가지 않고 받은함 목록을 다시 열어도 같은 카드가 확정 가능하다.
-        page.get_by_role("navigation").get_by_role("link", name="받은함").click()
-        page.get_by_role("tab", name="판단 필요").click()
-        page.locator(f'a[href^="/teacher/inbox/{cid}"]').click()
-    else:
-        to_card.click()
-        page.wait_for_url("http://localhost" + inbox)
+    page.get_by_role("link", name="상담 이어서 보기").click()
+    page.wait_for_url("http://localhost" + inbox)
     page.get_by_role("radio").wait_for()
-    confirm = page.get_by_role("button", name="확정하기", exact=True)
-    page.get_by_text("검토 상태를 확인하고 있어요").wait_for(state="hidden")
-    assert confirm.is_visible(), "H6 확인 뒤 받은함에 상담 확정 버튼 없음"
-    assert not page.get_by_role("button", name="일반으로").count()
-    assert not page.get_by_text("직접 답을 써 주세요").count(), "상담 확정 화면에 답장 작성 안내가 표시됨"
-    assert not page.get_by_text("검사 AI가 이 초안을").count()
-    page.get_by_text("검토를 확인했어요", exact=True).wait_for(state="hidden")
-    confirm.click()
-    dialog = page.get_by_role("dialog", name="이 시간으로 확정할까요?")
-    dialog.wait_for()
+    confirm = page.get_by_role("button", name="이 시간으로 확정", exact=True)
+    confirm.wait_for()
+    assert not page.get_by_role("textbox", name="답장 내용").count(), "상담 확정 화면에 답장 칸이 표시됨"
     capture("2-confirm")
     with page.expect_response("**/cards/*/bookings") as booked:
-        dialog.get_by_role("button", name="확정하기").click()
+        confirm.click()
     assert booked.value.status == 200
-    page.get_by_text("상담을 확정했어요", exact=True).wait_for()
-    page.get_by_role("region", name="확정된 상담").wait_for()
-    dialog.wait_for(state="hidden")
-    capture("3-booked")
+    page.get_by_text("상담 시간을 확정했어요. 상담 화면으로 갈게요", exact=True).wait_for()
     assert writes[1:] == [("POST", card_url + "/bookings", {"version": card["version"], "slot_id": slot["id"]})]
     result = client.get(url, headers=parent).json()
     assert result["request"]["status_label"] == "예약 확정"

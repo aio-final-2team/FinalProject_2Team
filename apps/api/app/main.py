@@ -14,6 +14,7 @@ from app.core.request_id import configure_logging, request_id_middleware
 configure_logging()
 # 끄기 전에 배포 스크립트가 이 파일을 만들면 /health가 503이 돼서 앞단이 새 요청을 다른 API로 보내요(DEPLOY.md 5-11).
 LEAVING = Path("/tmp/leaving")
+SEARCH_MODEL_WAIT = 45  # 배포는 새 API가 /health에 답할 때까지 약 110초를 기다려요(compose.yaml)
 
 
 async def periodic_maintenance():
@@ -23,12 +24,21 @@ async def periodic_maintenance():
         await anyio.to_thread.run_sync(run_api_maintenance)
 
 
+async def read_search_model():
+    """자료 검색 모델을 요청 받기 전에 읽어, 새로 뜬 뒤 첫 'AI에게 묻기'가 모델 읽기를 기다리지 않게 해요.
+    모델 파일을 처음 내려받는 서버도 뜰 수 있게 SEARCH_MODEL_WAIT초까지만 기다리고, 나머지는 뒤에서 마저 읽어요."""
+    from app.modules.documents import embedding
+    with anyio.move_on_after(SEARCH_MODEL_WAIT):
+        await anyio.to_thread.run_sync(embedding.embed, ["준비"], abandon_on_cancel=True)
+
+
 @asynccontextmanager
 async def lifespan(app):
     LEAVING.unlink(missing_ok=True)
     if settings.data_backend == "mock":
         yield
         return
+    await read_search_model()
     from functools import partial
     from app.core.jobs import check_broker, dispatch, run_api_maintenance
     from app.modules.daily_notes.runner import requeue_daily_note_drafts

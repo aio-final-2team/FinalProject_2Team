@@ -217,8 +217,8 @@ def test_draft_answer_uses_gathered_chunks_without_fixed_search(monkeypatch):
     monkeypatch.setattr(answer, "OpenAIModel", lambda role: roles.append(role) or gatherer)
     writer = Writer()
     result = answer.draft_answer("오늘 약 먹였나요?", lambda *a: pytest.fail("고정 검색 금지"), writer, Checker(),
-                                 gather_tools=Box(care=[CARE]))
-    assert roles == ["GATHER"] and writer.payloads[0]["chunks"] == [CARE]
+                                 gather_tools=Box(care=[dict(CARE, line="투약 완료로 표시돼 있어요.")]))
+    assert roles == ["GATHER"] and result["text"] == "투약 완료로 표시돼 있어요." and not writer.payloads
     assert result["trace"][0] == "gather:care" and "search" not in result["trace"]
     # 스위치를 fixed로 두면 자료 찾는 AI를 부르지 않아요.
     monkeypatch.setenv("ANSWER_GATHER", "fixed")

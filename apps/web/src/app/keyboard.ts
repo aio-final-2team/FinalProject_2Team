@@ -10,10 +10,19 @@ export function keyboardOpen(base: number, height: number, editing: boolean) {
   return editing && base - height > KEYBOARD_GAP;
 }
 
+/** 글 쓰는 중에 폰을 돌리면 새 방향의 평소 높이를 잴 수 없어서, 화면 긴 변과 짧은 변의 차이만큼 옮겨 어림한다 */
+export function baseAfterTurn(base: number, wasLandscape: boolean, isLandscape: boolean, long: number, short: number) {
+  if (wasLandscape === isLandscape) return base;
+  return isLandscape ? Math.max(0, base - (long - short)) : base + (long - short);
+}
+
+const landscape = () => (window.screen.orientation?.type ?? "").startsWith("landscape") || (!window.screen.orientation && window.screen.width > window.screen.height);
+
 export function watchKeyboard() {
   const viewport = window.visualViewport;
   if (!viewport) return;
   let base = viewport.height;
+  let turned = landscape();
   const update = () => {
     const el = document.activeElement as HTMLElement | null;
     const editing = !!el && (EDITABLE.test(el.tagName) || el.isContentEditable);
@@ -21,16 +30,39 @@ export function watchKeyboard() {
     if (!editing) base = viewport.height;
     document.documentElement.toggleAttribute("data-keyboard", keyboardOpen(base, viewport.height, editing));
   };
+  const turn = () => {
+    const now = landscape();
+    const { width, height } = window.screen;
+    base = baseAfterTurn(base, turned, now, Math.max(width, height), Math.min(width, height));
+    turned = now;
+    update();
+  };
   viewport.addEventListener("resize", update);
   window.addEventListener("focusin", update);
+  window.addEventListener("orientationchange", turn);
+  window.screen.orientation?.addEventListener("change", turn);
   update();
 }
 
-/** 얼굴 등록처럼 화면 전체를 쓰는 화면이 떠 있는 동안 아래 탭 막대를 숨긴다 */
+/** 탭 막대를 숨기려는 화면이 몇 개 떠 있는지 센다. 하나라도 있으면 숨기고, 0이 될 때만 되돌린다 */
+export function createTabHider(root: Pick<Element, "setAttribute" | "removeAttribute">) {
+  let count = 0;
+  return {
+    hide() {
+      if (count++ === 0) root.setAttribute("data-hide-tabs", "");
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        if (--count === 0) root.removeAttribute("data-hide-tabs");
+      };
+    },
+  };
+}
+
+let hider: ReturnType<typeof createTabHider> | undefined;
+
+/** 얼굴 등록처럼 화면 전체를 쓰는 화면이 떠 있는 동안 아래 탭 막대를 숨긴다. 여러 화면이 같이 써도 마지막 화면이 닫힐 때 되돌린다 */
 export function useHideTabBar() {
-  useEffect(() => {
-    const html = document.documentElement;
-    html.setAttribute("data-hide-tabs", "");
-    return () => html.removeAttribute("data-hide-tabs");
-  }, []);
+  useEffect(() => (hider ??= createTabHider(document.documentElement)).hide(), []);
 }

@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useRequest } from "@/api/requests";
 import { jitsiRoomUrl } from "@/api/consult";
+import { useSheetBack } from "@/components/useSheetBack";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
 import guideUrl from "@/assets/brand/buddy-guide.svg";
 import doneUrl from "@/assets/brand/buddy-done.svg";
@@ -182,6 +183,8 @@ function Call({ requestId, room, start, end, extendedTo, recording, onLeave }: {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [lost, setLost] = useState(false);
   const [ask, setAsk] = useState(false);
+  /* 뒤로: 나갈지 먼저 묻고, 묻는 창이 떠 있으면 창만 닫는다. 잘못 눌러 상담이 끊기지 않게 */
+  useSheetBack(true, () => setAsk((v) => !v), true);
   const [key, setKey] = useState(0);
   const [popped, setPopped] = useState(false);
   useEffect(() => {

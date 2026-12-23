@@ -138,7 +138,9 @@ def test_consultation_time_ai_value_reaches_slot_search(seeded_db,monkeypatch):
         json=lambda s,u: texts.append(json.loads(u)['text']) or {'weekdays':[3],'part_of_day':'pm'}))
     monkeypatch.setattr(slots,'find_consult_slots',lambda *a,**kw: seen.append(kw['preference']) or [])
     with transaction() as c:
-        slots.propose_slots(c,{**req,'body':'[TEST] 목요일 느지막이 뵙고 싶어요.'},{'id':None},seed.TEACHER)
+        asked={**req,'body':'[TEST] 목요일 느지막이 뵙고 싶어요.'}
+        wish=slots.read_preference(slots.wish_text(c,asked),datetime.now(KST))
+        slots.propose_slots(c,asked,{'id':None},seed.TEACHER,explicit=wish)
     assert texts==['[TEST] 목요일 느지막이 뵙고 싶어요.'] and seen[-1]=={'weekdays':[3],'part_of_day':'pm'}
 
 

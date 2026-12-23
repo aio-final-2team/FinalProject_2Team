@@ -23,6 +23,7 @@ from app.modules.documents import reply_service
 from app.modules.orchestration import entry, review_actions, staff_instructions
 from app.modules.requests import commands, requests, runner
 from tests.integration.db.test_a_sources import upload
+from tests.integration.db.test_care_read import answered
 from tests.integration.db.test_cards import BASE, auth
 
 X14 = [
@@ -55,8 +56,8 @@ def scenario(seeded_db, monkeypatch):
     start = datetime.now(KST).replace(hour=15, minute=30, second=0, microsecond=0)
     slots = [dict(room="상담실", room_id=room, start=start + timedelta(minutes=30*i)) for i in range(3)]
     monkeypatch.setattr(requests, "_slot_candidates", lambda *args: slots)
-    monkeypatch.setattr(schedule, "consult_slots", lambda *args: slots)
-    monkeypatch.setattr(schedule, "available", lambda *args: slots)
+    monkeypatch.setattr(schedule, "consult_slots", lambda *args, **kwargs: slots)
+    monkeypatch.setattr(schedule, "available", lambda *args, **kwargs: slots)
     calls, questions, plan = [], [], {}
     quote = "메아리서랍 파일은 내려받을 수 없습니다. 재원 신청은 12월 11일까지 종이 신청서도 가능합니다."
     upload(quote)
@@ -66,7 +67,7 @@ def scenario(seeded_db, monkeypatch):
         if self.role == "SUPERVISOR":
             if "request_type" in data:
                 calls.append(data)
-                return plan
+                return answered(plan)
             return {}
         if self.role == "DOCUMENT":
             questions.append(data["question"])
@@ -529,7 +530,7 @@ def test_failed_answer_goes_to_teacher(seeded_db, db_client, scenario, broken, p
 
 
 def test_failed_slot_search_goes_to_teacher(seeded_db, db_client, scenario, monkeypatch):
-    def fail(*args):
+    def fail(*args, **kwargs):
         raise ConnectionError("[TEST] 장애")
 
     monkeypatch.setattr(schedule, "available", fail)

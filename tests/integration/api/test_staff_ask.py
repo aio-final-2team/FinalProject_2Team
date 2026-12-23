@@ -293,8 +293,8 @@ def test_staff_ask_gathers_with_documents_tool_and_masks(client, teacher, staff_
                 return super().json(system, user)
             payload = json.loads(user)
             seen.append(payload)
-            # 교직원 도구는 문서 검색 하나뿐이고 아이 도구는 없어요.
-            assert [tool["name"] for tool in payload["tools"]] == ["documents"]
+            # 교직원 도구는 문서 검색과 업무 카드 열기뿐이고 아이 도구는 없어요.
+            assert [tool["name"] for tool in payload["tools"]] == ["documents", "open_task"]
             return {"calls": [] if payload["found"] else [{"tool": "documents", "args": {"doc_type": "notice", "query": "준비물"}}],
                     "done": bool(payload["found"])}
 

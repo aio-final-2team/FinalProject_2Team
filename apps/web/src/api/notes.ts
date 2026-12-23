@@ -1,7 +1,8 @@
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import type { ActivityItem, Child, DailyNote, DraftJob, MissingField, NoteItem } from "@/domain/notes";
-import { api } from "./client";
+import { api, uuid } from "./client";
 
 type Page<T> = { items: T[]; total: number; page: number; size: number };
 
@@ -163,9 +164,16 @@ export function useCorrectNote(classroomId?: string, date?: string) {
 /** 보낸 알림장에 답장한다(API 62). 새 문의로 접수되고 기존 문의 흐름을 탄다. 202 */
 export function useNoteReply(noteId?: string) {
   const qc = useQueryClient();
+  /* 접수는 됐는데 응답만 끊겼을 수 있다. 실패한 뒤 같은 날 같은 답장을 다시 보내면 같은 키를 써서 한 건만 접수한다 */
+  const sent = useRef({ content: "", key: "" });
   return useMutation({
-    mutationFn: (body: string) => api<{ request_id: string }>(`/api/v1/daily-notes/${noteId}/replies`, { method: "POST", body: JSON.stringify({ body }) }),
+    mutationFn: (body: string) => {
+      const content = JSON.stringify([new Date().toDateString(), noteId, body]);
+      if (sent.current.content !== content) sent.current = { content, key: uuid() };
+      return api<{ request_id: string }>(`/api/v1/daily-notes/${noteId}/replies`, { method: "POST", body: JSON.stringify({ body, client_request_id: sent.current.key }) });
+    },
     onSuccess: () => {
+      sent.current = { content: "", key: "" };
       qc.invalidateQueries({ queryKey: ["parent-notes"] });
       qc.invalidateQueries({ queryKey: ["my-requests"] });
     },

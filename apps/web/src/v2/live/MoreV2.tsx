@@ -9,6 +9,7 @@ import { isDeletable, KIND_LABEL, REASON_LABEL, useDeleteMemory, useMemories } f
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
 import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
+import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
 import { ALLERGY_RE, dayLong, dayShort, Face, MealImg, thisWeek, useAllergyNames, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
 
@@ -398,6 +399,15 @@ export function BusyV2() {
 }
 
 /* ── 알림 (기존 NotificationList). GET /notifications, 열면 읽음 POST /notifications/{id}/read. 가는 곳은 팀 알림 화면과 같은 규칙 ── */
+export function notificationPath(n: Notification) {
+  if (n.kind === "class_photo_failed") return failedPhotoPath(n);
+  if (n.kind === "care_requested" || n.kind === "cancelled") return "/teacher/care";
+  /* 12/22 성주: 상담 종료 임박·늦어짐은 받은함이 아니라 상담 화면으로 */
+  if ((n.kind === "consultation_ending" || n.kind === "consultation_delayed") && n.request_id) return `/teacher/consults/${n.request_id}`;
+  if (n.subject_type === "daily_note") return "/teacher/notes/past";
+  if (n.subject_type === "card" && n.subject_id) return `/teacher/inbox/${n.subject_id}`;
+  return "/teacher/inbox";
+}
 export function NotificationsV2() {
   const q = useNotifications();
   const read = useReadNotification();
@@ -406,12 +416,7 @@ export function NotificationsV2() {
   const unread = items.filter((i) => !i.read_at).length;
   const open = (n: Notification) => {
     if (!n.read_at) read.mutate(n.id);
-    if (n.kind === "care_requested" || n.kind === "cancelled") nav("/teacher/care");
-    /* 12/22 성주: 상담 종료 임박·늦어짐은 받은함이 아니라 상담 화면으로 */
-    else if ((n.kind === "consultation_ending" || n.kind === "consultation_delayed") && n.request_id) nav(`/teacher/consults/${n.request_id}`);
-    else if (n.subject_type === "daily_note") nav("/teacher/notes/past");
-    else if (n.subject_type === "card" && n.subject_id) nav(`/teacher/inbox/${n.subject_id}`);
-    else nav("/teacher/inbox");
+    nav(notificationPath(n));
   };
   return (
     <>

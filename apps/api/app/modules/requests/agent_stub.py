@@ -20,6 +20,7 @@ from app.modules.requests.supervisor import classify_request, validate_proposal
 from app.core.schedule import KST, due_at
 from app.modules.requests.complaints import REPEAT_REPORT_AT, repeat_count
 from app.modules.requests.events import record, set_status
+from app.modules.consultations import slots as timetable
 from app.modules.consultations.slots import propose_slots
 from app.modules.documents.answer import asked_on, graph_enabled
 from app.modules.documents.public_sources import attach_law_evidence, forecast_evidence, prefetch_public
@@ -158,6 +159,11 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                                  risk_category=first.get("risk_category"))
     drafted = None if notice else (prepared_answer if prepared_answer is not None
                                   else draft_outside_lock(initial, first, prefetched))
+    wish = None
+    if initial["type"] == "consultation":
+        with transaction() as connection:
+            wanted = timetable.wish_text(connection, initial)
+        wish = timetable.read_preference(wanted, datetime.now(KST)) or {}
     with transaction() as connection:
         row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR UPDATE"),
                                  {"id": request_id}).mappings().one_or_none()
@@ -204,7 +210,8 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         """), {"org": req["org_id"]})
         if req["type"] == "consultation":
             card = new_card(connection, req, "consult_slots", teacher, reason)
-            propose_slots(connection, req, card, teacher)
+            # 그새 글이 바뀌었으면 읽어 둔 희망을 버리고 규칙으로 다시 읽어요.
+            propose_slots(connection, req, card, teacher, explicit=wish if req["body"] == initial["body"] else None)
             set_status(connection, req, "needs_info", action="info_requested", card=card, **flow_audit.legacy(high_risk or bool(notice and teacher)),
                        actor_type="agent", agent_name="code")
             if high_risk and director:

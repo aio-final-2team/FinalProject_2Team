@@ -9,6 +9,7 @@ import { useConsents } from "@/api/consents";
 import { MAX_PHOTOS, useAlbum, type Photo } from "@/api/feed";
 import { kstDate, kstDay } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
+import { useSheetBack } from "@/components/useSheetBack";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI } from "@/domain/notes";
 import { GrowthVideoCard } from "@/features/feed/GrowthVideoCard";
@@ -36,6 +37,9 @@ export default function ChildProfileV2() {
   const [preparing, setPreparing] = useState(false);
   const [prepErr, setPrepErr] = useState("");
   const [compose, setCompose] = useState<File[] | null>(null);
+  const closeCompose = () => { setCompose(null); setSelecting(false); setSel([]); };
+  /* 사진 크게 보기에서 글쓰기로 바로 넘어가서 뒤로 칸을 하나로 같이 쓴다 */
+  useSheetBack(view !== null || !!compose, () => (compose ? closeCompose() : setView(null)));
 
   const name = child ? nameI(child.display_name) : "우리 아이";
   const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name ?? "우리 반";
@@ -142,7 +146,7 @@ export default function ChildProfileV2() {
       )}
 
       {compose && child && (
-        <ComposeV2 lane={lane} laneLabel={`${room} 소식`} kids={kids} initialFiles={compose} initialKids={[child.id]} onClose={() => { setCompose(null); setSelecting(false); setSel([]); }} />
+        <ComposeV2 lane={lane} laneLabel={`${room} 소식`} kids={kids} initialFiles={compose} initialKids={[child.id]} onClose={closeCompose} />
       )}
     </>
   );
