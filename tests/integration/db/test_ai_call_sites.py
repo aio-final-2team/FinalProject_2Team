@@ -41,6 +41,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "알림장 자료 찾기": ("agents/graphs/note_gather.py", "gather"),
     "알림장 쓰기": ("agents/graphs/daily_note.py", "write"),
     "알림장 검사": ("agents/graphs/daily_note.py", "review"),
+    "준비물 쓰기": ("agents/supplies.py", "polish"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
     "사진 흐림": ("agents/photos/jev.py", "_ask"),
     "상담 받아쓰기": ("agents/consultations.py", "transcribe"),
@@ -266,7 +267,7 @@ def 상담_녹음(app):
     entry.run_source("consult_summary", note["id"])
 
 
-@route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(), 알림장_검사=Rule())
+@route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(), 알림장_검사=Rule(), 준비물_쓰기=Rule())
 def 알림장(app):
     from app.modules.daily_notes import runner
     from tests.integration.db.test_daily_notes_runner import draft
@@ -274,9 +275,10 @@ def 알림장(app):
     app.patch.setattr(runner, "settings", replace(runner.settings, daily_note_writer="graph"))
     app.patch.setenv("NOTE_GATHER", "1")
     app.answers.update({"알림장 자료 찾기": dict(calls=[], done=True), "알림장 쓰기": dict(child="블록을 쌓았어요."),
-                        "알림장 검사": dict(memo_has_other=True, checks=[])})
+                        "알림장 검사": dict(memo_has_other=True, checks=[]), "준비물 쓰기": dict(text="실내화를 보내 주세요.")})
     memo = f"하늘이가 노을이, 바다와 블록을 쌓음 {PHONE}"
     assert draft(app.client, auth(seed.TEACHER), activities=f"노을이와 바다가 고른 놀이 {PHONE}",
+                 supplies=f"노을이랑 바다가 같이 쓸 실내화 {PHONE}",
                  child_memos=[dict(child_id=str(seed.CHILD), memo=memo)]).status_code == 202
 
 
