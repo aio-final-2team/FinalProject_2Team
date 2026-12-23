@@ -5,12 +5,12 @@ import json
 import pytest
 from sqlalchemy import text
 
+from agents.llm import OpenAIModel
 from app.api.schemas.requests import CareDecisionIn
 from app.core import users
 from app.mock import seed
 from app.modules.cards import card_views, commands as cards
 from app.modules.documents import reply_service as reply
-from app.modules.orchestration import entry
 from app.modules.memories import saved_answers
 from app.modules.requests import care, commands
 from tests.integration.db.test_a_dispatch_store import ORG
@@ -40,7 +40,7 @@ def sent(monkeypatch):
             text="", evidence=[], no_evidence=True)
 
     monkeypatch.setattr(reply._Model, "json", respond)
-    monkeypatch.setattr(entry.OpenAIModel, "json", respond)
+    monkeypatch.setattr(OpenAIModel, "json", respond)
     return calls
 
 

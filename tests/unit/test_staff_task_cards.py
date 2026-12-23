@@ -33,7 +33,7 @@ def ask(monkeypatch, *rounds):
             return {"passed": True, "issues": []}
         return {"text": "앞치마예요.", "evidence": [{"chunk_id": 7, "quote": DOC["content"]}], "no_evidence": False, "conflict": False}
 
-    monkeypatch.setattr(answer, "OpenAIModel", lambda role: SimpleNamespace(json=lambda system, user: reply(role)))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **_: SimpleNamespace(json=lambda system, user: reply(role)))
     return staff_ask.respond("[TEST] 질문", lambda kind, query: [DOC] if kind == "notice" else [], SOURCES), used
 
 

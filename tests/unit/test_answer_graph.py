@@ -152,6 +152,37 @@ def test_partial_answer_requires_verbatim_citation_and_question_substring():
     assert unrelated["no_evidence"] and not unrelated["partial"] and unrelated["text"] == NO_ANSWER
 
 
+GAP_FACT = {"text": "재롱잔치는 12월 12일이에요.", "evidence": [{"chunk_id": 21, "quote": "12월 12일"}]}
+GAP_REPLY = {**GAP_FACT, "facts": [GAP_FACT], "no_evidence": True, "conflict": False, "partial": True, "unanswered": ["독감 접종 날짜"]}
+GAP_CHUNKS = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일입니다.", "score": 0.9}]
+
+
+@pytest.mark.parametrize("change, text", [
+    ({}, NO_ANSWER),
+    ({"unanswered": ["하원 시간이 바뀌는지"]}, "재롱잔치는 12월 12일이에요.\n질문하신 ‘하원 시간이 바뀌는지’에 대해서는 자료에서 확인하지 못했어요. "
+                                      "선생님이 확인한 뒤 알려 드릴게요."),
+    ({"partial": False, "no_evidence": False, "unanswered": []}, "재롱잔치는 12월 12일이에요."),
+])
+def test_parent_reply_never_gets_the_staff_rest_mark(change, text):
+    """나머지를 못 찾았다고 알리는 표시는 교직원 질문(tell_rest)에만 있다. 보호자 답은 글도 검사 지시도 그대로다."""
+    checker = Checker([{"passed": True, "issues": [], "rest": True}])
+    result = draft_answer("재롱잔치 날짜와 하원 시간이 바뀌는지 알려주세요", lambda *_: GAP_CHUNKS, Writer({**GAP_REPLY, **change}), checker,
+                          reply_card=True)
+    assert result["text"] == text and "rest" not in result
+    assert checker.calls and '"rest"' not in checker.system
+
+
+@pytest.mark.parametrize("change", [{"conflict": True}, {"facts": []}, {"facts": [{**GAP_FACT, "evidence": [{"chunk_id": 21, "quote": "12월 13일"}]}]}])
+def test_staff_rest_mark_does_not_rescue_unsupported_facts(change):
+    """교직원 질문이라도 자료끼리 다르거나 인용이 틀린 사실은 답으로 쓰지 않는다."""
+    from agents.graphs.answer import _verify
+
+    kept = _verify(GAP_REPLY, GAP_CHUNKS, [], "재롱잔치 날짜와 준비물", tell_rest=True)
+    assert kept["rest"] and not kept["no_evidence"] and kept["text"] == GAP_FACT["text"] and kept["evidence"]
+    dropped = _verify({**GAP_REPLY, **change}, GAP_CHUNKS, [], "재롱잔치 날짜와 준비물", tell_rest=True)
+    assert dropped["text"] == NO_ANSWER and not dropped["rest"]
+
+
 def test_checker_rejection_keeps_partial_draft_marked_failed():
     question = "재롱잔치 날짜와 하원 시간이 바뀌는지 알려주세요"
     chunks = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일입니다.", "score": 0.9}]

@@ -18,7 +18,7 @@ from agents.graphs.role_tools import SourceClassifier, stopped
 from agents.graphs.role_worker import consultation_items, run_worker
 from agents.guardrails import refusal
 from agents.guardrails.sensitive import mask_nested
-from agents.llm import OpenAIModel, feature, keep_trace
+from agents.llm import feature, keep_trace
 from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.core.memory_context import dialogue_window
@@ -120,7 +120,7 @@ def owner_ports(note_review=None, *, consult_body=None):
                       _Ports(notes, note_review or review, prepare_care=prepare_care, review_care=review_care),
                       _Ports(slots, schedule, preparation, event_checks, read_wish=read_wish, consult_slots=consult_slots),
                       _Ports(documents, reply_service), memories.load_tones, memories.load_preferences,
-                      memories.load_child_notes, saved_answers.find_saved_answer)
+                      saved_answers.find_saved_answer)
 
 
 def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_review=None):
@@ -290,7 +290,8 @@ def _extra_reply(event, item, sources):
         if (private := answer.child_info.get()) and event.scope.child_id:
             return reply_service._card(item, event.scope, req, private_reply.reply(conn, event.scope, req, *private, sources))
         candidates = reply_service._candidates(conn, event.scope, req, sources)
-    writer, checker = (supervisor.scoped_model(reply_service._Model(role), req) for role in ("DOCUMENT", "CHECKER"))
+    about = supervisor.about(req)
+    writer, checker = (reply_service.answer_model(site, about) for site in ("답 쓰기", "답 검사"))
     draft = answer.write_answer(body, mask_nested(candidates), writer, checker, today=documents.asked_on(req),
                                 who=documents.request_who(req), reply_card=True)
     return RoleResult(item, (CardDraft("reply_draft", item.work_type, dict(draft, text=answer.card_text(draft))),))
@@ -373,7 +374,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
         with audit.incident_run(self.event, "supervisor"):
-            return supervisor.request_model(OpenAIModel("SUPERVISOR"), self.event).json(system, user)
+            return supervisor.request_model(self.event).json(system, user)
 
     def group_consultations(self, pieces, proposal):
         """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
@@ -571,7 +572,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             if "care_spans" in fields and result.needs_info:
                 facts = " ".join(part[a:b] for a, b in fields["care_spans"])
                 label = "귀가 인계자와 시각" if item.work_type == "pickup" else "투약명과 용량"
-                payload = dict(text=f"{label} 확인 필요 {facts}".strip(), evidence_ids=[str(event.source_id)])
+                payload = dict(text=f"{label} 확인 필요 {facts}".strip(), reason=f"{label} 확인이 필요해요.", evidence_ids=[str(event.source_id)])
                 result = replace(result, cards=(CardDraft("needs_info", item.work_type, payload),), needs_info=())
             result, = self.ports.final_check(event, (result,))
             result = flow_audit.checked(result, self.ports.final_check)

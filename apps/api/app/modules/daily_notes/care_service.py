@@ -6,7 +6,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from agents.guardrails.injection import suspicious_chunk
+from agents.ask import Door
+from agents.guardrails.injection import hide_suspicious
 from app.core import users
 from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES
@@ -70,10 +71,10 @@ def _proposal(kind, snapshot, target):
     _, status, detail, body = snapshot
     # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
-    if not fields or status != "received" or not body or suspicious_chunk(body) or not os.getenv("LLM_MODEL_SUPERVISOR"):
+    if not fields or status != "received" or not body or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
-    model = care_read.OpenAIModel("SUPERVISOR", retry_delays=())
-    return care_read.propose(kind, body, fields, care_read.scoped_model(model, target))
+    # 지시로 보이는 문장만 가리고 나머지 칸은 읽는다. 글자 위치가 그대로라 인용 대조도 같다.
+    return care_read.propose(kind, hide_suspicious(body), fields, Door("투약·귀가 읽기", care_read.about(target)))
 
 
 def _claimed(conn, org_id, incident, item):

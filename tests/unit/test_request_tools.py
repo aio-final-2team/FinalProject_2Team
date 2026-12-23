@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from agents.ask import NO_PERSON, Door
 from agents.graphs import answer
 from agents.llm import ModelError
 from app.core.schedule import KST
@@ -50,8 +51,9 @@ class Models:
 
 def run(monkeypatch, box, gather_calls, ref, quote, who=None):
     models = Models(gather_calls, ref, quote)
-    monkeypatch.setattr(answer, "OpenAIModel", models)
-    result = answer.draft_answer(box.req["body"], lambda *_: pytest.fail("고정 검색 금지"), gather_tools=box,
+    monkeypatch.setattr("agents.ask.OpenAIModel", models)
+    result = answer.draft_answer(box.req["body"], lambda *_: pytest.fail("고정 검색 금지"), Door("답 쓰기", NO_PERSON),
+                                 Door("답 검사", NO_PERSON), gather_model=Door("자료 찾기", NO_PERSON), gather_tools=box,
                                  today=ASKED.date(), who=who)
     return result, models
 

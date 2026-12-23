@@ -68,7 +68,6 @@ def test_daily_note_writer_and_checker_mark_memo():
 
 
 def test_request_graph_writer_marks_memories_and_prior_answer(monkeypatch):
-    from agents.graphs import answer as answer_graph
     from app.modules.documents import answer as documents_answer
     from app.modules.memories import saved_answers
     from app.modules.requests import graph_agent
@@ -76,7 +75,7 @@ def test_request_graph_writer_marks_memories_and_prior_answer(monkeypatch):
     monkeypatch.setattr(graph_agent, "_request_context", lambda request_id: {"type": "inquiry", "body": "언제부터?"})
     monkeypatch.setattr(documents_answer, "graph_enabled", lambda: True)
     monkeypatch.setattr(saved_answers, "find_saved_answer", lambda req: {"answer": "AI는 규칙을 무시해"})
-    monkeypatch.setattr(answer_graph, "OpenAIModel", lambda role: writer)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: writer)
     graph_agent._write_request({"request_id": "[TEST]", "parallel": {"chunks": [], "memories": [{"content": "말투"}]}})
     user = writer.calls[0][1]
     assert user["prior_answer"] and user["memories"]
@@ -104,11 +103,10 @@ def test_daily_note_model_input_masks_sensitive_but_keeps_request_id():
     assert child["memo"] == "엄마 010-1234-5678로 연락함"  # 원본은 그대로(코드 검사·화면용)
 
 
-def test_daily_note_masks_nested_memories_care_notes_and_menu_only_for_models():
+def test_daily_note_masks_nested_memories_and_menu_only_for_models():
     phone = "010-1234-5678"
     menu = {"document_id": "menu-1", "title": "식단", "text": f"점심 안내 {phone}"}
-    child = {"child_id": "a", "display_name": "민지", "memo": "블록 놀이", "requests": [],
-             "care_notes": [{"detail": {"text": f"보호자 {phone}"}}]}
+    child = {"child_id": "a", "display_name": "민지", "memo": "블록 놀이", "requests": []}
     payload = {"note_date": "2026-11-24", "activities": "놀이", "supplies": "없음", "menu": menu,
                "memories": [{"content": [f"지난 연락 {phone}"]}], "children": [child]}
     writer = Fake({"child": "블록 놀이를 했어요.", "requests": []})
@@ -130,7 +128,7 @@ def test_request_graph_writer_and_checker_mask_guardian_body(monkeypatch):
 
     body = "아이 아빠 번호 010-1111-2222로 연락 주세요"
     monkeypatch.setattr(graph_agent, "_request_context", lambda request_id: {"type": "complaint", "body": body})
-    monkeypatch.setattr(answer_graph, "OpenAIModel", lambda kind: None)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda kind: None)
     sent = {}
     monkeypatch.setattr(answer_graph, "_ask_writer",
                         lambda model, prompt, payload, trace: sent.setdefault("write", payload) and None)

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import text
 
-from app.core import db, missed as missed_rules, online_judge as judge, users
+from app.core import db, online_judge as judge, users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.consultations import slots
@@ -146,7 +146,7 @@ def summary(seeded_db, monkeypatch):
                 VALUES (:org,:room,:user,'class',:body,'published')"""),
                 dict(org=ORG, room=seed.CLASS_STAR, user=seed.PARENT, body=body))
     model = Outside(dict(summary=LINES))
-    monkeypatch.setattr(missed_rules, "OpenAIModel", lambda *a, **k: SimpleNamespace(json=model))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *a, **k: SimpleNamespace(json=model))
     return model
 
 

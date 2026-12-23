@@ -85,3 +85,69 @@ def test_child_without_draft_gets_a_box_to_write(day, client, teacher, width):
     assert patch[2]["confirm"] is True
     posts = [w for w in writes if w[0] == "POST" and w[1].endswith("/records")]
     assert posts and posts[0][2]["body"] == "[TEST] 오늘 블록을 높이 쌓았어요." and posts[0][2]["child_id"] == str(seed.CHILD)
+
+
+def test_record_that_fails_to_save_is_told_and_can_be_retried(day, client, teacher):
+    """알림장에는 들어갔지만 오늘 기록 저장이 실패하면 말없이 넘기지 않고 알린 뒤 다시 남길 수 있다."""
+    page, open_page, writes = day
+    client.post(f"{BASE}/daily-notes/drafts", headers=teacher, json={**batch(), "activities": "[TEST] 산책", "supplies": "", "child_memos": []})
+    note, = [n for n in store.state().notes.values() if n.child_id == seed.CHILD]
+    note.content["items"] = [i for i in note.content["items"] if i["key"] != "child"]
+    note.status = "needs_check"
+    note.open_checks = [{"id": str(uuid4()), "item_key": "child", "kind": "draft_failed", "problem": "이 아이 초안을 만들지 못했어요.",
+                         "action": None, "sentence": None, "request_id": None}]
+    failures = []
+
+    def flaky(route):
+        if route.request.method == "POST" and not failures:
+            failures.append(1)
+            return route.fulfill(status=500, json={"error": {"code": "INTERNAL", "message": "x"}})
+        return route.fallback()
+
+    page.route("http://localhost/api/v1/classrooms/*/records", flaky)
+    open_page("teacher", "/teacher/notes/check")
+    page.get_by_text("이 아이 초안을 만들지 못했어요.").first.click()
+    page.get_by_role("button", name="아이 이야기 쓰기").click()
+    page.get_by_role("textbox", name="아이 메모 쓰기").fill("[TEST] 오늘 블록을 높이 쌓았어요.")
+    page.get_by_role("button", name="고친 대로 저장").click()
+    page.get_by_text("오늘 기록에는 못 남겼어요").wait_for()
+    assert [w for w in writes if w[0] == "PATCH" and w[1] == f"{BASE}/daily-notes/{note.id}"]
+    page.get_by_role("button", name="다시 남기기").click()
+    page.get_by_text("오늘 기록에는 못 남겼어요").wait_for(state="detached")
+    records = client.get(f"{BASE}/classrooms/{seed.CLASS_STAR}/records", headers=teacher,
+                         params={"date": batch()["note_date"]}).json()["items"]
+    assert [r["body"] for r in records] == ["[TEST] 오늘 블록을 높이 쌓았어요."]
+
+
+def test_consultation_cancelled_notification_opens_that_consultation(day, client):
+    """상담 취소 알림은 받은함이 아니라 그 상담 화면으로 간다."""
+    page, open_page, writes = day
+    request_id = str(uuid4())
+
+    def listing(route):
+        if route.request.method != "GET":
+            return route.fallback()
+        return route.fulfill(json={"total": 1, "items": [{
+            "id": 1, "kind": "consultation_cancelled", "title": "상담이 취소됐어요", "body": "[TEST] 보호자가 취소했어요",
+            "request_id": request_id, "subject_type": "card", "subject_id": str(uuid4()), "read_at": None,
+            "deliver_after": "2026-12-24T09:00:00+09:00"}]})
+
+    page.route("http://localhost/api/v1/notifications?*", listing)
+    open_page("teacher", "/teacher/notifications")
+    page.get_by_text("상담이 취소됐어요").first.click()
+    page.wait_for_url(f"**/teacher/consults/{request_id}")
+
+
+def test_home_counts_only_reply_drafts_as_reply_drafts(day):
+    """홈 'AI 현황'의 답장 초안 수는 답장 초안 카드만 센다(상담 시간·규칙 제안 카드는 답장이 아니다)."""
+    page, open_page, writes = day
+    asked = []
+
+    def cards(route):
+        asked.append(route.request.url)
+        return route.fallback()
+
+    page.route("http://localhost/api/v1/cards?filter=needs_review*", cards)
+    open_page("teacher", "/teacher/home")
+    page.wait_for_timeout(1500)
+    assert any("kind=reply_draft" in url and "size=100" in url for url in asked), asked

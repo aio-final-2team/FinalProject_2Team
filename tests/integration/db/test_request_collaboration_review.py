@@ -40,8 +40,7 @@ def test_risk_card_count_without_send(db_client, seeded_db, monkeypatch, request
     seen = []
     monkeypatch.setattr(graph_agent, "_search_request", lambda _: seen.append("search"))
     monkeypatch.setattr(graph_agent, "_load_request_memory", lambda _: seen.append("memory"))
-    from agents.graphs import answer
-    monkeypatch.setattr(answer, "OpenAIModel", lambda role: seen.append(role))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: seen.append(role))
     from app.modules.documents import public_sources
     monkeypatch.setattr(public_sources, "fetch_law", lambda _: {"unchecked": True})
     request_id = post_request(db_client, request_type, "[TEST] 아이가 다쳤어요. 확인해 주세요.")
@@ -86,11 +85,10 @@ def test_forecast_is_cited_and_fetched_once(db_client, seeded_db, monkeypatch):
     with seeded_db.begin() as connection:
         seed_documents(connection)
     from app.modules.documents import public_sources
-    from agents.graphs import answer
     FakeWeather.calls, FakeWeather.held, FakeWeather.fail = 0, [], False
     ForecastModel.calls = []
     monkeypatch.setattr(public_sources, "WeatherClient", FakeWeather)
-    monkeypatch.setattr(answer, "OpenAIModel", ForecastModel)
+    monkeypatch.setattr("agents.ask.OpenAIModel", ForecastModel)
     request_id = post_request(db_client, "inquiry", "[TEST] 내일 비 오면 바깥 놀이 하나요?")
     with seeded_db.connect() as connection:
         card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),

@@ -31,7 +31,7 @@ def test_followup_uses_intake_supervisor_and_reports_once(db_client, seeded_db, 
     if model_risk == "urgent":
         assert classify("inquiry", body)["risk_level"] == "normal"  # 낱말 대역으로는 전환 안 되는 표현
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: Supervisor())
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: Supervisor())
     monkeypatch.setenv("ANSWER_WRITER", "stub")  # 답변 AI가 꺼져도 감독 판단은 한다
     response = db_client.post(f"{BASE}/requests/{card['request_id']}/messages", headers=auth(seed.PARENT),
                               json={"body": body})

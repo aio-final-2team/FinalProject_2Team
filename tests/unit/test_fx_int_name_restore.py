@@ -6,9 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from agents.ask import About, Door
 from agents.graphs.daily_note import _ChildModel, draft_daily_notes
 from agents.llm import ModelError
-from app.modules.requests.supervisor import RequestModel, SupervisorModel
+from app.modules.requests.supervisor import SupervisorModel
 
 NAMES = ["노을", "긴바다", "가온", "가온이"]
 BODY = "[TEST] 가온이가 노을이에게서 긴바다와 놀았어요. 노을이랑은 또 만나요."
@@ -32,7 +33,7 @@ def test_every_nested_result_restores_distinct_names_and_keeps_reference_ids(bou
                     checks=[dict(problem=data["body"], action=data["body"])], questions=[data["body"]])
 
     raw = SimpleNamespace(json=respond)
-    model = RequestModel(raw, NAMES[:-1], protected=("가온이",)) if boundary == "request" else _ChildModel(raw, PAYLOAD, CHILD)
+    model = Door("답 쓰기", About(NAMES[:-1], ("가온이",)), model=raw) if boundary == "request" else _ChildModel(raw, PAYLOAD, CHILD)
     result = model.json("[TEST] 노을·긴바다", json.dumps(original))
     assert result == dict(text=BODY, items=[dict(quote=BODY)], harm_quote=BODY,
                           evidence=[dict(chunk_id="노을", quote=BODY)],
@@ -51,7 +52,7 @@ def test_unrecoverable_placeholder_uses_existing_model_error(boundary, damage):
         return dict(text=damaged)
 
     raw = SimpleNamespace(json=respond)
-    model = RequestModel(raw, ["노을"]) if boundary == "request" else _ChildModel(raw, PAYLOAD, CHILD)
+    model = Door("답 쓰기", About(["노을"]), model=raw) if boundary == "request" else _ChildModel(raw, PAYLOAD, CHILD)
     with pytest.raises(ModelError, match="자리표"):
         model.json("[TEST]", json.dumps(dict(body="노을")))
 
@@ -82,7 +83,7 @@ def test_legacy_classification_protects_own_name_with_other_name_prefix(monkeypa
     body = "[TEST] 가온이가 가온에게 물었어요."
     model = SimpleNamespace(json=lambda system, user: seen.append(json.loads(user)) or {})
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: model)
     monkeypatch.setattr(supervisor, "request_names", lambda _: ["가온"])
     supervisor.classify_scoped(dict(type="inquiry", child_name="가온이"), body)
     assert seen[0]["body"].startswith("[TEST] 가온이가 ")
@@ -103,7 +104,7 @@ def test_short_placeholders_do_not_collide_with_literal_input(literal):
             assert data["body"] == "[TEST]  ⟪아이2⟫과 ⟪아이1⟫에게 물었어요."
         return dict(text=data["body"])
 
-    model = RequestModel(SimpleNamespace(json=respond), ["노을", "긴바다"])
+    model = Door("답 쓰기", About(["노을", "긴바다"]), model=SimpleNamespace(json=respond))
     assert model.json("[TEST]", json.dumps(dict(body=body)))["text"] == body
     assert len(seen) == 1
 
@@ -118,7 +119,7 @@ def test_short_placeholders_check_system_and_nested_reference_input():
         assert data == dict(body="⟪아이3⟫에게", nested=[dict(chunk_id="⟪아이2⟫", content="⟪아이3⟫에게")])
         return dict(text=system + data["body"], evidence=[dict(chunk_id="⟪아이2⟫", quote=data["body"])])
 
-    model = RequestModel(SimpleNamespace(json=respond), ["노을"])
+    model = Door("답 쓰기", About(["노을"]), model=SimpleNamespace(json=respond))
     assert model.json("[TEST] ⟪아이1⟫", json.dumps(original)) == dict(
         text="[TEST] ⟪아이1⟫노을에게", evidence=[dict(chunk_id="⟪아이2⟫", quote="노을에게")])
     assert original == before
@@ -127,4 +128,4 @@ def test_short_placeholders_check_system_and_nested_reference_input():
 def test_unknown_short_placeholder_still_requires_human_review_with_literal_input():
     raw = SimpleNamespace(json=lambda *args: dict(text="⟪아이1⟫ ⟪아이999⟫"))
     with pytest.raises(ModelError, match="자리표"):
-        RequestModel(raw, ["노을"]).json("[TEST]", json.dumps(dict(body="⟪아이1⟫ 노을에게")))
+        Door("답 쓰기", About(["노을"]), model=raw).json("[TEST]", json.dumps(dict(body="⟪아이1⟫ 노을에게")))

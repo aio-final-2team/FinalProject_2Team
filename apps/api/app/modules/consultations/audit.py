@@ -57,18 +57,18 @@ def note_changed(conn, user, booking, old, note):
     detail = dict(note_id=str(note["id"]), booking_id=str(note["booking_id"]), feature="consultation_note")
     if not old or note["id"] != old["id"]:
         action = "consultation_note_uploaded"
-    elif before == "draft" and after == "confirmed":
+    elif before in ("draft", "failed") and after == "confirmed":
         action = "consultation_note_confirmed"
         request = get_request(conn, user.org_id, booking["request_id"])
         detail["classroom_id"] = identifier(request["classroom_id"])
         detail["edit"] = edit_metrics(note["ai_original"].get("content"), note["content"],
                                       note["drafted_at"], note["confirmed_at"])
-    elif before == after == "draft" and old["content"] != note["content"]:
+    elif before in ("draft", "failed") and after == "draft" and old["content"] != note["content"]:
         action = "consultation_note_edited"
         metrics = edit_metrics(old["content"], note["content"])
         detail.update(chars_before=metrics["ai_chars"], chars_after=metrics["final_chars"],
                       edit_distance=metrics["edit_distance"],
-                      changed_fields=sorted(k for k, v in note["content"].items() if old["content"].get(k) != v))
+                      changed_fields=sorted(k for k, v in note["content"].items() if (old["content"] or {}).get(k) != v))
     else:
         return  # 확정 재전송·음성 삭제·내용이 같은 저장은 새 결정이 아니다.
     # 요청 상태 이력과 카드 타임라인에는 담임 전용 기록을 노출하지 않는다.

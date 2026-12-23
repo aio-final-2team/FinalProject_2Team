@@ -116,7 +116,7 @@ def test_model_failure_leaves_the_request_for_the_next_sweep(db_client, seeded_d
         assert "ai_read_fields" not in connection.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
     reader = Reader({"medication_name": "콧물 시럽", "medication_dose": "2.5ml", "medication_time": "점심 먹고"})
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(care_read, "OpenAIModel", lambda role: reader)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: reader)
     assert care_read.sweep_unread_care() == 1 and listed(db_client, rid)["missing_fields"] == []
 
 
@@ -144,7 +144,7 @@ def agent(monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     reader = Reader({})
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(care_read, "OpenAIModel", lambda *args, **kw: reader)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *args, **kw: reader)
     return reader
 
 

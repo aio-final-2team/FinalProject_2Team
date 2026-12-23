@@ -21,7 +21,6 @@ from tests.integration.db.test_a_sources import EVENT, ORG, PARENT, STAFF, uploa
 
 MARKER = "[TEST] 가상기억"
 MESSAGE = f"{MARKER} {EVENT} 준비물을 안내해 주세요. " * 2
-SAFETY_NOTES = 5  # 아이 한 명의 안전 메모를 분류마다 5개로 고정하고 나머지만 늘려요.
 
 
 def grow(conn, rid, previous, size, *, safety=True):
@@ -59,10 +58,10 @@ class Meter:
         elapsed = perf_counter_ns() - self.start
         payload = json.loads(user)
         prompt = system + user
-        refs, care = payload["memories"], payload.get("care_notes", [])
+        refs = payload["memories"]
         counts = dict(tones=sum(m["kind"] == "tone" for m in refs), rules=sum(m["kind"] == "rule" for m in refs),
                       preferences=len(payload.get("preferences", [])), dialogue=len(payload.get("question", "")),
-                      care=len(care), safety=sum("category" in note for note in care))
+                      care=prompt.count(MARKER + " care_note"))
         self.samples.append(dict(chars=len(prompt), tokens=(len(prompt.encode()) + 2) // 3, **counts))
         self.timings.append(elapsed)
         if "question" in payload:
@@ -98,13 +97,6 @@ def measure_scale(engine, monkeypatch):
     with engine.begin() as conn:
         rid = start(conn, body=MESSAGE)
         source, = reply.documents(conn, ORG, PARENT, "inquiry", "notice", EVENT)
-        conn.execute(text("""
-            INSERT INTO memories(org_id, owner_id, child_id, kind, content, structured)
-            SELECT :org, :parent, :child, 'care_note', :marker || ' ' || category || ' ' || i,
-                jsonb_build_object('category', category)
-            FROM unnest(CAST(:categories AS text[])) category CROSS JOIN generate_series(1,CAST(:each AS int)) i
-        """), dict(org=ORG, parent=seed.PARENT, child=seed.CHILD, marker=MARKER,
-                   categories=list(CARE_NOTE_CATEGORIES), each=SAFETY_NOTES))
 
     def note():
         with engine.connect() as conn:
@@ -137,8 +129,7 @@ def test_memory_scale(seeded_db, monkeypatch, capsys):
                 return read(*args, **(kwargs | {"prompt_limits": False}))
             return load
 
-        for name in ("load_child_notes", "active_rules"):
-            monkeypatch.setattr(memories, name, unbounded(getattr(memories, name)))
+        monkeypatch.setattr(memories, "active_rules", unbounded(memories.active_rules))
         monkeypatch.setattr(reply, "dialogue_window", lambda body: (0, body))
     rows = measure_scale(seeded_db, monkeypatch)
     if destination := os.getenv("MT_MEM_SCALE_OUTPUT"):
@@ -149,8 +140,7 @@ def test_memory_scale(seeded_db, monkeypatch, capsys):
         assert row["note"]["tones"] == row["inquiry"]["tones"] == 8
         assert row["inquiry"]["preferences"] == 5
         assert row["inquiry"]["rules"] == 6
-        assert (row["note"]["safety"], row["note"]["care"]) == (SAFETY_NOTES * 4, SAFETY_NOTES * 4 + 5)
-        assert row["inquiry"]["care"] == 0  # 문의 답변에는 돌봄 메모를 보내지 않아요.
+        assert row["note"]["care"] == row["inquiry"]["care"] == 0  # 돌봄 메모는 글을 쓰는 AI에 보내지 않아요.
     if not os.getenv("MT_MEM_BASELINE"):
         assert rows[1]["note"]["chars"] == rows[2]["note"]["chars"]
         assert rows[1]["inquiry"]["chars"] == rows[2]["inquiry"]["chars"]

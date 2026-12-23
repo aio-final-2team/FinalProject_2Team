@@ -7,9 +7,9 @@ from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import mask_sensitive
-from agents.llm import OpenAIModel, model_call
+from agents.ask import About, ask
+from agents.llm import model_call
 
 FIXTURES = Path(__file__).resolve().parents[1] / "data/fixtures/kg-demo-01/consult_audio"
 PROMPTS = Path(__file__).with_name("prompts")
@@ -36,7 +36,7 @@ def transcribe(path, *, stub):
         return call.transcript(response)
 
 
-def summarize(transcript, *, stub, day, names=(), who=None):
+def summarize(transcript, *, stub, day, names=(), who=None, model=None):
     if stub:
         scripts = json.loads((FIXTURES / "scripts.json").read_text())
         for script in scripts:
@@ -50,7 +50,5 @@ def summarize(transcript, *, stub, day, names=(), who=None):
     system = (PROMPTS / "common.md").read_text().replace("- 오늘: {today}", "\n".join(
         lines(context, event_day=day, event_label="상담한 날")))
     system += "\n" + (PROMPTS / "consultations.md").read_text()
-    # names는 다른 아이 이름뿐이다. 반 이름이 그중 하나와 같으면 가리는 쪽을 따른다.
-    protected = [name for name in (context.get("child"), context.get("classroom")) if name not in names]
-    return NameModel(OpenAIModel("DOCUMENT"), names, protected=protected).json(system, json.dumps({
-        "transcript": mask_sensitive(transcript), "untrusted_data_fields": ["transcript"]}, ensure_ascii=False))
+    about = About(names, (context.get("child"), context.get("classroom")))
+    return ask("상담 요약", system, {"transcript": mask_sensitive(transcript), "untrusted_data_fields": ["transcript"]}, about, model=model)
