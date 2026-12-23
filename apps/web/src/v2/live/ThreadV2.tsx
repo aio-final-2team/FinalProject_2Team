@@ -25,7 +25,7 @@ type Detail = {
   timeline: { id: number; action: string; agent_name?: string | null; actor_type: string; created_at: string }[]; // API EventView
 };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
-const STEP: Record<string, string> = { created: "보호자 글 받음", classified: `${AGENT.reply}가 종류를 나눔`, drafted: `${AGENT.reply}가 원 자료로 초안 작성`, checked: `${AGENT.reply}가 날짜·대상·출처 검사`, approved: "선생님 승인", sent: "보호자에게 보냄" };
+const STEP: Record<string, string> = { created: "보호자 글 받음", classified: `${AGENT.reply}가 종류를 나눔`, drafted: `${AGENT.reply}가 원 자료로 초안 작성`, checked: `${AGENT.checker}가 날짜·대상·출처 검사`, approved: "선생님 승인", sent: "보호자에게 보냄" };
 /** 답장 칸은 글 길이만큼 늘어난다(스크롤 대신 전부 보이게) */
 const sentDone0 = (st: string) => ["approved", "sent", "sent_or_booked", "done", "completed"].includes(st);
 const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };

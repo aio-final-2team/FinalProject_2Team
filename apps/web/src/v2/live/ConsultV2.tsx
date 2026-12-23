@@ -18,8 +18,7 @@ import { AiNote, OnLine, OnState } from "./OnState";
 
 const MIN = 60_000, DAY = 86_400_000;
 /* AI 이름(12/22): 상담 기록 초안은 서버 상담 분석(agents/consultations.py)이 만들고 팀 이름표에 따로 이름이 없어 'AI'.
-   스케줄 AI는 실제로 시간 후보를 고르는 곳(받은함 consult_slots, '맞는 시간 없음' 뒤 새 후보)에만 쓴다.
-   v2 다른 화면과 같이 '스케줄 AI'로 두고, #566(agentNames.ts)이 머지되면 전체를 AGENT 상수로 한 번에 바꾼다 */
+   스케줄 에이전트는 실제로 시간 후보를 고르는 곳(받은함 consult_slots, '맞는 시간 없음' 뒤 새 후보)에만 쓴다 */
 const NOTE_AGENT = "AI";
 const SCHEDULE_AGENT = AGENT.schedule;
 const DOW = "일월화수목금토";

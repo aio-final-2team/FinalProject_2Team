@@ -192,7 +192,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const families = kids.data?.length ?? 0;
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length);
   const meal = useNextMeal(date);
-  /* 기억 AI가 저장하고 선생님이 확정한 말투. 서버가 알림장 알림장 AI에 함께 넘긴다(runner load_tones, 최근 8개). 반영 여부는 서버 기록이 없어 말하지 않는다 */
+  /* 메모리 에이전트가 저장하고 선생님이 확정한 말투. 서버가 알림장 에이전트에 함께 넘긴다(runner load_tones, 최근 8개). 반영 여부는 서버 기록이 없어 말하지 않는다 */
   const coverPhoto = day.data?.items.find((p) => p.id === cover);
   const usable = SHOW_OPTIONAL_FEATURES ? photoIds : [];
   const field = "w-full rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]";
@@ -298,14 +298,14 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
           sub: `정리된 사진 ${usable.length}장과 선생님 기록을 바탕으로, 활동 글 후보를 만들어요.` }
       : suggestFailed ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "활동을 찾지 못했어요", sub: skipNotice || failure.message, on: null }
       : noPhotos ? { back: () => navigate("/teacher/home"), text: "오늘 반에서 한 활동을\n적어 주세요", sub: "모든 아이 초안의 첫 문장이 돼요." }
-      /* 12/08 성주: 사진 AI 줄은 큰 요청 바로 밑에 */
+      /* 12/08 성주: 포토 에이전트 줄은 큰 요청 바로 밑에 */
       /* 12/18: AI 칸 하나에 확인할 것만. 흐린 사진 수는 확인 단계의 'AI가 한 일'에서 본다 */
-      : { back: () => navigate("/teacher/home"), label: "사진 AI", text: <>오늘 사진 <Hl>{dayCount}장</Hl> 중 알림장에 쓸 대표 사진을 골라 주세요</> }
+      : { back: () => navigate("/teacher/home"), label: AGENT.photo, text: <>오늘 사진 <Hl>{dayCount}장</Hl> 중 알림장에 쓸 대표 사진을 골라 주세요</> }
     }>
       {suggest.isPending ? null : <>
       {SHOW_OPTIONAL_FEATURES && !suggestFailed && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} cover={cover} onCover={setCover} families={families} hideHead />}
       {/* 12/18 성주: 기록 현황은 홈에서 본다. 알림장 안에서는 다시 보여 주지 않는다(기록은 초안에 자동으로 들어감) */}
-      {/* 12/18 성주: 페이지마다 입력칸을 줄인다. 사진이 있으면 반 활동은 사진 AI 후보에서 고르고, 한 줄 입력은 사진이 없거나 활동을 못 찾았을 때만 */}
+      {/* 12/18 성주: 페이지마다 입력칸을 줄인다. 사진이 있으면 반 활동은 포토 에이전트 후보에서 고르고, 한 줄 입력은 사진이 없거나 활동을 못 찾았을 때만 */}
       {(noPhotos || suggestFailed) && (
         <StepCard id="step-line" title="오늘 반 활동" tag="필수" tone="req">
           <input id="note-activities" aria-label="오늘 반 활동" maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} h-12 ${err && !manual.trim() ? "border-danger" : ""}`} />
@@ -360,7 +360,7 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
   const { records } = useRecords(cid, date);
   const st = job.data?.draft_status ?? "queued";
   const [activityCount] = useState(() => { try { return Number(sessionStorage.getItem("yuchion.lastActivityCount") ?? 0); } catch { return 0; } });
-  /* 알림장 AI는 관찰 기록(메모)이 있는 아이만 쓴다. 기록이 없는 아이는 반 활동만 들어간다 */
+  /* 알림장 에이전트는 관찰 기록(메모)이 있는 아이만 쓴다. 기록이 없는 아이는 반 활동만 들어간다 */
   const written = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
   /* queued·running이 시작한 지 300초(DAILY_NOTE_WRITER_TIMEOUT)를 넘기면 서버가 다시 접수할 수 있다 (3.26) */
   const [late, setLate] = useState(false);
@@ -382,7 +382,7 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
           <div className="mt-3"><PrimaryButton onClick={() => regen.mutate(jobId)} loading={regen.isPending} disabled={regen.isPending}>같은 내용으로 다시 만들기</PrimaryButton></div>
         </section>
       ) : (
-        /* 12/04 시안 4: AI가 일하는 동안 '온'(서버 상태로 눈 동작) + 알림장 AI → 알림장 AI → 선생님 역할 순서. 단계는 서버가 주지 않아 차례로 켜지 않는다 */
+        /* 12/04 시안 4: AI가 일하는 동안 '온'(서버 상태로 눈 동작) + 알림장 에이전트 → 체크 에이전트 → 선생님 역할 순서. 단계는 서버가 주지 않아 차례로 켜지 않는다 */
         <section className="mt-4 rounded-[22px] bg-card p-4 shadow-card">
           <h2 className="font-display text-headline font-bold">{AGENT.note}가 아이별 초안을 쓰고 있어요</h2>
           {/* 12/07: '온'은 대기·작성 모두 둘러보기 눈 동작만, 보라 칸은 숨 쉬듯 빛남 */}
@@ -398,10 +398,10 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
           </div>
           <ol className="mt-2">
             {([
-              ["자료", "알림장 AI가 써요", (activityCount ? `확정한 활동 ${activityCount}개와 관찰 기록으로 아이마다 써요.` : "확정한 활동과 관찰 기록으로 아이마다 써요."), "ai"],
+              ["알림장", `${AGENT.note}가 써요`, (activityCount ? `확정한 활동 ${activityCount}개와 관찰 기록으로 아이마다 써요.` : "확정한 활동과 관찰 기록으로 아이마다 써요."), "ai"],
               /* 12/08: 서버 초안 작성(runner)이 선생님이 확정한 말투 기억(최대 8개)을 함께 넘긴다 */
-              ["기억", "기억 AI가 말투를 알려 줘요", "선생님이 확정해 둔 말투가 있으면 작성에 참고해요.", "ai"],
-              ["검사", "알림장 AI가 대조해요", "메모에 없는 말 · 다른 아이 이름 · 빠진 요청을 찾아요.", "ai"],
+              ["기억", `${AGENT.memory}가 말투를 알려 줘요`, "선생님이 확정해 둔 말투가 있으면 작성에 참고해요.", "ai"],
+              ["체크", `${AGENT.checker}가 대조해요`, "메모에 없는 말 · 다른 아이 이름 · 빠진 요청을 찾아요.", "ai"],
               ["나", "남은 것만 선생님께", "완료되면 확인이 필요한 아이부터 살펴보고 보내요.", "me"],
             ] as const).map(([tag, title, text, who], i) => (
               <li key={tag} className="relative grid grid-cols-[40px_1fr] gap-3 py-3">
@@ -452,7 +452,7 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
   );
 }
 
-/* ── A-05 걸린 아이만: 알림장 AI가 짚은 아이 → 기록 없는 아이 → 검사 통과(접힘) ── */
+/* ── A-05 걸린 아이만: 체크 에이전트가 짚은 아이 → 기록 없는 아이 → 검사 통과(접힘) ── */
 function Review({ notes }: { notes: DailyNote[] }) {
   const { user } = useSession();
   const cid = user!.classroom_ids[0];
@@ -510,12 +510,12 @@ function Review({ notes }: { notes: DailyNote[] }) {
   /* AI 검사를 통과한 알림장(draft). 훑어보기 시트에서 본문을 보고 한 번에 확인한다(보지 않고 넘기는 버튼은 두지 않는다) */
   const clean = notes.filter((n) => n.status === "draft");
   const notReady = notes.filter((n) => n.status === "needs_check" || n.status === "draft").length;
-  /* 검사 마침 = 알림장 AI가 쓰고 검사를 통과한 아이, 기록 없음 = 기록이 없어 반 활동만 들어간 아이(AI가 쓰지 않음) */
+  /* 검사 마침 = 알림장 에이전트가 쓰고 검사를 통과한 아이, 기록 없음 = 기록이 없어 반 활동만 들어간 아이(AI가 쓰지 않음) */
   /* 확인을 눌러도 숫자가 0으로 바뀌지 않게, 검사에 걸리지 않은 모든 알림장(확인 전·확인함)으로 센다 */
   const passed = notes.filter((n) => n.status === "draft" || n.status === "ready");
   const checked = passed.filter(hasChild).length;
   const noRecord = passed.length - checked;
-  /* AI가 한 일(실제 상태 수로만): 알림장 AI가 쓴 초안 = 아이 줄이 있는 알림장, 알림장 AI가 다시 쓰게 한 뒤에도 남은 문제 = return_limit */
+  /* AI가 한 일(실제 상태 수로만): 알림장 에이전트가 쓴 초안 = 아이 줄이 있는 알림장, 체크 에이전트가 다시 쓰게 한 뒤에도 남은 문제 = return_limit */
   const aiWritten = notes.filter(hasChild).length;
 
   /* 한꺼번에 확인하는 API가 없어서 아이마다 PATCH를 차례로 부른다 */
@@ -618,7 +618,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
     );
   };
 
-  /* 먼저 확인할 아이 줄: 무엇이 문제인지(problem) 크게, 할 일(action)은 아래, 누가 짚었는지(알림장 AI 또는 보호자 요청) 칩으로 */
+  /* 먼저 확인할 아이 줄: 무엇이 문제인지(problem) 크게, 할 일(action)은 아래, 누가 짚었는지(체크 에이전트 또는 보호자 요청) 칩으로 */
   const flaggedRow = (n: DailyNote, i: number) => {
     const first = n.open_checks[0];
     const care = first && (first.item_key === "medication" || first.item_key === "pickup");
@@ -659,7 +659,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       /* 보내려면 확인 전 모두(짚은 아이 + 훑어볼 아이)를 확인해야 한다(서버 NOTE_BATCH_BLOCKED). 제목과 아래 고정 칸이 같은 수를 말하게 */
       /* 12/07 성주: '확인해야 할 아이가 N명 있어요'처럼 직관적으로. 나머지 훑어볼 아이 수는 설명 줄에 */
       /* 12/08 성주·시안 31: '먼저 확인할 아이 N명' + 나머지 훑어볼 아이 수 */
-      label: "알림장 AI",
+      label: AGENT.checker,
       text: c.needs_check ? <>먼저 확인할 아이 <Hl>{c.needs_check}명</Hl></> : notReady ? <><Hl>{notReady}명</Hl>을 훑어보고{"\n"}확인해 주세요</> : <>모두 확인했어요{"\n"}이제 보낼 수 있어요</>,
       on: "blink",
     }}>
@@ -724,9 +724,9 @@ function Review({ notes }: { notes: DailyNote[] }) {
 
       {!allSent && (
         <AiLog className="mt-6" steps={[
-          ...(dayUsable > 0 ? [{ who: "사진 AI", did: <>사진 {dayUsable}장을 활동 사진 후보로 골랐어요{dayBlurry > 0 ? ` (흐린 사진 ${dayBlurry}장 제외)` : ""}.</> }] : []),
-          { who: "알림장 AI", did: <>아이별 기록 {aiWritten}명을 반영해 초안을 썼어요.</> },
-          { who: "알림장 AI", did: <>기록과 대조해 검사 통과 {checked}명, 먼저 확인 {c.needs_check}명, 반 활동만 {noRecord}명으로 나눴어요.</> },
+          ...(dayUsable > 0 ? [{ who: AGENT.photo, did: <>사진 {dayUsable}장을 활동 사진 후보로 골랐어요{dayBlurry > 0 ? ` (흐린 사진 ${dayBlurry}장 제외)` : ""}.</> }] : []),
+          { who: AGENT.note, did: <>아이별 기록 {aiWritten}명을 반영해 초안을 썼어요.</> },
+          { who: AGENT.checker, did: <>기록과 대조해 검사 통과 {checked}명, 먼저 확인 {c.needs_check}명, 반 활동만 {noRecord}명으로 나눴어요.</> },
         ]} />
       )}
 
