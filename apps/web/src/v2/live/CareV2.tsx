@@ -1,0 +1,154 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { ApiError } from "@/api/client";
+import { useToast } from "@/components/Toast";
+import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem } from "@/api/care";
+import { Back, Check, Chev } from "./Icons";
+import { Face, useClassId, useKidPhotos } from "./media";
+import { Empty } from "./InboxV2";
+
+/**
+ * 오늘 케어(v2). 흐름은 팀 프로토타입 tCare: 지금 챙길 일 · 다음 예정 → 줄을 누르면 아래 시트 → 완료·반려하면 '마친 일'로.
+ * 데이터: GET /care-requests(CareRequestItem), 처리: POST /requests/{id}/care-decisions(useCareDecision). 상담은 받은함에서 본다.
+ * 숫자 시각을 확인할 수 없는 요청은 '지금 챙길 일'에 둔다.
+ */
+export const CARE_TYPE = { medication: "투약", pickup: "하원 인계" } as const;
+const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16);
+const clockMinutes = (time: string | null) => {
+  const match = time?.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+const hm = (iso?: string | null) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16) : "");
+export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
+const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+
+type CareAct = (d: "confirm" | "complete" | "reject", why?: string) => void;
+/** 투약·하원 처리. 서버에 저장된 뒤에만 done을 부르고, 실패하면 시트를 열어 둔 채 알린다(문구는 기존 CareSection과 같음) */
+export function useCareAct() {
+  const decide = useCareDecision();
+  const toast = useToast();
+  const act = (c: CareItem, decision: Parameters<CareAct>[0], reason_text: string | undefined, { done, stale }: { done: () => void; stale: () => void }) =>
+    decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text }, {
+      onSuccess: done,
+      onError: (e) => {
+        const conflict = e instanceof ApiError && e.status === 409;
+        if (conflict) stale();
+        toast({
+          kind: "error",
+          title: conflict ? "보호자가 방금 내용을 바꿨어요" : `${{ confirm: "확인", complete: "완료", reject: "반려" }[decision]} 기록을 남기지 못했어요`,
+          sub: conflict ? "최신 내용으로 다시 불러왔어요.\n확인하고 다시 눌러 주세요" : "연결을 확인하고 다시 눌러 주세요",
+        });
+      },
+    });
+  return { act, busy: decide.isPending };
+}
+
+export default function CareV2() {
+  const cls = useClassId();
+  const q = useCareRequests(cls);
+  const { act: save, busy } = useCareAct();
+  const photoOf = useKidPhotos();
+  const [sheet, setSheet] = useState<CareItem | null>(null);
+  /* 저장된 뒤 서버 목록이 다시 오기 전까지 바로 '마친 일'로 보이게(목데이터 모드에서도) */
+  const [local, setLocal] = useState<Record<string, { at: string; what: string }>>({});
+  const [hour, minute] = kstNow().split(":").map(Number);
+  const dueBy = hour * 60 + minute + 10;
+  const items = (q.data ?? []).filter((c) => (c.created_at ?? c.updated_at).slice(0, 10) === today() || c.status !== "completed");
+  const isOpen = (c: CareItem) => !local[c.id] && (c.status === "received" || c.status === "assigned");
+  const open = items
+    .filter(isOpen)
+    .map((item) => ({ item, minutes: clockMinutes(careTimeOf(item)) }))
+    .sort((a, b) => (a.minutes ?? -1) - (b.minutes ?? -1));
+  const due = open.filter(({ minutes }) => minutes === null || minutes <= dueBy).map(({ item }) => item);
+  const next = open.filter(({ minutes }) => minutes !== null && minutes > dueBy).map(({ item }) => item);
+  const finished = items.filter((c) => !isOpen(c)).map((c) => ({ id: c.id, name: c.child_name ?? "", type: CARE_TYPE[c.type], at: local[c.id]?.at ?? hm(c.completed_at ?? c.updated_at), what: local[c.id]?.what ?? c.status_label }));
+
+  const act = (c: CareItem, decision: "confirm" | "complete" | "reject", reason_text?: string) => {
+    save(c, decision, reason_text, { stale: () => setSheet(null), done: () => {
+      if (decision !== "confirm") setLocal((v) => ({ ...v, [c.id]: { at: kstNow(), what: decision === "reject" ? "반려함" : c.type === "medication" ? "투약 완료" : "인계 완료" } }));
+      setSheet(null);
+    } });
+  };
+  const row = (c: CareItem) => (
+    <button key={c.id} type="button" className="li" style={{ textAlign: "left", width: "100%" }} onClick={() => setSheet(c)}>
+      <span className="num s-now" style={{ width: 52, fontSize: 15, overflowWrap: "anywhere" }}>{careTimeOf(c) ?? "—"}</span>
+      <Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={32} />
+      <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {CARE_TYPE[c.type]}</p><p className="m" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title}</p></div>
+      <span className="chev"><Chev /></span>
+    </button>
+  );
+  const group = (title: string, list: CareItem[]) =>
+    list.length > 0 && (
+      <section>
+        <p className="cap" style={{ fontWeight: 700, color: "var(--ink2)", margin: "4px 2px 8px" }}>{title}</p>
+        <div className="card flush"><div className="list">{list.map(row)}</div></div>
+      </section>
+    );
+  const c = sheet;
+  return (
+    <>
+      <header className="hd"><div className="f1"><Link to="/teacher/home" className="back"><Back />뒤로</Link><h1>오늘 케어</h1><p className="sub">투약 · 하원</p></div></header>
+      <main className="main">
+        {q.isError && <Empty title="오늘 케어를 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
+        {group("지금 챙길 일", due)}
+        {group("다음 예정", next)}
+        {!q.isLoading && !q.isError && open.length === 0 && <Empty title="남은 돌봄 일정이 없어요" sub="보호자가 투약·하원을 부탁하면 여기에 보여요." />}
+        <Link to="/teacher/inbox" className="cap" style={{ textAlign: "center" }}>상담 일정은 받은함에서 봐요 ›</Link>
+        {finished.length > 0 && (
+          <details className="card">
+            <summary className="sh" style={{ listStyle: "none", cursor: "pointer" }}><h2 style={{ fontSize: 16, color: "var(--ink2)" }}>마친 일 {finished.length}건</h2><span className="chev"><Chev /></span></summary>
+            <div className="list">
+              {finished.map((f) => (
+                <div key={f.id} className="li"><span className="ibx ok"><Check /></span><div className="f1"><p className="t">{f.name} · {f.type}</p><p className="m num">{[f.at, f.what].filter(Boolean).join(" · ")}</p></div></div>
+              ))}
+            </div>
+          </details>
+        )}
+      </main>
+      {c && <CareSheet c={c} busy={busy} onClose={() => setSheet(null)} onAct={(d, why) => act(c, d, why)} />}
+    </>
+  );
+}
+
+/** 투약·하원 처리 시트. 오늘 케어와 아이 화면이 같이 쓴다(12/21) */
+export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: boolean; onClose: () => void; onAct: CareAct }) {
+  const photoOf = useKidPhotos();
+  const [reject, setReject] = useState(false);
+  return (
+    <>
+          <div className="scrim" onClick={onClose} />
+          <div className="sheet" role="dialog" aria-label={`${c.child_name} ${CARE_TYPE[c.type]}`}>
+            <span className="grab" />
+            <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{[careTimeOf(c), CARE_TYPE[c.type]].filter(Boolean).join(" ")}</span>
+            <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>{c.child_name}</p><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px", wordBreak: "keep-all" }}>{c.title}</p></div></div>
+            <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}</p>
+            {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>등록되지 않은 분이 데리러 와요. 원에 먼저 확인해 주세요.</span></p>}
+            {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}이 적혀 있지 않아요.</span></p>}
+            {reject ? (
+              <RejectBox kind={c.type} busy={busy} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />
+            ) : c.next_action === "confirm" ? (
+              <>
+                <p className="cap">내용을 확인했으면 눌러 주세요. 보호자에게 확인 알림이 가요.</p>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={() => setReject(true)}>반려</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={() => onAct("confirm")}>확인했어요</button></div>
+              </>
+            ) : (
+              <>
+                <p className="cap">{c.type === "medication" ? "실제로 먹인 뒤에 눌러 주세요." : "아이를 인계한 뒤에 눌러 주세요."} 누르면 보호자에게 완료 알림이 가요.</p>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={() => setReject(true)}>반려</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={() => onAct("complete")}>{c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
+              </>
+            )}
+          </div>
+    </>
+  );
+}
+
+function RejectBox({ kind, busy, onCancel, onDone }: { kind: "medication" | "pickup"; busy: boolean; onCancel: () => void; onDone: (why: string) => void }) {
+  const [why, setWhy] = useState("");
+  return (
+    <>
+      <p className="cap" style={{ fontWeight: 600 }}>반려 사유 · 보호자에게 그대로 전해져요</p>
+      <textarea className="field" style={{ minHeight: 84, padding: 12, borderRadius: 12, background: "var(--card)", font: "inherit" }} placeholder={kind === "medication" ? "예: 약 이름이 가방에 적혀 있지 않아 먹이지 못했어요" : "예: 등록된 분이 아니어서 원에 먼저 연락 부탁드려요"} value={why} onChange={(e) => setWhy(e.target.value)} />
+      <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={onCancel}>취소</button><button type="button" className={`b1${why.trim() ? "" : " off"}`} style={{ flex: 2 }} disabled={busy || !why.trim()} onClick={() => onDone(why.trim())}>반려하기</button></div>
+    </>
+  );
+}
