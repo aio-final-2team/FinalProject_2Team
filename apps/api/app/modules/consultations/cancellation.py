@@ -65,7 +65,7 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
                 SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
                 ORDER BY id DESC LIMIT 1
             """), {"id": first["id"]}) or first["body"]
-            preference = timetable.read_preference(wanted, now) or {}
+            preference = timetable.read_preference(timetable.nameless(connection, first, wanted), now) or {}
         # 점검·지연 기록과 직렬화하고 요청 → (배정 → 카드) → 담임·상담실 → 예약 순서를 맞춰요.
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('consult:reminders',0))"))
         req = intake._lock(connection, first["id"])
