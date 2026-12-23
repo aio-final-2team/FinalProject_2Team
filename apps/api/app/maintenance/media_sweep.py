@@ -47,7 +47,7 @@ def live_videos(connection):
 
 def orphans(connection, min_age=600):
     """피드 사진은 MEDIA_DIR 바로 아래(media.save), 아이 프로필 사진은 profiles/, 성장 영상은 videos/에 저장된다.
-    그 밖의 하위 폴더(모의 모드의 mock/, 원별 급식 참고 사진 meals/)는 보지 않는다.
+    그 밖의 하위 폴더(모의 모드의 mock/, 원별 급식 참고 사진 meals/, 상담 녹음 consultations/)는 보지 않는다.
     링크와 막 올라오는 파일(min_age초 안)도 뺀다. 만들고 있는 영상은 인코딩 제한(180초)이 min_age보다 짧아 걸리지 않는다."""
     base, live, found = root(), live_paths(connection), []
     newest = time.time() - min_age

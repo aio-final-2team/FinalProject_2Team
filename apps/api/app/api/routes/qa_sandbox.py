@@ -74,7 +74,7 @@ def reset(user: CurrentUser = Depends(current_user)):
         deleted = {table: connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"),
                    {"org": user.org_id}).rowcount for table in DELETE_ORDER}
         remove_signup_orphans(connection, account_ids)
-        # shortcut: 사진·문서 파일은 남겨요. 디스크 정리가 필요해지면 별도 보존 정책으로 처리해요.
+        # 사진 파일은 여기서 지우지 않아요. 가리키는 행이 없어진 파일은 하루 한 번 도는 정리(worker.orphan_media)가 지워요.
         seeded = populate(connection, org, source)
         connection.execute(text("""INSERT INTO events(org_id,actor_type,actor_id,action,detail)
             VALUES (:org,'user',:actor,'tool_called',CAST(:detail AS jsonb))"""),

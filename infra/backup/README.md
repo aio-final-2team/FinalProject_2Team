@@ -74,6 +74,8 @@ compose exec -T api python -m app.maintenance.after_restore apply - < reapply.js
 
 ## 사진 정리 (고아 파일)
 
+worker가 매일 05:40에 저절로 지워요. 이때는 생긴 지 하루가 안 된 파일을 남기고, 지운 개수만 로그에 적어요(`남은 파일 정리 count=…`). 바로 지워야 하거나 목록을 보고 싶을 때는 아래처럼 직접 돌려요.
+
 ```sh
 compose exec -T api python -m app.maintenance.media_sweep            # 목록만 보여 줘요
 compose exec -T api python -m app.maintenance.media_sweep --apply    # 지워요
@@ -85,7 +87,7 @@ compose exec -T api python -m app.maintenance.media_sweep --apply    # 지워요
 - `profiles/`: 아이 프로필 사진
 - `videos/`: 성장 영상
 
-모의 모드의 `mock/`과 급식 참고 사진 `meals/`는 들여다보지 않고, 링크도 건너뛰어요. 생긴 지 10분이 안 된 파일도 건너뛰는데, 올리는 중인 사진을 지우지 않으려고 그래요. 이 기준은 `--min-age`로 정하고 단위는 초예요.
+모의 모드의 `mock/`과 급식 참고 사진 `meals/`, 상담 녹음 `consultations/`는 들여다보지 않고, 링크도 건너뛰어요. 생긴 지 10분이 안 된 파일도 건너뛰는데, 올리는 중인 사진을 지우지 않으려고 그래요. 이 기준은 `--min-age`로 정하고 단위는 초예요.
 지울 경로가 `MEDIA_DIR` 밖을 가리키면 지우지 않고 거부해요.
 
 ## 퇴소 관리 작업

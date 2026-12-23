@@ -6,6 +6,7 @@ import os
 from threading import Thread
 
 from celery import Celery
+from celery.schedules import crontab
 from celery.signals import before_task_publish, task_prerun, worker_init, beat_init
 
 from app.core import jobs
@@ -37,6 +38,9 @@ celery_app.conf.update(
                            "options": {"expires": 55}},
         "bus-auto-end": {"task": "yuchion.bus_auto_end", "schedule": 60.0,
                          "options": {"expires": 55}},
+        # 매일 디스크 스냅샷(04:30~05:30에 시작)을 찍은 뒤에 지워요. 잘못 지워도 그날 스냅샷에 남아 있어요.
+        "orphan-media": {"task": "yuchion.orphan_media", "schedule": crontab(hour=5, minute=40),
+                         "options": {"expires": 3600}},
     },
 )
 
@@ -170,6 +174,19 @@ def sweep():
         isolated_step("quality_scoring", online_judge.sweep)
         isolated_step("care_candidates", expire_care_candidates)
         return count or 0
+    return 0
+
+
+@celery_app.task(name="yuchion.orphan_media")
+def orphan_media():
+    """내린 반 사진처럼 DB의 어떤 행도 가리키지 않는 파일을 지워요. 생긴 지 하루가 안 된 파일은 남겨요."""
+    if enabled():
+        from app.core.jobs import isolated_step
+        from app.maintenance import media_sweep
+        found = isolated_step("orphan_media", lambda: media_sweep.sweep(apply=True, min_age=86400))
+        if found is not None:
+            logging.getLogger(__name__).info("남은 파일 정리 count=%s", len(found))
+            return len(found)
     return 0
 
 
