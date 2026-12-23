@@ -64,7 +64,11 @@ export default function InboxV2() {
     { queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<CardList>("/api/v1/cards?filter=uncertain&size=50"), enabled: !ai },
     { queryKey: ["v2-inbox", "on_hold"], queryFn: () => api<CardList>("/api/v1/cards?filter=on_hold&size=50"), enabled: !ai },
   ] });
-  const judges = tab === "needs_review" ? side[0].data?.items ?? [] : [];
+  /* 원장님께 올린 글(director_report)은 원장님이 정한다 — 글 화면(ThreadV2 judge)과 같은 기준. 서버도 선생님의 재분류를 막는다(403).
+     그래서 먼저 정할 글에는 올리지 않고, 나머지 할 일에 "원장님 확인 중"으로 남긴다 */
+  const uncertain = tab === "needs_review" ? side[0].data?.items ?? [] : [];
+  const judges = uncertain.filter((i) => i.kind !== "director_report");
+  const reportedJudge = uncertain.filter((i) => i.kind === "director_report");
   const holds = tab === "in_progress" ? side[1].data?.items ?? [] : [];
   /* 왜 정하지 못했는지(유치온 AI 한 줄)는 카드 상세의 draft.risk_reason. 상세는 글 화면과 같은 캐시를 쓴다 */
   const why = useQueries({ queries: judges.map((j) => ({ queryKey: ["v2-card", j.id], queryFn: () => api<{ card: { draft: { risk_reason?: string } } }>(`/api/v1/cards/${j.id}`), staleTime: 15_000 })) });
@@ -92,7 +96,8 @@ export default function InboxV2() {
   if (ai) return <Navigate to="/teacher/checks" replace />; /* 12/22: AI 확인 요청은 홈 → 확인을 기다리는 일로 옮겼다 */
 
   const skip = new Set([...judges, ...holds].map((j) => j.id));
-  const items = (q.data?.items ?? []).filter((i) => !skip.has(i.id));
+  const items = [...(q.data?.items ?? []).filter((i) => !skip.has(i.id)), ...reportedJudge];
+  const fetched = items.length - reportedJudge.length; /* 더 보기 계산에는 이 탭 목록에서 온 것만 센다 */
   const urgent = items.filter((i) => i.is_urgent);
   /* 12/22: 아이별 묶음 대신 탭 하나를 한 묶음으로(선생님 차례 · 기다리는 중 · 끝남), 서버 순서 유지 */
   const rest = items.filter((i) => !i.is_urgent);
@@ -182,9 +187,9 @@ export default function InboxV2() {
                 ))}
               </section>
             )}
-            {total > items.length && (
+            {total > fetched && (
               <button type="button" className="btn gray" style={{ height: 48 }} onClick={() => setSize((v) => v + PAGE)}>
-                {Math.min(PAGE, total - items.length)}건 더 보기
+                {Math.min(PAGE, total - fetched)}건 더 보기
               </button>
             )}
           </>
