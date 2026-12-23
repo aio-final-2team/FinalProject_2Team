@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
 import type { Photo, Post } from "@/api/feed";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /** 사진 1장은 크게, 2장은 나란히, 3장 이상은 네 칸(넘치면 +N) */
 export function PhotoGrid({ photos, onOpen }: { photos: Photo[]; onOpen: (index: number) => void }) {
@@ -22,6 +23,7 @@ export function PhotoGrid({ photos, onOpen }: { photos: Photo[]; onOpen: (index:
 
 /** 사진 크게 보기. 좌우 버튼과 닫기 버튼, Esc 키 */
 export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Photo[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+  useSheetBack(true, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();

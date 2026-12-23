@@ -16,6 +16,7 @@ import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsul
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { AiNote, OnLine, OnState } from "./OnState";
+import { useSheetBack } from "@/components/useSheetBack";
 
 const MIN = 60_000, DAY = 86_400_000;
 /* AI 이름(12/22): 상담 기록 초안은 서버 상담 분석(agents/consultations.py)이 만들고 팀 이름표에 따로 이름이 없어 'AI'.
@@ -477,6 +478,8 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
       window.setTimeout(() => { if (!alive.current) off(); }, 0);
     };
   }, [b.id, requestId, qc]);
+  /* 뒤로: 열린 시트는 닫고, 없으면 나갈지 먼저 묻는다. 잘못 눌러 상담이 끊기지 않게(#690) */
+  useSheetBack(true, () => setSheet((v) => (v ? null : "leave")), true);
   useEffect(() => {
     document.documentElement.classList.add("v2-call");
     return () => document.documentElement.classList.remove("v2-call");

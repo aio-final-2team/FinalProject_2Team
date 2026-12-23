@@ -11,6 +11,7 @@ import { dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import RecordSheet from "./RecordSheet";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * 사진(v2, 12/22 이름 바꿈 · 지난 6일 앨범 추가) · 12/21 성주: 올린 사진은 알림장·가정에 보내기·반 피드에 쓰인다. 한 화면에서 헷갈리지 않게, 페이지 이동은 줄인다.
@@ -179,6 +180,7 @@ export default function PhotosV2() {
   /* v2.css에 버튼 disabled 모양이 없어 흐리게만 */
   const dimIf = (ok: boolean) => (ok ? undefined : { opacity: 0.45 });
 
+  useSheetBack(!!sheet, closeSheet);
   return (
     <>
       <header className="hd">
