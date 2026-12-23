@@ -2,12 +2,14 @@
 
 from datetime import date
 
+from sqlalchemy import text
+
 from agents.graphs import answer as writing
 from app.core.constants import CARE_NOTE_CATEGORIES, CARE_REQUEST_TYPES
 from app.modules.daily_notes import ports as notes
 from app.modules.documents import answer
 from app.modules.documents.tools import CHILD_TOOLS, DAYS_BEFORE
-from app.modules.memories.memories import load_child_notes
+from app.modules.memories.memories import CURRENT_MEMORY
 
 READERS = {"daily_record": notes.child_records, "daily_note": notes.daily_notes}
 TOOLS = {"child_records": "daily_record", "daily_notes": "daily_note", "care": "care_request"}
@@ -44,8 +46,10 @@ def reply(conn, scope, req, kind, one_question, sources):
         else notes.care(conn, scope.org_id, scope, day))]
     rows = [chunk for day in days for name, read in READERS.items() if name in kinds
             for chunk in read(conn, scope.org_id, scope, day)]
-    memos = [m for m in load_child_notes(conn, scope.org_id, scope.child_id, scope.guardian_id)
-             if m.get("category") in CARE_NOTE_CATEGORIES]
+    # 담임에게 있다고만 알리면 되니 메모 글은 읽지 않는다.
+    memos = conn.scalar(text(f"""SELECT EXISTS (SELECT FROM memories m WHERE m.org_id=:org AND m.child_id=:child
+        AND m.kind='care_note' AND m.confirm_status='confirmed' AND m.structured->>'category'=ANY(:kinds) AND {CURRENT_MEMORY})"""),
+        dict(org=scope.org_id, child=scope.child_id, kinds=list(CARE_NOTE_CATEGORIES)))
     titles = [*dict.fromkeys(row["title"] for row in rows), *(["보호자가 확인한 돌봄 메모"] if memos else [])]
     result = writing.care_result(care)
     result["evidence"] += [writing.personal_entry(row) for row in rows]
