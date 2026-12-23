@@ -58,7 +58,7 @@ def day_meals(body, day):
     legend = {ord(mark) - 0x245F: next((n for n, (_, words) in ITEMS.items() if words.search(word)), None)
               for line in lines if not line.startswith("|") for mark, word in re.findall(rf"({CIRCLED})\s*([가-힣]+)", line)}
     rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines if line.startswith("|")]
-    first = re.compile(rf"0?{day.month}\s*[-/.]\s*0?{day.day}(?!\d)|{'월화수목금토일'[day.weekday()]}(?:요일)?$")
+    first = re.compile(rf"(?:{day.year}\s*[-/.년]\s*)?0?{day.month}\s*[-/.월]\s*0?{day.day}(?!\d)|{'월화수목금토일'[day.weekday()]}(?:요일)?$")
     row = next((row for row in rows if first.match(row[0])), None)
     if row is None:
         return []

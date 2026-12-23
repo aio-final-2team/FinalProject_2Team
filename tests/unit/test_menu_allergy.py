@@ -55,6 +55,8 @@ def test_only_that_days_row_is_read_and_missing_day_is_empty():
     body = f"## 식단\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 12-22(화) | 달걀말이① | 떡 |\n{LEGEND}"
     assert day_meals(body, date(2026, 12, 22)) == [("점심", "달걀말이", {1}), ("오후 간식", "떡", set())]
     assert day_meals(body, DAY) == [] and day_meals(LEGEND, DAY) == []
+    for label in ("12월 23일(수)", "2026-12-23", "12.23"):
+        assert day_meals(f"| 날짜 | 점심 |\n| {label} | 우유② |", DAY) == [("점심", "우유", {2})]
     assert day_meals("| 요일 | 오전 간식 |\n| --- | --- |\n| 화 | 우유② |\n| 수 | 두유⑤, 떡 |", DAY) == [
         ("오전 간식", "두유", {5}), ("오전 간식", "떡", set())]
 
