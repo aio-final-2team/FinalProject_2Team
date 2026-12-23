@@ -48,6 +48,9 @@ def test_gpu_worker_only_reads_what_the_base_server_shares(tmp_path):
     command = media["command"]
     assert command[command.index("-Q") + 1] == "media"  # 결과 파일을 쓰는 성장 영상은 기본 서버만 해요
     assert media["environment"]["PHOTO_INFER_DEVICE"] == "cuda"
+    together = int(command[-2].removeprefix("--concurrency="))
+    assert together == int(media["environment"]["PHOTO_INFER_CONCURRENCY"]) == 8
+    assert int(media["environment"]["DB_POOL_SIZE"]) + 10 >= together * 2  # 한 장이 DB 연결을 두 개까지 겹쳐 써요
     assert sorted(re.split("[:=]", host, maxsplit=1)[0] for host in media["extra_hosts"]) == ["db", "redis"]
     assert all(volume["read_only"] for volume in media["volumes"])
     mounts = {volume["target"]: volume["source"] for volume in media["volumes"]}

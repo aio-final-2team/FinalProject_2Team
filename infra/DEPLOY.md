@@ -413,7 +413,7 @@ sudo install -m 644 infra/gpu-worker/yuchion-gpu-switch.service /etc/systemd/sys
 sudo systemctl daemon-reload && sudo systemctl enable --now yuchion-gpu-switch
 ```
 
-사진 폴더를 따로 둔 공유 저장소로 옮겼다면 GPU 서버의 `/etc/yuchion-gpu.env`에 `MEDIA_SOURCE`로 그 경로를 적어요. GPU 서버가 같이 정리할 사진 수는 같은 파일의 `GPU_WORKER_CONCURRENCY`(기본 4)예요. `g4dn.xlarge`는 GPU보다 CPU(4코어)가 먼저 차서, 4장보다 늘려도 빨라지지 않아요.
+사진 폴더를 따로 둔 공유 저장소로 옮겼다면 GPU 서버의 `/etc/yuchion-gpu.env`에 `MEDIA_SOURCE`로 그 경로를 적어요. GPU 서버가 같이 정리할 사진 수는 같은 파일의 `GPU_WORKER_CONCURRENCY`(기본 8)예요. 쌓인 사진 500장을 정리하는 시간이 4장보다 9% 짧았어요([잰 값](../data/evaluation/결정_근거/2026-12-23/GPU_서버_동시_장수/README.md)). DB 연결(`DB_POOL_SIZE`)은 8장까지 모자라지 않게 잡아 뒀어요.
 
 **첫 켜기 확인.** 일꾼이 뜨면 GPU 서버를 한 번 껐다가 다시 켜 봐요. 켠 뒤 1분 안에 `docker logs yuchion-gpu-worker-media-1`에 `ready`가 새로 찍혀야 해요. 디스크를 안 채운 서버는 처음 켤 때 2분 46초가 걸렸어요. 몰린 사진을 기본 서버가 다 끝낸 뒤에야 GPU 서버가 준비될 수 있어요.
 
@@ -956,6 +956,7 @@ npx cap sync ios
 | 2026-12-23 | 태웅 | 5-11에 API를 둘 띄우고 하나씩 바꿔서 끊기지 않게 배포하는 법을 더했어요. `COMPOSE_PROFILES`에 `api2`가 없으면 전과 같아요. |
 | 2026-12-23 | 태웅 | 5-12에 기본 서버를 끊지 않고 새 서버로 바꾸는 법과 되돌리는 법, 잰 값을 더했어요. |
 | 2026-12-23 | 태웅 | 5-8의 GPU 서버가 같이 정리하는 사진 수 기본값을 8장에서 4장으로 바꿨어요. |
+| 2026-12-23 | 태웅 | 사진 한 장에 드는 CPU를 줄인 뒤 다시 재서, 5-8의 GPU 서버가 같이 정리하는 사진 수 기본값을 4장에서 8장으로 바꿨어요. |
 | 2026-12-23 | 태웅 | 5-10에 정한 요일과 시간에는 추가 서버를 켜 두는 `NODE_KEEP_ON`을 더했어요. 비우면 전과 같아요. |
 | 2026-12-23 | 태웅 | GPU 서버의 사진 일꾼이 받은 메모리를 다시 쓰게 하고, 아이 분류기를 스레드 하나로 배우게 했어요. 따로 적을 환경 값은 없어요. |
 | 2026-12-23 | 태웅 | 5-10의 추가 서버가 전원이 갑자기 끊겼다 켜질 때, Docker가 먼저 띄운 옛 컨테이너를 바로 끄게 했어요. 따로 적을 환경 값은 없어요. |
