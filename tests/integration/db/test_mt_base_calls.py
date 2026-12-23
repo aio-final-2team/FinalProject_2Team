@@ -78,6 +78,26 @@ def test_one_row_after_retries_with_checker_issues(seeded_db, sdk, monkeypatch, 
     assert row.detail == ({"attempts": [["date", "date"], ["citation"]]} if level == "debug" else None)
 
 
+def test_refusal_reason_is_recorded_without_the_text_we_sent(seeded_db, sdk):
+    class BadRequestError(Exception):
+        status_code = 400
+        body = {"message": f"Invalid prompt: '{INPUT}' from 010-1234-5678 id 20261223", "code": "invalid_prompt",
+                "type": "invalid_request_error", "param": None}
+
+    sdk.chat.completions.create.side_effect = [BadRequestError(PRIVATE_ERROR)]
+    with ai_runs.ai_run("reply", "writer", org_id=seed.ORG), pytest.raises(llm.ModelError):
+        try:
+            llm.OpenAIModel("DOCUMENT").json("system", INPUT)
+        finally:
+            ai_runs.note_issues(["출처"])  # 뒤따르는 검사 결과 기록이 거절 이유를 지우지 않는다
+    row, = records(seeded_db)
+    assert (row.outcome, row.error_type, row.retries) == ("failed", "BadRequestError", 0)
+    refusal = row.detail["refusal"]
+    assert (refusal["status"], refusal["code"], refusal["type"]) == (400, "invalid_prompt", "invalid_request_error")
+    assert refusal["message"].startswith("Invalid prompt: '[TEST] *") and "param" not in refusal
+    assert not any(part in refusal["message"] for part in ("원아", "1234", "5678", "20261223"))
+
+
 def test_no_context_and_failures_still_record_once(seeded_db, sdk):
     sdk.chat.completions.create.side_effect = [
         response(), response(OUTPUT), response("[]"), TimeoutError(PRIVATE_ERROR), TimeoutError(PRIVATE_ERROR)]
