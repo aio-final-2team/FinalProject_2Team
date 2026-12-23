@@ -183,7 +183,7 @@ def confirm(user, document_id, items) -> dict:
         """), {"doc": document_id, "org": row["org_id"]}).mappings()}
         for item in items:
             chunk = chunks.get(item["chunk_index"])
-            if chunk is None or not ai.in_chunk(item["text"], chunk["content"]):
+            if chunk is None or not ai.is_sentence(item["text"], chunk["content"]):
                 raise ApiError(422, "VALIDATION_FAILED")
             line = item["text"].strip()
             if item["target"] is None:

@@ -25,7 +25,7 @@ export default function AudienceCard({ id, autoSuggest = false, onClose }: { id:
   if (q.isError) return null; /* 이 계정으로 확인할 수 없는 자료(원 전체는 원장만)면 카드를 안 보인다 */
   if (!a) return null;
   const lines = a.chunks.flatMap((c) => c.lines.map((l) => ({ ...l, i: c.chunk_index })));
-  const open = lines.filter((l) => l.proposed && !same(l.proposed, l.confirmed));
+  const open = lines.filter((l) => l.proposed && !l.confirmed);
   const rooms = a.classrooms.map((c) => ({ v: c.id, t: { kind: "classrooms", classroom_ids: [c.id] } as AudienceTarget, name: c.name }));
   const optionsFor = (l: (typeof lines)[number]) => {
     const all = [...OPTIONS, ...rooms];
@@ -51,10 +51,10 @@ export default function AudienceCard({ id, autoSuggest = false, onClose }: { id:
           <p className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>{l.text}</p>
           {l.reason && l.reason !== l.text && <p className="cap" style={{ wordBreak: "keep-all" }}>AI가 본 근거 · {l.reason}</p>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <span className="cap" style={{ fontWeight: 700, color: l.confirmed ? "var(--ink)" : "#D14343" }}>
-              {l.confirmed ? `확인함 · ${label(l.confirmed, a)}` : l.proposed ? `AI 제안 · ${label(l.proposed, a)} (확인 전)` : "정해지지 않음"}
+            <span className="cap" style={{ fontWeight: 700, color: l.confirmed ? "var(--ink)" : "var(--blue-ink)" }}>
+              {l.confirmed ? `확인했어요 · ${label(l.confirmed, a)}` : l.proposed ? `AI 제안 · ${label(l.proposed, a)} (확인 전)` : "정해지지 않음"}
             </span>
-            {l.proposed && !same(l.proposed, l.confirmed) && (
+            {l.proposed && !l.confirmed && (
               <button type="button" className="btn pri sm" disabled={save.isPending} onClick={() => save.mutate([{ chunk_index: l.i, text: l.text, target: l.proposed }])}>제안대로 확인</button>
             )}
             <select aria-label="대상 고르기" className="srch" style={{ height: 36, padding: "0 10px", flex: "none" }} disabled={save.isPending}

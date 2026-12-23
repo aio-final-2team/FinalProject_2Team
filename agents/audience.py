@@ -39,6 +39,28 @@ def in_chunk(text, content) -> bool:
     return isinstance(text, str) and bool(text.strip()) and len(text.strip()) <= MAX_LINE and _squash(text) in _squash(content)
 
 
+_MARK = re.compile(r"^\s*(?:[-*•]\s+|\d+[.)]\s+)")
+_SENTENCE_END = re.compile(r"(?<=[.!?。])\s+")
+
+
+def is_sentence(text, content) -> bool:
+    """문장이 조각 원문의 한 줄 전체이거나, 한 줄 안에서 마침표로 끝나는 문장(이어진 문장 묶음)과 맞는지.
+    '3세' 같은 한두 글자가 원문 어딘가에 들어 있다는 이유로 받아 주지 않는다."""
+    if not isinstance(text, str) or not text.strip() or len(text.strip()) > MAX_LINE:
+        return False
+    want = _squash(text)
+    for line in content.splitlines():
+        line = _MARK.sub("", line).strip()
+        if not line:
+            continue
+        if _squash(line) == want:
+            return True
+        parts = [_squash(part) for part in _SENTENCE_END.split(line) if part.strip()]
+        if any("".join(parts[i:j]) == want for i in range(len(parts)) for j in range(i + 1, len(parts) + 1)):
+            return True
+    return False
+
+
 def normalize(target, rooms) -> dict | None:
     """대상 값을 검증해 정해진 모양으로 돌려준다. 틀리면 None. rooms는 {id(str): age_group} 원의 반 목록."""
     if not isinstance(target, dict):
@@ -76,7 +98,7 @@ def suggest(chunks, classrooms, model) -> dict[int, list[dict]]:
     for item in answer.get("items", []) if isinstance(answer, dict) else []:
         chunk = by_index.get(item.get("index")) if isinstance(item, dict) else None
         target = normalize(item, rooms) if chunk else None
-        if target is None or not in_chunk(item.get("text"), chunk["content"]):
+        if target is None or not is_sentence(item.get("text"), chunk["content"]):
             continue
         reason = item.get("reason") if isinstance(item.get("reason"), str) else ""
         if target["kind"] != "all" and not in_chunk(reason, chunk["content"]):

@@ -150,6 +150,8 @@ def test_bad_confirmations_are_rejected(db_client, sprout):
 
     document = upload(db_client, "teacher01", rooms=[seed.CLASS_STAR])
     for item in (dict(chunk_index=0, text="원문에 없는 문장", target={"kind": "all"}),
+                 dict(chunk_index=0, text="3세", target={"kind": "age", "ages": [3]}),      # 원문에 들어 있어도 문장 전체가 아니면 안 받는다
+                 dict(chunk_index=0, text="이불은 2주에", target={"kind": "age", "ages": [3]}),
                  dict(chunk_index=7, text=NAP, target={"kind": "all"}),
                  dict(chunk_index=0, text=NAP, target={"kind": "age", "ages": [9]}),
                  dict(chunk_index=0, text=NAP, target=rooms_json(uuid4())),
@@ -207,3 +209,16 @@ def test_changed_chunk_text_drops_the_stale_confirmation(db_client, sprout, seed
         connection.execute(text("UPDATE document_chunks SET content=replace(content,:old,'다른 내용이에요.') WHERE document_id=:id"),
                            {"old": QUILT, "id": document})
     assert set(verdicts(sprout)) == {NAP, REST}
+
+
+def test_document_detail_response_does_not_carry_the_audience_lines(db_client, sprout):
+    document = upload(db_client, "director01")
+    confirm_all(document)
+    detail = db_client.get(f"/api/v1/documents/{document}", headers=headers(db_client, "director01")).json()["document"]
+    assert "audience" not in json_text(detail)
+    assert set(detail["chunks"][0]) == {"index", "location", "content", "suspicious"}
+
+
+def json_text(value):
+    import json
+    return json.dumps(value, ensure_ascii=False)

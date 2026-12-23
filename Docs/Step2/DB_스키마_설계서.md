@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0051까지 적용한 유치온 DB의 표 66개, 뷰 2개, 트리거 4개를 설명해요(FK 149개·컬럼 650개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0063까지 적용한 유치온 DB의 표 67개, 뷰 2개, 트리거 4개를 설명해요(FK 151개·컬럼 660개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · T54 피드·앨범 표 · T50 교사 사진과 원별 얼굴 모음 · T60 동네 공개·성장 영상·반응 · 아이 프로필 사진·급식 참고 사진(0021) · T59 반 모임·놓친 얘기·통학버스 · 회원가입(0032) · 알림장 사진 활동(0033) · A 배정과 검토(0036·0037) · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -41,7 +41,7 @@
 
 ### 1.1 영역과 그리는 방법
 
-ERD 열일곱 장이 우리 표 66개를 한 번씩 나눠 그린다. ①~⑬은 1.2에 있고, ⑭~⑰은 그 기능을 설명하는 맨 끝 절에 있다. ①~⑬의 상자 안에는 키 컬럼(PK·FK·UK)을 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. ⑭~⑰은 컬럼 표가 바로 옆에 있어 상자에 이름만 적는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적고, 반·판·순번까지 함께 묶은 FK(`agent_reviews`·`event_checks`의 `dispatch_id`, `class_meetups`의 `fixed_slot_id`)는 대상 ID만 적는다. 전체 컬럼은 1.3에 있다.
+ERD 열일곱 장이 우리 표 67개를 한 번씩 나눠 그린다. ①~⑬은 1.2에 있고, ⑭~⑰은 그 기능을 설명하는 맨 끝 절에 있다. ①~⑬의 상자 안에는 키 컬럼(PK·FK·UK)을 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. ⑭~⑰은 컬럼 표가 바로 옆에 있어 상자에 이름만 적는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적고, 반·판·순번까지 함께 묶은 FK(`agent_reviews`·`event_checks`의 `dispatch_id`, `class_meetups`의 `fixed_slot_id`)는 대상 ID만 적는다. 전체 컬럼은 1.3에 있다.
 
 `alembic_version`과 LangGraph의 `checkpoint*` 표 4개는 라이브러리가 만드는 표라 우리 표가 아니에요.
 
@@ -52,7 +52,7 @@ ERD 열일곱 장이 우리 표 66개를 한 번씩 나눠 그린다. ①~⑬은
 | --- | --- | --- |
 | ① 기관·사람 | `organizations` `classrooms` `users` `classroom_staff` `children` `child_guardians` `user_consents` `user_settings` `phone_verifications`(가입 전 번호 확인이라 선 없음) | 10 |
 | ② 요청·카드·승인 | `requests` `request_messages` `cards` `approvals` `card_evidence` | 14 |
-| ③ 자료·검색 | `documents` `document_chunks` `document_classrooms` | 6 |
+| ③ 자료·검색 | `documents` `document_chunks` `document_classrooms` `document_chunk_audiences` | 8 |
 | ④ 상담 | `rooms` `staff_busy_blocks` `consultation_slots` `consultation_bookings` `consultation_notes` | 14 |
 | ⑤ 기억·원에 남은 답 | `memories` `memory_rules` `saved_answers` `saved_answer_sources` | 9 |
 | ⑥ 알림장 | `daily_records` `daily_note_inputs` `daily_notes` `daily_note_sent_versions` | 10 |
@@ -135,6 +135,9 @@ erDiagram
     documents { uuid id PK uuid org_id FK uuid supersedes_id FK, UK uuid uploaded_by FK }
     organizations { uuid id PK }
     document_chunks { bigint id PK uuid document_id FK uuid org_id FK }
+    document_chunk_audiences { bigint id PK bigint chunk_id FK uuid org_id FK uuid confirmed_by FK }
+    document_chunks ||--o{ document_chunk_audiences : "chunk_id"
+    users |o--o{ document_chunk_audiences : "confirmed_by"
     documents ||--o{ document_chunks : "document_id"
     documents ||--o{ document_classrooms : "document_id"
     classrooms ||--o{ document_classrooms : "classroom_id"
@@ -518,8 +521,10 @@ erDiagram
 | 147 | `users` | 0..1 : N | `join_requests` | `join_requests.(decided_by, org_id)` → `users.(id, org_id)` |
 | 148 | `invites` | 1 : 0..1 | `join_requests` | `join_requests.(invite_id, org_id)` → `invites.(id, org_id)` |
 | 149 | `organizations` | 1 : N | `join_requests` | `join_requests.org_id` → `organizations.id` |
+| 150 | `document_chunks` | 1 : N | `document_chunk_audiences` | `document_chunk_audiences.(chunk_id, org_id)` → `document_chunks.(id, org_id)` · 부모를 지우면 같이 지움 |
+| 151 | `users` | 0..1 : N | `document_chunk_audiences` | `document_chunk_audiences.confirmed_by` → `users.id` |
 
-**ERD 선 수 = 표 행 수 = FK 수 = 149.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. 1~70행은 ①~⑧의 관계이고, 71행부터는 뒤에 더한 관계다. FK 수는 0051까지 적용한 DB 카탈로그에서 셌다.
+**ERD 선 수 = 표 행 수 = FK 수 = 151.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. 1~70행은 ①~⑧의 관계이고, 71행부터는 뒤에 더한 관계다. FK 수는 0051까지 적용한 DB 카탈로그에서 셌다.
 
 FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subject_id`는 대상 종류(`subject_type`)에 따라 가리키는 표가 달라지므로 FK를 두지 않았다. 대신 저장하기 전에 API가 대상이 같은 기관에 있는지 확인한다. 배정의 `agent_dispatch.source_id`와 기록 표의 `target_id`(`ai_runs`·`ai_eval_scores`)·`access_logs.resource_id`도 가리키는 대상이 여러 종류라 글자로만 남긴다. 사진 ID를 배열로 담는 `growth_videos.photo_ids`·`feed_photos.similar_photo_ids`에도 FK가 없다.
 
@@ -828,6 +833,7 @@ FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subj
 - `status = 'conflict_pending'`: 다른 자료와 날짜·숫자가 달라 확인을 기다리는 자료다. 이 상태인 동안에는 답변 근거로 쓰지 않는다(FR-13).
 - `api_called_at`: 공공 API를 실제로 불러 온 시각이다. 목록만 확인한 API는 이 칸을 비워 두어, "연동 완료"로 보이지 않게 한다(FR-13, FR-27).
 - `content_sha256`: 같은 파일을 두 번 올리면 거부한다.
+- `document_chunk_audiences`(0063): 한 조각 안에 반마다 다른 말이 섞인 안내(낮잠은 만 3세만 / 이불은 금요일에)에서 **문장마다** 대상을 적는 표다. 줄 하나 = 조각 원문에서 그대로 옮긴 문장(`line_text`, 1~500자, 조각당 같은 문장 한 줄 UNIQUE) + AI 제안(`proposed`·`proposed_reason`·`proposed_at`) + 사람이 확인한 값(`confirmed`·`confirmed_by`·`confirmed_at`, 셋이 함께 있거나 함께 비어야 하고 제안과 확인 중 하나는 있어야 한다). 대상 값은 JSON 객체 하나: `{"kind":"all"}` 원 전체 · `{"kind":"classrooms","classroom_ids":[...]}` 반 목록 · `{"kind":"age","ages":[3]}` 만 나이. **답에는 `confirmed`만 쓰고 제안은 쓰지 않는다.** 줄이 없는 문장은 '정해지지 않음'으로 지금과 같이 쓴다. 조각이 지워지면(자료 삭제·다시 적재) 줄도 같이 지워져서 새 판은 처음부터 다시 확인한다. 확인한 사람·시각은 이 표에 남기고 `events` 종류는 늘리지 않는다.
 - `document_classrooms`: 반 자료가 어느 반 대상인지 적는 표다. 대상 반마다 한 줄씩 넣고, 줄이 없으면 원 전체 자료로 본다. 연결 표로 둔 데는 두 가지 이유가 있다. 한 통신문이 여러 반을 대상으로 할 수 있고(예: 김장 체험 안내 만 4·5세반), 같은 파일은 `content_sha256`이 유니크라서 반마다 문서를 따로 둘 수 없다. 학부모가 근거를 검색할 때는 원 전체 자료와 우리 아이 반 자료만 본다(3.3 ①).
 - `supersedes_id`: 새 판이 대신하는 옛 판을 가리킨다(같은 기관 문서만). 자료를 올릴 때 `replaces_document_id`를 받으면, 같은 트랜잭션에서 새 문서의 이 칸을 채우고 옛 문서를 `superseded`로 바꾼다. 옛 문서가 `superseded`가 되면 2.5의 트리거가 그 판을 근거로 쓴 원에 남은 답을 무효로 한다. 한 판을 대신하는 새 판은 하나뿐이다.
 - 임베딩 모델·차원·인덱스는 3장에 적는다.
@@ -2290,12 +2296,13 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.47 | 2026-12-22 | 0051에서 알림 종류 `consultation_cancelled`(확정 상담 취소)를 더해요. 취소 이력은 이미 있는 `cancelled`를 쓰고, 상담 요청이면 이유와 예약 번호를 함께 남겨요. 표 66·뷰 2·트리거 4·FK 149·컬럼 650으로 그대로예요. | 태웅 |
 | v0.48 | 2026-12-22 | 반 전체 실패·정체 재등록의 아이별 복구율 분모와 옛 이력 미측정 집계를 명시함 (#559) | 영민 |
 | v0.49 | 2026-12-23 | 그림과 관계 표를 0051 DB와 맞춰 표 66개·FK 149개를 모두 담음. ⑨ 피드부터 ⑬ AI 실행·접근·삭제 기록까지 그림 다섯 장과 2.9 절, 보낸 알림장 판·정정 후보 설명을 더하고, 이력 87가지·알림 31가지로 고침. 적용된 절의 [제안] 표시를 뗌 | 태웅 |
+| v0.50 | 2026-12-23 | 0063에서 안내문 문장별 대상 표 `document_chunk_audiences`(1표·10열·FK 2)를 더해요(표 67·FK 151·컬럼 660). AI 제안과 사람 확인을 나눠 담고 답에는 확인한 값만 써요. | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
-| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.1의 영역 17개에 표 66개를 한 번씩 그렸고, 그림의 선·1.3의 행·DB의 FK가 모두 149개다 |
+| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.1의 영역 17개에 표 67개를 한 번씩 그렸고, 그림의 선·1.3의 행·DB의 FK가 모두 149개다 |
 | 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0051 head는 0047의 기록·감사 사슬과 퇴소 시각·`purged_orgs`를 포함해 650컬럼이에요 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. feed_likes만 기본키 대신 UNIQUE(post_id,user_id)를 쓴다. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
