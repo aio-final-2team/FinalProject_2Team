@@ -21,7 +21,7 @@ export const notesOn = (date: string) => ({
   queryKey: ["parent-notes", date],
   queryFn: () => api<{ items: DailyNote[] }>(`/api/v1/daily-notes?date=${date}&size=20`).then((r) => r.items.filter((n) => n.sent_at)),
 });
-export const useNotesOn = (date: string, enabled = true) => useQuery({ ...notesOn(date), enabled });
+export const useNotesOn = (date: string, enabled = true, refresh = false) => useQuery({ ...notesOn(date), enabled, refetchInterval: refresh ? 15_000 : false });
 
 /** 알림이 가리키는 알림장 찾기. 고쳐진 알림장은 며칠 전 것일 수 있어 알림이 온 날부터 두 주 앞까지 거슬러 본다. 못 찾거나 끊기면 null */
 export async function findNote(qc: QueryClient, id: string, from: string): Promise<DailyNote | null> {
@@ -44,10 +44,11 @@ const readPick = () => { try { return sessionStorage.getItem(PICK); } catch { re
 const savePick = (id: string) => { pickedMem = id; try { sessionStorage.setItem(PICK, id); } catch { /* 무시 */ } pickSubs.forEach((f) => f()); };
 const subPick = (f: () => void) => { pickSubs.add(f); return () => { pickSubs.delete(f); }; };
 
-export function useChild() {
+export function useChild(refreshNotes = false) {
   const me = useMe();
-  const today = useNotesOn(kstDate(0));
+  const today = useNotesOn(kstDate(0), true, refreshNotes);
   const picked = useSyncExternalStore(subPick, readPick);
+
   const kids = me.data?.children ?? [];
   const child = kids.find((k) => k.id === picked) ?? kids.find((k) => today.data?.some((n) => n.child_id === k.id)) ?? kids[0];
   const note = today.data?.find((n) => n.child_id === child?.id);
