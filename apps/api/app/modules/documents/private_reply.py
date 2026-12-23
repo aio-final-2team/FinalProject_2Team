@@ -25,10 +25,10 @@ def opened(sources):
 
 
 def care_chunks(conn, scope, sources, days=()):
-    """민감하다고 표시되지 않은 항목에서 고른 투약·귀가 조회도 코드 줄로 바꾼다."""
+    """민감하다고 표시되지 않은 항목에서 고른 투약·귀가 조회도 코드 줄로 바꾼다. 묻지 않은 "요청은 없어요"는 쓰지 않는다."""
     days = {day for kind, day in opened(sources) if kind == "care_request"} | set(days)
     return [chunk for day in sorted(days) if 0 <= (scope.today - day).days <= DAYS_BEFORE
-            for chunk in notes.care_answers(conn, scope.org_id, scope, day)]
+            for chunk in notes.care(conn, scope.org_id, scope, day)]
 
 
 def reply(conn, scope, req, kind, sources):
@@ -37,8 +37,9 @@ def reply(conn, scope, req, kind, sources):
     asked = answer.asked_on(req) or scope.today
     days = sorted({day for _, day in picked} or {asked if 0 <= (scope.today - asked).days <= DAYS_BEFORE else scope.today})
     kinds = {name for name, _ in picked} | ({"care_request"} if kind in CARE_REQUEST_TYPES else set(READERS))
-    care = [chunk for day in days if "care_request" in kinds for chunk in notes.care_answers(
-        conn, scope.org_id, scope, day, kind if kind in CARE_REQUEST_TYPES else None)]
+    care = [chunk for day in days if "care_request" in kinds for chunk in (
+        notes.care_answers(conn, scope.org_id, scope, day, kind) if kind in CARE_REQUEST_TYPES
+        else notes.care(conn, scope.org_id, scope, day))]
     rows = [chunk for day in days for name, read in READERS.items() if name in kinds
             for chunk in read(conn, scope.org_id, scope, day)]
     memos = [m for m in load_child_notes(conn, scope.org_id, scope.child_id, scope.guardian_id)

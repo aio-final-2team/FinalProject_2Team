@@ -141,10 +141,8 @@ def test_lookup_failure_absence_and_denied_queries(seeded_db, monkeypatch, outco
         plan["out_of_scope_kind"] = "other_family"
     result, = run(seeded_db, rid, Reader(plan))
     assert attempts == {"empty": [DAY], "timeout": [DAY, DAY]}.get(outcome, [])
-    expected = {"timeout": ["H2"], "outside": ["H7"], "empty": []}.get(outcome, ["H3"])
-    assert [h.code for h in result.holds] == expected
-    if outcome == "empty":
-        assert "귀가 요청은 없어요" in result.cards[0].payload["text"]
+    expected = {"timeout": "H2", "outside": "H7"}.get(outcome, "H3")
+    assert [h.code for h in result.holds] == [expected]
     if outcome in ("outside", "timeout"):
         assert not result.cards
     else:

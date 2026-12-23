@@ -11,7 +11,6 @@ from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 from app.api.labels import parent_label
 from app.core import users
-from app.core.constants import CARE_REQUEST_TYPES
 from app.core.care import care_line, care_view
 from app.core.memory_rules import mask_child_names
 from app.modules.daily_notes.care_service import care_changed, review_care
@@ -95,11 +94,10 @@ def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
     return _masked(conn, target, chunks)
 
 
-def care_answers(conn: Connection, org_id: UUID, scope: Scope, day: date, kind: str | None = None) -> list[dict]:
-    """그날 요청마다 코드가 쓴 상태 줄. 하나도 없으면 없다는 줄 하나를 돌려준다."""
-    found = [chunk for chunk in care(conn, org_id, scope, day) if kind in (None, chunk["type"])]
-    return found or [dict(chunk_id=None, source="care_request", content="", score=1.0, type=name,
-                          line=care_line(name, day, None)) for name in ([kind] if kind else CARE_REQUEST_TYPES)]
+def care_answers(conn: Connection, org_id: UUID, scope: Scope, day: date, kind: str) -> list[dict]:
+    """그날 그 종류 요청마다 코드가 쓴 상태 줄. 하나도 없으면 없다는 줄 하나를 돌려준다."""
+    found = [chunk for chunk in care(conn, org_id, scope, day) if chunk["type"] == kind]
+    return found or [dict(chunk_id=None, source="care_request", content="", score=1.0, line=care_line(kind, day, None))]
 
 
 def _care_chunk(row, day, quote, cancelled, result=None):
