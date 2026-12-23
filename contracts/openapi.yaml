@@ -9733,6 +9733,12 @@ components:
           - $ref: '#/components/schemas/ProfilePhoto'
           - type: 'null'
           description: 없으면 null. 화면은 이름 글자를 보여 줘요
+        classroom_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Classroom Name
+          description: 아이가 속한 반 이름. 학부모 화면 머리에 써요
       type: object
       required:
       - id

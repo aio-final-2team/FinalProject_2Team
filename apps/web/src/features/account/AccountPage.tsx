@@ -22,7 +22,7 @@ export function AccountPage() {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
 
-  const back = { to: role ? HOME[role] : "/login", label: "홈" };
+  const back = role === "parent" ? { to: "/parent/all/me", label: "내 정보" } : { to: role ? HOME[role] : "/login", label: "홈" };
   if (!account)
     return (
       <div className="mx-auto max-w-[680px] px-4 pb-10">
@@ -117,7 +117,7 @@ export function AccountPage() {
 
       <Sheet open={out} onClose={() => setOut(false)} title="탈퇴할까요?">
         <p className="text-callout leading-relaxed">모든 원에서 나가고 계정을 닫아요. 보호자 연결과 동의 내역이 지워지고, 되돌릴 수 없어요. 원의 알림장과 문의 기록은 원에 남아요.</p>
-        <Field label="비밀번호">
+        <Field label="비밀번호" hint="카카오로만 가입해 비밀번호가 없으면 비워 두세요.">
           <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" className={FIELD} />
         </Field>
         <FormError>{err}</FormError>
@@ -125,7 +125,7 @@ export function AccountPage() {
           <SubButton tone="gray" className="h-[52px]" onClick={() => setOut(false)}>
             닫기
           </SubButton>
-          <PrimaryButton onClick={leave} loading={busy === "withdraw"} disabled={!pw} className="!bg-danger !text-white">
+          <PrimaryButton onClick={leave} loading={busy === "withdraw"} className="!bg-danger !text-white">
             탈퇴하기
           </PrimaryButton>
         </div>

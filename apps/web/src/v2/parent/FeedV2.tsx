@@ -37,7 +37,7 @@ export default function FeedV2() {
   const hood = useQuery({ queryKey: ["feed", "neighborhood", 1], queryFn: () => api<{ items: HoodPost[]; total: number }>("/api/v1/feed/neighborhood?page=1&size=20"), enabled: tab === "neighborhood" });
   const album = useAlbum(classLane, child?.id);
   const [compose, setCompose] = useState(false);
-  const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name ?? "우리 반";
+  const room = child?.classroom_name ?? "우리 반";
   const name = child ? nameI(child.display_name) : "우리 아이";
   const myPhotos = (album.data ?? []).filter((p) => !p.media_type || p.media_type.startsWith("image/"));
   const today = myPhotos.filter((p) => when(p.created_at).startsWith("오늘")).length;

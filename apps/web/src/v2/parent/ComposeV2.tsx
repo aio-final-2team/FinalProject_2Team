@@ -14,7 +14,6 @@ export type Kid = { id: string; display_name: string };
 export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKids = [], onClose }: { lane?: Lane; laneLabel: string; kids: Kid[]; initialFiles?: File[]; initialKids?: string[]; onClose: () => void }) {
   const create = useCreatePost(lane);
   const toast = useToast();
-  useSheetBack(true, onClose);
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [picked, setPicked] = useState<string[]>(initialKids);
@@ -29,6 +28,8 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
   const askRef = useRef(ask);
   askRef.current = ask;
+  /* 휴대폰 뒤로 가기: 화면을 나가지 않고, 쓰던 글이 있으면 묻는 창을 먼저 띄운다(묻는 중에 또 누르면 그 창만 닫는다) */
+  useSheetBack(true, () => (askDrop ? setAskDrop(false) : askRef.current()), true);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") askRef.current(); };
     addEventListener("keydown", esc);

@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
-import { useSession } from "@/app/session";
 import { useNotifications } from "@/api/notifications";
 import { useAlbum } from "@/api/feed";
 import { kstDate, kstDay } from "@/api/staff";
@@ -19,7 +18,6 @@ import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } fro
 import { BState } from "./BState";
 
 export default function HomeV2() {
-  const { user } = useSession();
   const { me, today, kids, child, note, pick } = useChild();
   const { reqs, consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id, true);
@@ -27,7 +25,7 @@ export default function HomeV2() {
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
   const album = useAlbum(child ? { kind: "class", id: child.classroom_id } : undefined, child?.id);
   const photosToday = (album.data ?? []).filter((p) => kstDay(p.created_at) === kstDate(0));
-  const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name;
+  const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;
   const soon = booking && booking.left <= 60 ? booking : null;

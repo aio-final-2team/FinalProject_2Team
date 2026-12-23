@@ -172,7 +172,7 @@ export default function BuddyV2() {
         </div>
         <form className="row" style={{ gap: 8 }} onSubmit={submit}>
           <label className="field" style={{ flex: 1, minHeight: 44, display: "flex", alignItems: "center", padding: "0 14px", background: "var(--surface)" }}>
-            <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind ? "내용을 적어 주세요" : "무엇이든 물어보세요"} aria-label="유치온 친구에게 말하기" enterKeyHint="send" />
+            <input ref={input} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind ? "내용을 적어 주세요" : "무엇이든 물어보세요"} aria-label="유치온 친구에게 말하기" enterKeyHint="send" />
           </label>
           <button type="submit" className="btn primary" style={{ width: 44, padding: 0 }} disabled={!text.trim()} aria-label="보내기">{Ic.up}</button>
         </form>
@@ -268,7 +268,7 @@ function Draft({ kind: first, body: firstBody, prev, note, childId, childName, o
   const guardians = usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? [];
   const [err, setErr] = useState("");
   const busy = create.isPending || reply.isPending;
-  const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : e instanceof ApiError && e.status === 422 ? "적은 내용 중 맞지 않는 칸이 있어요. 약·시간 칸을 확인해 주세요." : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
+  const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : e instanceof ApiError && e.status === 422 ? (body.trim().length > 2000 ? "글이 너무 길어요. 2000자 안으로 줄여 주세요." : "적은 내용 중 맞지 않는 칸이 있어요. 약·시간 칸을 확인해 주세요.") : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
 
   const send = () => {
     setErr("");
@@ -325,7 +325,7 @@ function Draft({ kind: first, body: firstBody, prev, note, childId, childName, o
           );
         })}
         <dt>보낼 말</dt>
-        <dd><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} maxLength={1000} aria-label="선생님께 보낼 말" style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", resize: "vertical", padding: "2px 0" }} /></dd>
+        <dd><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} maxLength={2000} aria-label="선생님께 보낼 말" style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", resize: "vertical", padding: "2px 0" }} /></dd>
       </dl>
       <p className="small" style={{ margin: 0 }}>{kind === "medication" ? "선생님이 확인한 뒤 먹여요. 먹이면 완료 알림이 와요." : CARE[kind] ? "빈칸은 선생님이 다시 물어봐요." : "선생님이 확인하고 답해 드려요."}</p>
       {err && <p className="err" role="alert">{err}</p>}

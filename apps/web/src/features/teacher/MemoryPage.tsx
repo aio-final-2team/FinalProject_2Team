@@ -17,7 +17,7 @@ const ORDER: Record<Role, MemoryKind[]> = {
   director: ["saved_answer", "rule", "tone", "preference", "rejection_reason"],
 };
 const BACK: Record<Role, { to: string; label: string }> = {
-  parent: { to: "/parent/home", label: "홈" },
+  parent: { to: "/parent/all", label: "전체" },
   teacher: { to: "/teacher/home", label: "홈" },
   director: { to: "/director/overview", label: "현황" },
 };

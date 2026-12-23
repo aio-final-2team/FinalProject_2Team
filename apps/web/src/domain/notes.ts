@@ -90,7 +90,7 @@ export type DailyNotePhoto = {
   caption: string;
 };
 
-export type Child = { id: string; display_name: string; classroom_id: string };
+export type Child = { id: string; display_name: string; classroom_id: string; /** 보호자 로그인·내 정보 응답에만 온다 */ classroom_name?: string | null };
 export type DraftStatus = "queued" | "running" | "succeeded" | "failed";
 export type DraftJob = { input_id: string; draft_status: DraftStatus; error: { code: string; message: string } | null };
 

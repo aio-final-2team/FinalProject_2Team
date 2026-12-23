@@ -10,6 +10,7 @@ import { GrowthVideoCard } from "@/features/feed/GrowthVideoCard";
 import { useSession } from "@/app/session";
 import { BackTop, Ic } from "./ParentV2Layout";
 import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
+import { untilLine } from "./consultTime";
 import { ReqLine } from "./Todo";
 import { BState } from "./BState";
 
@@ -100,7 +101,7 @@ export function ConsultV2() {
           <Link className="ctoday" to={`/parent/consultations/${today.requestId}/room`}>
             <span className="ctoday-when">오늘 {hm(today.booking.period.start)} ~ {hm(today.booking.period.end)}{today.booking.mode !== "video" && today.booking.room ? ` · ${today.booking.room}` : ""}</span>
             <b>{noMd(today.title ?? "선생님과 상담")}</b>
-            <span>{today.left > 0 ? `${today.left}분 뒤 시작해요` : "지금 상담 시간이에요"}</span>
+            <span>{today.left > 0 ? `${untilLine(today.left)} 뒤 시작해요` : "지금 상담 시간이에요"}</span>
             <span className="ctoday-go">들어가기 전에 확인하기</span>
           </Link>
         )}

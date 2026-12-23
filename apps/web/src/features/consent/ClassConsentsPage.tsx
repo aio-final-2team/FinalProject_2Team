@@ -3,6 +3,7 @@ import { useClassroomConsents } from "@/api/consents";
 import { useChildren } from "@/api/notes";
 import { useAllCards } from "@/api/cards";
 import { useSession } from "@/app/session";
+import { useKnownClassrooms } from "@/features/account/classrooms";
 import { ChildAvatar } from "@/components/ChildAvatar";
 import { QueryState } from "@/components/QueryState";
 import { ScreenTop } from "@/components/ScreenTop";
@@ -17,11 +18,14 @@ import type { Role } from "@/domain/types";
 export function ClassConsentsPage({ role }: { role: Exclude<Role, "parent"> }) {
   const { user } = useSession();
   const cards = useAllCards();
+  /* 카드가 한 장도 없는 반도 고를 수 있게, 선생님 목록·원 준비에서 아는 반을 더한다(원장) */
+  const known = useKnownClassrooms().classes;
   const classes = useMemo(() => {
     const m = new Map<string, string>();
+    if (role === "director") for (const c of known) m.set(c.id, c.name);
     for (const c of cards) if (c.classroomId) m.set(c.classroomId, c.className);
     return [...m].map(([id, name]) => ({ id, name }));
-  }, [cards]);
+  }, [cards, known, role]);
   const choices = role === "teacher" ? (user?.classroom_ids ?? []).map((id) => ({ id, name: classes.find((c) => c.id === id)?.name ?? "우리 반" })) : classes;
   const [picked, setPicked] = useState<string>();
   const current = choices.find((c) => c.id === picked) ?? choices[0];

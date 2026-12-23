@@ -12,3 +12,6 @@ export const homeCardUntil = (b: Slot) => endOf(b) + (b.mode === "video" ? 30 * 
 /** 확정 안내 한 줄. 방식은 지금 값(mode)을 보고 쓴다: 화상으로 바뀌면 상담실 장소를 말하지 않는다 */
 export const confirmedLine = (b: Slot, when: string) =>
   b.mode === "video" ? `${when} 화상으로 상담이 확정됐어요.` : `${when}${b.room ? ` · ${b.room}` : ""}로 상담이 확정됐어요.`;
+
+/** 시작까지 남은 분을 사람이 읽는 말로: 60분이 넘으면 "13시간 56분 뒤"처럼 시간으로 */
+export const untilLine = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}시간${min % 60 ? ` ${min % 60}분` : ""}` : `${min}분`);
