@@ -202,13 +202,13 @@ export default function ThreadV2() {
           );
         })}
         <AiNote who={who}>
+          {directed && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>원장님 지시</b><br />{directed}</span>}
           <p className="ask">{ask}</p>
           {why && <span className="l2 w">{why}</span>}
           {/* 검사를 거치지 않은 글이라 이름을 따로 붙인다. 선생님만 보고 답장 칸에는 넣지 않는다 */}
           {!sentDone && d.card.draft.teacher_note && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>AI 메모(확인 전)</b><br />{d.card.draft.teacher_note}</span>}
-          {directed && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>원장님 지시</b><br />{directed}</span>}
-          {choices.length > 0 && !held && (
-            <div className="slots" role="radiogroup" aria-label="보호자가 고른 시간">
+          {choices.length > 0 && (
+            <div className="slots" style={held ? { display: "none" } : undefined} role="radiogroup" aria-label="보호자가 고른 시간">
               {choices.map((c) => (
                 <label key={c.slot_id}>
                   <input type="radio" name="slot" checked={picked === c.slot_id} onChange={() => setSlot(c.slot_id)} style={{ width: 20, height: 20, accentColor: "var(--blue)", flex: "none" }} />
