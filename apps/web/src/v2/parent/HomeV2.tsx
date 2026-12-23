@@ -30,7 +30,8 @@ export default function HomeV2() {
 
   const busOn = bus.data?.running ? bus.data : null;
   const soon = booking && booking.left <= 60 ? booking : null;
-  const loading = me.isPending || today.isPending || reqs.isPending;
+  /* #681 2번: 요청 목록이 실패해도 홈 전체가 로딩에 묶이지 않게, 첫 시도 중일 때만 기다린다(실패 안내는 오늘 확인할 일 칸에서) */
+  const loading = me.isPending || today.isPending || (reqs.isPending && reqs.failureCount === 0);
 
   return (
     <>

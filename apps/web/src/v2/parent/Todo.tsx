@@ -91,7 +91,7 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   for (const r of acts) { const k = `${r.type}|${r.next_action}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
   /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
-  if (reqs.isError) return (
+  if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return (
     <section className={`grp ${className}`} aria-labelledby={id}>
       <h2 className="sec" id={id}>오늘 확인할 일</h2>
       <div className="card"><p className="muted" style={{ margin: 0 }}>확인할 일을 불러오지 못했어요</p><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></div>

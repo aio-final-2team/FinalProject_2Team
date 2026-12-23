@@ -5,7 +5,7 @@ import { useMemo, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { useAlbum, usePosts, type Photo, type Post } from "@/api/feed";
+import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -22,7 +22,7 @@ const FEED_TABS: { key: FeedTab; label: string }[] = [{ key: "class", label: "�
 
 type HoodPost = { id: string; body: string; author_label: string; created_at: string; photos: Photo[]; like_count: number; liked_by_me: boolean; comment_count: number };
 /* 팀 서버 두 응답(반·원 글, 동네 글)을 같은 모양으로 */
-type Row = { id: string; who: string; place: string; at: string; body: string; photos: Photo[]; like?: number; comment?: number; hood?: HoodPost };
+type Row = { id: string; mine?: boolean; who: string; place: string; at: string; body: string; photos: Photo[]; like?: number; comment?: number; hood?: HoodPost };
 
 export default function FeedV2() {
   const { user } = useSession();
@@ -42,7 +42,7 @@ export default function FeedV2() {
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
     ? (hood.data?.items ?? []).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
-    : (posts.data ?? []).map((p: Post) => ({ id: p.id, who: p.author_id === user?.id ? "나" : p.lane === "class" ? "우리 반 보호자" : "원 소식", place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
+    : (posts.data ?? []).map((p: Post) => ({ id: p.id, mine: p.author_id === user?.id, who: p.author_id === user?.id ? "나" : p.lane === "class" ? "우리 반 보호자" : "원 소식", place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
   [tab, hood.data, posts.data, user?.id, room]);
   const q = tab === "neighborhood" ? hood : posts;
 
@@ -85,6 +85,10 @@ export default function FeedV2() {
 function InstaPost({ row }: { row: Row }) {
   const [i, setI] = useState(0);
   const [more, setMore] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [delErr, setDelErr] = useState(false);
+  const del = useDeletePost();
   /* 인스타처럼 첫 사진 비율로 칸 높이를 정한다(세로 4:5 ~ 가로 1.91:1 사이). 사진은 잘리지 않고 남는 곳만 바탕 */
   const [ratio, setRatio] = useState(1);
   const text = noMd(row.body).trim();
@@ -96,7 +100,23 @@ function InstaPost({ row }: { row: Row }) {
         <span className="av sm c3" aria-hidden>{row.who.slice(0, 1)}</span>
         <div className="grow"><b>{row.who}</b><span>{row.place} · {when(row.at)}</span></div>
         {row.photos.length > 1 && <span className="ipost-n">{i + 1}/{row.photos.length}</span>}
+        {row.mine && <button type="button" className="ipost-menu" aria-label="글 메뉴" aria-expanded={menu} onClick={() => { setMenu(!menu); setAsk(false); }}>···</button>}
       </div>
+      {/* #681 태웅님 8번: 내가 올린 글은 지울 수 있다(DELETE posts/{id}). 지우기 전에 한 번 묻는다 */}
+      {menu && (
+        <div className="ipost-del" role="group" aria-label="글 지우기">
+          {ask ? (
+            <>
+              <p>이 글을 지울까요? 다른 보호자 화면에서도 사라져요.</p>
+              <div className="row2">
+                <button type="button" className="btn ghost" onClick={() => { setAsk(false); setMenu(false); }}>취소</button>
+                <button type="button" className="btn danger" disabled={del.isPending} onClick={() => del.mutate(row.id, { onError: () => setDelErr(true) })}>{del.isPending ? "지우는 중" : "지우기"}</button>
+              </div>
+              {delErr && <p className="err" role="alert">지우지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
+            </>
+          ) : <button type="button" className="btn ghost" onClick={() => { setAsk(true); setDelErr(false); }}>글 지우기</button>}
+        </div>
+      )}
       {row.photos.length > 0 && (
         <>
           <div className="ipost-ph" onScroll={onScroll} aria-label={`사진 ${row.photos.length}장`}>

@@ -204,6 +204,23 @@ function Grounded({ note, date, keys, name, loading, failed, quiet, onAsk }: { n
   );
 }
 
+/** "16:30", "4시 반", "오후 4시 30분", "16시" → "16:30". 아이 하원 시간이라 오전·오후가 없으면 1~7시는 오후로 본다. 못 읽으면 null */
+function toHHMM(raw: string): string | null {
+  const s = raw.replace(/\s+/g, "");
+  let m = s.match(/^(\d{1,2})[:：](\d{2})$/);
+  let h: number, mi: number;
+  if (m) { h = +m[1]; mi = +m[2]; }
+  else {
+    m = s.match(/^(오전|오후)?(\d{1,2})시(반|(\d{1,2})분)?$/);
+    if (!m) return null;
+    h = +m[2]; mi = m[3] === "반" ? 30 : m[4] ? +m[4] : 0;
+    if (m[1] === "오후" && h < 12) h += 12;
+    else if (!m[1] && h >= 1 && h <= 7) h += 12;
+  }
+  if (h > 23 || mi > 59) return null;
+  return `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
+}
+
 /** P12 '보내기 전에 확인해 주세요' */
 function Draft({ kind: first, body: firstBody, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
@@ -219,7 +236,7 @@ function Draft({ kind: first, body: firstBody, note, childId, childName, onFix, 
   const guardians = usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? [];
   const [err, setErr] = useState("");
   const busy = create.isPending || reply.isPending;
-  const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
+  const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : e instanceof ApiError && e.status === 422 ? "적은 내용 중 맞지 않는 칸이 있어요. 약·시간 칸을 확인해 주세요." : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
 
   const send = () => {
     setErr("");
@@ -228,7 +245,15 @@ function Draft({ kind: first, body: firstBody, note, childId, childName, onFix, 
       return reply.mutate(body.trim(), { onSuccess: (r) => onSent(r.request_id), onError: fail });
     }
     if (!childId) return setErr("아이 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.");
-    const fields = Object.fromEntries(Object.entries(care).filter(([, v]) => String(v ?? "").trim()).map(([k, v]) => [k, String(v).trim()]));
+    /* #681 태웅님 6번: 지금 고른 종류의 칸만 보낸다(투약 칸을 쓴 뒤 '문의'로 바꾸면 서버가 거절했다) */
+    const allowed = new Set<string>([...(CARE[kind] ?? []).map((f) => f.key), ...(kind === "pickup" ? ["pickup_guardian_id"] : [])]);
+    const fields: Record<string, string> = Object.fromEntries(Object.entries(care).filter(([k, v]) => allowed.has(k) && String(v ?? "").trim()).map(([k, v]) => [k, String(v).trim()]));
+    /* #681 태웅님 7번: 서버는 귀가 시간을 16:30 꼴로만 받는다. 흔한 말은 바꿔 주고, 못 바꾸면 보내기 전에 알린다 */
+    if (fields.pickup_time) {
+      const t = toHHMM(fields.pickup_time);
+      if (!t) return setErr("귀가 시간은 16:30처럼 적어 주세요.");
+      fields.pickup_time = t;
+    }
     create.mutate({ type: kind, body: body.trim(), child_id: childId, ...fields }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
   };
 
