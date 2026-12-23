@@ -82,13 +82,13 @@ def sweep(apply=False, min_age=600):
 
 def sweep_daily():
     """매일 도는 정리. 생긴 지 하루가 안 된 파일은 남긴다. 손으로 돌리는 명령과 복원은 이 확인 없이 sweep을 쓴다.
-    DB가 가리키는 파일이 폴더에 하나도 없으면 빈 DB에 붙었을 수 있어 지우지 않는다."""
-    if not sweep(min_age=86400):
-        return []
+    지울 파일이 남길 파일보다 많으면 빈 DB나 옛 DB에 붙었을 수 있어 지우지 않는다."""
+    found = sweep(min_age=86400)
     with transaction() as connection:
         live = live_paths(connection) | live_profiles(connection) | live_videos(connection)
-    if not any((root() / name).is_file() for name in live):
-        logging.getLogger(__name__).error("남은 파일 정리 멈춤: DB가 가리키는 파일이 폴더에 하나도 없어요. DB 연결을 확인해 주세요.")
+    kept = sum((root() / name).is_file() for name in live)
+    if len(found) > kept:
+        logging.getLogger(__name__).error("남은 파일 정리 멈춤: 지울 파일이 남길 파일보다 많아요. delete=%s keep=%s", len(found), kept)
         return None
     return sweep(apply=True, min_age=86400)
 

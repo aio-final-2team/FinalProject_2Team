@@ -74,7 +74,7 @@ compose exec -T api python -m app.maintenance.after_restore apply - < reapply.js
 
 ## 사진 정리 (고아 파일)
 
-worker가 매일 05:40에 저절로 지워요. 이때는 생긴 지 하루가 안 된 파일을 남기고, 지운 개수만 로그에 적어요(`남은 파일 정리 count=…`). 바로 지워야 하거나 목록을 보고 싶을 때는 아래처럼 직접 돌려요.
+worker가 매일 05:40에 저절로 지워요. 이때는 생긴 지 하루가 안 된 파일을 남기고, 지운 개수만 로그에 적어요(`남은 파일 정리 count=…`). 지울 파일이 남길 파일보다 많으면 잘못된 DB에 붙었을 수 있어서 지우지 않고 오류 로그(`남은 파일 정리 멈춤`)만 남겨요. 목록을 보고 맞으면 직접 지워요. 바로 지워야 하거나 목록을 보고 싶을 때는 아래처럼 직접 돌려요.
 
 ```sh
 compose exec -T api python -m app.maintenance.media_sweep            # 목록만 보여 줘요

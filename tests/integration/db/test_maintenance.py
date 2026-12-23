@@ -130,18 +130,20 @@ def test_daily_sweep_deletes_only_day_old_files_without_a_row(media_root, seeded
     assert worker.orphan_media() == 1 and not today.exists()
 
 
-def test_daily_sweep_stops_when_db_points_to_no_file(media_root, seeded_db, monkeypatch, caplog):
+def test_daily_sweep_stops_when_it_would_delete_more_than_it_keeps(media_root, seeded_db, monkeypatch, caplog):
     from app import worker
     monkeypatch.setattr(worker, "settings", replace(worker.settings, data_backend="db", run_in="worker"))
-    with seeded_db.begin() as connection:  # 사진 폴더는 그대로인데 DB에는 사진 행이 없는 상태
-        for sql in ("UPDATE feed_posts SET deleted_at=now()", "UPDATE class_photos SET status='removed'",
-                    "UPDATE children SET profile_photo_path=NULL", "DELETE FROM growth_videos"):
-            connection.execute(text(sql))
-    photo = old(media_root / "[TEST]photo.jpg")
-    assert worker.orphan_media() == 0 and photo.exists()
+    with seeded_db.begin() as connection:
+        live = media_sweep.live_paths(connection) | media_sweep.live_profiles(connection) | media_sweep.live_videos(connection)
+    kept = sum((media_root / name).is_file() for name in live)
+    strays = [old(media_root / f"[TEST]{number}.jpg") for number in range(kept + 1)]
+    assert kept and media_sweep.sweep() == sorted(path.name for path in strays)
+
+    assert worker.orphan_media() == 0 and all(path.exists() for path in strays)
     assert [record.levelname for record in caplog.records if "정리 멈춤" in record.message] == ["ERROR"]
-    assert "[TEST]" not in caplog.text
-    assert "[TEST]photo.jpg" in media_sweep.sweep(apply=True) and not photo.exists()  # 손으로 돌리는 명령은 그대로예요.
+    assert f"delete={kept + 1} keep={kept}" in caplog.text and "[TEST]" not in caplog.text
+    strays.pop().unlink()  # 수가 같으면 지워요.
+    assert worker.orphan_media() == kept and not any(path.exists() for path in strays)
 
 
 @pytest.mark.parametrize("name", ["../outside.png", "/etc/hostname", "mock/../../outside.png", "."])
