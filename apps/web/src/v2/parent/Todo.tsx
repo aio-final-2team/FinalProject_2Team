@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary } from "@/api/requests";
-import { kstDate, kstDay, useCalendar } from "@/api/staff";
+import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
 import { noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
@@ -155,7 +155,7 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
 /** 웹 오른쪽 칸(1240px 이상): 확인할 일 + 다가오는 원 일정 3개 */
 export function WebRail() {
   const cal = useCalendar(kstDate(0), kstDate(30));
-  const soon = (cal.data ?? []).slice(0, 3);
+  const soon = mergeEvents(cal.data ?? []).slice(0, 3);
   return (
     <aside className="rail" aria-label="확인할 일과 원 일정">
       <TodayTodo rail />
@@ -163,15 +163,50 @@ export function WebRail() {
         <div className="between"><h2 className="sec" id="rail-cal">원 일정</h2><Link className="more" to="/parent/schedule">모두 보기</Link></div>
         {soon.length ? (
           <div className="card rlist">
-            {soon.map((e) => (
-              <div key={`${e.date}-${e.title}`} className="rrow">
-                <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
-                <span className="rmain"><b>{e.title}</b><span className="rwhen">{"일월화수목금토"[new Date(`${e.date}T12:00:00Z`).getUTCDay()]}요일</span></span>
-              </div>
-            ))}
+            {soon.map((e) => <EventRow key={`${e.date}-${e.title}`} e={e} />)}
           </div>
         ) : <p className="rail-none">{cal.isPending ? "불러오는 중이에요" : cal.isError ? "일정을 불러오지 못했어요" : "앞으로 30일 안에 잡힌 일정이 없어요"}</p>}
       </section>
     </aside>
+  );
+}
+
+/** 통신문끼리 날짜가 달라 같은 일정이 두 줄로 오면(겨울방학 24일·26일) 앞 날짜 한 줄로 합친다. 다른 날짜는 안내 줄에 남는다 */
+export function mergeEvents(items: CalendarItem[]): CalendarItem[] {
+  const kept = new Map<string, CalendarItem>();
+  const out: CalendarItem[] = [];
+  for (const e of items) {
+    if (!e.conflict || !e.conflict_dates?.length) { out.push(e); continue; }
+    const k = `${e.title}|${[...e.conflict_dates].sort().join(",")}`;
+    const first = kept.get(k);
+    if (!first) { const c = { ...e, sources: [...(e.sources ?? [])] }; kept.set(k, c); out.push(c); continue; }
+    for (const src of e.sources ?? []) if (!first.sources.some((x) => x.document_id === src.document_id)) first.sources.push(src);
+  }
+  return out;
+}
+
+const WD = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
+const mdk = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
+
+/** 원 일정 한 줄: 날짜, 기간(끝나는 날), 통신문끼리 날짜가 다를 때 안내, 어느 통신문에서 왔는지 */
+export function EventRow({ e }: { e: CalendarItem }) {
+  const today = kstDate(0);
+  const range = e.end_date && e.end_date !== e.date;
+  const when = e.date === today ? "오늘" : `${WD(e.date)}요일`;
+  const span = range ? `${mdk(e.date)}(${WD(e.date)}) ~ ${mdk(e.end_date!)}(${WD(e.end_date!)})` : when;
+  const titles = e.sources?.length ? e.sources.map((x) => x.document_title) : [e.document_title];
+  const from = e.conflict ? titles.slice(0, 2).join("·") : titles[0];
+  const others = Math.max(0, titles.length - (e.conflict ? 2 : 1));
+  const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
+  return (
+    <div className="rrow ev" style={{ cursor: "default" }}>
+      <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
+      <span className="rmain">
+        <b>{e.title}</b>
+        <span className={`rst${e.date === today ? " act" : ""}`}>{span}</span>
+        {diff && <span className="ev-diff">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
+        {from && <span className="ev-src">{from}{others ? ` 외 ${others}건` : ""}에서</span>}
+      </span>
+    </div>
   );
 }

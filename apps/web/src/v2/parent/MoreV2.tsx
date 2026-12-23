@@ -11,6 +11,7 @@ import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
+import { EventRow, mergeEvents } from "./Todo";
 
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
@@ -131,7 +132,7 @@ export function AlertsV2() {
 /** 원 일정: 앞으로 30일, 가정통신문에서 나온 날짜 */
 export function ScheduleV2() {
   const cal = useCalendar(kstDate(0), kstDate(30));
-  const items = cal.data ?? [];
+  const items = mergeEvents(cal.data ?? []);
   return (
     <>
       <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일, 가정통신문에서 나온 날짜예요" />
@@ -142,12 +143,7 @@ export function ScheduleV2() {
           <BState face="guide"><h3>앞으로 30일 안에 잡힌 원 일정이 없어요</h3></BState>
         ) : (
           <div className="card rlist">
-            {items.map((e) => (
-              <div key={`${e.date}-${e.title}`} className="rrow" style={{ cursor: "default" }}>
-                <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
-                <span className="rmain"><b>{e.title}</b><span className="rst">{"일월화수목금토"[new Date(`${e.date}T12:00:00Z`).getUTCDay()]}요일</span></span>
-              </div>
-            ))}
+            {items.map((e) => <EventRow key={`${e.date}-${e.title}`} e={e} />)}
           </div>
         )}
       </main>

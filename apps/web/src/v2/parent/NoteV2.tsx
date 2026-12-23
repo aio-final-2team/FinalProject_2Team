@@ -5,9 +5,9 @@ import { Link, useParams } from "react-router";
 import { useSuppliesCheck } from "@/api/notes";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import PhotoViewer from "@/v2/live/PhotoViewer";
-import { itemLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
+import { itemLabel, nameI, noMd, type DailyNote, type NoteItem } from "@/domain/notes";
 import { BackTop } from "./ParentV2Layout";
-import { hm, md, useChild, useNotesOn } from "./data";
+import { hm, md, useChild, useMealPhoto, useNotesOn } from "./data";
 import { BState } from "./BState";
 
 const ORDER = ["day", "child", "medication", "pickup", "meal", "supplies"];
@@ -48,6 +48,8 @@ export default function NoteV2() {
                   ) : (
                     <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>
                   )}
+                  {i.key === "meal" && <MealPhotoOf date={note.note_date} />}
+                  <SourceLine i={i} />
                 </div>
               ))}
               {check.isError && <p className="err">챙겼다고 알리지 못했어요. 다시 눌러 주세요.</p>}
@@ -76,6 +78,29 @@ function NotePhotos({ photos }: { photos: NonNullable<DailyNote["photos"]> }) {
         ))}
       </div>
       {view !== null && <PhotoViewer photos={photos.map((p) => ({ id: p.photo_id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} caption={photos[view]?.caption || undefined} />}
+    </>
+  );
+}
+
+/** 식단·준비물이 어느 가정통신문에서 왔는지(학부모는 통신문 원문을 열 수 없어 제목만) */
+function SourceLine({ i }: { i: NoteItem }) {
+  const t = i.source?.type === "document" ? i.source.document_title : null;
+  return t ? <p className="ev-src" style={{ margin: 0 }}>{t}에서</p> : null;
+}
+
+/** 그날 급식 참고 사진 1장. 누르면 크게 본다. 사진이 없거나 못 불러오면 아무것도 그리지 않는다 */
+function MealPhotoOf({ date }: { date: string }) {
+  const q = useMealPhoto(date);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return null;
+  const p = q.data;
+  const alt = p.main_dish ? `급식 사진: ${p.main_dish}` : "급식 사진";
+  return (
+    <>
+      <button type="button" className="nmeal" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`}>
+        <AuthPhoto photo={p} alt={alt} className="photo" />
+      </button>
+      {open && <PhotoViewer photos={[{ id: `meal-${p.meal_date}`, file_url: p.file_url }]} start={0} onClose={() => setOpen(false)} name={() => ""} caption={p.main_dish ? `오늘 급식 · ${p.main_dish}` : "오늘 급식"} />}
     </>
   );
 }
