@@ -6,7 +6,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { api, ApiError } from "./client";
 import type { RequestDetail, StaffRequest } from "./requests";
 
-export type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null };
+export type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null; recording_started_at?: string | null; expected_start_at?: string | null };
 export type Join = { room_url: string; provider: string; opens_at: string; closes_at: string };
 export type NoteContent = { summary: string; parent_concerns: string[]; agreed_actions: string[]; sensitive_mentions: string[]; follow_up_date: string | null };
 export type ConsultNote = {
@@ -42,6 +42,11 @@ export function useConsultMode(requestId?: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["request", requestId] }),
   });
 }
+
+/** 녹음 켜고 끄기(담임만). 켜면 서버가 보호자에게도 알리고, 예약의 recording_started_at이 켠 시각이 된다 */
+export const useRecordingStatus = (bookingId: string) => useMutation({
+  mutationFn: (recording: boolean) => api<{ recording_started_at: string | null }>(`/api/v1/consultations/${bookingId}/recording-status`, { method: "POST", body: JSON.stringify({ recording }) }),
+});
 
 export const useConsultJoin = () => useMutation({ mutationFn: (bookingId: string) => api<Join>(`/api/v1/consultations/${bookingId}/join`, { method: "POST" }) });
 

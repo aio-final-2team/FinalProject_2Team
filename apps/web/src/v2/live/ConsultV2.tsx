@@ -1,7 +1,7 @@
 /* 선생님 v2 상담 (12/22 성주 "학부모랑 비슷하게 바로 만들어" → "흐름 맞춰줘").
    캔버스 '상담·화상상담'(483ZvnvsAgRSB9Qyx3tamn) 흐름 그대로:
    상담 목록(오늘 상담 큰 카드 → 할 일 → 예정 → 지난 상담) → 들어가기 전 → 화상 중(Video-T) → 끝난 뒤 녹음 올리기(After-T) → 기록 확인·확정.
-   API는 팀 서버 그대로(예약 담임 본인만). 녹음 시작·끝 표시는 서버 API가 없어서 넣지 않았다(녹음은 따로 해서 끝난 뒤 올린다).
+   API는 팀 서버 그대로(예약 담임 본인만). 12/23 화상 중 [녹음 시작·멈춤]은 POST recording-status로 보호자 화면에도 알린다(녹음 파일은 끝난 뒤 올린다).
    12/22 성주 결정: 녹음 안 한 상담은 할 일 아님(끝난 일), 녹음 안내는 상담 화면 처음에, 늦어짐은 다음 보호자에게 알림·화상 안에선 둘 다 같은 띠,
    밀린 상담은 선생님이 다시 잡기, 취소는 이유 필수, '맞는 시간 없음'이면 원하는 때 한 줄. */
 import { AGENT } from "@/domain/agentNames";
@@ -11,7 +11,7 @@ import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useConsultDelay } from "@/api/requests";
 import { useNotifications } from "@/api/notifications";
-import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useUploadRecording, type Booking, type ConsultNote, type Join, type NoteContent } from "@/api/consult";
+import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, type Booking, type ConsultNote, type Join, type NoteContent } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { AiNote, OnLine, OnState } from "./OnState";
@@ -357,7 +357,7 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
       {!again && (
         <div className="list">
           <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>카메라·마이크</b><span className="fn">들어가면 사용을 물어봐요. 허용해 주세요.</span></p>
-          <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>녹음</b><span className="fn">들어가면 보호자 화면에 '기록을 위해 녹음해요' 안내가 먼저 떠요. 녹음은 따로 해 두고 끝난 뒤 올려 주세요.</span></p>
+          <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>녹음</b><span className="fn">녹음하려면 들어간 뒤 [녹음 시작]을 눌러 주세요. 켜 둔 동안 보호자 화면에도 '녹음 중'이 떠요. 녹음 파일은 끝난 뒤 올려요.</span></p>
         </div>
       )}
       <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={() => join.mutate(b.id, { onSuccess: onJoin })}>
@@ -437,9 +437,18 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
   const end = new Date(extendedTo ?? b.period.end).getTime();
   const left = Math.ceil((end - now) / MIN);
   const [sheet, setSheet] = useState<"delay" | "leave" | null>(null);
-  /* 녹음 안내(12/22 성주): 들어오면 처음에 띄운다. 보호자 화면에도 같은 안내가 뜬다(학부모 상담 방) */
-  const [notice, setNotice] = useState(true);
-  useEffect(() => { const h = setTimeout(() => setNotice(false), 12_000); return () => clearTimeout(h); }, []);
+  /* 12/23 #681 1번(태웅님): 녹음은 선생님이 [녹음 시작]을 눌러야 켜진다(recording-status). 켜져 있을 때만 위에 '녹음 중'을 보이고,
+     보호자 화면에도 같은 때만 안내가 뜬다. 녹음하지 않으면 녹음 안내는 어디에도 없다 */
+  const [recSince, setRecSince] = useState<string | null>(b.recording_started_at ?? null);
+  const [recErr, setRecErr] = useState("");
+  const rec = useRecordingStatus(b.id);
+  const toggleRec = () => {
+    setRecErr("");
+    rec.mutate(!recSince, {
+      onSuccess: (r) => setRecSince(r.recording_started_at),
+      onError: (e) => setRecErr(e instanceof ApiError && e.status === 422 ? "보호자의 AI 기록 동의가 없어 녹음을 켤 수 없어요." : e instanceof ApiError && e.status === 409 ? "지금은 녹음을 켤 수 없어요. 상담 시간을 확인해 주세요." : "녹음 상태를 바꾸지 못했어요. 다시 눌러 주세요."),
+    });
+  };
   useEffect(() => {
     document.documentElement.classList.add("v2-call");
     return () => document.documentElement.classList.remove("v2-call");
@@ -454,10 +463,9 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
           <b style={{ fontSize: 16 }}>{child ? `${child} 보호자` : "보호자"}</b>
           <span className="num" style={{ fontSize: 13, color: "#C9D3E6" }}>{hm(b.period.start)} ~ {hmShort(extendedTo ?? b.period.end)} · {left > 0 ? `${left}분 남았어요` : "끝날 시간이 지났어요"}</span>
         </span>
-        <div style={{ display: "flex", justifyContent: "center" }}>
-          {notice
-            ? <span className="cs-in">{pill("rgba(255,255,255,.14)", "#fff", <>{Ico.mic}기록을 위해 녹음해요 · 보호자 화면에도 떠요<button type="button" aria-label="녹음 안내 닫기" onClick={() => setNotice(false)} style={{ border: 0, background: "none", padding: 0, color: "#C9D3E6", font: "inherit", cursor: "pointer" }}>닫기</button></>)}</span>
-            : extendedTo
+        <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 8 }}>
+          {recSince && <span className="cs-in">{pill("rgba(229,72,77,.18)", "#fff", <><span className="rec-dot" aria-hidden />녹음 중 · 보호자 화면에도 떠요</>)}</span>}
+          {extendedTo
             ? <span className="cs-pop" key={extendedTo}>{pill("#E3EAFD", "#1E3FAE", <>{`${hk(extendedTo)}까지 이어서 상담해요`}<button type="button" onClick={() => setSheet("delay")} style={{ border: 0, background: "none", padding: 0, font: "inherit", fontWeight: 700, color: "#2449C9", textDecoration: "underline", cursor: "pointer" }}>바꾸기</button></>)}</span>
             : left <= 10
               ? pill("#fff", "#0B1F3A", <>끝나기 10분 전이에요<button type="button" onClick={() => setSheet("delay")} style={{ border: 0, background: "none", padding: 0, font: "inherit", fontWeight: 700, color: "#2449C9", textDecoration: "underline", cursor: "pointer" }}>늦어짐 알리기</button></>)
@@ -466,9 +474,16 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
       </div>
       <iframe src={room.room_url} title="화상 상담" allow="camera; microphone; fullscreen; display-capture; autoplay" style={{ flex: 1, width: "100%", border: 0, background: "#0E1522" }} />
       <div style={{ padding: "14px 16px calc(24px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        {recErr && <p role="alert" style={{ fontSize: 13, color: "#FFB4B6", textAlign: "center" }}>{recErr}</p>}
+        <div style={{ display: "flex", gap: 28, justifyContent: "center" }}>
+        <button type="button" onClick={toggleRec} disabled={rec.isPending} aria-pressed={!!recSince} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#fff", fontSize: 12, fontWeight: 600 }}>
+          <span style={{ width: 56, height: 56, borderRadius: "50%", background: recSince ? "#fff" : "rgba(255,255,255,.14)", color: recSince ? "#E5484D" : "#fff", display: "grid", placeItems: "center", transition: "background .18s, color .18s" }}>{recSince ? <span style={{ width: 18, height: 18, borderRadius: 4, background: "#E5484D" }} /> : Ico.mic}</span>
+          {rec.isPending ? "바꾸는 중" : recSince ? "녹음 멈춤" : "녹음 시작"}
+        </button>
         <button type="button" onClick={() => setSheet("leave")} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#fff", fontSize: 12, fontWeight: 600 }}>
           <span style={{ width: 56, height: 56, borderRadius: "50%", background: "#E5484D", display: "grid", placeItems: "center" }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 15.5c5-4.6 13-4.6 18 0l-2.4 2.4-3.4-1.5v-2.6a11 11 0 0 0-6.4 0v2.6l-3.4 1.5z" /></svg></span>나가기
         </button>
+        </div>
         <a href={room.room_url} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: "#C9D3E6", textDecoration: "underline" }}>화면이 안 보이면 새 창으로 열기</a>
       </div>
       {sheet && (

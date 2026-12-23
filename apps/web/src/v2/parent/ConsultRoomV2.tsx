@@ -10,12 +10,14 @@ import guideUrl from "@/assets/brand/buddy-guide.svg";
 import doneUrl from "@/assets/brand/buddy-done.svg";
 import { BackTop, Ic } from "./ParentV2Layout";
 
-type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video" };
+type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null; expected_start_at?: string | null; recording_started_at?: string | null };
 type Join = { room_url: string; provider: "mock" | "jitsi"; opens_at: string; closes_at: string };
 
 const MIN = 60_000;
 /** 앱(Capacitor)인지 브라우저인지: 권한 다시 켜는 길이 달라서 안내를 나눈다 */
 const NATIVE = !!(globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
+/** 선생님 화면과 같은 꼴: "4시 30분", 정각이면 "4시" */
+const hk = (iso: string) => { const d = new Date(iso), m = d.getMinutes(); return `${d.getHours() % 12 || 12}시${m ? ` ${m}분` : ""}`; };
 const t = (iso: string | number) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", hour12: true });
 const day = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "오늘" : new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" }));
 
@@ -61,7 +63,8 @@ export function ConsultRoomV2() {
 
 function InPerson({ b, title, requestId, back }: { b: Booking; title: string; requestId: string; back: { to: string; label: string } }) {
   const now = useNow();
-  const past = now > new Date(b.period.end).getTime();
+  const endIso = b.expected_end_at ?? b.period.end; /* 12/23 늦어짐: 서버가 준 끝 시각을 따른다 */
+  const past = now > new Date(endIso).getTime();
   return (
     <>
       <BackTop {...back} title={title} sub={past ? "상담 · 시간 지남" : "상담 · 예약 확정"} />
@@ -69,10 +72,11 @@ function InPerson({ b, title, requestId, back }: { b: Booking; title: string; re
         <section className="card cbig">
           <p className="cday">{day(b.period.start)}</p>
           <p className="ctime">{t(b.period.start)}</p>
-          <p className="muted">{t(b.period.end)}까지</p>
+          <p className="muted">{t(endIso)}까지</p>
           <div className="ckv"><span>방식</span><b>대면</b></div>
           {b.room && <div className="ckv"><span>장소</span><b>{b.room}</b></div>}
         </section>
+        {!past && b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {hk(b.expected_start_at)}쯤 시작해요</p>}
         {past
           ? <><p className="cnote">상담 시간이 지났어요. 더 할 말이 있으면 이 상담에 이어서 남겨 주세요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link></>
           : <><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link></>}
@@ -84,7 +88,7 @@ function InPerson({ b, title, requestId, back }: { b: Booking; title: string; re
 function Video({ b, title, requestId, back }: { b: Booking; title: string; requestId: string; back: { to: string; label: string } }) {
   const now = useNow();
   const start = new Date(b.period.start).getTime();
-  const end = new Date(b.period.end).getTime();
+  const end = new Date(b.expected_end_at ?? b.period.end).getTime(); /* 12/23 늦어짐: 서버가 준 끝 시각 */
   const opens = start - 10 * MIN;
   const closes = end + 30 * MIN;
   const [denied, setDenied] = useState(false);
@@ -98,7 +102,7 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
     join.mutate(undefined, { onSuccess: setRoom });
   };
 
-  if (room) return <Call room={room} start={start} end={end} onLeave={() => setRoom(null)} />;
+  if (room) return <Call room={room} start={start} end={end} extendedTo={b.expected_end_at ?? null} recording={!!b.recording_started_at} onLeave={() => setRoom(null)} />;
 
   const sub = `${day(b.period.start)} ${t(start)} ~ ${t(end)}`;
   const talk = <Link className="cbtn link" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link>;
@@ -145,7 +149,10 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
           <p className="crow"><b>카메라와 마이크</b><span>들어가면 사용을 물어봐요. 허용해 주세요.</span></p>
           <p className="crow"><b>조용한 곳</b><span>이어폰을 쓰면 더 잘 들려요.</span></p>
           <p className="crow"><b>와이파이</b><span>데이터로도 되지만 끊길 수 있어요.</span></p>
+          {/* 12/23 #681 1번: 녹음 줄은 선생님이 녹음을 켰을 때만(recording_started_at). 녹음하지 않으면 줄도 없다 */}
+          {b.recording_started_at && <p className="crow"><b>녹음</b><span>선생님이 기록을 위해 녹음하고 있어요.</span></p>}
         </section>
+        {b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {hk(b.expected_start_at)}쯤 시작해요</p>}
         <p className="cnote">상담이 끝나고 30분까지 다시 들어올 수 있어요</p>
         <div className="cbar">
           {early
@@ -161,7 +168,10 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
 }
 
 /** 화상 중: 방 주소를 앱 안에 띄우고, 위에 남은 시간과 '끝나기 10분 전' 띠 하나만 둔다 */
-function Call({ room, start, end, onLeave }: { room: Join; start: number; end: number; onLeave: () => void }) {
+function Call({ room, start, end, extendedTo, recording, onLeave }: { room: Join; start: number; end: number; extendedTo: string | null; recording: boolean; onLeave: () => void }) {
+  /* 12/23 #681 1번: 선생님이 녹음을 켠 동안만 띠를 보인다. 닫으면 접고, 다시 켜지면 또 보인다(요청 상세 15초 새로고침) */
+  const [recHidden, setRecHidden] = useState(false);
+  useEffect(() => { if (!recording) setRecHidden(false); }, [recording]);
   const now = useNow(15_000);
   const left = Math.ceil((end - now) / MIN);
   const ending = now >= start && left > 0 && left <= 10;
@@ -183,7 +193,10 @@ function Call({ room, start, end, onLeave }: { room: Join; start: number; end: n
         <div><b>화상 상담</b><span>{left > 0 ? `${left}분 남았어요` : "끝날 시간이 지났어요"}</span></div>
         <button type="button" className="cleave" onClick={() => setAsk(true)}>나가기</button>
       </header>
-      {ending && !lost && <p className="cchip" role="status">끝나기 10분 전이에요</p>}
+      {!lost && (recording && !recHidden
+        ? <p className="cchip" role="status"><span className="rec-dot" aria-hidden />선생님이 기록을 위해 녹음해요<button type="button" className="cchip-x" aria-label="녹음 안내 닫기" onClick={() => setRecHidden(true)}>✕</button></p>
+        : extendedTo ? <p className="cchip" role="status">{hk(extendedTo)}까지 이어서 상담해요</p>
+        : ending ? <p className="cchip" role="status">끝나기 10분 전이에요</p> : null)}
       {lost
         ? <section className="clost" role="alert">
             <img src={guideUrl} alt="" width={72} height={72} />

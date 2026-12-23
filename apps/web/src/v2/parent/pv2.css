@@ -602,7 +602,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .ccall-top b{font-size:16px}
 .pv2 .ccall-top span{font-size:13px;color:#C9D3E6}
 .pv2 .cleave{height:40px;padding:0 16px;border:0;border-radius:999px;background:#E5484D;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-.pv2 .cchip{align-self:center;margin:0 0 8px;height:34px;padding:0 14px;border-radius:999px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;display:inline-flex;align-items:center}
+.pv2 .cchip{gap:8px;animation:pv2-drop .2s ease-out;align-self:center;margin:0 0 8px;height:34px;padding:0 14px;border-radius:999px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;display:inline-flex;align-items:center}
 .pv2 .cframe{flex:1;width:100%;border:0;background:#141C2B}
 .pv2 .copen{padding:10px 16px calc(10px + env(safe-area-inset-bottom));text-align:center;color:#C9D3E6;font-size:13px}
 .pv2 .cbtn.danger{background:#E5484D;color:#fff;font-family:var(--display);font-size:17px}
@@ -694,3 +694,8 @@ html.pv2-on [data-theme-toggle]{display:none}
 @media (min-width:1240px){.pv2.has-rail .top,.pv2.has-rail .body,.pv2.has-rail .hero-in{max-width:680px}}
 @media (min-width:1240px){.pv2.wide .top,.pv2.wide .body{max-width:680px}}
 .pv2 h2.sec{justify-content:flex-start;align-items:baseline}
+
+.pv2 .cchip-x{border:0;background:none;padding:0 0 0 4px;min-width:28px;height:28px;color:var(--ink2);font-size:13px}
+.pv2 .rec-dot{width:8px;height:8px;border-radius:50%;background:#E5484D;animation:pv2-rec 1.6s ease-in-out infinite}
+@keyframes pv2-rec{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.pv2 .rec-dot,.pv2 .cchip{animation:none}}
