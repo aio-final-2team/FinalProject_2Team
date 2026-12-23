@@ -6,6 +6,7 @@ import { useStaffAsk } from "@/api/staff";
 import { useSession } from "@/app/session";
 import { Chev, Send } from "./Icons";
 import { EditField, EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
+import { useSheetBack } from "@/components/useSheetBack";
 import "./AskV2.css";
 
 /**
@@ -387,6 +388,7 @@ const TITLE: Record<Task, string> = { today: "오늘 일정", left: "남은 업�
  * 보내기·승인은 선생님이 누를 때만 하고, 끝나면 대화에 온의 한 줄로 남긴다.
  */
 function TaskSheet({ task, onClose, onDone }: { task: Task; onClose: () => void; onDone: (log: string) => void }) {
+  useSheetBack(true, onClose);
   const dialog = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -584,7 +586,7 @@ function CardBody({ c, onDone }: { c: CardItem; onDone: (log: string) => void })
         /* 시간을 확정하는 카드에는 답장을 보낼 수 없다(서버 409). 받은함 글에서 확정한다 */
         <>
           <p className="fn">보호자가 고른 시간을 받은함에서 확정해 주세요.</p>
-          <Link to={`/teacher/inbox/${c.id}`} className="btn pri" style={sm}>상담 시간 확정하러 가기</Link>
+          <Link to={`/teacher/inbox/${c.id}`} replace className="btn pri" style={sm}>상담 시간 확정하러 가기</Link>
         </>
       ) : draft ? (
         <>
