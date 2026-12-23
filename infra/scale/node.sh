@@ -51,6 +51,7 @@ while :; do
         log "배포나 복원 중이라 하던 일을 마치고 멈춰요"
         (cd "$app" && stop) && up=0
     fi
-    if (( SECONDS - seen >= 600 )); then log "기본 서버가 10분째 안 보여 꺼요"; systemctl poweroff; exit; fi
+    # 이미지를 만드느라 10분이 넘게 지났을 수 있어서, 끄기 전에 한 번 더 봐요.
+    if (( SECONDS - seen >= 600 )) && ! timeout 20 stat "$share/app" >/dev/null 2>&1; then log "기본 서버가 10분째 안 보여 꺼요"; systemctl poweroff; exit; fi
     sleep 5
 done
