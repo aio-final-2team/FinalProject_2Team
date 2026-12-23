@@ -1,5 +1,7 @@
 """민감한 아이 정보를 묻는 문의. 코드가 기록을 열어 담임 카드에 싣고 내용은 어느 AI에도 보내지 않는다."""
 
+from datetime import date
+
 from agents.graphs import answer as writing
 from app.core.constants import CARE_NOTE_CATEGORIES, CARE_REQUEST_TYPES
 from app.modules.daily_notes import ports as notes
@@ -13,8 +15,6 @@ TOOLS = {"child_records": "daily_record", "daily_notes": "daily_note", "care": "
 
 def opened(sources):
     """접수 AI가 고른 조회의 (자료, 날짜). 비어 있던 조회도 날짜는 남아 있다."""
-    from datetime import date
-
     found = set()
     for source in sources:
         if source.get("tool") in CHILD_TOOLS and source.get("date"):
@@ -53,9 +53,4 @@ def reply(conn, scope, req, kind, sources):
             f"{when} 관찰 기록과 알림장이 없어요. 확인한 내용을 직접 써 주세요."))
         result.update(no_evidence=not titles, check_result={
             "passed": False, "issues": [{"field": "민감정보", "problem": problem}], "attempt": 0})
-    parts = [f"{row['title']}\n{row['quote']}" for row in rows]
-    if memos:
-        parts.append(titles[-1] + "\n" + "\n".join(f"{m['category']}: {m['content']}" for m in memos))
-    if parts:
-        result["teacher_note"] = "\n\n".join(parts)
     return result

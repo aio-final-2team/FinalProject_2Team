@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from agents.graphs.answer import NO_ANSWER, draft_answer
+from agents.graphs.answer import LEFT_OUT, NO_ANSWER, draft_answer
 from agents.llm import ModelError
 
 CHUNK = {"chunk_id": 1, "content": "겨울방학: 12월 24일부터", "score": 0.9,
@@ -398,6 +398,20 @@ def test_only_care_requests_are_answered_without_models():
     result = draft_answer("약 먹었나요?", lambda kind, _: [CARE] if kind == "notice" else [], writer, checker)
     assert (result["text"], result["no_evidence"]) == (CARE["line"], False)
     assert not writer.payloads and not checker.payloads
+    assert result["check_result"]["issues"] == [LEFT_OUT] and not result["check_result"]["passed"]
+
+
+def test_teacher_is_told_when_only_the_care_line_is_answered():
+    def ask(**written):
+        return draft_answer("약 먹었나요? 방학은 언제고 버스는 오나요?", lambda kind, _: [CARE, CHUNK] if kind == "notice" else [],
+                            Writer(written), Checker())
+
+    empty = ask(text="", evidence=[], no_evidence=True)
+    assert empty["text"] == CARE["line"] and LEFT_OUT in empty["check_result"]["issues"] and not empty["check_result"]["passed"]
+    quote = [{"chunk_id": 1, "quote": "12월 24일부터"}]
+    part = ask(text="12월 24일부터예요.", evidence=quote, no_evidence=True, partial=True, unanswered=["버스"],
+               facts=[{"text": "12월 24일부터예요.", "evidence": quote}])
+    assert part["text"].startswith(CARE["line"]) and "‘버스’에 대해서는 자료에서 확인하지 못했어요" in part["text"]
 
 
 LINES = {"chunk_id": 2, "content": "1. 아침 체온이 37.5℃ 이상이면 등원하지 않습니다.\n2. 열이 내려도 하루는 쉽니다.\n"

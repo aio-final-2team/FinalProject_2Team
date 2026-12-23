@@ -90,10 +90,11 @@ def test_records_and_memos_are_for_the_teacher_only(seeded_db, sent):
         records(conn)
     result, card = ask(seeded_db, "[TEST] 오늘 아픈 데는 없었나요?", {"child_info": "other"})
     assert not sent and not result.holds and not card["draft"].get("text") and not card["draft"]["no_evidence"]
-    assert RECORD in card["draft"]["teacher_note"] and "알레르기: 견과류를 못 먹어요" in card["draft"]["teacher_note"]
+    assert "견과류" not in json.dumps(dict(card), ensure_ascii=False, default=str) and "teacher_note" not in card["draft"]
     detail = card_views.detail(users.get_user(seed.TEACHER), card["id"])
     assert detail["evidence"][0]["quote"] == RECORD and not detail["warnings"]
-    assert "관찰 기록" in detail["card"]["check_result"]["issues"][0]["problem"]
+    problem = detail["card"]["check_result"]["issues"][0]["problem"]
+    assert "관찰 기록" in problem and "돌봄 메모에 기록이 있어요" in problem
 
 
 def test_no_record_is_said_to_be_missing(seeded_db, sent):

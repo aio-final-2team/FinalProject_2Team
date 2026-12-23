@@ -93,6 +93,7 @@ CARE_NOTE = "투약·귀가 요청 기록을 보고 서버가 쓴 글이에요."
 SEARCH_FAILED = "원 자료를 찾는 중에 오류가 나서 AI가 답을 쓰지 못했어요."
 NOTHING_FOUND = "원 자료에서 이 질문과 관련된 내용을 하나도 찾지 못했어요."
 WRITE_FAILED = "AI가 답을 쓰는 중에 오류가 나서 끝내지 못했어요."
+LEFT_OUT = {"field": "누락", "problem": "나머지 질문은 원 자료에서 근거를 찾지 못했어요. 확인한 내용을 덧붙여 주세요."}
 
 
 def personal_entry(chunk):
@@ -112,8 +113,11 @@ def with_care(result, chunks):
     if result.get("conflict"):
         note = "\n".join(filter(None, (own["text"], result.get("teacher_note"))))
         return {**result, "evidence": result["evidence"] + own["evidence"], "teacher_note": note}
+    check = {**result["check_result"], "note": CARE_NOTE}
+    if result.get("no_evidence") and not result.get("partial"):  # 상태 줄만 보고 그대로 보내지 않게 담임에게 알린다
+        check.update(passed=False, issues=[*check["issues"], LEFT_OUT])
     return {**result, "text": "\n".join(filter(None, (own["text"], card_text(result)))), "no_evidence": False, "partial": False,
-            "evidence": result["evidence"] + own["evidence"], "check_result": {**result["check_result"], "note": CARE_NOTE}}
+            "evidence": result["evidence"] + own["evidence"], "check_result": check}
 
 
 def fallback(trace, problem="자료 답변을 확인하지 못했어요."):
@@ -482,7 +486,8 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         return with_care(result, care) if care else result
 
     if not without_care(candidates or ()):
-        return {**(care_result(care) if care else fallback(trace, NOTHING_FOUND)), "trace": [*trace, "end"], **(meta or {})}
+        # 민감하다고 표시된 문의는 여기 오지 않는다. 투약·귀가 기록만 찾았으면 묻던 다른 내용이 남았을 수 있다.
+        return done({**fallback(trace), "check_result": _check_result(False, [], 0)} if care else fallback(trace, NOTHING_FOUND))
     candidates = _model_candidates(candidates)
     common = _common(today, who)
     write_prompt = (common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
