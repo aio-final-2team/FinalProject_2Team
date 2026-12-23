@@ -342,6 +342,12 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           </CheckLine>
         );
       })()}
+      {!director && isOpen && c.teacherNote && (
+        <div className="grid gap-1 rounded-2xl bg-card px-4 py-3">
+          <p className="text-footnote font-bold text-ink2">AI 메모(확인 전)</p>
+          <p className="whitespace-pre-line text-callout text-ink text-pretty">{c.teacherNote}</p>
+        </div>
+      )}
 
       {reopened && (
         <Section title="지난 답">

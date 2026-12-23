@@ -17,7 +17,7 @@ import { AiNote, OnState, Who } from "./OnState";
  * 12/21: 상담 시간 후보(parent_choices)가 있으면 답장 대신 시간을 골라 확정한다(POST /cards/{id}/bookings, 팀 받은함과 같은 동작).
  */
 type Detail = {
-  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null };
+  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null };
   request: { id?: string; type: string; child_name: string } | null;
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
@@ -127,7 +127,7 @@ export default function ThreadV2() {
     : flagged ? "보내기 전에 확인할 것이 있어요"
     : review ? reasonText(review.reason).replace(/[.。]\s*$/, "")
     : "초안을 확인하고 보내 주세요";
-  const why = waitingParent || choices.length ? "" : !originalDraft ? "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : flagged ? warnText : "";
+  const why = waitingParent || choices.length ? "" : !originalDraft ? warnText || "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : flagged ? warnText : "";
   const hint = waitingParent ? "보호자가 시간을 고르면 여기에서 확정할 수 있어요."
     : choices.length ? `보호자가 고른 시간 ${choices.length}개예요. 고른 뒤 아래 확정을 눌러 주세요.`
     : originalDraft ? "아래 입력창에서 바로 고칠 수 있고, 보내기를 눌러야 보호자에게 가요."
@@ -175,6 +175,8 @@ export default function ThreadV2() {
         <AiNote who={who}>
           <p className="ask">{ask}</p>
           {why && <span className="l2 w">{why}</span>}
+          {/* 검사를 거치지 않은 글이라 이름을 따로 붙인다. 선생님만 보고 답장 칸에는 넣지 않는다 */}
+          {!sentDone && d.card.draft.teacher_note && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>AI 메모(확인 전)</b><br />{d.card.draft.teacher_note}</span>}
           {choices.length > 0 && (
             <div className="slots" role="radiogroup" aria-label="보호자가 고른 시간">
               {choices.map((c) => (
