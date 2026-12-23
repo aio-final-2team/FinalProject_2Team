@@ -219,10 +219,10 @@ class Batch(note_audit.Batch):
                     dict(org=self.org_id, child=child, note=str(note), pending=self.pending))
 
 
-def suggest(user, classroom_id, body, photos, records, names, skipped=()):
+def suggest(user, classroom_id, body, photos, names, skipped=()):
     start = monotonic()
     with ai_runs.ai_run("photo_activity", "suggest", org_id=user.org_id, target_type="classroom", target_id=classroom_id):
-        result, provider = note_activities.suggest(body, photos, records, names, skipped)
+        result, provider = note_activities.suggest(body, photos, names, skipped)
     if not _uses_photo_model(provider):
         return result, provider, {}
     # shortcut: 직접 작성(manual_switch)은 웹의 선택 신호를 받기 전까지 미관측이라 키를 넣지 않는다.
