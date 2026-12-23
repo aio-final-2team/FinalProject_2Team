@@ -173,7 +173,7 @@ export const router = createBrowserRouter([
       { path: "old/class/:id", element: <DocumentPage /> },
       { path: "care", element: <V2Frame><CareV2 /></V2Frame> },
       { path: "old/care", element: <CarePage /> },
-      { path: "feed", element: <V2Frame><FeedV2 /></V2Frame> }, /* 12/21 v2 반 피드 */
+      { path: "feed", element: <V2Frame><FeedV2 /></V2Frame> }, /* 12/21 v2 반 피드 → 12/23 원 소식(선생님은 반 피드를 열 수 없음) */
       { path: "memory", element: <V2Frame><MemoryV2 /></V2Frame> },
       { path: "old/memory", element: <MemoryPage /> },
       { path: "calendar", element: <V2Frame><CalendarV2 /></V2Frame> },
