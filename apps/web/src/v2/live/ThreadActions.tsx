@@ -175,6 +175,15 @@ export function MoreMenu({ items }: { items: { label: string; sub?: string; dang
     document.addEventListener("pointerdown", off); window.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", off); window.removeEventListener("keydown", esc); };
   }, [open]);
+  useSheetBack(open, () => setOpen(false)); /* 휴대폰 뒤로 가기는 글을 나가지 않고 이 메뉴만 닫는다 */
+  /* 메뉴가 쌓아 둔 기록 칸을 되돌린 다음에 항목을 실행한다. 바로 실행하면 항목이 여는 시트의 기록 칸과 겹쳐 시트가 곧바로 닫힌다 */
+  const pick = (run: () => void) => {
+    let done = false;
+    const go = () => { if (done) return; done = true; window.removeEventListener("popstate", go); window.clearTimeout(t); run(); };
+    const t = window.setTimeout(go, 400);
+    window.addEventListener("popstate", go);
+    setOpen(false);
+  };
   if (!items.length) return null;
   return (
     <div ref={ref} style={{ position: "relative", flex: "none" }}>
@@ -184,7 +193,7 @@ export function MoreMenu({ items }: { items: { label: string; sub?: string; dang
       {open && (
         <div className="mmenu" role="menu">
           {items.map((it) => (
-            <button key={it.label} type="button" role="menuitem" disabled={it.disabled} className={it.danger ? "d" : ""} onClick={() => { setOpen(false); it.onClick(); }}>
+            <button key={it.label} type="button" role="menuitem" disabled={it.disabled} className={it.danger ? "d" : ""} onClick={() => pick(it.onClick)}>
               {it.label}{it.sub && <small>{it.sub}</small>}
             </button>
           ))}

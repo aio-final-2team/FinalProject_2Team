@@ -1,5 +1,6 @@
 """커밋된 A 배정만 실행한다. 분류와 각 항목은 독립된 선점·저장 단위다."""
 
+import json
 import logging
 import os
 from concurrent.futures import Future, ThreadPoolExecutor, wait
@@ -137,7 +138,14 @@ def _request(conn, event, *, lock=False):
     latest = latest_parent_version(messages)
     if latest != event.input_version or req["status"] in ("completed", "rejected"):
         return None, ""
-    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest])
+    # 답을 다 받은 뒤 이어 쓴 글은 접수와 같은 거래에서 되돌림 기록을 남긴다(requests.parent_message). 시각이 같다.
+    reopened_at = conn.scalar(text("""
+        SELECT max(created_at) FROM events WHERE request_id=:id AND org_id=:org AND action='returned'
+          AND actor_type='user' AND from_status='sent_or_booked'
+    """), dict(id=rid, org=org))
+    reopened = reopened_at and next((m["id"] for m in messages
+                                     if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
+    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened)
 
 
 def _incident(conn, row):
@@ -372,6 +380,10 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
+            if getattr(self.body, "answered", 0):
+                system += supervisor.OPEN_TEXT_RULE
+                user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
+                                       untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
         with audit.incident_run(self.event, "supervisor"):
             return supervisor.request_model(self.event).json(system, user)
 

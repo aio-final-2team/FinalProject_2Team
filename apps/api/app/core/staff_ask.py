@@ -1,10 +1,13 @@
 """[제안] 기존 문의 답변의 인용 검증·가리기를 교직원 질문에도 적용해요."""
 
+from datetime import datetime
+
 from agents.graphs import answer as graph
 from agents.ask import About, Door
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
+from app.core.schedule import KST
 from app.modules.documents.tools import StaffToolbox
 
 
@@ -41,7 +44,30 @@ def task_answer(tasks):
     return f"위의 {buttons} 버튼에서 바로 볼 수 있어요."
 
 
-def respond(question, search, sources, writer=None, checker=None, names=()):
+CARE_LABELS = {"medication": "투약", "pickup": "귀가"}
+CARE_SHOWN = 10
+
+
+def care_answer(requests):
+    """투약·귀가는 민감정보라 AI에 보내지 않아요. AI는 이 질문이라는 것만 고르고, 답은 요청 기록으로 코드가 써요."""
+    parts, today = [], datetime.now(KST).date()
+    for kind, label in CARE_LABELS.items():
+        rows = [row for row in requests if row["type"] == kind]
+        rows.sort(key=lambda row: (row.get(f"{kind}_time") or "99", row["created_at"]))
+        lines = []
+        for row in rows[:CARE_SHOWN]:
+            asked = row["created_at"].astimezone(KST).date()
+            facts = [row["child_name"], row.get(f"{kind}_time"), f"“{row['title']}”",
+                     None if asked == today else f"{asked.month}월 {asked.day}일 접수",
+                     "확인 전" if row["status"] == "received" else "확인함, 아직 완료 전"]
+            lines.append("· " + " · ".join(fact for fact in facts if fact))
+        if len(rows) > CARE_SHOWN:
+            lines.append(f"· 외 {len(rows) - CARE_SHOWN}건")
+        parts.append("\n".join([f"{label} {len(rows)}건", *lines]) if rows else f"아직 안 끝난 {label} 요청은 없어요.")
+    return "\n\n".join(parts) + "\n\n확인과 완료는 ‘오늘 케어’ 화면에서 할 수 있어요."
+
+
+def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: []):
     def safe_search(kind, query):
         return [{k: mask_sensitive(v) if isinstance(v, str) else v for k, v in chunk.items()}
                 for chunk in search(kind, query)]
@@ -58,6 +84,15 @@ def respond(question, search, sources, writer=None, checker=None, names=()):
         raise
     except Exception as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
+    if "care" in draft.get("tasks", ()):
+        requests, others = care(), [task for task in draft["tasks"] if task != "care"]
+        if others:  # 넓게 물어 다른 카드도 골랐으면 카드를 그대로 보여 주고 투약·귀가는 건수만 앞줄에 적어요
+            counts = ", ".join(f"{label} {n}건" for kind, label in CARE_LABELS.items()
+                               if (n := sum(row["type"] == kind for row in requests)))
+            answer = (f"아직 안 끝난 {counts}도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요.\n" if counts else "") + task_answer(others)
+        else:
+            answer = care_answer(requests)
+        return {"answer": answer, "evidence": [], "conflict": False}
     if draft.get("tasks"):
         return {"answer": task_answer(draft["tasks"]), "evidence": [], "conflict": False}
     evidence = [sources[e["chunk_id"]] for e in draft["evidence"] if e["chunk_id"] in sources]

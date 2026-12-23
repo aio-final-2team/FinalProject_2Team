@@ -18,8 +18,9 @@ export const CARE_TYPE = { medication: "투약", pickup: "하원 인계" } as co
 const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16);
 const hm = (iso?: string | null) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16) : "");
 export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
-/* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 서버가 시간을 못 뽑았으면(missing_fields) '시간 확인' — 추측하지 않는다 */
-export const careWhen = (c: CareItem) => careTimeOf(c)?.trim() || ((c.missing_fields ?? []).some((f) => /_time$/.test(f)) ? "시간 확인" : "시간 없음");
+/* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 시간 칸이 비었으면 '시간 확인' — 추측하지 않는다.
+   하원 시간은 선택 칸이라 비어도 missing_fields에 없지만, 보호자 글에는 "5시에 데리러 가요"처럼 있을 수 있어 '없음'이라고 단정하지 않는다 */
+export const careWhen = (c: CareItem) => careTimeOf(c)?.trim() || "시간 확인";
 /* 정렬용 순서(표시는 안 함): 시각은 분, '점심 식후'처럼 글로 쓴 때는 끼니 순서, 시간을 모르면 맨 앞(먼저 확인) */
 const SLOT: [RegExp, number][] = [[/아침|등원/, 480], [/오전/, 600], [/점심/, 720], [/오후/, 840], [/간식/, 900], [/하원/, 960], [/저녁/, 1080]];
 export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = clockMinutes(t); if (m !== null) return m; const s = t && SLOT.find(([r]) => r.test(t)); return s ? s[1] + 1 : t ? 1500 : -1; };

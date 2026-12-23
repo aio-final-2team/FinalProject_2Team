@@ -195,6 +195,33 @@ def test_new_input_during_writing_discards_old_version(seeded_db, monkeypatch):
         assert conn.scalars(text("SELECT kind FROM cards WHERE request_id=:id"), dict(id=rid)).all() == ["director_report"]
 
 
+def test_follow_up_after_answer_starts_from_the_new_message(seeded_db):
+    """답을 다 받고 이어 쓴 글은 앞 질문을 다시 할 일로 만들지 않아요. 답을 기다리는 동안 더 쓴 글은 모두 할 일이에요."""
+    def body(rid):
+        with seeded_db.connect() as conn:
+            event = SimpleNamespace(org_id=ORG, source_id=rid, input_version=conn.scalar(text(
+                "SELECT max(id) FROM request_messages WHERE request_id=:id AND sender_id=:parent"), dict(id=rid, parent=seed.PARENT)))
+            return entry._request(conn, event)[1]
+
+    def say(rid, sender, words, status=None):
+        with seeded_db.begin() as conn:
+            if status:
+                conn.execute(text("UPDATE requests SET status=:s WHERE id=:id"), dict(s=status, id=rid))
+            commands.append_message(conn, ORG, rid, sender, words)
+
+    with seeded_db.begin() as conn:
+        rid = start(conn)
+    say(rid, seed.PARENT, "[TEST] 우산도 챙기나요?")
+    assert body(rid).answered == 0
+    say(rid, seed.TEACHER, "[TEST] 물통만 챙겨 주세요.", "approved")
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE requests SET status='sent_or_booked' WHERE id=:id"), dict(id=rid))
+    say(rid, seed.PARENT, "[TEST] 감사해요. 몇 시에 오나요?")
+    say(rid, seed.PARENT, "[TEST] 간식도 있나요?")
+    talk = body(rid)
+    assert talk[talk.answered:] == "[TEST] 감사해요. 몇 시에 오나요?\n[TEST] 간식도 있나요?"
+
+
 def test_correction_is_one_internal_review(seeded_db):
     first, _ = upload(f"{EVENT} 2026-12-23(수) [TEST]", kind="schedule")
     upload(f"{EVENT} 2026-12-24(목) [TEST]")

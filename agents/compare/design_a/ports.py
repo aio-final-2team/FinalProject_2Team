@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from agents import dates
 from agents.graphs import answer
+from agents.graphs.daily_note import menu_day
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 from app.core import class_photos
@@ -521,9 +522,9 @@ class Ports:
               AND (NOT EXISTS (SELECT 1 FROM design_a.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org)
                 OR EXISTS (SELECT 1 FROM design_a.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org
                            AND dc.classroom_id=:class))
-            GROUP BY d.id ORDER BY bool_or(c.content ~ ('\|\s*' || :mmdd || '([^0-9]|$)')) DESC,
+            GROUP BY d.id ORDER BY bool_or(c.content ~ :day_row) DESC,
                  d.effective_from DESC NULLS LAST,d.created_at DESC,d.id LIMIT 1
-        """, mmdd=str(s.today)[5:])
+        """, day_row=r"\|\s*" + menu_day(s.today))
         payload = dict(input_id=self.event.id, note_date=s.today, classroom=classroom, memories=self._tones(),
                        activities=s.activities, supplies=supplies, activity_items=activity_evidence(s.activity_items),
                        roster_names=[c["display_name"] for c in roster], children=children, menu=menu[0] if menu else None)

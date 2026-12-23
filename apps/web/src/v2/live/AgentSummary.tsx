@@ -58,13 +58,13 @@ export function AgentSummary() {
       { refetchInterval: 30_000, queryKey: ["v2-sum-photos", cls, today], queryFn: () => api<{ items: { status: string }[]; review: { decision: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`).then((r) => ({ faces: r.review.filter((x) => x.decision === "ambiguous").length, working: r.items.some((p) => p.status === "processing") })) },
       { refetchInterval: 30_000, queryKey: ["v2-sum-cal", month.from], queryFn: () => api<{ items: { conflict?: boolean; title: string }[] }>(`/api/v1/calendar?from=${month.from}&to=${month.to}`).then((r) => new Set(r.items.filter((e) => e.conflict).map((e) => e.title)).size) },
       /* 12/23: 긴급인지 정할 글(서버 filter=uncertain)은 슈퍼바이저가 선생님께 묻는 일 → 유치온 AI 줄 */
-      { refetchInterval: 30_000, queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<{ total: number; items: { request_type: string | null }[] }>("/api/v1/cards?filter=uncertain&size=50") },
+      { refetchInterval: 30_000, queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<{ total: number; items: { kind: string; request_type: string | null }[] }>("/api/v1/cards?filter=uncertain&size=50") },
     ],
   });
   const reviews = useReviewList().data?.filter((r) => r.allowed_actions.length) ?? [];
   const wait = (who: string) => reviews.filter((r) => WAIT_OF[r.kind] === who).length;
-  const n = { notes: notes.data ?? 0, cards: cards.data ?? 0, faces: photos.data?.faces ?? 0, cal: cal.data ?? 0, /* 긴급인지 정하는 일은 문의·민원만(서버 RECLASSIFY_TYPES). 판단 필요 상담은 스케줄 줄의 확인으로 센다 */
-    judge: (judge.data?.items ?? []).filter((c) => ["inquiry", "complaint"].includes(c.request_type ?? "")).length };
+  const n = { notes: notes.data ?? 0, cards: cards.data ?? 0, faces: photos.data?.faces ?? 0, cal: cal.data ?? 0, /* 긴급인지 정하는 일은 문의·민원만(서버 RECLASSIFY_TYPES). 판단 필요 상담은 스케줄 줄의 확인으로 세고, 원장님께 올린 글은 원장님이 정한다 */
+    judge: (judge.data?.items ?? []).filter((c) => c.kind !== "director_report" && ["inquiry", "complaint"].includes(c.request_type ?? "")).length };
   /* 12/23 성주: 문장은 상태 한 문장, 숫자는 배지에만. 슈퍼바이저는 선생님 화면에서 "유치온 AI" */
   const rows: Row[] = [
     { who: "유치온 AI", place: "받은함", wait: n.judge, ready: 0, to: "/teacher/inbox", line: "긴급인지 정해 주실 글이 있어요" },

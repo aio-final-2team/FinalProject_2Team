@@ -1,7 +1,7 @@
 """[제안] 자료 목록과 기존 낱말 점수를 쓰는 메모리 대역이에요."""
 
 from app.core.staff_ask import respond
-from app.mock import documents, store
+from app.mock import care, documents, store
 
 
 def ask(user, question, writer=None, checker=None):
@@ -18,7 +18,9 @@ def ask(user, question, writer=None, checker=None):
 
         result = None
         try:
-            result = respond(question, search, sources, writer, checker)
+            result = respond(question, search, sources, writer, checker, care=lambda: [
+                row for status in ("received", "assigned")
+                for row in care.listing(user, None, status, 1, 100, "created_at")["items"]])
             return result
         finally:
             store.add_event(None, "tool_called" if result is not None else "tool_failed",

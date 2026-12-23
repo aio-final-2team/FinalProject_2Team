@@ -491,8 +491,21 @@ def test_meal_line_uses_only_that_day_row():
     from agents.graphs.daily_note import meal_text
 
     assert meal_text(WEEK, "2026-11-18") == "점심: 카레라이스②⑥, 계란국① / 오후 간식: 사과"
-    assert meal_text(WEEK, "2026-11-20") == WEEK  # 행이 없으면 원문
+    assert meal_text(WEEK, "2026-11-20") == ""  # 표에 그날 줄이 없으면(방학·휴원) 표 원문을 싣지 않는다
+    for written in ("11/18(수)", "11월 18일", "2026-11-18"):
+        assert meal_text(WEEK.replace("11-18(수)", written), "2026-11-18").startswith("점심: 카레라이스")
+    assert meal_text(WEEK.replace("11-18(수)", "11/1"), "2026-11-18") == ""
     assert meal_text("점심: 카레라이스", "2026-11-18") == "점심: 카레라이스"
+
+
+def test_day_missing_from_menu_table_leaves_meal_out_for_parents_and_models():
+    """12/24처럼 식단표에 없는 날, 표 원문이 반 전체 알림장 '식사' 칸에 통째로 들어가던 것."""
+    writer, checker = Script({"child": "블록 놀이를 했어요.", "requests": []}), Script(OK)
+    day = {**payload([kid("a", "민지", "블록 놀이")], menu={**MENU, "text": WEEK}), "note_date": "2026-11-20"}
+    [note] = draft_daily_notes(day, writer, checker, workers=1)
+    assert keys(note) == ["day", "child"]
+    sent = json.dumps(writer.users + checker.users, ensure_ascii=False)
+    assert writer.calls and checker.calls and "카레라이스" not in sent
 
 
 def test_same_line_same_kind_checks_are_merged():
