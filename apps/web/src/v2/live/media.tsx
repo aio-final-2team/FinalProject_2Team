@@ -7,6 +7,7 @@ import { parseMenu, type MealDay } from "@/api/meals";
 import type { MealPhoto } from "@/api/mealPhotos";
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useSession } from "@/app/session";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * v2 화면이 쓰는 사진·식단 연결부. 팀 서버 API 그대로 부른다:
@@ -95,6 +96,7 @@ const evDate = (e: Evidence) => e.effective_from ?? e.effective_date ?? null;
 /** 근거 칩: 누르면 원 자료의 그 부분이 아래 시트로 열린다(노션 AI·Perplexity 출처 미리보기) */
 export function EvidenceChips({ items }: { items: Evidence[] }) {
   const [open, setOpen] = useState<Evidence | null>(null);
+  useSheetBack(!!open, () => setOpen(null));
   if (!items.length) return null;
   return (
     <>

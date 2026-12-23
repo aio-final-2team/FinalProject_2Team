@@ -69,9 +69,10 @@ def _request_context(request_id):
 def _masked(req, role, observe=False):
     """다른 아이 이름을 가린 모델. 기록은 가림 모델 바깥에서 감싼다."""
     from agents.graphs import answer as answer_graph
+    from app.modules.documents.answer import protected_names, request_who
 
     model = supervisor.RequestModel(answer_graph.OpenAIModel(role), req.get("model_names", ()),
-                                    protected=(req.get("child_name"),))
+                                    protected=protected_names(request_who(req)))
     return observed_model(model, role="checker" if role == "CHECKER" else "writer") if observe else model
 
 
@@ -156,9 +157,10 @@ def _write_request(state):
     # 기본 경로(draft_answer)처럼 공통 규칙(지시 무시·개인정보·발송 금지)과 질문 받은 날·이 요청의 아이를 앞에 붙여요.
     prompt = (answer_graph._common(asked_on(req), request_who(req))
               + answer_graph._prompt("documents.md", "## 입력", "## 알림장 초안 쓰기")
+              + "\n" + answer_graph._prompt("situation.md", "# 상황 카드 규칙", "## 알림장")
               + answer_graph.WRITE_FORMAT)
     # 보호자 글은 문의 답변 그래프(answer.py)처럼 가려서 모델에 보낸다(T55 G-5). 원 자료 조각은 그대로 둔다.
-    payload = {"question": mask_sensitive(req["body"]), "today": answer_graph.day_label(asked_on(req)), "chunks": chunks, "memories": state["parallel"].get("memories", []),
+    payload = {"question": mask_sensitive(req["body"]), "asked_on": answer_graph.day_label(asked_on(req)), "chunks": chunks, "memories": state["parallel"].get("memories", []),
                "prior_answer": find_saved_answer(req),
                "review_issues": state.get("issues", [])}
     from app.modules.memories.memories import load_preferences, load_child_notes

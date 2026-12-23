@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ApiError } from "@/api/client";
 import { DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
 import { dateLabel, todayKST } from "@/domain/notes";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /**
  * 자료 올리기(v2 생김새). 동작·문구는 팀 UploadSheet(features/teacher, API 27)와 같다:
@@ -27,6 +28,7 @@ function Choice<T extends string>({ label, items, value, onPick }: { label: stri
 
 export default function DocUploadSheet({ classroomId, onClose, onDone }: { classroomId?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const up = useUploadDocument();
+  useSheetBack(true, onClose);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [type, setType] = useState<(typeof TYPES)[number]>("notice");

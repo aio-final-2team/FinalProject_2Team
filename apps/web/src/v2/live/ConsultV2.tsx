@@ -15,6 +15,7 @@ import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsul
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { AiNote, OnLine, OnState } from "./OnState";
+import { useSheetBack } from "@/components/useSheetBack";
 
 const MIN = 60_000, DAY = 86_400_000;
 /* AI 이름(12/22): 상담 기록 초안은 서버 상담 분석(agents/consultations.py)이 만들고 팀 이름표에 따로 이름이 없어 'AI'.
@@ -436,6 +437,8 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
   const end = new Date(extendedTo ?? b.period.end).getTime();
   const left = Math.ceil((end - now) / MIN);
   const [sheet, setSheet] = useState<"delay" | "leave" | null>(null);
+  /* 뒤로: 열린 시트는 닫고, 없으면 나갈지 먼저 묻는다. 잘못 눌러 상담이 끊기지 않게 */
+  useSheetBack(true, () => setSheet((v) => (v ? null : "leave")), true);
   /* 12/23 성주: 들어오자마자 띄우던 녹음 안내는 뺐다. 녹음은 [녹음 시작·멈춤](#617 recording-status)이 생기면 그때 붙이고, 보호자 화면은 녹음 중일 때만 안내한다 */
   useEffect(() => {
     document.documentElement.classList.add("v2-call");

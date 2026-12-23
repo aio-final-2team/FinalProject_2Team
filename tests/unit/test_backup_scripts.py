@@ -23,6 +23,7 @@ case "$*" in
   *"--status running"*) [[ -n "${{DOWN:-}}" ]] || printf 'api\\napi2\\nworker\\nworker-media\\nbeat\\nweb\\ndb\\n' ;;
   *"--services"*) printf 'api\\napi2\\nworker\\nworker-media\\nbeat\\nweb\\ndb\\n' ;;
   *pg_dump*) echo "-- dump" ;;
+  *"psql -q "*) cat >/dev/null ;;  # 진짜 psql처럼 덤프를 끝까지 읽어요. 안 읽고 끝나면 gunzip이 끊겨 141이 나요.
   *"--entrypoint tar"*) exit ${{TAR:-0}} ;;
   *alembic_version*) echo 0010 ;;
 esac

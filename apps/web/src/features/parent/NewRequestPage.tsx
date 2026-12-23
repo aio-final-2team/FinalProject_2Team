@@ -98,12 +98,12 @@ export function NewRequestPage() {
     if (sent.current) return;
     try {
       if (!draftKey) return;
-      if (type) localStorage.setItem(draftKey, JSON.stringify({ type, care, done, body: text, child: child?.id }));
+      if (type) localStorage.setItem(draftKey, JSON.stringify({ type, care, done, body: text || pending, child: child?.id })); // 보내는 중에 앱이 꺼져도 글이 남게 pending도 적는다
       else localStorage.removeItem(draftKey);
     } catch {
       /* 저장이 막혀도 이번 화면에서는 계속 쓸 수 있다 */
     }
-  }, [type, care, done, text, child?.id, draftKey]);
+  }, [type, care, done, text, pending, child?.id, draftKey]);
   useEffect(() => {
     if (!type || (done.length === 0 && !thread)) return;
     const timer = window.setTimeout(() => {
@@ -142,13 +142,21 @@ export function NewRequestPage() {
     if (!child) return setErr(kids.length > 1 ? "누구의 요청인지 먼저 골라 주세요." : "아이 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     setErr("");
     const fields = Object.fromEntries(Object.entries(care).filter(([, v]) => String(v ?? "").trim()).map(([k, v]) => [k, String(v).trim()]));
-    create.mutate(
+    const dropDraft = () => {
+      try {
+        /* 답이 오기 전에 다른 화면으로 갔다가 새 글을 쓰고 있으면 그 글은 지우지 않는다 */
+        if (draftKey && JSON.parse(localStorage.getItem(draftKey) ?? "null")?.body === body) localStorage.removeItem(draftKey);
+      } catch {
+        /* 무시 */
+      }
+    };
+    create.mutateAsync(
       { type, body, child_id: child.id, previous_request_id: prev, ...fields },
       {
-        onSuccess: (r) => { sent.current = true; try { if (draftKey) localStorage.removeItem(draftKey); } catch { /* 무시 */ } setPending(""); setParams({ r: r.request.id }, { replace: true }); },
+        onSuccess: (r) => { sent.current = true; setPending(""); setParams({ r: r.request.id }, { replace: true }); },
         onError: (e) => { if (pending || !ASKS[type]) { setText(body); setPending(""); } setErr(e instanceof ApiError ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); },
       },
-    );
+    ).then(dropDraft, () => { /* 실패 안내는 위 onError가 한다 */ }); // 화면을 떠나도 불린다
   };
 
   const shown = (k: string) => (k === "who" ? (care.pickup_guardian_id ? care.pickup_name : "다른 분이 와요") : k === "body" ? text : (care as Record<string, string | undefined>)[k]) || "건너뛸게요";

@@ -16,7 +16,7 @@ import os
 import re
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from agents.dates import date_facts
@@ -24,7 +24,9 @@ from agents.graphs import note_audit, note_gather
 from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import is_reference_key, mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
+from agents.situation import lines as situation_lines, pick as pick_situation
 from agents.memory.usage import note_child
+from app.core.schedule import KST
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 log = logging.getLogger(__name__)
@@ -117,6 +119,19 @@ def section(file: str, heading: str) -> str:
     return text[text.index(heading):]
 
 
+def note_common(note_date, who=None):
+    context = pick_situation("note", who)
+    context["today"] = datetime.now(KST).date()
+    return section("common.md", "# 공통 규칙").replace(
+        "- 오늘: {today}", "\n".join(situation_lines(context, event_day=note_date, event_label="알림장 날짜")))
+
+
+def note_day_label(day):
+    day = day if isinstance(day, date) else date.fromisoformat(day)
+    weekday = "월화수목금토일"[day.weekday()]
+    return f"{day.isoformat()}({weekday})"
+
+
 def concurrency() -> int:
     return max(1, int(os.getenv("NOTE_DRAFT_CONCURRENCY", "5")))
 
@@ -132,16 +147,34 @@ def _mask_roster(payload):
     return names if names is not None else _roster(payload)
 
 
+def _room(payload):
+    room = payload.get("classroom") or {}
+    return room if isinstance(room, dict) else {"name": room}
+
+
+def _protected(payload, child):
+    """이 아이 이름과 반 이름은 가리지 않는다. 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따른다."""
+    room = _room(payload).get("name")
+    return child["display_name"], None if room in _mask_roster(payload) else room
+
+
+def _who(payload, child):
+    """알림장 payload에서 상황 카드 칸을 읽는다. 비어 있으면 카드에 '모름'으로 적힌다."""
+    room = _room(payload)
+    return {"child": child["display_name"], "classroom": room.get("name"), "age_group": room.get("age_group")}
+
+
 def mask_note_names(value, payload, child):
     """아이별로 글만 가린 사본을 만든다. 원문은 교사 확인에, 참조 ID는 출처 대조에 필요하다."""
     others = [name for name in _mask_roster(payload) if name != child["display_name"]]
+    protected = _protected(payload, child)
     if not others:
         return value
     from app.core.memory_rules import mask_child_names
 
     def mask(item):
         if isinstance(item, str):
-            return mask_child_names(item, others, protected=(child["display_name"],))
+            return mask_child_names(item, others, protected=protected)
         if isinstance(item, list):
             return [mask(entry) for entry in item]
         if isinstance(item, dict):
@@ -156,7 +189,7 @@ class _ChildModel:
         self.model, self.payload, self.child = model, payload, child
 
     def ask(self, system, data):
-        model = NameModel(self.model, _mask_roster(self.payload), protected=(self.child["display_name"],))
+        model = NameModel(self.model, _mask_roster(self.payload), protected=_protected(self.payload, self.child))
         observe = getattr(self.model, "observed", None)  # 기록 모델은 가림 모델 바깥에서 감싼다
         return (observe(model) if observe else model).json(system, json.dumps(data, ensure_ascii=False))
 
@@ -249,7 +282,8 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
     if toolbox:
         model = gather_model if gather_model is not None else note_gather.OpenAIModel("GATHER")
         found_data = note_gather.gather(child["display_name"], payload["note_date"], memo, toolbox,
-                                        _ChildModel(model, payload, child), trace=trace)
+                                        _ChildModel(model, payload, child), trace=trace,
+                                        who=_who(payload, child))
     if not memo and not masked_requests(child) and not found_data:
         found = code_checks(care, child, names)
         trace.append({"step": "skip", "result": "AI가 쓸 메모·요청 없음"})
@@ -367,10 +401,12 @@ def care_lines(requests) -> list[dict]:
 
 @note_audit.model("writer")
 def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dict]:
+    today = datetime.now(KST).date()
+    room = _room(payload)
     facts = date_facts(payload["note_date"], child.get("memo") or "", [],
-                       masked(payload["activities"]), masked(payload.get("supplies") or ""))
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today)
     user_data = {
-        "note_date": payload["note_date"], "classroom": payload.get("classroom"),
+        "note_date": payload["note_date"], "classroom": room.get("name"),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "menu": masked((payload.get("menu") or {}).get("text")),
         "child_name": child["display_name"], "child_memo": masked(child.get("memo") or ""),
@@ -381,7 +417,8 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     }
     if found_data is not None:
         user_data["found"] = found_data
-    system = section("common.md", "# 공통 규칙") + section("documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT
+    system = (note_common(payload["note_date"], _who(payload, child))
+              + section("documents.md", "## 알림장 초안 쓰기") + section("situation.md", "## 알림장") + WRITE_FORMAT)
     if found_data is not None:
         system += GATHER_WRITE_FORMAT
     answer = _ChildModel(model, payload, child).ask(system, user_data)
@@ -515,11 +552,11 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
 @note_audit.model("checker")
 def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list[dict], bool]:
     note_date = payload["note_date"]
-    weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
+    today = datetime.now(KST).date()
     facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
-                       masked(payload["activities"]), masked(payload.get("supplies") or ""))
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today)
     user_data = {
-        "note_date": f"{note_date}({weekday})",
+        "note_date": note_day_label(note_date),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "activity_items": [{key: masked(item[key]) for key in ("title", "text", "sources", "confirmed")}
                            for item in payload.get("activity_items", [])],
@@ -531,7 +568,8 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
     }
     if found_data is not None:
         user_data["found"] = found_data
-    system = section("common.md", "# 공통 규칙") + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
+    system = (note_common(note_date, _who(payload, child))
+              + section("checker.md", "## 알림장: 메모와 대조한다") + section("situation.md", "## 알림장") + CHECK_FORMAT)
     if found_data is not None:
         system += GATHER_CHECK_FORMAT
     answer = _ChildModel(model, payload, child).ask(system, user_data)

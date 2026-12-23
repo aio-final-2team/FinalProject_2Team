@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RequestIntent } from "@/domain/status";
 import { ApiError, api, uuid } from "./client";
@@ -77,14 +78,22 @@ export const useRequest = (id?: string, live = false) => {
 
 export function useCreateRequest() {
   const qc = useQueryClient();
+  /* 접수는 됐는데 응답만 끊겼을 수 있다. 실패한 뒤 같은 날 같은 내용을 다시 보내면 같은 키를 써서 한 건만 접수한다 */
+  const sent = useRef({ content: "", key: "" });
   return useMutation({
-    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null } & CareInput) =>
-      api<{ request: { id: string; status: string } }>("/api/v1/requests", {
+    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null } & CareInput) => {
+      const content = JSON.stringify([new Date().toDateString(), b]);
+      if (sent.current.content !== content) sent.current = { content, key: uuid() };
+      return api<{ request: { id: string; status: string } }>("/api/v1/requests", {
         method: "POST",
         /* 같은 제출을 두 번 받지 않는 키(client_request_id) */
-        body: JSON.stringify({ client_request_id: uuid(), previous_request_id: null, ...b }),
-      }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-requests"] }),
+        body: JSON.stringify({ client_request_id: sent.current.key, previous_request_id: null, ...b }),
+      });
+    },
+    onSuccess: () => {
+      sent.current = { content: "", key: "" };
+      return qc.invalidateQueries({ queryKey: ["my-requests"] });
+    },
   });
 }
 

@@ -19,11 +19,13 @@ INTENTS = {"notice", "ask"}
 RISK_REASON_MAX = 80  # 카드에 한 줄로 보이는 판단 필요 이유
 
 
-def classify_request(request_type, body, writer=None):
+def classify_request(request_type, body, writer=None, asked=None, who=None):
     if not os.getenv("LLM_MODEL_SUPERVISOR") and writer is None:
         return {}
     model = writer or OpenAIModel("SUPERVISOR")
-    system = ((PROMPTS / "common.md").read_text(encoding="utf-8") + "\n" +
+    from agents.graphs.answer import _common
+
+    system = (_common(asked, who) + "\n" +
               (PROMPTS / "supervisor.md").read_text(encoding="utf-8") +
               "\n분류 결과를 JSON으로 제안한다: topic_key, urgency, risk_level, risk_category, risk_reason, "
               "out_of_scope_kind, intent. "
@@ -195,7 +197,9 @@ class RequestModel:
     """모델 사본만 가리고 감독·작성·검사의 모든 반환 글을 로컬에서 복원한다."""
 
     def __init__(self, model, names, *, protected=()):
-        self.model, self.names, self.protected = model, names, protected
+        # names는 다른 아이 이름뿐이다. 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따른다.
+        self.model, self.names = model, names
+        self.protected = tuple(name for name in protected if name not in names)
 
     def json(self, system, user):
         from agents.guardrails.child_names import NameModel
@@ -204,29 +208,44 @@ class RequestModel:
 
 
 def request_model(model, req):
-    target = request_target(req)
-    return SupervisorModel(model, request_names(req), target=target)
-
-
-def scoped_model(model, req):
-    """이 요청의 아이 이름은 두고 같은 원 다른 아이 이름만 가린 모델이에요."""
     from app.modules.documents.answer import request_who
 
-    return RequestModel(model, request_names(req), protected=(request_who(req)["child"],))
+    target = request_target(req)
+    who_req = req
+    if hasattr(req, "scope"):
+        who_req = dict(org_id=req.org_id, child_id=req.scope.child_id,
+                       classroom_id=getattr(req.scope, "classroom_id", None))
+    classroom = request_who(who_req).get("classroom")
+    return SupervisorModel(model, request_names(req), target=target, classroom=classroom)
+
+
+def scoped_model(model, req, who=None):
+    """이 요청의 아이 이름과 반 이름은 두고 같은 원 다른 아이 이름만 가린 모델이에요."""
+    from app.modules.documents.answer import protected_names, request_who
+
+    return RequestModel(model, request_names(req), protected=protected_names(who or request_who(req)))
 
 
 def classify_scoped(req, body, classify_fn=None):
+    from app.modules.documents.answer import asked_on, request_who
+    from agents.situation import pick
+
     classify_fn = classify_fn or classify_request
+    if not os.getenv("LLM_MODEL_SUPERVISOR"):
+        return classify_fn(req["type"], body)
+    who = request_who(req)
     # 호출부는 기존 started_design 검사로 legacy 사건만 이 입구에 전달한다.
-    model = scoped_model(OpenAIModel("SUPERVISOR"), req) if os.getenv("LLM_MODEL_SUPERVISOR") else None
-    return classify_fn(req["type"], body, model) if model else classify_fn(req["type"], body)
+    model = scoped_model(OpenAIModel("SUPERVISOR"), req, who)
+    if req["type"] in ("medication", "pickup"):
+        who = pick("classify_care", who)
+    return classify_fn(req["type"], body, model, asked_on(req), who)
 
 
 class SupervisorModel(RequestModel):
     """A 감독 호출에서 위해 사실의 원문 근거도 받아 위험 분류와 별도로 검증한다."""
 
-    def __init__(self, model, names, *, target=None):
-        super().__init__(model, names, protected=((target or {}).get("child_name"),))
+    def __init__(self, model, names, *, target=None, classroom=None):
+        super().__init__(model, names, protected=((target or {}).get("child_name"), classroom))
         self.target = dict(target or {})
 
     def json(self, system, user):
