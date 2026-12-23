@@ -2,7 +2,7 @@ import { AGENT } from "@/domain/agentNames";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useAiAnswered } from "@/api/requests";
-import { useReviewList } from "@/api/reviews";
+import { useMyConsultation, useReviewList } from "@/api/reviews";
 import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
@@ -64,6 +64,7 @@ export default function ThreadV2() {
   const d = q.data;
   const choosing = !!d?.parent_choices?.length;
   const reviews = useReviewList(fromAi || choosing ? undefined : false);
+  const mine = useMyConsultation(choosing ? cardId : undefined, d?.card.version);
   const review = reviews.data?.find((r) => r.target.card_id === cardId);
   /* 원장 보고 카드만 남은 글 가운데 AI가 정해진 안내를 이미 보낸 것(서버 answered_by=agent) */
   const answered = useAiAnswered(d?.card.kind === "director_report").data;
@@ -131,7 +132,11 @@ export default function ThreadV2() {
   /* 원장님께 올린 글은 지시가 와야 답장도 상담 확정도 된다(그 전엔 서버가 막는다) */
   const held = !closed && !reported && d.request?.status === "escalated";
   /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 버튼은 '확인을 기다리는 일'에만 있다 */
-  const toCheck = !closed && !reported && !held && choosing ? review : undefined;
+  const open = !closed && !reported && !held && choosing;
+  /* 상담 시간은 지금 담당 선생님만, 보류가 풀린 뒤에만 확정할 수 있다(서버 규칙) */
+  const notMine = open && mine.data === null;
+  const paused = open && !notMine && d.card.status === "on_hold";
+  const toCheck = open && !notMine && !paused ? review : undefined;
   const directed = closed || held ? "" : d.director_instruction?.text ?? "";
   /* 검사를 통과하지 못한 초안은 고친 글만 나간다(서버 규칙). 막힐 보내기 대신 고쳐 쓰기를 먼저 낸다 */
   const mustEdit = d.card.check_result?.passed === false && !!originalDraft.trim() && draft.trim() === originalDraft.trim();
@@ -148,6 +153,8 @@ export default function ThreadV2() {
     : reported ? "원장님이 확인하는 글이에요"
     : held ? "원장님 지시를 기다리고 있어요"
     : waitingParent ? "보호자가 시간을 고르는 중이에요"
+    : notMine ? "지금 담당인 선생님만 시간을 확정할 수 있어요"
+    : paused ? "보류해 둔 상담이에요"
     : toCheck ? (toCheck.allowed_actions.length ? "시간을 확정하기 전에 확인할 것이 있어요" : "다른 담당자의 확인을 기다리고 있어요")
     : choices.length ? "상담 시간을 하나 골라 확정해 주세요"
     : !originalDraft ? "답장을 직접 써 주세요"
@@ -160,6 +167,8 @@ export default function ThreadV2() {
     : reported ? "원장님이 확인한 뒤 이어서 처리돼요."
     : held ? "지시가 오면 여기에서 이어서 할 수 있어요."
     : waitingParent ? "보호자가 시간을 고르면 여기에서 확정할 수 있어요."
+    : notMine ? "담당은 원장님이 바꿀 수 있어요."
+    : paused ? "보류가 끝나면 여기에서 시간을 확정할 수 있어요."
     : toCheck ? "확인을 마치면 여기에서 시간을 확정할 수 있어요."
     : choices.length ? `보호자가 고른 시간 ${choices.length}개예요. 고른 뒤 아래 확정을 눌러 주세요.`
     : mustEdit ? "검사를 통과하지 못한 초안이에요. 고쳐 쓴 글만 보호자에게 보낼 수 있어요."
@@ -256,12 +265,14 @@ export default function ThreadV2() {
           <p className="why" style={{ fontWeight: 700 }}>원장님 지시를 기다리고 있어요</p>
         ) : waitingParent ? (
           <p className="why" style={{ fontWeight: 700 }}>보호자 선택을 기다리고 있어요</p>
+        ) : notMine || paused ? (
+          <p className="why" style={{ fontWeight: 700 }}>{paused ? "보류가 끝나기를 기다리고 있어요" : "내가 담당하는 상담이 아니에요"}</p>
         ) : toCheck ? (
           toCheck.allowed_actions.length
             ? <Link to="/teacher/checks" className="b1">확인하러 가기</Link>
             : <p className="why" style={{ fontWeight: 700 }}>다른 담당자의 확인을 기다리고 있어요</p>
         ) : choices.length ? (
-          <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy || reviews.isLoading} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
+          <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy || reviews.isLoading || mine.isLoading} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
         ) : (
           /* 12/22: 답장은 메신저처럼 아래 입력창에서. AI 초안이 미리 채워져 있고 바로 고쳐 보낸다 */
           <div className={`composer${typing ? " on" : ""}`}>

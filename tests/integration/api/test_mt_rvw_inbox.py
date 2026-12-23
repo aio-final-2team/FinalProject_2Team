@@ -430,6 +430,20 @@ def test_followup_requires_explicit_selection(web):
     assert "내부 원문" not in str(writes) and "상담도 해주세요" not in str(writes)
 
 
+@pytest.mark.parametrize(("case", "message"), [
+    ("reassigned", "지금 담당인 선생님만 시간을 확정할 수 있어요"), ("on_hold", "보류해 둔 상담이에요"),
+])
+def test_new_thread_hides_blocked_booking(scene, case, message):
+    page, start, _, card, data, *_, writes = scene
+    if case == "reassigned":
+        card["assignee"]["id"] = str(seed.TEACHER_OTHER)
+    else:
+        card["status"] = data["card"]["status"] = data["request"]["status"] = "on_hold"
+    start("teacher", f"/teacher/inbox/{CARD}")
+    page.get_by_text(message, exact=True).wait_for()
+    assert not page.get_by_role("button", name="이 시간으로 확정").count() and not writes
+
+
 def test_new_thread_waits_for_other_reviewer(scene):
     page, start, reviews, *_, writes = scene
     reviews.append(review(readonly=True))
