@@ -25,6 +25,10 @@ const ASK: Record<Kind, string> = {
   pickup: "누가 언제 데리러 오는지 알려 주세요.",
   reply: "선생님께 남길 답장을 적어 주세요.",
 };
+const FORM: Partial<Record<Kind, string>> = {
+  medication: "약 이름, 양, 먹일 시간을 적어 주세요. 선생님이 확인한 뒤 먹여요.",
+  pickup: "누가 언제 데리러 오는지 적어 주세요.",
+};
 const CARE: Partial<Record<Kind, { key: keyof CareInput; label: string; ph: string }[]>> = {
   medication: [{ key: "medication_name", label: "약", ph: "예: 감기 시럽" }, { key: "medication_dose", label: "양", ph: "약 봉투에 적힌 대로" }, { key: "medication_time", label: "시간", ph: "예: 점심 먹은 뒤" }],
   pickup: [{ key: "pickup_name", label: "오는 분", ph: "예: 김미영" }, { key: "pickup_relation", label: "관계", ph: "예: 할머니" }, { key: "pickup_time", label: "시간", ph: "예: 16:30" }],
@@ -77,13 +81,15 @@ export default function BuddyV2() {
   const prev = params.get("prev"); /* #681 5번: 끝난 요청에 이어서 새로 말하면 앞 요청을 같이 보낸다 */
   const first: Kind | null = KINDS.find((k) => k === asked) ?? null;
   /* 종류를 미리 정한 경우(요청 탭의 '상담 신청' 등)에만 다음 한 마디를 그 종류로 정리한다 */
-  const [kind, setKind] = useState<Kind | null>(first);
-  const [turns, setTurns] = useState<Turn[]>(() => (first ? [{ id: 0, them: ASK[first] }] : []));
+  /* 홈 하원·투약 칸의 [부탁하기](form=1): 한 마디 묻지 않고 보내기 전 확인 칸을 바로 연다(12/23 성주) */
+  const form = first != null && params.get("form") === "1";
+  const [kind, setKind] = useState<Kind | null>(form ? null : first);
+  const [turns, setTurns] = useState<Turn[]>(() => (form && first ? [{ id: 0, them: FORM[first] ?? ASK[first] }, { id: 1, draft: { kind: first, body: "" } }] : first ? [{ id: 0, them: ASK[first] }] : []));
   const [used, setUsed] = useState<string[]>([]);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [thread, setThread] = useState<string | null>(null);
-  const id = useRef(1);
+  const id = useRef(2);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
@@ -232,16 +238,31 @@ function toHHMM(raw: string): string | null {
   return `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
 }
 
+/** 보호자 글 안에서 시간 부분만 찾는다("할머니가 4시 반쯤 데리러 가요" → "4시 반"). 약 양(2.5ml)은 시간으로 보지 않는다 */
+function findTime(text: string): string | null {
+  const m = text.match(/(오전|오후)?\s*(\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*(시(?!간)(\s*(반|\d{1,2}\s*분))?|[:：.]\d{2}(?!\s*(ml|mL|ML|밀리|㎖)))(\s*(am|pm))?/i);
+  return m ? m[0].trim() : null;
+}
+
 /** P12 '보내기 전에 확인해 주세요' */
 function Draft({ kind: first, body: firstBody, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
   const [body, setBody] = useState(firstBody);
-  /* 보호자가 한 말에 관계가 있으면 미리 채운다("할머니가 데리러 가요" → 관계 할머니). 고칠 수 있다 */
+  /* 보호자가 한 말에 관계·시간이 있으면 케어 칸에 미리 채운다("할머니가 4시 반쯤 데리러 가요" → 관계 할머니, 시간 16:30). 고칠 수 있다.
+     귀가 시간은 서버가 받는 16:30 꼴로, 투약 시간은 자유 글이라 쓴 말 그대로("오후 2시") 넣는다 */
   const [care, setCare] = useState<CareInput>(() => {
-    const rel = first === "pickup" ? ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => firstBody.includes(w)) : undefined;
-    return rel ? { pickup_relation: rel } : {};
+    const c: CareInput = {};
+    const said = findTime(firstBody);
+    if (first === "pickup") {
+      const rel = ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => firstBody.includes(w));
+      if (rel) c.pickup_relation = rel;
+      const t = said ? toHHMM(said) : null;
+      if (t) c.pickup_time = t;
+    }
+    if (first === "medication" && said) c.medication_time = said;
+    return c;
   });
   const [pickKind, setPickKind] = useState(false);
   const guardians = usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? [];
@@ -265,7 +286,10 @@ function Draft({ kind: first, body: firstBody, prev, note, childId, childName, o
       if (!t) return setErr("귀가 시간은 16:30처럼 적어 주세요.");
       fields.pickup_time = t;
     }
-    create.mutate({ type: kind, body: body.trim(), child_id: childId, previous_request_id: prev ?? null, ...fields }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
+    /* 칸만 채우고 보낼 말을 비워 두면 칸 내용으로 보낼 말을 만든다 */
+    const text = body.trim() || (CARE[kind] ?? []).map((f) => fields[f.key]).filter(Boolean).join(" · ");
+    if (!text) return setErr(kind === "medication" ? "약 이름이나 보낼 말을 적어 주세요." : "오는 분이나 보낼 말을 적어 주세요.");
+    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...fields }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
   };
 
   return (
@@ -307,7 +331,7 @@ function Draft({ kind: first, body: firstBody, prev, note, childId, childName, o
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row">
         <button type="button" className="btn ghost" style={{ flex: 1 }} disabled={busy} onClick={() => onFix(body)}>고치기</button>
-        <button type="button" className="btn primary" style={{ flex: 2, whiteSpace: "nowrap" }} disabled={busy || !body.trim()} onClick={send}>{busy ? "보내는 중" : "선생님께 보내기"}</button>
+        <button type="button" className="btn primary" style={{ flex: 2, whiteSpace: "nowrap" }} disabled={busy || (!body.trim() && !(CARE[kind] ?? []).some((f) => String(care[f.key] ?? "").trim()))} onClick={send}>{busy ? "보내는 중" : "선생님께 보내기"}</button>
       </div>
     </section>
   );

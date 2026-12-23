@@ -200,10 +200,12 @@ class _ChildModel:
 
 @feature("알림장 초안")
 def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: JsonModel | None = None,
-                      workers: int | None = None, toolbox_for=None, gather_model: JsonModel | None = None) -> list[dict]:
+                      workers: int | None = None, toolbox_for=None, gather_model: JsonModel | None = None,
+                      done: list | None = None) -> list[dict]:
     """입구 함수. payload = {input_id, note_date, classroom, activities, supplies, children[], menu}.
 
     돌려주는 값: 아이마다 {child_id, content: {items[]}, open_checks[]}. 순서는 입력 children 순서와 같다.
+    done: 넘기면 아이 초안이 끝날 때마다 여기에 쌓는다. 호출한 쪽이 시간 초과로 기다림을 끝내도 끝난 아이 것은 남기려는 용도.
     """
     writer = writer or OpenAIModel("DOCUMENT")
     checker = checker or OpenAIModel("CHECKER")
@@ -233,6 +235,8 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
             note = result(child, common, care, checks, trace, "handoff", "draft_failed")
+        if done is not None:
+            done.append(note)
         return note
 
     run = note_audit.observe(run, payload)
@@ -322,6 +326,10 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         if care_memo and not memo_has_other and not memo_has_other_code:
             missing_memo = False
         found = unique(found)
+        # 검사 AI가 이 아이 메모에 까닭이 있는 확인(가정사·혼자 보는 메모 등)을 남겼는데 한 번 다시 써도 아이 줄이 빈 채면,
+        # 규칙대로 비운 것이다. 실패(다시 쓰기 한도)로 보지 않고 그 확인을 선생님에게 넘긴다(AUDIT 12번).
+        if missing_memo and attempt >= 1 and any(f["item_key"] == "child" and f["kind"] in MODEL_KINDS for f in found):
+            missing_memo = False
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
             issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달

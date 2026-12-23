@@ -6,7 +6,7 @@ import { ApiError } from "@/api/client";
 import { ConsultSlots } from "./ConsultSlots";
 import { PrimaryButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
-import { BuddyLine, BuddyThinking, Mine, Quick, RequestsTabLink } from "./chat";
+import { BuddyLine, BuddyThinking, Decide, Mine, Quick, RequestsTabLink, type QuickTone } from "./chat";
 import { statusTone } from "./parts";
 import { ScreenTop } from "@/components/ScreenTop";
 import { QueryState } from "@/components/QueryState";
@@ -120,7 +120,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   /* "○○으로 선생님께 전했어요" 아래 한 줄: 지금 상태와 다음 일. 보호자 차례·끝은 뒤에 따로 말하므로 비운다 */
   const now = !r ? "" : closed || canConfirm || r.status === "needs_info" ? ""
     : r.status === "escalated" ? "원장님도 함께 보고 있어요. 답이 오면 알려 드릴게요."
-    : step >= 2 ? (isCare ? "" : "선생님 답이 왔어요.")
+    : step >= 2 ? "" /* 12/24: 바로 아래 선생님 말풍선과 겹쳐 뺌 */
     : isCare ? (r.status === "assigned" ? `선생님이 확인했어요. ${r.type === "medication" ? "투약" : "인계"}하면 알려 드릴게요.` : `선생님이 확인하면 알림으로 알려 드릴게요.${care?.unregistered_pickup ? " 등록되지 않은 분이라 선생님이 한 번 더 확인해요." : ""}`)
     : chosen.length ? "선생님이 확인하고 있어요." : "";
 
@@ -152,9 +152,9 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
               return (
                 <Fragment key={m.id}>
                   {mine ? <Mine>{m.body}</Mine> : (
-                    <div className="max-w-[86%]">
+                    <div data-teacher={m.sender_type === "agent" ? "agent" : m.sender_role === "director" ? "director" : "teacher"} className="max-w-[86%]">
                       <span className="mb-1 block px-1 text-caption font-bold text-ink2">{m.sender_type === "agent" ? "유치온 자동 안내" : m.sender_role === "director" ? "원장님" : "선생님"}</span>
-                      <p className="whitespace-pre-line rounded-2xl rounded-tl-sm border-[1.5px] border-sep bg-card px-3.5 py-2.5 text-callout leading-relaxed">
+                      <p data-bubble="teacher" className="whitespace-pre-line rounded-2xl rounded-tl-sm border-[1.5px] border-sep bg-card px-3.5 py-2.5 text-callout leading-relaxed">
                         {m.sender_type === "agent" && <span className="mb-1 mr-1.5 inline-flex h-5 items-center rounded-sm bg-[#FFF4DB] px-1.5 align-[1px] text-caption font-bold text-[#8A5A00] dark:bg-[#3a3322] dark:text-[#f3d38c]">자동 안내</span>}
                         {m.body}
                       </p>
@@ -210,26 +210,23 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
 
             {/* 투약·귀가 고치기·취소(12/03 1A): 칩으로 시작해 대화로 */}
             {careEditable && !editing && !asking && !cancel.isPending && (
-              <Quick items={[["edit", "고칠래요"], ["cancel", "취소할래요"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} />
+              <Decide q="바꿀 게 있나요?"><Quick items={[["edit", "고칠래요", "act"], ["cancel", "취소할래요", "danger"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} /></Decide>
             )}
             {careEditable && editing === "pick" && (
               <>
-                <BuddyLine live>무엇을 고칠까요?</BuddyLine>
-                <Quick items={[...fields.map((f) => [f.key, f.label] as [string, string]), ["stop", "그만둘래요"]]} onPick={(v) => { const f = fields.find((x) => x.key === v); add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: f ? f.label : "그만둘래요" }, ...(f ? [] : [{ who: "buddy" as const, text: "그대로 둘게요." }])); setEditing(f ? f.key : null); setText(""); if (f) setTimeout(() => box.current?.focus(), 50); }} />
+                <Decide q="무엇을 고칠까요?"><Quick items={[...fields.map((f) => [f.key, f.label, "pick"] as [string, string, QuickTone]), ["stop", "그만둘래요", "quiet"]]} onPick={(v) => { const f = fields.find((x) => x.key === v); add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: f ? f.label : "그만둘래요" }, ...(f ? [] : [{ who: "buddy" as const, text: "그대로 둘게요." }])); setEditing(f ? f.key : null); setText(""); if (f) setTimeout(() => box.current?.focus(), 50); }} /></Decide>
               </>
             )}
             {careEditable && editField && <BuddyLine live>{editField.q}</BuddyLine>}
             {careEditable && asking === "cancel" && (
               <>
-                <BuddyLine live>정말 취소할까요? 선생님께 취소했다고 알려요.</BuddyLine>
-                <Quick items={[["yes", "취소할게요"], ["no", "아니요"]]} onPick={(v) => { if (v === "yes") doCancel(); else { add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "아니요" }, { who: "buddy", text: "그대로 둘게요." }); setAsking(null); } }} />
+                <Decide q="정말 취소할까요?" sub="선생님께 취소했다고 알려요."><Quick items={[["yes", "취소할게요", "danger"], ["no", "아니요", "quiet"]]} onPick={(v) => { if (v === "yes") doCancel(); else { add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "아니요" }, { who: "buddy", text: "그대로 둘게요." }); setAsking(null); } }} /></Decide>
               </>
             )}
             {/* 민원: 답을 보고 확인(12/03 4A — 대화 속 칩과 아래 버튼 둘 다). 확인하면 버디 말로 마무리 */}
             {canConfirm && (
               <>
-                <BuddyLine live>답을 보셨나요? 확인하면 선생님이 마무리해요.</BuddyLine>
-                <Quick items={[["ok", confirm.isPending ? "보내는 중" : "확인했어요"], ["more", "더 물어볼래요"]]} onPick={(v) => (v === "ok" ? doConfirm() : box.current?.focus())} />
+                <Decide q="답을 보셨나요?" sub="확인하면 선생님이 마무리해요."><Quick items={[["ok", confirm.isPending ? "보내는 중" : "확인했어요", "main"], ["more", "더 물어볼래요", "quiet"]]} onPick={(v) => (v === "ok" ? doConfirm() : box.current?.focus())} /></Decide>
               </>
             )}
             {confirmed && (

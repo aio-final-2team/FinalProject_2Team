@@ -1,16 +1,17 @@
 /* 학부모 v2 상담 방: 확정된 상담 하나를 연다. 캔버스 '화상 상담' 줄(열리기 전 → 들어가기 전 → 화상 중)과 예외(권한 거부·시간 지남·대면으로 바뀜·들어갈 수 없음)를 따른다.
    화상 접속은 POST /consultations/{booking_id}/join. 시작 10분 전부터 끝난 뒤 30분까지 열리고, 방 주소는 앱 안(iframe)에 띄운다(12/22 태웅님 답: 우리 Jitsi 서버는 끊김 제한 없음). */
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useRequest } from "@/api/requests";
-import { jitsiRoomUrl } from "@/api/consult";
+import { jitsiRoomUrl, useConsultCancel } from "@/api/consult";
 import { useSheetBack } from "@/components/useSheetBack";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
 import guideUrl from "@/assets/brand/buddy-guide.svg";
 import doneUrl from "@/assets/brand/buddy-done.svg";
 import { BackTop, Ic } from "./ParentV2Layout";
+import { useDragDismiss, useSheetClose } from "./motion";
 
 type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null; expected_start_at?: string | null; recording_started_at?: string | null };
 type Join = { room_url: string; provider: "mock" | "jitsi"; opens_at: string; closes_at: string };
@@ -81,7 +82,7 @@ function InPerson({ b, title, requestId, back }: { b: Booking; title: string; re
         {!past && b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {hk(b.expected_start_at)}쯤 시작해요</p>}
         {past
           ? <><p className="cnote">상담 시간이 지났어요. 더 할 말이 있으면 이 상담에 이어서 남겨 주세요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link></>
-          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link></>}
+          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link><ChangeLink b={b} requestId={requestId} /></>}
       </main>
     </>
   );
@@ -130,7 +131,9 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
       <main className="body">
         {now > end
           ? <State img={doneUrl} title="상담을 마쳤어요" body="더 할 말이 있으면 이 상담에 이어서 남겨 주세요." />
-          : <State img={guideUrl} title="지금은 들어갈 수 없어요" body="시간이 지났거나 상담 방식이 바뀌었을 수 있어요. 상담 대화에서 확인해 주세요." />}
+          : <State img={guideUrl} title="지금은 들어갈 수 없어요" body="아직 열리지 않았거나 상담 방식이 바뀌었을 수 있어요. 시작 10분 전부터 들어갈 수 있어요." />}
+        {/* 409는 너무 이르거나(서버 시각 기준) 대면으로 바뀐 경우. 끝나기 전이면 다시 시도할 수 있게 한다 */}
+        {now <= end && <button type="button" className="cbtn main" onClick={() => join.reset()}>다시 확인하기</button>}
         <Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link>
       </main></>
   );
@@ -164,6 +167,8 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
         </div>
         {/* #681 태웅님 3번: 403·409는 위에서 따로 안내하고, 서버 오류(500)·연결 끊김은 여기서 알린다 */}
         {join.isError && err?.status !== 403 && err?.status !== 409 && <p className="cnote" role="alert">들어가지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
+        {/* 시작 전에만: 시작하면 서버가 409로 막는다(3.70) */}
+        {left > 0 && <ChangeLink b={b} requestId={requestId} />}
       </main>
     </>
   );
@@ -232,16 +237,70 @@ function Call({ requestId, room, start, end, extendedTo, recording, onLeave }: {
         </button>
         {!lost && !popped && <a className="copen" href={jitsiRoomUrl(room.room_url)} target="_blank" rel="noreferrer" onClick={() => setPopped(true)}>화면이 안 보이면 새 창으로 열기</a>}
       </div>
-      {ask && (
-        <div className="csheet-bg" onClick={() => setAsk(false)}>
-          <section className="csheet" role="dialog" aria-modal="true" aria-labelledby="cleave-t" onClick={(e) => e.stopPropagation()}>
-            <h2 id="cleave-t">상담에서 나갈까요?</h2>
-            <p>상담이 끝나고 30분까지 다시 들어올 수 있어요.</p>
-            <button type="button" className="cbtn danger" onClick={onLeave}>나가기</button>
-            <button type="button" className="cbtn link" onClick={() => setAsk(false)}>계속하기</button>
-          </section>
+      {ask && <LeaveSheet onLeave={onLeave} onStay={() => setAsk(false)} />}
+    </div>
+  );
+}
+
+/** 나가기 확인 시트: 올라온 길로 내려가고, 손잡이를 끌어 닫을 수 있다 */
+function LeaveSheet({ onLeave, onStay }: { onLeave: () => void; onStay: () => void }) {
+  const { closing, close } = useSheetClose(onStay);
+  const { panel, grab } = useDragDismiss(close);
+  return (
+    <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={close}>
+      <section className="csheet" ref={panel} role="dialog" aria-modal="true" aria-labelledby="cleave-t" onClick={(e) => e.stopPropagation()}>
+        <div className="sgrab" aria-hidden="true" {...grab}><i /></div>
+        <h2 id="cleave-t">상담에서 나갈까요?</h2>
+        <p>상담이 끝나고 30분까지 다시 들어올 수 있어요.</p>
+        <button type="button" className="cbtn danger" onClick={onLeave}>나가기</button>
+        <button type="button" className="cbtn link" onClick={close}>계속하기</button>
+      </section>
+    </div>
+  );
+}
+
+/* 12/23 성주: 확정 상담 취소·다시 잡기(API 146, 3.70). 이유는 5~300자, 선생님께 알림으로 그대로 가요.
+   다시 잡기는 같은 대화에서 새 시간을 고르고, 그냥 취소하면 이 상담은 닫혀요. 시작한 뒤엔 서버가 409로 막아요. */
+function ChangeLink({ b, requestId }: { b: Booking; requestId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="cbtn link cchange" onClick={() => setOpen(true)}>시간 바꾸기·취소</button>
+      {open && <ChangeSheet b={b} requestId={requestId} onDone={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; onDone: () => void }) {
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const m = useConsultCancel(requestId);
+  const { closing, close } = useSheetClose(onDone);
+  const { panel, grab } = useDragDismiss(close);
+  const [re, setRe] = useState(true);
+  const [reason, setReason] = useState("");
+  const n = reason.trim().length;
+  const ok = n >= 5 && n <= 300;
+  const err = m.error instanceof ApiError ? m.error : null;
+  const send = () => m.mutate({ bookingId: b.id, reason: reason.trim(), reschedule: re }, {
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`); },
+  });
+  return (
+    <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={close}>
+      <section className="csheet cchg" ref={panel} role="dialog" aria-modal="true" aria-labelledby="cchg-t" onClick={(e) => e.stopPropagation()}>
+        <div className="sgrab" aria-hidden="true" {...grab}><i /></div>
+        <h2 id="cchg-t">{day(b.period.start)} {t(b.period.start)} 상담</h2>
+        <div className="cchg-pick" role="radiogroup" aria-label="어떻게 할까요">
+          <button type="button" role="radio" aria-checked={re} className={re ? "on" : ""} onClick={() => setRe(true)}><b>다른 시간으로 바꾸기</b><span>이 대화에서 새 시간을 다시 골라요</span></button>
+          <button type="button" role="radio" aria-checked={!re} className={!re ? "on" : ""} onClick={() => setRe(false)}><b>상담 취소</b><span>이번 상담을 닫아요. 필요하면 새로 신청해요</span></button>
         </div>
-      )}
+        <label className="cchg-lab" htmlFor="cchg-r">선생님께 전할 이유</label>
+        <textarea id="cchg-r" className="cchg-r" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 아이 병원 예약과 겹쳤어요" />
+        <p className="cchg-hint">{n > 0 && n < 5 ? "5자 이상 적어 주세요" : "이유는 선생님께 알림으로 그대로 가요"}</p>
+        {m.isError && <p className="cchg-err" role="alert">{err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐거나 바뀌었을 수 있어요." : err?.status === 404 || err?.status === 405 ? "아직 이 기능을 쓸 수 없어요. 상담 대화로 선생님께 남겨 주세요." : "보내지 못했어요. 잠시 뒤 다시 시도해 주세요."}</p>}
+        <button type="button" className={`cbtn ${re ? "main" : "danger"}`} disabled={!ok || m.isPending} onClick={send}>{m.isPending ? "보내는 중" : re ? "시간 다시 고르기" : "상담 취소하기"}</button>
+        <button type="button" className="cbtn link" onClick={close}>그대로 두기</button>
+      </section>
     </div>
   );
 }

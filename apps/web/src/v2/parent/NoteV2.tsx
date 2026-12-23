@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useSuppliesCheck } from "@/api/notes";
+import { kstDate } from "@/api/staff";
+import { PARENT_LABEL, type Status } from "@/domain/status";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import PhotoViewer from "@/v2/live/PhotoViewer";
-import { itemLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
+import { itemLabel, nameI, noMd, type DailyNote, type NoteItem } from "@/domain/notes";
 import { BackTop } from "./ParentV2Layout";
-import { hm, md, useChild, useNotesOn } from "./data";
+import { hm, md, useChild, useMealPhoto, useNotesOn } from "./data";
 import { BState } from "./BState";
 
 const ORDER = ["day", "child", "medication", "pickup", "meal", "supplies"];
@@ -21,6 +23,9 @@ export default function NoteV2() {
   const items = [...(note?.content.items ?? [])].filter((i) => i.value?.trim()).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
   const label = (key: string, l: string) => (key === "day" ? "오늘 반 활동" : key === "child" ? `${child ? nameI(child.display_name) : "아이"} 이야기` : key === "meal" ? "오늘 식단" : key === "medication" || key === "pickup" ? "보호자 요청" : l);
   const checked = note?.supplies_checked_at || check.data?.supplies_checked_at;
+  /* 12/23 성주: 지난 알림장은 받은 그대로 보는 기록. 답장·챙겼어요 버튼은 오늘 알림장에만 두고, 지난 것엔 내가 보낸 답장만 함께 보인다 */
+  const past = !!date && date < kstDate(0);
+  const replies = note?.replies ?? [];
 
   return (
     <>
@@ -43,19 +48,34 @@ export default function NoteV2() {
                   ) : i.key === "supplies" ? (
                     <div className="between" style={{ alignItems: "flex-start" }}>
                       <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>
-                      {checked ? <span className="pill ok">챙겼어요 · {hm(checked)}</span> : <button type="button" className="btn ghost" style={{ height: 34, fontSize: 13 }} disabled={check.isPending} onClick={() => check.mutate()}>{check.isPending ? "알리는 중" : "챙겼어요"}</button>}
+                      {checked ? <span className="pill ok">챙겼어요 · {hm(checked)}</span> : past ? null : <button type="button" className="btn ghost" style={{ height: 34, fontSize: 13 }} disabled={check.isPending} onClick={() => check.mutate()}>{check.isPending ? "알리는 중" : "챙겼어요"}</button>}
                     </div>
                   ) : (
                     <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>
                   )}
+                  {i.key === "meal" && <MealPhotoOf date={note.note_date} />}
+                  <SourceLine i={i} />
                 </div>
               ))}
               {check.isError && <p className="err">챙겼다고 알리지 못했어요. 다시 눌러 주세요.</p>}
             </article>
             {note.corrected_at && <p className="small" style={{ margin: "0 4px" }}>선생님이 {hm(note.corrected_at)}에 내용을 고쳤어요.</p>}
+            {!!replies.length && (
+              <section className="nreplies" aria-label="내가 보낸 답장">
+                <p className="nreplies-t">내가 보낸 답장 {replies.length}</p>
+                <div className="card rlist">
+                  {replies.map((r) => (
+                    <Link key={r.request_id} className="rrow nreply" to={`/parent/requests/${r.request_id}`}>
+                      <span className="rmain"><span className="rst">{PARENT_LABEL[r.status as Status]?.label ?? "접수됨"} · {md(r.created_at.slice(0, 10))} {hm(r.created_at)}</span><span className="nreply-b">{r.body}</span></span>
+                      <span className="chev">›</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
             <div className="between">
               <p className="small" style={{ margin: 0 }}>선생님이 확인하고 보낸 알림장이에요</p>
-              <Link className="btn ghost" to={`/parent/buddy?note=${note.note_date}`}>선생님께 답장</Link>
+              {!past && <Link className="btn ghost" to={`/parent/buddy?note=${note.note_date}`}>선생님께 답장</Link>}
             </div>
           </>
         )}
@@ -76,6 +96,29 @@ function NotePhotos({ photos }: { photos: NonNullable<DailyNote["photos"]> }) {
         ))}
       </div>
       {view !== null && <PhotoViewer photos={photos.map((p) => ({ id: p.photo_id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} caption={photos[view]?.caption || undefined} />}
+    </>
+  );
+}
+
+/** 식단·준비물이 어느 가정통신문에서 왔는지(학부모는 통신문 원문을 열 수 없어 제목만) */
+function SourceLine({ i }: { i: NoteItem }) {
+  const t = i.source?.type === "document" ? i.source.document_title : null;
+  return t ? <p className="ev-src" style={{ margin: 0 }}>{t}에서</p> : null;
+}
+
+/** 그날 급식 참고 사진 1장. 누르면 크게 본다. 사진이 없거나 못 불러오면 아무것도 그리지 않는다 */
+function MealPhotoOf({ date }: { date: string }) {
+  const q = useMealPhoto(date);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return null;
+  const p = q.data;
+  const alt = p.main_dish ? `급식 사진: ${p.main_dish}` : "급식 사진";
+  return (
+    <>
+      <button type="button" className="nmeal" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`}>
+        <AuthPhoto photo={p} alt={alt} className="photo" />
+      </button>
+      {open && <PhotoViewer photos={[{ id: `meal-${p.meal_date}`, file_url: p.file_url }]} start={0} onClose={() => setOpen(false)} name={() => ""} caption={p.main_dish ? `오늘 급식 · ${p.main_dish}` : "오늘 급식"} />}
     </>
   );
 }
