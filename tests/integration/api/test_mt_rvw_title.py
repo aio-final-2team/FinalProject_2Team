@@ -55,9 +55,9 @@ def test_consultation_titles_and_missing_card(scene, width):
     assert not details and not writes
     # 받은함도 서버의 40자 제목을 그대로 쓴다. 웹에서 추가 말줄임표나 줄 제한은 없다.
     page.route("**/cards?filter=uncertain*", lambda r: r.fulfill(json=dict(result([request, card]), counts={}, type_counts={})))
-    start("teacher", "/teacher/inbox?filter=judge")
-    inbox_title = page.locator(f'a[href^="/teacher/inbox/{OTHER}"] b')
-    assert inbox_title.text_content() == first_line
+    start("teacher", "/teacher/old/inbox?filter=judge")
+    inbox_title = page.locator(f'a[href^="/teacher/old/inbox/{OTHER}"]')
+    assert first_line in inbox_title.text_content()
     assert first_line == mask_sensitive(raw.split("\n")[0])[:40]
     assert not first_line.endswith(("…", "..."))
 

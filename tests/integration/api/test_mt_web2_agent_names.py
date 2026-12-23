@@ -18,14 +18,14 @@ def test_card_history_keeps_server_codes_and_text(web, client, parent, teacher):
     for code in ("photo", "note", "schedule", "reply", "memory", "code", "unknown", "constructor", None):
         data["timeline"].append({**data["timeline"][-1], "actor_type": "agent", "agent_name": code})
     data["warnings"] = ["check_unavailable"]
-    data["card"]["check_result"] = {"passed": False, "issues": [{"problem": "[TEST] " + "긴" * 100}]}
+    data["card"]["check_result"] = {"passed": False, "issues": [{"problem": "[TEST] " + "긴 확인 사유 " * 15 + "끝"}]}
     page, open_page, writes, _ = web
     page.route(f"**/cards/{cid}", lambda r: r.fulfill(json=data))
-    open_page("teacher", f"/teacher/inbox/{cid}")
+    open_page("teacher", f"/teacher/old/inbox/{cid}")
     card = page.get_by_role("article")
     card.locator("summary").click()
-    # 최신 항목이 맨 위에 있고 앞의 이력은 접힌 목록 안에 있다.
-    names = card.locator("details ol li b").all_text_contents() + [card.locator("ol li b").first.inner_text()]
+    # 접힌 처리 기록을 펼치면 오래된 일부터 보인다.
+    names = card.locator("details ol li b").all_text_contents()
     assert "슈퍼바이저 에이전트" in names and "학부모" in names
     assert "체크 에이전트" in names and names.count("답변 에이전트") == 2
     assert names[-9:] == [
@@ -33,7 +33,7 @@ def test_card_history_keeps_server_codes_and_text(web, client, parent, teacher):
         "메모리 에이전트", "시스템", "에이전트", "에이전트", "에이전트",
     ]
     assert "체크 에이전트가 이 초안을" in card.inner_text()
-    assert card.get_by_role("list", name="확인해 주세요").get_by_text("체크 에이전트", exact=True).is_visible()
+    assert card.get_by_role("list").get_by_text(data["card"]["check_result"]["issues"][0]["problem"], exact=False).is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert body in card.inner_text() and not writes
     assert card.get_by_role("textbox", name="답변 에이전트 초안 고치기").input_value() == data["card"]["draft"]["text"]
@@ -44,7 +44,7 @@ def test_note_writers_and_checker(web):
     page.route("**/daily-notes/drafts/job", lambda r: r.fulfill(json={"input_id": "job", "draft_status": "running"}))
     key = f"yuchion.input.{batch()['classroom_id']}.{batch()['note_date']}"
     page.add_init_script(f"localStorage.setItem('{key}', 'job')")
-    open_page("teacher", "/teacher/notes")
+    open_page("teacher", "/teacher/old/notes?view=today")
     page.get_by_text("작성·검사 중", exact=True).wait_for()
     steps = page.locator("section ol b").all_text_contents()
     assert steps[:3] == ["알림장 에이전트가 써요", "메모리 에이전트가 말투를 알려 줘요", "체크 에이전트가 대조해요"]
@@ -61,17 +61,20 @@ def test_note_sources_and_care_at_small_width(web):
             "open_checks": [check]}
     care = {**note, "id": "care", "child_id": "two",
             "open_checks": [{**check, "item_key": "pickup", "kind": "request_missed", "sentence": None}]}
-    page.route("**/daily-notes?*", lambda r: r.fulfill(json={"items": [note, care]}))
-    open_page("teacher", "/teacher/notes")
+    page.route("**/daily-notes?*", lambda r: r.fulfill(json={"items": [note, care], "total": 2, "page": 1, "size": 100}))
+    open_page("teacher", "/teacher/notes/check")
     page.get_by_text("초안 준비 결과").wait_for()
-    assert "알림장 에이전트" in page.locator("main").inner_text()
-    page.locator('a[href="/teacher/notes/story"]').first.click()
+    reasons = page.get_by_role("region", name="아이별 확인 사유").get_by_role("button")
+    assert "체크 에이전트" in reasons.first.inner_text()
+    assert "귀가 요청" in reasons.last.inner_text() and "체크 에이전트" not in reasons.last.inner_text()
+    open_page("teacher", "/teacher/old/notes/story")
     page.get_by_text("보호자에게 이렇게 보여요").wait_for()
-    assert page.get_by_text("알림장 에이전트", exact=True).count() == 2
-    assert page.get_by_text("체크 에이전트", exact=True).is_visible()
+    page.get_by_text("AI가 한 일", exact=False).first.click()
+    steps = page.locator("details", has_text="AI가 한 일").inner_text()
+    assert "알림장 에이전트" in steps and "체크 에이전트" in steps
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    open_page("teacher", "/teacher/notes/care")
-    page.get_by_text("선생님 확인", exact=True).wait_for()
+    open_page("teacher", "/teacher/old/notes/care")
+    page.get_by_text("귀가 요청", exact=True).first.wait_for()
     assert "체크 에이전트" not in page.locator("main").inner_text() and not writes
 
 
@@ -80,7 +83,7 @@ def test_staff_ask_label_and_unmodified_answer(web):
     answer = "[TEST] 자료 AI라는 표현을 검색했어요."
     page.route("**/staff/ask", lambda r: r.fulfill(json={
         "answer": answer, "evidence": [{"document_id": "one", "title": "[TEST] 자료"}]}))
-    open_page("teacher", "/teacher/ask")
+    open_page("teacher", "/teacher/old/ask")
     page.get_by_role("textbox", name="질문").fill("[TEST] 용어")
     page.get_by_role("button", name="묻기", exact=True).click()
     page.get_by_text(answer, exact=True).wait_for()
@@ -93,11 +96,10 @@ def test_staff_ask_label_and_unmodified_answer(web):
 
 def test_teacher_photo_and_memory_labels(web):
     page, open_page, writes, _ = web
-    open_page("teacher", "/teacher/photos")
+    open_page("teacher", "/teacher/old/photos")
     page.get_by_text("오늘 사진 올리기", exact=False).first.wait_for()
     assert "포토 에이전트" in page.locator("main").inner_text()
-    page.get_by_role("button", name="내 정보", exact=True).click()
-    page.get_by_role("button", name="유치온이 기억한 내용").click()
+    open_page("teacher", "/teacher/old/memory")
     page.get_by_role("heading", name="유치온이 기억한 내용").wait_for()
     assert "메모리 에이전트" in page.locator("main").inner_text() and not writes
 
@@ -123,7 +125,7 @@ def test_staff_ask_checker_notice_only_at_end_of_answer(web):
     answer = f"{quote}\n\n{UNCHECKED_NOTE}"
     page.route("**/staff/ask", lambda r: r.fulfill(json={
         "answer": answer, "evidence": [{"document_id": "one", "title": "[TEST] 자료"}]}))
-    open_page("teacher", "/teacher/ask")
+    open_page("teacher", "/teacher/old/ask")
     page.get_by_role("textbox", name="질문").fill("[TEST] 자료")
     page.get_by_role("button", name="묻기", exact=True).click()
     page.get_by_text(quote, exact=True).wait_for()
