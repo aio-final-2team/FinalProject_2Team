@@ -49,7 +49,7 @@ export default function ReviewsV2() {
                   <div className="f1" style={{ minWidth: 0 }}>
                     <p className="t">{rev ? `${r.child_name ?? ""} 알림장 정정 후보`.trim() : r.child_name ? `${r.child_name} 보호자` : title(r, undefined)}</p>{/* 12/22: 팀 title()에 아이 이름·글이 이미 들어 있어 겹치지 않게, 글은 아래 줄에만 */}
                     {r.request_preview && <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4 }}>{r.request_preview}</p>}
-                    <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{rev ? "보낸 뒤 더한 활동으로 AI가 고쳐 썼어요" : reasonText(r.reason)}</p>
+                    <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{rev ? "보낸 뒤 더한 활동으로 AI가 고쳐 썼어요" : r.kind === "daily_note" && /^H3\b/.test(r.reason) ? "알림장 초안의 준비물과 행사 날짜를 확인해 주세요." : reasonText(r.reason)}</p>
                     {r.event_check && <p className="cap" style={{ marginTop: 4 }}>{r.event_check.document_title}{eventLine ? ` · ${eventLine}` : " · 날짜 확인 필요"}</p>}
                   </div>
                   {!r.allowed_actions.length && <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink3)", whiteSpace: "nowrap", marginTop: 3 }}>다른 담당</span>}
