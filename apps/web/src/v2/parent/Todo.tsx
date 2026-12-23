@@ -12,6 +12,7 @@ import { noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
 import { useTodayRequests, when } from "./data";
+import { BState } from "./BState";
 
 export type StatusKind = "me" | "wait" | "done" | "off";
 const ENDED = new Set(["rejected", "cancelled"]);
@@ -94,7 +95,7 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return (
     <section className={`grp ${className}`} aria-labelledby={id}>
       <h2 className="sec" id={id}>오늘 확인할 일</h2>
-      <div className="card"><p className="muted" style={{ margin: 0 }}>확인할 일을 불러오지 못했어요</p><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></div>
+      <BState face="sorry"><h3>확인할 일을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
     </section>
   );
   if (!careKinds.length && !groups.size) {

@@ -1,4 +1,10 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, useLocation } from "react-router";
+
+/** 옛 새 요청 주소 → 버디. 끝난 요청의 '이어서 새로 말하기'가 넘긴 종류(type)와 앞 요청(prev)을 지키도록 쿼리를 그대로 붙인다 */
+function ToBuddy() {
+  const { search } = useLocation();
+  return <Navigate to={`/parent/buddy${search}`} replace />;
+}
 import { lazy } from "react";
 import { HOME, useSession } from "@/app/session";
 import { Guard } from "@/features/common/Guard";
@@ -259,7 +265,7 @@ export const router = createBrowserRouter([
       { path: "child", element: <ChildP2 /> },
       { path: "album", element: <Navigate to="/parent/child" replace /> },
       { path: "requests", element: <RequestsP2 /> },
-      { path: "requests/new", element: <Navigate to="/parent/buddy" replace /> },
+      { path: "requests/new", element: <ToBuddy /> }, /* #681 5번: ?type·prev를 그대로 넘긴다 */
       { path: "requests/:requestId", element: <RequestP2 /> },
       { path: "old/requests/:requestId", element: <RequestDetailPage /> },
       { path: "consultations", element: <ConsultP2 /> },

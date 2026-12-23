@@ -100,3 +100,16 @@ export function useFaceEnrollments(classId: string) {
     retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
   });
 }
+
+/** 12/23 성주: 화상 중 마이크·카메라는 Jitsi 도구 막대로 끄고 켠다. 막대에는 마이크·카메라만 남기고(나가기·녹음은 우리 아래 막대),
+    늘 보이게 하고, 휴대폰에서 앱 설치 화면으로 넘어가지 않게 한다. Jitsi 주소 뒤 #config.* 값(서버 변경 없음) */
+export function jitsiRoomUrl(url: string) {
+  if (!/^https?:/.test(url) || url.includes("#")) return url;
+  const cfg: Record<string, unknown> = {
+    "config.toolbarButtons": ["microphone", "camera"],
+    "config.toolbarConfig.alwaysVisible": true,
+    "config.prejoinConfig.enabled": false,
+    "config.disableDeepLinking": true,
+  };
+  return `${url}#${Object.entries(cfg).map(([k, v]) => `${k}=${encodeURIComponent(JSON.stringify(v))}`).join("&")}`;
+}

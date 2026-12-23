@@ -699,3 +699,28 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .rec-dot{width:8px;height:8px;border-radius:50%;background:#E5484D;animation:pv2-rec 1.6s ease-in-out infinite}
 @keyframes pv2-rec{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.pv2 .rec-dot,.pv2 .cchip{animation:none}}
+
+/* #681 9번: 알림장 사진 모두 보이기. 1장은 원본 비율, 2장은 반반, 3장 이상은 첫 장 크게 + 나머지 두 칸씩 */
+.pv2 .nphotos{display:grid;gap:6px;border-radius:14px;overflow:hidden}
+.pv2 .nphotos.n2,.pv2 .nphotos.n3{grid-template-columns:1fr 1fr}
+.pv2 .nphotos.n3 .nphoto:first-child{grid-column:1/-1}
+.pv2 .nphoto{display:block;padding:0;border:0;background:none;cursor:zoom-in;transition:opacity .15s}
+.pv2 .nphoto:active{opacity:.8}
+.pv2 .nphotos.n2 .photo,.pv2 .nphotos.n3 .photo{aspect-ratio:1;width:100%;height:100%;border-radius:0}
+.pv2 .nphotos.n3 .nphoto:first-child .photo{aspect-ratio:4/3}
+.pv2 .nphotos.n1 .photo{border-radius:14px}
+
+/* 12/23 화상 중 아래 막대(선생님 화면과 같은 자리·모양) */
+.pv2 .cbar-call{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 16px 0}
+.pv2 .cend{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.pv2 .cend span{width:56px;height:56px;border-radius:50%;background:#E5484D;display:grid;place-items:center;transition:transform .12s}
+.pv2 .cend:active span{transform:scale(.94)}
+.pv2 .cbar-call .copen{padding-top:2px}
+
+/* 12/23 큰 안내 칸 + 버디(BState) */
+.pv2 .bstate{align-items:center;text-align:center;gap:8px;padding-top:22px;padding-bottom:20px}
+.pv2 .bstate .bstate-b{display:inline-block;animation:y-float 3s ease-in-out infinite}
+.pv2 .bstate .bstate-img{width:72px;height:72px;display:block}
+.pv2 .bstate h3{margin-top:2px}
+.pv2 .bstate .btn{align-self:stretch}
+@media (prefers-reduced-motion:reduce){.pv2 .bstate .bstate-b{animation:none}}

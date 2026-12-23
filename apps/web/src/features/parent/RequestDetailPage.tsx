@@ -255,16 +255,17 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
 
           {/* 아래 고정: 민원 확인 버튼(대화 속 칩과 같은 동작) + 입력창. 고치는 중이면 입력창이 그 칸을 받는다 */}
           <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:left-[232px] lg:bottom-0 lg:border-0 lg:bg-transparent lg:bg-gradient-to-t lg:from-page lg:from-55% lg:to-transparent lg:px-6 lg:pb-7 lg:pt-10 lg:shadow-none lg:backdrop-blur-none">
-            <div className="mx-auto grid max-w-[680px] gap-2">
+            {/* #681 10번: 폭 360에서 입력 칸이 제 기본 폭(cols)만큼 버티며 보내기 버튼을 밀어내던 것. 칸을 화면 폭 안에 묶는다 */}
+            <div className="mx-auto grid max-w-[680px] grid-cols-[minmax(0,1fr)] gap-2">
               {canConfirm && <PrimaryButton loading={confirm.isPending} onClick={doConfirm}>확인했어요</PrimaryButton>}
               {embedded && onNew && (
                 <button type="button" onClick={onNew} className="mx-auto flex h-8 items-center gap-1 rounded-full bg-fill px-3 text-footnote font-semibold text-ink active:scale-[.97]"><Icon name="plus" className="size-3.5" />다른 내용 새로 말하기</button>
               )}
               {!closed && (
-                <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+                <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
                   <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} rows={1} maxLength={editField ? 100 : 2000} aria-label={editField ? `${editField.label} 고치기` : "이어서 말하기"}
                     placeholder={editField ? editField.placeholder : r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"}
-                    className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
+                    className="max-h-32 min-h-11 w-0 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
                   <button type="submit" aria-label="보내기" disabled={!text.trim() || post.isPending || patch.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40"><Icon name="chevR" className="size-5 -rotate-90" /></button>
                 </form>
               )}

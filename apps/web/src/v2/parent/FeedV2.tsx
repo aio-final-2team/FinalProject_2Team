@@ -15,6 +15,7 @@ import { NeighborhoodActions } from "@/features/feed/NeighborhoodFeed";
 import { ComposeV2 } from "./ComposeV2";
 import { Ic } from "./ParentV2Layout";
 import { useChild, when } from "./data";
+import { BState } from "./BState";
 
 type FeedTab = "class" | "meetup" | "org" | "neighborhood";
 /* 12/22 성주: 놓친 이야기는 뺌, 반 모임은 글 목록 위 접기 대신 따로 칸. 반 모임·동네는 팀 화면처럼 선택 기능이 켜졌을 때만 */
@@ -65,9 +66,9 @@ export default function FeedV2() {
         {tab === "meetup" ? (
           classLane ? <div className="teamfit"><ClassCommunity key={classLane.id} classroomId={classLane.id} viewerId={user?.id} only="meetups" /></div> : null
         ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError ? (
-          <div className="card"><h3>소식을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></div>
+          <BState face="sorry"><h3>소식을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></BState>
         ) : !rows.length ? (
-          <div className="card"><h3>{tab === "org" ? "아직 원 소식이 없어요" : tab === "neighborhood" ? "아직 동네에 공유된 글이 없어요" : "아직 우리 반 이야기가 없어요"}</h3><p className="muted">새 글이 올라오면 여기에 보여요.</p></div>
+          <BState face="guide"><h3>{tab === "org" ? "아직 원 소식이 없어요" : tab === "neighborhood" ? "아직 동네에 공유된 글이 없어요" : "아직 우리 반 이야기가 없어요"}</h3><p className="muted">새 글이 올라오면 여기에 보여요.</p></BState>
         ) : (
           <div className="ifeed">{rows.map((r) => <InstaPost key={r.id} row={r} />)}</div>
         )}

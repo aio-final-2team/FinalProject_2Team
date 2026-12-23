@@ -4,6 +4,7 @@ import type { RequestSummary } from "@/api/requests";
 import { useState } from "react";
 import { BackTop, Ic } from "./ParentV2Layout";
 import { ReqLine, splitByStatus } from "./Todo";
+import { BState } from "./BState";
 
 type Page = { items: RequestSummary[]; total: number };
 
@@ -24,9 +25,9 @@ export default function CareHistoryV2() {
       <BackTop to="/parent/all" label="전체" title="투약·귀가 기록" />
       <main className="body">
         {history.isPending ? <div className="skel" /> : history.isError ? (
-          <div className="card"><h3>기록을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void history.refetch()}>다시 불러오기</button></div>
+          <BState face="sorry"><h3>기록을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void history.refetch()}>다시 불러오기</button></BState>
         ) : history.data.length === 0 ? (
-          <div className="card"><h3>투약·귀가 기록이 없어요</h3><p className="muted">오늘 요청은 홈의 하원·투약 칸에서도 볼 수 있어요.</p></div>
+          <BState face="guide"><h3>투약·귀가 기록이 없어요</h3><p className="muted">오늘 요청은 홈의 하원·투약 칸에서도 볼 수 있어요.</p></BState>
         ) : (
           <CareSections items={history.data} />
         )}

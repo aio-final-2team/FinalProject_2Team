@@ -8,6 +8,7 @@ import { useTodayRequests, when } from "./data";
 import { term } from "@/domain/wording";
 import { noMd } from "@/domain/notes";
 import { ReqLine, statusKind, typeIcon } from "./Todo";
+import { BState } from "./BState";
 
 /* 12/22 성주: 투약·귀가는 요청 탭에서 빼고 홈 '오늘 확인할 일'에서 본다(고치기·취소는 그 칸을 눌러 상세에서) */
 const TYPES = ["inquiry", "consultation", "complaint"] as const;
@@ -33,9 +34,9 @@ export function RequestsV2() {
       <Top title="내 요청" sub="선생님께 보낸 요청과 진행 상황" />
       <main className="body">
         {reqs.isPending ? <div className="skel" /> : reqs.isError ? (
-          <div className="card"><h3>요청을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></div>
+          <BState face="sorry"><h3>요청을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
         ) : all.length === 0 ? (
-          <div className="card"><h3>아직 보낸 요청이 없어요</h3><p className="muted">상담·문의·민원은 묻고 전하기에서 말하면 선생님께 정리해 전해요.</p></div>
+          <BState face="guide"><h3>아직 보낸 요청이 없어요</h3><p className="muted">상담·문의·민원은 묻고 전하기에서 말하면 선생님께 정리해 전해요.</p></BState>
         ) : (
           <>
             {kinds.length > 1 && (

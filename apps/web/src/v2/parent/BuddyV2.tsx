@@ -74,6 +74,7 @@ export default function BuddyV2() {
   const notes = useNotesOn(date);
   const note = notes.data?.find((n) => n.child_id === child?.id);
   const asked = params.get("type");
+  const prev = params.get("prev"); /* #681 5번: 끝난 요청에 이어서 새로 말하면 앞 요청을 같이 보낸다 */
   const first: Kind | null = KINDS.find((k) => k === asked) ?? null;
   /* 종류를 미리 정한 경우(요청 탭의 '상담 신청' 등)에만 다음 한 마디를 그 종류로 정리한다 */
   const [kind, setKind] = useState<Kind | null>(first);
@@ -138,7 +139,7 @@ export default function BuddyV2() {
         </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
-          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} note={note} childId={child?.id} childName={child?.display_name}
+          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} prev={t.draft.kind === first ? prev : null} note={note} childId={child?.id} childName={child?.display_name}
             onFix={(b) => { setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
             onSent={(rid, said) => { setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
         ) : (
@@ -222,7 +223,7 @@ function toHHMM(raw: string): string | null {
 }
 
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
+function Draft({ kind: first, body: firstBody, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
@@ -254,7 +255,7 @@ function Draft({ kind: first, body: firstBody, note, childId, childName, onFix, 
       if (!t) return setErr("귀가 시간은 16:30처럼 적어 주세요.");
       fields.pickup_time = t;
     }
-    create.mutate({ type: kind, body: body.trim(), child_id: childId, ...fields }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
+    create.mutate({ type: kind, body: body.trim(), child_id: childId, previous_request_id: prev ?? null, ...fields }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
   };
 
   return (

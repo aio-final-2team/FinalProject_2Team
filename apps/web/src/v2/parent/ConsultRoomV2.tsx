@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useRequest } from "@/api/requests";
+import { jitsiRoomUrl } from "@/api/consult";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
 import guideUrl from "@/assets/brand/buddy-guide.svg";
 import doneUrl from "@/assets/brand/buddy-done.svg";
@@ -191,7 +192,6 @@ function Call({ room, start, end, extendedTo, recording, onLeave }: { room: Join
     <div className="ccall">
       <header className="ccall-top">
         <div><b>화상 상담</b><span>{left > 0 ? `${left}분 남았어요` : "끝날 시간이 지났어요"}</span></div>
-        <button type="button" className="cleave" onClick={() => setAsk(true)}>나가기</button>
       </header>
       {!lost && (recording && !recHidden
         ? <p className="cchip" role="status"><span className="rec-dot" aria-hidden />선생님이 기록을 위해 녹음해요<button type="button" className="cchip-x" aria-label="녹음 안내 닫기" onClick={() => setRecHidden(true)}>✕</button></p>
@@ -212,8 +212,14 @@ function Call({ room, start, end, extendedTo, recording, onLeave }: { room: Join
             <a className="cbtn main" href={room.room_url} target="_blank" rel="noreferrer">화상 창 다시 열기</a>
             <button type="button" className="cbtn link clight" onClick={() => setPopped(false)}>여기서 보기</button>
           </section>
-        : <iframe key={key} className="cframe" src={room.room_url} title="화상 상담" allow="camera; microphone; fullscreen; display-capture; autoplay" />}
-      {!lost && !popped && <a className="copen" href={room.room_url} target="_blank" rel="noreferrer" onClick={() => setPopped(true)}>화면이 안 보이면 새 창으로 열기</a>}
+        : <iframe key={key} className="cframe" src={jitsiRoomUrl(room.room_url)} title="화상 상담" allow="camera; microphone; fullscreen; display-capture; autoplay" />}
+      {/* 12/23 성주: 나가기는 선생님 화면처럼 아래 막대에. 마이크·카메라는 화상 화면 안 Jitsi 막대에 있다 */}
+      <div className="cbar-call">
+        <button type="button" className="cend" onClick={() => setAsk(true)}>
+          <span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 14c5-5 11-5 16 0l-2 2-3-1v-2a10 10 0 0 0-6 0v2l-3 1z" /></svg></span>나가기
+        </button>
+        {!lost && !popped && <a className="copen" href={room.room_url} target="_blank" rel="noreferrer" onClick={() => setPopped(true)}>화면이 안 보이면 새 창으로 열기</a>}
+      </div>
       {ask && (
         <div className="csheet-bg" onClick={() => setAsk(false)}>
           <section className="csheet" role="dialog" aria-modal="true" aria-labelledby="cleave-t" onClick={(e) => e.stopPropagation()}>

@@ -16,6 +16,7 @@ import { useSession } from "@/app/session";
 import { ComposeV2 } from "./ComposeV2";
 import { Ic } from "./ParentV2Layout";
 import { md, useChild } from "./data";
+import { BState } from "./BState";
 
 const month = (d: string) => d.slice(0, 7);
 const monthLabel = (m: string) => `${Number(m.slice(5, 7))}월`;
@@ -95,9 +96,9 @@ export default function ChildProfileV2() {
         )}
 
         {tab === "video" ? (child && <GrowthVideoCard childId={child.id} viewerId={user?.id} childName={name} />) : album.isPending ? <div className="skel" /> : album.isError ? (
-          <div className="card"><h3>사진을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => album.refetch()}>다시 불러오기</button></div>
+          <BState face="sorry"><h3>사진을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => album.refetch()}>다시 불러오기</button></BState>
         ) : !photos.length ? (
-          <div className="card"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 {name} 사진을 올리면 여기에 모여요.</p></div>
+          <BState face="guide"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 {name} 사진을 올리면 여기에 모여요.</p></BState>
         ) : (
           <>
             {months.length > 1 && (

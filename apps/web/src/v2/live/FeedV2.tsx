@@ -130,7 +130,9 @@ export default function FeedV2() {
       </header>
       <main className="main">
         {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
-        {!posts.isLoading && list.length === 0 && (
+        {posts.isError ? (
+          <OnState mood="error" title="원 소식을 불러오지 못했어요"><button type="button" className="b1" style={{ alignSelf: "stretch" }} onClick={() => posts.refetch()}>다시 불러오기</button></OnState>
+        ) : !posts.isLoading && list.length === 0 && (
           <OnState title="아직 올라온 소식이 없어요" />
         )}
       </main>

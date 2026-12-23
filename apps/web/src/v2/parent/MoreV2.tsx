@@ -10,6 +10,7 @@ import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
+import { BState } from "./BState";
 
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
@@ -102,8 +103,8 @@ export function AlertsV2() {
       <BackTop to="/parent/home" label="홈" title="알림" />
       <main className="body">
         {list.isPending ? <div className="skel" /> : list.isError ? (
-          <div className="card"><h3>알림을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => list.refetch()}>다시 불러오기</button></div>
-        ) : !groups.length ? <div className="card"><h3>아직 받은 알림이 없어요</h3></div> : groups.map((g) => (
+          <BState face="sorry"><h3>알림을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => list.refetch()}>다시 불러오기</button></BState>
+        ) : !groups.length ? <BState face="guide"><h3>아직 받은 알림이 없어요</h3></BState> : groups.map((g) => (
           <section key={g.name} className="grp">
             <p className="sec">{g.name}</p>
             <div className="card" style={{ padding: "4px 16px" }}>
@@ -136,9 +137,9 @@ export function ScheduleV2() {
       <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일, 가정통신문에서 나온 날짜예요" />
       <main className="body">
         {cal.isPending ? <div className="skel" /> : cal.isError ? (
-          <div className="card"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></div>
+          <BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></BState>
         ) : items.length === 0 ? (
-          <div className="card"><h3>앞으로 30일 안에 잡힌 원 일정이 없어요</h3></div>
+          <BState face="guide"><h3>앞으로 30일 안에 잡힌 원 일정이 없어요</h3></BState>
         ) : (
           <div className="card rlist">
             {items.map((e) => (

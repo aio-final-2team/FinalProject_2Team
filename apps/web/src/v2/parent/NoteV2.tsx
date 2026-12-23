@@ -1,11 +1,14 @@
 /* 학부모 v2 · 알림장 상세. 캔버스 P4 형태 그대로: 대표 사진 → 항목별 칸 → '선생님이 확인하고 보낸 알림장' + 답장.
    답장은 유치온 친구로 이어진다(같은 아이·날짜를 넘김, 공용 인계 12/22). */
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useSuppliesCheck } from "@/api/notes";
 import { AuthPhoto } from "@/components/AuthPhoto";
-import { itemLabel, nameI, noMd } from "@/domain/notes";
+import PhotoViewer from "@/v2/live/PhotoViewer";
+import { itemLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { BackTop } from "./ParentV2Layout";
 import { hm, md, useChild, useNotesOn } from "./data";
+import { BState } from "./BState";
 
 const ORDER = ["day", "child", "medication", "pickup", "meal", "supplies"];
 
@@ -24,12 +27,13 @@ export default function NoteV2() {
       <BackTop to="/parent/home" label="홈" title={`${date ? md(date) : ""} 알림장`} sub={note ? `${child?.display_name ?? ""} · 선생님 · ${hm(note.sent_at)}` : undefined} />
       <main className="body">
         {notes.isPending ? <div className="skel" style={{ height: 240 }} /> : notes.isError ? (
-          <div className="card"><h3>알림장을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => notes.refetch()}>다시 불러오기</button></div>
+          <BState face="sorry"><h3>알림장을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => notes.refetch()}>다시 불러오기</button></BState>
         ) : !note ? (
-          <div className="card"><h3>이 날 받은 알림장이 없어요</h3><p className="muted">선생님이 보내면 우리 아이 탭에 먼저 보여요.</p></div>
+          <BState face="guide"><h3>이 날 받은 알림장이 없어요</h3><p className="muted">선생님이 보내면 우리 아이 탭에 먼저 보여요.</p></BState>
         ) : (
           <>
-            {note.photos?.[0] && <AuthPhoto photo={note.photos[0]} alt={note.photos[0].caption || "대표 사진"} className="photo full" fit="contain" />}
+            {/* #681 9번: 알림장 사진을 모두 보이고, 누르면 크게 본다(넘겨 보기·Esc 닫기) */}
+            {!!note.photos?.length && <NotePhotos photos={note.photos} />}
             <article className="card" style={{ gap: 12 }}>
               {items.map((i, k) => (
                 <div key={k} className="nsec">
@@ -56,6 +60,22 @@ export default function NoteV2() {
           </>
         )}
       </main>
+    </>
+  );
+}
+
+function NotePhotos({ photos }: { photos: NonNullable<DailyNote["photos"]> }) {
+  const [view, setView] = useState<number | null>(null);
+  return (
+    <>
+      <div className={`nphotos n${Math.min(photos.length, 3)}`}>
+        {photos.map((p, i) => (
+          <button key={p.photo_id} type="button" className="nphoto" onClick={() => setView(i)} aria-label={`사진 ${i + 1} 크게 보기${p.caption ? `: ${p.caption}` : ""}`}>
+            <AuthPhoto photo={p} alt={p.caption || `사진 ${i + 1}`} className="photo" fit={photos.length === 1 ? "contain" : "cover"} />
+          </button>
+        ))}
+      </div>
+      {view !== null && <PhotoViewer photos={photos.map((p) => ({ id: p.photo_id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} caption={photos[view]?.caption || undefined} />}
     </>
   );
 }

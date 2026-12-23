@@ -11,6 +11,7 @@ import { useSession } from "@/app/session";
 import { BackTop, Ic } from "./ParentV2Layout";
 import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { ReqLine } from "./Todo";
+import { BState } from "./BState";
 
 type Tab = "mine" | "class" | "video";
 
@@ -19,7 +20,7 @@ export function PhotoDays({ photos, note }: { photos: Photo[]; note?: string }) 
   const days = new Map<string, Photo[]>();
   for (const p of photos) { const d = kstDay(p.created_at); days.set(d, [...(days.get(d) ?? []), p]); }
   const label = (d: string) => (d === kstDate(0) ? `오늘 · ${md(d)}` : d === kstDate(-1) ? `어제 · ${md(d)}` : md(d));
-  if (!days.size) return <div className="card"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 사진을 올리면 여기에 날짜별로 모여요.</p></div>;
+  if (!days.size) return <BState face="guide"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 사진을 올리면 여기에 날짜별로 모여요.</p></BState>;
   return (
     <>
       {[...days].map(([d, ps]) => (
@@ -59,9 +60,9 @@ export function AlbumV2() {
       </header>
       <main className="body">
         {tab === "video" ? (child && <GrowthVideoCard childId={child.id} viewerId={user?.id} childName={name} />) : q.isPending ? <div className="skel" /> : q.isError ? (
-          <div className="card"><h3>사진을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></div>
+          <BState face="sorry"><h3>사진을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></BState>
         ) : !days.size ? (
-          <div className="card"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 사진을 올리면 여기에 날짜별로 모여요.</p></div>
+          <BState face="guide"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 사진을 올리면 여기에 날짜별로 모여요.</p></BState>
         ) : (
           <>
             {[...days].map(([d, ps]) => (
@@ -105,13 +106,13 @@ export function ConsultV2() {
         )}
         {reqs.isPending ? <div className="skel" /> : reqs.isError ? (
           /* #681 태웅님 2번: 못 불러왔을 때 "진행 중인 상담이 없어요"로 보이지 않게, 요청 화면과 같은 안내 */
-          <div className="card"><h3>상담을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></div>
+          <BState face="sorry"><h3>상담을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
         ) : (
           <>
             {todo.length > 0 && <section className="grp" aria-labelledby="cs-todo"><h2 className="sec" id="cs-todo">할 일</h2>{rows(todo, toReq)}</section>}
             {booked.length > 0 && <section className="grp" aria-labelledby="cs-booked"><h2 className="sec" id="cs-booked">예정</h2>{rows(booked, (r) => `/parent/consultations/${r.id}/room`)}</section>}
             {waiting.length > 0 && <section className="grp" aria-labelledby="cs-wait"><h2 className="sec" id="cs-wait">선생님 확인 중</h2>{rows(waiting, toReq, true)}</section>}
-            {!today && !todo.length && !booked.length && !waiting.length && <div className="card"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담이 필요하면 묻고 전하기에서 말해 주세요. 선생님이 시간을 골라 보내 드려요.</p></div>}
+            {!today && !todo.length && !booked.length && !waiting.length && <BState face="guide"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담이 필요하면 묻고 전하기에서 말해 주세요. 선생님이 시간을 골라 보내 드려요.</p></BState>}
             {past.length > 0 && (more
               ? <section className="grp" aria-labelledby="cs-past"><h2 className="sec" id="cs-past">지난 상담</h2>{rows(past, toReq, true)}</section>
               : <button type="button" className="fold" onClick={() => setMore(true)}><span>지난 상담 {past.length}건</span>{Ic.chev}</button>)}
