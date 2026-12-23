@@ -28,7 +28,7 @@ sys.path[:0] = [str(ROOT / "apps/api"), str(ROOT)]
 
 import agents.llm as llm  # noqa: E402
 from agents import consultations  # noqa: E402
-from agents.graphs import daily_note  # noqa: E402
+from agents.graphs import answer as answer_graph, daily_note  # noqa: E402
 from app.core import users  # noqa: E402
 from app.core.db import transaction  # noqa: E402
 from app.core.schedule import KST  # noqa: E402
@@ -190,7 +190,7 @@ def run(args):
     ages = {name: child["age_group"] for name, child in children.items()}
     llm.OpenAIModel._call = _recorded
     documents.request_who = _asked_today(documents.request_who)
-    for module in (scope, daily_note):  # 접수 AI와 알림장 AI가 보는 '오늘'
+    for module in (scope, daily_note, answer_graph):  # 접수 AI·알림장 AI·권한 밖 안내를 검사하는 AI가 보는 '오늘'
         if hasattr(module, "datetime"):
             module.datetime = _AskedClock
     lock, wrong_day = threading.Lock(), []

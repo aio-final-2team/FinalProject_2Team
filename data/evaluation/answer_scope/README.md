@@ -15,12 +15,16 @@
 - 시드에는 만 3세 반이 없어서 `setup`이 반 하나와 두 아이를 시험 DB에 넣어요. 원 자료 글은 바꾸지 않아요.
 
 ## 돌리는 법
-이 컴퓨터의 시험 DB에서만 돌아가요. 마이그레이션과 시드(`db.seeds.demo`, `db.seeds.documents`)를 넣은 DB를 `DATABASE_URL`로 가리키고, 실제 앱과 같은 설정을 켜요.
+보호자 글을 앱과 똑같이 접수하고, 접수 AI가 자료를 고르고, 답을 쓰고 검사해서 **담임 받은함에 온 카드**를 읽어요. 답 쓰는 함수만 따로 부르면 접수 AI가 고른 자료와 앱에서만 붙는 지시문이 빠져서 앱과 다른 답이 나와요. 앱의 입구를 부르는지는 시험(`test_answers_come_through_the_same_door_as_the_app`)이 지켜봐요.
+
+이 컴퓨터의 시험 DB에서만 돌아가요. 마이그레이션과 시드(`db.seeds.demo`, `db.seeds.documents`)를 넣은 DB를 `DATABASE_URL`로 가리키고, 실제 앱과 같은 설정을 켜요. 설정이 앱과 다르면 시작하지 않고 알려 줘요.
 
 ```bash
 export DATABASE_URL=postgresql://…@127.0.0.1:…/… DATA_BACKEND=db PYTHONPATH=apps/api:.
-export AGENT_DESIGN=a ANSWER_WRITER=graph ANSWER_GATHER=agent LANGSMITH_TRACING=false EMBEDDING_MODEL=
+export AGENT_DESIGN=a ANSWER_WRITER=graph ANSWER_GATHER=agent REQUEST_COLLAB_GRAPH=1
+export LANGSMITH_TRACING=false EMBEDDING_MODEL=
 export LLM_MODEL_DEFAULT=gpt-6-luna LLM_MODEL_SUPERVISOR=gpt-6-luna OPENAI_API_KEY=…
+export LAW_GO_KR_OC=…    # 법령 조회 키. 없으면 법령을 찾는 문의가 오류로 끝나요
 
 python tools/eval_answer_scope.py setup                                  # 처음 한 번
 python tools/eval_answer_scope.py run --name 후 --rounds 4 --out 후.jsonl    # 답 만들기
@@ -41,19 +45,20 @@ python tools/eval_answer_scope.py judge 전.jsonl 후.jsonl --out 판정.jsonl  
 - 벡터 검색은 끄고 낱말 검색으로만 재요. 벡터 검색을 켠 결과와는 다를 수 있어요.
 
 ## 고치기 전 값
-2026-12-23에 #659까지 합친 코드로 문항마다 네 번 돌렸어요. 답과 판정 원본은 `고치기_전_2026-12-23.jsonl`에 있어요. 모델은 모두 `gpt-6-luna`예요.
+2026-12-23에 develop `ec752ab10`과 빈 카드 고침(#687)을 합친 코드로 문항마다 네 번 돌렸어요. 답과 판정 원본은 `고치기_전_2026-12-23.jsonl`에 있어요. 모델은 모두 `gpt-6-luna`예요.
 
 | | 문의 168개 | 민원 32개 | 알림장 32개 | 상담 16개 |
 | --- | ---: | ---: | ---: | ---: |
-| 틀린 답 | 19 | 1 | 8 | 1 |
-| 그중 다른 반 안내 | 10 | 1 | 0 | 0 |
+| 틀린 답 | 19 | 0 | 8 | 0 |
+| 그중 다른 반 안내 | 11 | 0 | 0 | 0 |
 | 그중 지난 마감 | 2 | 0 | 7 | 0 |
-| 그중 행사 준비물 | 5 | 0 | 0 | 0 |
-| 그중 그 밖 | 2 | 0 | 1 | 1 |
-| 반·나이를 몰라 넘김 | 44 | 3 | 0 | 0 |
-| 지난 마감인데 지났다는 말 없음 | 24개 중 13 | 12개 중 5 | 세지 않음 | 세지 않음 |
-| 빈 카드 | 4 | 1 | 0 | 0 |
+| 그중 행사 준비물 | 4 | 0 | 0 | 0 |
+| 그중 그 밖 | 2 | 0 | 1 | 0 |
+| 반·나이를 몰라 넘김 | 25 | 2 | 0 | 0 |
+| 지난 마감인데 지났다는 말 없음 | 24개 중 8 | 12개 중 12 | 세지 않음 | 세지 않음 |
+| 빈 카드 | 20 | 2 | 0 | 0 |
+| 권한 밖 안내 | 13 | 2 | - | - |
 
-- 상담에서 틀림으로 나온 1개와 알림장의 '그 밖' 1개는 원문을 다시 읽으니 문제없는 글이었어요. 알림장 글은 검사 AI가 지난 기한을 담임에게 짚어 줬어요. 표에는 판정 그대로 적었어요.
-- 같은 답을 다시 판정해도 문의의 틀린 답 수는 17~19개로 조금 달라졌어요.
+- **권한 밖 안내**는 다른 집 아이 일처럼 AI가 답하지 않는 질문이에요. 보호자에게 정해진 안내가 가고 원장에게 넘어가요. 답 초안이 없는 게 맞아서 빈 카드로 세지 않아요.
+- 권한 밖 안내를 검사하는 AI에게는 14번 '오늘'이 12/23로 나갔어요. 정해진 안내 문구만 보는 검사라 답에는 쓰이지 않아요. 지금 도구는 이 자리도 12/22로 맞춰요.
 - 고친 뒤에 볼 기준은 [#669 댓글](https://github.com/aio-final-2team/FinalProject_2Team/issues/669#issuecomment-7978834855)에 있어요.
