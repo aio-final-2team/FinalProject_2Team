@@ -246,7 +246,7 @@ def test_gathered_care_request_reaches_card_and_graph_but_never_saved_answer(cli
         def json(self,system,user):
             payload=json.loads(user)
             if self.role=='GATHER':
-                return {'calls':[] if payload['found'] else [{'tool':'care','args':{'date':payload['today'][:10]}}],'done':bool(payload['found'])}
+                return {'calls':[] if payload['found'] else [{'tool':'care','args':{'date':payload['asked_on'][:10]}}],'done':bool(payload['found'])}
             if self.role=='CHECKER':
                 return {'passed':True,'issues':[]}
             care=next(c for c in payload['chunks'] if c.get('source')=='care_request')

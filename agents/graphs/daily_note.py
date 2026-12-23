@@ -16,7 +16,7 @@ import os
 import re
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from agents.dates import date_facts
@@ -25,6 +25,7 @@ from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import is_reference_key, mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 from agents.memory.usage import note_child
+from app.core.schedule import KST
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 log = logging.getLogger(__name__)
@@ -115,6 +116,18 @@ JSON 하나로만 답한다. 문제가 없으면 checks는 빈 목록이다.
 def section(file: str, heading: str) -> str:
     text = (PROMPTS / file).read_text(encoding="utf-8")
     return text[text.index(heading):]
+
+
+def note_common(note_date):
+    lines = (f"- 오늘: {note_day_label(datetime.now(KST).date())}\n"
+             f"- 알림장 날짜: {note_day_label(note_date)}")
+    return section("common.md", "# 공통 규칙").replace("- 오늘: {today}", lines)
+
+
+def note_day_label(day):
+    day = day if isinstance(day, date) else date.fromisoformat(day)
+    weekday = "월화수목금토일"[day.weekday()]
+    return f"{day.isoformat()}({weekday})"
 
 
 def concurrency() -> int:
@@ -381,7 +394,7 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     }
     if found_data is not None:
         user_data["found"] = found_data
-    system = section("common.md", "# 공통 규칙") + section("documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT
+    system = note_common(payload["note_date"]) + section("documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT
     if found_data is not None:
         system += GATHER_WRITE_FORMAT
     answer = _ChildModel(model, payload, child).ask(system, user_data)
@@ -515,11 +528,10 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
 @note_audit.model("checker")
 def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list[dict], bool]:
     note_date = payload["note_date"]
-    weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
     facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
                        masked(payload["activities"]), masked(payload.get("supplies") or ""))
     user_data = {
-        "note_date": f"{note_date}({weekday})",
+        "note_date": note_day_label(note_date),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "activity_items": [{key: masked(item[key]) for key in ("title", "text", "sources", "confirmed")}
                            for item in payload.get("activity_items", [])],
@@ -531,7 +543,7 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
     }
     if found_data is not None:
         user_data["found"] = found_data
-    system = section("common.md", "# 공통 규칙") + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
+    system = note_common(note_date) + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
     if found_data is not None:
         system += GATHER_CHECK_FORMAT
     answer = _ChildModel(model, payload, child).ask(system, user_data)

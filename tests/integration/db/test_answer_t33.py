@@ -281,8 +281,8 @@ def test_next_day_processing_reads_today_as_the_day_asked(seeded_db, monkeypatch
                "key": str(uuid4()), "body": "[TEST] 내일 준비물 있나요?", "at": asked})
     agent_stub.run_request(request_id)
     payloads = [json.loads(user) for role, user in Writer.calls if role != "CHECKER"]
-    assert payloads and all(p.get("today") == day_label(asked.date()) for p in payloads if "today" in p)
-    assert any("today" in p for p in payloads)
+    assert payloads and all(p.get("asked_on") == day_label(asked.date()) for p in payloads if "asked_on" in p)
+    assert any("asked_on" in p for p in payloads)
 
 
 def test_check_limit_card_keeps_draft_and_only_edited_text_goes_out(db_client, seeded_db, monkeypatch):
