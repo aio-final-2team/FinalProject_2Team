@@ -248,7 +248,7 @@ def 상담_대본(app):
     instruct(app, work_type="consult_summary", transcript=TALK)
 
 
-@route(상담_받아쓰기=Rule(), 상담_요약=Rule(지금은_나감=("다른 아이 이름",)))
+@route(상담_받아쓰기=Rule(), 상담_요약=Rule())
 def 상담_녹음(app):
     from agents.consultations import FIXTURES
     from app.core import consultation_notes as core
@@ -279,7 +279,7 @@ def 알림장(app):
                  child_memos=[dict(child_id=str(seed.CHILD), memo=memo)]).status_code == 202
 
 
-@route(사진_활동_글=Rule(("건강 이야기", "아이 이름"), 지금은_나감=("건강 이야기",)))
+@route(사진_활동_글=Rule(("건강 이야기", "아이 이름")))
 def 사진_활동(app):
     from app.core import note_activities
     from app.modules.daily_notes import notes
@@ -342,8 +342,8 @@ def 답을_고쳐_보낸_뒤(app):
     assert response.status_code == 200, response.text
 
 
-# 진단·질환이 든 글은 어차피 기억하지 않아서 보낼 까닭이 없어요. AI를 안 부르게 고치면 `@route()`로 비워 주세요.
-@route(보호자_기억=Rule(("건강 이야기",), sends=("돌봄 메모",), 지금은_나감=("건강 이야기",)))
+# 진단·질환이 든 글은 어차피 기억하지 않아서 AI를 부르지 않아요.
+@route()
 def 기억하지_않을_글(app):
     from app.modules.memories import memories
 
@@ -354,7 +354,7 @@ def 기억하지_않을_글(app):
     memories.after_request(req["id"])
 
 
-@route(거절_규칙=Rule(("아이 이름",), 지금은_나감=("다른 아이 이름",)))
+@route(거절_규칙=Rule(("아이 이름",)))
 def 같은_이유로_세_번_거절(app):
     app.answers["거절 규칙"] = dict(rule=None)
     for _ in range(3):
