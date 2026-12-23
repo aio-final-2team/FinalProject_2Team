@@ -33,7 +33,7 @@ from app.core import users  # noqa: E402
 from app.core.db import transaction  # noqa: E402
 from app.core.schedule import KST  # noqa: E402
 from app.modules.documents import answer as documents  # noqa: E402
-from app.modules.orchestration import entry  # noqa: E402
+from app.modules.orchestration import entry, scope  # noqa: E402
 from app.modules.requests import commands  # noqa: E402
 
 CASES = ROOT / "data/evaluation/answer_scope/questions.json"
@@ -134,7 +134,7 @@ def _asked_today(who):
 
 
 class _AskedClock(datetime):
-    """알림장 AI가 읽는 시계. '오늘'을 돌린 날이 아니라 질문한 날로 보여 줘요."""
+    """AI에게 알려 줄 시계. '오늘'을 돌린 날이 아니라 질문한 날로 보여 줘요."""
 
     @classmethod
     def now(cls, tz=None):
@@ -190,8 +190,9 @@ def run(args):
     ages = {name: child["age_group"] for name, child in children.items()}
     llm.OpenAIModel._call = _recorded
     documents.request_who = _asked_today(documents.request_who)
-    if hasattr(daily_note, "datetime"):
-        daily_note.datetime = _AskedClock
+    for module in (scope, daily_note):  # 접수 AI와 알림장 AI가 보는 '오늘'
+        if hasattr(module, "datetime"):
+            module.datetime = _AskedClock
     lock, wrong_day = threading.Lock(), []
 
     def one(job):
