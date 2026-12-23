@@ -145,6 +145,8 @@ class RequestView(BaseModel):
     created_at: datetime
     updated_at: datetime
     source_note: SourceNote | None = None
+    child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
+    child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
 
 
 class MessageOut(BaseModel):

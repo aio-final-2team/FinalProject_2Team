@@ -526,7 +526,9 @@ X-Request-ID: 6b0f1c2e-9a7d-4c1e-8f3a-2d5b7e9c1a40
     "hold_until": null,
     "parent_confirmed_at": null,
     "created_at": "2026-12-01T09:10:00+09:00",
-    "updated_at": "2026-12-01T09:10:20+09:00"
+    "updated_at": "2026-12-01T09:10:20+09:00",
+    "child_id": "00000000-0000-4000-8000-000000000301",
+    "child_name": "김하늘"
   },
   "messages": [
     { "id": 41, "sender_type": "user", "sender_role": "parent", "body": "아이 친구 관계로 상담하고 싶어요.", "created_at": "2026-12-01T09:10:00+09:00" }
@@ -553,6 +555,7 @@ X-Request-ID: 6b0f1c2e-9a7d-4c1e-8f3a-2d5b7e9c1a40
 | `request.missing_fields[]` | string[] | 예 | `needs_info`일 때 학부모에게 물어볼 항목이다. 투약은 received 상태에서도 빠진 약 이름·용량·시간을 표시한다(3.27). 없으면 빈 목록이다. |
 | `request.hold_until` | date | 아니오 | 보류 예정일. 보류 이유는 학부모에게 주지 않음 |
 | `request.parent_confirmed_at` | datetime | 아니오 | 민원 '확인했어요' 시각 |
+| `request.child_id`·`request.child_name` | UUID·string | 아니오 | 어느 아이의 요청인지. 아이가 둘 이상인 가정에서 나눠 보여요 |
 | `messages[]` | 목록 | 예 | 대화. `sender_type`은 `user`(사람)·`agent`(AI)·`system`. 권한 밖 고정 안내는 `agent`·`sender_role=null`이며 담임이 승인한 답과 구분한다(5.7) |
 | `messages[].sender_role` | string | 아니오 | 메시지를 쓴 사람의 역할(`parent`·`teacher`·`director`). AI나 시스템이 쓴 글이면 null이다. 학부모 글과 담임이 승인해 보낸 답은 `sender_type`이 둘 다 `user`여서, 화면에서는 이 값으로 말풍선을 나눈다 |
 | `timeline[]` | 목록 | 예 | 학부모용은 상태가 바뀐 단계만 표시 이름으로 보임 |
@@ -937,9 +940,10 @@ HTTP/1.1 200 OK
 | `items[].id`·`type`·`title`·`status`·`status_label`·`updated_at` | 응답 | UUID·string·datetime | 항상 | title은 null 가능 | 등록 유형 5개·상태 11개 | 본인 요청의 요약 |
 | `items[].next_action` | 응답 | string | 항상 | null 가능 | 정보 보완·시간 선택·민원 회신 확인 | needs_info면 보완 또는 시간 선택, 확인하지 않은 민원 회신이 있으면 확인 안내 |
 | `items[].hold_until` | 응답 | date | 항상 | null 가능 | 보류 카드의 예정일 | 할 일이나 보류가 없으면 해당 칸은 null |
+| `items[].child_id`·`child_name` | 응답 | UUID·string | 항상 | null 가능 | 요청한 아이 | 아이가 둘 이상인 가정에서 투약·귀가를 아이별로 나눠 보여요. 상세의 `request`에도 같은 칸이 있어요 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
 
-학부모는 기존 `RequestList` 모양을 그대로 받아요. 교직원은 `StaffRequestList`로 같은 요약 칸에 `classroom_id`·`child_id`·`child_name`·`requester_name`·`answered_by`·`intent`를 더 받아요. `intent`는 감독 AI가 분류 때 정한 알림(notice)/부탁(ask)이고, 투약·귀가는 늘 ask, 분류 전·모델 실패 인계는 null이에요. 카드 목록 항목과 카드 상세 request에도 같은 칸이 있고, 학부모 응답에는 넣지 않아요. 반·아이가 없는 요청도 원장은 볼 수 있고 classroom_id·아이 두 칸은 null이 될 수 있어요. 이름은 현재 표시 이름이에요. 교직원 `status_label`은 `staff_label`을 써요. `next_action`은 투약·귀가의 received면 confirm, assigned면 complete, 나머지는 null이에요. `hold_until`은 기존 보류 예정일이에요.
+학부모는 기존 `RequestList` 모양을 그대로 받아요. 교직원은 `StaffRequestList`로 같은 요약 칸에 `classroom_id`·`requester_name`·`answered_by`·`intent`를 더 받아요. `intent`는 감독 AI가 분류 때 정한 알림(notice)/부탁(ask)이고, 투약·귀가는 늘 ask, 분류 전·모델 실패 인계는 null이에요. 카드 목록 항목과 카드 상세 request에도 같은 칸이 있고, 학부모 응답에는 넣지 않아요. 반·아이가 없는 요청도 원장은 볼 수 있고 classroom_id·아이 두 칸은 null이 될 수 있어요. 이름은 현재 표시 이름이에요. 교직원 `status_label`은 `staff_label`을 써요. `next_action`은 투약·귀가의 received면 confirm, assigned면 complete, 나머지는 null이에요. `hold_until`은 기존 보류 예정일이에요.
 
 `answered_by=agent`는 `out_of_scope_answered` 이력이 있는 요청이에요. 서비스가 할 수 없는 질문에 정해진 문구로 바로 안내한 건이고 AI가 쓴 답은 아니에요(화면에는 '바로 안내'처럼 보여 줘요). 그 밖에 현재 상태나 이력이 `sent_or_booked`·`completed`까지 간 요청은 staff, 아직 답하지 않았으면 null이에요. 답변 뒤 대화가 이어져도 이력을 유지해요. AI 바로 안내는 카드 없이도 이 목록에서 찾아요.
 
@@ -954,7 +958,7 @@ A 설계는 권한 밖 안내를 `checked` 이력의 `scope_notice_kind`로 남�
 ```http
 GET /api/v1/requests?status=needs_info
 HTTP/1.1 200 OK
-{"total": 1, "page": 1, "size": 20, "items": [{"id": "00000000-0000-4000-8000-000000000701", "type": "consultation", "title": "아이 친구 관계 상담", "status": "needs_info", "status_label": "시간을 골라 주세요", "updated_at": "2026-11-18T10:00:00+09:00", "next_action": "시간을 골라 주세요", "hold_until": null}]}
+{"total": 1, "page": 1, "size": 20, "items": [{"id": "00000000-0000-4000-8000-000000000701", "type": "consultation", "title": "아이 친구 관계 상담", "status": "needs_info", "status_label": "시간을 골라 주세요", "updated_at": "2026-11-18T10:00:00+09:00", "next_action": "시간을 골라 주세요", "hold_until": null, "child_id": "00000000-0000-4000-8000-000000000301", "child_name": "김하늘"}]}
 ```
 
 | HTTP | `code` | 조건 |

@@ -18,6 +18,11 @@ def source_note(req):
     return {"note_id": note.id, "note_date": note.note_date} if note and note.org_id == req.org_id else None
 
 
+def _child_name(req):
+    child = store.state().children.get(req.child_id)
+    return child.display_name if child else None
+
+
 def detail(user, request_id):
     with store._lock:
         req = store.request_in_scope(user, request_id)
@@ -46,7 +51,8 @@ def detail(user, request_id):
                                                    consult_cancelled=cancellation.is_cancelled(req)),
                                 missing_fields=care_state["missing_fields"] if care_state else req.missing_fields,
                                 hold_until=store.hold_until_of(req.id), parent_confirmed_at=req.parent_confirmed_at,
-                                created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req)),
+                                created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req),
+                                child_id=req.child_id, child_name=_child_name(req)),
             messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, body=m.body,
                                  created_at=m.created_at) for m in store.messages_of(req.id)],
             timeline=timeline, consultation=consultation,
@@ -181,7 +187,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                                                  if r.type in CARE_REQUEST_TYPES and r.status == "rejected" else False,
                                                  consult_cancelled=r.id in cancelled),
                     "updated_at": r.updated_at,
-                    "next_action": action, "hold_until": store.hold_until_of(r.id)}
+                    "next_action": action, "hold_until": store.hold_until_of(r.id),
+                    "child_id": r.child_id, "child_name": _child_name(r)}
         return {"items": [item(r) for r in requests[(page-1)*size:page*size]], "total": len(requests), "page": page, "size": size}
 
 

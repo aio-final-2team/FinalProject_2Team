@@ -14221,6 +14221,19 @@ components:
             format: date
           - type: 'null'
           title: Hold Until
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+          description: 어느 아이의 요청인지
+        child_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Child Name
+          description: 그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요
       type: object
       required:
       - id
@@ -14353,6 +14366,19 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SourceNote'
           - type: 'null'
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+          description: 어느 아이의 요청인지
+        child_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Child Name
+          description: 그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요
       type: object
       required:
       - id
@@ -15284,12 +15310,6 @@ components:
             format: date
           - type: 'null'
           title: Hold Until
-        classroom_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-          title: Classroom Id
         child_id:
           anyOf:
           - type: string
@@ -15301,6 +15321,12 @@ components:
           - type: string
           - type: 'null'
           title: Child Name
+        classroom_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
         requester_name:
           anyOf:
           - type: string
@@ -15332,9 +15358,9 @@ components:
       - status_label
       - updated_at
       - next_action
-      - classroom_id
       - child_id
       - child_name
+      - classroom_id
       - requester_name
       - answered_by
       title: StaffRequestItem

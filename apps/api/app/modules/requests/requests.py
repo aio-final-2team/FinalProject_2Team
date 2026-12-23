@@ -419,6 +419,11 @@ def _consult_questions(connection, org_id, requests):
     """), {"org": org_id, "ids": ids}))
 
 
+def _child_names(connection, org_id, requests):
+    return dict(connection.execute(text("SELECT id,display_name FROM children WHERE org_id=:org AND id=ANY(:ids)"),
+                                   {"org": org_id, "ids": [r["child_id"] for r in requests if r["child_id"]]}).all())
+
+
 def detail(user, request_id):
     with transaction() as connection:
         req = dict(scope.request_in_scope(user, request_id, connection=connection))
@@ -475,7 +480,8 @@ def detail(user, request_id):
             req["missing_fields"] = care_state["missing_fields"]
             rejection = care_state["rejection"] if req["status"] == "rejected" else None
         return {"request": {**{key: req[key] for key in (
-                    "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at")},
+                    "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at", "child_id")},
+                    "child_name": _child_names(connection, user.org_id, [req]).get(req["child_id"]),
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                           cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
                                           consult_cancelled=cancellation.is_cancelled(connection, req),
@@ -506,6 +512,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
         holds = _hold_untils(connection, shown)
         questions = _consult_questions(connection, user.org_id, shown)
+        names = _child_names(connection, user.org_id, shown)
         for req in shown:
             action = None
             question = req["id"] in questions
@@ -513,7 +520,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                 action = "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
-            items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at")},
+            items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id")},
+                          "child_name": names.get(req["child_id"]),
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
                                                        if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
