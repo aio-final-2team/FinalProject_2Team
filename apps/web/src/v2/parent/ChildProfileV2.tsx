@@ -42,7 +42,7 @@ export default function ChildProfileV2() {
   useSheetBack(view !== null || !!compose, () => (compose ? closeCompose() : setView(null)));
 
   const name = child ? nameI(child.display_name) : "우리 아이";
-  const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name ?? "우리 반";
+  const room = child?.classroom_name ?? "우리 반";
   const months = useMemo(() => [...new Set(photos.map((p) => month(kstDay(p.created_at))))], [photos]);
   const shown = m === "all" ? photos : photos.filter((p) => month(kstDay(p.created_at)) === m);
   const week = photos.filter((p) => kstDay(p.created_at) >= kstDate(-6)).length;

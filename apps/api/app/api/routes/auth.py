@@ -33,13 +33,15 @@ def _me(user) -> MeOut:
     classrooms = (next((t["classrooms"] for t in backend.users.teachers_of(user.org_id) if t["id"] == user.id), [])
                   if user.role == "teacher" else [])
     children = backend.users.children_of(user.id) if user.role == "parent" else []
+    names = backend.users.classroom_names({c.classroom_id for c in children})
     return MeOut(
         user=UserOut(id=user.id, role=user.role, display_name=user.display_name, org_id=user.org_id,
                      consents_complete=complete(user),
                      classroom_ids=classroom_ids, classrooms=classrooms),
         children=[ChildOut(id=c.id, display_name=c.display_name, classroom_id=c.classroom_id,
                            birth_date=getattr(c, "birth_date", None),
-                           profile_photo=getattr(c, "profile_photo", None)) for c in children],
+                           profile_photo=getattr(c, "profile_photo", None),
+                           classroom_name=names.get(c.classroom_id)) for c in children],
         memberships=backend.accounts.memberships(user.account_id, user_id=user.id),
     )
 

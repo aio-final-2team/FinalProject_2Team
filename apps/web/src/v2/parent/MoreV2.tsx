@@ -16,9 +16,8 @@ import { SchedRow, mergeEvents } from "./Todo";
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
 export function AllV2() {
-  const { user } = useSession();
   const { child } = useChild();
-  const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name;
+  const room = child?.classroom_name ?? undefined;
   const { consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id);
   const [q, setQ] = useState("");
@@ -101,16 +100,21 @@ export function AlertsV2() {
   const day = (n: Notification) => kstDay(n.deliver_after);
   const groups: { d: string; items: Notification[] }[] = [];
   for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }
+  /* 눌렀을 때 갈 곳. 갈 곳이 없는 알림(얼굴 확인 알림 같은)은 null이고 눌리는 것처럼 보이지 않게 칸만 그린다 */
+  const where = (n: Notification): string | null =>
+    n.request_id ? `/parent/requests/${n.request_id}`
+    : n.subject_type === "daily_note" || n.kind.startsWith("note_") ? `/parent/notes/${day(n)}`
+    : n.kind === "bus_arriving" ? "/parent/bus"
+    /* 요청·알림장에 매이지 않은 알림은 그 소식이 있는 피드로 보낸다 */
+    : n.kind === "feed_comment" ? "/parent/feed?tab=neighborhood"
+    : n.kind.startsWith("class_meetup") ? "/parent/feed?tab=meetup"
+    : null;
   const go = (l: Line) => {
     const n = l.n;
     if (l.times) items.filter((x) => x.kind === "bus_arriving" && day(x) === day(n) && !x.read_at).forEach((x) => read.mutate(x.id));
     else if (!n.read_at) read.mutate(n.id);
-    if (n.request_id) nav(`/parent/requests/${n.request_id}`);
-    else if (n.subject_type === "daily_note" || n.kind.startsWith("note_")) nav(`/parent/notes/${day(n)}`);
-    else if (n.kind === "bus_arriving") nav("/parent/bus");
-    /* 요청·알림장에 매이지 않은 알림도 눌러서 막다른 길이 되지 않게 그 소식이 있는 피드로 보낸다 */
-    else if (n.kind === "feed_comment") nav("/parent/feed?tab=neighborhood");
-    else if (n.kind.startsWith("class_meetup")) nav("/parent/feed?tab=meetup");
+    const to = where(n);
+    if (to) nav(to);
   };
   const title = (n: Notification) => n.kind === "note_sent" ? "알림장이 왔어요" : n.kind === "bus_arriving" ? "버스 도착 알림" : n.title;
   return (
@@ -123,16 +127,19 @@ export function AlertsV2() {
           <section key={g.d} className="pweek">
             <p className="pweek-t">{dayTitle(g.d)}</p>
             <div className="card rlist">
-              {lines(g.items).map((l) => (
-                <button key={l.n.id} type="button" className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
-                  <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
-                  <span className="rmain">
-                    <b>{title(l.n)}</b>
-                    <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
-                  </span>
-                  {l.unread ? <span className="unread" aria-label="읽지 않음" /> : <span />}
-                </button>
-              ))}
+              {lines(g.items).map((l) => {
+                const Row = where(l.n) ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
+                return (
+                  <Row key={l.n.id} {...(Row === "button" ? { type: "button" as const } : { style: { cursor: "default" } })} className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
+                    <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
+                    <span className="rmain">
+                      <b>{title(l.n)}</b>
+                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    {l.unread ? <span className="unread" aria-label="읽지 않음" /> : <span />}
+                  </Row>
+                );
+              })}
             </div>
           </section>
         ))}
@@ -185,7 +192,7 @@ export function MeV2() {
   const { user, signOut } = useSession();
   const nav = useNavigate();
   const { child, kids } = useChild();
-  const room = user?.classrooms?.find((c) => c.id === child?.classroom_id)?.name;
+  const room = child?.classroom_name ?? undefined;
   const who = child ? `${nameI(child.display_name)} 보호자` : "보호자";
   return (
     <>
