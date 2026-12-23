@@ -507,7 +507,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     asked = current_message["created_at"].astimezone(KST).date() if current_message else None
                 who = request_who(request)
                 if kind in ("medication", "pickup"):
-                    who = {key: who[key] for key in ("role", "child", "today")}
+                    from agents.situation import pick
+                    who = pick("classify_care", who)
                 proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
                                                        planner, asked, who)
                 whole, pieces = mixed_items(kind, self.body, proposal)

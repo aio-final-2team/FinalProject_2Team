@@ -241,6 +241,7 @@ def scoped_model(model, req, who=None):
 
 def classify_scoped(req, body, classify_fn=None):
     from app.modules.documents.answer import asked_on, request_who
+    from agents.situation import pick
 
     classify_fn = classify_fn or classify_request
     if not os.getenv("LLM_MODEL_SUPERVISOR"):
@@ -249,7 +250,7 @@ def classify_scoped(req, body, classify_fn=None):
     # 호출부는 기존 started_design 검사로 legacy 사건만 이 입구에 전달한다.
     model = scoped_model(OpenAIModel("SUPERVISOR"), req, who)
     if req["type"] in ("medication", "pickup"):
-        who = {key: who[key] for key in ("role", "child", "today")}
+        who = pick("classify_care", who)
     return classify_fn(req["type"], body, model, asked_on(req), who)
 
 
