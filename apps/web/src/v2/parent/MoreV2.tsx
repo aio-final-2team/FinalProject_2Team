@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { useSession } from "@/app/session";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
+import { usePushOpen } from "@/app/usePushOpen";
 import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI } from "@/domain/notes";
@@ -125,6 +126,7 @@ export function AlertsV2() {
     }
     nav(to);
   };
+  usePushOpen(list, (n) => go({ n, unread: !n.read_at }));
   const title = (n: Notification) => n.kind === "note_sent" ? "알림장이 왔어요" : n.kind === "bus_arriving" ? "버스 도착 알림" : n.title;
   return (
     <>

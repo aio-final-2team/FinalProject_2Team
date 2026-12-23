@@ -8,6 +8,7 @@ import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
 import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
+import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
@@ -430,6 +431,7 @@ export function NotificationsV2() {
     if (!n.read_at) read.mutate(n.id);
     nav(notificationPath(n));
   };
+  usePushOpen(q, open);
   return (
     <>
       <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />

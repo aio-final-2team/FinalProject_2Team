@@ -4,6 +4,7 @@ import { api, getRefresh, refreshSession, serverUp, setRefresh, setToken, type R
 import { switchMembership, type AccountInfo, type LoginOut, type Membership } from "@/api/account";
 import type { Role } from "@/domain/types";
 import { RestoreFailed } from "@/components/RestoreFailed";
+import { dropPush } from "./push";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
 export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; /** 담임 반 이름 (#439). 서버가 주기 전에는 없다 */ classrooms?: { id: string; name: string }[] };
@@ -39,6 +40,9 @@ function read(): SessionUser | null {
     return null;
   }
 }
+
+/** 저장된 로그인 사람(앱이 꺼졌다 켜지면 없다). 폰 알림 준비와 알림 누름 이동이 쓴다 */
+export const savedUser = read;
 
 function readAccount(): AccountSession | null {
   try {
@@ -140,7 +144,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener("yuchion:session-expired", h);
     return () => window.removeEventListener("yuchion:session-expired", h);
   });
+  /* 앱을 보고 있을 때 폰 알림이 오면 폰에는 띄우지 않고 앱 안 목록·숫자만 새로고침한다 */
+  useEffect(() => {
+    const h = () => void qc.invalidateQueries();
+    window.addEventListener("yuchion:push-received", h);
+    return () => window.removeEventListener("yuchion:push-received", h);
+  }, [qc]);
   const signOut = () => {
+    dropPush(); /* 토큰이 아직 살아 있을 때 서버에서 이 폰을 먼저 지운다. 실패해도 로그아웃은 된다 */
     qc.clear();
     setToken(null);
     setRefresh(null);
