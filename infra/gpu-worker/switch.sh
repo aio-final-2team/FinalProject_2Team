@@ -23,7 +23,7 @@ if [[ $kind == NODE ]]; then
 else
     share=${GPU_SHARE_DIR:-/srv/yuchion-gpu}
     : "${start_at:=70}" "${stop_after:=180}" "${daily:=240}"
-    # 몇 장씩 계속 들어와도 끌 수 있게, 기준의 10분의 1 아래면 잠잠한 걸로 봐요.
+    # 몇 장씩 계속 들어와도 끌 수 있게, 밀린 사진이 기준의 10분의 1 아래면 잠잠한 걸로 봐요. 많이 들어오는 중인지는 coming이 따로 봐요.
     stop_below=$((start_at / 10))
 fi
 : "${ids[0]:?${kind}_INSTANCE_ID를 설정해 주세요}"
@@ -71,6 +71,15 @@ load() { # n에 지금 부하를 적어요. GPU는 밀린 사진 수, NODE는 CP
     if [[ $asks$notes =~ ^[0-9]+$ ]] && (( asks + notes >= queue_at )); then n=100; fi
 }
 
+# 사진이 많이 들어오고 있는지 봐요. GPU 서버가 오는 대로 정리하면 밀린 사진은 0에 가까워서, 최근 1분에 온 사진도 세요.
+# 기준의 절반이면 기본 서버 혼자 하기에는 빠듯해요. DB를 못 읽으면 밀린 사진만 보고 정해요.
+coming() {
+    local new
+    new=$(timeout 10 docker exec "$project-db-1" sh -c 'psql -XAtq -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh \
+        "SELECT count(*) FROM class_photos WHERE created_at > now() - interval '1 minute'" 2>/dev/null)
+    [[ $new =~ ^[0-9]+$ ]] && (( new * 2 >= start_at ))
+}
+
 # 켜 둘 시간인지 봐요. 그 시각에 이미 받고 있게 시작은 5분 앞당겨요.
 kept() {
     [[ -n $keep ]] || return
@@ -95,6 +104,7 @@ while sleep 5; do
     (( on && ! hold )) && used=$((used + on * (SECONDS - tick))) && echo "$used" > "$file"
     tick=$SECONDS
     busy=$((hold || n > stop_below))
+    [[ $kind == GPU ]] && (( on && ! busy )) && coming && busy=1
     # 새 이미지를 만드는 동안(share.sh)에는 할 일이 없어도 끄지 않아요. 25분이 지나면 그만 기다려요.
     [[ -n $(find "$share/building" -mmin -25 2>/dev/null) ]] && busy=1
     (( busy )) && quiet=$SECONDS
@@ -114,7 +124,7 @@ while sleep 5; do
     elif (( on > 1 && calm >= stop_after )); then
         # 곧 또 몰릴 때를 위해 한 대만 더 켜 둬요.
         on=1 asked=1
-        for id in "${up[@]:1}"; do switch stop "$id" || on=2; done
+        for id in "${ids[@]}"; do [[ $id == "${up[0]}" ]] || switch stop "$id" || on=2; done
         (( on > 1 )) || up=("${up[0]}")
     elif (( want && (hold || used < daily * 60) && (want > asked || SECONDS >= again) )); then
         # 밀려 있는 동안 1분마다 다시 보내요. 도중에 죽은 GPU 서버도 이때 다시 켜져요.

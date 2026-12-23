@@ -179,17 +179,19 @@ def test_switch_turns_the_gpu_servers_on_and_off(tmp_path, servers, counts, fail
     assert ("기본 서버가 계속 정리해요" in result.stdout) == fails
 
 
-def run_switch(tmp_path, waiting, settings, broken=""):
-    """밀린 사진 수를 5초에 하나씩 보여 주며 스위치를 돌려요. 끈 서버는 390초 동안 꺼지는 중이라 그동안은 못 켜요."""
+def run_switch(tmp_path, waiting, settings, broken="", new=(), hiccup=0):
+    """밀린 사진 수(waiting)와 최근 1분에 온 사진 수(new)를 5초에 하나씩 보여 주며 스위치를 돌려요. 끈 서버는 390초 동안 꺼지는 중이라 그동안은 못 켜요."""
     (tmp_path / "waiting").write_text("\n".join(map(str, waiting)) + "\n")
+    (tmp_path / "new").write_text("\n".join(map(str, new)) + "\n")
     (tmp_path / "ready").touch()
     (tmp_path / "server.env").write_text("COMPOSE_PROJECT_NAME=test\nGPU_START_AT=100\n" + settings)
-    (tmp_path / "docker").write_text('#!/bin/bash\nsed -n "$(($(cat "$T/now") / 5))p" "$T/waiting"\n')
+    (tmp_path / "docker").write_text('#!/bin/bash\nfile=waiting; [[ "$*" == *psql* ]] && file=new\nsed -n "$(($(cat "$T/now") / 5))p" "$T/$file"\n')
     (tmp_path / "aws").write_text("""#!/bin/bash
 now=$(cat "$T/now") action=${2%-instances} id=$4 before=stopped after=pending
 [[ -e $T/on-$id ]] && before=running after=running
 (( now < $(cat "$T/off-$id" 2>/dev/null || echo 0) )) && before=stopping after=stopping
 if [[ $action == start ]]; then
+    (( now == HICCUP )) && [[ $id == i-1 ]] && { echo RequestLimitExceeded >&2; exit 1; }
     [[ $before == stopping || $id == "$BROKEN" ]] && { echo "$now 못 켬 $id" >> "$T/calls"; echo IncorrectInstanceState >&2; exit 1; }
     touch "$T/on-$id"
 elif [[ $before == running ]]; then
@@ -202,7 +204,7 @@ echo "$before $after"
 """)
     for name in ("aws", "docker"):
         (tmp_path / name).chmod(0o755)
-    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path), BROKEN=broken)
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", T=str(tmp_path), GPU_SHARE_DIR=str(tmp_path), STATE_DIRECTORY=str(tmp_path), BROKEN=broken, HICCUP=str(hiccup))
     # 실제로 기다리지 않고 bash의 시계(SECONDS)만 5초씩 앞으로 옮겨요. unset하면 진짜 시간이 섞이지 않아요.
     env["BASH_FUNC_sleep%%"] = f'() {{ now=$((${{now:-0}} + 5)); unset SECONDS; SECONDS=$now; echo $now > "$T/now"; (( now <= {len(waiting) * 5} )); }}'
     subprocess.run(["bash", str(ROOT / "infra/gpu-worker/switch.sh"), str(tmp_path / "server.env")], timeout=60, check=False, capture_output=True, env=env)
@@ -231,11 +233,28 @@ def test_switch_uses_the_servers_that_can_start(tmp_path, settings, again_after,
     assert run_switch(tmp_path, waiting, settings) == expected
 
 
+@pytest.mark.parametrize("new,expected", [
+    # 오는 대로 정리해서 밀린 사진이 0이어도, 1분에 기준의 절반이 오는 동안에는 안 꺼요. 그친 뒤부터 180초·480초를 세요.
+    ([50] * 40, ["5 start i-1", "5 start i-2", "380 stop i-2", "680 stop i-1"]),
+    # 그보다 뜸하면 기본 서버에 맡기고 꺼요. DB를 못 읽을 때도 켜진 채로 남지 않아요.
+    ([49] * 40, ["5 start i-1", "5 start i-2", "190 stop i-2", "490 stop i-1"]),
+    (["psql: error"] * 40, ["5 start i-1", "5 start i-2", "190 stop i-2", "490 stop i-1"]),
+])
+def test_switch_stays_on_while_photos_keep_coming(tmp_path, new, expected):
+    assert run_switch(tmp_path, [100, 100] + [0] * 140, TOGETHER, new=new) == expected
+
+
 def test_switch_goes_on_when_one_server_cannot_start(tmp_path):
     calls = run_switch(tmp_path, [100] * 5, "GPU_INSTANCE_ID=i-1,i-2\n", broken="i-1")
     assert calls == ["5 못 켬 i-1", "5 start i-2", "15 못 켬 i-1", "25 못 켬 i-1"]
     today = subprocess.run(["date", "+%F"], env=dict(os.environ, TZ="Asia/Seoul"), capture_output=True, text=True, check=True).stdout.strip()
     assert int((tmp_path / today).read_text()) == 25  # 켜 둔 시간에는 켜진 한 대만 넣어요
+
+
+def test_switch_stops_a_running_server_whose_last_start_failed(tmp_path):
+    # 밀려 있으면 1분마다 켜기를 다시 보내요. 그 한 번이 실패해도 켜져 있던 서버를 잊지 않고 180초 뒤에 꺼요.
+    calls = run_switch(tmp_path, [100] * 13 + [0] * 110, TOGETHER, hiccup=65)
+    assert calls == ["5 start i-1", "5 start i-2", "245 stop i-1", "545 stop i-2"]
 
 
 def test_switch_counts_the_daily_limit_for_every_server(tmp_path):
@@ -330,3 +349,26 @@ def test_busy_worker_is_not_taken_for_an_idle_one():
 docker() {{ echo '사진 일꾼이 떴어요'; [[ {lines} = 0 ]] || for i in {{1..{max(lines, 1)}}}; do echo "Task yuchion.class_photo[$i] succeeded in 1s"; done; }}
 box=worker; {check}"""
         assert (subprocess.run(["bash", "-c", script], timeout=30).returncode == 0) is busy
+
+
+@pytest.mark.parametrize("deploy_at,off_at", [
+    (0, 620),       # 뜨자마자 죽기를 되풀이하면 세 번째로 띄운 때(20초)부터 10분을 세고 서버를 꺼요
+    (400, 1040),    # 그사이 배포가 있었으면 새 판이 뜬 때부터 다시 세 번을 봐 줘요
+])
+def test_gpu_server_turns_off_when_the_worker_keeps_dying(tmp_path, deploy_at, off_at):
+    app, bin_ = tmp_path / "share/app", tmp_path / "bin"
+    (app / "infra/gpu-worker").mkdir(parents=True)
+    bin_.mkdir()
+    (tmp_path / "share/ready").touch()
+    (tmp_path / "env").write_text("BASE_IP=172.31.0.1\nBASE_MEDIA=/media\n")
+    source = (ROOT / "infra/gpu-worker/worker.sh").read_text().replace("/etc/yuchion-gpu.env", str(tmp_path / "env")).replace("/mnt/yuchion", str(tmp_path))
+    (app / "infra/gpu-worker/worker.sh").write_text(source)
+    # docker ps가 늘 비어 있어서, 띄울 때마다 바로 죽은 것으로 보여요.
+    for name, body in {"mountpoint": "exit 0", "docker": "exit 0", "systemctl": 'echo "$(cat "$T/now") $*" >> "$T/calls"'}.items():
+        (bin_ / name).write_text(f"#!/bin/bash\n{body}\n")
+        (bin_ / name).chmod(0o755)
+    env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", T=str(tmp_path), DEPLOY_AT=str(deploy_at))
+    env["BASH_FUNC_sleep%%"] = """() { now=$((${now:-0} + 10)); unset SECONDS; SECONDS=$now; echo $now > "$T/now"
+        (( now == DEPLOY_AT )) && rm "$T/share/ready"; (( now == DEPLOY_AT + 20 )) && touch "$T/share/ready"; (( now < 3000 )) || exit; }"""
+    subprocess.run(["bash", str(app / "infra/gpu-worker/worker.sh")], timeout=60, check=False, capture_output=True, env=env)
+    assert (tmp_path / "calls").read_text().splitlines() == [f"{off_at} poweroff"]
