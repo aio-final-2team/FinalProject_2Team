@@ -548,6 +548,11 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                     return done({**explained, "check_result": _check_result(True, [], attempt + 1), "trace": [*trace, "end"]})
             if reply_card:
                 draft = honest(draft, checker, mask_sensitive(question), candidates, attempt + 1, trace, today, who, scope)
+                if draft.get("honest_issues") and attempt < MAX_REWRITES:
+                    # 확인 안내만 쓴 글이 검사에 걸려도 빈 카드로 끝내지 않는다. 지적을 들고 다시 쓴 글은 trace로 센다.
+                    issues = draft["honest_issues"]
+                    trace.append("rewrite:honest")
+                    continue
             problems = [{"field": "출처", "problem": problem}, *draft.pop("honest_issues", [])]
             return done({**draft, "check_result": _check_result(False, problems, attempt + 1),
                          "trace": [*trace, "end"]})

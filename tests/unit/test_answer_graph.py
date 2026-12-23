@@ -717,3 +717,26 @@ def test_cards_without_an_ai_answer_say_what_happened(search_fn, writer, fact):
 def test_card_text_is_the_one_rule_for_what_reaches_the_card(draft, expected):
     from agents.graphs.answer import card_text
     assert card_text(draft) == expected
+
+
+def test_rejected_honest_reply_goes_back_to_the_writer_with_the_reason():
+    from agents.graphs.answer import card_text
+    writer, checker = Steps(no_evidence_reply(), CITED), Checker([REJECTED, {"passed": True, "issues": []}])
+    result = draft_answer("겨울방학", search, writer, checker, reply_card=True)
+    assert writer.payloads[1]["review_issues"] == REJECTED["issues"]
+    assert card_text(result) == CITED["text"] and result["check_result"]["passed"]
+    assert result["trace"].count("rewrite:honest") == 1 and "honest_issues" not in result
+
+
+def test_rejected_honest_reply_stops_at_the_rewrite_limit():
+    from agents.graphs.answer import MAX_REWRITES, card_text
+    writer, checker = Writer(no_evidence_reply()), Checker([REJECTED])
+    result = draft_answer("겨울방학", search, writer, checker, reply_card=True)
+    assert writer.calls == checker.calls == MAX_REWRITES + 1 and card_text(result) == ""
+
+
+@pytest.mark.parametrize("answer", [CITED, no_evidence_reply()])
+def test_reply_the_checker_passes_costs_no_extra_call(answer):
+    writer, checker = Writer(answer), Checker()
+    result = draft_answer("겨울방학", search, writer, checker, reply_card=True)
+    assert (writer.calls, checker.calls) == (1, 1) and "rewrite:honest" not in result["trace"]
