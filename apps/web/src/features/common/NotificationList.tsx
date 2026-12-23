@@ -8,6 +8,7 @@ import { useAllCards } from "@/api/cards";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { SymbolMark } from "@/components/Brand";
 import { TYPE_LABEL } from "@/domain/status";
+import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 
 /** 교직원 알림 목록 (API 11). 카드·알림장 알림을 누르면 해당 화면으로 간다 */
 export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | "director" }) {
@@ -23,6 +24,10 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
   /* 종류별로 가는 곳: 돌봄 요청·학부모 취소는 귀가·투약, 알림장은 알림장, 그 밖의 카드 알림은 요청 ID로 카드를 찾는다(상태가 달라도 찾는다) */
   const open = (n: Notification) => {
     if (!n.read_at) read.mutate(n.id);
+    if (n.kind === "class_photo_failed") {
+      if (role === "teacher") nav(failedPhotoPath(n));
+      return;
+    }
     if (n.kind === "care_requested" || n.kind === "cancelled") nav(role === "teacher" ? "/teacher/care" : "/director/care");
     else if (n.subject_type === "daily_note") nav("/teacher/notes?tab=notes");
     else if (n.subject_type === "card" && n.subject_id) nav(`/${role}/inbox/${n.subject_id}`);

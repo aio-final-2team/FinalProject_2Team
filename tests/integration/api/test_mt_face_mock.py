@@ -2,10 +2,14 @@
 
 import json
 
+import numpy as np
+
 from agents.photos import faces
 from app.core.class_photos import unpack
 from app.mock import seed, store
-from tests.integration.db.test_mt_face_enrollment import MARKER, SLOTS, URL, diverse_detector, jpeg
+from tests.integration.db.test_mt_face_enrollment import MARKER, SLOTS, URL, detect, diverse_detector, jpeg
+
+UNIT0 = np.eye(512)[0]
 
 
 def test_registration(client, parent, parent_other, monkeypatch):
@@ -69,3 +73,33 @@ def test_classroom_list_is_for_its_teacher_only(client, parent, teacher, directo
         assert client.get(target, headers=actor).status_code == 403
     backend.class_photos.withdraw(seed.CHILD)
     assert str(seed.CHILD) not in {i["child_id"] for i in client.get(room, headers=teacher).json()["items"]}
+
+
+def test_failed_registration_tells_the_parent_why_and_never_the_teacher(client, parent, teacher, monkeypatch):
+    room = f"/api/v1/classrooms/{seed.CLASS_STAR}/face-enrollments"
+    reference = next(row for row in store.state().face_gallery.values() if row["child_id"] == seed.CHILD)
+    files = [("files", (MARKER + ".jpg", jpeg(), "image/jpeg"))] * 30
+
+    def upload():
+        assert client.post(URL, headers=parent, data={"slots": json.dumps(SLOTS)}, files=files).status_code == 202
+        return client.get(URL, headers=parent).json()
+
+    monkeypatch.setattr(faces, "detect", lambda data: [])  # 얼굴이 하나도 안 잡힘
+    view = upload()
+    assert view["status"] == "failed" and view["reason"] == "few" and view["used"] == 0
+    shots = iter([[] if slot["slot"] == "center" else detect(UNIT0) for slot in SLOTS])
+    monkeypatch.setattr(faces, "detect", lambda data: next(shots))  # 정면만 안 잡힘 → 장수 문제가 아니라 정면이 빈 것
+    view = upload()
+    assert (view["reason"], view["missing"]) == ("directions", ["front"])
+    monkeypatch.setattr(faces, "detect", lambda data: (_ for _ in ()).throw(RuntimeError("x")))  # 서버 안에서 터짐
+    assert upload()["reason"] == "error"
+    monkeypatch.setattr(faces, "detect", diverse_detector(unpack(reference["embedding"])))
+    ok = upload()
+    assert ok["status"] == "ready" and "reason" not in ok  # 성공하면 칸 자체가 없어요
+    monkeypatch.setattr(faces, "detect", diverse_detector())  # 이미 등록된 얼굴과 다른 사람
+    view = upload()
+    assert view["status"] == "failed" and view["reason"] == "mismatch"
+    # 담임용 목록은 상태와 시각만 줘요
+    items = client.get(room, headers=teacher).json()["items"]
+    assert all(set(i) == {"child_id", "display_name", "status", "updated_at"} for i in items)
+    assert "reason" not in json.dumps(items) and "mismatch" not in json.dumps(items) and "missing" not in json.dumps(items)

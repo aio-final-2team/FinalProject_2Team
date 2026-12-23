@@ -240,20 +240,19 @@ def _related(conn, card, other_id):
 
 
 def _refill(conn, req, card, count=3, *, replacement=False):
-    teacher = card["assignee_id"]
-    if not card.get("links"):
-        return propose_slots(conn, req, card, teacher, count=count)
     from datetime import datetime
     from app.core.schedule import KST
-    from app.modules.consultations.slots import fallback_preference
+    from app.modules.consultations.slot_audit import last_wish
+    from app.modules.consultations.slots import fallback_preference, wish_text
 
-    # 충돌·담당 변경 중에는 외부 모델을 부르지 않고 기존 시간 해석 대역을 쓴다.
-    preferred = conn.scalar(text("""
-        SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
-        ORDER BY id DESC LIMIT 1
-    """), {"id": req["id"]}) or req["body"]
-    now = datetime.now(KST)
-    candidates = _slot_candidates(conn, req, teacher, now, fallback_preference(preferred, now), count)
+    teacher, now = card["assignee_id"], datetime.now(KST)
+    # 충돌·담당 변경 중에는 외부 모델을 부르지 않고 읽어 둔 희망을 쓴다. 기록이 없으면 기존 시간 해석 대역을 쓴다.
+    wish = last_wish(conn, req["org_id"], req["id"], now.date())
+    if wish is None:
+        wish = fallback_preference(wish_text(conn, req), now) or {}
+    if not card.get("links"):
+        return propose_slots(conn, req, card, teacher, explicit=wish, count=count)
+    candidates = _slot_candidates(conn, req, teacher, now, wish, count)
     if replacement:
         return schedule.save_slots(conn, req["org_id"], card["id"], candidates)
     # shortcut: 15에 부분 보충 명령이 생기면 교체한다. 전체 재제안은 유효한 선택 ID까지 폐기한다.

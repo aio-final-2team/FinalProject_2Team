@@ -1,7 +1,8 @@
 """계정·번호 확인·카카오 연결 토큰과 계정 인증을 맡아요."""
 
+import hashlib
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials
@@ -46,13 +47,63 @@ def issue_account_token(account) -> str:
     return issue_scoped_token("account", 60, sub=str(account.id), ver=account.token_version)
 
 
-def issue_refresh_token(user=None, account=None) -> dict:
+REFRESH_GRACE = timedelta(seconds=60)  # 응답이 끊기거나 탭 두 개가 동시에 와도 이 안에서는 다시 받아 줘요
+
+
+def _refresh_row(token_id, family, user, account, expires_at):
+    return dict(id=token_id, family_id=family, user_id=user.id if user else None, account_id=account.id if account else None,
+                org_id=user.org_id if user else None, expires_at=expires_at)
+
+
+def issue_refresh_token(user=None, account=None, successor=None) -> dict:
+    """successor=(토큰 번호, 묶음)이면 회전으로 이어받은 토큰이고, 없으면 로그인으로 새 묶음을 시작해요."""
     claims = {"sub": str(user.id), "ver": user.token_version} if user else {}
     if account:
         claims.update(account_id=str(account.id), account_ver=account.token_version)
+    if successor is None:
+        successor = (str(uuid4()), str(uuid4()))
+        backend.refresh_tokens.add(_refresh_row(
+            successor[0], successor[1], user, account,
+            datetime.now(timezone.utc) + timedelta(days=settings.jwt_refresh_ttl_days + 1)))
+    claims.update(jti=successor[0], fam=successor[1])
     token = issue_scoped_token("refresh", settings.jwt_refresh_ttl_days * 24 * 60, **claims)
     expires = read_scoped_token(token, "refresh")["exp"]
     return {"refresh_token": token, "refresh_expires_at": datetime.fromtimestamp(expires, timezone.utc)}
+
+
+def advance_refresh_token(token: str, claims: dict, account, user):
+    """재발급 토큰을 한 번 쓰고 다음 토큰 번호를 돌려줘요. 이미 쓴 토큰은 이어받은 토큰이 아직 안 쓰였거나
+    60초 안이면 같은 번호로 다시 내주고, 이어받은 토큰이 이미 쓰였는데 한참 뒤 다시 오면 그 로그인 묶음을 끊어요.
+    배포 전에 받은 토큰(번호 없음)은 글자의 sha256을 번호로 써서 첫 한 번을 받아 줘요."""
+    key = claims.get("jti") or hashlib.sha256(token.encode()).hexdigest()
+    now = datetime.now(timezone.utc)
+    result = None
+    with backend.refresh_tokens.session() as rows:
+        row = rows.lock(key)
+        if row is None:
+            rows.insert(_refresh_row(key, str(claims.get("fam") or uuid4()), user, account,
+                                     datetime.fromtimestamp(claims["exp"], timezone.utc)))
+            row = rows.lock(key)
+        family = str(row["family_id"])
+        if row["revoked_at"] is None:
+            if row["used_at"] is None:
+                following = str(uuid4())
+                rows.insert(_refresh_row(following, family, user, account,
+                                         now + timedelta(days=settings.jwt_refresh_ttl_days + 1)))
+                rows.use(key, now, following)
+                result = (following, family)
+            else:
+                follower = rows.lock(row["replaced_by"]) if row["replaced_by"] else None
+                if follower and follower["revoked_at"] is None and (follower["used_at"] is None or now - row["used_at"] <= REFRESH_GRACE):
+                    result = (follower["id"], family)
+        if result:
+            rows.purge(now)
+        else:
+            rows.revoke(family, now)
+    if result is None:
+        mark(result="refresh_reuse")
+        raise ApiError(401, "UNAUTHENTICATED")
+    return result
 
 
 def read_refresh_token(token: str):
@@ -71,7 +122,7 @@ def read_refresh_token(token: str):
                 or type(claims.get("ver")) is not int or claims["ver"] != user.token_version))
             or (account_id and user_id and user.account_id != account_id)):
         raise ApiError(401, "UNAUTHENTICATED")
-    return account, user
+    return account, user, claims
 
 
 def issue_phone_token(phone: str) -> str:

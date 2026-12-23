@@ -51,6 +51,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "놓친 얘기": (API + "core/missed.py", "summary"),
     "품질 채점": (API + "core/online_judge.py", "evaluate"),
     "오늘 마무리": ("agents/graphs/day_close.py", "build_graph.drive"),
+    "안내문 대상 제안": ("agents/audience.py", "suggest"),
 }
 # 앱에서는 모델을 넣어 주지 않아 부르지 않는 자리예요(비교 시험에서만 모델을 넣어요).
 UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
@@ -150,6 +151,7 @@ def app(db_client, seeded_db, monkeypatch, tmp_path):
             VALUES (:org,:owner,:child,'care_note',:note,'{"category":"알레르기"}','confirmed')"""),
             dict(org=ORG, owner=seed.PARENT, child=seed.CHILD, note=NOTE))
     edge.answers.update({
+        "분류": dict(child_info=None),  # 민감한 아이 정보를 묻지 않은 평범한 글
         "자료 찾기": lambda data: dict(done=bool(data["found"]), calls=[] if data["found"] else [
             dict(tool="documents", args=dict(doc_type="notice", query=EVENT))]),
         "답 쓰기": lambda data: dict(text="물통을 챙겨 주세요.", no_evidence=False, conflict=False, evidence=[
@@ -200,16 +202,16 @@ def 보호자_문의_협업_그래프(app):
 
 @route(분류=WITH_CARD, 권한_밖_안내_쓰기=Rule(("아이 이름", "물어본 글")), 권한_밖_안내_검사=Rule(("아이 이름", "물어본 글")))
 def 권한_밖_문의(app):
-    app.answers["분류"] = dict(out_of_scope_kind="payment", risk_level="normal", urgency="normal", intent="ask")
+    app.answers["분류"] = dict(out_of_scope_kind="payment", risk_level="normal", urgency="normal", intent="ask", child_info=None)
     app.answers["권한 밖 안내 쓰기"] = dict(text="죄송하지만 이곳에서 처리해 드리기 어려워요.\n이용 방법은 원에 문의해 주세요.")
     handle("inquiry", f"{BODY} 원비 결제해 주세요.")
 
 
-@route(분류=WITH_CARD, 상담_희망_시간=Rule(("건강 이야기", "물어본 글"), 지금은_나감=("건강 이야기", "물어본 글")),
+@route(분류=WITH_CARD, 상담_희망_시간=Rule(("건강 이야기", "물어본 글")),
        답_쓰기=WITH_CARD, 답_검사=WITH_CARD)
 def 보호자_상담에_섞인_문의(app):
     question, talk = BODY, f"{ILLNESS}을 받아서 상담하고 싶어요. 내일 오후 3시 이후요."
-    plain = dict(risk_level="normal", urgency="normal", intent="ask", topic_key="other")
+    plain = dict(risk_level="normal", urgency="normal", intent="ask", topic_key="other", child_info=None)
     app.answers["분류"] = lambda data: dict(plain, items=[
         dict(plain, work_type="inquiry", quote=data["body"].removesuffix(" " + talk)),
         dict(plain, work_type="consultation", quote=talk, slot_quote="내일 오후 3시 이후")])
@@ -248,7 +250,7 @@ def 상담_대본(app):
     instruct(app, work_type="consult_summary", transcript=TALK)
 
 
-@route(상담_받아쓰기=Rule(), 상담_요약=Rule(지금은_나감=("다른 아이 이름",)))
+@route(상담_받아쓰기=Rule(), 상담_요약=Rule())
 def 상담_녹음(app):
     from agents.consultations import FIXTURES
     from app.core import consultation_notes as core
@@ -279,7 +281,7 @@ def 알림장(app):
                  child_memos=[dict(child_id=str(seed.CHILD), memo=memo)]).status_code == 202
 
 
-@route(사진_활동_글=Rule(("건강 이야기", "아이 이름"), 지금은_나감=("건강 이야기",)))
+@route(사진_활동_글=Rule(("건강 이야기", "아이 이름")))
 def 사진_활동(app):
     from app.core import note_activities
     from app.modules.daily_notes import notes
@@ -342,8 +344,8 @@ def 답을_고쳐_보낸_뒤(app):
     assert response.status_code == 200, response.text
 
 
-# 진단·질환이 든 글은 어차피 기억하지 않아서 보낼 까닭이 없어요. AI를 안 부르게 고치면 `@route()`로 비워 주세요.
-@route(보호자_기억=Rule(("건강 이야기",), sends=("돌봄 메모",), 지금은_나감=("건강 이야기",)))
+# 진단·질환이 든 글은 어차피 기억하지 않아서 AI를 부르지 않아요.
+@route()
 def 기억하지_않을_글(app):
     from app.modules.memories import memories
 
@@ -354,7 +356,7 @@ def 기억하지_않을_글(app):
     memories.after_request(req["id"])
 
 
-@route(거절_규칙=Rule(("아이 이름",), 지금은_나감=("다른 아이 이름",)))
+@route(거절_규칙=Rule(("아이 이름",)))
 def 같은_이유로_세_번_거절(app):
     app.answers["거절 규칙"] = dict(rule=None)
     for _ in range(3):
@@ -395,6 +397,18 @@ def 오늘_마무리(app):
     app.answers["오늘 마무리"] = dict(action="confirm_activities", why="메모로 진행")
     tools = day_close.FixtureDayCloseToolbox("class-1", "2026-12-09", "teacher-1", photos=0, memo_count=1)
     day_close.start(day_close.build_graph(MemorySaver(), tools, mode="agent"), "class-1", "2026-12-09")
+
+
+# 안내문 조각 원문과 그 자료의 반(id·이름·나이)만 나가요. 아이·보호자 정보는 이 길에 들어오지 않아요.
+@route(안내문_대상_제안=Rule(("아이 이름", "물어본 글", "건강 이야기", "반·나이")))
+def 안내문_대상_제안(app):
+    from app.modules.documents import audience
+
+    doc, _ = upload("## 낮잠\n낮잠은 만 4세 별빛반만 잡니다.\n낮잠 이불은 금요일에 보내 주세요.", [seed.CLASS_STAR])
+    app.answers["안내문 대상 제안"] = dict(items=[])
+    audience.suggest(users.get_user(seed.TEACHER), doc["id"])
+    sent = json.loads(app.edge.calls[-1][2])
+    assert sent["chunks"] and {room["name"] for room in sent["classrooms"]} == {"만 4세 별빛반", "만 5세 햇님반"}, sent
 
 
 def unfilled(system, data):

@@ -11,7 +11,7 @@ import { useSheetBack } from "@/components/useSheetBack";
 export type ViewFace = { id: string; box: number[]; child_id: string | null; decision: string };
 export type ViewPhoto = { id: string; file_url: string; faces?: ViewFace[] };
 
-function FaceTaggedPhoto({ p, name }: { p: ViewPhoto; name: (id: string) => string }) {
+function FaceTaggedPhoto({ p, name, dateQuery }: { p: ViewPhoto; name: (id: string) => string; dateQuery: string }) {
   const url = usePhotoUrl(p.file_url);
   const [size, setSize] = useState<[number, number] | null>(null);
   if (!url.data) return <span style={{ width: 120, height: 120 }} aria-busy />;
@@ -24,13 +24,13 @@ function FaceTaggedPhoto({ p, name }: { p: ViewPhoto; name: (id: string) => stri
         const label = q ? "누구?" : name(f.child_id!);
         const tag = <span style={{ position: "absolute", left: "50%", top: "calc(100% + 4px)", transform: "translateX(-50%)", whiteSpace: "nowrap", lineHeight: "18px", fontSize: 12, fontWeight: 700, padding: "1px 7px", borderRadius: 7, background: q ? "var(--blue-fill)" : "#fff", color: q ? "#fff" : "var(--ink)" }}>{label}</span>;
         const st: React.CSSProperties = { position: "absolute", left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%`, borderRadius: 10, border: q ? "2px dashed #fff" : "2px solid rgba(255,255,255,.95)", boxShadow: "0 0 0 1px rgba(0,0,0,.25)" };
-        return q ? <Link key={f.id} to="/teacher/photos/faces" replace aria-label="누구인지 고르기" style={st}>{tag}</Link> : <span key={f.id} style={st}>{tag}</span>;
+        return q ? <Link key={f.id} to={`/teacher/photos/faces${dateQuery}`} replace aria-label="누구인지 고르기" style={st}>{tag}</Link> : <span key={f.id} style={st}>{tag}</span>;
       })}
     </div>
   );
 }
 
-export default function PhotoViewer({ photos, start, onClose, name, caption }: { photos: ViewPhoto[]; start: number; onClose: () => void; name: (id: string) => string; caption?: React.ReactNode }) {
+export default function PhotoViewer({ photos, start, onClose, name, caption, date }: { photos: ViewPhoto[]; start: number; onClose: () => void; name: (id: string) => string; caption?: React.ReactNode; date?: string }) {
   useSheetBack(true, onClose);
   const [i, setI] = useState(start);
   const [x0, setX0] = useState<number | null>(null);
@@ -49,7 +49,7 @@ export default function PhotoViewer({ photos, start, onClose, name, caption }: {
         <span style={{ width: 36 }} />
       </div>
       <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "0 12px 28px", position: "relative" }}>
-        <FaceTaggedPhoto key={p.id} p={p} name={name} />
+        <FaceTaggedPhoto key={p.id} p={p} name={name} dateQuery={date ? `?date=${date}` : ""} />
         {i > 0 && <button type="button" aria-label="이전 사진" onClick={() => setI(i - 1)} style={{ position: "absolute", left: 4, top: "45%", fontSize: 28, color: "#fff", opacity: 0.8 }}>‹</button>}
         {i < photos.length - 1 && <button type="button" aria-label="다음 사진" onClick={() => setI(i + 1)} style={{ position: "absolute", right: 4, top: "45%", fontSize: 28, color: "#fff", opacity: 0.8 }}>›</button>}
       </div>

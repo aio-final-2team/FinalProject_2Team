@@ -134,6 +134,10 @@ def test_ai_preference_is_used_and_model_failure_falls_back(monkeypatch):
     assert value == {"date_from": "2026-12-02", "date_to": "2026-12-02", "after": "16:00"}
     assert '"today": "2026-11-30 (월)"' in seen[-1] and "010-1234-5678" not in seen[-1]
     assert sorted(slot_candidates(), key=slots.preference_key(value, now))[0]["start"] == at("2026-12-02T16:00:00")
+    monkeypatch.setattr(slots, "OpenAIModel", model({"date_from": "2026-12-02", "date_to": "2026-12-02", "weekdays": [4]}))
+    assert slots.read_preference("[TEST] 셋째 날", now) == {"date_from": "2026-12-02", "date_to": "2026-12-02"}  # 틀린 요일
+    monkeypatch.setattr(slots, "OpenAIModel", model({"date_from": "2026-12-01", "date_to": "2026-12-04", "weekdays": [2]}))
+    assert slots.read_preference("[TEST] 이번 주 수요일", now)["weekdays"] == [2]
     monkeypatch.setattr(slots, "OpenAIModel", model({"weekdays": [], "after": None}))
     assert slots.read_preference("[TEST] 내일 오전", now) is None  # AI가 희망이 없다고 하면 정규식이 덮지 않아요.
     for broken in ({"after": "4pm"}, {"weekdays": [9]}, {"date_from": "2026-12-03", "date_to": "2026-12-01"}, ["x"]):

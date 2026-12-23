@@ -7,6 +7,7 @@ import { usePhotoUrl } from "@/api/feed";
 import { Back, Check } from "./Icons";
 import { OnState } from "./OnState";
 import { AiLine, Face, thisWeek, useClassId, useKids } from "./media";
+import { photoDate } from "@/features/notes/photos/photoDate";
 
 /**
  * 얼굴 확인(v2). 구글 포토 "이 사람이 누구인가요?"처럼 한 장씩 넘긴다. 서버와 같게: 사진 AI가 자신 있는 얼굴은 이미 붙였고,
@@ -34,8 +35,9 @@ export default function FacesV2() {
   const cls = useClassId();
   const { today } = thisWeek();
   const [params] = useSearchParams();
+  const date = photoDate(params.get("date"), today);
   const fromNotes = params.get("return") === "notes";
-  const q = useQuery({ queryKey: ["v2-photo-day", cls, today], queryFn: () => api<Day>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`), refetchInterval: (query) => query.state.data?.items.some((item) => item.status === "processing") ? 2000 : false });
+  const q = useQuery({ queryKey: ["v2-photo-day", cls, date], queryFn: () => api<Day>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${date}`), refetchInterval: (query) => query.state.data?.items.some((item) => item.status === "processing") ? 2000 : false });
   const kids = useKids();
   const [done, setDone] = useState<Record<string, string>>({});
   const [other, setOther] = useState(false);
@@ -50,7 +52,8 @@ export default function FacesV2() {
   const img = usePhotoUrl(photo?.file_url ?? "");
   const kid = (id?: string) => kids.data?.find((k) => k.id === id);
   /* 알림장 활동 단계에서 왔으면 그 단계로 돌려보낸다(12/21) */
-  const back = fromNotes ? { to: "/teacher/notes?step=activity", label: "알림장" } : { to: "/teacher/photos", label: "사진" };
+  const dateQuery = date === today ? "" : `&date=${date}`;
+  const back = fromNotes ? { to: "/teacher/notes?step=activity", label: "알림장" } : { to: date === today ? "/teacher/photos" : `/teacher/photos?date=${date}`, label: "사진" };
   const assign = async (childId: string | null) => {
     if (!cur || saving) return;
     setSaving(true);
@@ -123,7 +126,7 @@ export default function FacesV2() {
               <OnState mood="working" status title="사진을 정리하고 있어요" sub="얼굴 확인이 준비되면 여기에 보여드릴게요." />
             ) : q.data?.items.length ? (
               <OnState mood={list.length ? "done" : "empty"} title={list.length ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}>
-                {fromNotes ? <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link> : <Link to="/teacher/photos?step=destination" className="b1" style={{ alignSelf: "stretch" }}>다음 · 보낼 곳 고르기</Link>}
+                {fromNotes ? <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link> : <Link to={`/teacher/photos?step=destination${dateQuery}`} className="b1" style={{ alignSelf: "stretch" }}>다음 · 보낼 곳 고르기</Link>}
               </OnState>
             ) : (
               <OnState title="사진이 아직 없어요">

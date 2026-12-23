@@ -5,7 +5,7 @@ from uuid import UUID
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.formparsers import MultiPartException, MultiPartParser
 
@@ -24,6 +24,13 @@ class State(BaseModel):
     used: int
     total: int
     updated_at: datetime | None
+    reason: Literal["few", "directions", "mismatch", "error"] | None = Field(
+        default=None,
+        description="status가 failed일 때만 와요. few=또렷한 얼굴이 모자람, directions=고개 방향이 고르지 않음, "
+                    "mismatch=등록해 둔 얼굴과 달라 보임, error=서버가 끝내지 못함")
+    missing: list[Literal["front", "right", "up", "left", "down"]] | None = Field(
+        default=None,
+        description="reason이 directions일 때만, 모자란 방향 이름(정면·오른쪽·위·왼쪽·아래). 방향을 가릴 수 없으면 칸이 없어요")
 
 
 class ChildFaceState(BaseModel):
@@ -50,7 +57,7 @@ def classroom(classroom_id: UUID, user: CurrentUser = Depends(require_roles("tea
     return rules.classroom(user, classroom_id)
 
 
-@router.get(PATH, response_model=State)
+@router.get(PATH, response_model=State, response_model_exclude_unset=True)
 def get(child_id: UUID, user: CurrentUser = Depends(current_user)):
     return rules.operate(user, child_id)
 

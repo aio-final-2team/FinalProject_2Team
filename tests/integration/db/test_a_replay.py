@@ -26,6 +26,7 @@ from tests.integration.api.test_consultation_reminders import booking
 from tests.integration.db.test_a_dispatch_store import deadline
 from tests.integration.db.test_a_reply import QUESTION, QUOTE, start
 from tests.integration.db.test_a_sources import EVENT, ORG, ROOM, upload
+from tests.integration.db.test_care_read import answered
 from tools.eval_a_mentor7 import Meter, write_report
 
 EXPECTED = dict(photo="needs_info", daily_note="daily_note", medication="needs_info", pickup="needs_info",
@@ -61,10 +62,10 @@ def models(case, meter, patch):
             return dict(tool=action, args=args)
         if "jobs_available" in data:
             return dict(jobs=["correction"])
-        return {"mixed": dict(items=[dict(work_type="inquiry", quote=QUESTION),
+        return answered({"mixed": dict(items=[dict(work_type="inquiry", quote=QUESTION),
                                      dict(work_type="consultation", quote=CONSULT)]),
                 "H6": dict(risk_level="urgent", risk_category="child_safety"),
-                "H7": dict(out_of_scope_kind="payment"), "uncertain": dict(risk_level="uncertain")}.get("mixed" if case == "H2" else case, {})
+                "H7": dict(out_of_scope_kind="payment"), "uncertain": dict(risk_level="uncertain")}.get("mixed" if case == "H2" else case, {}))
 
     def answer(self, system, user):
         meter.calls.append(self.role)

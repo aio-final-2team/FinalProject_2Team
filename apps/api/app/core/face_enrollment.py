@@ -17,6 +17,11 @@ from app.core.errors import ApiError
 COUNT, MAX_BYTES, PROCESS_SECONDS = 30, 300 * 1024, 300
 OUTLIER_COSINE = .3
 DIRECTION_COSINE = .99
+# 저장해 둔 실패 이유 → 보호자 응답의 reason. 담임용 응답(classroom)에는 싣지 않아요.
+FAILURE = {"insufficient": "few", "directions": "directions", "mismatch": "mismatch"}
+# 비는 방향 이름은 이 다섯 가지뿐이에요(오른쪽·위·왼쪽·아래는 화면 게이지의 네 방향 묶음, front는 정면).
+GROUP_NAME = {-1: "front", 0: "right", 1: "up", 2: "left", 3: "down"}
+DIRECTIONS = tuple(GROUP_NAME.values())
 SLOTS = Counter(["center"] * 6 + [f"{i}-{size}" for i in range(12) for size in ("small", "large")])
 _INFER_LOCK = Lock()
 log = logging.getLogger(__name__)
@@ -67,7 +72,8 @@ def unit(value):
     return vector / length if vector.shape == (512,) and np.isfinite(vector).all() and length > 0 else None
 
 
-def extract(slots, images, active=None):
+def extract(slots, images, active=None, gaps=None):
+    """gaps를 주면 비는 방향 이름을 거기에 담아 줘요(사진·특징값·점수는 담지 않아요)."""
     rows = []
     with _INFER_LOCK:
         for slot, data in zip(slots, images):
@@ -80,13 +86,18 @@ def extract(slots, images, active=None):
     centers = [v for s, v in rows if s == "center"]
     center = unit(np.mean(centers, axis=0)) if centers else None
     good = [(s, v) for s, v in rows if center is not None and float(v @ center) >= OUTLIER_COSINE]
-    if len(good) < 20 or not any(s == "center" for s, _ in good):
+    front = any(s == "center" for s, _ in good)
+    if rows and not front and gaps is not None:
+        gaps.append("front")  # 얼굴은 잡혔는데 정면이 하나도 없어요
+    if len(good) < 20 or not front:
         return len(good), [], "insufficient"
     groups = {}
     for slot, emb in good:
         group = -1 if slot == "center" else ((int(slot.split("-")[0]) + 1) % 12) // 3
         groups.setdefault(group, []).append(emb)
     if len(groups) != 5:
+        if gaps is not None:
+            gaps.extend(name for group, name in GROUP_NAME.items() if group not in groups)
         return len(good), [], "directions"
     means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]
     if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):
@@ -101,7 +112,13 @@ def view(event):
     status = detail["status"]
     if status == "processing" and (datetime.now(timezone.utc) - event["created_at"]).total_seconds() > PROCESS_SECONDS:
         status = "failed"
-    return dict(status=status, used=detail["used"], total=detail["total"], updated_at=event["created_at"])
+    out = dict(status=status, used=detail["used"], total=detail["total"], updated_at=event["created_at"])
+    if status == "failed":
+        # 보호자가 바로 할 행동이 갈리도록 이유를 알려요. 모르는 이유와 시간 초과는 서버 오류로 읽어요.
+        out["reason"] = FAILURE.get(detail.get("reason"), "error")
+        if missing := [m for m in detail.get("missing") or [] if m in DIRECTIONS]:
+            out["missing"] = missing
+    return out
 
 
 def classroom(user, classroom_id):
@@ -143,13 +160,16 @@ def run(user, child_id, token, consent, slots, images):
         except ApiError:
             return False
 
+    gaps = []
     try:
         if not active():
             return
-        used, embeddings, reason = extract(slots, images, active)
+        used, embeddings, reason = extract(slots, images, active, gaps)
+        if reason == "insufficient" and gaps:
+            reason = "directions"  # 장수가 모자란 게 아니라 정면이 빈 거예요
     except Exception as error:
         log.warning("face_enrollment_failed error_type=%s", type(error).__name__)
-        used, embeddings, reason = 0, [], "detector_error"
+        used, embeddings, reason, gaps = 0, [], "detector_error", []
     try:
         with backend.face_enrollment.storage(user, child_id) as repo:
             current = repo.latest()
@@ -160,7 +180,7 @@ def run(user, child_id, token, consent, slots, images):
                 reason = "mismatch"
             if not reason:
                 repo.replace(embeddings)
-            repo.save("failed" if reason else "ready", used, reason)
+            repo.save("failed" if reason else "ready", used, reason, gaps or None)
     except ApiError:
         return
     except Exception as error:

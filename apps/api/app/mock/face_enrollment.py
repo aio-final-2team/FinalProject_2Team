@@ -46,10 +46,11 @@ class Repository:
     def latest(self):
         return _latest(self.user.org_id, self.child)
 
-    def save(self, status, used, reason=None):
+    def save(self, status, used, reason=None, missing=None):
         return record(self.user, "tool_called", feature="face_enrollment", child_id=str(self.child),
                       consent_id=self.consent, status=status, used=used,
-                      total=0 if status == "none" else 30, reason=reason).id
+                      total=0 if status == "none" else 30, reason=reason,
+                      **({"missing": missing} if missing else {})).id
 
     def gallery(self):
         return [unpack(g["embedding"]) for g in store.state().face_gallery.values()
