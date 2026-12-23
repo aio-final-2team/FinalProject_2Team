@@ -258,3 +258,52 @@ def test_staff_question_with_a_name_like_common_word_keeps_search_and_answer(see
     assert results[0] == results[1] and results[1]["answer"] == quote and len(results[1]["evidence"]) == 1
     assert queries == [question[7:-1]] * 2
     assert "⟪아이1⟫" in sent.calls[3][1] and question not in sent.calls[3][1]
+
+
+@pytest.mark.parametrize("child", [seed.CHILD, None])
+def test_staff_instruction_hides_names_and_keeps_jobs_and_target(db_client, seeded_db, sent, monkeypatch, child):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    monkeypatch.setattr("app.modules.documents.embedding.enabled", lambda: False)
+    monkeypatch.setenv("ANSWER_GATHER", "agent")
+    quote = "노을이와 바다는 수건을 챙겨요"
+    add_doc("db", quote)
+    body = "[TEST] 하늘이와 노을이가 챙길 수건은? 바다도 알려 주세요"
+
+    def respond(role, data):
+        if role == "SUPERVISOR":
+            return dict(jobs=["inquiry"])
+        if role == "GATHER":
+            return dict(calls=[dict(tool="documents", args=dict(doc_type="notice", query=data["question"]))],
+                        done=bool(data["found"]))
+        if role == "CHECKER":
+            return dict(passed=True, issues=[])
+        chunk = data["chunks"][0]
+        return dict(text=chunk["content"], evidence=[dict(chunk_id=chunk["chunk_id"], quote=chunk["content"])],
+                    no_evidence=False, conflict=False)
+
+    sent.answer = respond
+    response = db_client.post(f"{BASE}/staff/instructions", headers=auth(seed.TEACHER), json=dict(
+        classroom_id=str(seed.CLASS_STAR), child_id=child and str(child), body=body, client_request_id=str(uuid4())))
+    assert response.status_code == 200, response.text
+    gathers = sum(role == "GATHER" for role, _ in sent.calls)
+    assert gathers
+    assert_hidden(sent, "SUPERVISOR", *["GATHER"] * gathers, "DOCUMENT", "CHECKER")
+    assert all(("하늘" in seen) == bool(child) for role, seen in sent.calls if role in ("SUPERVISOR", "GATHER"))
+    with seeded_db.connect() as conn:
+        rows = conn.execute(text("SELECT d.work_type,d.child_id,r.payload FROM agent_dispatch d JOIN agent_reviews r "
+                                 "ON r.dispatch_id=d.id WHERE d.source_id=:id"), {"id": response.json()["source_id"]}).all()
+    assert [(row.work_type, row.child_id) for row in rows] == [("inquiry", child)]
+    assert quote in json.dumps(rows[0].payload, ensure_ascii=False) and "⟪" not in str(rows[0].payload)
+
+
+def test_missed_posts_summary_hides_names_and_restores_them(db_client, seeded_db, sent):
+    body = "[TEST] 노을이와 바다가 하늘이 생일 선물을 골랐어요"
+    with seeded_db.begin() as conn:
+        conn.execute(text("INSERT INTO feed_posts(org_id,classroom_id,author_id,lane,body,status) "
+                          "VALUES (:org,:room,:author,'class',:body,'published')"),
+                     dict(org=ORG, room=seed.CLASS_STAR, author=seed.PARENT, body=body))
+    sent.answer = lambda role, data: dict(summary=[data["posts"][-1]["body"], "둘째 줄", "셋째 줄"])
+    response = db_client.get(f"{BASE}/classrooms/{seed.CLASS_STAR}/missed", headers=auth(seed.PARENT))
+    assert response.status_code == 200, response.text
+    assert_hidden(sent, "DOCUMENT")
+    assert response.json()["status"] == "ok" and response.json()["summary"][0] == body
