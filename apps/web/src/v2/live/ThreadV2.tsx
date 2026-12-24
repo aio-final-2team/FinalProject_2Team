@@ -413,7 +413,7 @@ export default function ThreadV2() {
         ) : held ? (
           <p className="why" style={{ fontWeight: 700 }}>원장님 지시를 기다리고 있어요</p>
         ) : handed ? (
-          <p className="why" style={{ fontWeight: 700 }}>{handed} 선생님이 답하는 글이에요</p>
+          <p className="why" style={{ fontWeight: 700 }}>{handed.replace(/ ?선생님$/, "")} 선생님이 답하는 글이에요</p>
         ) : judge ? (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <button type="button" className="btn" style={{ height: 52, fontSize: 17 }} disabled={busy} onClick={() => quick("reclassify", { risk_level: "normal", reason: "담임 판단" })}>일반으로</button>
