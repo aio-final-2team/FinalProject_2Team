@@ -23,9 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0067"
-# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 69, "triggers": 4, "foreign_keys": 156, "columns": 678}
+HEAD_REVISION = "0068"
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 70, "triggers": 4, "foreign_keys": 159, "columns": 689}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
 
@@ -1096,6 +1096,27 @@ def test_0031_bus_migration_scope_constraints_and_downgrade_preserves_children(s
     with seeded_db.connect() as c:
         assert dict(catalog(c)) == HEAD_CATALOG
         assert c.scalar(text("SELECT count(*) FROM bus_routes")) == 0
+
+
+def test_0068_bus_schedules_constraints_and_downgrade_keeps_runs(seeded_db, alembic_config):
+    with seeded_db.begin() as c:
+        assert c.scalar(text("SELECT count(*) FROM bus_schedules WHERE enabled")) == 2
+        run = c.scalar(text("INSERT INTO bus_runs(org_id,route_id,direction,teacher_id) "
+            "VALUES (:org,:route,'inbound',:teacher) RETURNING id"),
+            {"org": seed.ORG, "route": seed.BUS_ROUTE, "teacher": seed.TEACHER})
+        for sql in ("UPDATE bus_schedules SET weekdays='{0}'", "UPDATE bus_schedules SET weekdays='{}'",
+                    "UPDATE bus_runs SET schedule_id=(SELECT min(id::text)::uuid FROM bus_schedules)",
+                    "UPDATE bus_runs SET progress=-1"):
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(sql))
+    command.downgrade(alembic_config, "0067")
+    with seeded_db.connect() as c:
+        assert c.scalar(text("SELECT to_regclass('public.bus_schedules')")) is None
+        assert c.scalar(text("SELECT count(*) FROM bus_runs WHERE id=:id"), {"id": run}) == 1
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        assert c.scalar(text("SELECT schedule_id FROM bus_runs WHERE id=:id"), {"id": run}) is None
 
 
 def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config, monkeypatch):

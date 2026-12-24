@@ -1,11 +1,13 @@
 """운행 행을 잠그고 위치·중복 알림·종료 삭제를 같은 트랜잭션에 저장해요."""
 
 import json
+from datetime import datetime, time, timedelta
 
 from sqlalchemy import text
 
 from app.modules.bus import run_audit
 from app.core import bus as rules
+from app.core.config import settings
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.notifications.notifications import enqueue
@@ -75,6 +77,77 @@ def start(user, route_id, direction):
         return rules.summary(run)
 
 
+def record(c, run, point, at):
+    """지금 위치 하나를 받아 도착 표시·마지막 정류장 종료·5분 전 알림을 처리해요. 선생님 폰과 모의 운행이 같은 길을 타요."""
+    c.execute(text("INSERT INTO bus_positions(org_id,run_id,latitude,longitude,recorded_at) "
+                   "VALUES (:org_id,:run,:latitude,:longitude,:recorded_at)"),
+              point | {"org_id": run["org_id"], "run": run["id"], "recorded_at": at})
+    path, samples = stops(c, run["route_id"]), positions(c, run["id"])
+    rules.advance(run, path, samples[-1])
+    c.execute(text("UPDATE bus_runs SET stop_arrivals=CAST(:arrivals AS jsonb),progress=:progress WHERE id=:id"),
+              {"id": run["id"], "arrivals": json.dumps(run["stop_arrivals"]), "progress": run["progress"]})
+    if path and all(str(s["id"]) in run["stop_arrivals"] for s in path):
+        end(c, run, "last_stop")
+    org, run_id = run["org_id"], run["id"]
+    for assignment in c.execute(text("SELECT a.* FROM bus_stop_children a JOIN bus_stops s ON s.id=a.stop_id "
+        "WHERE s.route_id=:route AND a.direction=:direction"),
+        {"route": run["route_id"], "direction": run["direction"]}).mappings():
+        if not rules.due(run, path, samples, assignment["stop_id"]):
+            continue
+        inserted = c.scalar(text("INSERT INTO bus_run_alerts(org_id,run_id,child_id) VALUES (:org,:run,:child) "
+            "ON CONFLICT DO NOTHING RETURNING child_id"), {"org": org, "run": run_id, "child": assignment["child_id"]})
+        if inserted is None:
+            continue
+        event = c.execute(text("INSERT INTO events(org_id,actor_type,action,detail) "
+            "VALUES (:org,'system','bus_arriving',jsonb_build_object('run_id',CAST(:run AS text))) RETURNING *"),
+            {"org": org, "run": run_id}).mappings().one()
+        for uid in c.scalars(text("SELECT u.id FROM child_guardians g JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id) "
+            "WHERE g.child_id=:child AND g.org_id=:org AND u.role='parent' AND u.is_active"),
+            {"child": inserted, "org": org}):
+            enqueue(c, event, None, uid, "bus_arriving", dedupe_key=f"bus:{run_id}:{inserted}:{uid}")
+
+
+def start_due():
+    """시간표 시각이 된 노선을 저절로 출발시켜요. 하루 한 번, 휴원일·쉬는 요일·늦게 켜진 서버·이미 직접 시작한 노선은 건너뛰어요."""
+    now = rules.now()
+    if now.date() in settings.holidays:
+        return 0
+    count = 0
+    with transaction() as c:
+        for schedule in c.execute(text("SELECT * FROM bus_schedules WHERE enabled AND :day = ANY(weekdays) ORDER BY id"),
+                                  {"day": now.isoweekday()}).mappings().all():
+            departure = datetime.combine(now.date(), schedule["depart_at"], rules.KST)
+            if not departure <= now < departure + timedelta(minutes=rules.BUS_LATE_START_MINUTES):
+                continue
+            # 선생님의 [운행 시작]과 같은 노선 잠금을 잡아요. 일꾼이 둘이어도 (시간표, 날짜) 유일 제약이 하나만 남겨요.
+            c.execute(text("SELECT id FROM bus_routes WHERE id=:route_id FOR UPDATE"), schedule)
+            if c.scalar(text("SELECT EXISTS (SELECT 1 FROM bus_runs WHERE route_id=:route_id AND (status='running' "
+                "OR (direction=:direction AND started_at>=:day)))"),
+                dict(schedule) | {"day": datetime.combine(now.date(), time(), rules.KST)}):
+                continue
+            count += c.execute(text("INSERT INTO bus_runs(org_id,route_id,direction,started_at,teacher_id,schedule_id,service_date) "
+                "VALUES (:org_id,:route_id,:direction,:now,:teacher_id,:id,:day) ON CONFLICT DO NOTHING"),
+                dict(schedule) | {"now": now, "day": now.date()}).rowcount
+    return count
+
+
+def simulate():
+    """저절로 출발한 운행만 지난 시간으로 자리를 계산해 넣어요. 선생님이 직접 시작한 운행은 건드리지 않아요."""
+    now, count = rules.now(), 0
+    with transaction() as c:
+        for row in c.execute(text("SELECT * FROM bus_runs WHERE status='running' AND schedule_id IS NOT NULL "
+                                  "ORDER BY id FOR UPDATE")).mappings().all():
+            run = dict(row)
+            latest = positions(c, run["id"])
+            for point, at in rules.simulated(run, stops(c, run["route_id"]), latest[-1]["recorded_at"] if latest else None, now):
+                if run["status"] != "running":
+                    break
+                record(c, run, point, at)
+                count += 1
+            run_audit.finished(c, run)
+    return count
+
+
 def update(user, run_id, body=None):
     rules.operator(user)
     auto_end(user.org_id)
@@ -90,33 +163,7 @@ def update(user, run_id, body=None):
         else:
             if run["status"] != "running":
                 raise ApiError(409, "INVALID_TRANSITION")
-            c.execute(text("INSERT INTO bus_positions(org_id,run_id,latitude,longitude,recorded_at) "
-                           "VALUES (:org,:run,:latitude,:longitude,:recorded_at)"),
-                      body.model_dump() | {"org": user.org_id, "run": run_id, "recorded_at": rules.now()})
-            path, samples = stops(c, run["route_id"]), positions(c, run_id)
-            rules.advance(run, path, samples[-1])
-            c.execute(text("UPDATE bus_runs SET stop_arrivals=CAST(:arrivals AS jsonb) WHERE id=:id"),
-                      {"id": run_id, "arrivals": json.dumps(run["stop_arrivals"])})
-            if path and all(str(s["id"]) in run["stop_arrivals"] for s in path):
-                end(c, run, "last_stop")
-            for assignment in c.execute(text("SELECT a.* FROM bus_stop_children a JOIN bus_stops s ON s.id=a.stop_id "
-                "WHERE s.route_id=:route AND a.direction=:direction"),
-                {"route": run["route_id"], "direction": run["direction"]}).mappings():
-                if not rules.due(run, path, samples, assignment["stop_id"]):
-                    continue
-                inserted = c.scalar(text("INSERT INTO bus_run_alerts(org_id,run_id,child_id) VALUES (:org,:run,:child) "
-                    "ON CONFLICT DO NOTHING RETURNING child_id"),
-                    {"org": user.org_id, "run": run_id, "child": assignment["child_id"]})
-                if inserted is None:
-                    continue
-                event = c.execute(text("INSERT INTO events(org_id,actor_type,action,detail) "
-                    "VALUES (:org,'system','bus_arriving',jsonb_build_object('run_id',CAST(:run AS text))) RETURNING *"),
-                    {"org": user.org_id, "run": run_id}).mappings().one()
-                for uid in c.scalars(text("SELECT u.id FROM child_guardians g JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id) "
-                    "WHERE g.child_id=:child AND g.org_id=:org AND u.role='parent' AND u.is_active"),
-                    {"child": inserted, "org": user.org_id}):
-                    key = f"bus:{run_id}:{inserted}:{uid}"
-                    enqueue(c, event, None, uid, "bus_arriving", dedupe_key=key)
+            record(c, run, body.model_dump(), rules.now())
         run_audit.finished(c, run)
         return rules.summary(run)
 
