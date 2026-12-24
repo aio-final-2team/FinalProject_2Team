@@ -6,13 +6,13 @@
    상태 글은 서버 status_label·next_action 그대로 쓴다. */
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { TYPE_LABEL, useRequest, type RequestSummary } from "@/api/requests";
+import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
 import { RELATION_LABEL } from "@/api/account";
 import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
-import { noMd } from "@/domain/notes";
+import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
-import { useTodayRequests, when } from "./data";
+import { useChild, useTodayRequests, when } from "./data";
 import { BState } from "./BState";
 
 export type StatusKind = "me" | "wait" | "done" | "off";
@@ -55,13 +55,13 @@ export function ReqLine({ r, to, showWhen = true, sel, onPick }: { r: RequestSum
         {me ? (
           <>
             <span className="rmeta"><StatusChip r={r} /></span>
-            <b>{noMd(r.title ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
+            <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
             {showWhen && <span className="rwhen">{when(r.updated_at)}</span>}
           </>
         ) : (
           <>
             <span className="rmeta"><StatusChip r={r} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}</span>
-            <b>{noMd(r.title ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
+            <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
           </>
         )}
       </span>
@@ -81,7 +81,12 @@ export function splitByStatus(rs: RequestSummary[]) {
 
 /** 오늘 확인할 일: 오늘 하원·투약 칸 + 보호자 차례인 요청(같은 일은 한 줄로 묶음). 홈과 웹 오른쪽 칸이 같이 쓴다 */
 export function TodayTodo({ className = "", rail = false }: { className?: string; rail?: boolean }) {
-  const { actNow: all, items, reqs } = useTodayRequests();
+  const { actNow: all, items: everyone, reqs } = useTodayRequests();
+  /* 아이가 둘 이상이면 고른 아이의 투약·하원만(서버가 12/24부터 child_id를 준다). 값이 없는 옛 요청은 그대로 둔다 */
+  const { child, kids } = useChild();
+  const many = kids.length > 1;
+  const items = many && child ? everyone.filter((r) => !r.child_id || r.child_id === child.id) : everyone;
+  const careTitle = many && child ? `오늘 ${nameI(child.display_name)} 하원·투약` : "오늘 하원·투약";
   const acts = all.filter((r) => r.type !== "medication" && r.type !== "pickup");
   const careOf = (type: "pickup" | "medication") => {
     const list = items.filter((r) => r.type === type && !ENDED.has(r.status) && (r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
@@ -102,7 +107,7 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   return (
     <>
       <section className={`grp h-care ${className}`} aria-labelledby={id}>
-        <h2 className="sec" id={id}>오늘 하원·투약</h2>
+        <h2 className="sec" id={id}>{careTitle}</h2>
         <div className={`tiles care${rail ? " stack" : ""}`}>{(["pickup", "medication"] as const).map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>
       </section>
       {groups.size > 0 && (
@@ -125,7 +130,7 @@ function TodoRow({ rs }: { rs: RequestSummary[] }) {
       <span className="ric act" aria-hidden="true">{typeIcon(r.type)}</span>
       <span className="rmain">
         <span className="rmeta"><StatusChip r={r} /></span>
-        <b>{many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : noMd(r.title ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
+        <b>{many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
       </span>
       {many && <span className="cnt" aria-hidden="true">{rs.length}</span>}
       {Ic.chev}
@@ -162,7 +167,7 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
   const sub = [type === "pickup" ? t(care?.pickup_time) : t(care?.medication_time), type === "pickup" && care?.pickup_name ? rel(care?.pickup_relation) : null].filter(Boolean).join(" · ");
   return (
     <Link className={`tile-line${statusKind(r) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
-      <b>{main || r.title || `${TYPE_LABEL[r.type]} 요청`}</b>
+      <b>{main || reqTitle(r.title) || `${TYPE_LABEL[r.type]} 요청`}</b>
       {sub && <span>{sub}</span>}
       <StatusChip r={r} />
     </Link>

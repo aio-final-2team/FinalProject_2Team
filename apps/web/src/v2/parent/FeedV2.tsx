@@ -9,6 +9,7 @@ import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/
 import { useSession } from "@/app/session";
 import PhotoViewer from "@/v2/live/PhotoViewer";
 import { AuthPhoto } from "@/components/AuthPhoto";
+import { useSheetBack } from "@/components/useSheetBack";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, noMd } from "@/domain/notes";
 import { ClassCommunity } from "@/features/feed/ClassCommunity";
@@ -122,6 +123,8 @@ function InstaPost({ row }: { row: Row }) {
   const [ask, setAsk] = useState(false);
   const [delErr, setDelErr] = useState(false);
   const del = useDeletePost();
+  /* 글 메뉴를 연 채 폰 뒤로 가기는 메뉴만 닫는다(#732 4번, 12/24 QA) */
+  useSheetBack(menu, () => { setMenu(false); setAsk(false); });
   /* 인스타처럼 첫 사진 비율로 칸 높이를 정한다(세로 4:5 ~ 가로 1.91:1 사이). 사진은 잘리지 않고 남는 곳만 바탕 */
   const [ratio, setRatio] = useState(1);
   const text = noMd(row.body).trim();

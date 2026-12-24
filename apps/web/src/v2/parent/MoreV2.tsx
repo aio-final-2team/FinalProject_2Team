@@ -30,7 +30,7 @@ export function AllV2() {
       { name, rows: [
         { to: "/parent/consultations", ic: "tConsult", t: "상담", d: booking ? `오늘 ${hm(booking.booking.period.start)} 예약 있음` : undefined },
         { to: "/parent/all/care-history", ic: "tMed", t: "투약·귀가 기록", d: "지난 요청과 처리 결과" },
-        ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "등하원 버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
+        ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "통학버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
         { to: "/parent/child", ic: "photo", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
