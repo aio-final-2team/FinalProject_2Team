@@ -2,7 +2,7 @@
 from alembic import op
 
 revision = "0070"
-down_revision = "0067"  # 0067(투약·하원 날짜) 다음이에요. 0068·0069가 먼저 들어가면 마지막 번호로 이어요
+down_revision = "0069"  # 0069(사진) 다음이에요. 머지 순서: 0068 버스 → 0069 사진 → 0070
 branch_labels = depends_on = None
 
 
