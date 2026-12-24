@@ -11,6 +11,7 @@ from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.care import request_intent
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
@@ -538,7 +539,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                                                        cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
                                                        if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
                                                        consult_cancelled=req["id"] in cancelled, consult_question=question),
-                          "next_action": action,
+                          "next_action": action, "care_date": (req.get("care_date") or req["created_at"].astimezone(KST).date())
+                          if req["type"] in CARE_REQUEST_TYPES else None,
                           "hold_until": holds.get(req["id"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 

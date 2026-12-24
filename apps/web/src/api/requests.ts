@@ -28,6 +28,8 @@ export type RequestSummary = {
   /** 어느 아이의 요청인지(12/24 추가). 아이가 둘 이상인 가정에서 나눠 보여요 */
   child_id?: string | null;
   child_name?: string | null;
+  /** 투약·하원을 할 날 YYYY-MM-DD(KST). 다른 요청은 null */
+  care_date?: string | null;
 };
 /** 상담 후보 시간. status: proposed(제안) · chosen_by_parent(학부모가 고름) · booked(확정) · discarded(충돌로 버림) */
 export type Slot = { id: number; period: { start: string; end: string }; room: string; status: string };

@@ -23,9 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0066"
+HEAD_REVISION = "0067"
 # 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 69, "triggers": 4, "foreign_keys": 156, "columns": 677}
+HEAD_CATALOG = CATALOG_0038 | {"tables": 69, "triggers": 4, "foreign_keys": 156, "columns": 678}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
 
@@ -84,11 +84,12 @@ def requests_column_order(dump):
 
 
 def request_snapshot(row):
-    # 0040의 빈 위험 칸 교체와 0050의 빈 상담 방식만 제외한다. 값이 있으면 비교를 생략하지 않고 실패시킨다.
+    # 0040의 빈 위험 칸 교체와 0050의 빈 상담 방식, 0067의 빈 할 날만 제외한다. 값이 있으면 비교를 생략하지 않고 실패시킨다.
     row = dict(row)
     assert row.pop("risk_reason", None) is None
     assert row.pop("risk_confidence", None) is None
     assert row.pop("consult_mode", None) is None
+    assert row.pop("care_date", None) is None  # 0067의 할 날. 시드 요청은 비어 있어요
     return row
 
 

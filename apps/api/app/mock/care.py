@@ -2,14 +2,15 @@
 
 from uuid import UUID
 
-from app.core.care import care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
+from app.core.schedule import KST
+from app.core.care import LIST_KEYS, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
 from app.core.errors import ApiError
 from app.mock import seed, store
 
 
 def view(req):
-    return care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail)
+    return {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
 
 
 def guardians(user, child_id):
@@ -47,20 +48,22 @@ def decision(user, request_id, body):
                 snapshot = validate_guardian(user, req.child_id, body.pickup_guardian_id)
         if target:
             req.assignee_id = user.id
-            action = {"confirm": "checked", "complete": "completed", "reject": "dismissed"}[body.decision]
+            action = {"confirm": "checked", "complete": "completed", "reject": "dismissed", "undo": "checked"}[body.decision]
             store.set_request_status(req, target, action=action,
                                      actor_type="user", actor_id=user.id, care_decision=body.decision,
                                      version=current["version"], pickup_snapshot=snapshot,
-                                     **({"reason_text": body.reason_text.strip()} if body.decision == "reject" else {}),
+                                     **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
                                      **({"result_line": result_line(req.type, body.result_line)}
                                         if body.decision == "complete" else {}))
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 store.add_event(req, "checked", actor_type="user", actor_id=user.id,
                                 unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
                                 pickup_snapshot=snapshot)
-            if body.decision in ("reject", "complete"):
+            if body.decision == "undo":
+                req.closed_at = None
+            if body.decision in ("reject", "complete", "undo"):
                 from app.mock.notes import care_changed
-                care_changed(req, target)
+                care_changed(req, "undone" if body.decision == "undo" else target)
         return {"request": {"id": req.id, "status": req.status}, "care": view(req)}
 
 
@@ -116,7 +119,7 @@ def listing(user, classroom_id, status, page, size, sort):
                            "status_label": staff_label(r.status, r.type,
                                                        cancelled_by_parent=current["cancelled_by_parent"]), "created_at": r.created_at, "updated_at": r.updated_at,
                            **{k: v for k, v in current.items()
-                              if k in ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time", "completed_at")},
+                              if k in LIST_KEYS},
                            "intent": request_intent(r.type, r.intent),
                            "next_action": "confirm" if r.status == "received" else "complete" if r.status == "assigned" else None}
                           for r in rows[(page-1)*size:page*size] for current in (view(r),)],

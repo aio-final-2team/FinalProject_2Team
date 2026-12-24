@@ -15,6 +15,9 @@ RequestReadType = RequestType
 RequestIntent = Literal["notice", "ask"]
 ConsultMode = Literal["in_person", "video"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
+CareCheck = Literal["date", "sibling", "other_child"]
+CARE_CHECKS_NOTE = ("선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, "
+                    "sibling=형제 요청 글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요")
 RequestStatus = Literal["received", "classified", "needs_info", "assigned", "awaiting_review", "approved",
                         "sent_or_booked", "completed", "on_hold", "escalated", "rejected"]
 
@@ -32,6 +35,7 @@ class RequestCreateIn(BaseModel):
     medication_name: str | None = Field(default=None, max_length=100)
     medication_dose: str | None = Field(default=None, max_length=100)
     medication_time: str | None = Field(default=None, max_length=100)
+    care_date: date | None = Field(default=None, description="투약·하원을 할 날. 화면에서 고른 날이에요. 생략하면 서버가 글에서 읽고, 없으면 보낸 날이에요")
     consult_mode: ConsultMode | None = Field(default=None, description="상담 요청에서 보호자가 고른 방식. 고르지 않으면 생략해요")
 
     @model_validator(mode="after")
@@ -44,11 +48,14 @@ class RequestCreateIn(BaseModel):
             raise ValueError("투약 정보는 투약 요청에만 보내요")
         if self.type != "consultation" and self.consult_mode is not None:
             raise ValueError("상담 방식은 상담 요청에만 보내요")
+        if self.type not in ("medication", "pickup") and self.care_date is not None:
+            raise ValueError("날짜는 투약·귀가 요청에만 보내요")
         return self
 
 
 class CareDecisionIn(BaseModel):
-    decision: Literal["confirm", "complete", "reject"]
+    decision: Literal["confirm", "complete", "reject", "undo"] = Field(
+        description="undo=잘못 누른 완료를 되돌려 확인한 상태로 돌려요(이유 필수, 보호자에게도 보여요)")
     version: int = Field(ge=1, description="교직원이 본 care.version. 보호자 새 글·입력 수정마다 증가해요")
     pickup_guardian_id: UUID | None = None
     reason_text: str | None = Field(default=None, max_length=1000)
@@ -59,6 +66,8 @@ class CareDecisionIn(BaseModel):
     def rejection_reason(self):
         if self.decision == "reject" and not (self.reason_text or "").strip():
             raise ValueError("반려 사유를 적어 주세요")
+        if self.decision == "undo" and not (self.reason_text or "").strip():
+            raise ValueError("되돌리는 이유를 적어 주세요")
         if self.decision != "complete" and self.result_line is not None:
             raise ValueError("처리 결과는 완료할 때만 적어요")
         return self
@@ -92,6 +101,11 @@ class PickupGuardiansOut(BaseModel):
     items: list[PickupGuardian]
 
 
+class CareUndone(BaseModel):
+    reason_text: str
+    at: datetime
+
+
 class CareOut(BaseModel):
     version: int = Field(ge=1)
     pickup_guardian_id: UUID | None = None
@@ -106,6 +120,9 @@ class CareOut(BaseModel):
     confirmed_at: datetime | None = None
     completed_at: datetime | None = None
     result_line: str | None = Field(default=None, description="완료 때 남긴 처리 결과 한 줄. 그날 알림장 입력의 그 요청 자리에 들어가요")
+    care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST)")
+    care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
+    undone: CareUndone | None = Field(default=None, description="마지막으로 완료를 되돌린 기록. 다시 완료하면 사라져요")
 
 
 class CareState(BaseModel):

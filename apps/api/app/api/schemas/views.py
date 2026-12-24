@@ -10,7 +10,7 @@ from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
 from app.api.schemas.requests import (ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
-                                      RequestView, PickupTime)
+                                      RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE)
 from app.api.schemas.actions import CardKind, NoteLine
 
 INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null"
@@ -29,6 +29,7 @@ class RequestItem(BaseModel):
     consult_start: datetime | None = Field(default=None, description="확정된 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔으면 null")
     child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
     child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
+    care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST). 다른 요청은 null")
 
 
 class RequestList(Page):
@@ -60,6 +61,13 @@ class CareRequestItem(RequestItem):
     missing_fields: list[str]
     result_line: str | None = None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
+    care_date: date = Field(description="투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요")
+    care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
+    pickup_name: str | None = None
+    pickup_relation: str | None = None
+    medication_name: str | None = None
+    medication_dose: str | None = None
+    changed_fields: list[str] = Field(default_factory=list, description="보호자가 접수 뒤 고친 칸 이름(바뀐 표시용). 고친 적 없으면 빈 목록")
 
 
 class CareRequestList(Page):
