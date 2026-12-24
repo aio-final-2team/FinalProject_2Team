@@ -3,6 +3,7 @@
 from dataclasses import asdict
 from uuid import uuid4
 
+from app.core.errors import ApiError
 from app.mock import notification_settings, store
 from app.mock.documents import chunks
 from app.mock.records import Notification
@@ -42,6 +43,8 @@ def confirm(user, body):
     with store._lock:
         in_scope(user, body["document_id"])
         state = store.state()
+        if state.document_classrooms.get(body["document_id"]) and body["closed"]:
+            raise ApiError(422, "VALIDATION_FAILED", "쉬는 날은 원 전체 자료로만 정할 수 있어요.", field="closed")
         key = (body["document_id"], body["date"], body["title"])
         event = next((e for e in state.org_events.values() if e["org_id"] == user.org_id
                       and (e["document_id"], e["date"], e["title"]) == key), None)

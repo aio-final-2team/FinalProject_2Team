@@ -271,3 +271,15 @@ def test_deploy_seed_fills_confirmed_events_for_parents(client, parent, calendar
     assert [(r["date"], r["title"], r["closed"]) for r in rows["items"]] == [
         (str(day), title, closed) for _, title, day, _, closed in seed.DEMO_EVENTS]
     assert "2026-12-25" in rows["closed_days"] and "2027-01-04" not in rows["closed_days"]
+
+
+def test_closed_day_only_from_whole_org_document(client, teacher, director, calendar_backend):
+    # 쉬는 날은 원 전체가 쉬는 날이에요. 반 자료로 정하면 다른 반 상담 후보·다음 등원일까지 빠지니 원 전체 자료로만 받아요.
+    room = add(calendar_backend, targets=[seed.CLASS_STAR])
+    body = {"document_id": room, "title": "행사", "date": "2026-12-18", "closed": True}
+    for actor in (teacher, director):
+        response = client.post(BASE + "/calendar/events", headers=actor, json=body)
+        err(response, 422, "VALIDATION_FAILED")
+        assert response.json()["error"]["message"] == "쉬는 날은 원 전체 자료로만 정할 수 있어요."
+    assert confirm(client, teacher, room)["closed"] is False  # 쉬는 날이 아닌 반 일정은 그대로 돼요
+    assert client.get(BASE + "/calendar", headers=teacher, params=PERIOD).json()["closed_days"][:1] == ["2026-12-05"]

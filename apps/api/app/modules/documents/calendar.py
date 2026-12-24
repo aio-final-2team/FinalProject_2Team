@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.core import scope
 from app.core.calendar import confirmed_item, items, reminders
 from app.core.db import transaction
+from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.modules.notifications import settings
 
@@ -67,7 +68,9 @@ def confirm(user, body):
     """선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요."""
     from app.modules.documents.ingest import in_scope
 
-    in_scope(user, body["document_id"])
+    if in_scope(user, body["document_id"])["classroom_ids"] and body["closed"]:
+        # 쉬는 날은 원 전체가 쉬는 날이라 원 전체 자료로만 정해요. 반 자료로 정하면 다른 반 상담 후보·등원일까지 빠져요.
+        raise ApiError(422, "VALIDATION_FAILED", "쉬는 날은 원 전체 자료로만 정할 수 있어요.", field="closed")
     with transaction() as connection:
         event_id = connection.scalar(text("""
             INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,confirmed_by)
