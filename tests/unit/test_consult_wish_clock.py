@@ -37,6 +37,11 @@ def test_ai_reading_of_an_early_clock_is_moved_inside_open_hours(monkeypatch):
 @pytest.mark.parametrize("written,expected", [
     ("[TEST] 오전 6시 이후", {"after": "06:00"}),
     ("[TEST] 오전 5시~10시", {"after": "05:00", "before": "10:00"}),
+    ("[TEST] 오전 5시~오후 1시", {"after": "05:00", "before": "13:00"}),
+    ("[TEST] 오전 6시부터 오후 1시까지", {"after": "06:00", "before": "13:00"}),
+    ("[TEST] 오전 5시", {"after": "05:00", "before": "05:30"}),
+    ("[TEST] 4시~5시", {"after": "16:00", "before": "17:00"}),
+    ("[TEST] 4시~오후 5시", {"after": "16:00", "before": "17:00"}),
     ("[TEST] 4시 이후", {"after": "16:00"}),
     ("[TEST] 오후 4시 이후", {"after": "16:00"}),
 ])
