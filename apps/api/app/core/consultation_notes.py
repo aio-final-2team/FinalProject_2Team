@@ -36,12 +36,14 @@ def inspect(data):
         raise ApiError(422, "VALIDATION_FAILED", field="file", problem="음성은 비어 있지 않은 25MB 이하 파일이어야 해요.")
     if data.startswith(b"ID3") or (len(data) > 1 and data[0] == 255 and data[1] & 0xe0 == 0xe0):
         extension = "mp3"
-    elif len(data) >= 12 and data[4:8] == b"ftyp" and data[8:12] in (b"M4A ", b"isom", b"mp42"):
-        extension = "m4a"
+    elif len(data) >= 12 and data[4:8] == b"ftyp" and data[8:12] in (b"M4A ", b"isom", b"mp42", b"mp41", b"iso5", b"iso6"):
+        extension = "m4a"  # 사파리·아이폰 화상 녹음(audio/mp4)도 이 묶음이에요.
     elif data.startswith(b"RIFF") and data[8:12] == b"WAVE":
         extension = "wav"
+    elif data.startswith(b"\x1a\x45\xdf\xa3"):
+        extension = "webm"  # 크롬·안드로이드 화상 녹음(audio/webm;codecs=opus)
     else:
-        raise ApiError(422, "VALIDATION_FAILED", field="file", problem="mp3·m4a·wav 음성만 올려 주세요.")
+        raise ApiError(422, "VALIDATION_FAILED", field="file", problem="mp3·m4a·wav·webm 음성만 올려 주세요.")
     return {"extension": extension}
 
 

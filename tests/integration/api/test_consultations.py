@@ -843,13 +843,23 @@ def test_consultation_recording_validation(audio_context, client, teacher, monke
     assert client.post(ctx.url+"/recordings", headers=teacher,
                        files=[("file", ("a.mp3", b"ID3")), ("file", ("b.mp3", b"ID3"))]).status_code == 422
     for data, extension in ((b"ID3[TEST]", "mp3"), (b"\xff\xfb[TEST]", "mp3"),
-                            (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a")):
+                            (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a"),
+                            (b"0000ftypiso5[TEST]", "m4a"), (b"\x1a\x45\xdf\xa3[TEST]", "webm")):
         assert notes.inspect(data)["extension"] == extension
     assert not list(ctx.root.rglob("*.*"))
     from app.core.config import load_settings
     monkeypatch.setenv("CONSULTATION_ANALYZER", "typo")
     with pytest.raises(ValueError, match="CONSULTATION_ANALYZER"):
         load_settings()
+
+
+def test_video_call_recording_webm_is_accepted(audio_context, client, teacher):
+    """화상 상담 중 브라우저가 녹음한 webm을 파일 고르기 없이 올린 것과 같은 요청이에요."""
+    ctx = audio_context
+    accepted = client.post(ctx.url+"/recordings", headers=teacher,
+                           files={"file": ("consult.webm", b"\x1a\x45\xdf\xa3[TEST]", "audio/webm")})
+    assert accepted.status_code == 202 and accepted.json()["status"] == "pending"
+    assert [f.suffix for f in ctx.root.rglob("*.webm")] == [".webm"]
 
 
 def test_unregistered_mp3_accepted_then_stub_fails(audio_context, client, teacher):
@@ -1060,3 +1070,14 @@ def test_consultation_recording_queue_idempotence_and_recovery(audio_context, cl
     # 재전달돼도 이미 만든 초안은 그대로예요.
     worker.consultation_note.apply(args=[new["id"]]).get()
     assert audio_saved(ctx)["status"] == "draft"
+
+
+def test_parent_list_carries_booked_start_for_buddy(client, parent, teacher):
+    """묻고 전하기가 '다음 주 상담'을 보낸 날이 아니라 잡힌 시각으로 찾게 목록에 시작 시각을 실어요"""
+    rid, cid, slots = prepare(client, parent, teacher)
+    row = lambda: next(i for i in client.get(f"{BASE}/requests", headers=parent).json()["items"] if i["id"] == rid)  # noqa: E731
+    assert row()["consult_start"] is None and row()["created_at"]
+    choose(client, parent, rid, slots[:1])
+    assert book(client, teacher, cid, slots[0]).status_code == 200
+    got = datetime.fromisoformat(row()["consult_start"])
+    assert got == datetime.fromisoformat(slots[0]["period"]["start"])

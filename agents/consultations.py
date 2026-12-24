@@ -31,8 +31,11 @@ def transcribe(path, *, stub):
     from openai import OpenAI
     model = os.getenv("LLM_MODEL_TRANSCRIBE") or "gpt-4o-mini-transcribe"
     with path.open("rb") as audio, model_call(model, "TRANSCRIBE", audio=audio) as call:
-        response = OpenAI(timeout=30, max_retries=0).audio.transcriptions.create(
-            model=model, file=audio, language="ko", response_format="json")
+        # 받아쓴 글은 한 번에 2,000토큰까지라 긴 상담은 뒤가 잘려요. 서버가 말이 쉬는 자리에서 나눠 받아쓰게 해요(chunking_strategy).
+        # 30분 화상 녹음(32kbps, 약 7MB)이 끝나도록 기다리는 시간도 크기에 맞춰요. 일이 멈춘 것으로 보는 5분보다는 짧게 둬요.
+        size = os.fstat(audio.fileno()).st_size
+        response = OpenAI(timeout=min(280, 30 + size / 32_000), max_retries=0).audio.transcriptions.create(
+            model=model, file=audio, language="ko", response_format="json", chunking_strategy="auto")
         return call.transcript(response)
 
 
