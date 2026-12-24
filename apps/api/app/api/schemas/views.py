@@ -312,6 +312,7 @@ class NotificationView(BaseModel):
     subject_id: UUID | None
     read_at: datetime | None
     deliver_after: datetime
+    child_name: str | None = None
 
 
 class NotificationList(Page):
