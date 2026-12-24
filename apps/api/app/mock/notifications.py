@@ -175,8 +175,11 @@ def child_name(n):
 
 def listing(user, page, size, sort):
     rows = sorted(visible(user), key=lambda row: row.created_at, reverse=sort.startswith('-'))
+    items = rows[(page-1)*size:page*size]
     requests = store.state().requests
+    seen = {row.request_id: req for row in items
+            if (req := requests.get(row.request_id)) and store.request_visible(user, req)}  # 지금 열 수 있는 요청만(DB와 같음)
     return {'items': [{**row.__dict__, 'child_name': child_name(row),
-                       'request_type': (req := requests.get(row.request_id)) and req.type, 'request_title': req and req.title}
-                      for row in rows[(page-1)*size:page*size]],
+                       'request_type': (req := seen.get(row.request_id)) and req.type, 'request_title': req and req.title}
+                      for row in items],
             'total': len(rows), 'page': page, 'size': size}

@@ -274,18 +274,26 @@ CALENDAR_ACCESS = """(n.dedupe_key NOT LIKE 'calendar:%' OR EXISTS (
 
 def listing(user, page, size, sort):
     from app.core.db import transaction
+    from app.core import scope
+    from app.modules.requests.ports import get_requests
     with transaction() as connection:
         # 발송·재시도 상태와 별개로 노출은 기존 계약의 deliver_after를 기준으로 해요.
         rows = [dict(row) for row in connection.execute(text(f'''
-            SELECT n.*,{CHILD_NAME} AS child_name,r.type AS request_type,r.title AS request_title FROM notifications n
-            LEFT JOIN requests r ON (r.id,r.org_id)=(n.request_id,n.org_id)
+            SELECT n.*,{CHILD_NAME} AS child_name FROM notifications n
             WHERE n.org_id=:org AND n.recipient_id=:user AND n.deliver_after<=now()
               AND {CALENDAR_ACCESS}
             ORDER BY n.created_at,n.id
         '''), {'org': user.org_id, 'user': user.id}).mappings()]
         if sort.startswith('-'):
             rows.reverse()
-        return {'items': rows[(page-1)*size:page*size], 'total': len(rows), 'page': page, 'size': size}
+        items = rows[(page-1)*size:page*size]
+        # 담임 기간이 끝났거나 카드를 넘긴 선생님에게 옛 알림으로 보호자 글이 보이지 않게, 지금 열 수 있는 요청만 채워요.
+        found = get_requests(connection, user.org_id, {row['request_id'] for row in items if row['request_id']})
+        seen = {key: req for key, req in found.items() if scope.request_visible(connection, user, req)}
+        for row in items:
+            req = seen.get(row['request_id'], {})
+            row.update(request_type=req.get('type'), request_title=req.get('title'))
+        return {'items': items, 'total': len(rows), 'page': page, 'size': size}
 
 
 def read(user, notification_id):

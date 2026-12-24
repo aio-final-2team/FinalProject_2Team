@@ -12,7 +12,7 @@ from app import backend
 from app.core.db import transaction
 from app.mock import seed, store
 from tests.integration.api.helpers import decision
-from tests.integration.api.helpers import BASE, err
+from tests.integration.api.helpers import BASE, err, make_notifications_due
 from tests.integration.api.test_cards import create, detail
 from tests.integration.api.test_requests import notices
 
@@ -120,6 +120,44 @@ def test_parent_notification_list_names_the_child_but_push_does_not(client, pare
     assert [(n["request_type"], n["request_title"]) for n in booked] == [("consultation", "[TEST] 친구 관계 상담")]
     sent = push.message(booked[0]["id"], "consultation_booked", "consultation", "[TEST] token")["message"]["notification"]
     assert "하늘" not in sent["title"] + sent["body"] and sent["body"] == push.PUSH_BODY
+
+
+def test_notification_hides_request_title_from_teacher_who_lost_the_request(
+    client, parent, teacher, teacher_other, director, consultation_backend, monkeypatch
+):
+    """담임이 끝나고 카드도 넘긴 선생님은 요청을 열 수 없으니, 남아 있는 옛 알림에도 보호자 글 제목이 안 보여요."""
+    from app.core.schedule import KST
+    if consultation_backend == "db":
+        from app.modules.notifications import notifications
+    else:
+        from app.mock import notifications
+    monkeypatch.setattr(backend, "notifications", notifications)
+    rid, cid, slots = prepare(client, parent, teacher)
+    assert choose(client, parent, rid, slots[:1]).status_code == 200
+    assert decision(client, teacher, cid, "escalate").status_code == 200  # 원장에게도 알림이 가요
+
+    def shown(headers):
+        make_notifications_due(consultation_backend, rid)
+        items = client.get(f"{BASE}/notifications?size=100", headers=headers).json()["items"]
+        return {(n["request_type"], n["request_title"]) for n in items if n["request_id"] == rid}
+
+    title = {("consultation", "[TEST] 친구 관계 상담")}
+    assert shown(teacher) == title
+    assert client.post(f"{BASE}/cards/{cid}/reassign", headers=director,
+                       json={"assignee_id": str(seed.TEACHER_OTHER), "reason": "[TEST] 인계"}).status_code == 200
+    assert shown(teacher) == title  # 카드를 넘겨도 아직 담임이면 요청을 열 수 있어요
+    yesterday = datetime.now(KST).date() - timedelta(days=1)
+    if consultation_backend == "db":
+        with transaction() as connection:
+            connection.execute(text("UPDATE classroom_staff SET valid_to=:day WHERE user_id=:id"),
+                               {"day": yesterday, "id": seed.TEACHER})
+    else:
+        for staff in store.state().classroom_staff:
+            if staff.user_id == seed.TEACHER:
+                staff.valid_to = yesterday
+    err(client.get(f"{BASE}/requests/{rid}", headers=teacher), 404, "NOT_FOUND")
+    assert shown(teacher) == {(None, None)}
+    assert shown(teacher_other) == shown(director) == shown(parent) == title
 
 
 @pytest.mark.parametrize("candidate_status", ["none", "discarded", "proposed", "chosen_by_parent"])
