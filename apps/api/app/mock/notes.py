@@ -413,11 +413,14 @@ def visible(user, note_date, classroom_id=None):
     return items
 
 
-def classroom_children(user, classroom_id):
+def classroom_children(user, classroom_id, *, care=False):
+    from app.mock.memories import classroom_care_notes
     with store._lock:
         children = store.classroom_children(user, classroom_id)
+        notes = classroom_care_notes(user.org_id, {c.id for c in children}) if care else {}
         return {"items": [{"id": c.id, "display_name": c.display_name, "classroom_id": c.classroom_id,
-                           "profile_photo": profile_view(c.id, seed.profile_photo(c.id)), "birth_date": c.birth_date}
+                           "profile_photo": profile_view(c.id, seed.profile_photo(c.id)), "birth_date": c.birth_date,
+                           "care_notes": notes.get(c.id, [])}
                           for c in sorted(children, key=lambda c: c.display_name)]}
 
 
