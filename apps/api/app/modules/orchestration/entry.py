@@ -292,10 +292,11 @@ def _extra_reply(event, item, sources):
         req = reply_service.request_input(conn, event)
         if not reply_service.current_input(conn, req, event.input_version) or req["urgency"] == "urgent":
             return reply_service.SkippedReply(item)
-        body = supervisor.safe_body(req["body"])[slice(*item.evidence_span)]
+        whole, body = dict(req), supervisor.safe_body(req["body"])[slice(*item.evidence_span)]
         req.update(body=body, type=item.work_type)
         if (private := answer.child_info.get()) and event.scope.child_id:
             return reply_service._card(item, event.scope, req, private_reply.reply(conn, event.scope, req, *private, sources))
+        reply_service.read_earlier(conn, event, item, whole)
         candidates = reply_service._candidates(conn, event.scope, req, sources)
     about = supervisor.about(req)
     writer, checker = (reply_service.answer_model(site, about) for site in ("답 쓰기", "답 검사"))
