@@ -28,9 +28,19 @@ class Look(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class SendCare(BaseModel):
+    """글에 글자 그대로 있던 투약·귀가 값. 확인 카드에 미리 채우고, 보내면 선생님이 받는 값이 돼요"""
+    medication_name: str | None = None
+    medication_dose: str | None = None
+    medication_time: str | None = None
+    pickup_name: str | None = None
+    pickup_relation: str | None = None
+
+
 class Send(BaseModel):
     type: Literal["inquiry", "consultation", "complaint", "medication", "pickup"]
     date: dt.date | None = None
+    care: SendCare | None = Field(default=None, description="투약·귀가일 때만. 글에 없던 칸은 비워요")
 
 
 class ParentAskOut(BaseModel):

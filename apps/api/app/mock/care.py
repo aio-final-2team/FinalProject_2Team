@@ -28,6 +28,13 @@ def guardians(user, child_id):
                             key=lambda u: (u["display_name"], str(u["id"])))}
 
 
+def registered(user, child_id, detail):
+    """적은 이름·관계가 등록 보호자 한 분과 맞으면 그분 id(DB의 registered_pickup과 같은 판정)"""
+    from app.core.care import registered_pickup
+    return registered_pickup([{**g, "relation": seed.GUARDIAN_RELATIONS.get((child_id, g["id"]), "other")}
+                              for g in guardians(user, child_id)["items"]], detail)
+
+
 def validate_guardian(user, child_id, guardian_id):
     if str(guardian_id) not in {str(g["id"]) for g in guardians(user, child_id)["items"]}:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
@@ -85,6 +92,8 @@ def update(user, request_id, body):
         current = view(req)
         check_parent_change(req.type, req.status, current, body.version)
         detail, fields = updated_detail(req.type, req.care_detail, body)
+        if req.type == "pickup" and not detail.get("pickup_guardian_id"):
+            detail["pickup_guardian_id"] = registered(user, req.child_id, detail)
         if req.type == "pickup" and detail.get("pickup_guardian_id"):
             detail.update(validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])))
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}

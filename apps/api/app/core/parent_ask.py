@@ -14,6 +14,7 @@ from agents.dates import WEEKDAYS, dated
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.request_rules import child_harm
 from app.core.schedule import KST
+from app.modules.requests.care_read import READABLE, quoted_values
 
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "parent_ask.md"
 WHATS = ("photos", "supplies", "child_day", "meal", "medication", "pickup", "calendar", "notices",
@@ -82,6 +83,8 @@ def validate(proposal, today, opened=None, text=""):
         when = _day(raw.get("date"))
         ok = when and today <= when <= today + timedelta(days=SEND_AHEAD_DAYS)
         send = {"type": raw["type"], "date": when.isoformat() if ok else None}
+        if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
+            send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
     urgent = data.get("risk_level") == "urgent" or child_harm(text)
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}

@@ -37,10 +37,11 @@ text에 기간 말이 없을 때:
 - `complaint`: 원·선생님 때문에 불편하거나 속상했던 일.
 - `inquiry`: 그 밖에 선생님께 여쭤보거나 부탁·알릴 일(알레르기로 간식 빼 달라, 여벌옷 보낸다, "선생님께 여쭤봐 주세요"), 다쳤다·아프다처럼 선생님이 바로 확인해야 하는 일.
 - `date`: 전할 일이 일어나는 날("내일" → 내일 날짜, "오늘 4시 반" → 오늘, "금요일" → 이번 주 또는 다가오는 금요일). 날이 없으면 null.
+- `care`: type이 medication·pickup일 때만. 글에 적힌 값을 **글자 그대로** 옮긴다(고치거나 지어내지 않는다, 없으면 null). medication은 `medication_name`(약 이름. 그냥 "약"은 이름이 아니다)·`medication_dose`(양, 단위까지)·`medication_time`(먹일 때), pickup은 `pickup_name`(오는 분의 사람 이름. "할머니"·"삼촌" 같은 관계 말은 이름이 아니라 relation이다)·`pickup_relation`(아이와의 관계). 다른 type이면 care를 내지 않는다.
 - 묻는 말과 전할 말이 섞이면 look과 send를 둘 다 낸다.
 
 ## risk_level
 `normal` 또는 `urgent`. 아이가 다쳤다·아프다·열이 난다·위험하다처럼 선생님이 바로 알아야 하는 신호면 `urgent`로 두고 send를 낸다(보통 inquiry). 이때 look은 비운다. 앱이 기록을 보여 주기보다 선생님께 전하기를 먼저 한다.
 
 ## 출력
-JSON 하나만: `{"look": [...], "send": {...} 또는 null, "risk_level": "normal"}`.
+JSON 하나만: `{"look": [...], "send": {"type": ..., "date": ..., "care": {...}} 또는 null, "risk_level": "normal"}`.

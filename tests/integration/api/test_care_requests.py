@@ -1000,3 +1000,19 @@ def test_parent_stale_care_copy_describes_request_without_guessing_actor(client,
     response = client.patch(path, headers=parent, json=body)
     err(response, 409, "CARD_VERSION_CONFLICT")
     assert response.json()["error"]["message"] == "요청 내용이 바뀌었어요. 최신 내용을 확인하고 다시 고쳐 주세요."
+
+
+def test_registered_guardian_by_relation_is_not_unregistered(client, parent, teacher, care_backend, monkeypatch):
+    """등록 보호자(부탁한 엄마 본인)가 관계만 고르고 오면 '등록되지 않은 분'이 아니에요. 이름을 다른 분으로 적으면 미등록 그대로"""
+    if care_backend == "mock":
+        monkeypatch.setitem(seed.GUARDIAN_RELATIONS, (seed.CHILD, seed.PARENT), "mother")
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE child_guardians SET relation='mother' WHERE child_id=:c AND user_id=:u"),
+                               {"c": seed.CHILD, "u": seed.PARENT})
+    care = lambda **f: client.get(f"{BASE}/requests/{create(client, parent, 'pickup', pickup_guardian_id=None, **f).json()['request']['id']}",  # noqa: E731
+                                  headers=teacher).json()["care"]
+    mom = care(pickup_relation="엄마", pickup_time="16:00")
+    assert mom["unregistered_pickup"] is False and mom["pickup_guardian_id"] == str(seed.PARENT), mom
+    assert care(pickup_relation="아빠")["unregistered_pickup"] is True
+    assert care(pickup_name="[TEST] 박민수", pickup_relation="엄마")["unregistered_pickup"] is True

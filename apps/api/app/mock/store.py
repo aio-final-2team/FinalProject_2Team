@@ -402,6 +402,9 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
         from app.core.care import input_detail
         from app.core.constants import MEDICATION_FIELDS
         detail = input_detail(type, pickup_guardian_id=pickup_guardian_id, **care_fields)
+        if type == "pickup" and pickup_guardian_id is None:
+            from app.mock.care import registered
+            pickup_guardian_id = (gid := registered(user, child_id, detail)) and UUID(gid)
         if type == "pickup" and pickup_guardian_id is not None:
             from app.mock.care import validate_guardian
             detail.update(validate_guardian(user, child_id, pickup_guardian_id))

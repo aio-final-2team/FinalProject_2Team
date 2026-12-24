@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.care import LIST_KEYS, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, care_view, check_decision, check_parent_change, registered_pickup, request_intent, result_line, updated_detail
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -122,6 +122,8 @@ def update(user, request_id, body):
         current = view(connection, req)
         check_parent_change(req["type"], req["status"], current, body.version)
         detail, fields = updated_detail(req["type"], req["care_detail"], body)
+        if req["type"] == "pickup" and not detail.get("pickup_guardian_id"):
+            detail["pickup_guardian_id"] = registered_pickup(_guardians(connection, user.org_id, req["child_id"]), detail)
         if req["type"] == "pickup" and detail.get("pickup_guardian_id"):
             detail.update(validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]))
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}

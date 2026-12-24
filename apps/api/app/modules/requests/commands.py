@@ -12,7 +12,7 @@ from app.modules.orchestration import flow_audit
 from app.api.schemas.actions import MessageIn
 from app.api.schemas.requests import RequestCreateIn
 from app.core import config, scope, users
-from app.core.care import care_view, check_parent_change, input_detail, request_intent
+from app.core.care import care_view, check_parent_change, input_detail, registered_pickup, request_intent
 from app.core.consents import require_complete
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.errors import ApiError
@@ -117,6 +117,8 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         note = scope.note_in_scope(user, source_note_id, connection=conn)
         scope._checked(user, note, note["child_id"] == child_id, "note", source_note_id)
     detail = input_detail(type, pickup_guardian_id=pickup_guardian_id, **care_fields)
+    if type == "pickup" and pickup_guardian_id is None:
+        pickup_guardian_id = registered_pickup(care_service._guardians(conn, user.org_id, child_id), detail)
     if type == "pickup" and pickup_guardian_id is not None:
         detail.update(care_service.validate_guardian(conn, user, child_id, pickup_guardian_id))
     if previous_request_id is not None:
