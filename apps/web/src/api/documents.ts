@@ -10,7 +10,7 @@ export type DocConflict = {
   other_document_title?: string;
   other_value?: string;
 };
-export type Doc = { id: string; title: string; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; chunks?: Chunk[]; conflicts?: DocConflict[] };
+export type Doc = { id: string; title: string; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; chunks?: Chunk[]; conflicts?: DocConflict[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
@@ -22,8 +22,9 @@ export const useDocuments = (refresh = false) => useQuery({
 export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };
-/** 서버가 읽을 수 있는 글 파일 (문서 3.22): .md·.markdown·.txt UTF-8, 2MiB 이하 */
-export const DOC_FILE_TYPES = ".md,.markdown,.txt";
+/** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx, 2MiB 이하. .hwp는 서버가 hwpx·PDF로 저장해 달라고 돌려보낸다 */
+export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx";
+export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx)$/i;
 export const MAX_DOC_BYTES = 2 * 1024 * 1024;
 
 /** 자료 올리기 (API 27). 새 자료는 202, 같은 파일이 이미 있으면 200 + 기존 자료. 적재 결과는 응답의 ingest_status(succeeded·failed) */

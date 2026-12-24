@@ -51,6 +51,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
   const { upload } = useClassPhotos(cls, date ?? today);
   const file = useRef<HTMLInputElement>(null);
   const [up, setUp] = useState(0);
+  const [bad, setBad] = useState<{ name: string; problem: string }[]>([]);
   /* 12/22 사진 올리기(캔버스 V2T09Pick 느낌): 폰 선택 창에서 고른 뒤 시트 안에서 큰 미리보기 + 번호 격자로 고르고 [N장 올리기].
      폰 사진첩을 시트 안에 바로 띄우려면 앱 플러그인이 필요해서, 격자 맨 앞 칸 '+ 더 고르기'로 선택 창을 다시 연다 */
   const [shots, setShots] = useState<{ f: File; url: string; on: boolean }[]>([]);
@@ -77,7 +78,15 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
   };
   const send = () => {
     const fs = onList.map((x) => x.f);
-    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); nav(`/teacher/photos${date && date !== today ? `?date=${date}` : ""}`, { replace: true }); onClose(); /* 12/23 올린 뒤엔 사진 화면(집)으로, 확인은 거기서 */ } });
+    setBad([]);
+    upload.mutate(fs, { onSuccess: ({ sent, failed }) => {
+      setUp((n) => n + sent);
+      if (failed.length) { /* 못 올린 사진만 남겨 이름을 보여 준다. 나머지는 이미 올라갔다 */
+        const names = new Set(failed.map((x) => x.name));
+        shots.filter((x) => !(x.on && names.has(x.f.name))).forEach((x) => URL.revokeObjectURL(x.url));
+        setShots((a) => a.filter((x) => x.on && names.has(x.f.name)).map((x) => ({ ...x, on: false }))); setCur(0); setBad(failed); return;
+      }
+      shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); nav(`/teacher/photos${date && date !== today ? `?date=${date}` : ""}`, { replace: true }); onClose(); /* 12/23 올린 뒤엔 사진 화면(집)으로, 확인은 거기서 */ } });
   };
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
@@ -152,6 +161,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
                 </div>
                 <p className="cap">올리면 얼굴 확인으로 넘어가요. 보내기 전엔 가정에 보이지 않아요.</p>
                 {upload.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>사진을 올리지 못했어요. 다시 시도해 주세요.</p>}
+                {!!bad.length && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{up ? `${up}장은 올렸어요. ` : ""}이 사진은 올리지 못했어요: {bad.map((x) => `${x.name}${x.problem ? ` (${x.problem})` : ""}`).join(", ")}</p>}
                 <button type="button" className="b1" style={{ flex: "none", position: "sticky", bottom: 0 }} disabled={!onList.length || upload.isPending} onClick={send}>{upload.isPending ? "올리는 중이에요" : `${onList.length}장 올리기`}</button>
               </>
             )}
