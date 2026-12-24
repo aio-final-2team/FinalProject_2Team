@@ -111,3 +111,19 @@ def test_direct_consultation_summary_masks_transcript(monkeypatch):
     system, user = sent[0]
     assert user["transcript"] == "보호자 [전화번호]"
     assert "- 상담한 날:" in system and "- 글이 온 날:" not in system
+
+
+def test_long_consultation_is_transcribed_in_pieces(monkeypatch, tmp_path):
+    """받아쓴 글 상한(2,000토큰) 때문에 30분 상담 뒤가 잘리지 않게 나눠 받아쓰고, 기다리는 시간도 크기에 맞춰요."""
+    import openai
+    path = tmp_path/"long.webm"
+    path.write_bytes(b"\x1a\x45\xdf\xa3" + b"0" * (32_000 // 8 * 1800))  # 32kbps 30분 크기
+    seen = {}
+    def create(**kwargs):
+        seen.update(kwargs)
+        return "[TEST] 담임: 끝까지"
+    monkeypatch.setattr(openai, "OpenAI", lambda **kw: seen.update(timeout=kw["timeout"]) or SimpleNamespace(
+        audio=SimpleNamespace(transcriptions=SimpleNamespace(create=create))))
+    assert analysis.transcribe(path, stub=False) == "[TEST] 담임: 끝까지"
+    assert seen["chunking_strategy"] == "auto" and 200 < seen["timeout"] < 300
+
