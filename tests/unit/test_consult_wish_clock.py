@@ -54,3 +54,31 @@ def test_ai_reading_of_a_morning_clock_is_kept():
     value = {"part_of_day": "am", "after": "06:00", "before": "10:00"}
     assert slots.checked_preference(dict(value)) == value
     assert slots.checked_preference({"part_of_day": None, "after": "04:00"}) == {"after": "16:00"}
+
+
+@pytest.mark.parametrize("written,reply,expected", [
+    # 보호자가 오전이라고 적었으면 AI가 part_of_day를 비워도 그대로 둬요
+    ("[TEST] 오전 5시 이후", {"after": "05:00"}, {"after": "05:00"}),
+    ("[TEST] 오전 5시", {"after": "05:00", "before": "05:30"}, {"after": "05:00", "before": "05:30"}),
+    ("[TEST] 오전 5시~6시", {"after": "05:00", "before": "06:00"}, {"after": "05:00", "before": "06:00"}),
+    ("[TEST] 05:00~14:00", {"after": "05:00", "before": "14:00"}, {"after": "05:00", "before": "14:00"}),
+    ("[TEST] 05:00~10:00", {"after": "05:00", "before": "10:00"}, {"after": "05:00", "before": "10:00"}),
+    ("[TEST] 11시~2시", {"after": "11:00", "before": "02:00"}, {"after": "11:00", "before": "14:00"}),
+    ("[TEST] 4시~6시", {"after": "04:00", "before": "06:00"}, {"after": "16:00", "before": "18:00"}),
+    ("[TEST] 5시~7시", {"after": "05:00", "before": "07:00"}, {"after": "17:00", "before": "19:00"}),
+    ("[TEST] 4:30 이후", {"after": "04:30"}, {"after": "16:30"}),
+])
+def test_ai_and_fallback_keep_written_morning_and_range_end(monkeypatch, written, reply, expected):
+    """두 경로 모두 적은 오전은 지키고, 시작만 옮겨 범위가 뒤집히면 옮기지 않아 끝 시각을 잃지 않아요."""
+    assert slots.fallback_preference(written, NOW) == expected
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "fake-model")
+    monkeypatch.setattr(slots, "fallback_preference", lambda *_: pytest.fail("[TEST] AI 값을 그대로 써야 해요"))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, timeout=None, retry_delays=None: SimpleNamespace(
+        json=lambda system, user: dict(reply, part_of_day=None)))
+    assert slots.read_preference(written, NOW) == expected
+
+
+@pytest.mark.parametrize("value", [{"after": "05:00", "before": "05:00"}, {"after": "15:00", "before": "14:00"}])
+def test_ai_range_that_cannot_be_read_is_rejected(value):
+    with pytest.raises(ValueError):
+        slots.checked_preference(value)
