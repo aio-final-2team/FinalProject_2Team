@@ -5,7 +5,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
-import { useMyRequests, type RequestType } from "@/api/requests";
+import { useFamilyClassPhotos } from "@/api/classPhotos";
+import { useMyRequests, type RequestSummary, type RequestType } from "@/api/requests";
 import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { itemLabel, noMd, type Child } from "@/domain/notes";
@@ -38,6 +39,7 @@ const josa = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; ret
 type Props = { look: Look; child: Child; name: string; onAsk: () => void; onEmpty?: () => void };
 
 export function Found(p: Props) {
+  if (p.look.what === "medication" || p.look.what === "pickup") return <CareFound {...p} />;
   if (NOTE_KEYS[p.look.what]) return <NoteFound {...p} />;
   if (p.look.what === "photos") return <PhotoFound {...p} />;
   if (p.look.what === "calendar" || p.look.what === "notices") return <CalFound {...p} />;
@@ -61,7 +63,8 @@ function Shell({ line, children, onAsk, quiet }: { line: ReactNode; children?: R
   );
 }
 
-function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
+/** 기간 안 알림장에서 이 아이의 그 항목들 */
+function useNoteHits(look: Look, child: Child, name: string) {
   const days = dayList(look.from, look.to);
   const qs = useQueries({ queries: days.map((d) => ({ ...notesOn(d), staleTime: 60_000 })) });
   const ready = qs.every((q) => !q.isPending);
@@ -74,6 +77,14 @@ function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
   /* 알림장이 오지 않은 평일만 없다고 말한다(주말은 원이 쉰다) */
   const missing = ready ? days.filter((d, i) => !["토", "일"].includes(weekday(d)) && !qs[i].data?.some((n) => n.child_id === child.id)) : [];
   const failed = qs.some((q) => q.isError);
+  const links = hits.slice(0, SHOWN).map(({ d, it }, k) => (
+    <Link key={k} className="src" to={`/parent/notes/${d}`}><b>{md(d)} 알림장 · {label(it.key, it)}</b>{noMd(it.value)}</Link>
+  ));
+  return { days, ready, failed, hits, missing, links };
+}
+
+function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
+  const { days, ready, failed, hits, missing, links } = useNoteHits(look, child, name);
   useEmpty(ready && !failed, hits.length, onEmpty);
   if (!ready) return <>알림장을 찾고 있어요.</>;
   const where = span(look.from, look.to);
@@ -84,9 +95,7 @@ function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
     : `${where} 알림장에 ${what}${josa(what)} ${new Set(hits.map((h) => h.d)).size}번 있었어요.`;
   return (
     <Shell line={line} onAsk={onAsk} quiet={!hits.length && !failed && !!onEmpty}>
-      {hits.slice(0, SHOWN).map(({ d, it }, k) => (
-        <Link key={k} className="src" to={`/parent/notes/${d}`}><b>{md(d)} 알림장 · {label(it.key, it)}</b>{noMd(it.value)}</Link>
-      ))}
+      {links}
       {hits.length > SHOWN && <p className="small" style={{ margin: 0 }}>{hits.length - SHOWN}개 더 있어요. 날짜를 좁혀 물어봐 주세요.</p>}
       {missing.length > 0 && hits.length > 0 && <p className="small" style={{ margin: 0 }}>{missing.map((d) => md(d)).join(", ")} 알림장은 아직 없어요.</p>}
     </Shell>
@@ -94,16 +103,26 @@ function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
 }
 
 function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
+  /* 보호자 글의 아이 사진(앨범)과 선생님이 보낸 반 사진을 같이 본다. 반 사진은 이 집이 받을 수 있는 것만 오고, 아이 반 것만 남긴다 */
   const album = useAlbum({ kind: "class", id: child.classroom_id }, child.id);
-  const photos = (album.data ?? []).filter((ph) => { const d = kstDay(ph.created_at); return d >= look.from && d <= look.to; });
-  useEmpty(!album.isPending && !album.isError, photos.length, onEmpty);
-  if (album.isPending) return <>앨범을 찾고 있어요.</>;
-  if (album.isError) return <Shell line="앨범을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
+  const sent = useFamilyClassPhotos();
+  const seen = new Set<string>();
+  const photos = [
+    ...(album.data ?? []).map((ph) => ({ id: ph.id, day: kstDay(ph.created_at), file_url: ph.file_url })),
+    ...(sent.data ?? []).filter((ph) => ((ph as { classroom_id?: string }).classroom_id ?? child.classroom_id) === child.classroom_id)
+      .map((ph) => ({ id: ph.id, day: ph.taken_on, file_url: ph.file_url })),
+  ].filter((ph) => ph.day >= look.from && ph.day <= look.to && !seen.has(ph.file_url) && !!seen.add(ph.file_url))
+    .sort((a, b) => b.day.localeCompare(a.day));
+  const pending = album.isPending || sent.isPending;
+  const failed = album.isError && sent.isError;
+  useEmpty(!pending && !failed, photos.length, onEmpty);
+  if (pending) return <>앨범을 찾고 있어요.</>;
+  if (failed) return <Shell line="앨범을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
   const where = span(look.from, look.to);
   if (!photos.length) return <Shell line={`${where}에 올라온 ${name} 사진은 아직 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
   return (
     <Shell line={`${where} ${name} 사진이 ${photos.length}장 있어요.`} onAsk={onAsk}>
-      <div className="g3">{photos.slice(0, PHOTOS).map((ph) => <AuthPhoto key={ph.id} photo={ph} alt={`${md(kstDay(ph.created_at))} 사진`} className="photo sq" />)}</div>
+      <div className="g3">{photos.slice(0, PHOTOS).map((ph) => <AuthPhoto key={ph.id} photo={ph} alt={`${md(ph.day)} 사진`} className="photo sq" />)}</div>
       <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/child">앨범에서 모두 보기</Link>
     </Shell>
   );
@@ -127,9 +146,33 @@ function CalFound({ look, onAsk, onEmpty }: Props) {
   );
 }
 
+/** 투약·귀가: 알림장은 오후에 와서, 그날 낸 요청과 상태(확인 전·확인함·완료)를 먼저 보이고 알림장에 적힌 것이 있으면 같이 */
+function CareFound({ look, child, name, onAsk, onEmpty }: Props) {
+  const notes = useNoteHits(look, child, name);
+  const reqs = useMyRequests();
+  const day = (r: RequestSummary) => (r as RequestSummary & { care_date?: string | null }).care_date ?? kstDay(r.updated_at);
+  const rows = (reqs.data?.items ?? []).filter((r) => r.type === look.what && (!r.child_id || r.child_id === child.id) && day(r) >= look.from && day(r) <= look.to);
+  const ready = notes.ready && !reqs.isPending;
+  useEmpty(ready && !notes.failed && !reqs.isError, rows.length + notes.hits.length, onEmpty);
+  if (!ready) return <>{WHAT_LABEL[look.what]} 기록을 찾고 있어요.</>;
+  const where = span(look.from, look.to);
+  const what = WHAT_LABEL[look.what];
+  const none = !rows.length && !notes.hits.length;
+  const line = reqs.isError && notes.failed ? `${what} 기록을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요.`
+    : none ? `${where} 보낸 ${what} 요청도, 알림장에 적힌 ${what}도 없어요.`
+    : rows.length ? `${where} ${what} 요청이 ${rows.length}건 있어요.` : `${where} 알림장에 이렇게 적혀 있어요.`;
+  return (
+    <Shell line={line} onAsk={onAsk} quiet={none && !!onEmpty}>
+      {rows.length > 0 && <div className="card rlist">{rows.slice(0, SHOWN).map((r) => <ReqLine key={r.id} r={r} />)}</div>}
+      {rows.length > 0 && notes.hits.length > 0 && <>알림장에도 적혀 있어요.</>}
+      {notes.links}
+    </Shell>
+  );
+}
+
 function ReqFound({ look, child, onAsk, onEmpty }: Props) {
   const reqs = useMyRequests();
-  const types = look.what === "consultation" ? ["consultation"] : look.what === "medication" || look.what === "pickup" ? [look.what] : null;
+  const types = look.what === "consultation" ? ["consultation"] : null;
   const rows = (reqs.data?.items ?? []).filter((r) => (!r.child_id || r.child_id === child.id) && (!types || types.includes(r.type))
     && kstDay(r.updated_at) >= look.from && (look.what === "consultation" || kstDay(r.updated_at) <= look.to));
   useEmpty(!reqs.isPending && !reqs.isError, rows.length, onEmpty);

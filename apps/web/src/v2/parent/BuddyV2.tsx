@@ -155,8 +155,10 @@ export default function BuddyV2() {
         /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다 */
         out.push({ them: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: send });
       } else {
-        const alone = p.look.length === 1 && !send;
-        p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} onEmpty={alone ? empty(q) : undefined} /> }));
+        /* 찾을 것이 여럿이면 모두 비었을 때 한 번만 확인 카드를 띄운다. 전할 일이 있으면 그 카드가 이미 있다 */
+        let left = p.look.length;
+        const each = send ? undefined : () => { if (--left === 0) empty(q)(); };
+        p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} onEmpty={each} /> }));
         if (send) out.push({ them: OFFER[send.kind] }, { draft: send });
         else if (!p.look.length) out.push({ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
       }

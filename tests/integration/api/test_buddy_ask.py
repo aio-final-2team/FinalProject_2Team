@@ -43,15 +43,52 @@ def say(page, text):
     assert page.evaluate("document.activeElement?.getAttribute('aria-label')") == "유치온 친구에게 말하기"
 
 
-def test_photos_this_week_are_shown_from_the_album_not_sent_to_teacher(tour, planner):
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cf00000301010018dd8db00000000049454e44ae426082")
+
+
+def test_photos_this_week_include_teacher_class_photos(tour, planner):
+    """선생님이 보낸 반 사진(GET /class-photos)도 같이 센다. 앨범(보호자 글 사진)만 보면 형 문장에 '없어요'가 나왔다"""
     page, seen = tour
-    planner.plans["찍은사진"] = {"look": [{"what": "photos", "from": "2000-01-01", "to": "2999-12-31"}], "send": None, "risk_level": "normal"}
+    from app.core.parent_ask import kst_today
+    from app.mock import seed
+    today = kst_today().isoformat()
+    planner.plans["찍은사진"] = {"look": [{"what": "photos", "from": today, "to": today}], "send": None, "risk_level": "normal"}
+    items = [{"id": f"00000000-0000-4000-8000-00000000000{i}", "classroom_id": str(seed.CLASS_STAR), "taken_on": today, "status": "published",
+              "media_type": "image/png", "size_bytes": 1, "blur_score": None, "file_url": f"/api/v1/class-photos/00000000-0000-4000-8000-00000000000{i}/file"} for i in (1, 2)]
+    page.route("**/api/v1/class-photos", lambda r: r.fulfill(json={"items": items}))
+    page.route("**/api/v1/class-photos/*/file", lambda r: r.fulfill(body=PNG, content_type="image/png"))
     page.goto("http://localhost/parent/buddy")
     say(page, "[TEST] 이번주 하늘이 찍은사진 있으면 모아서 보내줘")
-    page.get_by_text("하늘이 사진").first.wait_for()
-    shown = page.locator("main").inner_text()
-    assert "알림장에서는 찾을 수 없는" not in shown
+    page.get_by_text("하늘이 사진이 2장 있어요").wait_for()
     assert "하늘" not in planner.sent[0]  # 이 아이 이름도 가려서 보낸다
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_medication_today_shows_the_request_status_before_the_note_arrives(tour, planner, client, parent):
+    """알림장은 오후에 온다. 낮에 '약 먹었어요?'는 그날 낸 투약 요청과 상태를 먼저 보여 준다"""
+    from app.core.parent_ask import kst_today
+    from app.mock import seed
+    made = client.post(f"{BASE}/requests", headers=parent, json={"client_request_id": "test-buddy-med-1", "type": "medication",
+                       "body": "[TEST] 점심 먹고 시럽 먹여 주세요", "child_id": str(seed.CHILD)})
+    assert made.status_code == 202, made.text
+    page, seen = tour
+    today = kst_today().isoformat()
+    planner.plans["약 먹었"] = {"look": [{"what": "medication", "from": today, "to": today}], "send": None, "risk_level": "normal"}
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 오늘 약 먹었어요?")
+    page.get_by_text("투약 요청이 1건 있어요").wait_for()
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_two_looks_both_empty_open_the_ask_card_once(tour, planner):
+    page, seen = tour
+    planner.plans["버스"] = {"look": [{"what": "calendar", "from": "2030-01-01", "to": "2030-01-02"},
+                                      {"what": "notices", "from": "2030-01-01", "to": "2030-01-02"}], "send": None, "risk_level": "normal"}
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 버스 소풍 일정이랑 내가 보낸 거")
+    page.get_by_role("region", name="보내기 전에 확인").wait_for()
+    page.wait_for_timeout(500)
+    assert page.get_by_role("region", name="보내기 전에 확인").count() == 1
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
