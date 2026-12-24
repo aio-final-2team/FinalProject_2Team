@@ -62,6 +62,14 @@ def confirmed_item(event):
             "event_id": event["id"], "closed": event["closed"]}
 
 
+def carried(events, parsed):
+    """자료를 새 판으로 바꿀 때 옮길 확인한 일정이에요. 새 판에도 같은 날짜(끝날까지)·같은 이름 줄이 있는 것만 옮겨요.
+    없거나 날짜가 바뀐 것은 사람이 새 판을 보고 다시 확인해요. 쉬는 날은 원 전체 자료에만 남아요."""
+    lines = {(day, until, _name({"title": fact.label})) for fact, day, until in _dates(parsed)}
+    return [e for e in events if (e["date"], e["end_date"], _name(e)) in lines
+            and not (e["closed"] and parsed.meta.classroom_keys)]
+
+
 CLOSED_DAYS_SPAN = 366
 
 

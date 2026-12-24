@@ -176,9 +176,7 @@ def supplies_lines(conn, scope, day, supplies, *, lock=False):
         hold = supplies_check(conn, scope, day, supplies)
         return ([] if hold else [dict(
             key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]), hold
-    from app.modules.documents.calendar import closed_spans
-
-    following = next_attendance(day, closed_spans(conn, scope.org_id))
+    following = next_attendance(day, documents.closed_spans(conn, scope.org_id))
     return notice_supplies(documents.note_materials(conn, scope.org_id, scope, following, lock=lock), following)
 
 

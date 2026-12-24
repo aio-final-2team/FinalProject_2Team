@@ -214,7 +214,7 @@ def find_consult_slots(connection, teacher_id, date, *, org_id, request_id=None,
                        preference=None, room_id=None, exclude_cards=(), own_card=None, check_holds=True, mode=None):
     """그날의 빈 시간 최대 세 개. 같은 시작 시각에는 상담실 하나만 골라요.
     화상이면 상담실이 찼는지는 보지 않고, 상담실은 대면 예약과 대면으로 고른 후보만 막아요."""
-    from app.modules.documents.calendar import closed_spans
+    from app.modules.documents.ports import closed_spans
 
     now = now or datetime.now(KST)
     if not school_day(date, closed_spans(connection, org_id)):

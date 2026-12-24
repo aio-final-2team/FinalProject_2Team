@@ -283,3 +283,42 @@ def test_closed_day_only_from_whole_org_document(client, teacher, director, cale
         assert response.json()["error"]["message"] == "쉬는 날은 원 전체 자료로만 정할 수 있어요."
     assert confirm(client, teacher, room)["closed"] is False  # 쉬는 날이 아닌 반 일정은 그대로 돼요
     assert client.get(BASE + "/calendar", headers=teacher, params=PERIOD).json()["closed_days"][:1] == ["2026-12-05"]
+
+
+@pytest.mark.parametrize("design", ["a", "legacy"])
+def test_replacing_document_moves_only_events_still_in_new_version(client, parent, teacher, director, calendar_backend,
+                                                                   monkeypatch, design):
+    # 자료를 새 판으로 바꾸면 같은 날짜·이름 줄이 있는 확인한 일정만 새 판으로 옮겨요. 바뀐 일정은 다시 확인할 후보가 돼요.
+    from dataclasses import replace
+    from app.core import config
+
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+
+    def upload(content, **data):
+        response = client.post(BASE + "/documents", headers=director, data={
+            "doc_type": "notice", "visibility": "all", "effective_from": "2032-12-01", **data},
+            files={"file": ("[TEST] 겨울 안내.txt", content.encode())})
+        assert response.status_code == 202, response.text
+        return response.json()["document"]["id"]
+
+    def calendar(actor):
+        return client.get(BASE + "/calendar", headers=actor, params={"from": "2032-12-13", "to": "2032-12-31"}).json()
+
+    rows = "- 개원 기념 휴원: 2032-12-14\n- 숲소풍: {}\n- 겨울방학: 2032-12-27 ~ {}"
+    old = upload(rows.format("2032-12-17", "2032-12-29"))
+    kept = confirm(client, teacher, old, "개원 기념 휴원", "2032-12-14", closed=True)
+    confirm(client, teacher, old, "숲소풍", "2032-12-17")
+    confirm(client, teacher, old, "겨울방학", "2032-12-27", end_date="2032-12-29", closed=True)
+    new = upload(rows.format("2032-12-20", "2032-12-30"), replaces_document_id=old)
+    seen = calendar(parent)
+    assert [(r["event_id"], r["title"], r["document_id"]) for r in seen["items"]] == [(kept["event_id"], "개원 기념 휴원", new)]
+    assert seen["closed_days"] == ["2032-12-14", "2032-12-18", "2032-12-19", "2032-12-25", "2032-12-26"]
+    assert client.get(f"{BASE}/documents/{new}", headers=parent).status_code == 200
+    assert [(r["title"], r["date"], r["end_date"], r["confirmed"]) for r in calendar(teacher)["items"]] == [
+        ("개원 기념 휴원", "2032-12-14", None, True), ("숲소풍", "2032-12-20", None, False),
+        ("겨울방학", "2032-12-27", "2032-12-30", False)]
+    err(client.post(BASE + "/calendar/events", headers=teacher, json={
+        "document_id": old, "title": "숲소풍", "date": "2032-12-17"}), 422, "VALIDATION_FAILED")
+    # 반 자료로 바뀌면 원 전체가 쉬는 날은 옮기지 않아요.
+    upload(rows.format("2032-12-21", "2032-12-30"), replaces_document_id=new, classroom_ids=str(seed.CLASS_STAR))
+    assert calendar(parent)["items"] == [] and "2032-12-14" not in calendar(parent)["closed_days"]

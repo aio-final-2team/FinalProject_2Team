@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.calendar import confirmed_item, items, reminders
+from app.core.calendar import carried, confirmed_item, items, reminders
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -41,13 +41,19 @@ EVENTS = """SELECT e.id,e.org_id,e.title,e.date,e.end_date,e.closed,e.document_i
 
 
 def events(connection, org):
-    return [dict(r) for r in connection.execute(text(EVENTS + " ORDER BY e.date,e.id"), {"org": org}).mappings()]
+    """사용 중인 자료의 확인한 일정만이에요. 새 판으로 바뀐 옛 자료의 일정은 carry_events가 옮긴 것만 남아요."""
+    return [dict(r) for r in connection.execute(text(EVENTS + " AND d.status='active' ORDER BY e.date,e.id"), {"org": org}).mappings()]
 
 
 def closed_spans(connection, org):
     """원 쉬는 날 판단(schedule.school_day)에 넘길 확인된 휴원·방학 기간이에요."""
-    return [tuple(r) for r in connection.execute(text(
-        "SELECT date,end_date FROM org_events WHERE org_id=:org AND closed ORDER BY date"), {"org": org})]
+    return [(e["date"], e["end_date"]) for e in events(connection, org) if e["closed"]]
+
+
+def carry_events(connection, org, old, parsed):
+    rows = connection.execute(text(EVENTS + " AND e.document_id=:old"), {"org": org, "old": old}).mappings().all()
+    connection.execute(text("UPDATE org_events SET document_id=:new WHERE org_id=:org AND id=ANY(:ids)"),
+                       {"org": org, "new": parsed.meta.id, "ids": [e["id"] for e in carried(rows, parsed)]})
 
 
 def listing(user, start, end):
@@ -68,7 +74,10 @@ def confirm(user, body):
     """선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요."""
     from app.modules.documents.ingest import in_scope
 
-    if in_scope(user, body["document_id"])["classroom_ids"] and body["closed"]:
+    document = in_scope(user, body["document_id"])
+    if document["status"] != "active":
+        raise ApiError(422, "VALIDATION_FAILED", "사용 중인 자료로만 확인할 수 있어요.", field="document_id")
+    if document["classroom_ids"] and body["closed"]:
         # 쉬는 날은 원 전체가 쉬는 날이라 원 전체 자료로만 정해요. 반 자료로 정하면 다른 반 상담 후보·등원일까지 빠져요.
         raise ApiError(422, "VALIDATION_FAILED", "쉬는 날은 원 전체 자료로만 정할 수 있어요.", field="closed")
     with transaction() as connection:

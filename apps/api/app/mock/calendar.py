@@ -7,7 +7,7 @@ from app.core.errors import ApiError
 from app.mock import notification_settings, store
 from app.mock.documents import chunks
 from app.mock.records import Notification
-from app.core.calendar import confirmed_item, items, parsed_document, reminders
+from app.core.calendar import carried, confirmed_item, items, parsed_document, reminders
 
 
 def _documents(org):
@@ -22,10 +22,17 @@ def events(org):
     rows = []
     for e in state.org_events.values():
         doc = state.documents.get(e["document_id"])
-        if e["org_id"] == org and doc is not None:
+        if e["org_id"] == org and doc is not None and doc.status == "active":
             rows.append(e | {"document_title": doc.title, "visibility": doc.visibility,
                              "classroom_ids": state.document_classrooms.get(doc.id, [])})
     return sorted(rows, key=lambda e: (e["date"], str(e["id"])))
+
+
+def carry_events(org, old, new):
+    state = store.state()
+    parsed = parsed_document(next(d for d in _documents(org) if d["id"] == new))
+    for event in carried([e for e in state.org_events.values() if e["document_id"] == old], parsed):
+        event["document_id"] = new
 
 
 def closed_spans(org, connection=None):
@@ -41,7 +48,8 @@ def confirm(user, body):
     from app.mock.documents import in_scope
 
     with store._lock:
-        in_scope(user, body["document_id"])
+        if in_scope(user, body["document_id"]).status != "active":
+            raise ApiError(422, "VALIDATION_FAILED", "사용 중인 자료로만 확인할 수 있어요.", field="document_id")
         state = store.state()
         if state.document_classrooms.get(body["document_id"]) and body["closed"]:
             raise ApiError(422, "VALIDATION_FAILED", "쉬는 날은 원 전체 자료로만 정할 수 있어요.", field="closed")

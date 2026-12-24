@@ -31,7 +31,7 @@ from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
 
 from . import conflicts, embedding
-from .calendar import sync_reminders
+from .calendar import carry_events, sync_reminders
 from .conflicts import find_conflicts
 from .parsing import NO_HEADING_LOCATION, Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
 
@@ -374,6 +374,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                     connection.execute(text(sql + " AND status='active' RETURNING id"), params).scalar_one()
                 else:
                     connection.execute(text(sql), params)
+                carry_events(connection, row["org_id"], supersedes, parsed)
             if status == "active" and refresh:
                 sync_reminders(connection, row["org_id"], [*others, parsed])
             version = connection.scalar(text("""
