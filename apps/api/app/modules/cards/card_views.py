@@ -10,9 +10,9 @@ from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
-from app.core.request_rules import wrap_up_left
 from app.core.db import transaction
 from app.core.log_policy import visible_events
+from app.core.request_rules import my_turn, wrap_up_left
 from app.core.schedule import KST
 from app.modules.consultations.cancellation import is_cancelled
 from app.modules.orchestration import store
@@ -25,7 +25,7 @@ FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", 
 
 
 PERSONAL_LABELS = {"care_request": "보호자 요청", "daily_note": "보낸 알림장", "daily_record": "담임 메모",
-                   "staff_instruction": "원장님 지시"}
+                   "photo_activity": "사진 속 활동", "staff_instruction": "원장님 지시"}
 
 
 def requester_fields(connection, req):
@@ -153,16 +153,14 @@ def _item(connection, card, req, batches, choices):
 
 def _bucket(user, card, req):
     """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요.
+    원장에게 올라간 보고(다침 같은 긴급)는 옮기지 않아요. 담임도 바로 알아야 해서 전처럼 맨 앞 목록에 있어요.
     나머지를 알려 드리기로 하고 보낸 문의는 마무리할 때까지 '선생님 차례'에 남아요."""
     bucket = card["inbox_filter"]
     if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
             and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])):
         bucket = "needs_review"
-    # 원장 보고는 원장님 차례지만 선생님 차례에 '원장님 확인 중'으로 함께 보여 줘요(전과 같아요).
-    if (bucket in ("needs_review", "uncertain") and card["kind"] != "director_report"
-            and not scope.my_turn(user, card["assignee_id"])):
-        return "in_progress"
-    return bucket
+    moved = card["kind"] != "director_report" and not my_turn(user, card["assignee_id"])
+    return "in_progress" if moved and bucket in ("needs_review", "uncertain") else bucket
 
 
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
@@ -236,12 +234,14 @@ def detail(user, card_id):
         if any(not e["is_current"] for e in evidence):
             warnings.append("stale_evidence")
         personal = (card["draft"].get("note_evidence") or card["draft"].get("record_evidence")
-                    or card["draft"].get("instruction_evidence")
-                    or card["draft"].get("care_evidence"))
+                    or card["draft"].get("care_evidence") or card["draft"].get("photo_evidence")
+                    or card["draft"].get("instruction_evidence"))
         # 담임이 어느 기록을 보면 되는지 알게 개인 근거도 같은 칸에 싣는다. 같은 제목은 한 줄로 묶는다.
         shown = {}
-        for row in [r for key in ("care_evidence", "note_evidence", "record_evidence", "instruction_evidence") for r in card["draft"].get(key) or []]:
-            day = row.get("request_date") or row.get("note_date") or row.get("record_date") or row.get("instruction_date")
+        for row in [r for key in ("care_evidence", "note_evidence", "record_evidence", "photo_evidence", "instruction_evidence")
+                    for r in card["draft"].get(key) or []]:
+            day = (row.get("request_date") or row.get("note_date") or row.get("record_date") or row.get("activity_date")
+                   or row.get("instruction_date"))
             item = shown.setdefault(row["title"], dict(document_title=row["title"], location=PERSONAL_LABELS[row["source"]],
                                                        effective_from=day, quote="", is_current=True))
             item["quote"] = "\n".join(filter(None, (item["quote"], row["quote"])))
@@ -327,7 +327,7 @@ def detail(user, card_id):
         return {
             "card": {k: card[k] for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
-               "assignee": dict(assignee) if assignee else None, "my_turn": scope.my_turn(user, card["assignee_id"]),
+               "assignee": dict(assignee) if assignee else None, "my_turn": my_turn(user, card["assignee_id"]),
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
             "messages": messages,

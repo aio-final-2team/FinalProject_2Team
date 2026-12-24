@@ -297,6 +297,34 @@ def test_past_day_photos_go_home_with_that_day(live, client, teacher):
     private(page)
 
 
+
+def test_broken_photo_is_left_out_and_the_rest_are_uploaded(live):
+    """묶음에 깨진 사진이 하나 섞이면 서버가 그 파일 이름을 알려 준다. 그 사진만 빼고 다시 보내고 이름을 보여 준다"""
+    page, open_page, _ = live
+    posts = []
+
+    def photos(route):
+        if route.request.method != "POST":
+            return route.fulfill(json=dict(items=[], children=[], blurry=[], review=[], unclassified=[]))
+        body = route.request.post_data_buffer
+        posts.append(body.count(b'name="files"'))
+        if b'filename="broken.jpg"' in body:
+            return route.fulfill(status=422, json={"error": {"code": "VALIDATION_FAILED", "message": "사진을 읽지 못했어요.",
+                                                              "details": {"filename": "broken.jpg", "problem": "사진을 읽지 못했어요."}}})
+        return route.fulfill(status=201, json={"items": []})
+
+    page.route(re.compile(r"/api/v1/classrooms/[^/]+/class-photos(\?.*)?$"), photos)
+    open_page("teacher", "/teacher/photos")
+    page.get_by_role("button", name="사진 올리기").click()
+    png = seed.feed_png()
+    page.get_by_label("사진 고르기").set_input_files([
+        dict(name="a.png", mimeType="image/png", buffer=png), dict(name="broken.jpg", mimeType="image/jpeg", buffer=b"[TEST]"),
+        dict(name="b.png", mimeType="image/png", buffer=png)])
+    page.get_by_role("button", name="3장 올리기").click()
+    page.get_by_text("2장은 올렸어요. 이 사진은 올리지 못했어요: broken.jpg (사진을 읽지 못했어요.)", exact=True).wait_for()
+    assert posts == [3, 2]
+    private(page)
+
 # ── 오늘 케어 시각 ──
 
 def test_care_time_is_shown_as_written_or_asked_to_check(live):

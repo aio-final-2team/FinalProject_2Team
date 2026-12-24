@@ -207,7 +207,7 @@ def _instruction(conn, incident, item):
 def _personal(conn, scope, sources, *, lock=False):
     """도구가 돌려준 개인 근거는 날짜와 참조 ID만 사용해 주인에게 다시 읽는다."""
     readers = {"daily_note": notes.daily_notes, "daily_record": notes.child_records, "care_request": notes.care,
-               "staff_instruction": instructions}
+               "photo_activity": notes.photo_activities, "staff_instruction": instructions}
     groups = {}
     for source in sources:
         kind = source.get("source")
@@ -232,7 +232,32 @@ def _candidates(conn, scope, req, sources, care_days=()):
     chunks = _searched(conn, scope, req, sources)
     if req["type"] != "inquiry" or not scope.child_id:
         return chunks
-    return [*private_reply.care_chunks(conn, scope, sources, care_days), *writing.without_care(chunks)]
+    photo_chunks = []
+    body = req.get("body") or ""
+    if body and writing.child_activity_question(body):
+        for day in answer.asked_days(body, answer.asked_on(req)):
+            if not 0 <= (scope.today - day).days <= tools.DAYS_BEFORE or notes.daily_notes(conn, scope.org_id, scope, day):
+                continue
+            photo_chunks.extend(notes.photo_activities(conn, scope.org_id, scope, day))
+    selected_chunks = [*private_reply.care_chunks(conn, scope, sources, care_days), *writing.without_care(chunks)]
+    return [*selected_chunks, *photo_chunks]
+
+
+def _photo_teacher_note(conn, scope, req, result):
+    if (not scope.child_id or req["type"] != "inquiry" or not writing.child_activity_question(req["body"])
+            or not result.get("no_evidence") or result.get("partial")):
+        return
+    count = 0
+    for day in answer.asked_days(req["body"], answer.asked_on(req)):
+        if not 0 <= (scope.today - day).days <= tools.DAYS_BEFORE or notes.daily_notes(conn, scope.org_id, scope, day):
+            continue
+        if not notes.photo_activities(conn, scope.org_id, scope, day):
+            count += len(notes.confirmed_photos(conn, scope.org_id, scope, day))
+    if count:
+        note = f"선생님이 확인한 이 아이 사진이 {count}장 있어요. 사진을 보고 답을 써 주세요."
+        prefix = (result.get("teacher_note") or "").strip()
+        prefix = prefix[:max(0, writing.NOTE_MAX - len(note) - bool(prefix))]
+        result["teacher_note"] = " ".join(filter(None, (prefix, note)))
 
 
 def _searched(conn, scope, req, sources):
@@ -387,6 +412,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             result["evidence"] = _verify(conn, scope, job, result["evidence"])
         except ValueError:
             result = writing.fallback(result["trace"], writing.MISQUOTED)
+        _photo_teacher_note(conn, scope, req, result)
     return _card(item, scope, req, result)
 
 

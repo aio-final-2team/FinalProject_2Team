@@ -141,6 +141,29 @@ def test_corrected_note_alert_opens_that_note_and_that_child(tour, client):
     page.get_by_text("[TEST] 고친 활동").wait_for()
 
 
+@pytest.mark.parametrize("kids", [1, 2])
+def test_alerts_say_which_child_when_there_are_two(tour, client, kids):
+    """아이가 둘이면 알림 줄 앞에 아이 이름을 붙인다. 하나면 붙이지 않는다. 같은 글이라도 아이가 다르면 합치지 않는다."""
+    page, _ = tour
+    login = client.post(f"{BASE}/auth/login", json={"login_id": "parent01", "password": seed.DEMO_PASSWORD}).json()
+    me = client.get(f"{BASE}/me", headers={"Authorization": f"Bearer {login['access_token']}"}).json()
+    second = dict(me["children"][0], id="6a2e8de4-0869-4bff-85e2-bd61d036d18c", display_name="둘째")
+    page.route("**/api/v1/me", lambda r: r.fulfill(json=dict(me, children=[*me["children"], second][:kids])))
+    row = dict(kind="consultation_booked", title="상담 예약 확정", body="12월 26일 (토) 15:00~15:30 · 대면 상담",
+               request_id="11111111-2222-4333-8444-555555555556",
+               subject_type=None, subject_id=None, read_at=None, deliver_after="2026-12-24T09:00:00+09:00")
+    page.route("**/api/v1/notifications?*", lambda r: r.fulfill(json={"total": 2, "items": [
+        dict(row, id=1, child_name=me["children"][0]["display_name"]), dict(row, id=2, child_name="둘째")]}))
+    page.goto("http://localhost/parent/notifications")
+    rows = page.get_by_role("button", name=re.compile("상담 예약 확정.*12월 26일 \\(토\\) 15:00~15:30"))
+    rows.first.wait_for()
+    names = [rows.nth(i).inner_text() for i in range(rows.count())]
+    if kids == 2:
+        assert [n.split("\n")[0] for n in names] == [f"{me['children'][0]['display_name']} · 상담 예약 확정", "둘째 · 상담 예약 확정"]
+    else:
+        assert [n.split("\n")[0] for n in names] == ["상담 예약 확정", "상담 예약 확정"]
+
+
 def test_home_header_shows_the_class_name(tour, client):
     """홈 머리에 아이의 반 이름이 나온다(로그인·내 정보 응답의 children[].classroom_name)."""
     page, _ = tour

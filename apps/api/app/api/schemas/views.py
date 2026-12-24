@@ -25,6 +25,8 @@ class RequestItem(BaseModel):
     updated_at: datetime
     next_action: str | None
     hold_until: date | None = None
+    created_at: datetime | None = Field(default=None, description="보낸 때")
+    consult_start: datetime | None = Field(default=None, description="확정된 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔으면 null")
     child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
     child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST). 다른 요청은 null")
@@ -322,6 +324,7 @@ class NotificationView(BaseModel):
     subject_id: UUID | None
     read_at: datetime | None
     deliver_after: datetime
+    child_name: str | None = None
 
 
 class NotificationList(Page):

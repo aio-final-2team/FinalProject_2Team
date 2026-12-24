@@ -683,7 +683,7 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 긴급·판단 필요 상담에는 원장 보고 카드가 함께 생기지만 요청은 `escalated`가 되지 않는다(5.7). 원장은 별도 `acknowledge`로 보고만 확인할 수 있고(3.3), 지시는 `escalated`인 요청만 받는다. 담임이 예약을 확정하거나 상담을 반려(`dismiss`)할 때 같은 요청의 열린 원장 보고 카드도 함께 닫는다. 이때 알림을 더 보내지는 않는다. 판단 필요(`uncertain`)로 결정을 막는 규칙은 재분류로 풀 수 있는 문의·민원에만 쓰고, 상담은 판단 필요여도 담임이 그대로 확정·반려한다.
 `escalated`에서는 원장이 지시하기 전에 확정할 수 없다. 원장이 지시하면 보고 카드를 닫고 상담 후보 카드로 돌려보낸다.
 최종 확정은 담임 → 상담실 순서로 거는 자문 잠금과 DB 배제 제약으로 한 건만 받는다(DB 설계서 9.1 F1-7).
-확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·시간과 방식(`YYYY-MM-DD HH:MM~HH:MM · 화상 상담`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다. 예약 확정도 커밋한 뒤 바로 응답하고 그래프 재개는 응답 후 백그라운드에서 실행한다.
+확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·요일·시간과 방식(`12월 26일 (토) 15:00~15:30 · 화상 상담`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다. 예약 확정도 커밋한 뒤 바로 응답하고 그래프 재개는 응답 후 백그라운드에서 실행한다.
 
 `none_fit`은 기존 후보를 버리고 희망 시간과 겹치는 빈 후보를 먼저, 겹침이 없으면 시간 거리가 가까운 순으로 최대 3개 다시 제안한다. `preferred_times`(첫 후보는 상담 요청 글)는 후보를 만들 때 작은 AI 호출(감독 모델)이 `{date_from, date_to, weekdays, part_of_day, after, before}` 구조값으로 옮기고, 코드는 값이 계약 안에 있는지만 본다. 감독 모델이 없거나 실패하면 명시 날짜·오늘/내일/모레·다음 주·요일·시각·범위·이후/이전·오전/오후 정규식 대역을 쓴다. 희망이 없으면 확인된 보호자 선호의 시각·요일을, 그것도 없으면 빠른 시간 순서를 쓰고, 원문은 이력에 보존한다. 담임(없으면 원장)에게 원문을 담은 `parent_message` 알림을 남긴다. 다음 재제안·재배정에도 마지막 희망 시간을 반영한다.
 담임 없는 반은 `unassigned` 상담 카드의 생성 때 원장에게 `new_card`를 보낸다. 후보가 있으면 학부모 체크를 허용하고, 후보가 없으면 원장 재배정으로 새 담당 기준 후보를 계산한다.
@@ -1035,6 +1035,7 @@ HTTP/1.1 201 Created
 | `notification_id` | 읽음 경로 | integer | 필수 | 불가 | 목록에서 받은 ID | 0 이하도 형식상 정수로 보고, 해당 알림이 없으면 404 |
 | `items[].id`·`kind`·`title` | 목록 응답 | integer·string | 항상 | 불가 | kind에 parent_message(“학부모가 글을 더 남겼어요”)를 포함하며, 상담 알림 consultation_ending·consultation_delayed, 투약·귀가 알림 care_requested·care_confirmed·care_rejected·cancelled도 포함하며, note_corrected("알림장이 고쳐졌어요", 3.30) 정정 알림도 준다. 문의·상담 위험에도 urgent_complaint·uncertain_complaint라는 이름을 그대로 쓴다. 제목만 '긴급 문의'·'AI 판단 불확실 상담'처럼 요청 유형에 맞춘다 | 알림 종류와 제목 |
 | `items[].body`·`request_id`·`subject_type`·`subject_id` | 목록 응답 | string·UUID | 항상 | null 가능 | 알림장 알림은 subject_type=`daily_note`, 얼굴 확인 알림은 `feed_photo`·사진 UUID(3.52) | 내용과 연결 대상 |
+| `items[].child_name` | 목록 응답 | string | 항상 | null 가능 | 요청·알림장·아이 사진에 매인 알림이면 그 아이 이름, 아니면 null. 앱 안 목록에만 있고 폰 푸시 글(제목·본문)에는 넣지 않는다 | 아이가 둘 이상인 집에서 어느 아이 소식인지 |
 | `items[].read_at`·`deliver_after` | 목록 응답 | datetime | 항상 | read_at만 null 가능 | 한국 시간 포함 | 읽은 시각과 노출 시각; 읽음 응답의 notification도 같은 모양 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
 
@@ -2635,6 +2636,8 @@ Content-Type: application/json
 
 - 해당 방향의 모든 정류장 도착이 찍히면 마지막 정류장에서 자동으로 운행을 끝내고 위치 기록을 모두 지워요.
 - 마지막 위치 수신(아직 없으면 운행 시작)부터 10분이 지나면 조회·위치 전송 때, DB에서는 1분 주기로도 운행을 끝내고 위치 기록을 모두 지워요.
+- 노선 시간표(DB `bus_schedules`)가 켜져 있으면 정한 요일·시각에 1분 주기 일꾼이 그 노선의 모의 운행을 저절로 시작해요. 선생님이 [운행 시작]을 누르지 않아도 돼요. 시간표 하나는 하루 한 번만 뜨고(일꾼이 둘이어도 하나), 휴원일(`HOLIDAYS`)·시간표에 없는 요일·꺼진 시간표는 뜨지 않아요. 그 노선이 이미 운행 중이거나, 같은 노선·방향으로 오늘 이미 시작한 운행(끝난 것 포함)이 있으면 새로 만들지 않아요. 출발 시각부터 10분 안에만 띄워서, 서버가 꺼져 있다 늦게 켜져도 지난 운행을 몰아서 띄우지 않아요(10분 = 위치가 없으면 끝내는 시간과 같은 길이라, 늦게 띄웠다가 바로 끝나는 운행이 없어요). 시연 원은 평일 등원 08:20·하원 16:50이에요.
+- 저절로 시작한 운행은 1분마다 출발 뒤 지난 시간으로 정류장 사이 직선 위의 자리를 계산해 110과 같은 위치 받기 처리에 넣어요(18km/h, 쉬지 않음). 도착 표시·5분 전 알림·마지막 정류장 종료가 선생님 위치와 같은 길이에요. 주기가 빠져도 그사이 지난 정류장을 차례로 넣어 건너뛰지 않아요. 선생님이 직접 시작한 운행의 위치는 건드리지 않아요. 실제 GPS가 아닌 시연용 모의 운행이에요.
 
 | 칸 | 내용 |
 | --- | --- |
@@ -2643,9 +2646,9 @@ Content-Type: application/json
 | ③ 경로·쿼리 | 108 GET `/api/v1/bus/routes`, 109 POST `/api/v1/bus/routes/{route_id}/runs`, 110 POST `/api/v1/bus/runs/{run_id}/positions`, 111 POST `.../end`, 112 GET `/api/v1/children/{child_id}/bus`. ID는 UUID, 쿼리는 없어요. |
 | ④ 요청 본문 | 109는 `{direction:"inbound" 또는 "outbound"}`, 110은 `{latitude,longitude}`만 받아요. 시각은 서버가 정하며, 나머지는 본문이 없어요. |
 | ⑤ 검증·권한 | 108·109는 같은 기관 교직원, 110·111은 운행을 연 교직원만 가능해요. 112는 현재 그 아이에 연결된 보호자만 가능하며, 같은 기관 남의 아이·교직원은 403, 다른 기관·없는 아이는 404예요. 위도 -90~90·경도 -180~180의 유한 숫자만 받아요. |
-| ⑥ 정상 응답 | 108은 200 `{items:[{id,name,stops}]}`, 109는 201 `Run`, 110·111은 200 `Run`이에요. 112는 운행 중이면 `BusActive`, 운행·배정이 없거나 끝났으면 `{"running":false}`만 줘요. |
+| ⑥ 정상 응답 | 108은 200 `{items:[{id,name,stops}]}`, 109는 201 `Run`, 110·111은 200 `Run`이에요. 112는 운행 중이면 `BusActive`(운행 순서대로 놓은 정류장 이름·시각과 줄 위 자리 `progress` 포함), 운행·배정이 없거나 끝났으면 `{"running":false}`만 줘요. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 409 INVALID_TRANSITION(노선 중복 운행·종료 뒤 위치 전송), 422 VALIDATION_FAILED(방향·좌표·ID·입력 외 칸). |
-| ⑧ 실행 규칙 | 등원은 정류장 순서대로, 하원은 역순이에요. 순서상 다음 정류장의 50m 안에서 위치를 받으면 도착 시각을 남겨요. 마지막 위치부터 미방문 정류장을 따라 우리 정류장까지 하버사인 거리를 더하고 최근 최대 다섯 위치의 평균 속도로 나눈 뒤 남은 정류장마다 30초를 더해요. 표본 부족·1m/s 미만·100km/h 초과는 18km/h를 써요. 3분 넘게 위치가 없으면 stale이에요. 위치 수신 때 5분 이내이면 운행·아이 키로 중복을 막고 현재 활성 보호자 모두에게 `bus_arriving` 알림을 한 번 보내요. 운행 잠금 안에서 갱신하며, 종료 상태와 위치 전체 삭제는 한 트랜잭션이에요. 같은 종료 재호출은 최초 종료 시각을 유지해요. |
+| ⑧ 실행 규칙 | 등원은 정류장 순서대로, 하원은 역순이에요. 순서상 다음 정류장의 50m 안에서 위치를 받으면 도착 시각을 남겨요. 마지막 위치부터 미방문 정류장을 따라 우리 정류장까지 하버사인 거리를 더하고 최근 최대 다섯 위치의 평균 속도로 나눈 뒤 남은 정류장마다 30초를 더해요. 표본 부족·1m/s 미만·100km/h 초과는 18km/h를 써요. 3분 넘게 위치가 없으면 stale이에요. 위치 수신 때 5분 이내이면 운행·아이 키로 중복을 막고 현재 활성 보호자 모두에게 `bus_arriving` 알림을 한 번 보내요. 운행 잠금 안에서 갱신하며, 종료 상태와 위치 전체 삭제는 한 트랜잭션이에요. 같은 종료 재호출은 최초 종료 시각을 유지해요. 정류장마다 도착 예정은 같은 계산을 앞 정류장부터 이어 더한 값이고 우리 정류장 값이 바깥 `estimated_arrival_at`이에요. `progress`는 도착한 마지막 정류장 번호(0부터)에 다음 정류장까지 두 정류장을 잇는 선 위로 간 몫을 더한 값이에요. 위치를 받을 때마다 큰 쪽만 남겨 뒤로 가지 않고, 다음 정류장 도착이 찍히기 전에는 0.99 몫을 넘지 않아요. |
 
 | 필드 | 위치 | 타입·빈값 | 뜻 |
 | --- | --- | --- | --- |
@@ -2654,15 +2657,26 @@ Content-Type: application/json
 | id·route_id·status | Run | UUID·UUID·running/ended | 운행·노선·상태 |
 | started_at·ended_at | Run | datetime / datetime 또는 null | 운행 시작·끝 |
 | stop_arrivals | Run | object, 기본 {} | 정류장 UUID를 키로 한 도착 시각. 종료 뒤에도 요약에 남아요 |
+| running.mine | 교직원 노선 응답 | boolean | 내가 직접 시작한 운행이면 true. 시간표로 저절로 뜬 운행은 누구에게나 false라 화면이 폰 위치를 섞어 보내지 않아요 |
 | running | 보호자 응답 | boolean | false면 이 칸만 있어요 |
 | remaining_stop_count | BusActive | integer | 우리 정류장까지 포함한 남은 정류장 수, 도착 뒤 0 |
 | estimated_arrival_at·last_position_at | BusActive | datetime 또는 null | 도착 예정·마지막 위치 수신 시각. 위치가 아직 없으면 둘 다 null |
 | status | BusActive | awaiting_position·running·arrived·stale | 첫 위치 대기·운행·우리 정류장 도착·수신 지연 |
+| direction | BusActive | inbound·outbound | 등원·하원. 하원은 정류장 역순이에요 |
+| stops[] | BusActive | array | 운행 순서대로 `{name, arrived_at, estimated_arrival_at, mine}`. 좌표·정류장 ID·다른 아이가 타는 곳은 없어요 |
+| stops[].arrived_at | BusActive | datetime 또는 null | 그 정류장 도착 시각, 아직이면 null |
+| stops[].estimated_arrival_at | BusActive | datetime 또는 null | 도착했으면 도착 시각, 아니면 도착 예정. 위치가 아직 없으면 null. `mine`인 정류장 값은 바깥 `estimated_arrival_at`과 같아요 |
+| stops[].mine | BusActive | boolean | 우리 아이가 타고 내리는 정류장(하나) |
+| progress | BusActive | number 또는 null | 정류장 번호(0부터)로 센 버스 자리. 1.4 = 둘째와 셋째 정류장 사이 40%. 뒤로 가지 않아요. 위치를 아직 못 받았으면 null |
 
 운행 중 보호자 응답:
 
 ```json
-{"running":true,"remaining_stop_count":2,"estimated_arrival_at":"2026-11-30T14:15:46+09:00","last_position_at":"2026-11-30T14:11:35+09:00","status":"running"}
+{"running":true,"remaining_stop_count":2,"estimated_arrival_at":"2026-11-30T14:15:46+09:00","last_position_at":"2026-11-30T14:11:35+09:00","status":"running","direction":"inbound","progress":1.4,
+ "stops":[{"name":"가상 정문(가상)","arrived_at":"2026-11-30T14:08:00+09:00","estimated_arrival_at":"2026-11-30T14:08:00+09:00","mine":false},
+          {"name":"가상 공원(가상)","arrived_at":"2026-11-30T14:10:10+09:00","estimated_arrival_at":"2026-11-30T14:10:10+09:00","mine":false},
+          {"name":"가상 회관(가상)","arrived_at":null,"estimated_arrival_at":"2026-11-30T14:13:40+09:00","mine":false},
+          {"name":"가상 놀이터(가상)","arrived_at":null,"estimated_arrival_at":"2026-11-30T14:15:46+09:00","mine":true}]}
 ```
 
 `stale`이면 마지막 수신 기준 도착 예정을 유지하므로 화면에 수신 지연을 함께 표시해요. 첫 위치 대기(`awaiting_position`)면 도착 예정을 계산하지 않아요. 운행을 끝내면 보호자에게 좌표·과거 운행·정류장 기록을 돌려주지 않고 아래 응답만 줘요.
@@ -2671,7 +2685,7 @@ Content-Type: application/json
 {"running":false}
 ```
 
-도착 알림 제목은 `우리 정류장에 버스가 5분 안에 도착해요`예요. 알림 목록(3.11)에서 받고, 이력에는 `detail.run_id`를 남겨요. 별도 지도 길찾기 API를 부르지 않는 이유는 가상 시연에 필요한 코드 계산만 하기 위해서예요. 직선 거리·고정 정차 시간이므로 실제 도로·신호·교통을 반영하지 않아요. `tools/simulate_bus.py`는 로컬 API에 고정 경로 점을 보내고 종료하는 수동 도구이며 상시 작업은 없어요.
+도착 알림 제목은 `우리 정류장에 버스가 5분 안에 도착해요`예요. 알림 목록(3.11)에서 받고, 이력에는 `detail.run_id`를 남겨요. 별도 지도 길찾기 API를 부르지 않는 이유는 가상 시연에 필요한 코드 계산만 하기 위해서예요. 직선 거리·고정 정차 시간이므로 실제 도로·신호·교통을 반영하지 않아요. 화면은 1분 사이 버스를 매끄럽게 그리려고 `progress`·`last_position_at`·다음 정류장 예정 시각으로 지금 자리를 짐작해요(웹 `busProgressNow`). 예정 시각을 넘겨도 도착이 찍히기 전에는 다음 정류장을 넘지 않아요. `tools/simulate_bus.py`는 로컬 API에 고정 경로 점을 보내고 종료하는 수동 도구예요. 상시 모의 운행은 위 시간표가 해요.
 
 
 ### 3.56 [제안] 휴대폰 확인과 계정 만들기 — API 113~115
@@ -3754,3 +3768,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.30 | 2026-12-24 | 3.51의 반 사진 상태에 `failed`를 더해요. 하루 넘게 정리하지 못한 처리 중 사진은 `failed`로 닫고 담임에게 `class_photo_failed` 알림을 보내요. 공개 묶음에 정리 중·실패 사진이 있으면 409로 막아요(⑦·⑧). 요청·응답의 칸은 그대로고, 상태 값만 하나 늘어요. | 영민 |
 | v0.22.31 | 2026-12-24 | [제안] 휴대폰 알림 기기 API 151·152(3.72)를 더해요. 앱 안 알림을 보낸 뒤 안드로이드 폰에 종류별 정해진 제목만 띄워요. 기존 주소와 응답은 그대로예요. DB 0065 표 `push_devices`, 설정 `FCM_SERVICE_ACCOUNT_B64`. | 태웅 |
 | v0.22.32 | 2026-12-24 | [제안] 알림 네 가지 `consultation_starting`·`class_photo_published`(아이를 가리키는 `subject_type="child"`)·`join_approved`·`care_handled`를 더해요(3.11 표·6.6.2). 투약 알림은 근무일 08:30~19:00이면 바로, 밖이면 다음 근무일 08:30이에요(6.6, 설정 `MEDICATION_HOURS`). 주소·응답 칸은 그대로고 알림 종류 값만 늘어요. DB 0066. | 태웅 |
+| v0.22.33 | 2026-12-24 | [제안] 3.55 통학버스: 노선 시간표대로 모의 운행이 저절로 출발하고 1분마다 자리가 움직여요. 112 `BusActive`에 `direction`·`stops[]`(정류장 이름·도착·예정·우리 정류장)·`progress`(줄 위 자리)를 더해요. 기존 칸과 주소는 그대로예요. DB 0068 표 `bus_schedules`, `bus_runs`에 `schedule_id`·`service_date`·`progress`. | 태웅 |

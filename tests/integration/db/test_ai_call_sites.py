@@ -53,6 +53,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "품질 채점": (API + "core/online_judge.py", "evaluate"),
     "오늘 마무리": ("agents/graphs/day_close.py", "build_graph.drive"),
     "안내문 대상 제안": ("agents/audience.py", "suggest"),
+    "묻고 전하기 계획": (API + "core/parent_ask.py", "plan"),
 }
 # 앱에서는 모델을 넣어 주지 않아 부르지 않는 자리예요(비교 시험에서만 모델을 넣어요).
 UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
@@ -70,7 +71,7 @@ WRAPPERS = {
     (API + "modules/memories/records.py", "observed_model.Observed.json"),
     (API + "modules/orchestration/entry.py", "_Run.json"),
     (API + "modules/orchestration/staff_instructions.py", "_Planner.json"),
-    (API + "modules/requests/supervisor.py", "classify_items.Planner.json"),
+    (API + "modules/requests/supervisor.py", "_split_items.Planner.json"),
     (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
 }
 
@@ -217,6 +218,13 @@ def 보호자_상담에_섞인_문의(app):
         dict(plain, work_type="inquiry", quote=data["body"].removesuffix(" " + talk)),
         dict(plain, work_type="consultation", quote=talk, slot_quote="내일 오후 3시 이후")])
     handle("consultation", f"{question} {talk}")
+
+
+@route(묻고_전하기_계획=Rule(("아이 이름",)))
+def 묻고_전하기(app):
+    response = app.client.post(f"{BASE}/parent/ask", headers=auth(seed.PARENT), json=dict(
+        child_id=str(seed.CHILD), text=BODY, recent=["[TEST] 안녕하세요"]))
+    assert response.status_code == 200 and response.json()["source"] == "ai", response.text
 
 
 @route(분류=Rule(("반·나이",)), 투약·귀가_읽기=Rule())

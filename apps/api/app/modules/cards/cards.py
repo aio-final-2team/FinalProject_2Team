@@ -14,7 +14,7 @@ from app.core.consultation_video import booking_mode
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
-from app.core.request_rules import RECLASSIFY_TYPES, wrap_up_left
+from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports, reply_audit
 from app.modules.consultations import commands as schedule
@@ -88,7 +88,7 @@ def locked(user, card_id, *, decision=None):
                 raise ApiError(403, "FORBIDDEN_ROLE")
             current = scope.card_in_scope(user, card_id, decision=decision, connection=connection)
             # 교사의 결정은 현재 담당만 허용하고, 미배정 카드에는 기존 처리 규칙을 적용한다.
-            if not scope.my_turn(user, card["assignee_id"]):
+            if not my_turn(user, card["assignee_id"]):
                 raise ApiError(403, "FORBIDDEN_ROLE")
             card.update(classroom_id=current["classroom_id"], links=links, risk_holds=risk_holds)
             yield connection, card, req
@@ -338,7 +338,7 @@ def decide(user, card_id, body, background_tasks=None):
         content = body.edited_content if choice == "edit_approve" else card["draft"]
         original_card = deepcopy(card)
         if choice == "edit_approve":  # 수정 승인 뒤에도 알림장·관찰 기록·투약·귀가 근거를 유지해요
-            content = {**content, **{key: card["draft"][key] for key in ("note_evidence", "record_evidence", "care_evidence", "instruction_evidence")
+            content = {**content, **{key: card["draft"][key] for key in ("note_evidence", "record_evidence", "care_evidence", "photo_evidence", "instruction_evidence")
                                      if card["draft"].get(key)}}
         if choice in ("approve", "edit_approve") and (
             not isinstance(content.get("text"), str) or not content["text"].strip()

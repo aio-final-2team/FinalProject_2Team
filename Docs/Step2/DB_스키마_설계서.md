@@ -65,7 +65,7 @@ ERD 열일곱 장이 우리 표 67개를 한 번씩 나눠 그린다. ①~⑬은
 | ⑬ AI 실행·접근·삭제 기록 | `ai_runs` `ai_eval_scores` `access_logs` `purged_orgs`(원을 지운 뒤에도 남는 기록이라 선 없음) | 7 |
 | ⑭ 교사 사진·얼굴 ([그림](#t50-교사-사진과-원별-얼굴-모음-0028)) | `class_photos` `class_photo_faces` `face_gallery` | 10 |
 | ⑮ 반 모임·놓친 얘기 ([그림](#표와-관계)) | `class_meetups` `class_meetup_slots` `class_meetup_rsvps` `class_missed_reads` | 8 |
-| ⑯ 통학버스 ([그림](#표와-관계)) | `bus_routes` `bus_stops` `bus_stop_children` `bus_runs` `bus_positions` `bus_run_alerts` | 9 |
+| ⑯ 통학버스 ([그림](#표와-관계)) | `bus_routes` `bus_stops` `bus_stop_children` `bus_schedules` `bus_runs` `bus_positions` `bus_run_alerts` | 12 |
 | ⑰ 회원가입 ([그림](#관계와-기관-경계)) | `accounts` `org_directory` `invites` `join_requests` | 11 |
 
 ### 1.2 영역별 ERD
@@ -2038,7 +2038,8 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 | bus_routes (0031) | `id`, `org_id uuid`(organizations FK), `name text`. UNIQUE(id,org_id). 가상 노선 이름을 저장해요 |
 | bus_stops (0031) | `id`, `org_id`, `route_id uuid`(bus_routes 기관 짝 FK), `stop_order integer`(>0), `name text`, `latitude double precision`(-90~90), `longitude double precision`(-180~180). UNIQUE(route_id,stop_order), UNIQUE(id,org_id). 가상 정류장의 순서·좌표예요 |
 | bus_stop_children (0031) | `org_id`, `child_id uuid`, `stop_id uuid`, `direction text`(inbound·outbound). PK(child_id,direction), children·bus_stops 기관 짝 FK. 아이마다 등원·하원 정류장을 하나씩 배정해요 |
-| bus_runs (0031) | `id`, `org_id`, `route_id uuid`, `direction text`(inbound·outbound), `status text DEFAULT 'running'`(running·ended), `started_at timestamptz DEFAULT now()`, `ended_at timestamptz NULL`, `teacher_id uuid`, `stop_arrivals jsonb DEFAULT '{}'`(object CHECK). bus_routes·users 기관 짝 FK, UNIQUE(id,org_id). running이면 ended_at NULL, ended면 종료 시각 필수·시작 이상. stop_arrivals는 정류장 UUID → 도착 시각이에요 |
+| bus_schedules (0068) | `id`, `org_id`, `route_id uuid`(bus_routes 기관 짝 FK), `direction text`(inbound·outbound), `weekdays smallint[]`(ISO 요일 1~7, 하나 이상), `depart_at time`(한국 시각), `teacher_id uuid`(users 기관 짝 FK, 함께 타는 선생님), `enabled boolean DEFAULT true`. UNIQUE(route_id,direction,depart_at), UNIQUE(id,org_id). 켜진 시간표는 그 요일·시각에 모의 운행을 저절로 띄워요 |
+| bus_runs (0031) | `id`, `org_id`, `route_id uuid`, `direction text`(inbound·outbound), `status text DEFAULT 'running'`(running·ended), `started_at timestamptz DEFAULT now()`, `ended_at timestamptz NULL`, `teacher_id uuid`, `stop_arrivals jsonb DEFAULT '{}'`(object CHECK). bus_routes·users 기관 짝 FK, UNIQUE(id,org_id). running이면 ended_at NULL, ended면 종료 시각 필수·시작 이상. stop_arrivals는 정류장 UUID → 도착 시각이에요. 0068에서 `schedule_id uuid NULL`(bus_schedules 기관 짝 FK)·`service_date date NULL`(둘은 함께 비거나 함께 참)·`progress double precision NULL`(0 이상)을 더해요. UNIQUE(schedule_id,service_date)로 시간표 하나가 하루 한 번만 떠요. 선생님이 직접 시작한 운행은 schedule_id가 NULL이에요. progress는 정류장 번호(0부터)로 센 줄 위 자리이고 위치를 받을 때 큰 쪽만 남겨요 |
 | bus_positions (0031) | `id bigint GENERATED ALWAYS AS IDENTITY PK`, `org_id`, `run_id uuid`(bus_runs 기관 짝 FK), `latitude double precision`(-90~90), `longitude double precision`(-180~180), `recorded_at timestamptz DEFAULT now()`. 운행 중에만 받고 운행 종료 트랜잭션에서 전부 지워요 |
 | bus_run_alerts (0031) | `org_id`, `run_id uuid`, `child_id uuid`. PK(run_id,child_id), bus_runs·children 기관 짝 FK. 5분 전 알림을 운행·아이마다 한 번만 만들어요 |
 
@@ -2064,6 +2065,9 @@ erDiagram
     bus_routes ||--o{ bus_stops : route_id
     bus_routes ||--o{ bus_runs : route_id
     users ||--o{ bus_runs : teacher_id
+    bus_routes ||--o{ bus_schedules : route_id
+    users ||--o{ bus_schedules : teacher_id
+    bus_schedules |o--o{ bus_runs : schedule_id
     children ||--o{ bus_stop_children : child_id
     bus_stops ||--o{ bus_stop_children : stop_id
     bus_runs ||--o{ bus_positions : run_id
@@ -2071,7 +2075,7 @@ erDiagram
     children ||--o{ bus_run_alerts : child_id
 ```
 
-두 그림의 선 17개가 이 절의 FK 17개예요. 열과 제약은 위 표와 DDL을 따라요. 모임과 확정 후보는 서로 참조하므로 QA 원 초기화에서는 해당 원의 status를 open·fixed_slot_id를 NULL로 바꾼 뒤 읽음·참석·후보·모임 순서로 지워요. 변경·삭제·재시드는 같은 트랜잭션이라 재시드가 실패하면 확정 상태·후보 연결·참석·읽음도 함께 복원돼요. 다른 원은 바꾸지 않아요. 복사 순서에는 모임→후보→참석·읽음도 포함하며, 기본 시드에는 모임·참석·읽음 행이 없어요.
+두 그림의 선 20개가 이 절의 FK 20개예요(0068의 3개 포함). 열과 제약은 위 표와 DDL을 따라요. 모임과 확정 후보는 서로 참조하므로 QA 원 초기화에서는 해당 원의 status를 open·fixed_slot_id를 NULL로 바꾼 뒤 읽음·참석·후보·모임 순서로 지워요. 변경·삭제·재시드는 같은 트랜잭션이라 재시드가 실패하면 확정 상태·후보 연결·참석·읽음도 함께 복원돼요. 다른 원은 바꾸지 않아요. 복사 순서에는 모임→후보→참석·읽음도 포함하며, 기본 시드에는 모임·참석·읽음 행이 없어요.
 
 ### 권한·알림·계산과 보존
 
@@ -2083,15 +2087,16 @@ erDiagram
 
 요약은 최신 미열람 글 최대 50개의 민감정보를 가린 뒤 한 번 호출해요. 보호자·반별 글 ID 목록을 키로 세 줄만 캐시하므로 글 삭제에도 다시 계산해요. 글이 없으면 모델을 부르지 않고, 실패하면 빈 요약·글 개수·겹치는 모임만 돌려줘요. 글 본문을 읽음 표에 복사하지 않아요.
 
-버스 도착 예정은 하버사인 거리·최근 최대 다섯 위치의 평균 속도·정류장당 30초로 계산해요. 속도가 없거나 너무 느리거나 시연 재생으로 너무 빠르면 18km/h를 써요. 외부 지도 API 없이 가상 시연의 코드 계산만 하므로 실제 도로·교통 도착 예정으로 쓰지 않아요. 운행 중 수신 위치는 저장하고 마지막 다섯 개를 계산에 쓰며, 종료 때 해당 운행의 위치 **전체**를 지워요. 운행 시작·끝·정류장 도착·알림 중복 기록과 기존 알림·이력은 남아요. 자동 운행 종료 작업은 없으므로 위치 수신이 멎어도 종료 호출 전까지는 운행 상태·위치가 남고 보호자 응답은 stale로 표시돼요.
+버스 도착 예정은 하버사인 거리·최근 최대 다섯 위치의 평균 속도·정류장당 30초로 계산해요. 속도가 없거나 너무 느리거나 시연 재생으로 너무 빠르면 18km/h를 써요. 외부 지도 API 없이 가상 시연의 코드 계산만 하므로 실제 도로·교통 도착 예정으로 쓰지 않아요. 운행 중 수신 위치는 저장하고 마지막 다섯 개를 계산에 쓰며, 종료 때 해당 운행의 위치 **전체**를 지워요. 운행 시작·끝·정류장 도착·알림 중복 기록과 기존 알림·이력은 남아요. 위치 수신이 10분 멎으면 운행을 끝내고 위치를 지워요(0031 뒤 자동 종료). 시간표로 저절로 뜬 운행은 1분마다 지난 시간으로 계산한 가상 자리를 같은 위치 받기 처리로 넣어요(0068).
 
 ### 인덱스·시드·되돌리기
 
 보호자가 최신 모임과 도착 안내를 조회하면 필요한 행을 인덱스로 찾고, 같은 노선의 운행을 두 번 열면 유일 인덱스로 막아요.
 
 - `class_meetups_class_time_idx(org_id,classroom_id,created_at DESC,id DESC)`는 반별 최신 모임을 읽어요. 읽음·참석·알림 중복 표는 복합 PK로 조회·중복을 막아요.
-- `bus_runs_one_running_idx(route_id) WHERE status='running'`는 방향에 관계없이 노선 하나의 동시 운행을 막아요. `bus_positions_run_time_idx(run_id,id DESC)`는 최근 위치 다섯 개를 읽어요.
+- `bus_runs_one_running_idx(route_id) WHERE status='running'`는 방향에 관계없이 노선 하나의 동시 운행을 막아요. `bus_runs_once_a_day(schedule_id,service_date)`는 일꾼이 둘이어도 시간표 하나를 하루 한 번만 띄워요. `bus_positions_run_time_idx(run_id,id DESC)`는 최근 위치 다섯 개를 읽어요.
 - 데모 노선 `시연 버스(가상)` 하나·정류장 여섯 개·아이 두 명의 양방향 배정을 넣고 QA 원에도 복사해요. 가상 좌표만 쓰고 기존 설정을 재시드로 덮지 않아요. 모의 운행기는 위치 전송과 종료 API를 수동으로 부르며 상시 작업은 없어요(`tools/simulate_bus.py`).
+- 데모 노선에 평일 등원 08:20·하원 16:50 시간표 둘을 넣고(같은 노선 지난 운행 기록의 시각, 함께 타는 선생님도 같은 보조 교사) QA 원에도 복사해요. 0068을 내리면 운행의 세 칸과 시간표 표를 지우고 운행 기록은 남겨요.
 - 0031을 내리면 버스 알림·이력의 새 종류를 지우고 이전 CHECK로 복원한 뒤 버스 여섯 표를 자식부터 지워요. 0030은 읽음 표를 지워요. 0029는 모임 알림·이력의 새 종류를 지우고 CHECK 복원·확정 후보 FK 제거·참석→후보→모임 표·하원 시각 칸 순서로 지워요. 기존 아이·반은 남아요.
 - 0031 당시 카탈로그는 표 **51**·뷰 **2**·트리거 **2**·FK **113**·컬럼 **458**이에요(확장·alembic 관리 표 제외). 기존 절의 과거 판 통과 숫자와 합치지 않아요. 마이그레이션 왕복·DDL 대조와 기능 시험은 `tests/integration/db/test_migrations.py`·`tests/integration/api/test_feed.py`, QA 초기화 회귀는 `tests/integration/api/test_qa_sandbox.py::test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads`로 확인해요.
 
@@ -2340,6 +2345,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.52 | 2026-12-24 | 0062에서 반 사진 상태 `failed`(정리 못함), 이력·알림 종류 `class_photo_failed`를 더해요. 0063 다음 번호로 이어 head가 0062가 돼요. 되돌리면 실패 사진은 `processing`으로 돌아가고 그 이력·알림은 지워요. 표·뷰·트리거·FK·컬럼 수는 그대로예요(표 68·FK 154·컬럼 670). | 영민 |
 | v0.53 | 2026-12-24 | [제안] 0065에서 휴대폰 알림 기기 표 `push_devices`(1표·6열·FK 2)와 `notifications.pushed_at`을 더해요. 표 69·FK 156·컬럼 677(ERD 그림과 1.3 관계 표는 다음 판에서 이 표를 더해요). 0062 다음 번호로 이어 head가 0065가 돼요 | 태웅 |
 | v0.54 | 2026-12-24 | [제안] 0066에서 알림 종류 넷(`consultation_starting`·`class_photo_published`·`join_approved`·`care_handled`)과 알림 대상 `child`를 더해요. 표·열 수는 그대로예요(표 69·FK 156·컬럼 677). head가 0066이 돼요 | 태웅 |
+| v0.55 | 2026-12-24 | [제안] 0068에서 버스 노선 시간표 `bus_schedules`(1표·8열·FK 2)와 `bus_runs`의 `schedule_id`·`service_date`·`progress`(3열·FK 1)를 더해요(표 70·FK 159·컬럼 689). head가 0068이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

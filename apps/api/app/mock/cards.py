@@ -5,9 +5,8 @@ from uuid import uuid4
 from app.core import consultation_video as rules
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
-from app.core.request_rules import RECLASSIFY_TYPES, wrap_up_left
+from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
-from app.core.scope import my_turn
 from app.mock import consultation_video, store
 from app.mock.records import Approval, Booking
 from app.mock.request_actions import request_state

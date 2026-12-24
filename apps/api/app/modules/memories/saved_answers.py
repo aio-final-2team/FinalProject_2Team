@@ -31,7 +31,7 @@ def masked_question(req):
 def remember_answer(user, card, req, content):
     if (req["type"] != "inquiry" or card["draft"].get("no_evidence") or card["draft"].get("conflict") or card["draft"].get("note_evidence")
             or card["draft"].get("record_evidence") or card["draft"].get("care_evidence")
-            or card["draft"].get("instruction_evidence") or not embedding.enabled()):
+            or card["draft"].get("photo_evidence") or card["draft"].get("instruction_evidence") or not embedding.enabled()):
         return
     if (card.get("check_result") or {}).get("note"):
         return  # 서버가 한 아이의 투약·귀가 기록을 보고 쓴 줄이 들어 있다
