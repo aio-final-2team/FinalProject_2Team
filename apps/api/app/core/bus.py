@@ -84,3 +84,8 @@ def due(run, stops, positions, stop_id):
 
 def summary(run):
     return {k: run[k] for k in ("id", "route_id", "direction", "status", "started_at", "ended_at", "stop_arrivals")}
+
+
+def running(run, user):
+    """같은 원 교직원 누구나 지금 운행을 보고, 시작한 사람은 다른 기기에서도 이어서 운행해요."""
+    return summary(run) | {"mine": run["teacher_id"] == user.id}

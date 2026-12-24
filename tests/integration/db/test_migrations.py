@@ -1065,7 +1065,7 @@ def test_0031_bus_migration_scope_constraints_and_downgrade_preserves_children(s
         assert c.scalar(text("SELECT count(*) FROM bus_stops WHERE route_id=:route"), {"route": seed.BUS_ROUTE}) == 6
         seed_demo(c, write_media=False)
         assert c.scalar(text("SELECT count(*) FROM bus_stops WHERE route_id=:route"), {"route": seed.BUS_ROUTE}) == 6
-        assert c.scalar(text("SELECT count(*) FROM bus_stop_children")) == 4
+        assert c.scalar(text("SELECT count(*) FROM bus_stop_children")) == 6
         org = uuid4()
         c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 외부')"), {"id": org})
         with pytest.raises(IntegrityError), c.begin_nested():

@@ -53,7 +53,9 @@ def routes(user):
     rules.operator(user)
     auto_end(user.org_id)
     with transaction() as c:
-        return {"items": [dict(r) | {"stops": stops(c, r["id"])} for r in c.execute(text(
+        runs = {r["route_id"]: rules.running(dict(r), user) for r in c.execute(text(
+            "SELECT * FROM bus_runs WHERE org_id=:org AND status='running'"), {"org": user.org_id}).mappings()}
+        return {"items": [dict(r) | {"stops": stops(c, r["id"]), "running": runs.get(r["id"])} for r in c.execute(text(
             "SELECT * FROM bus_routes WHERE org_id=:org ORDER BY id"), {"org": user.org_id}).mappings()]}
 
 
