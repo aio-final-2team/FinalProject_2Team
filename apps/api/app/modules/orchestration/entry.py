@@ -145,7 +145,26 @@ def _request(conn, event, *, lock=False):
     """), dict(id=rid, org=org))
     reopened = reopened_at and next((m["id"] for m in messages
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
-    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened)
+    # 새 글로 물러난 회신 중 아직 보내지 않은 질문. 그 뒤에 다른 질문의 답이 이미 나갔으면 감독 AI가 대화를 보고
+    # 다 답한 것으로 볼 수 있어 코드가 이어 준다. 원문은 덧붙기만 하므로 옛 판의 위치가 새 대화에서도 같다.
+    carried = conn.execute(text("""
+        SELECT * FROM (
+            SELECT DISTINCT ON (d.work_type,d.evidence_start,d.evidence_end) d.work_type,d.evidence_start,
+                   d.evidence_end,d.input_version,c.status,(SELECT e.detail->'flags' FROM events e
+                     WHERE e.org_id=d.org_id AND e.request_id=:id AND e.action='assigned'
+                       AND e.detail->>'dispatch_id'=d.id::text ORDER BY e.id DESC LIMIT 1) AS flags,EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id
+                     AND a.decision IN ('approve','edit_approve','reject','dismiss')) AS decided
+            FROM agent_dispatch d JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='reply_draft'
+            JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
+            WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.seq IS NOT NULL
+              AND d.work_type IN ('inquiry','complaint') AND d.evidence_start IS NOT NULL
+            ORDER BY d.work_type,d.evidence_start,d.evidence_end,d.input_version DESC) last
+        WHERE status='rejected' AND NOT decided AND EXISTS (
+            SELECT FROM request_messages m WHERE m.org_id=:org AND m.request_id=:id AND m.id>last.input_version
+              AND m.id<:latest AND m.sender_id IS DISTINCT FROM :parent)
+        ORDER BY evidence_start
+    """), dict(org=org, id=rid, latest=latest, parent=req["requester_id"])).mappings().all()
+    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened, carried)
 
 
 def _incident(conn, row):
@@ -544,6 +563,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
                                                        planner, asked, who)
                 whole, pieces = mixed_items(kind, self.body, proposal)
+                if pieces:
+                    pieces = supervisor.with_carried(kind, self.body, whole, pieces)
                 if whole["urgency"] == "urgent":
                     proposal = dict(proposal, urgency="urgent")
                 # 옛 대화까지 인용해 거절한 복합 계획을 단일 유형 분류에서 다시 열지 않는다.

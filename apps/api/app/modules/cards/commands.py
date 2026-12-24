@@ -22,7 +22,8 @@ __all__ = ["get_card", "open_cards", "reviews", "save_review", "save_card", "upd
 def _split(draft, evidence):
     if not isinstance(evidence, list) or not all(isinstance(item, dict) for item in evidence):
         raise ApiError(422, "VALIDATION_FAILED")
-    fields = {"daily_note": "note_evidence", "daily_record": "record_evidence", "care_request": "care_evidence"}
+    fields = {"daily_note": "note_evidence", "daily_record": "record_evidence", "care_request": "care_evidence",
+              "staff_instruction": "instruction_evidence"}
     content = {k: v for k, v in draft.items() if k not in fields.values()}
     chunks = {}
     for item in evidence:

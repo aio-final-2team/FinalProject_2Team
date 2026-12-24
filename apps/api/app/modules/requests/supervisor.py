@@ -105,7 +105,29 @@ def safe_body(body):
 
 
 def classify_items(kind, body, model):
-    """A 전용. 원문을 빠짐없이 순서대로 인용한 계획만 쓰고 주 요청 유형을 보존한다."""
+    """A 전용. 새 판의 할 일은 이어 받은 답 안 한 질문과, 새로 쓴 글을 나눈 항목이에요."""
+    whole, pieces = _split_items(kind, body, model)
+    return whole, with_carried(kind, body, whole, pieces)
+
+
+def with_carried(kind, body, whole, pieces):
+    """새 글로 물러난 회신 중 아직 답이 나가지 않은 질문은 옛 위치 그대로 할 일로 남긴다.
+    감독 AI는 마지막 보호자 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다. 긴급은 글 전체 한 항목 그대로다."""
+    # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다.
+    carried = [c for c in getattr(body, "carried", ()) if c[1][1] > getattr(body, "answered", 0)]
+    if not carried or whole.get("urgency") == "urgent":
+        return pieces
+    fresh = body.fresh
+    kept = [(job, (max(start, fresh), end), fields) for job, (start, end), fields in pieces if end > fresh]
+    if not kept and body[fresh:].strip():
+        kept = [(kind, (fresh, len(body)), whole)]
+    # 옛 판에서 정한 분류(민감한 질문인지·위험 등)를 그대로 이어 받는다.
+    old = [(job, span, {**validate_proposal(job, body[slice(*span)], {}), **flags}) for job, span, flags in carried]
+    return sorted([*old, *kept], key=lambda piece: piece[1][0])
+
+
+def _split_items(kind, body, model):
+    """원문을 빠짐없이 순서대로 인용한 계획만 쓰고 주 요청 유형을 보존한다."""
     class Planner:
         def json(self, system, user):
             return model.json(system + """
@@ -188,10 +210,16 @@ class Dialogue(str):
     """위험 분류는 대화 전체로 하되 질문 범위는 실제 메시지 경계에서 시작한다.
     reopened는 답을 다 받은 뒤 보호자가 이어 쓴 첫 글의 번호다. 그 앞의 질문은 이미 답했으므로 다시 할 일로 만들지 않는다."""
 
-    def __new__(cls, messages, reopened=None):
+    def __new__(cls, messages, reopened=None, carried=()):
         body = super().__new__(cls, "\n".join(m["body"] for m in messages))
         body.latest_start = len(body) - len(messages[-1]["body"])
         body.answered = sum(len(m["body"]) + 1 for m in messages if m["id"] < reopened) if reopened else 0
+        # carried: 새 글로 물러났지만 아직 답이 나가지 않은 질문의 (종류, 위치). fresh: 그 뒤 보호자가 새로 쓴 글의 시작.
+        body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {})
+                        for row in carried if row["evidence_end"] <= len(body)]
+        version = max((row["input_version"] for row in carried), default=None)
+        body.fresh = next((sum(len(x["body"]) + 1 for x in messages[:i]) for i, m in enumerate(messages)
+                           if m.get("sender_role") == "parent" and m["id"] > version), len(body)) if carried else len(body)
         return body
 
 

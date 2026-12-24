@@ -23,7 +23,8 @@ from app.modules.daily_notes.notes import batch_view, batch_views
 FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", "done")
 
 
-PERSONAL_LABELS = {"care_request": "보호자 요청", "daily_note": "보낸 알림장", "daily_record": "담임 메모"}
+PERSONAL_LABELS = {"care_request": "보호자 요청", "daily_note": "보낸 알림장", "daily_record": "담임 메모",
+                   "staff_instruction": "원장님 지시"}
 
 
 def requester_fields(connection, req):
@@ -227,11 +228,12 @@ def detail(user, card_id):
         if any(not e["is_current"] for e in evidence):
             warnings.append("stale_evidence")
         personal = (card["draft"].get("note_evidence") or card["draft"].get("record_evidence")
+                    or card["draft"].get("instruction_evidence")
                     or card["draft"].get("care_evidence"))
         # 담임이 어느 기록을 보면 되는지 알게 개인 근거도 같은 칸에 싣는다. 같은 제목은 한 줄로 묶는다.
         shown = {}
-        for row in [r for key in ("care_evidence", "note_evidence", "record_evidence") for r in card["draft"].get(key) or []]:
-            day = row.get("request_date") or row.get("note_date") or row.get("record_date")
+        for row in [r for key in ("care_evidence", "note_evidence", "record_evidence", "instruction_evidence") for r in card["draft"].get(key) or []]:
+            day = row.get("request_date") or row.get("note_date") or row.get("record_date") or row.get("instruction_date")
             item = shown.setdefault(row["title"], dict(document_title=row["title"], location=PERSONAL_LABELS[row["source"]],
                                                        effective_from=day, quote="", is_current=True))
             item["quote"] = "\n".join(filter(None, (item["quote"], row["quote"])))
@@ -263,6 +265,13 @@ def detail(user, card_id):
             JOIN users u ON (u.id,u.org_id)=(a.decided_by,a.org_id)
             WHERE c.request_id=:request AND c.org_id=:org AND a.decision='instruct'
               AND (:legacy OR EXISTS (SELECT FROM agent_reviews x JOIN agent_reviews y USING (org_id,dispatch_id)
+                              WHERE x.org_id=:org AND x.card_id=:card AND y.card_id=c.id)
+                   OR EXISTS (SELECT FROM agent_reviews x  -- 새 글 뒤에도 그 질문의 원문 위치를 덮는 카드에 남는 지시
+                              JOIN agent_dispatch dx ON (dx.org_id,dx.id)=(x.org_id,x.dispatch_id)
+                              JOIN agent_dispatch dy ON dy.org_id=dx.org_id AND dy.incident_id=dx.incident_id
+                                AND dy.work_type=dx.work_type AND dx.evidence_start<=dy.evidence_start
+                                AND dy.evidence_end<=dx.evidence_end
+                              JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(dy.org_id,dy.id)
                               WHERE x.org_id=:org AND x.card_id=:card AND y.card_id=c.id))
             ORDER BY a.id DESC LIMIT 1
         """),

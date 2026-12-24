@@ -173,9 +173,41 @@ def _queries(body):
     return [query.strip()[-tools.MAX_QUERY:] for query in ([body, f"{related} {body}"] if related else [body])]
 
 
+def instructions(conn, org_id, scope, day, **_):
+    """그날 이 아이 글에 원장님이 남긴 지시. 선생님 글이라 관찰 기록처럼 민감정보 형식을 가려서 넘겨요."""
+    rows = conn.execute(text("""
+        SELECT a.id,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
+        JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
+        WHERE a.org_id=:org AND a.decision='instruct' AND r.child_id=:child AND r.classroom_id=:room
+          AND (a.created_at AT TIME ZONE 'Asia/Seoul')::date=:day ORDER BY a.id
+    """), dict(org=org_id, child=scope.child_id, room=scope.classroom_id, day=day)).all()
+    return notes._masked(conn, dict(org=org_id, child=scope.child_id), [
+        {"chunk_id": None, "source": "staff_instruction", "approval_id": str(row.id), "instruction_date": str(day),
+         "title": "원장님 지시", "quote": row.reason_text.strip(), "content": row.reason_text.strip(), "score": 1.0}
+        for row in rows if (row.reason_text or "").strip()])
+
+
+def _instruction(conn, incident, item):
+    """이 항목이 덮는 원문 위치의 질문에 원장님이 남긴 지시. 새 글 뒤에 다시 쓰는 답도 그 지시를 근거로 써요."""
+    if not item.evidence_span or not incident.scope.child_id:
+        return []
+    row = conn.execute(text("""
+        SELECT a.id,(a.created_at AT TIME ZONE 'Asia/Seoul')::date AS day FROM approvals a
+        JOIN agent_reviews y ON (y.org_id,y.card_id)=(a.org_id,a.card_id)
+        JOIN agent_dispatch d ON (d.org_id,d.id)=(y.org_id,y.dispatch_id)
+        WHERE a.org_id=:org AND a.decision='instruct' AND d.incident_id=:incident AND d.work_type=:job
+          AND :start<=d.evidence_start AND d.evidence_end<=:end ORDER BY a.id DESC LIMIT 1
+    """), dict(org=incident.org_id, incident=incident.incident_id, job=item.work_type,
+               start=item.evidence_span[0], end=item.evidence_span[1])).first()
+    if row is None:
+        return []
+    return [c for c in instructions(conn, incident.org_id, incident.scope, row.day) if c["approval_id"] == str(row.id)]
+
+
 def _personal(conn, scope, sources, *, lock=False):
     """도구가 돌려준 개인 근거는 날짜와 참조 ID만 사용해 주인에게 다시 읽는다."""
-    readers = {"daily_note": notes.daily_notes, "daily_record": notes.child_records, "care_request": notes.care}
+    readers = {"daily_note": notes.daily_notes, "daily_record": notes.child_records, "care_request": notes.care,
+               "staff_instruction": instructions}
     groups = {}
     for source in sources:
         kind = source.get("source")
@@ -240,7 +272,7 @@ def _verify(conn, scope, job, evidence):
     verified = ports.verified_evidence(conn, scope.org_id, scope, job, docs) if docs else []
     personal = [e for e in evidence if e.get("chunk_id") is None]
     if personal:
-        if job != "inquiry":
+        if job != "inquiry" and any(e.get("source") != "staff_instruction" for e in personal):
             raise PermissionError("민원에는 개인 근거를 쓸 수 없어요")
         chunks = {writing._evidence_key(c): c for c in _personal(conn, scope, personal, lock=True)}
         citations, valid = writing._verified_evidence(personal, chunks, strict=True)
@@ -306,6 +338,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         # 담당이 원 자료나 아이 기록을 하나도 못 모았으면 legacy처럼 자료 찾는 AI가 검색어(날짜 포함)를 정한다. 모델은 트랜잭션 밖에서 부른다.
         gather_first = _unsearched(sources) and writing.gather_on()
         candidates = None if gather_first else _candidates(conn, scope, masked, sources)
+        told = _instruction(conn, incident, item)
 
     who = answer.request_who(req)
 
@@ -327,6 +360,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
                            today=answer.asked_on(req), who=who, empty=writing.empty_reads.get() or ())
         with transaction() as conn:
             candidates = _candidates(conn, scope, masked, [*sources, *(found or ())], box.care_days)
+    candidates = [*told, *candidates]
 
     def more():
         """질문 글로 이 업무에 허용된 모든 종류를 다시 찾아 새 조각만 준다. 앞서 고른 종류나 검색어가 빗나갔을 때 쓴다."""
