@@ -1,17 +1,19 @@
 """아이 한 명의 허용된 날짜 근거를 읽는다. 관찰은 교사가 검토할 초안에만 사용한다."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from agents.graphs.answer import note_chunk, record_chunk
+from agents.graphs.answer import activity_chunk, note_chunk, record_chunk
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 from app.api.labels import parent_label
 from app.core import users
 from app.core.care import care_line, care_view
+from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
 from app.modules.daily_notes.care_service import care_changed, prepare_care, review_care
 from app.modules.documents.tools import DAYS_BEFORE
@@ -19,7 +21,8 @@ from app.modules.orchestration.interfaces import Scope
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests
 
-__all__ = ["child_records", "daily_notes", "care", "care_answers", "care_changed", "prepare_care", "review_care"]
+__all__ = ["child_records", "daily_notes", "care", "care_answers", "care_changed", "prepare_care", "review_care",
+           "confirmed_photos", "photo_activities"]
 
 
 def _target(conn, org_id, scope, day):
@@ -80,6 +83,44 @@ def daily_notes(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list
         WHERE n.org_id=:org AND i.classroom_id=:room AND n.child_id=:child AND n.note_date=:day AND n.status='sent'
     """), target)
     return _masked(conn, target, [note_chunk(r.id, day, r.content) for r in rows])
+
+
+def confirmed_photos(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[UUID]:
+    _target(conn, org_id, scope, day)
+    if not scope.teacher_id:
+        return []
+    from app.modules.photos.ports import child_photos
+
+    teacher_scope = replace(scope, actor_id=scope.teacher_id, guardian_id=None)
+    try:
+        photos = child_photos(conn, org_id, teacher_scope, day)
+    except (PermissionError, ApiError):
+        return []
+    return [photo["id"] for photo in photos if photo["confirmed"]]
+
+
+def photo_activities(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
+    target = _target(conn, org_id, scope, day)
+    photo_ids = confirmed_photos(conn, org_id, scope, day)
+    if not photo_ids:
+        return []
+    confirmed = {str(photo_id) for photo_id in photo_ids}
+    rows = conn.execute(text("""
+        SELECT activity_items FROM daily_note_inputs
+        WHERE org_id=:org AND classroom_id=:room AND note_date=:day
+    """), target).scalars().all()
+    chunks, used = [], set()
+    for items in rows:
+        for item in items or ():
+            if not isinstance(item, dict) or not item.get("confirmed") or not isinstance(item.get("text"), str):
+                continue
+            linked = [*item.get("photo_ids", ()), item.get("cover_photo_id")]
+            photo_id = next((str(pid) for pid in linked if pid and str(pid) in confirmed and str(pid) not in used), None)
+            if not photo_id:
+                continue
+            used.add(photo_id)
+            chunks.append(activity_chunk(photo_id, day, item["text"]))
+    return _masked(conn, target, chunks)
 
 
 def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:

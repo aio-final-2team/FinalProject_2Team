@@ -66,3 +66,4 @@ card_evidence.chunk_id는 필수라 문서 근거는 기존 표, 알림장은 ca
 아이의 몸·마음·친구 이야기까지 묻는 문의(`child_about_question`)는 질문이 가리키는 날(오늘·어제·그제,
 날짜 말이 없으면 질문 받은 날)의 담임 관찰 기록을 날마다 최근 3개까지 더해요. 같은 보호자 확인을 거치고, 민감정보 형식은 가려요.
 근거는 cards.draft.record_evidence에 남기고 학부모 sources·saved_answers에는 넣지 않아요. 모의는 아직 안 붙여요.
+사진 속 활동 근거는 cards.draft.photo_evidence에 남기고, 승인 답변으로 저장하지 않아요.
