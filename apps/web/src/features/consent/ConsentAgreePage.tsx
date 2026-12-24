@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { ApiError } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { useAgreeConsents, useConsents } from "@/api/consents";
 import { HOME, useSession } from "@/app/session";
 import { PrimaryButton } from "@/components/Dock";
@@ -35,10 +35,13 @@ export function ConsentAgreePage() {
       { items: list.map((c) => c.id), terms_version: version },
       {
         onSettled: () => { busy.current = false; },
-        onSuccess: () => {
+        onSuccess: async () => {
           setConsentsComplete(true);
           toast({ kind: "ok", title: "동의를 저장했습니다" });
-          nav(from && from !== "/consents/agree" ? from : HOME[role], { replace: true });
+          /* 12/24 얼굴 찾기에 동의한 보호자는 바로 아이 얼굴 등록으로 이어 간다(아이가 없거나 못 읽으면 첫 화면) */
+          const kid = role === "parent" && list.some((c) => c.id === "child_face")
+            ? await api<{ children: { id: string }[] }>("/api/v1/me").then((m) => m.children[0]?.id, () => undefined) : undefined;
+          nav(kid ? `/parent/children/${kid}/face-enrollment` : from && from !== "/consents/agree" ? from : HOME[role], { replace: true });
         },
         onError: (e) => {
           if (e instanceof ApiError && e.code === "CONSENT_VERSION_MISMATCH") {

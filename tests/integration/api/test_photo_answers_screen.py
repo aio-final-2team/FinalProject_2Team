@@ -115,3 +115,21 @@ def test_growth_video_made_before_is_there_after_leaving(live):
     assert not page.get_by_role("button", name="성장 영상 만들기").count()
     assert not any(w[1].endswith("/growth-videos") for w in writes)
     private(page)
+
+
+def test_album_offers_face_enrollment_only_until_it_is_done(live):
+    """[TEST] 앨범의 얼굴 등록 줄은 아직 등록 안 한 집에만, 등록한 집은 전체 메뉴에서 다시 등록·지우기."""
+    page, open_page, _ = live
+    page.set_viewport_size({"width": 390, "height": 844})
+    state = {"status": "none", "used": 0, "total": 0, "updated_at": None}
+    page.route(re.compile(r"/api/v1/children/[^/]+/face-enrollment$"), lambda r: r.fulfill(json=state))
+    open_page("parent", "/parent/child")
+    page.get_by_role("link", name=re.compile("아이 얼굴 등록")).wait_for()
+    state.update(status="ready", used=30, total=30, updated_at="2026-12-24T03:00:00Z")
+    page.reload()
+    page.get_by_role("heading").first.wait_for()
+    page.wait_for_load_state("networkidle")
+    assert not page.get_by_role("link", name=re.compile("아이 얼굴 등록")).count()
+    page.goto("http://localhost/parent/all")
+    page.get_by_role("link", name=re.compile("아이 얼굴 등록")).wait_for()
+    private(page)
