@@ -223,6 +223,9 @@ def test_linking_word_left_out_of_quotes_keeps_a_sensitive_split(private):
     ("지난번 상담 때 말씀하신 대로 해 주세요", False), ("상담 내용 정리해 주세요", False),
     ("면담에서 말씀하신 대로 부탁드려요", False), ("지난주 일로 상담하고 싶어요", True),
     ("상담 좀 해 주세요", True), ("상담 일정 안내해 주세요", False),
+    ("상담하고 싶었는데 이제 괜찮아졌어요", False), ("예전엔 상담 받고 싶었는데 지금은 됐어요", False),
+    ("상담하고 싶었지만 이제 괜찮습니다", False), ("시간 괜찮으시면 상담하고 싶어요", True),
+    ("괜찮으시면 상담 부탁드려요", True),
 ])
 def test_with_consultation_uses_general_request_and_exclusion_rules(sentence, expected):
     from app.modules.requests import supervisor
