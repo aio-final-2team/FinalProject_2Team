@@ -9867,6 +9867,31 @@ components:
       - passed
       - issue_count
       title: CheckSummary
+    ChildCareNote:
+      properties:
+        id:
+          type: integer
+          title: Id
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+          description: 투약·알레르기·귀가·건강 중 하나. 분류가 없으면 null
+        content:
+          type: string
+          title: Content
+        confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Confirmed At
+      type: object
+      required:
+      - id
+      - content
+      title: ChildCareNote
     ChildConsent:
       properties:
         child_id:
@@ -9965,7 +9990,7 @@ components:
       properties:
         items:
           items:
-            $ref: '#/components/schemas/ChildOut'
+            $ref: '#/components/schemas/ClassChildOut'
           type: array
           title: Items
       type: object
@@ -10070,6 +10095,48 @@ components:
       - request
       - slots
       title: ChoicesResponse
+    ClassChildOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        display_name:
+          type: string
+          title: Display Name
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        birth_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Birth Date
+        profile_photo:
+          anyOf:
+          - $ref: '#/components/schemas/ProfilePhoto'
+          - type: 'null'
+          description: 없으면 null. 화면은 이름 글자를 보여 줘요
+        classroom_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Classroom Name
+          description: 아이가 속한 반 이름. 학부모 화면 머리에 써요
+        care_notes:
+          items:
+            $ref: '#/components/schemas/ChildCareNote'
+          type: array
+          title: Care Notes
+          description: 보호자가 확인한 돌봄 메모(새것부터). 그 반 담임·같은 원 원장이 보는 화면용이고 AI에는 보내지 않아요
+      type: object
+      required:
+      - id
+      - display_name
+      - classroom_id
+      title: ClassChildOut
     ClassPhoto:
       properties:
         id:
@@ -13544,6 +13611,24 @@ components:
           - type: string
           - type: 'null'
           title: Child Name
+        request_type:
+          anyOf:
+          - type: string
+            enum:
+            - inquiry
+            - consultation
+            - complaint
+            - medication
+            - pickup
+          - type: 'null'
+          title: Request Type
+          description: 요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요
+        request_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Title
+          description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요
       type: object
       required:
       - id
