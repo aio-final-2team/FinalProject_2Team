@@ -494,17 +494,47 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .tile-line em{font-style:normal;font-family:var(--display);font-weight:700;font-size:13px;color:var(--ink3);margin-top:4px}
 .pv2 .tile-line em.act{color:var(--now-ink)}
 .pv2 .tile-line em.done{color:var(--ok)}
-.pv2 .card.bus{text-decoration:none;color:inherit;gap:12px}
-.pv2 .bus-st{margin-left:auto;font-family:var(--display);font-weight:700;font-size:13px;color:var(--ink3)}
-.pv2 .bus-st.on{color:var(--now-ink)}
-.pv2 .bus-bar{display:flex;align-items:center}
-.pv2 .bus-bar i{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
-.pv2 .bus-bar i:last-child{width:12px;height:12px;background:var(--surface);box-shadow:inset 0 0 0 2px var(--line)}
-.pv2 .bus-bar span{flex:1;height:3px;background:var(--line)}
-.pv2 .bus-bar.on i:first-child,.pv2 .bus-bar.on span{background:var(--now)}
-.pv2 .bus-bar.on i:last-child{box-shadow:inset 0 0 0 2px var(--now)}
-.pv2 .bus-foot{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--ink2)}
-.pv2 .bus-foot b{color:var(--ink);flex:none}
+/* 통학버스(12/24): 운행 중일 때만 머리 오른쪽 칩, 누르면 정류장 줄 */
+.pv2 .hero-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.pv2 .hero-who{min-width:0}
+.pv2 .hero-row:has(.buschip) .hero-kids{flex-wrap:wrap}
+.pv2 .buschip{flex:none;min-width:146px;max-width:56%;margin-top:8px;padding:11px 14px 12px;border:0;border-radius:22px;background:rgba(255,255,255,.12);color:#fff;font:inherit;text-align:left;display:flex;flex-direction:column;cursor:pointer;transition:transform .12s ease}
+.pv2 .buschip:active{transform:scale(.97)}
+.pv2 .buschip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.pv2 .buschip-t{font-family:var(--display);font-weight:700;font-size:22px;line-height:1}
+.pv2 .buschip-t small{font-size:13px;margin-left:3px}
+.pv2 .buschip-n{display:flex;margin-top:4px;font-size:12px;line-height:16px;font-weight:600;white-space:pre}
+.pv2 .buschip-n span{overflow:hidden;text-overflow:ellipsis}
+.pv2 .buschip-w{max-width:118px;text-wrap:balance;font-family:var(--display);font-weight:700;font-size:15px;line-height:1.3}
+.pv2 .buschip-s{margin-top:10px;font-size:12px;line-height:16px}
+.pv2 .buschip-l{position:relative;height:4px;margin:15px 6px 7px 4px;border-radius:2px;background:rgba(255,255,255,.35)}
+.pv2 .buschip-l b{position:absolute;inset:0 auto 0 0;border-radius:2px;background:#fff;transition:width 1s linear}
+.pv2 .buschip-l i{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#9DB3F6;transform:translate(-50%,-50%)}
+.pv2 .buschip-l i.past{background:#fff}
+.pv2 .buschip-l i.me{width:16px;height:16px;background:var(--now);border:3.5px solid #fff}
+.pv2 .busdot{position:absolute;top:50%;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#FFB020;color:#0B1F3A;border:2.5px solid #fff;transform:translate(-50%,-50%);transition:left 1s linear,top 1s linear}
+.pv2 .busdot svg{width:14px;height:14px}
+.pv2 .bussub{margin:2px 0 0;font-size:14px;color:var(--ink2)}
+.pv2 .bussub b{color:var(--now-ink)}
+.pv2 .busx{flex:none;width:44px;height:44px;margin:-8px -6px 0 0;border:0;background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer}
+.pv2 .bstops{position:relative}
+.pv2 .bstops ol{list-style:none;margin:0;padding:0;position:relative}
+.pv2 .bstops-l{position:absolute;left:14px;top:28px;bottom:28px;width:5px;border-radius:3px;background:var(--line)}
+.pv2 .bstops-l b{position:absolute;inset:0 0 auto;border-radius:3px;background:var(--now);transition:height 1s linear}
+.pv2 .bstops li{position:relative;height:56px;padding:0 10px 0 46px;display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:600}
+.pv2 .bstops li i{position:absolute;left:16.5px;top:50%;width:13px;height:13px;border-radius:50%;background:var(--surface);border:2.5px solid var(--ink2);transform:translate(-50%,-50%)}
+.pv2 .bstops li.past{color:var(--ink2)}
+.pv2 .bstops li.past i{background:var(--now);border-color:var(--now)}
+.pv2 .bstops li.me{font-family:var(--display);font-size:17px;color:var(--ink)}
+.pv2 .bstops li.me::before{content:"";position:absolute;inset:4px 0 4px 36px;border-radius:14px;background:var(--now-soft)}
+.pv2 .bstops li.me i{width:21px;height:21px;background:var(--surface);border:4.5px solid var(--now)}
+.pv2 .bstops li>:not(i){position:relative}
+.pv2 .bstops-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv2 .bstops-me{flex:none;padding:3px 8px;border-radius:999px;background:var(--now);color:#fff;font-size:12px;line-height:1.4;font-weight:700}
+.pv2 .bstops time{flex:none;margin-left:auto;font-family:var(--text);font-size:13.5px;font-weight:500;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pv2 .bstops li.me time{font-size:15px;font-weight:700;color:var(--now-ink)}
+.pv2 .bstops .busdot{left:16.5px;width:33px;height:33px;border-color:var(--surface)}
+.pv2 .bstops .busdot svg{width:18px;height:18px}
 @media (min-width:1024px){.pv2 .hero{padding:24px 32px 30px}.pv2 .hero h1{font-size:30px}}
 .pv2 .tiles.n1{grid-template-columns:1fr}
 
