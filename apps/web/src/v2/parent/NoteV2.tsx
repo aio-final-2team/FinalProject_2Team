@@ -6,9 +6,9 @@ import { useSuppliesCheck } from "@/api/notes";
 import { kstDate } from "@/api/staff";
 import { PARENT_LABEL, type Status } from "@/domain/status";
 import { AuthPhoto } from "@/components/AuthPhoto";
-import PhotoViewer from "@/v2/live/PhotoViewer";
+import PhotoZoom from "./PhotoZoom";
 import { itemLabel, nameI, noMd, type DailyNote, type NoteItem } from "@/domain/notes";
-import { BackTop } from "./ParentV2Layout";
+import { BackTop, useBackTo } from "./ParentV2Layout";
 import { hm, md, useChild, useMealPhoto, useNotesOn } from "./data";
 import { BState } from "./BState";
 
@@ -19,6 +19,7 @@ const order = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER
 export default function NoteV2() {
   const { date = "" } = useParams();
   const { child } = useChild();
+  const back = useBackTo({ to: "/parent/home", label: "홈" });
   const notes = useNotesOn(date, !!date);
   const note = notes.data?.find((n) => n.child_id === child?.id);
   const check = useSuppliesCheck(note?.id);
@@ -31,7 +32,7 @@ export default function NoteV2() {
 
   return (
     <>
-      <BackTop to="/parent/home" label="홈" title={`${date ? md(date) : ""} 알림장`} sub={note ? `${child?.display_name ?? ""} · 선생님 · ${hm(note.sent_at)}` : undefined} />
+      <BackTop {...back} title={`${date ? md(date) : ""} 알림장`} sub={note ? `${child?.display_name ?? ""} · 선생님 · ${hm(note.sent_at)}` : undefined} />
       <main className="body">
         {notes.isPending ? <div className="skel" style={{ height: 240 }} /> : notes.isError ? (
           <BState face="sorry"><h3>알림장을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => notes.refetch()}>다시 불러오기</button></BState>
@@ -97,7 +98,7 @@ function NotePhotos({ photos }: { photos: NonNullable<DailyNote["photos"]> }) {
           </button>
         ))}
       </div>
-      {view !== null && <PhotoViewer photos={photos.map((p) => ({ id: p.photo_id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} caption={photos[view]?.caption || undefined} />}
+      {view !== null && <PhotoZoom photos={photos.map((p) => ({ id: p.photo_id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} caption={(i) => photos[i]?.caption} />}
     </>
   );
 }
@@ -120,7 +121,7 @@ function MealPhotoOf({ date }: { date: string }) {
       <button type="button" className="nmeal" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`}>
         <AuthPhoto photo={p} alt={alt} className="photo" />
       </button>
-      {open && <PhotoViewer photos={[{ id: `meal-${p.meal_date}`, file_url: p.file_url }]} start={0} onClose={() => setOpen(false)} name={() => ""} caption={p.main_dish ? `오늘 급식 · ${p.main_dish}` : "오늘 급식"} />}
+      {open && <PhotoZoom photos={[{ id: `meal-${p.meal_date}`, file_url: p.file_url }]} start={0} onClose={() => setOpen(false)} caption={() => (p.main_dish ? `급식 사진 · ${p.main_dish}` : "급식 사진")} />}
     </>
   );
 }

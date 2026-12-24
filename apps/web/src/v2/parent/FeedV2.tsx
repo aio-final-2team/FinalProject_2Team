@@ -1,13 +1,12 @@
 /* 학부모 v2 · 피드. 12/22 성주: 제목은 '피드', 오른쪽 위에 글쓰기·아이 앨범 아이콘(앨범 카드·글쓰기 버튼·칸 안내는 뺌).
    칸: 우리 반 · 원 소식 · 동네(선택 기능). 올라온 글은 둥근 테두리 카드(인스타 피드형).
-   공감·댓글 수는 동네 글만 서버가 준다. 우리 반·원 소식은 시간과 사진 수만. 사진은 원본 비율 그대로. */
+   공감·댓글은 우리 반 글과 동네 글에(12/24 #740). 원 소식은 시간과 사진 수만. 사진은 원본 비율 그대로. */
 import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
-import PhotoViewer from "@/v2/live/PhotoViewer";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { useSheetBack } from "@/components/useSheetBack";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -15,6 +14,8 @@ import { nameI, noMd } from "@/domain/notes";
 import { ClassCommunity } from "@/features/feed/ClassCommunity";
 import { NeighborhoodActions } from "@/features/feed/NeighborhoodFeed";
 import { ComposeV2 } from "./ComposeV2";
+import PhotoZoom from "./PhotoZoom";
+import { PostActions } from "./PostActions";
 import { Ic } from "./ParentV2Layout";
 import { useChild, when } from "./data";
 import { BState } from "./BState";
@@ -25,7 +26,9 @@ const FEED_TABS: { key: FeedTab; label: string }[] = [{ key: "class", label: "�
 
 type HoodPost = { id: string; body: string; author_label: string; created_at: string; photos: Photo[]; like_count: number; liked_by_me: boolean; comment_count: number };
 /* 팀 서버 두 응답(반·원 글, 동네 글)을 같은 모양으로 */
-type Row = { id: string; mine?: boolean; who: string; place: string; at: string; body: string; photos: Photo[]; like?: number; comment?: number; hood?: HoodPost };
+/* 글쓴이 이름(예: 하늘이 보호자)과 좋아요·댓글 수는 서버가 준다. 이름은 #752 뒤로 온다 */
+type ClassPost = Post & { author_label?: string | null; like_count?: number; liked_by_me?: boolean; comment_count?: number };
+type Row = { liked?: boolean; id: string; mine?: boolean; who: string; place: string; at: string; body: string; photos: Photo[]; like?: number; comment?: number; hood?: HoodPost };
 
 export default function FeedV2() {
   const { user } = useSession();
@@ -53,9 +56,17 @@ export default function FeedV2() {
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
     ? (hood.data?.items ?? []).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
-    : (posts.data ?? []).map((p: Post) => ({ id: p.id, mine: p.author_id === user?.id, who: p.author_id === user?.id ? "나" : p.lane === "class" ? "우리 반 보호자" : "원 소식", place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
+    : (posts.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: p.author_id === user?.id, who: p.author_id === user?.id ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
   [tab, hood.data, posts.data, user?.id, room]);
   const q = tab === "neighborhood" ? hood : posts;
+  /* 보고 있는 동안 새로 온 글만 위에서 들어온다. 칸을 처음 열 때 있던 글은 그대로 */
+  const seen = useRef<{ tab: string; ids: Set<string> } | null>(null);
+  const isNew = (id: string) => seen.current?.tab === tab && !seen.current.ids.has(id);
+  useEffect(() => {
+    if (!rows.length) return;
+    const t = window.setTimeout(() => { seen.current = { tab, ids: new Set(rows.map((r) => r.id)) }; }, 600);
+    return () => window.clearTimeout(t);
+  }, [tab, rows]);
 
   return (
     <>
@@ -80,7 +91,7 @@ export default function FeedV2() {
         ) : !rows.length ? (
           <BState face="guide"><h3>{tab === "org" ? "아직 원 소식이 없어요" : tab === "neighborhood" ? "아직 동네에 공유된 글이 없어요" : "아직 우리 반 이야기가 없어요"}</h3><p className="muted">새 글이 올라오면 여기에 보여요.</p></BState>
         ) : (
-          <div className="ifeed">{rows.map((r) => tab === "org" ? <OrgPost key={r.id} row={r} /> : <InstaPost key={r.id} row={r} />)}</div>
+          <div className="ifeed">{rows.map((r) => tab === "org" ? <OrgPost key={r.id} row={r} /> : <InstaPost key={r.id} row={r} fresh={isNew(r.id)} />)}</div>
         )}
       </main>
 
@@ -119,12 +130,12 @@ function OrgPost({ row }: { row: Row }) {
           ))}
         </div>
       )}
-      {view !== null && <PhotoViewer photos={ph.map((p) => ({ id: p.id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} />}
+      {view !== null && <PhotoZoom photos={ph} start={view} onClose={() => setView(null)} />}
     </article>
   );
 }
 
-function InstaPost({ row }: { row: Row }) {
+function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
   const [i, setI] = useState(0);
   const [more, setMore] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -143,7 +154,7 @@ function InstaPost({ row }: { row: Row }) {
   const [view, setView] = useState<number | null>(null);
   const go = (k: number) => { const el = strip.current; if (el) el.scrollTo({ left: k * el.clientWidth, behavior: "smooth" }); };
   return (
-    <article className="ipost">
+    <article className={`ipost${fresh ? " comein" : ""}`}>
       <div className="ipost-h">
         <span className="av sm c3" aria-hidden>{row.who.slice(0, 1)}</span>
         <div className="grow"><b>{row.who}</b><span>{row.place} · {when(row.at)}</span></div>
@@ -175,7 +186,7 @@ function InstaPost({ row }: { row: Row }) {
             {i < row.photos.length - 1 && <button type="button" className="ipost-nav r" aria-label="다음 사진" onClick={() => go(i + 1)}>{Ic.next}</button>}
           </div>
           {row.photos.length > 1 && <div className="ipost-dots" role="group" aria-label="사진 고르기">{row.photos.map((_, k) => <button key={k} type="button" className={k === i ? "on" : ""} aria-label={`${k + 1}번째 사진`} aria-current={k === i} onClick={() => go(k)} />)}</div>}
-          {view !== null && <PhotoViewer photos={row.photos.map((p) => ({ id: p.id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} />}
+          {view !== null && <PhotoZoom photos={row.photos} start={view} onClose={() => setView(null)} />}
         </>
       )}
       {row.hood && <div className="teamfit ipost-act"><NeighborhoodActions post={row.hood} page={1} /></div>}
@@ -183,6 +194,7 @@ function InstaPost({ row }: { row: Row }) {
         <p className={`ipost-c${more || !long ? "" : " clamp"}`}><b>{row.who}</b> {text}</p>
       )}
       {text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
+      {!row.hood && row.like !== undefined && <PostActions postId={row.id} like={row.like} liked={!!row.liked} comment={row.comment ?? 0} />}
     </article>
   );
 }
