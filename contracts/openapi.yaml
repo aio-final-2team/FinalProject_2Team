@@ -5970,6 +5970,95 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/calendar/events:
+    post:
+      tags:
+      - '[제안] 원 일정'
+      summary: Confirm Event
+      description: 선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요.
+      operationId: confirm_event_api_v1_calendar_events_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarItem'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/calendar/events/{event_id}:
+    delete:
+      tags:
+      - '[제안] 원 일정'
+      summary: Remove Event
+      operationId: remove_event_api_v1_calendar_events__event_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Event Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/me/notification-settings:
     get:
       tags:
@@ -7803,7 +7892,8 @@ paths:
       tags:
       - 상담 기록
       summary: 상담 음성 분석 접수 (FR-18)
-      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로 올려요
+      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로
+        올려요
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -8872,6 +8962,18 @@ components:
             format: date
           type: array
           title: Conflict Dates
+        confirmed:
+          type: boolean
+          title: Confirmed
+        event_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Event Id
+        closed:
+          type: boolean
+          title: Closed
       type: object
       required:
       - date
@@ -8883,6 +8985,9 @@ components:
       - sources
       - conflict
       - conflict_dates
+      - confirmed
+      - event_id
+      - closed
       title: CalendarItem
     CalendarOut:
       properties:
@@ -8891,9 +8996,16 @@ components:
             $ref: '#/components/schemas/CalendarItem'
           type: array
           title: Items
+        closed_days:
+          items:
+            type: string
+            format: date
+          type: array
+          title: Closed Days
       type: object
       required:
       - items
+      - closed_days
       title: CalendarOut
     CalendarSource:
       properties:
@@ -11204,6 +11316,37 @@ components:
       - total
       - started_at
       title: EvalView
+    EventIn:
+      properties:
+        document_id:
+          type: string
+          format: uuid
+          title: Document Id
+        title:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Title
+        date:
+          type: string
+          format: date
+          title: Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: End Date
+        closed:
+          type: boolean
+          title: Closed
+          default: false
+      type: object
+      required:
+      - document_id
+      - title
+      - date
+      title: EventIn
     EventReview:
       properties:
         document_id:
@@ -11479,6 +11622,15 @@ components:
       - status
       - created_at
       title: GrowthVideo
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
     HidePost:
       properties:
         status:
@@ -16410,6 +16562,32 @@ components:
       - org_id
       - consents_complete
       title: UserOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
     WithdrawIn:
       properties:
         password:

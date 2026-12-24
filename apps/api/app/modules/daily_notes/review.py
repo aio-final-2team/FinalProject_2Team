@@ -15,7 +15,7 @@ from agents.graphs.daily_note import NO_SUPPLIES, menu_row
 from app.core import users
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
-from app.core.schedule import KST, working_day
+from app.core.schedule import KST, next_school_day
 from app.modules.accounts.onboarding import _roster_classroom
 from app.modules.cards import commands
 from app.modules.daily_notes.events import run_state
@@ -176,15 +176,15 @@ def supplies_lines(conn, scope, day, supplies, *, lock=False):
         hold = supplies_check(conn, scope, day, supplies)
         return ([] if hold else [dict(
             key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]), hold
-    following = next_attendance(day)
+    from app.modules.documents.calendar import closed_spans
+
+    following = next_attendance(day, closed_spans(conn, scope.org_id))
     return notice_supplies(documents.note_materials(conn, scope.org_id, scope, following, lock=lock), following)
 
 
-def next_attendance(day):
-    following = day + timedelta(days=1)
-    while not working_day(following):
-        following += timedelta(days=1)
-    return following
+def next_attendance(day, closed=()):
+    """다음 등원일이에요. 원 쉬는 날 판단은 schedule.school_day 하나만 써요."""
+    return next_school_day(day, closed)
 
 
 # 통신문 원문이 굵은 글씨 표시(**·__)를 달고 있어도 학부모 알림장에는 글자만 보여요. 날짜·요일 대조는 원문 줄 그대로 해요.

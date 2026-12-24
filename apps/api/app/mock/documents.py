@@ -30,7 +30,9 @@ def in_scope(user, document_id):
     doc = store.state().documents.get(document_id)
     targets = store.state().document_classrooms.get(document_id, [])
     if doc is None or doc.org_id != user.org_id or (user.role == "teacher" and targets
-            and not set(targets).intersection(store.classroom_ids_of(user.id))):
+            and not set(targets).intersection(store.classroom_ids_of(user.id))) or (user.role == "parent" and (
+            doc.status != "active" or doc.visibility == "staff" or targets and not set(targets).intersection(
+                c.classroom_id for c in store.children_of(user.id)))):
         store.deny(user)
     return doc
 

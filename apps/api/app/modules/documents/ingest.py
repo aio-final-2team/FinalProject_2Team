@@ -61,10 +61,14 @@ def _row(connection, org_id, document_id):
 
 
 def in_scope(user, document_id):
-    """교직원 자료 상세 범위: 원장은 같은 기관 전체, 담임은 원 전체 자료와 지금 담당 반 자료(API 3.x ⑤)."""
+    """자료 상세 범위: 원장은 같은 기관 전체, 담임은 원 전체 자료와 지금 담당 반 자료(API 3.x ⑤).
+    학부모는 원 일정 출처를 열 때만 와요: 사용 중인 보호자용 자료 중 원 전체·아이 반 자료만 봐요."""
+    from app.core.calendar import _classes, _sees
+
     with transaction() as connection:
         row = _row(connection, user.org_id, document_id)
         allowed = row is not None and (
+            (row["status"] == "active" and _sees(user, row, _classes(user))) if user.role == "parent" else
             user.role == "director" or not row["classroom_ids"]
             or any(scope._classroom(connection, user, c) for c in row["classroom_ids"]))
     return scope._checked(user, row, allowed, "document", document_id)
