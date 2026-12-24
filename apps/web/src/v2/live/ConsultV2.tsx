@@ -498,19 +498,29 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
   const rec = useRecordingStatus(b.id, requestId);
   const frame = useRef<HTMLIFrameElement>(null);
   const recorder = useCallRecorder(frame, b.id, room.room_url);
-  const note = useConsultNote(b.id);
-  const [leftover, setLeftover] = useState(false);
+  const upFront = useUploadRecording(b.id);
+  const frontSent = useRef(false);
   useEffect(() => {
-    void savedRecording(b.id).then((f) => setLeftover(!!f));
     /* 들어올 때 녹음기는 꺼져 있다. 지난번 창이 닫혀 '녹음 중'이 남았으면 끈다 */
     if (b.recording_started_at) rec.mutate(false);
   }, [b.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const blockedWhy = note.data && note.data.status !== "failed" ? "이 상담 녹음은 이미 올렸어요."
-    : leftover ? "앞서 녹음한 것이 이 기기에 있어요. 나간 뒤 상담 화면에서 올라가요." : "";
+  /* 창이 닫혔다 다시 들어온 것이면 앞부분부터 올린다. 기기에는 한 번에 녹음 하나만 두어야 앞뒤가 섞이지 않는다 */
+  const sendFront = async () => {
+    if (frontSent.current) return "";
+    const front = await savedRecording(b.id);
+    try {
+      if (front) { await upFront.mutateAsync(front); await clearRecording(b.id); }
+      frontSent.current = true;
+      return "";
+    } catch (e) {
+      return e instanceof ApiError && e.status < 500 ? why(e, "앞서 녹음한 것을 올릴 수 없어서 녹음을 켤 수 없어요.") : "앞서 녹음한 것을 먼저 올려야 해요. 인터넷을 확인하고 다시 눌러 주세요.";
+    }
+  };
   const toggleRec = async () => {
     setRecErr("");
-    if (!recSince && blockedWhy) return setRecErr(blockedWhy);
     setBusy(true);
+    const blocked = recSince ? "" : await sendFront();
+    if (blocked) { setBusy(false); return setRecErr(blocked); }
     if (!recSince && !(await recorder.waitReady())) { setBusy(false); return setRecErr(REC_FAIL["not-ready"]); }
     try {
       if (recSince) {
@@ -527,7 +537,7 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
         setRecSince(r.recording_started_at);
       }
     } catch (e) {
-      setRecErr(e instanceof ApiError && e.status === 422 ? "보호자의 AI 기록 동의가 없어 녹음을 켤 수 없어요." : e instanceof ApiError && e.status === 409 ? "지금은 녹음을 켤 수 없어요. 상담 시간을 확인해 주세요." : "녹음 상태를 바꾸지 못했어요. 다시 눌러 주세요.");
+      setRecErr(e instanceof ApiError && e.status === 422 ? "보호자의 AI 기록 동의가 없어 녹음을 켤 수 없어요." : e instanceof ApiError && e.status === 409 ? why(e, "지금은 녹음을 켤 수 없어요. 상담 시간을 확인해 주세요.") : "녹음 상태를 바꾸지 못했어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
   };
   /* 나가면 녹음을 끝내 마지막 조각까지 기기에 적고 '녹음 중' 표시를 끈 뒤 나간다. 올리기는 나온 화면(RecordFlow)이 한다. 끄지 못해도 나가기는 막지 않는다 */
@@ -605,7 +615,7 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
             style={{ background: "var(--card)", color: "var(--ink)", width: "100%", borderRadius: "22px 22px 0 0", padding: "18px 16px calc(30px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 12 }}>
             {sheet === "delay"
               ? <DelayPick b={b} requestId={requestId} onClose={() => setSheet(null)} onDone={(iso) => { setExtendedTo(iso); setSheet(null); }} />
-              : <><div><p className="hl">상담에서 나갈까요?</p><p className="fn">{recorded ? "녹음은 나가면 바로 올라가요. 다시 들어와서 이어 녹음할 수는 없어요. " : ""}끝나고 30분까지 다시 들어올 수 있어요.</p></div>
+              : <><div><p className="hl">상담에서 나갈까요?</p><p className="fn">{recorded ? "녹음은 나가면 바로 올라가요. 다시 들어오면 이어서 녹음할 수 있어요. " : ""}끝나고 30분까지 다시 들어올 수 있어요.</p></div>
                   <div className="row" style={{ gap: 8 }}><button type="button" className="btn f1" onClick={() => setSheet(null)}>계속하기</button><button type="button" className="btn pri" style={{ flex: 2 }} onClick={() => void leave()} disabled={busy}>{busy ? "나가는 중" : "나가기"}</button></div></>}
           </section>
         </div>
@@ -626,7 +636,7 @@ function Step({ k, step, title, sub }: { k: number; step: number; title: string;
     </div>
   );
 }
-/** 서버가 준 까닭(422의 problem). 없으면 화면이 정한 말을 쓴다 */
+/** 서버가 준 까닭(409·422의 problem). 없으면 화면이 정한 말을 쓴다 */
 const why = (e: ApiError, fallback: string) => (e.details as { problem?: string } | undefined)?.problem ?? fallback;
 /** 실패한 까닭. 개발용 오류 이름이 섞인 글은 그대로 보이지 않는다 */
 const failText = (reason: string | null) => (reason && !/[A-Za-z]{3}/.test(reason) ? reason : "녹음을 기록으로 정리하지 못했어요. 녹음을 다시 올려 주세요.");
@@ -647,9 +657,11 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
     up.mutate(saved, { onSuccess: () => { void clearRecording(bookingId); setSaved(null); } });
   }, [saved, up, bookingId]);
   const noteStatus = q.isLoading ? "loading" : n?.status ?? "none";
+  /* 앞부분을 정리하는 동안에는 이어 녹음한 것을 기기에 두었다가, 초안이 나오면 올린다. 서버가 앞 기록에 이어 붙인다 */
+  const waiting = noteStatus === "pending" || noteStatus === "processing";
   useEffect(() => {
-    if (!saved || noteStatus === "loading" || up.isPending || up.isError) return;
-    if (noteStatus !== "none" && noteStatus !== "failed") { void clearRecording(bookingId); setSaved(null); return; } /* 이미 올라간 것 */
+    if (!saved || noteStatus === "loading" || waiting || up.isPending || up.isError) return;
+    if (noteStatus === "confirmed") { void clearRecording(bookingId); setSaved(null); return; } /* 이미 올라간 것 */
     sendSaved();
   }, [saved, noteStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -673,8 +685,8 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
     <>
       {saved && (
         <section className="card" style={{ gap: 6 }} role="status">
-          <p className="hl">{up.isError ? "녹음을 아직 올리지 못했어요" : "상담 중 녹음한 것을 올리고 있어요"}</p>
-          <p className="fn">{up.isError ? (refused ? `${why(upErr!, "지금은 올릴 수 없는 녹음이에요.")} 녹음은 이 기기에 남아 있어요.` : "녹음은 이 기기에 남아 있어요. 인터넷이 돌아오면 다시 올려요.") : `다 올라가면 ${NOTE_AGENT}가 받아쓰고 기록 초안을 만들어요. 올라갈 때까지 이 화면을 닫지 말아 주세요.`}</p>
+          <p className="hl">{up.isError ? "녹음을 아직 올리지 못했어요" : waiting ? "이어서 녹음한 것이 있어요" : "상담 중 녹음한 것을 올리고 있어요"}</p>
+          <p className="fn">{up.isError ? (refused ? `${why(upErr!, "지금은 올릴 수 없는 녹음이에요.")} 녹음은 이 기기에 남아 있어요.` : "녹음은 이 기기에 남아 있어요. 인터넷이 돌아오면 다시 올려요.") : waiting ? "녹음은 이 기기에 남아 있어요. 앞 녹음 정리가 끝나면 올려서 한 기록으로 이어요." : `다 올라가면 ${NOTE_AGENT}가 받아쓰고 기록 초안을 만들어요. 올라갈 때까지 이 화면을 닫지 말아 주세요.`}</p>
           {up.isError && (
             <div className="row" style={{ gap: 8 }}>
               {refused && <button type="button" className="btn f1" onClick={() => { if (!sure) return setSure(true); void clearRecording(bookingId); setSaved(null); up.reset(); }}>{sure ? "정말 지우기" : "이 기기에서 지우기"}</button>}
@@ -701,7 +713,7 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
         <Step k={2} step={step} title={step === 2 ? `${NOTE_AGENT}가 초안 만드는 중` : `${NOTE_AGENT}가 기록 초안 만들기`} sub={step === 2 ? `${fileName ? `${fileName} · ` : ""}화면을 나가도 계속돼요` : step > 2 ? "다 만들었어요" : "받아쓰고 요약해요"} />
         <Step k={3} step={step} title="초안 확인하고 확정하기" sub="조심해서 다룰 말은 따로 보여 드려요. 확정 전엔 고칠 수 있어요." />
       </div></section>}
-      {(step === 3 || typed) && n && <NoteEdit key={n.id} n={n} bookingId={bookingId} />}
+      {(step === 3 || typed) && n && !(saved && !up.isError) && <NoteEdit key={n.id} n={n} bookingId={bookingId} />}
     </>
   );
 }
@@ -758,6 +770,7 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
       <AiNote who={NOTE_AGENT}>
         <p className="ask">{n.content ? "기록 초안을 확인하고 확정해 주세요" : "받아쓴 글을 보고 기록을 직접 적어 주세요"}</p>
         {base.sensitive_mentions.length > 0 && <p className="l2 w">조심해서 다룰 말이 {base.sensitive_mentions.length}개 있어요. 아래에서 확인해 주세요.</p>}
+        {n.content && n.failure_reason && <p className="l2 w" role="status">{n.failure_reason}</p>}
         {n.ai_original?.partly_hidden && <p className="l2 w">AI에게 시키는 말처럼 보이는 문장은 빼고 요약했어요. 받아쓴 글에서 빠진 내용이 없는지 확인해 주세요.</p>}
         <p className="l2 hint">{n.content ? "올린 녹음을 받아써서 만든 초안이에요. 고친 뒤 확정을 누르면 기록으로 남아요." : "받아쓰기만 됐고 요약은 만들지 못했어요. 요약을 적고 확정을 누르면 기록으로 남아요."}</p>
       </AiNote>
@@ -785,7 +798,7 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
         <button type="button" className="btn pri" style={{ flex: 2 }} disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: true })}>{m.isPending ? "저장하는 중" : "확정"}</button>
       </div>
       {m.isSuccess && !m.isPending && m.data.status === "draft" && <p className="fn" role="status" style={{ textAlign: "center" }}>저장했어요. 아직 확정 전이에요.</p>}
-      {m.isError && <p className="fn" role="alert" style={{ textAlign: "center" }}>{m.error instanceof ApiError && m.error.status === 409 ? "다른 곳에서 이미 확정한 기록이에요. 화면을 다시 열어 주세요." : m.error instanceof ApiError && m.error.status === 422 ? "너무 길거나 형식이 맞지 않는 칸이 있어요. 한 줄은 1,000자, 줄은 20개까지 적을 수 있어요." : "저장하지 못했어요. 잠시 뒤 다시 해 주세요."}</p>}
+      {m.isError && <p className="fn" role="alert" style={{ textAlign: "center" }}>{m.error instanceof ApiError && m.error.status === 409 ? why(m.error, "다른 곳에서 이미 확정한 기록이에요. 화면을 다시 열어 주세요.") : m.error instanceof ApiError && m.error.status === 422 ? "너무 길거나 형식이 맞지 않는 칸이 있어요. 한 줄은 1,000자, 줄은 20개까지 적을 수 있어요." : "저장하지 못했어요. 잠시 뒤 다시 해 주세요."}</p>}
     </>
   );
 }

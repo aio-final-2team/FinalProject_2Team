@@ -59,7 +59,9 @@ health 표시는 화면에서 눈에 띄게 보여 줘야 해요. 학부모·원
 원본은 MEDIA_DIR 아래 consultations/에, mock은 mock/consultations/에 저장해요.
 확정을 커밋한 뒤 원본을 지우고 audio_path를 비워요. 삭제 실패는 500이지만 확정·경로를 보존하므로
 같은 content·confirm=true로 다시 요청해 삭제할 수 있어요. 최초 확인자·시각은 유지해요.
-확정 내용을 다시 고치거나 업로드로 덮지는 못해요. 상태·본문 제약은 0024 consultation_notes에 있고,
+확정 내용을 다시 고치거나 업로드로 덮지는 못해요. 담임이 고치지 않은 초안에 음성을 또 올리면 새 음성만 받아써서
+앞 대본에 이어 붙여요. 그동안 `ai_original.adding`(pending·processing)에 표시하고 API에는 status로만 보여요.
+뒷부분에서 실패해도 앞 대본·요약은 남아요. 상태·본문 제약은 0024 consultation_notes에 있고,
 방식·방 이름·접속 이력은 0023이에요. 상세 계약은 API 설계 문서 3.42~3.46을 봐요.
 
 ## 상담 후보·확정
