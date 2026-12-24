@@ -575,9 +575,11 @@ def file(user, photo_id):
                 LEFT JOIN child_guardians g ON (g.child_id,g.org_id)=(n.child_id,n.org_id)
                 WHERE n.org_id=:org AND n.status='sent' AND (:staff OR g.user_id=:user)
                   AND n.child_id<>ALL(CAST(:hidden AS uuid[])) AND i.classroom_id=:class AND i.note_date=:day
+                  AND (CAST(:audience AS uuid[]) IS NULL OR n.child_id=ANY(CAST(:audience AS uuid[])))
                   AND i.activity_items @> CAST(:cover AS jsonb)"""),
                 {"org": user.org_id, "user": user.id, "staff": user.role != "parent",
                  "class": photo["classroom_id"], "day": photo["taken_on"], "hidden": list(hidden),
+                 "audience": None if (shown := rules.audience(photo, rows, children, hidden)) is None else list(shown),
                  "cover": json.dumps([{"cover_photo_id": str(photo_id)}])})
             if not input_id or (user.role == "parent" and photo["status"] in ("processing", "failed")
                                 and store.started_design(connection, "daily_note", input_id) == "a"):

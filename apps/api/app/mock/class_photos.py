@@ -41,7 +41,9 @@ def faces_of(photo_id):
 def cover_photos(org_id):
     """알림장 표지로 쓸 사진에, 보여 주지 않을 아이를 함께 붙여요."""
     children, consented = context(org_id)
-    return [{**p, "hidden": rules.hidden_children(faces_of(p["id"]), children, consented)}
+    def hidden(p):
+        return rules.hidden_children(faces_of(p["id"]), children, consented)
+    return [{**p, "hidden": hidden(p), "audience": rules.audience(p, faces_of(p["id"]), children, hidden(p))}
             for p in store.state().class_photos.values() if p["org_id"] == org_id]
 
 
@@ -228,7 +230,8 @@ def file(user, photo_id):
                 if user.role == "parent" and (child is None or user.id not in child["guardian_ids"]):
                     continue
                 entry = store.state().note_inputs[note.input_id]
-                if note_activities.note_photos(entry.activity_items, [{**photo, "hidden": hidden}], note.org_id,
+                shown = {**photo, "hidden": hidden, "audience": rules.audience(photo, rows, children, hidden)}
+                if note_activities.note_photos(entry.activity_items, [shown], note.org_id,
                                                entry.classroom_id, note.note_date, note.child_id):
                     allowed = True
                     break

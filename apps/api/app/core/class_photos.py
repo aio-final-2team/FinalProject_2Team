@@ -243,12 +243,26 @@ def nobody_left(face_rows, hidden):
     return not tagged - hidden and (bool(tagged) or any(erased(f) for f in face_rows))
 
 
+def audience(photo, face_rows, children, hidden=()):
+    """이 사진을 볼 아이(그 집)예요. 얼굴을 모두 알아봤으면 나온 아이만, 하나라도 못 알아봤으면 그 반 모든 아이예요(지혜 12/24).
+    못 알아본 얼굴 = 아무도 정하지 않은 얼굴이에요. 선생님이 '반 아이 아님'으로 정한 얼굴과 퇴소·철회로 지운 얼굴은 넓히지 않아요
+    (잘못 붙은 이름을 고치면 반 전체로 퍼지면 안 돼요). 숨길 아이는 빼고, 넓힐 때도 그 반 아이만 넣어요.
+    얼굴이 없는 사진은 None(아이별로 가르지 않음)이에요."""
+    if not face_rows:
+        return None
+    shown = {f["child_id"] for f in face_rows if f["child_id"]}
+    if any(f["child_id"] is None and f.get("decided_by") is None and f.get("decided_at") is None for f in face_rows):
+        shown |= {key for key, child in children.items() if child["classroom_id"] == photo["classroom_id"]
+                  and not child.get("withdrawn_at")}
+    return {key for key in shown if key in children and key not in hidden}
+
+
 def receivers(photo, face_rows, children, hidden=()):
-    """이 사진을 받을 (보호자, 아이) 짝이에요. 가정 목록(can_receive)과 사진 알림이 같은 판정을 써요."""
+    """이 사진을 받을 (보호자, 아이) 짝이에요. 가정 목록(can_receive)·사진 알림·알림장 표지가 같은 판정(audience)을 써요."""
     if photo["status"] != "published":
         return set()
-    return {(guardian, f["child_id"]) for f in face_rows if f["child_id"] in children and f["child_id"] not in hidden
-            for guardian in children[f["child_id"]]["guardian_ids"]}
+    return {(guardian, child) for child in audience(photo, face_rows, children, hidden) or ()
+            for guardian in children[child]["guardian_ids"]}
 
 
 def can_receive(user, photo, face_rows, children, hidden=()):

@@ -197,8 +197,9 @@ def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     photos = conn.execute(text(sql + (" FOR SHARE" if lock else "")),
                           dict(org=org_id, ids=list(photo_ids))).mappings().all()
     faces = face_metadata(conn, org_id, [p["id"] for p in photos])
-    _, hidden = family(conn, org_id)
-    return [{**{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}, "hidden": hidden(p, faces[p["id"]])}
+    children, hidden = family(conn, org_id)
+    return [{**{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}, "hidden": hidden(p, faces[p["id"]]),
+             "audience": rules.audience(p, faces[p["id"]], children, hidden(p, faces[p["id"]]))}
             for p in photos if processing or p["status"] not in ("processing", "failed")]
 
 

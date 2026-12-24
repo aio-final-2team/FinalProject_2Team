@@ -57,3 +57,24 @@ def test_teacher_tag_can_be_undone_and_is_checked(photo_env, monkeypatch):
     assert day["children"] == [{"child_id": str(seed.CHILD), "photo_ids": [detected]}]
     assert key in day["unclassified"]
     assert answer_empty(client, key).status_code == 204  # 되돌리면 다시 '아이 없음'으로 답할 수 있어요.
+
+
+def test_group_photo_with_an_unknown_face_goes_to_every_home_in_the_class(photo_env, monkeypatch):
+    """[TEST] 얼굴을 모두 알아본 사진은 나온 아이 집에만, 못 알아본 얼굴이 하나라도 있으면 그 반 모든 집에 가요(지혜 12/24)."""
+    from agents.photos.faces import Face
+    from tests.integration.db.test_class_photos import VECTORS, assign
+
+    client = photo_env[1]
+    found = created(photo_env)
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[0]),
+                                                             Face([200, 20, 310, 150], .99, VECTORS[300])])
+    group = created(photo_env)
+    assert len(group["faces"]) == 2
+    for photo in (found, group):  # 담임이 하늘을 확인해요. 다른 얼굴은 아무도 정하지 않은 채로 둬요
+        face = next(f for f in photo["faces"] if f["child_id"] == str(seed.CHILD))
+        assert assign(photo_env, {**photo, "faces": [face]}, seed.CHILD).status_code == 200
+    assert publish(photo_env, [found["id"], group["id"]]).status_code == 200
+    seen = lambda actor: {p["id"] for p in client.get(f"{BASE}/class-photos", headers=auth(actor)).json()["items"]}
+    assert seen(seed.PARENT) == {found["id"], group["id"]}
+    assert seen(seed.PARENT_OTHER) == {group["id"]}  # 노을 집(같은 반)·바다(다른 반)는 같은 보호자
+    err(client.get(found["file_url"], headers=auth(seed.PARENT_OTHER)), 404, "NOT_FOUND")

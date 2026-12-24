@@ -194,9 +194,12 @@ export default function PhotosV2() {
   const currentStep = !items.length ? 1 : processing || review.length ? 2 : 3;
   const failed = items.filter((p) => p.status === "failed");
   const sent = items.filter((p) => p.status === "published").length;
-  const homes = new Set(groups.filter((g) => g.photo_ids.some((id) => sendable.some((p) => p.id === id && !off[id]))).map((g) => g.child_id)).size;
   const sendIds = sendable.filter((p) => !off[p.id]).map((p) => p.id);
-  const homeNames = groups.filter((g) => g.photo_ids.some((id) => sendIds.includes(id))).map((g) => name(g.child_id)).filter(Boolean);
+  /* 12/24 지혜: 얼굴을 모두 알아봤으면 나온 아이 집에만, 하나라도 못 알아봤으면 반 모든 집에(서버 audience와 같은 규칙) */
+  const wide = sendable.some((p) => sendIds.includes(p.id) && (p.faces ?? []).some((f) => !f.child_id && !f.decided_by));
+  const reach = new Set([...groups.filter((g) => g.photo_ids.some((id) => sendIds.includes(id))).map((g) => g.child_id), ...(wide ? (kids.data ?? []).map((k) => k.id) : [])]);
+  const homes = reach.size;
+  const homeNames = [...reach].map(name).filter(Boolean);
   const openSheet = (s: "home" | "feed") => { setOff({}); setSendError(""); setStage("pick"); setDone(""); setSheet(s); };
   const closeSheet = () => (fromFeed && sheet === "feed" ? nav("/teacher/feed") : setSheet(null));
   useEffect(() => { if (fromFeed && day.data?.items.length) { setStage("pick"); setSheet((v) => v ?? "feed"); } }, [fromFeed, day.data?.items.length]);
@@ -333,7 +336,7 @@ export default function PhotosV2() {
           {currentStep === 3 && (
             <div role="group" aria-label="보낼 곳" style={{ display: "grid", gap: 8, paddingBottom: 12 }}>
               {([
-                { k: "home" as const, t: "가정에 보내기", who: "사진 속 아이 가정만 봐요", n: sendable.length ? `${sendable.length}장` : "사진 없음", ok: sendable.length > 0 },
+                { k: "home" as const, t: "가정에 보내기", who: "사진 속 아이 가정만 봐요. 못 알아본 얼굴이 있으면 반 모든 가정이 봐요", n: sendable.length ? `${sendable.length}장` : "사진 없음", ok: sendable.length > 0 },
                 /* 12/23 반 피드는 보호자끼리만 보는 서버 규칙이라 선생님은 올릴 수 없다(403). 올리기 칸은 숨긴다 */
               ]).filter((o) => isToday || o.k === "home").map((o) => (
                 <button key={o.k} type="button" disabled={!o.ok} onClick={() => openSheet(o.k)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: "var(--card)", boxShadow: "inset 0 0 0 1.5px var(--btn2)", ...dimIf(o.ok) }}>
@@ -419,7 +422,7 @@ export default function PhotosV2() {
                   <div className="row" style={{ gap: 10, alignItems: "flex-start", borderRadius: 12, padding: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
                     <span aria-hidden style={{ flex: "none", width: 18, height: 18, marginTop: 2, borderRadius: "50%", border: "5px solid var(--blue)", background: "var(--card)", boxSizing: "border-box" }} />
                     <div className="f1" style={{ minWidth: 0 }}>
-                      <p className="num" style={{ fontWeight: 700 }}>{home ? `사진 속 아이 ${homes}가정만` : "반 보호자 모두"}</p>
+                      <p className="num" style={{ fontWeight: 700 }}>{home ? (wide ? `반 모든 가정 ${homes}곳` : `사진 속 아이 ${homes}가정만`) : "반 보호자 모두"}</p>
                       <p className="cap">{home ? (homeNames.length ? `${names3(homeNames)} 가정 앨범에 보여요.` : "보낼 사진이 없어요. 사진을 다시 골라 주세요.") : "반 피드에 글과 함께 올라가요."}</p>
                     </div>
                   </div>
