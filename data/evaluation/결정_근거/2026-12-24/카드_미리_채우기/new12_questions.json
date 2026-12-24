@@ -1,0 +1,439 @@
+[
+ {
+  "id": "C01",
+  "cat": "투약",
+  "q": "내일 아침 간식 먹고 해열제 3ml 먹여주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": [
+     "해열제"
+    ],
+    "medication_dose": [
+     "3ml"
+    ],
+    "medication_time": [
+     "아침 간식 먹고",
+     "내일 아침 간식 먹고"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C02",
+  "cat": "투약",
+  "q": "콧물약 점심이랑 낮잠 끝나고 두 번 4ml씩 부탁드려요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": [
+     "콧물약"
+    ],
+    "medication_dose": [
+     "4ml",
+     "4ml씩"
+    ],
+    "medication_time": [
+     "점심이랑 낮잠 끝나고",
+     "점심이랑 낮잠 끝나고 두 번"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C03",
+  "cat": "투약",
+  "q": "오늘 항생제 보냈어요 가방 앞주머니에 있어요 3시쯤 6미리 먹여 주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": [
+     "항생제"
+    ],
+    "medication_dose": [
+     "6미리"
+    ],
+    "medication_time": [
+     "3시쯤"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C04",
+  "cat": "투약",
+  "q": "기침 시럽 5cc 점심 먹고 꼭 먹여주세요ㅠㅠ",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": [
+     "기침 시럽"
+    ],
+    "medication_dose": [
+     "5cc"
+    ],
+    "medication_time": [
+     "점심 먹고"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C05",
+  "cat": "투약",
+  "q": "피부 연고 보냈어요 낮잠 자고 일어나면 팔 안쪽에 발라주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": [
+     "피부 연고",
+     "연고"
+    ],
+    "medication_dose": [
+     null
+    ],
+    "medication_time": [
+     "낮잠 자고 일어나면"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C06",
+  "cat": "투약",
+  "q": "알러지약 한 포 아침에 못 먹여서 등원하면 바로 먹여주실 수 있을까요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": [
+     "알러지약"
+    ],
+    "medication_dose": [
+     "한 포"
+    ],
+    "medication_time": [
+     "등원하면 바로"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C07",
+  "cat": "투약",
+  "q": "점심 먹고 소화제 반 포만 먹여 주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": [
+     "소화제"
+    ],
+    "medication_dose": [
+     "반 포",
+     "반 포만"
+    ],
+    "medication_time": [
+     "점심 먹고"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C08",
+  "cat": "오는 분",
+  "q": "오늘은 이모가 5시에 데리러 가요 이름은 최수진이에요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "pickup"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "pickup_name": [
+     "최수진"
+    ],
+    "pickup_relation": [
+     "이모"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C09",
+  "cat": "오는 분",
+  "q": "내일 아빠 친구분이 대신 가요 김동현씨요 4시 반",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "pickup"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "pickup_name": [
+     "김동현",
+     "김동현씨"
+    ],
+    "pickup_relation": [
+     "아빠 친구",
+     "아빠 친구분"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C10",
+  "cat": "오는 분",
+  "q": "금요일 하원은 할아버지가 하실 거예요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "pickup"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "pickup_name": [
+     null
+    ],
+    "pickup_relation": [
+     "할아버지"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C11",
+  "cat": "오는 분",
+  "q": "오늘 옆집 지우 엄마가 같이 데려가기로 했어요 3시 40분쯤",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "pickup"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "pickup_name": [
+     null
+    ],
+    "pickup_relation": [
+     "옆집 지우 엄마",
+     "지우 엄마"
+    ]
+   }
+  }
+ },
+ {
+  "id": "C12",
+  "cat": "오는 분",
+  "q": "고모가 데리러 갈 거예요 박지영 고모요 6시 넘어서요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ],
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "pickup"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "pickup_name": [
+     "박지영"
+    ],
+    "pickup_relation": [
+     "고모"
+    ]
+   }
+  }
+ }
+]
