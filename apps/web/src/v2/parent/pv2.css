@@ -1131,3 +1131,11 @@ html.pv2-on{overscroll-behavior-y:contain}
 /* 켤 때 카드가 밀리지 않게: 홈 대표 사진은 4:3 자리를 먼저 잡고 그 안에 통째로 보인다(자르지 않음) */
 .pv2 .h-note img.photo.full{aspect-ratio:4/3;height:auto;object-fit:contain;background:color-mix(in srgb,var(--now) 5%,var(--surface))}
 .pv2 .h-note div.photo.full{height:auto;aspect-ratio:4/3;border:0;border-radius:0}
+/* 줄을 누를 때 배경이 카드 안에 네모로 뜨지 않고 카드 끝까지, 모서리를 따라 찬다. 회색 대신 연한 파랑 */
+.pv2{--press:color-mix(in srgb,var(--now) 15%,var(--surface))}
+.pv2 :is(.card.flush,.card.rlist){overflow:hidden}
+.pv2 .li:active,.pv2 a.rrow:active{background:var(--press)}
+.pv2 .card.flush .li:active{box-shadow:-14px 0 0 var(--press),14px 0 0 var(--press)}
+.pv2 .card.rlist>a.rrow:first-child:active{box-shadow:0 -4px 0 var(--press)}
+.pv2 .card.rlist>a.rrow:last-child:active{box-shadow:0 4px 0 var(--press)}
+.pv2 .card.rlist>a.rrow:only-child:active{box-shadow:0 -4px 0 var(--press),0 4px 0 var(--press)}
