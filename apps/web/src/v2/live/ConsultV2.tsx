@@ -12,7 +12,7 @@ import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useConsultDelay, type Cancellation, type Slot } from "@/api/requests";
 import { useNotifications } from "@/api/notifications";
-import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
+import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, askMedia, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { AiNote, OnLine, OnState } from "./OnState";
@@ -377,6 +377,9 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
   const { s } = span(b);
   const opens = s - 10 * MIN;
   const err = join.error instanceof ApiError ? join.error : null;
+  const [denied, setDenied] = useState(false);
+  /* 허용 창을 먼저 띄우고 허용한 뒤에만 방을 연다(보호자 화면과 같음) */
+  const enter = async () => { setDenied(false); if (!(await askMedia())) { setDenied(true); return; } join.mutate(b.id, { onSuccess: onJoin }); };
   const left = Math.ceil((s - now) / MIN);
   /* 오늘이 아니면 날짜를 앞에 붙인다. 시각만 적으면 오늘 그때 열리는 줄 안다 */
   const openAt = new Date(opens).toISOString(), openDay = day(openAt) === "오늘" ? "" : `${day(openAt)} `;
@@ -398,9 +401,10 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
           <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>녹음</b><span className="fn">녹음하려면 들어간 뒤 [녹음 시작]을 눌러 주세요. 켜 둔 동안 보호자 화면에도 '녹음 중'이 떠요. 녹음 파일은 끝난 뒤 올려요.</span></p>
         </div>
       )}
-      <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={() => join.mutate(b.id, { onSuccess: onJoin })}>
+      <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={enter}>
         {now < opens ? `${openDay}${hmShort(openAt)}에 열려요` : join.isPending ? "들어가는 중" : again ? "다시 들어가기" : "화상 들어가기"}
       </button>
+      {denied && <p className="fn" role="alert">마이크를 쓸 수 없어요. 마이크가 연결돼 있는지, 카메라·마이크 사용이 허용돼 있는지(브라우저는 주소창 왼쪽, 앱은 휴대폰 설정) 확인하고 다시 눌러 주세요.</p>}
       {join.isError && <p className="fn" role="alert">들어가지 못했어요. 잠시 뒤 다시 해 주세요.</p>}
     </section>
   );
