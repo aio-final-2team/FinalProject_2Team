@@ -1013,3 +1013,10 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .thread [data-decide]:has([data-tone=danger]):not(:has([data-tone=act])) [data-tone=danger]{flex:1 1 100%;height:48px}
 .pv2 .thread [data-decide] input{border-radius:12px!important;flex:1 1 100%}
 .pv2 .thread [data-decide] :is([data-tone=main],[data-tone=act],[data-tone=danger],[data-tone=quiet]){display:inline-flex;align-items:center;justify-content:center}
+
+/* 12/24 긴 투약 글: 칸이 글 길이만큼 늘어나 홈이 옆으로 밀리던 것. 칸은 반씩 고정, 글은 두 줄까지 보이고 나머지는 상세에서 */
+.pv2 .tiles.care{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pv2 .tiles.care.stack{grid-template-columns:minmax(0,1fr)}
+.pv2 .card.tile,.pv2 .tile-lines,.pv2 .tile-line{min-width:0}
+.pv2 .tile-line b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.pv2 .tile-line span{overflow-wrap:anywhere}
