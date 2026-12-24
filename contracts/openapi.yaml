@@ -6150,6 +6150,51 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/parent/ask:
+    post:
+      tags:
+      - '[제안] 묻고 전하기'
+      summary: Parent Question
+      operationId: parent_question_api_v1_parent_ask_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentAskIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParentAskOut'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
   /api/v1/staff/teachers:
     get:
       tags:
@@ -11809,6 +11854,37 @@ components:
       - access_token
       - user
       title: LoginOut
+    Look:
+      properties:
+        what:
+          type: string
+          enum:
+          - photos
+          - supplies
+          - child_day
+          - meal
+          - medication
+          - pickup
+          - calendar
+          - notices
+          - my_requests
+          - consultation
+          - bus
+          title: What
+        from:
+          type: string
+          format: date
+          title: From
+        to:
+          type: string
+          format: date
+          title: To
+      type: object
+      required:
+      - what
+      - from
+      - to
+      title: Look
     MeOut:
       properties:
         user:
@@ -13398,6 +13474,67 @@ components:
       - reassignments
       - eval
       title: Overview
+    ParentAskIn:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Text
+        recent:
+          items:
+            type: string
+            maxLength: 2000
+            minLength: 1
+          type: array
+          maxItems: 3
+          title: Recent
+        opened_note_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Opened Note Date
+      additionalProperties: false
+      type: object
+      required:
+      - child_id
+      - text
+      title: ParentAskIn
+    ParentAskOut:
+      properties:
+        source:
+          type: string
+          enum:
+          - ai
+          - rule
+          title: Source
+        look:
+          items:
+            $ref: '#/components/schemas/Look'
+          type: array
+          title: Look
+        send:
+          anyOf:
+          - $ref: '#/components/schemas/Send'
+          - type: 'null'
+        risk_level:
+          type: string
+          enum:
+          - normal
+          - urgent
+          title: Risk Level
+      type: object
+      required:
+      - source
+      - look
+      - send
+      - risk_level
+      title: ParentAskOut
     ParentChoice:
       properties:
         slot_id:
@@ -14952,6 +15089,27 @@ components:
       - status
       - approved_at
       title: SavedAnswerView
+    Send:
+      properties:
+        type:
+          type: string
+          enum:
+          - inquiry
+          - consultation
+          - complaint
+          - medication
+          - pickup
+          title: Type
+        date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date
+      type: object
+      required:
+      - type
+      title: Send
     SendResponse:
       properties:
         sent_count:

@@ -1,0 +1,154 @@
+/* 학부모 v2 · 묻고 전하기에서 찾은 것. AI는 무엇을·언제 것을 찾을지만 정하고(POST /parent/ask),
+   내용은 여기서 기존 API(알림장·앨범·원 일정·보낸 요청·버스)로 꺼내 기록된 그대로 보여 준다. 그래서 권한도 기존 그대로다.
+   일부만 있으면 있는 것을 먼저 보이고 없는 날은 없다고 말한다. 아무것도 없으면 onEmpty로 '선생님께 묻기' 카드를 띄운다. */
+import { useEffect, useRef, type ReactNode } from "react";
+import { Link } from "react-router";
+import { useQueries } from "@tanstack/react-query";
+import { useAlbum } from "@/api/feed";
+import { useMyRequests, type RequestType } from "@/api/requests";
+import { kstDate, kstDay, useCalendar } from "@/api/staff";
+import { AuthPhoto } from "@/components/AuthPhoto";
+import { itemLabel, noMd, type Child } from "@/domain/notes";
+import { md, notesOn, useBus } from "./data";
+import { ReqLine } from "./Todo";
+
+export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
+export type Look = { what: What; from: string; to: string };
+export type Plan = { source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null } | null; risk_level: "normal" | "urgent" };
+
+const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
+const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "귀가", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
+const SHOWN = 7;
+const PHOTOS = 6;
+const W = "일월화수목금토";
+
+const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const dayList = (from: string, to: string) => { const out: string[] = []; for (let d = from; d <= to && out.length < 31; d = addDay(d, 1)) out.push(d); return out; };
+const weekday = (d: string) => W[new Date(`${d}T00:00:00Z`).getUTCDay()];
+/** "12월 24일" · "12월 21일~24일" · "11월 30일~12월 2일" */
+export const span = (from: string, to: string) => from === to ? md(from) : `${md(from)}~${from.slice(5, 7) === to.slice(5, 7) ? `${Number(to.slice(8))}일` : md(to)}`;
+/** 확인 카드의 날짜: "내일(12/25 금)" */
+export const dayName = (d: string) => {
+  const rel = ["오늘", "내일", "모레"][[0, 1, 2].find((n) => kstDate(n) === d) ?? -1];
+  const [, m, dd] = d.split("-").map(Number);
+  return `${rel ?? ""}${rel ? "(" : ""}${m}/${dd} ${weekday(d)}${rel ? ")" : ""}`;
+};
+const josa = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? "이" : "가"; };
+
+type Props = { look: Look; child: Child; name: string; onAsk: () => void; onEmpty?: () => void };
+
+export function Found(p: Props) {
+  if (NOTE_KEYS[p.look.what]) return <NoteFound {...p} />;
+  if (p.look.what === "photos") return <PhotoFound {...p} />;
+  if (p.look.what === "calendar" || p.look.what === "notices") return <CalFound {...p} />;
+  if (p.look.what === "bus") return <BusFound {...p} />;
+  return <ReqFound {...p} />;
+}
+
+/** 다 불러온 뒤 하나도 없으면 한 번만 알린다 */
+function useEmpty(ready: boolean, count: number, onEmpty?: () => void) {
+  const told = useRef(false);
+  useEffect(() => { if (ready && count === 0 && onEmpty && !told.current) { told.current = true; onEmpty(); } }, [ready, count, onEmpty]);
+}
+
+function Shell({ line, children, onAsk, quiet }: { line: ReactNode; children?: ReactNode; onAsk: () => void; quiet?: boolean }) {
+  return (
+    <>
+      {line}
+      {children}
+      {!quiet && <button type="button" className="chip" style={{ alignSelf: "flex-start" }} onClick={onAsk}>선생님께 묻기</button>}
+    </>
+  );
+}
+
+function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
+  const days = dayList(look.from, look.to);
+  const qs = useQueries({ queries: days.map((d) => ({ ...notesOn(d), staleTime: 60_000 })) });
+  const ready = qs.every((q) => !q.isPending);
+  const keys = NOTE_KEYS[look.what] ?? [];
+  const label = (k: string, it: { key: string; label: string }) => k === "child" ? `${name} 이야기` : k === "day" ? "반 활동" : k === "meal" ? "식단" : itemLabel(it);
+  const hits = days.flatMap((d, i) => {
+    const note = qs[i].data?.find((n) => n.child_id === child.id);
+    return (note?.content.items ?? []).filter((it) => keys.includes(it.key) && it.value?.trim()).map((it) => ({ d, it }));
+  });
+  /* 알림장이 오지 않은 평일만 없다고 말한다(주말은 원이 쉰다) */
+  const missing = ready ? days.filter((d, i) => !["토", "일"].includes(weekday(d)) && !qs[i].data?.some((n) => n.child_id === child.id)) : [];
+  const failed = qs.some((q) => q.isError);
+  useEmpty(ready && !failed, hits.length, onEmpty);
+  if (!ready) return <>알림장을 찾고 있어요.</>;
+  const where = span(look.from, look.to);
+  const what = WHAT_LABEL[look.what];
+  const line = failed ? "알림장을 다 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요."
+    : !hits.length ? `${where} 알림장에는 ${what} 내용이 없어요.`
+    : days.length === 1 ? `${where} 알림장에 이렇게 적혀 있어요.`
+    : `${where} 알림장에 ${what}${josa(what)} ${new Set(hits.map((h) => h.d)).size}번 있었어요.`;
+  return (
+    <Shell line={line} onAsk={onAsk} quiet={!hits.length && !failed && !!onEmpty}>
+      {hits.slice(0, SHOWN).map(({ d, it }, k) => (
+        <Link key={k} className="src" to={`/parent/notes/${d}`}><b>{md(d)} 알림장 · {label(it.key, it)}</b>{noMd(it.value)}</Link>
+      ))}
+      {hits.length > SHOWN && <p className="small" style={{ margin: 0 }}>{hits.length - SHOWN}개 더 있어요. 날짜를 좁혀 물어봐 주세요.</p>}
+      {missing.length > 0 && hits.length > 0 && <p className="small" style={{ margin: 0 }}>{missing.map((d) => md(d)).join(", ")} 알림장은 아직 없어요.</p>}
+    </Shell>
+  );
+}
+
+function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
+  const album = useAlbum({ kind: "class", id: child.classroom_id }, child.id);
+  const photos = (album.data ?? []).filter((ph) => { const d = kstDay(ph.created_at); return d >= look.from && d <= look.to; });
+  useEmpty(!album.isPending && !album.isError, photos.length, onEmpty);
+  if (album.isPending) return <>앨범을 찾고 있어요.</>;
+  if (album.isError) return <Shell line="앨범을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
+  const where = span(look.from, look.to);
+  if (!photos.length) return <Shell line={`${where}에 올라온 ${name} 사진은 아직 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
+  return (
+    <Shell line={`${where} ${name} 사진이 ${photos.length}장 있어요.`} onAsk={onAsk}>
+      <div className="g3">{photos.slice(0, PHOTOS).map((ph) => <AuthPhoto key={ph.id} photo={ph} alt={`${md(kstDay(ph.created_at))} 사진`} className="photo sq" />)}</div>
+      <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/child">앨범에서 모두 보기</Link>
+    </Shell>
+  );
+}
+
+function CalFound({ look, onAsk, onEmpty }: Props) {
+  const cal = useCalendar(look.from, look.to);
+  const items = cal.data ?? [];
+  useEmpty(!cal.isPending && !cal.isError, items.length, onEmpty);
+  if (cal.isPending) return <>원 일정을 찾고 있어요.</>;
+  if (cal.isError) return <Shell line="원 일정을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
+  const where = span(look.from, look.to);
+  const notices = look.what === "notices";
+  if (!items.length) return <Shell line={`${where} ${notices ? "안내문에 적힌 날짜가" : "원 일정이"} 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
+  return (
+    <Shell line={`${where} ${notices ? "안내문에 이렇게 적혀 있어요." : `원 일정이 ${items.length}개 있어요.`}`} onAsk={onAsk}>
+      {items.slice(0, SHOWN).map((it, k) => (
+        <Link key={k} className="src" to="/parent/schedule"><b>{notices ? it.document_title : `${md(it.date)}${it.end_date && it.end_date !== it.date ? `~${md(it.end_date)}` : ""}`}</b>{notices ? `${md(it.date)} ${it.title}` : it.title}</Link>
+      ))}
+    </Shell>
+  );
+}
+
+function ReqFound({ look, child, onAsk, onEmpty }: Props) {
+  const reqs = useMyRequests();
+  const types = look.what === "consultation" ? ["consultation"] : look.what === "medication" || look.what === "pickup" ? [look.what] : null;
+  const rows = (reqs.data?.items ?? []).filter((r) => (!r.child_id || r.child_id === child.id) && (!types || types.includes(r.type))
+    && kstDay(r.updated_at) >= look.from && (look.what === "consultation" || kstDay(r.updated_at) <= look.to));
+  useEmpty(!reqs.isPending && !reqs.isError, rows.length, onEmpty);
+  if (reqs.isPending) return <>보낸 요청을 찾고 있어요.</>;
+  if (reqs.isError) return <Shell line="보낸 요청을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
+  const where = span(look.from, look.to);
+  if (!rows.length) return <Shell line={`${where} 보낸 ${WHAT_LABEL[look.what]} 요청이 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
+  return (
+    <Shell line={`${where} 보낸 ${look.what === "consultation" ? "상담 요청" : "요청"}이 ${rows.length}건 있어요.`} onAsk={onAsk}>
+      <div className="card rlist">{rows.slice(0, SHOWN).map((r) => <ReqLine key={r.id} r={r} />)}</div>
+    </Shell>
+  );
+}
+
+function BusFound({ child, onAsk }: Props) {
+  const bus = useBus(child.id);
+  return (
+    <Shell line={bus.data ? "버스 위치는 여기에서 볼 수 있어요." : "지금 운행 중인 버스 정보가 없어요."} onAsk={onAsk}>
+      <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/bus">버스 위치 보기</Link>
+    </Shell>
+  );
+}
