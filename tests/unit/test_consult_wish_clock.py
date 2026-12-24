@@ -67,6 +67,10 @@ def test_ai_reading_of_a_morning_clock_is_kept():
     ("[TEST] 4시~6시", {"after": "04:00", "before": "06:00"}, {"after": "16:00", "before": "18:00"}),
     ("[TEST] 5시~7시", {"after": "05:00", "before": "07:00"}, {"after": "17:00", "before": "19:00"}),
     ("[TEST] 4:30 이후", {"after": "04:30"}, {"after": "16:30"}),
+    # 앞자리 0을 붙인 시각은 24시간제로 적은 시각이라 옮기지 않아요
+    ("[TEST] 06:00 이후", {"after": "06:00"}, {"after": "06:00"}),
+    ("[TEST] 05:00~06:00", {"after": "05:00", "before": "06:00"}, {"after": "05:00", "before": "06:00"}),
+    ("[TEST] 05:30~2시", {"after": "05:30", "before": "02:00"}, {"after": "05:30", "before": "14:00"}),
 ])
 def test_ai_and_fallback_keep_written_morning_and_range_end(monkeypatch, written, reply, expected):
     """두 경로 모두 적은 오전은 지키고, 시작만 옮겨 범위가 뒤집히면 옮기지 않아 끝 시각을 잃지 않아요."""

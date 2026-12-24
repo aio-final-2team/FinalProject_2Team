@@ -65,7 +65,7 @@ def checked_preference(value, times=()):
 
 
 def _written_times(value):
-    """글 속 시각마다 ((분, 오전·오후를 바로 앞에 적었는지), 글에서의 위치)예요."""
+    """글 속 시각마다 ((분, 오전·오후나 24시간제로 적었는지), 글에서의 위치)예요. 앞자리 0을 붙인 '06:00'은 24시간제예요."""
     times = []
     meridiem = None
     for match in re.finditer(CLOCK, value):
@@ -76,7 +76,7 @@ def _written_times(value):
         if meridiem and 1 <= hour <= 12:
             hour = hour % 12 + (12 if meridiem == "오후" else 0)
         if hour < 24:
-            times.append(((hour*60+minute, match[1] is not None), match.span()))
+            times.append(((hour*60+minute, bool(match[1]) or match[2].startswith("0") or hour >= 13), match.span()))
     return times
 
 
@@ -121,10 +121,10 @@ def fallback_preference(preferred_times, now):
 
 
 def in_open_hours(found, *, written):
-    """오전·오후 없이 적은 '4시'는 04:00이 아니라 원이 여는 시간 안의 16:00이에요.
+    """오전·오후 없이 적은 '4시'·'4:30'은 04:00이 아니라 원이 여는 시간 안의 16:00이에요.
     운영 시간보다 이른 시각이 12시간 뒤로 옮기면 운영 시간 안에 들 때만 옮겨요.
-    오전·오후를 적은 시각(written: after·before 중)은 운영 시간 전이어도 그대로 둬요.
-    범위는 뒤집히지 않는 쪽으로 읽고(11시~2시는 14:00까지, 05:00~10:00은 그대로), 그런 쪽이 없으면 시각을 비워요."""
+    오전·오후나 24시간제('06:00')로 적은 시각(written: after·before 중)은 운영 시간 전이어도 그대로 둬요.
+    범위는 뒤집히지 않는 쪽으로 읽고(11시~2시는 14:00까지, 5시~10시는 그대로), 그런 쪽이 없으면 시각을 비워요."""
     opening, closing = (value.hour*60 + value.minute for value in settings.work_hours)
     ends = {key: _minutes(found[key]) for key in ("after", "before") if key in found}
     late = {key: minute + 12*60 if key not in written and minute < opening else minute for key, minute in ends.items()}
