@@ -13,7 +13,7 @@ import { usePhotoUrl } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { Back } from "./Icons";
 import { Empty } from "./InboxV2";
-import { AiLine, EditField, thisWeek, useClassId, useKids } from "./media";
+import { AiLine, EditField, lenOf, thisWeek, useClassId, useKids } from "./media";
 import { noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
 
 /**
@@ -323,8 +323,8 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
                     </label>
                     {on && (editing === i ? (
                       <>
-                        <EditField label={`${a.title} 문장`} value={a.text} onChange={(t) => setActs((v) => v.map((x, j) => (j === i ? { ...x, text: t } : x)))} />
-                        <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" className="btn sm" onClick={() => setEditing(null)} disabled={!a.text.trim()}>다 고쳤어요</button></div>
+                        <EditField label={`${a.title} 문장`} max={500} soft value={a.text} onChange={(t) => setActs((v) => v.map((x, j) => (j === i ? { ...x, text: t } : x)))} />
+                        <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" className={`btn sm${!a.text.trim() || lenOf(a.text) > 500 ? " off" : ""}`} onClick={() => setEditing(null)} disabled={!a.text.trim() || lenOf(a.text) > 500}>다 고쳤어요</button></div>
                       </>
                     ) : (
                       <>

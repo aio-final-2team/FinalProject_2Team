@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
-import { Face, thisWeek, useClassId, useKids } from "./media";
+import { Face, LenNote, lenOf, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import { partialLine, saveEach } from "./saveEach";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -126,10 +126,11 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
           })}
         </div>
         <label htmlFor="observation-record" className="cap" style={{ fontWeight: 700, color: "var(--ink)" }}>관찰한 일을 적어 주세요</label>
-        <textarea id="observation-record" className="srch" style={{ flex: "none", minHeight: 96, padding: 12, resize: "vertical", color: "var(--ink)", fontSize: 15 }} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setSaved(0); }} placeholder="예: 블록 탑이 무너지자 다시 쌓자고 했어요." aria-label="관찰 기록" />
+        <textarea id="observation-record" className="srch" style={{ flex: "none", minHeight: 96, padding: 12, resize: "vertical", color: "var(--ink)", fontSize: 15 }} value={text} onChange={(e) => { setText(e.target.value); setSaved(0); }} placeholder="예: 블록 탑이 무너지자 다시 쌓자고 했어요." aria-label="관찰 기록" />
+        <LenNote value={text} max={500} />
         <p className="cap" role="status" style={saved ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{saved ? `${saved}명 저장했어요` : drafted ? "이미 만든 오늘 알림장에는 추가되지 않아요." : "보거나 들은 행동을 중심으로 적어 주세요."}</p>
         {missed.length > 0 && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{partialLine(total, missed.map(nameOf))}</p>}
-        <button type="button" className="b1" style={{ flex: "none" }} disabled={!pick.length || !text.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "저장하는 중" : !pick.length ? "아이를 먼저 골라 주세요" : missed.length ? `못 한 ${pick.length}명 다시 저장` : pick.length > 1 ? `${pick.length}명 기록 저장` : "기록 저장"}</button>
+        <button type="button" className="b1" style={{ flex: "none" }} disabled={!pick.length || !text.trim() || lenOf(text) > 500 || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "저장하는 중" : !pick.length ? "아이를 먼저 골라 주세요" : missed.length ? `못 한 ${pick.length}명 다시 저장` : pick.length > 1 ? `${pick.length}명 기록 저장` : "기록 저장"}</button>
           </>
         ) : (
           <>

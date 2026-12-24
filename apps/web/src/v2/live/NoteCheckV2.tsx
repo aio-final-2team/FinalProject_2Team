@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { loadInputId, notesQueryOptions, replaceNote, type NotePage } from "@/api/notes";
 import { Chev } from "./Icons";
-import { EditField, Face, thisWeek, useClassId, useKids } from "./media";
+import { EditField, Face, lenOf, thisWeek, useClassId, useKids } from "./media";
 import { Empty } from "./InboxV2";
 import { NoteSteps, NotesHeader, SendPreview, useTodayNotes, type TodayNote } from "./NotesFlowV2";
 import { COMMON_KEYS } from "./SentNotesV2";
@@ -121,7 +121,7 @@ export default function NoteCheckV2() {
               <div key={l.key + i} className="col" style={{ gap: 6, ...(i ? { borderTop: ".5px solid var(--sep)", paddingTop: 10 } : {}) }}>
                 <div className="chips"><span className="chip">{l.label}</span>{fixed && <span className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>{AGENT.note}가 고친 문장</span>}{(l.source as { type?: string })?.type === "document" && l.key === "supplies" && <span className="cap">{AGENT.note}가 {(l.source as { document_title?: string }).document_title?.split(" — ")[0] ?? "가정통신문"}에서 가져왔어요</span>}</div>
                 {edit ? (
-                  <EditField label={`${l.label} 문장`} value={edit[i]} onChange={(t) => setEdit((v) => v!.map((x, j) => (j === i ? t : x)))} />
+                  <EditField label={`${l.label} 문장`} max={2000} value={edit[i]} onChange={(t) => setEdit((v) => v!.map((x, j) => (j === i ? t : x)))} />
                 ) : (
                   <p className="bd15">{vals[i]}</p>
                 )}
@@ -134,7 +134,7 @@ export default function NoteCheckV2() {
           {edit && !hasChild(cur) && (
             <div className="col" style={{ gap: 6, borderTop: ".5px solid var(--sep)", paddingTop: 10 }}>
               <div className="chips"><span className="chip">아이 메모</span><span className="cap">오늘 {kid(cur.child_id)?.display_name ?? "아이"} 이야기를 직접 써 주세요</span></div>
-              <EditField label="아이 메모 쓰기" value={newMemo} onChange={setNewMemo} />
+              <EditField label="아이 메모 쓰기" max={500} soft value={newMemo} onChange={setNewMemo} />
             </div>
           )}
           {cur.open_checks.length > 1 && (
@@ -149,7 +149,7 @@ export default function NoteCheckV2() {
     {edit ? (
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn gray f1" onClick={() => { setEdit(null); setNewMemo(""); }}>취소</button>
-        <button type="button" className={`btn pri f1${edit.some((v) => !v.trim()) ? " off" : ""}`} style={{ flex: 2 }} disabled={pending || edit.some((v) => !v.trim())} onClick={() => patch(cur, { content: { items: editedItems(cur, edit, newMemo) } }, !hasChild(cur) ? newMemo.trim() : undefined)}>고친 대로 저장</button>
+        <button type="button" className={`btn pri f1${edit.some((v) => !v.trim()) || lenOf(newMemo) > 500 ? " off" : ""}`} style={{ flex: 2 }} disabled={pending || edit.some((v) => !v.trim()) || lenOf(newMemo) > 500 /* 오늘 기록에도 남겨서 서버 한도가 500자 */} onClick={() => patch(cur, { content: { items: editedItems(cur, edit, newMemo) } }, !hasChild(cur) ? newMemo.trim() : undefined)}>고친 대로 저장</button>
       </div>
     ) : (
       <div className="row" style={{ gap: 8 }}>

@@ -133,21 +133,36 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
   );
 }
 
-/** 고치기: 글이 있던 자리에서 바로 고친다(모든 화면 공통). 누르면 바로 입력할 수 있게 커서를 끝에 두고, 글 길이만큼 늘어난다 */
-export function EditField({ value, onChange, label, max = 500, small, placeholder }: { value: string; onChange: (v: string) => void; label: string; max?: number; small?: boolean; placeholder?: string }) {
+/** 서버가 받는 글자 수(파이썬 len)와 같게 센다: 앞뒤 빈칸은 빼고 이모지는 한 글자 */
+export const lenOf = (v: string) => [...v.trim()].length;
+/** 글자 수 안내(12/24 QA: 500자에서 말없이 잘렸다). 한도의 80%부터 보이고, 넘치면 몇 자 줄일지 알려 준다. 글은 자르지 않고 저장만 막는다 */
+export function LenNote({ value, max }: { value: string; max: number }) {
+  const n = lenOf(value);
+  if (n < max * 0.8) return null;
+  return n > max
+    ? <p className="cap num" role="alert" style={{ color: "#B42318", fontWeight: 700, textAlign: "right" }}>{max}자까지 저장할 수 있어요. {n - max}자 줄여 주세요.</p>
+    : <p className="cap num" style={{ textAlign: "right" }}>{n} / {max}자</p>;
+}
+
+/** soft: 넘친 글을 자르지 않고 LenNote로 알린다(부르는 쪽이 저장을 막는다). 아니면 max에서 입력이 멈춘다.
+    고치기: 글이 있던 자리에서 바로 고친다(모든 화면 공통). 누르면 바로 입력할 수 있게 커서를 끝에 두고, 글 길이만큼 늘어난다 */
+export function EditField({ value, onChange, label, max, soft, small, placeholder }: { value: string; onChange: (v: string) => void; label: string; max: number; soft?: boolean; small?: boolean; placeholder?: string }) {
   const fit = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; } };
   return (
+    <>
     <textarea
       className="field edit-field"
       aria-label={label}
       placeholder={placeholder}
-      maxLength={max}
+      maxLength={soft ? undefined : max}
       value={value}
       rows={2}
       ref={(el) => { fit(el); if (el && document.activeElement !== el && !el.dataset.f) { el.dataset.f = "1"; el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }}
       onChange={(e) => { onChange(e.target.value); fit(e.target); }}
       style={{ width: "100%", padding: "10px 12px", borderRadius: 12, font: "inherit", fontSize: small ? 13 : 15, lineHeight: 1.6, background: "var(--card)", boxShadow: "inset 0 0 0 2px var(--blue)", border: 0, outline: "none", resize: "none", overflow: "hidden" }}
     />
+    {soft && <LenNote value={value} max={max} />}
+    </>
   );
 }
 
