@@ -7,6 +7,7 @@ from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.memory_rules import mask_child_names
 from app.core.staff_ask import respond
+from app.modules.documents.answer import other_child_names
 from app.modules.memories.memories import load_allergy_notes
 from app.modules.documents.ask_audit import staff_question
 from app.modules.documents.documents import list_documents
@@ -22,12 +23,12 @@ def ask(user, question, writer=None, checker=None):
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
             WHERE ch.org_id=:org AND ch.document_id=ANY(CAST(:ids AS uuid[]))
         """), {"org": user.org_id, "ids": list(docs)}).mappings().all()
-        roster = connection.execute(text("""
-            SELECT id,display_name,classroom_id,withdrawn_at FROM children WHERE org_id=:org ORDER BY id
-        """), {"org": user.org_id}).mappings().all()
-        names = [row["display_name"] for row in roster]
+        names = other_child_names(connection, dict(org_id=user.org_id, child_id=None))  # 한 아이의 요청이 아니라 명부 전체를 가려요
         named = None
         if user.role == "teacher":
+            roster = connection.execute(text("""
+                SELECT id,display_name,classroom_id,withdrawn_at FROM children WHERE org_id=:org ORDER BY id
+            """), {"org": user.org_id}).mappings().all()
             classrooms = set(users.classroom_ids_of(user.id, connection=connection))
             mine = [row for row in roster if row["classroom_id"] in classrooms and row["withdrawn_at"] is None]
             mine_names = {row["display_name"] for row in mine}
