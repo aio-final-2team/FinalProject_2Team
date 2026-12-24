@@ -12,6 +12,7 @@ from app.core import users
 from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
@@ -64,17 +65,20 @@ def _snapshot(conn, incident, item, *, lock=False):
     # 양식 수정으로 비운 칸에 예전 글의 약이나 인계자를 다시 넣지 않는다.
     latest = next((e for e in reversed(history) if e["action"] == "care_updated" or e["detail"].get("care_message")), None)
     body = "" if latest and latest["action"] == "care_updated" else messages[-1]["body"]
-    return current["version"], req["status"], req["care_detail"], body
+    return current["version"], req["status"], req["care_detail"], body, messages[-1]["created_at"]
 
 
 def _proposal(kind, snapshot, target):
-    _, status, detail, body = snapshot
+    _, status, detail, body, sent = snapshot
     # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
     if not fields or status != "received" or not body or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
+    with transaction() as conn:
+        family, about = care_read.reading_about(conn, target)
     # 지시로 보이는 문장만 가리고 나머지 칸은 읽는다. 글자 위치가 그대로라 인용 대조도 같다.
-    return care_read.propose(kind, hide_suspicious(body), fields, Door("투약·귀가 읽기", care_read.about(target)))
+    return care_read.propose(kind, hide_suspicious(body), fields, Door("투약·귀가 읽기", about),
+                             sent=sent.astimezone(KST).date(), children=family)
 
 
 def _claimed(conn, org_id, incident, item):
@@ -103,7 +107,8 @@ def prepare_care(org_id: UUID, incident: Incident, item: WorkItem):
         snapshot = _snapshot(conn, incident, item) if _claimed(conn, org_id, incident, item) else None
     if not snapshot:
         return None
-    return snapshot, _proposal(item.work_type, snapshot, dict(org_id=org_id, child_id=incident.scope.child_id))
+    return snapshot, _proposal(item.work_type, snapshot, dict(org_id=org_id, child_id=incident.scope.child_id,
+                                                              requester_id=incident.scope.guardian_id))
 
 
 def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkItem, prepared) -> RoleResult:
@@ -119,11 +124,12 @@ def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkIt
             or claimed["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):
         return SupersededCare(item)
     if values:
-        version, _, detail, _ = snapshot
-        filled = sorted(set(detail.get(care_read.READ_MARK, ())) | values.keys())
-        changes = {"care_detail": {**detail, **values, care_read.READ_MARK: filled}}
-        commands.update_care(conn, org_id, rid, version, changes)
-        care_changed(conn, org_id, rid, "care_updated")
+        version, *_ = snapshot
+        req = ports.get_request(conn, org_id, rid, lock=True)
+        detail, moved = care_read.apply_read(conn, dict(req), values)
+        commands.update_care(conn, org_id, rid, version, {"care_detail": detail})
+        # 할 날이 바뀌면 그날 알림장에 줄을 새로 넣고 다른 날 알림장에서는 빼요
+        care_changed(conn, org_id, rid, "received" if moved else "care_updated")
     label = "투약" if kind == "medication" else "귀가"
     # shortcut: 감독의 검토 저장은 별도 트랜잭션이다. 종료 여부는 저장할 때, 새 글 여부는 20 연결 때 재검사한다.
     return RoleResult(item, needs_info=(f"{label} 요청을 돌봄 화면에서 확인해 주세요.",))

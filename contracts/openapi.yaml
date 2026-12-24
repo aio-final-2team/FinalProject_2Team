@@ -9299,7 +9299,9 @@ components:
           - confirm
           - complete
           - reject
+          - undo
           title: Decision
+          description: undo=잘못 누른 완료를 되돌려 확인한 상태로 돌려요(이유 필수, 보호자에게도 보여요)
         version:
           type: integer
           minimum: 1.0
@@ -9412,6 +9414,29 @@ components:
           - type: 'null'
           title: Result Line
           description: 완료 때 남긴 처리 결과 한 줄. 그날 알림장 입력의 그 요청 자리에 들어가요
+        care_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Care Date
+          description: 투약·귀가를 할 날(KST)
+        care_checks:
+          items:
+            type: string
+            enum:
+            - date
+            - sibling
+            - other_child
+          type: array
+          title: Care Checks
+          description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
+            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요
+        undone:
+          anyOf:
+          - $ref: '#/components/schemas/CareUndone'
+          - type: 'null'
+          description: 마지막으로 완료를 되돌린 기록. 다시 완료하면 사라져요
       type: object
       required:
       - version
@@ -9476,6 +9501,11 @@ components:
         child_name:
           type: string
           title: Child Name
+        care_date:
+          type: string
+          format: date
+          title: Care Date
+          description: 투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요
         created_at:
           type: string
           format: date-time
@@ -9525,6 +9555,43 @@ components:
           - type: 'null'
           title: Intent
           description: 감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null
+        care_checks:
+          items:
+            type: string
+            enum:
+            - date
+            - sibling
+            - other_child
+          type: array
+          title: Care Checks
+          description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
+            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요
+        pickup_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Name
+        pickup_relation:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Relation
+        medication_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Name
+        medication_dose:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Dose
+        changed_fields:
+          items:
+            type: string
+          type: array
+          title: Changed Fields
+          description: 보호자가 접수 뒤 고친 칸 이름(바뀐 표시용). 고친 적 없으면 빈 목록
       type: object
       required:
       - id
@@ -9536,6 +9603,7 @@ components:
       - next_action
       - child_id
       - child_name
+      - care_date
       - created_at
       - version
       - unregistered_pickup
@@ -9590,6 +9658,20 @@ components:
       - id
       - status
       title: CareState
+    CareUndone:
+      properties:
+        reason_text:
+          type: string
+          title: Reason Text
+        at:
+          type: string
+          format: date-time
+          title: At
+      type: object
+      required:
+      - reason_text
+      - at
+      title: CareUndone
     CareUpdateIn:
       properties:
         version:
@@ -14212,6 +14294,13 @@ components:
             maxLength: 100
           - type: 'null'
           title: Medication Time
+        care_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Care Date
+          description: 투약·하원을 할 날. 화면에서 고른 날이에요. 생략하면 서버가 글에서 읽고, 없으면 보낸 날이에요
         consult_mode:
           anyOf:
           - type: string
@@ -14337,6 +14426,13 @@ components:
           - type: 'null'
           title: Child Name
           description: 그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요
+        care_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Care Date
+          description: 투약·귀가를 할 날(KST). 다른 요청은 null
       type: object
       required:
       - id
@@ -15424,6 +15520,13 @@ components:
           - type: string
           - type: 'null'
           title: Child Name
+        care_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Care Date
+          description: 투약·귀가를 할 날(KST). 다른 요청은 null
         classroom_id:
           anyOf:
           - type: string
