@@ -310,7 +310,15 @@ html.v2-on button[aria-label$="모드로 바꾸기"]{display:none}
 /* 기존 선생님 틀 안에 넣을 때: 틀이 왼쪽 메뉴·아래 탭 바를 그리므로 캔버스 탭은 감추고, 아래 탭 바 높이만큼 화면을 줄인다 */
 .v2.v2-in{display:block;min-height:0}
 .v2.v2-in .tabs,.v2.v2-in .side{display:none}
-.v2.v2-in .scr{height:calc(100dvh - 84px - env(safe-area-inset-bottom))}
+/* 12/24 #740: 아래 메뉴를 학부모 화면과 같은 높이(54px + 기기 아래 여백, 최소 8px)로 맞추고, 화면도 같은 값만큼만 줄인다.
+   전에는 화면을 84px 기준으로 줄여 메뉴 위에 19~29px 빈 띠가 생기고 페이지가 12px 헛밀렸다. v2 화면이 떠 있을 때만 적용한다 */
+@media (max-width:1023.98px){
+  main:has(.v2.v2-in){--tabh:calc(54px + max(8px,env(safe-area-inset-bottom)));padding-bottom:var(--tabh)}
+  main:has(.v2.v2-in)~nav[data-bottom-bar]{padding-top:7px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  /* 메뉴 바로 위에 버튼·입력칸이 붙는 화면에서는 캐릭터가 솟아 가리지 않게 메뉴 안에 넣는다(학부모 화면과 같음) */
+  main:has(.v2.v2-in .bbar)~nav[data-bottom-bar] .m-float{width:34px;height:34px;margin-top:-8px}
+}
+.v2.v2-in .scr{height:calc(100dvh - var(--tabh,0px))}
 /* 앱 틀 안에서는 아래 탭 막대가 바로 밑에 있어서, 캔버스용 홈 표시줄 여백(34px)을 줄인다(12/18 성주: 입력칸·버튼이 떠 보임) */
 .v2.v2-in .bbar{padding-bottom:10px}
 .v2.v2-in .main{padding-bottom:24px}
