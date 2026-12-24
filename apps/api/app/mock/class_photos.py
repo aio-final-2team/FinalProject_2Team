@@ -86,7 +86,7 @@ def day(user, classroom_id, taken_on):
         check_access(user, classroom_id)
         rows = [p for p in store.state().class_photos.values() if p["org_id"] == user.org_id
                 and p["classroom_id"] == classroom_id and p["taken_on"] == taken_on and p["status"] != "removed"]
-        return rules.day_view(rows, [f for p in rows for f in faces_of(p["id"])])
+        return rules.day_view(rows, [f for p in rows for f in faces_of(p["id"])], empty_by(user.org_id))
 
 
 def assign(user, photo_id, face_id, child_id):
@@ -133,6 +133,22 @@ def confirm_no_children(user, photo_id, confirmed):
         record(user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
 
 
+def set_children(user, photo_id, child_ids):
+    with store._lock:
+        photo = checked(user, photo_id, teacher=True)
+        rows = faces_of(photo_id)
+        rules.check_children_tag(photo, rows)
+        children, consented = context(user.org_id)
+        for child_id in child_ids:
+            rules.check_child(child_id, photo, children, consented)
+        state = store.state()
+        for face in rows:
+            if rules.picked_by_teacher(face):
+                state.class_photo_faces.pop(face["id"])
+        state.class_photo_faces.update((f["id"], f) for f in rules.teacher_tags(photo, child_ids, user.id, store.now()))
+        record(user, "class_photo_face_decided", photo_id=str(photo_id), child_ids=[str(c) for c in dict.fromkeys(child_ids)])
+
+
 def photo_send_check(org_id, classroom_id):
     state = store.state()
     children, face_consented = context(org_id)
@@ -141,12 +157,15 @@ def photo_send_check(org_id, classroom_id):
                  and (org, uid, "child_info", version) in state.consents}
     ai_children = {key for key, child in children.items() if guardians.intersection(child["guardian_ids"])}
     gallery = {g["child_id"] for g in state.face_gallery.values() if g["org_id"] == org_id}
-    latest = {e.detail["photo_id"]: e for e in state.events
+    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
+                                  store.teachers_of(org_id), empty_by(org_id))
+
+
+def empty_by(org_id):
+    latest = {e.detail["photo_id"]: e for e in store.state().events
               if e.org_id == org_id and e.action == "class_photo_face_decided" and e.actor_type == "user"
               and e.actor_id is not None and "no_children" in e.detail}
-    empty_by = {key: e.actor_id for key, e in latest.items() if e.detail["no_children"] is True}
-    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
-                                  store.teachers_of(org_id), empty_by)
+    return {key: e.actor_id for key, e in latest.items() if e.detail["no_children"] is True}
 
 
 def publish(user, classroom_id, taken_on, photo_ids):

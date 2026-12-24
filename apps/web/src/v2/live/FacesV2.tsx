@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Check } from "./Icons";
 import { OnState } from "./OnState";
-import { AiLine, Face, thisWeek, useClassId, useKids } from "./media";
+import { AiLine, Face, KidGrid, thisWeek, useClassId, useKids } from "./media";
 import { photoDate } from "@/features/notes/photos/photoDate";
 
 /**
@@ -98,14 +98,7 @@ export default function FacesV2() {
             {other ? (
               <section className="card">
                 <div className="sh"><h2 style={{ fontSize: 15 }}>다른 아이</h2><button type="button" className="cap" onClick={() => setOther(false)}>후보로 돌아가기</button></div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: 10 }}>
-                  {(kids.data ?? []).filter((k) => !cur.candidates.some((c) => c.child_id === k.id)).map((k) => (
-                    <button key={k.id} type="button" disabled={saving} aria-pressed={selected === k.id} onClick={() => setSelected(k.id)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, borderRadius: 12, outline: selected === k.id ? "2px solid var(--blue)" : "none", outlineOffset: 4 }}>
-                      <Face name={k.display_name} photo={k.profile_photo} size={44} />
-                      <span style={{ fontSize: 12, fontWeight: selected === k.id ? 700 : 500 }}>{k.display_name}</span>
-                    </button>
-                  ))}
-                </div>
+                <KidGrid kids={(kids.data ?? []).filter((k) => !cur.candidates.some((c) => c.child_id === k.id))} on={(id) => selected === id} onPick={setSelected} disabled={saving} />
               </section>
             ) : (
               <div className="row" style={{ gap: 8 }}>

@@ -1,0 +1,60 @@
+"""[TEST] 휴대폰 폭 사진 화면: '아이가 있나요?'에 답하면 다시 열어도 남고, '있어요'면 아이를 골라 그 집에 보낼 수 있다."""
+
+import re
+from dataclasses import replace
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from app.core import class_photos as rules, jobs, media
+from app.mock import seed
+from tests.integration.api.test_m732_screens import live as live, private
+from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
+from tests.integration.db.test_class_photos import PHOTO, encoded_photo
+
+ROOT = f"/api/v1/classrooms/{seed.CLASS_STAR}/class-photos"
+
+
+def test_answers_stay_and_picked_child_can_be_sent(live, client, teacher, monkeypatch, tmp_path):
+    page, open_page, writes = live
+    page.set_viewport_size({"width": 390, "height": 844})
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "fixture")
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, run_in="api"))
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [])
+    monkeypatch.setattr(rules.quality, "blur_score", lambda data: 150)
+    today = datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
+    files = [("files", ("[TEST]a.jpg", PHOTO, "image/jpeg")), ("files", ("[TEST]b.png", encoded_photo("PNG"), "image/png"))]
+    made = client.post(ROOT, params={"taken_on": today}, headers=teacher, files=files)
+    assert made.status_code == 201
+    try:
+        check(page, open_page, writes, client)
+    finally:  # 오늘 날짜 사진이라 같은 DB를 쓰는 다음 화면 시험에 섞이지 않게 지운다
+        for photo in made.json()["items"]:
+            client.delete(f"/api/v1/class-photos/{photo['id']}", headers=teacher)
+
+
+def check(page, open_page, writes, client):
+    open_page("teacher", "/teacher/photos")
+    ask = page.get_by_label("얼굴을 찾지 못한 사진")
+    ask.get_by_role("button", name="없어요").first.click()
+    ask.get_by_role("button", name="있어요").click()
+    sheet = page.get_by_role("dialog", name="사진 속 아이 고르기")
+    sheet.get_by_role("button", name="하늘").click()
+    sheet.get_by_role("button", name="1명 저장").click()
+    sheet.wait_for(state="detached")
+    assert [w[0] for w in writes if "/class-photos/" in w[1]] == ["PUT", "PUT"]
+
+    page.reload()  # 화면을 나갔다 와도 서버가 답을 돌려준다
+    ask = page.get_by_label("얼굴을 찾지 못한 사진")
+    ask.get_by_role("button", name=re.compile("아이 없음.*되돌리기")).wait_for()
+    ask.get_by_role("button", name=re.compile("하늘 있음.*되돌리기")).wait_for()
+    assert not ask.get_by_role("button", name="있어요").count()
+    page.get_by_role("group", name="보낼 곳").get_by_role("button", name="가정에 보내기").click()
+    page.get_by_role("dialog", name="가정에 보내기").get_by_role("button", name="다음 · 1장").click()
+    page.get_by_role("button", name="1장 · 1가정에 보내기").click()
+    page.get_by_text("1장을 1가정 앨범에 보냈어요.", exact=True).wait_for()
+    parent = client.post("/api/v1/auth/login", json={"login_id": "parent01", "password": seed.DEMO_PASSWORD}).json()
+    mine = client.get("/api/v1/class-photos", headers={"Authorization": f"Bearer {parent['access_token']}"}).json()
+    tagged = next(w[1].split("/")[-2] for w in writes if w[1].endswith("/children"))
+    assert tagged in [p["id"] for p in mine["items"]]
+    private(page)

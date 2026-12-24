@@ -7,7 +7,7 @@ import { ApiError, api } from "@/api/client";
 import { useCreatePost, usePhotoUrl } from "@/api/feed";
 import { fetchBlobUrl } from "@/api/client";
 import { Back, Check } from "./Icons";
-import { dayLong, thisWeek, useClassId, useKids } from "./media";
+import { dayLong, KidGrid, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import { photoDate } from "@/features/notes/photos/photoDate";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
@@ -22,7 +22,9 @@ import { useSheetBack } from "@/components/useSheetBack";
  * API: GET/POST classrooms/{id}/class-photos(PhotoDay), POST .../class-photos/publish {photo_ids ≤20}(사진에 붙은 아이 가정만),
  *      POST classrooms/{id}/posts(글+파일). 서버에 사진 시각·비슷한 사진 묶음이 없어 시간별 묶음은 넣지 않았다.
  */
-type P = { id: string; status: string; file_url: string; faces?: ViewFace[] };
+type P = { id: string; status: string; file_url: string; faces?: (ViewFace & { det?: number; decided_by?: string | null })[] };
+/** 얼굴을 못 찾은 사진에 선생님이 고른 아이(서버가 얼굴 자리 없이 넣는다: 상자 0) */
+const pickedTag = (f: NonNullable<P["faces"]>[number]) => f.det === 0 && f.box.every((v) => v === 0);
 
 const isPending = (p: P) => p.status !== "published" && p.status !== "removed" && p.status !== "blurry";
 /** 12/23 가정에 아직 안 보낸 사진이 있는 날(최근 7일). 날짜 목록 API가 없어 하루씩 읽는다. 아직 안 보낸 사진이 있는 날만 칩으로, 얼굴 확인이 남은 날은 숫자를 파랑으로 */
@@ -114,10 +116,13 @@ export default function PhotosV2() {
   const isToday = sel === today;
   const selLabel = isToday ? "오늘" : dayLong(sel).replace(/ [월화수목금토일]요일$/, "");
   const pickDay = (d: string) => { const n = new URLSearchParams(sp); if (d === today) n.delete("date"); else n.set("date", d); setSp(n, { replace: true }); };
-  const { day, upload, publish, noChildren, remove } = useClassPhotos(cls, sel);
+  const { day, upload, publish, noChildren, remove, assign, tagChildren } = useClassPhotos(cls, sel);
   const date = sel;
-  /* 12/23 아이 없음 확인: 서버가 확인 여부를 돌려주지 않아 이 화면에서 누른 것만 기억한다(다시 눌러도 같은 결과) */
+  /* 12/24 '아이가 있나요?' 답은 서버가 기억한다(no_children·선생님이 고른 아이·'반 아이 아님'으로 정한 얼굴). empty는 누른 직후 화면 값 */
   const [empty, setEmpty] = useState<Record<string, boolean>>({});
+  const [tagging, setTagging] = useState<string | null>(null);
+  const [tagPick, setTagPick] = useState<string[]>([]);
+  const [tagErr, setTagErr] = useState("");
   const [emptyErr, setEmptyErr] = useState("");
   const kids = useKids();
   const notes = useTodayNotes();
@@ -154,16 +159,34 @@ export default function PhotosV2() {
     if (blurry.includes(p.id)) return { t: "흐림", q: "mute" as Tone };
     if (review.some((r) => r.photo_id === p.id)) return { t: "확인 필요", q: "q" as Tone };
     const w = whoIn(p.id);
-    if (!w.length) return p.status === "processing" ? { t: "정리 중", q: "mute" as Tone } : isToday && faceless.some((x) => x.id === p.id) && empty[p.id] === undefined ? { t: "아이 있나요?", q: "ask" as Tone } : empty[p.id] ? { t: "아이 없음", q: "mute" as Tone } : undefined;
+    if (!w.length) return p.status === "processing" ? { t: "정리 중", q: "mute" as Tone } : faceless.some((x) => x.id === p.id) ? (answer(p) === "empty" ? { t: "아이 없음", q: "mute" as Tone } : isToday ? { t: "아이 있나요?", q: "ask" as Tone } : undefined) : undefined;
     return { t: w.length > 1 ? `${w[0]} 외 ${w.length - 1}` : w[0] };
   };
   const usable = items.filter((p) => p.status !== "failed" && !blurry.includes(p.id));
-  /* 정리가 끝났는데 얼굴을 하나도 못 찾은 사진(서버 check_no_children 조건). 흐린 사진은 어차피 빼므로 묻지 않는다 */
-  const faceless = items.filter((p) => !blurry.includes(p.id) && p.status !== "failed" && p.status !== "processing" && p.status !== "removed" && !(p as { faces?: unknown[] }).faces?.length);
-  const markEmpty = async (id: string, confirmed: boolean) => {
-    setEmptyErr(""); setEmpty((v) => ({ ...v, [id]: confirmed }));
-    try { await noChildren.mutateAsync({ photo: id, confirmed }); }
-    catch { setEmpty((v) => ({ ...v, [id]: !confirmed })); setEmptyErr("저장하지 못했어요. 다시 눌러 주세요."); }
+  /* 정리가 끝났는데 반 아이를 못 찾은 사진: 얼굴이 없거나, 찾은 얼굴이 다 '모르는 얼굴'(확인할 얼굴 없음). 선생님이 고른 아이만 있는 사진도 여기서 되돌린다.
+     흐린 사진은 어차피 빼므로 묻지 않는다. 12/24 QA: 얼굴로 잘못 잡힌 것이 있는 사진·다 '반 아이 아님'으로 한 사진이 '?'로 멈췄다 */
+  const faceless = items.filter((p) => !blurry.includes(p.id) && (p.status === "ready" || p.status === "blurry") && (p.faces ?? []).every((f) => pickedTag(f) || (!f.child_id && f.decision === "unknown")));
+  const tagged = (p: P) => (p.faces ?? []).filter((f) => pickedTag(f) && f.child_id).map((f) => name(f.child_id!)).filter(Boolean);
+  const unknownLeft = (p: P) => (p.faces ?? []).filter((f) => !pickedTag(f) && !f.decided_by);
+  /* 답: kids = 선생님이 아이를 골랐음, empty = 아이 없음(얼굴 없으면 서버 no_children, 얼굴 있으면 다 '반 아이 아님'으로 정함) */
+  const answer = (p: P): "kids" | "empty" | undefined => tagged(p).length ? "kids" : p.faces?.length ? (unknownLeft(p).length ? undefined : "empty") : (empty[p.id] ?? (d?.no_children ?? []).includes(p.id)) ? "empty" : undefined;
+  const markEmpty = async (p: P, confirmed: boolean) => {
+    setEmptyErr("");
+    if (p.faces?.length) { /* 모르는 얼굴만 있는 사진: 얼굴마다 '반 아이 아님'으로 정한다 */
+      try { for (const f of unknownLeft(p)) await assign.mutateAsync({ photo: p.id, face: f.id, child: null }); }
+      catch { setEmptyErr("저장하지 못했어요. 다시 눌러 주세요."); }
+      return;
+    }
+    setEmpty((v) => ({ ...v, [p.id]: confirmed }));
+    try { await noChildren.mutateAsync({ photo: p.id, confirmed }); }
+    catch { setEmpty((v) => ({ ...v, [p.id]: !confirmed })); setEmptyErr("저장하지 못했어요. 다시 눌러 주세요."); }
+    setEmpty((v) => { const n = { ...v }; delete n[p.id]; return n; });
+  };
+  const openTag = (id: string) => { setTagErr(""); setTagPick([]); setTagging(id); };
+  const saveTags = async (id: string, children: string[]) => {
+    setTagErr("");
+    try { await tagChildren.mutateAsync({ photo: id, children }); setTagging(null); }
+    catch (error) { const m = error instanceof ApiError ? error.message : ""; if (tagging) setTagErr(m || "저장하지 못했어요. 다시 눌러 주세요."); else setEmptyErr(m || "저장하지 못했어요. 다시 눌러 주세요."); }
   };
   /* 가정에 보내기 후보: 이름이 붙었고 아직 확인할 얼굴이 없고 안 보낸 사진 */
   const sendable = usable.filter((p) => p.status !== "published" && whoIn(p.id).length > 0 && !review.some((r) => r.photo_id === p.id));
@@ -238,6 +261,7 @@ export default function PhotosV2() {
   const dimIf = (ok: boolean) => (ok ? undefined : { opacity: 0.45 });
 
   useSheetBack(!!sheet, closeSheet);
+  useSheetBack(!!tagging, () => setTagging(null));
   return (
     <>
       <header className="hd">
@@ -260,7 +284,7 @@ export default function PhotosV2() {
         </section>
 
         <section ref={destinationRef} className="card tight" aria-label="사진 올리는 순서" style={{ gap: 0, paddingTop: 2, paddingBottom: 2, scrollMarginTop: 12, boxShadow: destinationStep && currentStep === 3 ? "inset 0 0 0 2px var(--blue)" : undefined }}>
-          <Step n={1} title="확인하기" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? (isToday ? "사진을 올리면 포토 에이전트가 아이별로 나눠요" : "사진을 올린 뒤 확인해요") : processing ? `${AGENT.photo}가 얼굴을 살펴보고 있어요` : review.length || faceless.length ? [review.length ? `이름 확인할 얼굴 ${review.length}개` : "", isToday && faceless.length ? `얼굴을 찾지 못한 사진 ${faceless.length}장` : ""].filter(Boolean).join(" · ") : "확인을 마쳤어요"} />
+          <Step n={1} title="확인하기" state={!items.length ? "wait" : processing || review.length ? "now" : "done"} note={!items.length ? (isToday ? "사진을 올리면 포토 에이전트가 아이별로 나눠요" : "사진을 올린 뒤 확인해요") : processing ? `${AGENT.photo}가 얼굴을 살펴보고 있어요` : review.length || faceless.length ? [review.length ? `이름 확인할 얼굴 ${review.length}개` : "", isToday && faceless.length ? `아이를 찾지 못한 사진 ${faceless.length}장` : ""].filter(Boolean).join(" · ") : "확인을 마쳤어요"} />
           {isToday && !items.length && <button type="button" className="b1" style={{ margin: "0 0 12px" }} onClick={() => setPickOpen(true)}>사진 올리기</button>}
           {isToday && failed.length > 0 && !processing && <button type="button" className="btn" style={{ margin: "0 0 12px" }} onClick={() => setPickOpen(true)}>정리 못한 사진 다시 올리기</button>}
           {!processing && (review.length > 0 || (isToday && faceless.length > 0)) && (
@@ -278,21 +302,22 @@ export default function PhotosV2() {
                 <div aria-label="얼굴을 찾지 못한 사진" style={{ display: "grid", gap: 8 }}>
                   <div>
                     <p style={{ fontSize: 15, fontWeight: 700 }}>이 사진들에 아이가 있나요? <span className="num">{faceless.length}</span>장</p>
-                    <p className="cap" style={{ marginTop: 2 }}>얼굴을 찾지 못했어요. 아이가 없는 사진만 알림장 초안에 쓸 수 있어요. 안 골라도 보낼 수 있어요.</p>
+                    <p className="cap" style={{ marginTop: 2 }}>반 아이를 찾지 못했어요. 아이가 있으면 골라 주세요, 그 집에 보낼 수 있어요. 아이가 없는 사진만 알림장 초안에 쓸 수 있어요.</p>
                   </div>
                   <div className="fgrid">
                     {faceless.map((p) => {
-                      const on = !!empty[p.id];
+                      const a = answer(p);
                       return (
                         <div key={p.id} style={{ display: "grid", gap: 6 }}>
                           <Thumb p={p} onClick={() => setView(items.indexOf(p))} />
-                          {empty[p.id] === undefined ? (
+                          {a === undefined ? (
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-                              <button type="button" className="btn sm" style={{ padding: 0 }} onClick={() => setEmpty((v) => ({ ...v, [p.id]: false }))}>있어요</button>
-                              <button type="button" className="btn sm" style={{ padding: 0 }} onClick={() => markEmpty(p.id, true)}>없어요</button>
+                              <button type="button" className="btn sm" style={{ padding: 0 }} onClick={() => openTag(p.id)}>있어요</button>
+                              <button type="button" className="btn sm" style={{ padding: 0 }} onClick={() => markEmpty(p, true)}>없어요</button>
                             </div>
                           ) : (
-                            <button type="button" className="btn sm" style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", color: "var(--ink2)" }} onClick={() => (on ? markEmpty(p.id, false) : setEmpty((v) => { const n = { ...v }; delete n[p.id]; return n; }))}><span aria-hidden="true">↺ </span>{on ? "아이 없음" : "아이 있음"}<span className="sr-only">, 눌러서 되돌리기</span></button>
+                            /* 되돌리기: 고른 아이는 떼고, 아이 없음은 얼굴 없는 사진이면 취소·얼굴 있는 사진이면 아이 고르기로 */
+                            <button type="button" className="btn sm" style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", color: "var(--ink2)" }} onClick={() => (a === "kids" ? saveTags(p.id, []) : p.faces?.length ? openTag(p.id) : markEmpty(p, false))}><span aria-hidden="true">↺ </span>{a === "kids" ? `${names3(tagged(p))} 있음` : "아이 없음"}<span className="sr-only">, 눌러서 되돌리기</span></button>
                           )}
                         </div>
                       );
@@ -338,6 +363,22 @@ export default function PhotosV2() {
       </main>
 
       {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} date={date === today ? undefined : date} remove={removePhoto} />}
+      {tagging && (
+        <>
+          <div className="scrim" onClick={() => setTagging(null)} />
+          <div className="sheet" role="dialog" aria-label="사진 속 아이 고르기" style={{ maxHeight: "92%", overflow: "auto" }}>
+            <span className="grab" />
+            <div className="row" style={{ gap: 6, alignItems: "center", flex: "none" }}>
+              <div className="f1"><p className="hl dp" style={{ fontSize: 19 }}>사진 속 아이 고르기</p><p className="cap">고른 아이 집에 이 사진을 보낼 수 있어요</p></div>
+              <button type="button" aria-label="닫기" onClick={() => setTagging(null)} style={{ fontSize: 24, lineHeight: 1, width: 36, flex: "none" }}>×</button>
+            </div>
+            {items.find((p) => p.id === tagging) && <div style={{ width: 140, flex: "none" }}><Thumb p={items.find((p) => p.id === tagging)!} /></div>}
+            <KidGrid kids={kids.data ?? []} on={(id) => tagPick.includes(id)} onPick={(id) => setTagPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]))} disabled={tagChildren.isPending} />
+            {tagErr && <p role="alert" className="cap" style={{ color: "#B42318", fontWeight: 700 }}>{tagErr}</p>}
+            <button type="button" className="b1" style={{ flex: "none", ...dimIf(tagPick.length > 0 && !tagChildren.isPending) }} disabled={!tagPick.length || tagChildren.isPending} onClick={() => saveTags(tagging, tagPick)}>{tagChildren.isPending ? "저장하는 중" : tagPick.length ? `${tagPick.length}명 저장` : "아이를 골라 주세요"}</button>
+          </div>
+        </>
+      )}
       {pickOpen && <RecordSheet start="photo" date={date} onClose={() => setPickOpen(false)} />}
       {past && <PhotoViewer photos={past.photos} start={past.i} onClose={() => setPast(null)} name={name} date={past.date} remove={async (id) => { await removePhoto(id); setPast((v) => (v ? { ...v, photos: v.photos.filter((x) => x.id !== id) } : v)); }} />}
       {sheet && (

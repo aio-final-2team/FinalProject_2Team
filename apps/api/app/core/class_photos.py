@@ -120,7 +120,7 @@ def photo_view(photo, face_rows=(), *, parent=False):
     return view
 
 
-def day_view(photos, face_rows):
+def day_view(photos, face_rows, empty=()):
     items = [photo_view(p, [f for f in face_rows if f["photo_id"] == p["id"]]) for p in photos]
     groups, review, unclassified = {}, [], []
     for photo in items:
@@ -132,12 +132,35 @@ def day_view(photos, face_rows):
             unclassified.append(photo["id"])
     return {"items": items, "children": [{"child_id": c, "photo_ids": ids} for c, ids in groups.items()],
             "blurry": [p["id"] for p in items if p["status"] == "blurry"], "review": review,
-            "unclassified": unclassified}
+            "unclassified": unclassified,
+            "no_children": [p["id"] for p in items if not p["faces"] and str(p["id"]) in set(map(str, empty))]}
 
 
 def check_no_children(photo, face_rows):
     if photo["status"] in ("processing", "failed") or face_rows:
         raise ApiError(409, "INVALID_TRANSITION", problem="정리가 끝나고 얼굴을 찾지 못한 사진만 확인할 수 있어요.")
+
+
+# 얼굴을 못 찾은 사진에 선생님이 고른 아이예요. 얼굴 자리 없이(상자 0) 얼굴 표에 넣어서
+# 가정에 보내기·알림·동의 철회·퇴소 지우기가 얼굴로 찾은 아이와 같은 길을 타요.
+NO_BOX = [0, 0, 0, 0]
+
+
+def picked_by_teacher(face):
+    return face["det"] == 0 and list(face["box"]) == NO_BOX
+
+
+def check_children_tag(photo, face_rows):
+    """사진 AI가 아이를 찾았거나 확인할 얼굴이 남은 사진에는 손으로 더하지 않아요. 그 얼굴에서 정해요."""
+    if photo["status"] not in ("ready", "blurry") or any(
+            not picked_by_teacher(f) and (f["child_id"] or f["decision"] == "ambiguous") for f in face_rows):
+        raise ApiError(409, "INVALID_TRANSITION", problem="사진 속 얼굴에서 아이를 정해 주세요.")
+
+
+def teacher_tags(photo, child_ids, user_id, now):
+    return [{"id": uuid4(), "org_id": photo["org_id"], "photo_id": photo["id"], "box": NO_BOX, "det": 0.0,
+             "embedding": None, "decision": "auto", "candidates": [], "child_id": child,
+             "decided_by": user_id, "decided_at": now} for child in dict.fromkeys(child_ids)]
 
 
 def automatic_tags_trusted(roster, eligible, gallery_children):

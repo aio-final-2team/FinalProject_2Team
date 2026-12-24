@@ -47,6 +47,19 @@ export function Face({ name, photo, size = 36 }: { name: string; photo?: Profile
 }
 
 export type Kid = { id: string; display_name: string; profile_photo?: ProfilePhoto };
+/** 반 아이 고르기 격자(얼굴 확인의 '다른 아이'와 사진의 '아이가 있어요'가 같이 쓴다) */
+export function KidGrid({ kids, on, onPick, disabled }: { kids: Kid[]; on: (id: string) => boolean; onPick: (id: string) => void; disabled?: boolean }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: 10 }}>
+      {kids.map((k) => (
+        <button key={k.id} type="button" disabled={disabled} aria-pressed={on(k.id)} onClick={() => onPick(k.id)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, borderRadius: 12, outline: on(k.id) ? "2px solid var(--blue)" : "none", outlineOffset: 4 }}>
+          <Face name={k.display_name} photo={k.profile_photo} size={44} />
+          <span style={{ fontSize: 12, fontWeight: on(k.id) ? 700 : 500 }}>{k.display_name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 /** 담임 반 id(세션). 맡은 반이 없는 선생님(보조 교사)은 "" — 반 자료를 부르지 않고 NoClass를 보여 준다.
     12/24 QA: 예전엔 없는 반 번호로 불러 화면마다 다른 오류("불러오지 못했어요"·"담임 반만 볼 수 있어요")가 떴다 */
 export const useClassId = () => useSession().user?.classroom_ids?.[0] ?? "";

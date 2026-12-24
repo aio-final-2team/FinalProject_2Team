@@ -7610,6 +7610,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/class-photos/{photo_id}/children:
+    put:
+      tags:
+      - 교사 사진 정리
+      summary: Set Children
+      description: 얼굴을 찾지 못한 사진에 선생님이 고른 아이를 붙이거나(빈 목록이면) 떼요. 그 아이 가정에 보낼 수 있어요.
+      operationId: set_children_api_v1_class_photos__photo_id__children_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoChildren'
+      responses:
+        '204':
+          description: Successful Response
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/classrooms/{classroom_id}/class-photos/publish:
     post:
       tags:
@@ -7758,7 +7814,8 @@ paths:
       tags:
       - 상담 기록
       summary: 상담 음성 분석 접수 (FR-18)
-      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로 올려요
+      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로
+        올려요
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -13499,6 +13556,20 @@ components:
       required:
       - phone_token
       title: PhoneVerifyOut
+    PhotoChildren:
+      properties:
+        child_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 20
+          title: Child Ids
+      additionalProperties: false
+      type: object
+      required:
+      - child_ids
+      title: PhotoChildren
     PhotoDay:
       properties:
         items:
@@ -13528,6 +13599,13 @@ components:
             format: uuid
           type: array
           title: Unclassified
+        no_children:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: No Children
+          description: 얼굴을 못 찾았고 선생님이 '아이 없음'으로 답한 사진
       type: object
       required:
       - items

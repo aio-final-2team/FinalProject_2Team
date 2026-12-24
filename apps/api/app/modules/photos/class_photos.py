@@ -382,7 +382,8 @@ def day(user, classroom_id, taken_on):
         rows = [dict(r) for r in connection.execute(text("""SELECT * FROM class_photos
             WHERE org_id=:org AND classroom_id=:class AND taken_on=:day AND status<>'removed' ORDER BY created_at,id"""),
             {"org": user.org_id, "class": classroom_id, "day": taken_on}).mappings()]
-        return rules.day_view(rows, faces_of(connection, user.org_id, [p["id"] for p in rows]))
+        ids = [p["id"] for p in rows]
+        return rules.day_view(rows, faces_of(connection, user.org_id, ids), empty_by(connection, user.org_id, ids))
 
 
 def reread(user, photo_id, face_id, child_id):
@@ -457,21 +458,44 @@ def confirm_no_children(user, photo_id, confirmed):
         record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
 
 
+def set_children(user, photo_id, child_ids):
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        photo = checked(connection, user, photo_id, teacher=True)
+        rows = faces_of(connection, user.org_id, [photo_id])
+        rules.check_children_tag(photo, rows)
+        children, consented = context(connection, user.org_id)
+        for child_id in child_ids:
+            rules.check_child(child_id, photo, children, consented)
+        connection.execute(text("DELETE FROM class_photo_faces WHERE org_id=:org AND id=ANY(:ids)"),
+                           {"org": user.org_id, "ids": [f["id"] for f in rows if rules.picked_by_teacher(f)]})
+        for face in rules.teacher_tags(photo, child_ids, user.id, datetime.now(UTC)):
+            connection.execute(text("""INSERT INTO class_photo_faces
+                (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id,decided_by,decided_at)
+                VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,NULL,:decision,'[]',:child_id,:decided_by,:decided_at)
+            """), {**face, "box": json.dumps(face["box"])})
+        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id),
+               child_ids=[str(c) for c in dict.fromkeys(child_ids)])
+
+
 def photo_send_check(connection, org_id, classroom_id, photo_ids):
     children, face_consented = context(connection, org_id)
     ai_children = ai_consented_children(connection, org_id)
     gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
                                      {"org": org_id}))
-    # 먼저 최신 결정을 고른 뒤 취소 여부를 봐야 이전 확인이 되살아나지 않아요.
+    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
+                                  teachers_of(org_id, connection=connection), empty_by(connection, org_id, photo_ids))
+
+
+def empty_by(connection, org_id, photo_ids):
+    """'아이 없음'으로 답한 사진과 답한 사람이에요. 먼저 최신 결정을 고른 뒤 취소 여부를 봐야 이전 확인이 되살아나지 않아요."""
     rows = connection.execute(text("""
         SELECT DISTINCT ON (detail->>'photo_id') detail->>'photo_id', detail->'no_children', actor_id
         FROM events WHERE org_id=:org AND action='class_photo_face_decided' AND actor_type='user'
           AND actor_id IS NOT NULL AND detail ? 'no_children' AND detail->>'photo_id'=ANY(:ids)
         ORDER BY detail->>'photo_id', id DESC
     """), {"org": org_id, "ids": [str(key) for key in photo_ids]})
-    empty_by = {key: actor for key, confirmed, actor in rows if confirmed is True}
-    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
-                                  teachers_of(org_id, connection=connection), empty_by)
+    return {key: actor for key, confirmed, actor in rows if confirmed is True}
 
 
 def publish(user, classroom_id, taken_on, photo_ids):
