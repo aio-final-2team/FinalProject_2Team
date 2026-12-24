@@ -8,6 +8,7 @@ import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
 import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
+import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
@@ -411,11 +412,11 @@ export function BusyV2() {
 /* ── 알림 (기존 NotificationList). GET /notifications, 열면 읽음 POST /notifications/{id}/read. 가는 곳은 팀 알림 화면과 같은 규칙 ── */
 export function notificationPath(n: Notification) {
   if (n.kind === "class_photo_failed") return failedPhotoPath(n);
-  if (n.kind === "care_requested" || n.kind === "cancelled") return "/teacher/care";
+  if (n.kind === "care_requested" || n.kind === "cancelled" || n.kind === "care_handled") return "/teacher/care"; /* care_handled: 원장님이 처리한 요청도 돌봄 화면에서 본다 */
   /* 상담 취소는 받은함이 아니라 그 상담 화면으로(서버가 취소 사유와 다시 잡기 상태를 거기서 준다) */
   if (n.kind === "consultation_cancelled" && n.request_id) return `/teacher/consults/${n.request_id}`;
   /* 12/22 성주: 상담 종료 임박·늦어짐은 받은함이 아니라 상담 화면으로 */
-  if ((n.kind === "consultation_ending" || n.kind === "consultation_delayed") && n.request_id) return `/teacher/consults/${n.request_id}`;
+  if ((n.kind === "consultation_ending" || n.kind === "consultation_delayed" || n.kind === "consultation_starting") && n.request_id) return `/teacher/consults/${n.request_id}`;
   if (n.subject_type === "daily_note") return "/teacher/notes/past";
   if (n.subject_type === "card" && n.subject_id) return `/teacher/inbox/${n.subject_id}`;
   return "/teacher/inbox";
@@ -430,6 +431,7 @@ export function NotificationsV2() {
     if (!n.read_at) read.mutate(n.id);
     nav(notificationPath(n));
   };
+  usePushOpen(q, open);
   return (
     <>
       <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />

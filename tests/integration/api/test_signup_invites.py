@@ -298,6 +298,11 @@ def test_signup_invites_duplicate_request_and_decision(client, director, invite_
         error(client.post(BASE + f"/join-requests/{pending['id']}/{again}", headers=director), 409, "JOIN_ALREADY_DECIDED")
     assert len(backend.accounts.memberships(UUID(account["account"]["id"]))) == int(approve)
     assert len([e for e in rows(invite_backend, "events") if e["action"] == "join_" + ("approved" if approve else "rejected")]) == 1
+    # 승인하면 그 보호자에게만 "아이와 연결됐어요" 한 줄, 거절은 원의 사용자가 없어 알림이 없어요.
+    members = {m.user_id if hasattr(m, "user_id") else m["user_id"]
+               for m in backend.accounts.memberships(UUID(account["account"]["id"]))}
+    approved = [n for n in rows(invite_backend, "notifications") if n["kind"] == "join_approved"]
+    assert [str(n["recipient_id"]) for n in approved] == [str(m) for m in members]
     if not approve:
         error(join(client, account, sent["dev_code"], child_birth_date=BIRTH), 409, "JOIN_ALREADY_REQUESTED")
         sent_again = invite(client, director, kind="guardian", child_id=pending["child_id"], relation="mother")

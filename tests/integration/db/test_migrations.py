@@ -23,9 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0062"
-# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 68, "triggers": 4, "foreign_keys": 154, "columns": 670}
+HEAD_REVISION = "0066"
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 69, "triggers": 4, "foreign_keys": 156, "columns": 677}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
 
@@ -410,7 +410,9 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
         events_before = connection.execute(text("SELECT * FROM events ORDER BY id")).mappings().all()
         notifications_before = connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings().all()
     old_events = [e for e in events_before if e["action"] not in new_actions]
-    old_notifications = [n for n in notifications_before if n["kind"] not in new_kinds]
+    # 0065의 pushed_at은 0011로 내리면 없어지는 칸이라 비교에서 뺀다.
+    old_notifications = [{k: v for k, v in n.items() if k != "pushed_at"} for n in notifications_before
+                         if n["kind"] not in new_kinds]
 
     command.downgrade(alembic_config, "0011")
     with seeded_db.begin() as connection:
@@ -427,7 +429,8 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
                                  {"values": list(new_actions)}) == 0
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind=ANY(:values)"),
                                  {"values": list(new_kinds)}) == 0
-        assert connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings().all() == old_notifications
+        assert [{k: v for k, v in n.items() if k != "pushed_at"} for n in
+                connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings()] == old_notifications
         for table, column, value in (("events", "action", new_actions[0]), ("notifications", "kind", new_kinds[0])):
             with pytest.raises(IntegrityError) as error, connection.begin_nested():
                 connection.execute(text(f"UPDATE {table} SET {column}=:value"), {"value": value})
@@ -437,7 +440,8 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
         assert connection.execute(text("SELECT * FROM events ORDER BY id")).mappings().all() == old_events
-        assert connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings().all() == old_notifications
+        assert [{k: v for k, v in n.items() if k != "pushed_at"} for n in
+                connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings()] == old_notifications
         assert connection.scalar(text("SELECT bool_and(convalidated) FROM pg_constraint "
                                       "WHERE conname IN ('events_action_check','notifications_kind_check')")) is True
         # 새 값이 없는 DB의 downgrade는 제약 검증 상태까지 원래 스키마와 같아요.

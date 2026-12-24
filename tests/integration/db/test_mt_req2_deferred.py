@@ -18,7 +18,8 @@ BEFORE = OPEN - timedelta(minutes=5)
 
 
 def check_deferred(conn, parent_notices=1):
-    notices = conn.execute(text("SELECT * FROM notifications ORDER BY deliver_after")).mappings().all()
+    # 다음 예약의 시작 10분 전 알림(consultation_starting)은 미루지 않는 알림이라 여기서 빼요.
+    notices = conn.execute(text("SELECT * FROM notifications WHERE kind<>'consultation_starting' ORDER BY deliver_after")).mappings().all()
     assert [(n.recipient_id, n.deliver_after) for n in notices] == [
         *[(seed.PARENT, BEFORE)] * parent_notices, (seed.TEACHER, OPEN)]
     rows = conn.execute(text("SELECT * FROM events WHERE action='notification_deferred'")).mappings().all()
@@ -45,7 +46,7 @@ def test_reminder_logs_only_new_delayed_notices(seeded_db):
     first, _ = booking(ctx, OPEN - timedelta(minutes=30))
     booking(ctx, OPEN)
     reminders.report_delay(user(), first, OPEN + timedelta(minutes=15), now=BEFORE)
-    assert reminders.sweep_consultation_notifications(BEFORE) == 3  # 담임·다음 보호자·상담 중인 보호자
+    assert reminders.sweep_consultation_notifications(BEFORE) == 5  # 담임·다음 보호자·상담 중인 보호자 + 다음 예약 시작 10분 전 2개
     assert reminders.sweep_consultation_notifications(BEFORE) == 0
     with seeded_db.connect() as conn:
         check_deferred(conn, parent_notices=2)

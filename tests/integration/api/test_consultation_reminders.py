@@ -70,11 +70,14 @@ def user(uid=seed.TEACHER, role="teacher"):
     return SimpleNamespace(id=uid, org_id=seed.ORG, role=role)
 
 
-def notices(ctx):
+def notices(ctx, starting=False):
+    # 시작 10분 전 알림(consultation_starting)은 따로 봐요. 다른 시험은 종료·지연 알림만 세요.
     if ctx.engine is None:
-        return [n.__dict__ for n in store.state().notifications.values() if n.kind.startswith("consultation_")]
-    with ctx.engine.connect() as c:
-        return [dict(n) for n in c.execute(text("SELECT * FROM notifications WHERE kind LIKE 'consultation_%'" )).mappings()]
+        rows = [n.__dict__ for n in store.state().notifications.values() if n.kind.startswith("consultation_")]
+    else:
+        with ctx.engine.connect() as c:
+            rows = [dict(n) for n in c.execute(text("SELECT * FROM notifications WHERE kind LIKE 'consultation_%' ORDER BY id")).mappings()]
+    return [n for n in rows if (n["kind"] == "consultation_starting") == starting]
 
 
 def test_ending_window_boundary_late_tick_and_repeat(reminders):
@@ -110,7 +113,7 @@ def test_recorded_delay_notifies_teacher_parent_once_and_is_readable_with_scope(
     until = NOW+timedelta(minutes=35)
     reminders.module.report_delay(user(), first, until, now=NOW)
     reminders.module.report_delay(user(), first, until, now=NOW)
-    assert reminders.module.sweep_consultation_notifications(NOW) == 3
+    assert reminders.module.sweep_consultation_notifications(NOW) == 5  # 다음 예약의 시작 10분 전 알림 2개를 더해요
     assert reminders.module.sweep_consultation_notifications(NOW+timedelta(seconds=30)) == 0
     rows = [n for n in notices(reminders) if n["request_id"] == target]
     assert {n["recipient_id"] for n in rows} == {seed.TEACHER, seed.PARENT}
@@ -119,7 +122,8 @@ def test_recorded_delay_notifies_teacher_parent_once_and_is_readable_with_scope(
     for auth, expected in ((parent, 1), (teacher, 1), (parent_other, 0)):
         response = client.get(BASE+"/notifications", headers=auth)
         assert response.status_code == 200, response.text
-        received = [n for n in response.json()["items"] if n["request_id"] == str(target)]
+        received = [n for n in response.json()["items"] if n["request_id"] == str(target)
+                    and n["kind"] != "consultation_starting"]
         assert len(received) == expected
         if received:
             nid = received[0]["id"]
@@ -159,7 +163,7 @@ def test_delay_uses_revised_end_for_reminder_and_no_free_slot_fallback(reminders
     _, target = booking(reminders, NOW+timedelta(minutes=10))
     reminders.module.report_delay(user(), first, (NOW+timedelta(minutes=40)).astimezone(timezone.utc), now=NOW)
     monkeypatch.setattr(reminders.module, "alternatives", lambda *args: [])
-    assert reminders.module.sweep_consultation_notifications(NOW) == 3
+    assert reminders.module.sweep_consultation_notifications(NOW) == 5  # 다음 예약의 시작 10분 전 알림 2개를 더해요
     assert all("가능한 대체 시간이 없어" in n["body"] for n in notices(reminders) if n["request_id"] == target)
     reminders.module.sweep_consultation_notifications(NOW+timedelta(minutes=30))
     assert any(n["kind"] == "consultation_ending" and "10:00" in n["body"] for n in notices(reminders))
@@ -221,7 +225,7 @@ def test_extended_delay_replaces_old_alternatives_once(reminders, old_status):
     now = NOW.replace(hour=14, minute=20)
     sweep = reminders.module.sweep_consultation_notifications
     reminders.module.report_delay(user(), first, now.replace(hour=14, minute=50), now=now)
-    assert sweep(now) == 3
+    assert sweep(now) == 5  # 다음 예약의 시작 10분 전 알림 2개를 더해요
     if reminders.engine:
         with reminders.engine.begin() as c:
             c.execute(text("UPDATE notifications SET status=:status,sent_at=CASE WHEN :status='sent' THEN :now END "
@@ -251,7 +255,7 @@ def test_unchanged_delay_ending_does_not_supersede_alternatives(reminders, old_s
     booking(reminders, NOW+timedelta(minutes=10))
     until = NOW+timedelta(minutes=35)
     reminders.module.report_delay(user(), first, until, now=NOW)
-    assert reminders.module.sweep_consultation_notifications(NOW) == 3
+    assert reminders.module.sweep_consultation_notifications(NOW) == 5  # 다음 예약의 시작 10분 전 알림 2개를 더해요
     if reminders.engine:
         with reminders.engine.begin() as c:
             c.execute(text("UPDATE notifications SET status=:status,sent_at=CASE WHEN :status='sent' THEN :now END "
@@ -281,7 +285,8 @@ def test_http_delay_generates_alternatives_and_notifications(reminders, client, 
     assert result["affected_bookings"] == 1 and result["booking"]["id"] == str(bid)
     assert result["booking"]["expected_end_at"].endswith("+09:00")
     response = client.get(BASE+"/notifications", headers=parent)
-    rows = [n for n in response.json()["items"] if n["request_id"] == str(target)]
+    rows = [n for n in response.json()["items"] if n["request_id"] == str(target)
+            and n["kind"] != "consultation_starting"]
     assert len(rows) == 1 and rows[0]["kind"] == "consultation_delayed" and "대체 시간 제안:" in rows[0]["body"]
     assert client.post(f"{BASE}/consultations/{bid}/delay", headers=teacher, json=data).json() == result
     assert len(notices(reminders)) == 3
@@ -374,3 +379,38 @@ def test_expired_teacher_assignment_cannot_use_old_card_to_report_delay(reminder
         reminders.module.report_delay(user(), bid, NOW+timedelta(hours=1), now=NOW)
     assert error.value.code == "NOT_FOUND"
     assert not notices(reminders)
+
+
+def starting(ctx):
+    return notices(ctx, starting=True)
+
+
+def test_starting_goes_ten_minutes_before_to_teacher_and_parent_once(reminders):
+    booking(reminders, NOW+timedelta(minutes=15))
+    sweep = reminders.module.sweep_consultation_notifications
+    assert sweep(NOW) == 0 and starting(reminders) == []
+    assert sweep(NOW+timedelta(minutes=5)) == 2
+    assert sweep(NOW+timedelta(minutes=8)) == 0
+    sweep(NOW+timedelta(minutes=16))  # 시작한 뒤에는 새로 만들지 않아요
+    rows = starting(reminders)
+    assert {n["recipient_id"] for n in rows} == {seed.TEACHER, seed.PARENT} and len(rows) == 2
+    assert all(n["deliver_after"] == NOW+timedelta(minutes=5) and "09:35" in n["body"] for n in rows)
+
+
+def test_starting_follows_a_changed_time_and_is_held_when_cancelled(reminders):
+    if reminders.engine is None:
+        pytest.skip("시간 바꾸기·취소 뒤 발송은 DB 발송기로 봐요")
+    from app.modules.notifications import delivery
+    bid, _ = booking(reminders, NOW+timedelta(minutes=5))  # 10분보다 늦게 잡힌 예약은 바로 한 번
+    sweep = reminders.module.sweep_consultation_notifications
+    assert sweep(NOW) == 2
+    with reminders.engine.begin() as c:
+        c.execute(text("UPDATE consultation_bookings SET period=tstzrange(:s,:e,'[)') WHERE id=:id"),
+                  {"id": bid, "s": NOW+timedelta(minutes=40), "e": NOW+timedelta(minutes=70)})
+    assert sweep(NOW+timedelta(minutes=1)) == 0 and delivery.deliver_pending(NOW+timedelta(minutes=1)) == 0
+    assert {n["status"] for n in starting(reminders)} == {"held"}  # 옛 시각 알림은 안 가요
+    assert sweep(NOW+timedelta(minutes=31)) == 2
+    with reminders.engine.begin() as c:
+        c.execute(text("UPDATE consultation_bookings SET status='cancelled' WHERE id=:id"), {"id": bid})
+    assert delivery.deliver_pending(NOW+timedelta(minutes=31)) == 0
+    assert sorted(n["status"] for n in starting(reminders)) == ["held"] * 4

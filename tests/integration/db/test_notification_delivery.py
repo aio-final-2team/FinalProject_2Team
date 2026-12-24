@@ -219,7 +219,7 @@ def test_retry_column_backfills_existing_notification_and_round_trips(seeded_db,
         """), {"org": seed.ORG, "user": seed.PARENT}).mappings().one())
     command.upgrade(alembic_config, "head")
     row = notice(seeded_db, old["id"])
-    assert row.pop("next_attempt_at") is not None and row == old
+    assert row.pop("next_attempt_at") is not None and row.pop("pushed_at") is None and row == old
     command.downgrade(alembic_config, "0004")
     assert notice(seeded_db, old["id"]) == old
     command.upgrade(alembic_config, "head")

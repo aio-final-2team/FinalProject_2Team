@@ -160,3 +160,19 @@ def test_rule_bounds_apply_weekdays_only_on_listed_days():
         at("2026-12-01T12:00:00"), at("2026-12-01T17:00:00"))
     assert rule_bounds(rules, wednesday, at("2026-12-02T09:00:00"), at("2026-12-02T18:00:00")) == (
         at("2026-12-02T10:00:00"), at("2026-12-02T17:00:00"))
+
+
+@pytest.mark.parametrize("start,expected", [
+    ("2026-12-01T08:10:00", "2026-12-01T08:30:00"), ("2026-12-01T08:31:00", "2026-12-01T08:31:00"),
+    ("2026-12-01T12:10:00", "2026-12-01T12:10:00"), ("2026-12-01T18:30:00", "2026-12-01T18:30:00"),
+    ("2026-12-01T19:01:00", "2026-12-02T08:30:00"), ("2026-12-04T21:00:00", "2026-12-07T08:30:00"),
+    ("2026-12-24T21:00:00", "2026-12-28T08:30:00"),
+])
+def test_medication_notices_follow_drop_off_hours_before_quiet_time(monkeypatch, start, expected):
+    monkeypatch.setattr(schedule, "settings", replace(config.settings, holidays=(date(2026, 12, 25),)))
+    quiet = lambda user_id, connection=None: {"quiet_start": "12:00", "quiet_end": "14:00"}  # 담임 방해금지 12~14시
+    assert schedule.deliver_after(at(start), "teacher", request_type="medication", user_id="t", lookup=quiet) == at(expected)
+    late = lambda user_id, connection=None: {"quiet_start": "18:00", "quiet_end": "09:30"}
+    assert schedule.deliver_after(at("2026-12-01T07:00:00"), "teacher", request_type="medication", user_id="t",
+                                  lookup=late) == at("2026-12-01T08:30:00")  # 방해금지 끝이 08:30보다 늦어도 08:30
+    assert schedule.deliver_after(at("2026-12-01T21:00:00"), "teacher", request_type="pickup") == at("2026-12-01T21:00:00")

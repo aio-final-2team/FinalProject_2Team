@@ -110,6 +110,11 @@ export function refreshSession(): Promise<Refreshed | null> {
   return refreshing;
 }
 
+/** 실패해도 상관없는 요청(로그아웃 때 폰 알림 해제). 401이 와도 로그인 만료 처리를 건드리지 않는다 */
+export function sendQuietly(path: string, body: unknown, token: string) {
+  void fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(5_000) }).catch(() => {});
+}
+
 export async function api<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, {

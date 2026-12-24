@@ -136,6 +136,7 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
     connection.execute(text("DELETE FROM child_guardians WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
     connection.execute(text("DELETE FROM user_consents WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
     connection.execute(text("DELETE FROM refresh_tokens WHERE account_id=:account OR user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
+    connection.execute(text("DELETE FROM push_devices WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
     connection.execute(text("UPDATE users SET is_active=false,token_version=token_version+1,last_used_at=NULL WHERE account_id=:account"), key)
     connection.execute(text("DELETE FROM join_requests WHERE account_id=:account"), key)
     connection.execute(text("""UPDATE invites SET revoked_at=coalesce(revoked_at,now()) WHERE used_at IS NULL AND

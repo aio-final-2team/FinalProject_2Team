@@ -19,6 +19,8 @@ class Settings:
     holidays: tuple[date, ...] = ()
     mock_stream_delay_ms: int = 300
     work_hours: tuple[time, time] = (time(9), time(18))
+    # 투약 알림만 이 시간에 바로 가요(등원 08:30 전후 약 봉투 확인). 밖이면 다음 근무일 시작으로 미뤄요.
+    medication_hours: tuple[time, time] = (time(8, 30), time(19))
     immediate_risk_categories: tuple[str, ...] = ("child_safety",)
     media_dir: str = "var/media"
     data_backend: str = "mock"
@@ -115,6 +117,12 @@ def load_settings() -> Settings:
     work_hours = tuple(time.fromisoformat(t) for t in hours.split("-"))
     if work_hours[0] >= work_hours[1]:
         raise ValueError("WORK_HOURS: 시작 < 끝 필요")
+    medication = os.getenv("MEDICATION_HOURS", "08:30-19:00").strip()
+    if not re.fullmatch(r"\d{2}:\d{2}-\d{2}:\d{2}", medication):
+        raise ValueError("MEDICATION_HOURS: HH:MM-HH:MM 필요")
+    medication_hours = tuple(time.fromisoformat(t) for t in medication.split("-"))
+    if medication_hours[0] >= medication_hours[1]:
+        raise ValueError("MEDICATION_HOURS: 시작 < 끝 필요")
     categories = tuple(c.strip() for c in os.getenv("IMMEDIATE_RISK_CATEGORIES", "child_safety").split(","))
     if any(c not in ("child_safety", "staff_attack", "legal_external", "privacy_leak") for c in categories):
         raise ValueError("IMMEDIATE_RISK_CATEGORIES: 긴급 위험 종류 필요")
@@ -131,7 +139,7 @@ def load_settings() -> Settings:
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
         holidays=tuple(date.fromisoformat(d.strip()) for d in os.getenv("HOLIDAYS", "").split(",") if d.strip()),
         mock_stream_delay_ms=max(0, int(os.getenv("MOCK_STREAM_DELAY_MS", "300"))),
-        work_hours=work_hours, immediate_risk_categories=categories,
+        work_hours=work_hours, medication_hours=medication_hours, immediate_risk_categories=categories,
         media_dir=os.getenv("MEDIA_DIR", "var/media"),
         data_backend=backend,
         agent_design=agent_design,

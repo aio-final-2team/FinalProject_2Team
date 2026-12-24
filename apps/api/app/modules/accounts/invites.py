@@ -194,5 +194,9 @@ def decide(user, request_id, approve):
             _used(connection, invite, account["id"], member_id)
         connection.execute(text("UPDATE join_requests SET status=:status,decided_by=:user,decided_at=:at WHERE id=:id"),
                            {"id": request_id, "status": "approved" if approve else "rejected", "user": user.id, "at": signup.now()})
-        _event(connection, user.org_id, user.id, "join_approved" if approve else "join_rejected", join_request_id=request_id)
+        event = _event(connection, user.org_id, user.id, "join_approved" if approve else "join_rejected",
+                       join_request_id=request_id)
+        if approve:
+            # 거절은 그 원의 사용자가 아직 없어서 알림을 만들 수 없어요. 응답 화면이 결과를 보여 줘요.
+            enqueue(connection, event, None, member_id, "join_approved", dedupe_key=f"join_approved:{request_id}")
         return _view(connection, request_id)

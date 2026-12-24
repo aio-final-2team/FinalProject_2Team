@@ -794,7 +794,7 @@ CREATE TABLE notifications (
     recipient_id  uuid NOT NULL,
     request_id    uuid,
     card_id       uuid,
-    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post', 'feed_photo')),  -- 알림장·피드 글·사진
+    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post', 'feed_photo', 'child')),  -- 알림장·피드 글·사진·아이(반 사진 도착)
     subject_id    uuid,
     -- T04 9장 알림 시점 11가지 + 계약표 6장 기본값 2가지(⑥ 상담 시간 잡아 두기 풀림, ⑨ 보류 자동 재개)
     -- T48 상담 예정 종료 10분 전·명시된 지연의 대체 시간 제안 2가지 추가(v0.13)
@@ -805,7 +805,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed','consultation_starting','class_photo_published','join_approved','care_handled')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -818,6 +818,7 @@ CREATE TABLE notifications (
     sent_at       timestamptz,
     read_at       timestamptz,
     next_attempt_at timestamptz NOT NULL DEFAULT now(), -- 노출 시각은 유지하고 다음 발송·재시도를 예약해요.
+    pushed_at     timestamptz,                         -- 휴대폰 알림(FCM)을 맡은 시각(0065). 한 번만 보내요
     FOREIGN KEY (recipient_id, org_id) REFERENCES users(id, org_id),
     FOREIGN KEY (request_id, org_id) REFERENCES requests(id, org_id),
     FOREIGN KEY (card_id, org_id) REFERENCES cards(id, org_id),
@@ -1483,3 +1484,15 @@ CREATE INDEX refresh_tokens_family_idx ON refresh_tokens(family_id);
 CREATE INDEX refresh_tokens_expires_idx ON refresh_tokens(expires_at);
 CREATE INDEX refresh_tokens_user_idx ON refresh_tokens(user_id);
 CREATE INDEX refresh_tokens_account_idx ON refresh_tokens(account_id);
+
+-- 휴대폰 알림을 받을 기기(0065). 토큰은 기기 하나에 하나라 같은 토큰을 다른 사람이 등록하면 그 사람 것으로 옮겨요.
+CREATE TABLE push_devices (
+    token text PRIMARY KEY CHECK (char_length(token) BETWEEN 1 AND 4096),
+    org_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    platform text NOT NULL CHECK (platform IN ('android')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_seen_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (user_id, org_id) REFERENCES users(id, org_id) ON DELETE CASCADE
+);
+CREATE INDEX push_devices_user_idx ON push_devices(user_id, org_id);

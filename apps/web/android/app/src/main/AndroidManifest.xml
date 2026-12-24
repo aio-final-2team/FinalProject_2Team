@@ -32,6 +32,11 @@
 
         </activity>
 
+        <!-- 앱이 꺼져 있을 때 구글이 띄우는 폰 알림의 기본 채널·작은 아이콘·색. 채널은 서버가 보내는 이름(yuchion_default)과 같아야 한다 -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="yuchion_default" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_notify" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_accent" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -59,4 +64,6 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <!-- 앱이 꺼져 있어도 폰에 뜨는 알림. 안드로이드 13부터 허용이 필요하고, 로그인해서 홈에 들어온 뒤 앱이 한 번 묻는다 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

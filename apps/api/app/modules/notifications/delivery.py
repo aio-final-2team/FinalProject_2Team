@@ -1,16 +1,18 @@
-"""앱 안 알림만 발송 처리해요. 행 잠금과 발송 상태를 같은 트랜잭션에 두어요."""
+"""앱 안 알림을 발송 처리해요. 행 잠금과 발송 상태를 같은 트랜잭션에 두고, 휴대폰 알림은 커밋한 뒤에 보내요."""
 
+import logging
 from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
 from app.modules.notifications import guardian_delivery
 from app.core.db import transaction
-from app.core.consultation_alerts import ENDING, EXTENDED, KINDS, alerts, notification_key
-from app.core.schedule import KST, deliver_after
-from app.modules.notifications import audit
+from app.core.consultation_alerts import ENDING, EXTENDED, KINDS, STARTING, alerts, notification_key
+from app.core.schedule import IMMEDIATE_KINDS, KST, deliver_after
+from app.modules.notifications import audit, push
 from app.modules.notifications.notifications import CALENDAR_ACCESS
 
+log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
 RETRY_SECONDS = 60
 
@@ -86,7 +88,7 @@ def deliver_pending(now=None):
                 """), {"id": row["id"]})
                 _failure(connection, row, "RECIPIENT_UNAVAILABLE", row["attempts"])
                 continue
-            after = now if due in (ENDING, EXTENDED) else deliver_after(
+            after = now if due in (ENDING, EXTENDED, STARTING) or row["kind"] in IMMEDIATE_KINDS else deliver_after(
                 now, row["role"], row["risk_level"], row["risk_category"], request_type=row["request_type"],
                 user_id=row["recipient_id"], connection=connection)
             if after > now:
@@ -101,7 +103,7 @@ def deliver_pending(now=None):
             except Exception as error:
                 attempts = row["attempts"] + 1
                 retry_at = now + timedelta(seconds=RETRY_SECONDS * 2 ** (attempts-1))
-                after = retry_at if row["kind"] == ENDING else deliver_after(
+                after = retry_at if row["kind"] in (ENDING, STARTING, *IMMEDIATE_KINDS) else deliver_after(
                     retry_at, row["role"], row["risk_level"], row["risk_category"], request_type=row["request_type"],
                     user_id=row["recipient_id"], connection=connection)
                 code = audit.failure_code(error)
@@ -113,4 +115,9 @@ def deliver_pending(now=None):
                 _failure(connection, row, code, attempts)
                 if attempts < MAX_ATTEMPTS:
                     audit.deferred(connection, row, retry_at, after, attempts)
+    # 커밋한 뒤에 보내요. 구글 호출은 트랜잭션 밖이라 실패해도 앱 안 알림에는 영향이 없어요.
+    try:
+        push.send_recent(now)
+    except Exception as error:
+        log.warning("push skipped error=%s", type(error).__name__)
     return sent
