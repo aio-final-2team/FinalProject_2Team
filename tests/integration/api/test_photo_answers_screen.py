@@ -97,3 +97,21 @@ def test_face_status_says_what_unregistered_children_are_found_with(live):
     open_page("teacher", "/teacher/class-faces")
     page.get_by_text("원에 있는 아이 사진과 선생님이 확인한 얼굴로", exact=False).wait_for()
     private(page)
+
+
+def test_growth_video_made_before_is_there_after_leaving(live):
+    """[TEST] 성장 영상 탭을 새로 열어도(창을 닫았다 열기) 이미 만든 영상을 다시 볼 수 있다."""
+    page, open_page, writes = live
+    page.set_viewport_size({"width": 390, "height": 844})
+    video = dict(id="00000000-0000-4000-8000-00000000e001", child_id=str(seed.CHILD), status="done",
+                 created_at="2026-12-24T03:00:00Z", size_bytes=1000, error=None,
+                 file_url="/api/v1/growth-videos/00000000-0000-4000-8000-00000000e001/file")
+    page.route(re.compile(r"/api/v1/children/[^/]+/growth-videos$"),
+               lambda r: r.fulfill(json={"items": [video]}) if r.request.method == "GET" else r.fallback())
+    page.route(re.compile(r"/api/v1/growth-videos/[^/]+$"), lambda r: r.fulfill(json=video))
+    open_page("parent", "/parent/child")
+    page.get_by_role("tab", name="성장 영상").click()
+    page.get_by_role("button", name="영상 보기").wait_for()
+    assert not page.get_by_role("button", name="성장 영상 만들기").count()
+    assert not any(w[1].endswith("/growth-videos") for w in writes)
+    private(page)

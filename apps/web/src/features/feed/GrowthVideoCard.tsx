@@ -19,6 +19,13 @@ export function GrowthVideoCard({ childId, viewerId, childName }: { childId: str
   const [videoId, setVideoId] = useState(() => {
     try { return sessionStorage.getItem(storageKey); } catch { return null; }
   });
+  /* 12/24 QA: 화면을 나갔다 오면(새 창·앱 다시 열기) 다시 만들어야 했다. 기억한 영상이 없으면 서버에서 이 아이의 가장 최근 영상을 찾는다 */
+  const made = useQuery({
+    queryKey: ["growth-videos", childId],
+    queryFn: () => api<{ items: GrowthVideo[] }>(`/api/v1/children/${encodeURIComponent(childId)}/growth-videos`),
+    enabled: !videoId,
+  });
+  useEffect(() => { const id = made.data?.items[0]?.id; if (!videoId && id) setVideoId(id); }, [made.data, videoId]);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [fileError, setFileError] = useState(false);
   const [fileLoading, setFileLoading] = useState(false);
@@ -63,7 +70,7 @@ export function GrowthVideoCard({ childId, viewerId, childName }: { childId: str
       {fileError && <p role="alert" className="text-footnote text-danger">영상을 열지 못했어요. 다시 시도해 주세요.</p>}
     </div>}
     {(status === "failed" || status === "expired") && <p role="alert" className="mt-3 text-footnote text-ink2">{detail.data?.error ?? "영상을 만들지 못했어요. 다시 만들어 주세요."}</p>}
-    {(!videoId || status === "failed" || status === "expired" || detail.isError) && <Button type="button" size="sm" className="mt-3" loading={create.isPending} onClick={() => create.mutate()}>
+    {((!videoId && !made.isPending) || status === "failed" || status === "expired" || detail.isError) && <Button type="button" size="sm" className="mt-3" loading={create.isPending} onClick={() => create.mutate()}>
       {videoId ? "다시 만들기" : "성장 영상 만들기"}
     </Button>}
     {create.isError && <p role="alert" className="mt-2 text-footnote text-danger">{createError?.status === 422 ? "앨범에 볼 수 있는 사진이 3장 이상 있는지 확인해 주세요." : "영상 만들기를 시작하지 못했어요. 다시 시도해 주세요."}</p>}

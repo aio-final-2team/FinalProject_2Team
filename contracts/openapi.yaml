@@ -8035,6 +8035,53 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
   /api/v1/children/{child_id}/growth-videos:
+    get:
+      tags:
+      - 성장 영상
+      summary: Made
+      description: 이 아이의 가장 최근 영상이에요(없으면 빈 목록). 화면을 나갔다 와도 만든 영상을 다시 열어요.
+      operationId: made_api_v1_children__child_id__growth_videos_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrowthVideos'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
     post:
       tags:
       - 성장 영상
@@ -11392,6 +11439,17 @@ components:
       - status
       - created_at
       title: GrowthVideo
+    GrowthVideos:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/GrowthVideo'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: GrowthVideos
     HidePost:
       properties:
         status:
