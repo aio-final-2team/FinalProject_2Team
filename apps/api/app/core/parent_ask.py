@@ -14,7 +14,6 @@ from agents.dates import WEEKDAYS, dated
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.request_rules import child_harm
 from app.core.schedule import KST
-from app.modules.requests.care_read import READABLE, quoted_values
 
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "parent_ask.md"
 WHATS = ("photos", "supplies", "child_day", "meal", "medication", "pickup", "calendar", "notices",
@@ -89,6 +88,7 @@ def validate(proposal, today, opened=None, text="", previous=()):
         when = _day(raw.get("date"))
         ok = when and today <= when <= today + timedelta(days=SEND_AHEAD_DAYS)
         send = {"type": raw["type"], "date": when.isoformat() if ok else None}
+        from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
         if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
             send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
     urgent = data.get("risk_level") == "urgent" or child_harm(text)
