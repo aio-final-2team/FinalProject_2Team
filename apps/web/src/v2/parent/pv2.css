@@ -1031,3 +1031,6 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .rrow.nline2 .rmain>*{flex-shrink:0}
 .pv2 button.rrow.nline2{height:auto;grid-template-rows:auto}
 .pv2 div.rrow.nline2{display:grid;grid-template-columns:36px minmax(0,1fr) 10px;min-height:60px}
+
+/* 12/24 QA 19번: 나가기 확인 창이 떠 있는 동안 뒤의 화상 화면과 아래 나가기 버튼은 누름을 받지 않는다 */
+.pv2 .ccall:has(>.csheet-bg)>:not(.csheet-bg){pointer-events:none}

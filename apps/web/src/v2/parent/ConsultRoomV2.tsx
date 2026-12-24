@@ -246,9 +246,12 @@ function Call({ requestId, room, start, end, extendedTo, recording, onLeave }: {
 function LeaveSheet({ onLeave, onStay }: { onLeave: () => void; onStay: () => void }) {
   const { closing, close } = useSheetClose(onStay);
   const { panel, grab } = useDragDismiss(close);
+  /* 12/24 QA 19번: 창이 올라오는 동안 누르면 빨간 '나가기' 대신 밑의 '계속하기'가 눌려 창이 닫혔다. 다 올라온 뒤부터 누름을 받는다 */
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const h = window.setTimeout(() => setReady(true), 400); return () => window.clearTimeout(h); }, []);
   return (
-    <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={close}>
-      <section className="csheet" ref={panel} role="dialog" aria-modal="true" aria-labelledby="cleave-t" onClick={(e) => e.stopPropagation()}>
+    <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={ready ? close : undefined}>
+      <section className="csheet" ref={panel} style={ready ? undefined : { pointerEvents: "none" }} role="dialog" aria-modal="true" aria-labelledby="cleave-t" onClick={(e) => e.stopPropagation()}>
         <div className="sgrab" aria-hidden="true" {...grab}><i /></div>
         <h2 id="cleave-t">상담에서 나갈까요?</h2>
         <p>상담이 끝나고 30분까지 다시 들어올 수 있어요.</p>
