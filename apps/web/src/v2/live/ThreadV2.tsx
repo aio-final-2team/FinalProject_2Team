@@ -32,6 +32,8 @@ type Detail = {
   cancellations?: Cancellation[];
   parent_wish?: { text: string; at: string } | null;
   previous_request?: { id: string; type: string; body: string; created_at: string; cancellations: Cancellation[] } | null;
+  /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다(고르지 않았으면 대면) */
+  requested_mode?: "in_person" | "video" | null;
   timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string } | null; created_at: string }[]; // API EventView
 };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
@@ -372,7 +374,7 @@ export default function ThreadV2() {
               {choices.map((c) => (
                 <label key={c.slot_id}>
                   <input type="radio" name="slot" checked={picked === c.slot_id} onChange={() => setSlot(c.slot_id)} style={{ width: 20, height: 20, accentColor: "var(--blue)", flex: "none" }} />
-                  <span className="f1"><b className="num" style={{ fontSize: 15 }}>{slotText(c.period.start, c.period.end)}</b><br /><span className="fn">{c.room}</span></span>
+                  <span className="f1"><b className="num" style={{ fontSize: 15 }}>{slotText(c.period.start, c.period.end)}</b><br /><span className="fn">{d.requested_mode === "video" ? "화상 · 보호자가 화상으로 신청했어요" : c.room ? `${c.room} · 대면` : "대면"}</span></span>
                 </label>
               ))}
             </div>
@@ -445,7 +447,8 @@ export default function ThreadV2() {
                 onChange={(e) => { setEdit(e.target.value); grow(e.target); }}
               />
               {mustEdit ? <button type="button" className="b1 send" onClick={() => barRef.current?.querySelector("textarea")?.focus()}>초안 고쳐 쓰기</button>
-              : <button type="button" className={`b1 send${draft.trim() ? "" : " off"}`} disabled={!draft.trim() || busy} onClick={send}>{busy ? "보내는 중" : "보내기"}</button>}
+              /* 누르는 순간 입력창 포커스가 빠지면 글자판이 내려가며 자리가 움직여 첫 누름이 빗나갔다(12/24 실물 폰). 포커스를 두고 보낸다 */
+              : <button type="button" className={`b1 send${draft.trim() ? "" : " off"}`} disabled={!draft.trim() || busy} onMouseDown={(e) => e.preventDefault()} onClick={send}>{busy ? "보내는 중" : "보내기"}</button>}
             </div>
           </div>
         )}

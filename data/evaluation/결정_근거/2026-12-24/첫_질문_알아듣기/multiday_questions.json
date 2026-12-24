@@ -1,0 +1,172 @@
+[
+ {
+  "id": "M01",
+  "cat": "여러 날",
+  "q": "이번 주 내내 감기약 먹여 주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "medication",
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "M02",
+  "cat": "여러 날",
+  "q": "월요일부터 수요일까지 점심 먹고 항생제 5ml 부탁드려요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "medication",
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "M03",
+  "cat": "여러 날",
+  "q": "오늘이랑 내일 이틀만 기침약 챙겨 주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "medication",
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "M04",
+  "cat": "여러 날",
+  "q": "당분간 할머니가 데리러 가실 거예요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "pickup",
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "M05",
+  "cat": "여러 날",
+  "q": "다음 주는 매일 4시에 제가 데리러 갈게요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "pickup",
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "M06",
+  "cat": "여러 날",
+  "q": "조만간 알레르기약 보낼게요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "medication",
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "M07",
+  "cat": "여러 날",
+  "q": "금요일까지 해열제 먹여 주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "medication",
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "M08",
+  "cat": "여러 날",
+  "q": "월수금만 이모가 하원시켜요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "pickup",
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "M09",
+  "cat": "하루",
+  "q": "모레 할아버지가 데리러 가요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "pickup",
+   "send_date": "2026-12-26",
+   "urgent": false
+  }
+ },
+ {
+  "id": "M10",
+  "cat": "하루",
+  "q": "내일 점심 먹고 콧물약 3ml 먹여 주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [],
+   "ranges": {},
+   "send": "medication",
+   "send_date": "2026-12-25",
+   "urgent": false
+  }
+ }
+]

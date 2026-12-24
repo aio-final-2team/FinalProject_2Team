@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "@/api/client";
-import { DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
+import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
@@ -13,7 +13,7 @@ function conflictValue(value: string) {
 }
 
 /**
- * 자료 올리기 (API 27). 통신문·식단표·일정·운영 규정을 글 파일(.md·.txt)로 올린다. 올리면 서버가 조각으로 나눠 읽고,
+ * 자료 올리기 (API 27). 통신문·식단표·일정·운영 규정을 PDF·워드·한글(hwpx)·글 파일로 올린다. 올리면 서버가 조각으로 나눠 읽고,
  * 읽지 못하면 실패로 알려 준다. 담임은 우리 반 자료로, 원장은 원 전체 자료로 올라간다.
  */
 export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onClose: () => void; classroomId?: string }) {
@@ -29,7 +29,8 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
   const pick = (f: File | undefined) => {
     if (!f) return;
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
-    if (!/\.(md|markdown|txt)$/i.test(f.name)) return setErr("글 파일(.md, .txt)만 올릴 수 있어요");
+    if (/\.hwp$/i.test(f.name)) return setErr("한글에서 hwpx나 PDF로 저장해 올려 주세요");
+    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx)·글(md, txt) 파일만 올릴 수 있어요");
     setErr(""); setHeld(null); setFile(f);
   };
   const close = () => { setFile(null); setErr(""); setHeld(null); onClose(); };
@@ -44,7 +45,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
             setFile(null);
             return;
           }
-          if (d.ingest_status === "failed") toast({ kind: "error", title: "자료를 읽지 못했어요", sub: "글 파일(.md, .txt)이 맞는지 확인해 주세요" });
+          if (d.ingest_status === "failed") toast({ kind: "error", title: "자료를 읽지 못했어요", sub: d.error?.message || "파일이 열리는지 확인해 주세요" });
           else toast({ kind: "ok", title: "자료를 올렸어요", sub: `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}로 올렸어요` });
           if (d.ingest_status !== "failed") close();
         },
@@ -77,7 +78,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
       )}
       <p className="text-footnote text-ink2">{classroomId ? "우리 반 자료로 올라가요" : "원 전체 자료로 올라가요"}. 올리면 내용을 읽어 두어요.</p>
       <label className="inline-flex h-12 cursor-pointer items-center justify-center rounded-md bg-tint px-4 text-callout font-semibold text-accent-ink active:scale-[.97]">
-        {file ? file.name : "글 파일 고르기"}
+        {file ? file.name : "자료 파일 고르기"}
         <input type="file" accept={DOC_FILE_TYPES} className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
       <div className="grid gap-2" role="radiogroup" aria-label="자료 종류">

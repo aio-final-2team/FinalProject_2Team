@@ -108,7 +108,7 @@ def test_broker_failure_marks_note_failed_and_teacher_regenerates_while_request_
         patch.setattr(worker.request_agent, "apply_async", fail)
         anyio.run(tasks)
     with eager_worker.begin() as connection:
-        connection.execute(text("UPDATE requests SET created_at=now()-interval '6 minutes' WHERE id=:id"), {"id": request_id})
+        connection.execute(text("UPDATE requests SET created_at=now()-interval '6 minutes',care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((now()-interval '6 minutes') AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"), {"id": request_id})
         assert connection.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"), {"id": input_id}) == "failed"
         assert connection.execute(text("""
             SELECT e.action,e.detail->>'detected_failure' FROM events e JOIN cards c ON c.id=e.card_id
@@ -251,7 +251,7 @@ def test_queued_request_is_republished_once_then_handed_off_after_five_more_minu
     request_id = request(BackgroundTasks())
     now = datetime.now(KST)
     with eager_worker.begin() as connection:
-        connection.execute(text("UPDATE requests SET created_at=:at WHERE id=:id"),
+        connection.execute(text("UPDATE requests SET created_at=:at,care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((:at) AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"),
                            {"id": request_id, "at": now-timedelta(minutes=6)})
     published = []
     monkeypatch.setattr(jobs, "publish", lambda job, oid: published.append((job, str(oid))))
@@ -382,7 +382,7 @@ def test_api_startup_and_periodic_thread_expire_and_recover_missing_cards(
         monkeypatch.setattr(module, "settings", replace(module.settings, data_backend="db", run_in="api"))
     missing = request(BackgroundTasks())
     with eager_worker.begin() as connection:
-        connection.execute(text("UPDATE requests SET created_at=now()-interval '6 minutes' WHERE id=:id"), {"id": missing})
+        connection.execute(text("UPDATE requests SET created_at=now()-interval '6 minutes',care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((now()-interval '6 minutes') AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"), {"id": missing})
     original, repeated, calls = jobs.run_api_maintenance, Event(), []
     def checked():
         original()

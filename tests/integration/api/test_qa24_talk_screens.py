@@ -456,3 +456,14 @@ def test_teacher_can_reschedule_instead_of_cancelling(thread):
     with page.expect_request(f"**/consultations/{bid}/cancel") as sent:
         page.get_by_role("button", name="다시 잡기", exact=True).click()
     assert sent.value.post_data_json == {"reason": "[TEST] 개학 뒤 편하신 시간으로 다시 잡고 싶어요", "reschedule": True}
+
+
+@pytest.mark.parametrize("mode,shown", [("video", "화상 · 보호자가 화상으로 신청했어요"), (None, "햇살방 · 대면")])
+def test_parent_chosen_consult_mode_shows_before_booking(thread, mode, shown):
+    """보호자가 화상으로 신청했으면 확정 전 시간 줄에 '화상'이 보인다(확정하면 서버가 신청한 방식으로 잡는다)"""
+    data = card(kind="consult_slots", draft={})
+    data["request"].update(type="consultation", status="awaiting_review")
+    data.update(requested_mode=mode, parent_choices=[dict(slot_id=7, period=dict(start=AT.format(0), end=AT.format(1)), room="햇살방",
+                                                       chosen_at=AT.format(0), hold_expires_at=AT.format(1))])
+    page = thread(data)
+    page.get_by_role("radiogroup", name="보호자가 고른 시간").get_by_text(shown, exact=True).wait_for()

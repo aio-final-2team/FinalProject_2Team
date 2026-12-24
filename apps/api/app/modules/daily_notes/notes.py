@@ -123,21 +123,27 @@ def _sync_request(connection, note, req, change="received"):
                request_id=str(req["id"]), care_change=change)
 
 
+def care_day(req):
+    """투약·귀가는 할 날(care_date), 다른 요청은 보낸 날이 그 알림장의 날이에요."""
+    return req.get("care_date") or req["created_at"].astimezone(KST).date()
+
+
 def care_changed(connection, req, change):
     # 첫 초안 INSERT 전에도 입력을 잠가, 저장 직전 요청 조회와 보호자 변경을 직렬화한다.
-    entries = connection.scalars(text("""
-        SELECT i.id FROM daily_note_inputs i WHERE i.org_id=:org AND (
+    day = care_day(req)
+    entries = connection.execute(text("""
+        SELECT i.id,i.note_date FROM daily_note_inputs i WHERE i.org_id=:org AND (
             (i.classroom_id=:class AND i.note_date=:date) OR EXISTS (
                 SELECT 1 FROM daily_notes n WHERE n.input_id=i.id AND n.child_id=:child AND n.status<>'sent'))
         ORDER BY i.id FOR UPDATE
-    """), {"org": req["org_id"], "child": req["child_id"], "class": req["classroom_id"],
-           "date": req["created_at"].astimezone(KST).date()}).all()
-    for entry_id in entries:
+    """), {"org": req["org_id"], "child": req["child_id"], "class": req["classroom_id"], "date": day}).all()
+    for entry_id, note_date in entries:
         for note in connection.execute(text("""
             SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child AND org_id=:org
                 AND status<>'sent' FOR UPDATE
         """), {"input": entry_id, "child": req["child_id"], "org": req["org_id"]}).mappings():
-            _sync_request(connection, note, req, change)
+            # 투약·귀가 줄은 그 일을 할 날의 알림장에만 있어요. 날짜가 옮겨 가면 다른 날 알림장에서는 빼요.
+            _sync_request(connection, note, req, change if note_date == day else "rejected")
 
 
 def request_received(connection, req, event):
@@ -146,7 +152,7 @@ def request_received(connection, req, event):
     entry = connection.execute(text("""
         SELECT * FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:date FOR UPDATE
     """), {"org": req["org_id"], "class": req["classroom_id"],
-           "date": req["created_at"].astimezone(KST).date()}).mappings().one_or_none()
+           "date": care_day(req)}).mappings().one_or_none()
     if entry is None:
         return
     note = connection.execute(text("""
@@ -416,15 +422,14 @@ def pending_medications(connection, org_id, note_date, classroom_id, *, user=Non
         return sum(r["type"] == "medication" and r["status"] in ("received", "assigned")
                    for room in rooms for r in care_requests(
                        connection, review.user_scope(connection, user, room), note_date))
-    start = datetime.combine(note_date, datetime.min.time(), KST)
     return connection.scalar(text("""
         SELECT count(*) FROM requests r
         WHERE r.org_id=:org AND r.type='medication' AND r.status IN ('received','assigned')
           AND (CAST(:class AS uuid) IS NULL OR r.classroom_id=CAST(:class AS uuid))
-          AND r.created_at>=:start AND r.created_at<:start + interval '1 day'
+          AND COALESCE(r.care_date,(r.created_at AT TIME ZONE 'Asia/Seoul')::date)=:day
           AND EXISTS (SELECT 1 FROM child_guardians g
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
-    """), {"org": org_id, "class": classroom_id, "start": start})
+    """), {"org": org_id, "class": classroom_id, "day": note_date})
 
 
 def _check_sources(user, content, child_id, connection):

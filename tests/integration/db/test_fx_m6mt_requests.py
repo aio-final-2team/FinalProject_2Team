@@ -267,7 +267,8 @@ def test_scope_hold_is_per_item(seeded_db, scenario):
     assert not questions
 
 
-def test_secondary_care_is_only_a_review(seeded_db, scenario):
+def test_secondary_care_becomes_its_own_care_request(seeded_db, scenario):
+    """문의에 함께 적은 귀가는 그 아이의 케어 요청(확인 전)이 된다. AI가 적은 다른 아이 ID는 쓰지 않는다(12/24 T3)."""
     create, _, _, _ = scenario
     parts = [X15[1], X15[0]]
     proposal = items(parts)
@@ -275,11 +276,13 @@ def test_secondary_care_is_only_a_review(seeded_db, scenario):
     rid = create(parts, proposal=proposal)
     reply, care = results(seeded_db, rid)
     assert reply.card_id and care.kind == "needs_info" and care.card_id is None
-    assert "할머니" not in care.payload["text"] and "저녁 6시" in care.payload["text"]
+    assert "할머니" not in care.payload["text"] and "오늘 케어" in care.payload["text"]
     with seeded_db.connect() as conn:
         req = commands.get_request(conn, seed.ORG, rid)
         assert (req["type"], req["child_id"], req["care_detail"]) == ("inquiry", seed.CHILD, {})
-        assert not conn.scalar(text("SELECT 1 FROM requests WHERE type='pickup' AND body=:body"), dict(body=X15[0][1]))
+        split = conn.execute(text("SELECT * FROM requests WHERE type='pickup' AND body=:body"),
+                             dict(body=X15[0][1])).mappings().all()
+        assert [(r["child_id"], r["status"]) for r in split] == [(seed.CHILD, "received")]
 
 
 def test_staff_inquiry_with_schedule_keeps_other_job_on_failure(seeded_db, scenario, monkeypatch):
