@@ -478,7 +478,7 @@ def test_requests_use_kst_day_boundaries(db_client, teacher, seeded_db, seconds,
     start = datetime.combine(datetime.now(KST).date(), time.min, KST)
     medication = seed.demo_id("7201")  # GR-01 투약 요청
     with seeded_db.begin() as connection:
-        connection.execute(text("UPDATE requests SET created_at=:at WHERE id=:id"),
+        connection.execute(text("UPDATE requests SET created_at=:at,care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((:at) AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"),
                            {"id": medication, "at": (start + timedelta(seconds=seconds)).astimezone(UTC)})
     draft(db_client, teacher)
     ids = {l["source"]["request_id"] for n in notes(db_client, teacher) for l in n["content"]["items"]}

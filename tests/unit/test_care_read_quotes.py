@@ -58,11 +58,14 @@ def test_sensitive_text_and_overlong_values_are_not_stored():
 
 
 @pytest.mark.parametrize("req_type,detail,expected", [
-    ("medication", {}, list(MED)),
-    ("medication", {"medication_name": "시럽", "medication_dose": " ", "medication_time": "12:30"}, ["medication_dose"]),
+    ("medication", {}, list(MED)),  # 날짜 칸이 생기기 전 요청은 날짜를 읽지 않아요
+    ("medication", {"care_date_source": None}, [*MED, "care_date"]),
+    ("medication", {"medication_name": "시럽", "medication_dose": " ", "medication_time": "12:30", "care_date_source": None}, ["medication_dose", "care_date"]),
     ("medication", {"medication_name": "시럽", "medication_dose": "5ml", "medication_time": "12:30"}, []),
+    ("medication", {"medication_name": "시럽", "medication_dose": "5ml", "medication_time": "12:30",
+                    "care_date_source": "screen"}, []),  # 화면이 고른 날은 읽지 않아요
     ("pickup", {"pickup_name": None, "pickup_relation": None}, ["pickup_name", "pickup_relation"]),
-    ("pickup", {"pickup_guardian_id": "g1", "pickup_name": "[TEST] 김보호", "pickup_relation": None}, []),  # 등록 인계자
+    ("pickup", {"pickup_guardian_id": "g1", "pickup_name": "[TEST] 김보호", "pickup_relation": None, "care_date_source": None}, ["care_date"]),  # 등록 인계자
     ("inquiry", {}, []),
 ])
 def test_only_blank_fields_of_text_only_care_requests_are_read(req_type, detail, expected):

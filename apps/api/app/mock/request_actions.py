@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.care import request_intent
@@ -188,7 +189,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                                                  consult_cancelled=r.id in cancelled),
                     "updated_at": r.updated_at,
                     "next_action": action, "hold_until": store.hold_until_of(r.id),
-                    "child_id": r.child_id, "child_name": _child_name(r)}
+                    "child_id": r.child_id, "child_name": _child_name(r), "care_date": (r.care_date or r.created_at.astimezone(KST).date()) if r.type in CARE_REQUEST_TYPES else None}
         return {"items": [item(r) for r in requests[(page-1)*size:page*size]], "total": len(requests), "page": page, "size": size}
 
 

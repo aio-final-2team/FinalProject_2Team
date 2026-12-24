@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { useCareRequests, type CareItem } from "@/api/care";
+import { careDay, useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
 import { careOrder, careTimeOf, careWhen } from "./CareV2";
 import { Chev } from "./Icons";
@@ -19,7 +19,7 @@ import { isLate } from "./careClock";
  */
 const TYPE = { medication: "투약", pickup: "하원" } as const;
 const openCare = (items?: CareItem[]) =>
-  (items ?? []).filter((c) => c.status === "received" || c.status === "assigned").sort((a, b) => careOrder(a) - careOrder(b)); /* 12/23 오늘 케어 화면과 같은 순서 */
+  (items ?? []).filter((c) => (c.status === "received" || c.status === "assigned") && careDay(c) === new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)).sort((a, b) => careOrder(a) - careOrder(b)); /* 12/23 오늘 케어 화면과 같은 순서 */
 
 export function HomeHeader({ actions }: { actions: React.ReactNode }) {
   const user = useSession().user;
