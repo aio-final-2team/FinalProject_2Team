@@ -416,3 +416,21 @@ def test_later_video_consult_says_which_day_it_opens(thread):
     opens = datetime.now(timezone(timedelta(hours=9))) + timedelta(minutes=3 * 1440 + 20)
     page.get_by_text(re.compile(rf"^{opens.month}월 {opens.day}일\(.\) .*부터 들어갈 수 있어요")).wait_for()
     page.get_by_text("3일 남았어요", exact=True).wait_for()
+
+
+def test_teacher_alerts_say_which_child_and_which_letter(thread):
+    """선생님 알림이 "새 카드가 왔어요"만 줄줄이 뜨던 것: 줄마다 아이·종류·보호자 글 첫 줄이 보인다(12/24 QA)."""
+    page = thread(card(), "/teacher/checks")
+    row = dict(kind="new_card", title="새 카드가 왔어요", body=None, subject_type=None, subject_id=None, read_at=None,
+               deliver_after=AT.format(0))
+    page.route(re.compile(r"/api/v1/notifications\?"), lambda r: r.fulfill(json={"total": 3, "items": [
+        dict(row, id=1, request_id=str(uuid4()), child_name="하늘", request_type="inquiry", request_title="[TEST] 내일 준비물이 뭐예요"),
+        dict(row, id=2, request_id=str(uuid4()), child_name="바다", request_type="medication", request_title="[TEST] 감기약 5ml 부탁드려요"),
+        dict(row, id=3, kind="reassigned", title="요청이 배정됐어요", request_id=None, child_name=None, request_type=None, request_title=None)]}))
+    page.goto("http://localhost/teacher/notifications")
+    rows = page.get_by_role("button", name=re.compile("새 카드가 왔어요|요청이 배정됐어요"))
+    rows.first.wait_for()
+    texts = [rows.nth(i).inner_text() for i in range(rows.count())]
+    assert "하늘 · 문의 · “[TEST] 내일 준비물이 뭐예요”" in texts[0], texts
+    assert "바다 · 투약 · “[TEST] 감기약 5ml 부탁드려요”" in texts[1], texts
+    assert "·" not in texts[2].split("\n")[0], texts

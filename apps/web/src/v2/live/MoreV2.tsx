@@ -10,6 +10,7 @@ import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/acc
 import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
 import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
+import { TYPE_LABEL } from "@/api/requests";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
 import { ALLERGY_RE, dayLong, dayShort, Face, MealImg, thisWeek, useAllergyNames, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
@@ -421,6 +422,9 @@ export function notificationPath(n: Notification) {
   if (n.subject_type === "card" && n.subject_id) return `/teacher/inbox/${n.subject_id}`;
   return "/teacher/inbox";
 }
+/* 12/24 QA: "새 카드가 왔어요"만 줄줄이 떠서 무슨 일인지 몰랐다. 어느 아이·무슨 종류·보호자 글 첫 줄을 같이 보인다(폰 푸시 글은 그대로 고정) */
+const about = (n: Notification) =>
+  [n.child_name, n.request_type && TYPE_LABEL[n.request_type], n.request_title && `“${n.request_title}”`].filter(Boolean).join(" · ");
 export function NotificationsV2() {
   const q = useNotifications();
   const read = useReadNotification();
@@ -442,7 +446,7 @@ export function NotificationsV2() {
             {items.map((i) => (
               <button key={i.id} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => open(i)}>
                 <span style={{ width: 8, height: 8, borderRadius: 4, background: i.read_at ? "transparent" : "var(--blue-fill)", flex: "none" }} />
-                <div className="f1"><p className="t" style={{ fontWeight: i.read_at ? 500 : 700 }}>{i.title}</p>{i.body && <p className="m">{i.body}</p>}</div>
+                <div className="f1"><p className="t" style={{ fontWeight: i.read_at ? 500 : 700 }}>{i.title}</p>{about(i) && <p className="m">{about(i)}</p>}{i.body && <p className="m">{i.body}</p>}</div>
                 <span className="cap num">{kstHm(i.deliver_after)}</span>
               </button>
             ))}

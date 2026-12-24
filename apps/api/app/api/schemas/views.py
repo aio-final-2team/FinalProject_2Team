@@ -313,6 +313,8 @@ class NotificationView(BaseModel):
     read_at: datetime | None
     deliver_after: datetime
     child_name: str | None = None
+    request_type: RequestType | None = Field(default=None, description="요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요")
+    request_title: str | None = Field(default=None, description="요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요")
 
 
 class NotificationList(Page):

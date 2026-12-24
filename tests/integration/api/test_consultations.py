@@ -116,6 +116,8 @@ def test_parent_notification_list_names_the_child_but_push_does_not(client, pare
     items = client.get(f"{BASE}/notifications?size=100", headers=parent).json()["items"]
     booked = [n for n in items if n["kind"] == "consultation_booked" and n["request_id"] == rid]
     assert [n["child_name"] for n in booked] == ["하늘"]
+    # 어느 글의 알림인지도 앱 안 목록에서 알 수 있어요(종류·보호자 글 첫 줄). 푸시는 그대로 고정 글이에요.
+    assert [(n["request_type"], n["request_title"]) for n in booked] == [("consultation", "[TEST] 친구 관계 상담")]
     sent = push.message(booked[0]["id"], "consultation_booked", "consultation", "[TEST] token")["message"]["notification"]
     assert "하늘" not in sent["title"] + sent["body"] and sent["body"] == push.PUSH_BODY
 

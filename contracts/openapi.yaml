@@ -7758,7 +7758,8 @@ paths:
       tags:
       - 상담 기록
       summary: 상담 음성 분석 접수 (FR-18)
-      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로 올려요
+      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로
+        올려요
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -13304,6 +13305,24 @@ components:
           - type: string
           - type: 'null'
           title: Child Name
+        request_type:
+          anyOf:
+          - type: string
+            enum:
+            - inquiry
+            - consultation
+            - complaint
+            - medication
+            - pickup
+          - type: 'null'
+          title: Request Type
+          description: 요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요
+        request_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Title
+          description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요
       type: object
       required:
       - id
