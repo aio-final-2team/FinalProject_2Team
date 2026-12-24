@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
 import { useNotifications, useReadNotification } from "@/api/notifications";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
-import { Ic, Top } from "./ParentV2Layout";
+import { Ic, Top, useBackTo } from "./ParentV2Layout";
 import { useTodayRequests, when } from "./data";
 import { term } from "@/domain/wording";
 import { noMd } from "@/domain/notes";
@@ -72,7 +72,7 @@ export function RequestsV2() {
         {reqs.isPending ? <div className="skel" /> : reqs.isError ? (
           <BState face="sorry"><h3>요청을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
         ) : all.length === 0 ? (
-          <BState face="guide"><h3>아직 보낸 요청이 없어요</h3><p className="muted">상담·문의·민원은 묻고 전하기에서 말하면 선생님께 정리해 전해요.</p></BState>
+          <BState face="guide"><h3>아직 보낸 요청이 없어요</h3><p className="muted">상담·문의·민원은 묻고 전하기에서 말하면 선생님께 정리해 전해요. 하원·투약은 홈에서 볼 수 있어요.</p></BState>
         ) : (
           <>
             {kinds.length > 1 && (
@@ -118,6 +118,7 @@ export function RequestsV2() {
             ) : (
               <button type="button" className="fold" onClick={() => open("past")}><span>지난 기록 {past.length}건</span>{Ic.chev}</button>
             ))}
+            <Link className="fold" to="/parent/all/care-history"><span>하원·투약은 기록에서 볼 수 있어요</span>{Ic.chev}</Link>
             {items.length === 0 && <p className="small" style={{ textAlign: "center" }}>이 종류의 요청은 없어요.</p>}
           </>
         )}
@@ -193,12 +194,13 @@ function RequestPane({ requestId }: { requestId: string }) {
 export function RequestDetailV2() {
   const { requestId = "" } = useParams();
   const [search] = useSearchParams();
+  const from = useBackTo({ to: "", label: "" });
   const fromCareHistory = search.get("from") === "care-history";
   const rd = useRequest(requestId).data;
   const r = rd?.request;
   useReadAnswer(r);
   const care = !!r && CARE.has(r.type);
-  const back = care ? (fromCareHistory ? { to: "/parent/all/care-history", label: "투약·귀가 기록" } : { to: "/parent/home", label: "홈" }) : { to: "/parent/requests", label: "요청" };
+  const back = from.to ? from : care ? (fromCareHistory ? { to: "/parent/all/care-history", label: "투약·귀가 기록" } : { to: "/parent/home", label: "홈" }) : { to: "/parent/requests", label: "요청" };
   const booked = r?.type === "consultation" && !!rd?.consultation?.booking;
   return (
     <div className="teamfit thread detail">

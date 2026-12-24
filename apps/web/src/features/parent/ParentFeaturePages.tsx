@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { ScreenTop } from "@/components/ScreenTop";
 import { StateView } from "@/components/StateView";
+import { useBackTo } from "@/v2/parent/ParentV2Layout";
 import { term } from "@/domain/wording";
 
 type Child = { id: string; display_name: string; profile_photo?: ProfilePhoto };
@@ -51,12 +52,13 @@ export function ParentBusPage() {
     enabled: !!selected,
     refetchInterval: (query) => query.state.data?.running ? 15_000 : false,
   });
+  const back = useBackTo({ to: "/parent/home", label: "홈" });
   const arrived = bus.data?.running && bus.data.status === "arrived";
   const awaitingPosition = bus.data?.running && bus.data.status === "awaiting_position";
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-28 lg:pb-10">
-      <ScreenTop audience="parent" back={{ to: "/parent/home", label: "홈" }} title="통학버스" sub="운행 중일 때 남은 정류장과 도착 예정 시간을 확인해요" />
+      <ScreenTop audience="parent" back={back} title="통학버스" sub="운행 중일 때 남은 정류장과 도착 예정 시간을 확인해요" />
       <QueryState queries={[me]} skeleton={2} errorTitle="아이 정보를 불러오지 못했어요">
         {(me.data?.children.length ?? 0) > 1 && (
           <div className="mb-4 flex gap-2 overflow-x-auto" role="group" aria-label="아이 선택">

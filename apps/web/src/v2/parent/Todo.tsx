@@ -46,7 +46,7 @@ const TYPE_IC: Record<string, keyof typeof Ic> = { inquiry: "tInquiry", consulta
 export const typeIcon = (type: string) => Ic[TYPE_IC[type] ?? "tInquiry"];
 
 /** 요청 한 줄: 종류 아이콘 · 상태 칩 · 시각 · 제목(두 줄까지) */
-export function ReqLine({ r, to, showWhen = true, sel, onPick }: { r: RequestSummary; to?: string; showWhen?: boolean; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
+export function ReqLine({ r, to, showWhen = true, note, sel, onPick }: { r: RequestSummary; to?: string; showWhen?: boolean; note?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
   const me = statusKind(r) === "me";
   return (
     <Link className={`rrow${sel ? " picked" : ""}`} to={to ?? `/parent/requests/${r.id}`} onClick={onPick} aria-current={sel ? "true" : undefined}>
@@ -60,7 +60,7 @@ export function ReqLine({ r, to, showWhen = true, sel, onPick }: { r: RequestSum
           </>
         ) : (
           <>
-            <span className="rmeta"><StatusChip r={r} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}</span>
+            <span className="rmeta"><StatusChip r={r} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}{note && <span className="rwhen">· {note}</span>}</span>
             <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
           </>
         )}
@@ -146,9 +146,9 @@ function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: Request
       <span className="tile-h"><span className={`ric${reqs.length ? " act" : ""}`} aria-hidden="true">{type === "pickup" ? Ic.tPickup : Ic.tMed}</span><b>{label}</b></span>
       {reqs.length ? (
         <>
-          {/* 칸 높이를 맞추려고 두 건까지만. 더 있으면 요청 탭에서 본다 */}
+          {/* 칸 높이를 맞추려고 두 건까지만. 더 있으면 투약·귀가 기록에서 본다 */}
           <div className="tile-lines">{reqs.slice(0, 2).map((r) => <CareLine key={r.id} type={type} r={r} />)}</div>
-          {reqs.length > 2 && <Link className="tile-more" to="/parent/requests">{label} {reqs.length - 2}건 더 보기</Link>}
+          {reqs.length > 2 && <Link className="tile-more" to="/parent/all/care-history">{label} {reqs.length - 2}건 더 보기</Link>}
         </>
       ) : (
         <>

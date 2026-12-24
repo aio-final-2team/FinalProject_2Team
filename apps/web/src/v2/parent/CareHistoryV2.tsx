@@ -19,7 +19,7 @@ async function careHistory() {
 }
 
 export default function CareHistoryV2() {
-  const history = useQuery({ queryKey: ["parent-care-history"], queryFn: careHistory });
+  const history = useQuery({ queryKey: ["my-requests", "care-history"] /* 요청을 취소하면 같이 다시 읽는다(12/24 #740: 취소하고 돌아와도 진행 중이던 것) */, queryFn: careHistory });
   return (
     <>
       <BackTop to="/parent/all" label="전체" title="투약·귀가 기록" />

@@ -10,7 +10,7 @@ import { useSheetBack } from "@/components/useSheetBack";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
 import guideUrl from "@/assets/brand/buddy-guide.svg";
 import doneUrl from "@/assets/brand/buddy-done.svg";
-import { BackTop, Ic } from "./ParentV2Layout";
+import { BackTop, Ic, useBackTo } from "./ParentV2Layout";
 import { useDragDismiss, useSheetClose } from "./motion";
 
 type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null; expected_start_at?: string | null; recording_started_at?: string | null };
@@ -46,7 +46,7 @@ export function ConsultRoomV2() {
   const d = useRequest(requestId).data;
   const b = (d?.consultation?.booking ?? null) as Booking | null;
   const title = d?.request.title ?? "상담";
-  const back = { to: "/parent/consultations", label: "상담" };
+  const back = useBackTo({ to: "/parent/consultations", label: "상담" });
 
   if (!d) return <><BackTop {...back} title="상담" /><main className="body"><div className="skel" /></main></>;
   const st = d.request.status;
