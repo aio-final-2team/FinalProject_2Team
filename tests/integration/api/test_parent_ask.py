@@ -70,8 +70,8 @@ def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
     plan = parent_ask.validate({"look": [{"what": "medication"}], "send": {"type": "pickup", "date": "2026-12-25"}}, TODAY)
     assert plan["look"] == [{"what": "medication", "from": "2026-12-24", "to": "2026-12-24"}]
     assert plan["send"] == {"type": "pickup", "date": "2026-12-25"}
-    hurt = parent_ask.validate({"look": [], "send": None, "risk_level": "normal"}, TODAY, text="[TEST] 원에서 넘어져서 피가 났대요")
-    assert hurt["send"] == {"type": "inquiry", "date": None} and hurt["risk_level"] == "urgent"
+    hurt = parent_ask.validate({"look": [{"what": "child_day"}], "send": None, "risk_level": "normal"}, TODAY, text="[TEST] 원에서 넘어져서 피가 났대요")
+    assert hurt["send"] == {"type": "inquiry", "date": None} and hurt["risk_level"] == "urgent" and hurt["look"] == []
     odd = parent_ask.validate({"look": [{"what": "secrets"}, "x"], "send": {"type": "refund", "date": "2026-12-25"}, "risk_level": "bad"}, TODAY)
     assert odd == {"source": "ai", "look": [], "send": None, "risk_level": "normal"}
     far = parent_ask.validate({"send": {"type": "pickup", "date": "2027-06-01"}}, TODAY)

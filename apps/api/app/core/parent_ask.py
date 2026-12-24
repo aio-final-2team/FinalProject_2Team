@@ -83,8 +83,8 @@ def validate(proposal, today, opened=None, text=""):
         ok = when and today <= when <= today + timedelta(days=SEND_AHEAD_DAYS)
         send = {"type": raw["type"], "date": when.isoformat() if ok else None}
     urgent = data.get("risk_level") == "urgent" or child_harm(text)
-    if urgent and send is None:
-        send = {"type": "inquiry", "date": None}  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요
+    if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
+        look, send = [], send or {"type": "inquiry", "date": None}
     return {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
 
 
