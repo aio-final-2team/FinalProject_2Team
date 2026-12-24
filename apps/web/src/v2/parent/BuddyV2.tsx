@@ -15,7 +15,7 @@ import { kstDate } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { BUDDY, md, useChild, useNotesOn } from "./data";
+import { BUDDY, md, ro, useChild, useNotesOn } from "./data";
 import { dayName, Found, type Plan, type What } from "./BuddyFound";
 
 type Kind = RequestType | "reply";
@@ -36,8 +36,6 @@ const CARE: Partial<Record<Kind, { key: keyof CareInput; label: string; ph: stri
   medication: [{ key: "medication_name", label: "약", ph: "예: 감기 시럽" }, { key: "medication_dose", label: "양", ph: "약 봉투에 적힌 대로" }, { key: "medication_time", label: "시간", ph: "예: 점심 먹은 뒤" }],
   pickup: [{ key: "pickup_name", label: "오는 분", ph: "예: 김미영" }, { key: "pickup_relation", label: "관계", ph: "예: 할머니" }, { key: "pickup_time", label: "시간", ph: "예: 16:30" }],
 };
-/** 받침이 있으면 '으로'(상담·민원·투약), 없으면 '로'(문의·귀가) */
-const ro = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
 /* 자주 쓰는 값은 눌러서 넣는다(12/22 성주 C안). 약의 양은 약 봉투대로 적어야 해서 칩이 없다.
    오는 분은 등록된 인계자를 먼저 보여 주고(고르면 pickup_guardian_id), 관계는 흔한 말만 */
 const QUICK: Partial<Record<keyof CareInput, string[]>> = {
