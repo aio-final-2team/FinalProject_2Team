@@ -122,3 +122,15 @@ export function jitsiRoomUrl(url: string) {
   };
   return `${url}#${Object.entries(cfg).map(([k, v]) => `${k}=${encodeURIComponent(JSON.stringify(v))}`).join("&")}`;
 }
+
+/** 카메라·마이크를 한 번 열어 보고 바로 닫는다. 거부되면 false.
+    화상 방(Jitsi)을 띄우기 전에 불러야 허용 창이 먼저 뜬다. 안 그러면 Jitsi가 먼저 카메라를 열려다 영어 오류 창을 띄운다(12/24 QA) */
+export async function askMedia(): Promise<boolean> {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    s.getTracks().forEach((k) => k.stop());
+    return true;
+  } catch {
+    return false;
+  }
+}
