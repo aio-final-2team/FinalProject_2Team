@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import json
 import time
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from math import isfinite
 from uuid import UUID
 
@@ -23,6 +23,8 @@ from app.modules.feed.feed import record
 from app.modules.orchestration import store
 from app.modules.photos import audit, ports, review
 from app.modules.photos.ports import context as context, lock_org
+
+PHOTO_NOTICE_GAP = timedelta(minutes=10)  # 이 안에 연달아 보낸 반 사진은 알림 한 줄로 묶어요
 
 
 def check_access(user, classroom_id, connection=None):
@@ -499,13 +501,19 @@ def publish(user, classroom_id, taken_on, photo_ids):
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
             {"user": user.id, "org": user.org_id, "ids": photo_ids})
         event = record(connection, user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
-        # 새로 공개한 사진만, 받을 수 있는 집에 아이마다 하루 한 줄 알려요. 숨긴 아이 집에는 가지 않아요.
+        # 새로 공개한 사진만, 받을 수 있는 집에 아이마다 알려요. 숨긴 아이 집에는 가지 않아요.
+        # 10분 안에 연달아 보낸 사진은 한 줄로 묶고, 그 뒤에 보낸 사진은 같은 날이어도 새로 알려요.
         for photo in (dict(p, status="published") for p in photos if p["status"] != "published"):
             for guardian, child in sorted(rules.receivers(photo, faces[photo["id"]], family,
                                                           hidden(photo, faces[photo["id"]])), key=str):
+                day_key = f"class_photo_published:{guardian}:{child}:{taken_on}"
+                if connection.scalar(text("""SELECT 1 FROM notifications WHERE org_id=:org AND recipient_id=:guardian
+                    AND kind='class_photo_published' AND left(dedupe_key,length(:key))=:key AND created_at>:since LIMIT 1"""),
+                        {"org": user.org_id, "guardian": guardian, "key": day_key,
+                         "since": event["created_at"] - PHOTO_NOTICE_GAP}):
+                    continue
                 notifications.enqueue(connection, dict(event, card_id=None), None, guardian, "class_photo_published",
-                                      dedupe_key=f"class_photo_published:{guardian}:{child}:{taken_on}",
-                                      subject_id=child, subject_type="child")
+                                      dedupe_key=f"{day_key}:{event['id']}", subject_id=child, subject_type="child")
     return {"photo_ids": photo_ids}
 
 

@@ -13930,6 +13930,12 @@ components:
           type: string
           format: uuid
           title: Author Id
+        author_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author Label
+          description: '우리 반 글의 글쓴이(예: 하늘이 보호자). 그 반 아이 이름만 써요. 원 소식은 null'
         body:
           type: string
           title: Body
