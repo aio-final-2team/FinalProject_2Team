@@ -271,3 +271,5 @@ BUS_STOPS = [{"id": demo_id(f"e1{i}"), "stop_order": i + 1, "name": name + "(가
              for i, name in enumerate(("가상 정문", "가상 공원", "가상 회관", "가상 놀이터", "가상 광장", "가상 원"))]
 BUS_ASSIGNMENTS = {(CHILD, direction): BUS_STOPS[3]["id"] for direction in ("inbound", "outbound")}
 BUS_ASSIGNMENTS.update({(CHILD_OTHER, d): BUS_STOPS[4]["id"] for d in ("inbound", "outbound")})
+# 바다와 같은 보호자의 다른 반 아이도 같은 원 버스를 타요(반이 달라도 원 버스 하나).
+BUS_ASSIGNMENTS.update({(demo_id("503"), d): BUS_STOPS[2]["id"] for d in ("inbound", "outbound")})

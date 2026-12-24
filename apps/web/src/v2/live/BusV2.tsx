@@ -1,7 +1,8 @@
 /* 통학버스 운행 (12/23 성주: "선생님이 운행을 시작하면 보호자에게 운행이 보여야지").
    흐름은 팀 문서 Docs/Step2/선택기능_화면_연결_안내.md '통학버스(모의 운행)' 그대로: 노선 고르기 → 등원·하원 → 운행 시작 → 운행 중(화면이 열려 있는 동안 폰 위치를 보냄) → 끝내기.
    API: GET /bus/routes, POST /bus/routes/{id}/runs {direction}, POST /bus/runs/{id}/positions {latitude, longitude}, POST /bus/runs/{id}/end.
-   지도·좌표는 그리지 않는다(서버도 보호자에게 좌표를 주지 않음). 지금 운행 중인지 묻는 API가 없어서 시작한 운행은 이 기기에 적어 둔다. */
+   지도·좌표는 그리지 않는다(서버도 보호자에게 좌표를 주지 않음). 지금 운행 중인지는 노선 목록의 running(서버)이 기준이라
+   다른 폰·다른 반 선생님도 같은 운행을 보고, 시작한 선생님은 다른 기기에서도 이어서 운행한다. 이 기기 저장은 화면을 바로 띄우는 용도. */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -11,9 +12,9 @@ import { OnLine, OnState } from "./OnState";
 import { Sheet } from "./ThreadActions";
 
 type Stop = { id: string; name: string; stop_order: number };
-type Route = { id: string; name: string; stops: Stop[] };
 type Dir = "inbound" | "outbound";
 type Run = { id: string; route_id: string; direction: Dir; status: "running" | "ended"; started_at: string; ended_at: string | null; stop_arrivals: Record<string, string> };
+type Route = { id: string; name: string; stops: Stop[]; running?: (Run & { mine: boolean }) | null };
 type Saved = Run & { route_name: string };
 
 const KEY = "v2-bus-run";
@@ -24,10 +25,13 @@ const ago = (t: number, now: number) => { const s = Math.max(0, Math.round((now 
 
 export const readRun = (): Saved | null => { try { const r = JSON.parse(localStorage.getItem(KEY) ?? "null"); return r?.status === "running" ? r : null; } catch { return null; } };
 const saveRun = (r: Saved | null) => { if (r) localStorage.setItem(KEY, JSON.stringify(r)); else localStorage.removeItem(KEY); };
+const useRoutes = () => useQuery({ queryKey: ["v2-bus-routes"], queryFn: () => api<{ items: Route[] }>("/api/v1/bus/routes"), refetchInterval: 30_000 });
 
 /** 홈 맨 위 띠: 운행 중이면 끄는 걸 잊지 않게 */
 export function BusBand() {
-  const [run] = useState(readRun);
+  const routes = useRoutes();
+  const on = routes.data?.items.find((r) => r.running);
+  const run = on ? { ...on.running!, route_name: on.name } : routes.data ? null : readRun();
   if (!run) return null;
   return (
     <Link to="/teacher/bus" className="busband" aria-label={`통학버스 ${DIR[run.direction]} 운행 중, 운행 화면 열기`}>
@@ -41,13 +45,21 @@ export function BusBand() {
 export function BusV2() {
   const [run, setRun] = useState<Saved | null>(readRun);
   const [ended, setEnded] = useState<{ run: Saved; auto: boolean } | null>(null);
-  const routes = useQuery({ queryKey: ["v2-bus-routes"], queryFn: () => api<{ items: Route[] }>("/api/v1/bus/routes"), enabled: !run });
+  const routes = useRoutes();
+  const startedHere = useRef(0); /* 막 시작한 운행을 시작 전 목록으로 끝내지 않게 */
   const [pick, setPick] = useState<string | null>(null);
   const [dir, setDir] = useState<Dir>(() => (new Date().getHours() < 12 ? "inbound" : "outbound"));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const items = routes.data?.items ?? [];
   const chosen = items.find((r) => r.id === (pick ?? (items.length === 1 ? items[0].id : null)));
+  /* 서버가 기준: 다른 기기에서 내가 시작한 운행은 이어 받고, 서버에서 끝난 운행은 이 기기에서도 끝낸다. */
+  useEffect(() => {
+    if (!routes.data) return;
+    const mine = routes.data.items.find((r) => r.running?.mine);
+    if (run && routes.dataUpdatedAt > startedHere.current && !routes.data.items.some((r) => r.running?.id === run.id)) { saveRun(null); setRun(null); setEnded({ run, auto: true }); }
+    else if (!run && mine) { const s = { ...mine.running!, route_name: mine.name }; saveRun(s); setRun(s); }
+  }, [routes.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = async () => {
     if (!chosen) return;
@@ -55,7 +67,7 @@ export function BusV2() {
     try {
       const r = await api<Run>(`/api/v1/bus/routes/${chosen.id}/runs`, { method: "POST", body: JSON.stringify({ direction: dir }) });
       const s = { ...r, route_name: chosen.name };
-      saveRun(s); setRun(s);
+      startedHere.current = Date.now(); saveRun(s); setRun(s);
     } catch (e) {
       setErr(e instanceof ApiError && e.status === 409 ? "이 노선은 이미 운행 중이에요. 다른 선생님이 시작했는지 확인해 주세요." : "운행을 시작하지 못했어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
@@ -70,7 +82,7 @@ export function BusV2() {
         <>
           <main className="main">
             {ended && (
-              <OnState mood="done" title="운행을 마쳤어요" sub={ended.auto ? "10분 동안 위치가 오지 않아 서버가 운행을 끝냈어요. 위치 기록은 지워졌어요." : "위치 기록은 지웠고, 시작·끝·정류장 도착 시각만 남아요."} />
+              <OnState mood="done" title="운행을 마쳤어요" sub={ended.auto ? "다른 기기에서 끝냈거나 10분 동안 위치가 오지 않아 운행이 끝났어요. 위치 기록은 지워졌어요." : "위치 기록은 지웠고, 시작·끝·정류장 도착 시각만 남아요."} />
             )}
             {err403 ? <OnState mood="error" title="운행할 수 있는 권한이 없어요" sub="원에서 운행을 맡은 교직원만 시작할 수 있어요." />
             : routes.isError ? <OnState mood="error" title="노선을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />
@@ -85,7 +97,7 @@ export function BusV2() {
                     {items.map((r) => (
                       <button key={r.id} type="button" role="radio" aria-checked={chosen?.id === r.id} className={`li bopt${chosen?.id === r.id ? " on" : ""}`} onClick={() => setPick(r.id)}>
                         <span className="rd" aria-hidden="true" />
-                        <span className="f1"><b>{r.name}</b><span className="fn">정류장 {r.stops.length}곳 · {r.stops[0]?.name ?? ""}{r.stops.length > 1 ? ` → ${r.stops.at(-1)!.name}` : ""}</span></span>
+                        <span className="f1"><b>{r.name}</b><span className="fn">{r.running ? `다른 선생님이 ${DIR[r.running.direction]} 운행 중이에요 · ${hm(r.running.started_at)} 출발` : `정류장 ${r.stops.length}곳 · ${r.stops[0]?.name ?? ""}${r.stops.length > 1 ? ` → ${r.stops.at(-1)!.name}` : ""}`}</span></span>
                       </button>
                     ))}
                   </div>
@@ -102,7 +114,7 @@ export function BusV2() {
           </main>
           {!!items.length && (
             <div className="bbar">
-              <button type="button" className="b1" disabled={!chosen || busy} onClick={start}>{busy ? "시작하는 중" : chosen ? `${DIR[dir]} 운행 시작` : "노선을 골라 주세요"}</button>
+              <button type="button" className="b1" disabled={!chosen || !!chosen.running || busy} onClick={start}>{busy ? "시작하는 중" : chosen?.running ? "다른 선생님이 운행 중이에요" : chosen ? `${DIR[dir]} 운행 시작` : "노선을 골라 주세요"}</button>
             </div>
           )}
         </>
@@ -112,9 +124,7 @@ export function BusV2() {
 }
 
 function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]; onUpdate: (r: Saved) => void; onEnd: (r: Saved, auto: boolean) => void }) {
-  const stops = (routes.find((r) => r.id === run.route_id)?.stops ?? []).slice().sort((a, b) => a.stop_order - b.stop_order);
-  const all = useQuery({ queryKey: ["v2-bus-routes"], queryFn: () => api<{ items: Route[] }>("/api/v1/bus/routes"), enabled: !stops.length });
-  const path = stops.length ? stops : (all.data?.items.find((r) => r.id === run.route_id)?.stops ?? []).slice().sort((a, b) => a.stop_order - b.stop_order);
+  const path = (routes.find((r) => r.id === run.route_id)?.stops ?? []).slice().sort((a, b) => a.stop_order - b.stop_order);
   const [sentAt, setSentAt] = useState(0);
   const [geo, setGeo] = useState<"wait" | "ok" | "denied" | "none">("wait");
   const [now, setNow] = useState(Date.now());

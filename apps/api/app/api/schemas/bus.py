@@ -26,16 +26,6 @@ class StopOut(PositionIn):
     stop_order: int
 
 
-class RouteOut(BaseModel):
-    id: UUID
-    name: str
-    stops: list[StopOut]
-
-
-class RoutesOut(BaseModel):
-    items: list[RouteOut]
-
-
 class RunOut(BaseModel):
     id: UUID
     route_id: UUID
@@ -44,6 +34,21 @@ class RunOut(BaseModel):
     started_at: datetime
     ended_at: datetime | None
     stop_arrivals: dict[UUID, datetime]
+
+
+class RunningOut(RunOut):
+    mine: bool
+
+
+class RouteOut(BaseModel):
+    id: UUID
+    name: str
+    stops: list[StopOut]
+    running: RunningOut | None = None
+
+
+class RoutesOut(BaseModel):
+    items: list[RouteOut]
 
 
 class BusInactive(BaseModel):
