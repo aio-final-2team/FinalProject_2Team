@@ -30,7 +30,7 @@ from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
 
-from . import conflicts
+from . import conflicts, embedding
 from .calendar import sync_reminders
 from .conflicts import find_conflicts
 from .parsing import NO_HEADING_LOCATION, Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
@@ -134,6 +134,7 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
                 """), {"title": filename, "id": existing, "org": user.org_id}) is not None
     if created:
         run_ingest(existing, data, replaces_document_id, prior_type=old["doc_type"] if old else None)
+        embedding.index_document(existing)
     with transaction() as connection:
         row = _row(connection, user.org_id, existing)
     return row, created
