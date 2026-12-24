@@ -2,16 +2,19 @@
 
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import text
 
 from app.core import users
 from app.mock import seed
 from app.modules.cards import commands as cards
 from app.modules.requests import commands
+from app.modules.requests.events import record
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_intake import dispatches
-from tests.integration.db.test_a_reply import model, run_all
+from tests.integration.db.test_a_reply import EVENT, QUOTE, model, run_all, upload
 from tests.integration.db.test_cards import BASE, auth
+from tests.integration.db.test_reply_owner_turn import _turn
 
 ORG = seed.ORG
 VACATION, CARE = "[TEST] 방학 언제부터예요?", " 맞벌이라 그때 돌봄 되는지도요"
@@ -118,3 +121,166 @@ def test_instruction_stays_when_follow_up_comes_before_any_answer(db_client, see
     detail = _detail(db_client, card["id"])
     assert detail["director_instruction"]["text"] == INSTRUCTION
     assert [e["location"] for e in detail["evidence"]] == ["원장님 지시"]
+
+
+TRIP = f"{EVENT} 준비물이랑 출발 시각 알려 주세요"
+THANKS = "[TEST] 네 감사합니다"
+
+
+class Thanks(Planner):
+    def json(self, system, user):
+        data = super().json(system, user)
+        return dict(data, intent="notice", items=[dict(item, intent="notice") for item in data["items"]])
+
+
+def _write_part(data):
+    """작성 AI 대역. 준비물만 자료에 있어 나머지는 '확인한 뒤 알려 드릴게요'(partial)로 남겨요."""
+    source = next((c for c in data["chunks"] if QUOTE in c["content"]), None)
+    if not source:
+        return dict(text="", evidence=[], no_evidence=True)
+    evidence = [dict(chunk_id=source["chunk_id"], quote=QUOTE)]
+    return dict(text="", evidence=evidence, no_evidence=True, partial=True, conflict=False,
+                facts=[dict(text="물통을 준비해 주세요.", evidence=evidence)], unanswered=["출발 시각"])
+
+
+def _say(client, engine, rid, planner):
+    assert client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
+                       json={"body": planner.quotes[0]}).status_code == 201
+    run_all(engine, rid, planner)
+
+
+def _send(client, card, body):
+    sent = decide(client, card["id"], "edit_approve", card["version"], edited_content={"text": body})
+    assert sent.status_code == 200, sent.text
+    return sent.json()["request"]["status"]
+
+
+@pytest.fixture
+def promised(db_client, seeded_db, monkeypatch):
+    """일부만 답하고 나머지를 알려 드리기로 한 초안을 그대로 보낸 문의예요."""
+    upload(f"{EVENT} {QUOTE}")
+    model(monkeypatch, _write_part)
+    with seeded_db.begin() as conn:
+        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
+                                 body=TRIP, client_request_id=str(uuid4()), trace_id="[TEST]", design="a")
+    run_all(seeded_db, req["id"], Planner(TRIP))
+    card, = _open_cards(seeded_db, req["id"])
+    assert decide(db_client, card["id"], "approve", card["version"]).status_code == 200
+    assert _turn(db_client, seed.TEACHER, card["id"])  # 이어 쓰기 전에는 '마무리하기'로 남아요
+    return req["id"], card
+
+
+def test_promise_moves_to_new_card_when_parent_writes_again(db_client, seeded_db, promised):
+    """이어 쓰면 약속한 질문은 새 카드가 맡고, 처리 완료가 안 되는 옛 카드는 '선생님 차례'에서 빠져요."""
+    rid, old = promised
+    _say(db_client, seeded_db, rid, Planner(SHOES))
+    left, shoes = _open_cards(seeded_db, rid)
+    assert (left["evidence_start"], left["evidence_end"]) == (old["evidence_start"], old["evidence_end"])
+    assert "출발 시각" in _detail(db_client, left["id"])["card"]["draft"]["text"]
+    assert _send(db_client, shoes, "[TEST] 실내화 챙겨 주세요.") == "awaiting_review"
+    assert _turn(db_client, seed.TEACHER, left["id"])
+    assert _send(db_client, left, "[TEST] 9시에 출발해요.") == "sent_or_booked"
+    assert not _turn(db_client, seed.TEACHER, old["id"]) and _turn(db_client, seed.TEACHER, old["id"], "done")
+
+    _say(db_client, seeded_db, rid, Planner("[TEST] 도시락도 싸나요?"))
+    assert len(_open_cards(seeded_db, rid)) == 1  # 답을 마친 약속은 다시 할 일이 되지 않아요
+
+
+def test_promise_survives_thanks_and_messages_before_any_answer(db_client, seeded_db, promised):
+    """고맙다는 말만 남겨도 약속은 남고, 답하기 전에 또 물어도 약속과 새 질문이 함께 남아요."""
+    rid, old = promised
+    _say(db_client, seeded_db, rid, Thanks(THANKS))
+    left, = _open_cards(seeded_db, rid)
+    assert (left["evidence_start"], left["evidence_end"]) == (old["evidence_start"], old["evidence_end"])
+    _say(db_client, seeded_db, rid, Planner(SHOES))
+    left, shoes = _open_cards(seeded_db, rid)
+    assert (left["evidence_start"], left["evidence_end"]) == (old["evidence_start"], old["evidence_end"])
+
+    # 새 카드의 초안도 일부만 답한 채 그대로 보내면, 그 카드는 최신 글을 맡고 있어 마무리할 수 있어요.
+    _send(db_client, shoes, "[TEST] 실내화 챙겨 주세요.")
+    assert decide(db_client, left["id"], "approve", left["version"]).json()["request"]["status"] == "sent_or_booked"
+    assert _turn(db_client, seed.TEACHER, left["id"]) and not _turn(db_client, seed.TEACHER, old["id"])
+    assert decide(db_client, left["id"], "complete", left["version"] + 1, reason_text="[TEST] 전화").status_code == 200
+
+
+def _half_answered(client, engine):
+    """방학은 답이 나갔고, 돌봄은 원장님 지시를 받은 채 아직 답하지 않은 글이에요."""
+    with engine.begin() as conn:
+        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
+                                 body=VACATION + CARE, client_request_id=str(uuid4()), trace_id="[TEST]", design="a")
+    rid = req["id"]
+    run_all(engine, rid, Planner(VACATION, CARE.strip()))
+    vacation, care = _open_cards(engine, rid)
+    assert _send(client, vacation, "[TEST] 12/26부터 방학이에요.") == "awaiting_review"
+    report = decide(client, care["id"], "escalate", care["version"]).json()["next_card_id"]
+    assert client.post(f"{BASE}/cards/{report}/instructions", headers=auth(seed.DIRECTOR),
+                       json=dict(version=1, instruction=INSTRUCTION)).status_code == 200
+    return rid, care
+
+
+def _span(card):
+    return card["evidence_start"], card["evidence_end"]
+
+
+class Mixed(Planner):
+    """고맙다는 말에 상담 부탁이 섞인 글. 여러 업무로 나누는 경로를 타요."""
+
+    def json(self, system, user):
+        data = super().json(system, user)
+        thanks, meet = data["items"]
+        return dict(data, intent="notice", items=[dict(thanks, intent="notice"), dict(meet, work_type="consultation")])
+
+
+@pytest.mark.parametrize("planner", [Thanks(THANKS), Mixed(THANKS, "다음 주에 상담도 하고 싶어요")], ids=["single", "mixed"])
+def test_unanswered_question_survives_thanks(db_client, seeded_db, monkeypatch, planner):
+    """고맙다는 말만 하거나 상담을 함께 부탁해도, 답 안 한 질문과 원장 지시는 새 카드에 남아요."""
+    model(monkeypatch, _write)
+    rid, care = _half_answered(db_client, seeded_db)
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
+                          json={"body": " ".join(planner.quotes)}).status_code == 201
+    run_all(seeded_db, rid, planner)
+    carried, = _open_cards(seeded_db, rid)
+    assert _span(carried) == _span(care)
+    assert _detail(db_client, carried["id"])["director_instruction"]["text"] == INSTRUCTION
+
+
+def test_unanswered_question_survives_two_messages_in_a_row(db_client, seeded_db, monkeypatch):
+    """선생님이 답하기 전에 두 번 이어 써도 남은 질문·분류·지시가 남고, 답이 나간 질문은 다시 나오지 않아요."""
+    model(monkeypatch, _write)
+    rid, care = _half_answered(db_client, seeded_db)
+    _say(db_client, seeded_db, rid, Planner(SHOES))
+    _say(db_client, seeded_db, rid, Planner("[TEST] 도시락도 싸나요?"))
+    carried, fresh = _open_cards(seeded_db, rid)
+    assert _span(carried) == _span(care)
+    assert _detail(db_client, carried["id"])["director_instruction"]["text"] == INSTRUCTION
+    # 새 카드는 답이 나간 뒤에 온 두 글만 맡아요. 이미 답한 방학 질문은 섞이지 않아요.
+    with seeded_db.connect() as conn:
+        said = commands.messages(conn, ORG, rid)
+    assert "\n".join(m["body"] for m in said)[slice(*_span(fresh))] == f"{SHOES}\n[TEST] 도시락도 싸나요?"
+
+    _send(db_client, fresh, "[TEST] 실내화랑 도시락 챙겨 주세요.")
+    _say(db_client, seeded_db, rid, Planner("[TEST] 버스는 몇 시예요?"))
+    carried, bus = _open_cards(seeded_db, rid)
+    assert _span(carried) == _span(care) and bus["evidence_start"] > fresh["evidence_end"]
+    _send(db_client, carried, "[TEST] 돌봄은 행정실에 신청해 주세요.")
+    _send(db_client, bus, "[TEST] 9시예요.")
+    _say(db_client, seeded_db, rid, Planner("[TEST] 간식도 있나요?"))
+    assert len(_open_cards(seeded_db, rid)) == 1  # 모두 답했으니 새 질문만 남아요
+
+
+def test_carried_question_keeps_flags_when_report_is_recorded(db_client, seeded_db, monkeypatch):
+    """사람 보고가 같은 배정에 나중에 기록돼도, 이어 받은 질문은 처음 정한 분류를 그대로 써요."""
+    model(monkeypatch, _write)
+    rid, care = _half_answered(db_client, seeded_db)
+    with seeded_db.begin() as conn:
+        first = conn.scalar(text("""SELECT detail->'flags' FROM events WHERE request_id=:rid AND action='assigned'
+                                    AND detail->>'dispatch_id'=:key"""), dict(rid=rid, key=str(care["dispatch_id"])))
+        conn.execute(text("""UPDATE events SET detail=jsonb_set(detail,'{flags,child_info}','"other"') WHERE request_id=:rid
+                             AND action='assigned' AND detail->>'dispatch_id'=:key"""), dict(rid=rid, key=str(care["dispatch_id"])))
+        record(conn, commands.get_request(conn, ORG, rid), "assigned", dispatch_id=str(care["dispatch_id"]))
+    _say(db_client, seeded_db, rid, Planner(SHOES))
+    carried = _open_cards(seeded_db, rid)[0]
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("""SELECT detail->'flags' FROM events WHERE request_id=:rid AND action='assigned'
+                                   AND detail->>'dispatch_id'=:key"""), dict(rid=rid, key=str(carried["dispatch_id"]))
+                           ) == dict(first, child_info="other")

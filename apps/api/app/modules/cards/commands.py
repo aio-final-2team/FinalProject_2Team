@@ -13,6 +13,7 @@ from app.modules.cards import ports
 from app.modules.cards.ports import get_card, open_cards
 from app.modules.cards.reviews import link, public_kind, reserve, review_payload, reviews, save_review
 from app.modules.orchestration.interfaces import CardDraft
+from app.modules.requests import ports as requests
 from app.modules.requests.events import record
 
 __all__ = ["get_card", "open_cards", "reviews", "save_review", "save_card", "update_card",
@@ -322,6 +323,21 @@ def update_card(conn: Connection, org_id: UUID, card_id: UUID, version: int, cha
 def replace_evidence(conn: Connection, org_id: UUID, card_id: UUID, evidence: list[dict], *, scope=None) -> None:
     with conn.begin_nested():
         _replace(conn, org_id, card_id, None, {"evidence": evidence}, scope=scope)
+
+
+def behind(item: dict, inputs: list[int]) -> bool:
+    """카드가 맡은 글 뒤에 보호자가 더 썼는지. 후속 접수는 첫 글이 원 배정의 입력이고, 그 뒤 글은 후속 접수 자체의 새 판이다."""
+    return bool(inputs) and inputs[-1] != (inputs[0] if item["followup_request_id"] else item["input_version"])
+
+
+def passed_over(conn: Connection, card: dict) -> bool:
+    """새 글로 물러난 카드인지. 남은 질문은 새 글의 카드가 맡아서 이 카드로는 더 처리하지 못해요."""
+    items = conn.execute(text("""
+        SELECT d.followup_request_id,d.input_version FROM agent_reviews r
+        JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id) WHERE r.org_id=:org AND r.card_id=:card
+    """), dict(org=card["org_id"], card=card["id"])).mappings().all()
+    inputs = [m["id"] for m in requests.messages(conn, card["org_id"], card["request_id"]) if m["sender_role"] == "parent"]
+    return any(behind(item, inputs) for item in items)
 
 
 def save_approval(conn: Connection, org_id: UUID, card_id: UUID, version: int, actor_id: UUID,

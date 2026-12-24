@@ -113,14 +113,14 @@ def classify_items(kind, body, model):
 def with_carried(kind, body, whole, pieces):
     """새 글로 물러난 회신 중 아직 답이 나가지 않은 질문은 옛 위치 그대로 할 일로 남긴다.
     감독 AI는 마지막 보호자 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다. 긴급은 글 전체 한 항목 그대로다."""
-    # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다.
-    carried = [c for c in getattr(body, "carried", ()) if c[1][1] > getattr(body, "answered", 0)]
+    carried = getattr(body, "carried", ())
     if not carried or whole.get("urgency") == "urgent":
         return pieces
     fresh = body.fresh
-    kept = [(job, (max(start, fresh), end), fields) for job, (start, end), fields in pieces if end > fresh]
+    kept = [(job, (max(start, fresh), end), dict(fields)) for job, (start, end), fields in pieces if end > fresh]
     if not kept and body[fresh:].strip():
-        kept = [(kind, (fresh, len(body)), whole)]
+        kept = [(kind, (fresh, len(body)), dict(whole))]
+    whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
     # 옛 판에서 정한 분류(민감한 질문인지·위험 등)를 그대로 이어 받는다.
     old = [(job, span, {**validate_proposal(job, body[slice(*span)], {}), **flags}) for job, span, flags in carried]
     return sorted([*old, *kept], key=lambda piece: piece[1][0])
@@ -214,12 +214,13 @@ class Dialogue(str):
         body = super().__new__(cls, "\n".join(m["body"] for m in messages))
         body.latest_start = len(body) - len(messages[-1]["body"])
         body.answered = sum(len(m["body"]) + 1 for m in messages if m["id"] < reopened) if reopened else 0
-        # carried: 새 글로 물러났지만 아직 답이 나가지 않은 질문의 (종류, 위치). fresh: 그 뒤 보호자가 새로 쓴 글의 시작.
+        # carried: 새 글로 물러났지만 아직 답이 나가지 않은 질문의 (종류, 위치). fresh: 마지막 답 뒤로 보호자가 새로 쓴 글의 시작.
+        # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다. 나머지를 알려 드리기로 한 질문만 남는다.
         body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {})
-                        for row in carried if row["evidence_end"] <= len(body)]
-        version = max((row["input_version"] for row in carried), default=None)
-        body.fresh = next((sum(len(x["body"]) + 1 for x in messages[:i]) for i, m in enumerate(messages)
-                           if m.get("sender_role") == "parent" and m["id"] > version), len(body)) if carried else len(body)
+                        for row in carried if row["evidence_end"] <= len(body)
+                        and (row["promised"] or row["evidence_end"] > body.answered)]
+        replied = max((i for i, m in enumerate(messages) if m.get("sender_role") != "parent"), default=-1)
+        body.fresh = sum(len(m["body"]) + 1 for m in messages[:replied + 1])
         return body
 
 
