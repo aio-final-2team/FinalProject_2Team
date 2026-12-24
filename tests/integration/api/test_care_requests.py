@@ -72,7 +72,7 @@ def test_care_values_live_on_request_and_receipt_only_names_fields(client, paren
     else:
         with transaction() as connection:
             stored = connection.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
-    assert stored == expected
+    assert stored == {**expected, "care_date_source": None}  # 화면이 날을 안 골랐다는 표시(글에서 날을 읽어요)
     receipt = next(e for e in events(care_backend, rid) if e["action"] == "created" and e["to_status"] == "received")
     assert set(receipt["detail"]) == {"trace_id", "fields"}
     assert set(receipt["detail"]["fields"]) == set(expected)

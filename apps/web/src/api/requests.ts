@@ -22,9 +22,14 @@ export type RequestSummary = {
   updated_at: string;
   next_action: string | null;
   hold_until: string | null;
+  /** 보낸 때와 확정된 상담의 시작 시각(묻고 전하기가 기간으로 찾을 때) */
+  created_at?: string | null;
+  consult_start?: string | null;
   /** 어느 아이의 요청인지(12/24 추가). 아이가 둘 이상인 가정에서 나눠 보여요 */
   child_id?: string | null;
   child_name?: string | null;
+  /** 투약·하원을 할 날 YYYY-MM-DD(KST). 다른 요청은 null */
+  care_date?: string | null;
 };
 /** 상담 후보 시간. status: proposed(제안) · chosen_by_parent(학부모가 고름) · booked(확정) · discarded(충돌로 버림) */
 export type Slot = { id: number; period: { start: string; end: string }; room: string; status: string };
@@ -86,7 +91,8 @@ export function useCreateRequest() {
   /* 접수는 됐는데 응답만 끊겼을 수 있다. 실패한 뒤 같은 날 같은 내용을 다시 보내면 같은 키를 써서 한 건만 접수한다 */
   const sent = useRef({ content: "", key: "" });
   return useMutation({
-    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null } & CareInput) => {
+    /* consult_mode: 상담 신청에서 보호자가 고른 방식(화상·대면). 선택 기능이 꺼져 있으면 보내지 않는다(서버가 화상을 422로 거절) */
+    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null; consult_mode?: "in_person" | "video" } & CareInput) => {
       const content = JSON.stringify([new Date().toDateString(), b]);
       if (sent.current.content !== content) sent.current = { content, key: uuid() };
       return api<{ request: { id: string; status: string } }>("/api/v1/requests", {

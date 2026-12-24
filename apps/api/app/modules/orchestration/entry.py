@@ -576,12 +576,24 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             part = masked[slice(*item.evidence_span)] if item.evidence_span else masked
             if item.work_type == "consultation" and part != self.body:
                 self.ports = replace(self.ports, schedule=owner_ports(consult_body=part).schedule)
-            if reason := BY_HAND.get(fields.get("by_hand")):
+            split = None
+            if item.work_type in CARE_REQUEST_TYPES and event.request_type not in (None, item.work_type):
+                # 함께 적은 투약·귀가는 오늘 케어에 확인 전으로 바로 올린다. 답장 카드 검토와 따로 남는다.
+                with transaction() as conn:
+                    split = commands.create_care_split(conn, event.org_id, row)
+                if split:
+                    run_care_soon(split)
+            if split:
+                label = "귀가" if item.work_type == "pickup" else "투약"
+                result = RoleResult(item, cards=(CardDraft("needs_info", item.work_type, dict(
+                    text=f"함께 적힌 {label} 부탁을 오늘 케어에 따로 올렸어요.",
+                    reason=f"{label}은 오늘 케어에서 확인해 주세요.", evidence_ids=[str(event.source_id)])),))
+            elif reason := BY_HAND.get(fields.get("by_hand")):
                 result = _to_teacher(item, event.request_type, reason)
             else:
                 result, = run_worker(self.ports, event, [(item, part, fields)],
                                      dict(self.inputs, claims={item: self.root}), None)
-            if "care_spans" in fields and result.needs_info:
+            if "care_spans" in fields and result.needs_info and not split:
                 facts = " ".join(part[a:b] for a, b in fields["care_spans"])
                 label = "귀가 인계자와 시각" if item.work_type == "pickup" else "투약명과 용량"
                 payload = dict(text=f"{label} 확인 필요 {facts}".strip(), reason=f"{label} 확인이 필요해요.", evidence_ids=[str(event.source_id)])
@@ -767,6 +779,21 @@ def _failed_card(conn, org, key):
         WHERE d.org_id=:org AND d.id=:key AND s.id<>d.id AND s.status<>'open' AND r.card_id IS NOT NULL
           AND (r.kind,r.purpose,r.status)=('reply_draft','manual','pending') LIMIT 1
     """), dict(org=org, key=key))
+
+
+def run_care_soon(request_id):
+    """나눠 만든 케어 요청의 돌봄 읽기를 바로 돌린다. 실패해도 주기 점검이 다시 집는다."""
+    from app.core import jobs
+
+    try:
+        if jobs.settings.run_in == "worker":
+            jobs.publish("request", request_id)
+        else:
+            from threading import Thread
+            from app.modules.requests.runner import run_request
+            Thread(target=run_request, args=(request_id,), daemon=True).start()
+    except Exception as error:
+        log.warning("나눈 케어 요청 실행 생략 error_type=%s", type(error).__name__)
 
 
 def _item(row):

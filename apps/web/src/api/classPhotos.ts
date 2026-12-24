@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client";
-import { fitPhotos, UPLOAD_MS } from "@/lib/photoFile";
+import { api, ApiError } from "./client";
+import { fitPhotos, PhotoFileError, UPLOAD_MS } from "@/lib/photoFile";
 import type { ActivityItem, ActivitySource } from "@/domain/notes";
 
 export type PhotoFace = { id: string; box: number[]; det?: number; decided_by?: string | null; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
@@ -9,6 +9,9 @@ export type FamilyClassPhoto = { id: string; taken_on: string; file_url: string;
 export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[]; no_children?: string[] };
 export type SuggestedActivity = Omit<ActivityItem, "sources"> & { sources: Exclude<ActivitySource, "teacher">[] };
 export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[]; skipped_photos: { photo_id: string; reason: string }[]; skipped_photo_count: number };
+
+/** 올린 장 수와 못 올린 사진(원래 파일 이름·까닭) */
+export type PhotoUpload = { sent: number; failed: { name: string; problem: string }[] };
 
 /** 담임이 별도로 공개한 반 사진. 서버가 보호자 권한으로 볼 수 있는 사진만 돌려준다. */
 export function useFamilyClassPhotos(enabled = true) {
@@ -23,10 +26,29 @@ export function useClassPhotos(cid: string, date: string) {
   const day = useQuery({ queryKey: key, enabled: !!cid, retry: false,
     queryFn: () => api<PhotoDay>(`${path}?taken_on=${date}`),
     refetchInterval: (q) => q.state.data?.items.some(p => p.status === "processing") ? 2500 : false });
-  const upload = useMutation({ mutationFn: async (files: File[]) => {
-    const body = new FormData();
-    (await fitPhotos(files)).forEach(file => body.append("files", file));
-    return api(`${path}?taken_on=${date}`, { method: "POST", body, signal: AbortSignal.timeout(UPLOAD_MS) });
+  /* 서버는 묶음 하나가 깨지면 전부 안 받고 그 파일 이름을 알려 준다(details.filename). 그 사진만 빼고 나머지를 다시 보낸다 */
+  const upload = useMutation({ mutationFn: async (files: File[]): Promise<PhotoUpload> => {
+    const failed: PhotoUpload["failed"] = [];
+    let ready: [File, File][] = [];
+    for (const file of files) {
+      try { ready.push([file, (await fitPhotos([file]))[0]]); }
+      catch (e) { if (!(e instanceof PhotoFileError)) throw e; failed.push({ name: file.name, problem: "올릴 수 있는 크기로 줄이지 못했어요." }); }
+    }
+    while (ready.length) {
+      const body = new FormData();
+      ready.forEach(([, file]) => body.append("files", file));
+      try {
+        await api(`${path}?taken_on=${date}`, { method: "POST", body, signal: AbortSignal.timeout(UPLOAD_MS) });
+        return { sent: ready.length, failed };
+      } catch (e) {
+        const d = (e instanceof ApiError && e.status === 422 ? e.details : undefined) as { filename?: unknown; problem?: unknown } | undefined;
+        const bad = ready.findIndex(([, file]) => file.name === d?.filename);
+        if (bad < 0) throw e;
+        failed.push({ name: ready[bad][0].name, problem: typeof d?.problem === "string" ? d.problem : "" });
+        ready = ready.filter((_, i) => i !== bad);
+      }
+    }
+    return { sent: 0, failed };
   }, onSuccess: refresh });
   const assign = useMutation({ mutationFn: (v: { photo: string; face: string; child: string | null }) =>
     api(`/api/v1/class-photos/${v.photo}/faces/${v.face}`, { method: "PATCH", body: JSON.stringify({ child_id: v.child }) }), onSuccess: refresh });

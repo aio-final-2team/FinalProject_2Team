@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "@/api/client";
 import { useToast } from "@/components/Toast";
-import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem } from "@/api/care";
+import { CHECK_LABEL, MISSING_LABEL, careDay, useCareDecision, useCareRequests, type CareItem } from "@/api/care";
 import { Back, Check, Chev } from "./Icons";
 import { Face, useClassId, useKidPhotos } from "./media";
 import { Empty } from "./InboxV2";
@@ -57,7 +57,8 @@ export default function CareV2() {
   const [local, setLocal] = useState<Record<string, { at: string; what: string }>>({});
   const [hour, minute] = kstNow().split(":").map(Number);
   const dueBy = hour * 60 + minute + 10;
-  const items = (q.data ?? []).filter((c) => (c.created_at ?? c.updated_at).slice(0, 10) === today() || (c.status !== "completed" && c.status !== "rejected"));
+  /* 12/24 오늘 할 일만(care_date). 다른 날 남은 일은 아이 화면에서 본다 */
+  const items = (q.data ?? []).filter((c) => careDay(c) === today());
   const isOpen = (c: CareItem) => !local[c.id] && (c.status === "received" || c.status === "assigned");
   const open = items
     .filter(isOpen)
@@ -126,7 +127,8 @@ export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: bool
             <span className="grab" />
             <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{`${CARE_TYPE[c.type]} · ${careWhen(c)}`}</span>
             <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>{c.child_name}</p><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px", wordBreak: "keep-all" }}>{c.title}</p></div></div>
-            <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}</p>
+            <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}{careDay(c) !== today() && ` · ${Number(careDay(c).slice(5, 7))}월 ${Number(careDay(c).slice(8, 10))}일 일`}</p>
+            {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{CHECK_LABEL[k] ?? k}</span></p>)}
             {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>등록되지 않은 분이 데리러 와요. 원에 먼저 확인해 주세요.</span></p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
             {reject ? (

@@ -253,6 +253,7 @@ CREATE TABLE requests (
                      ) IS TRUE),          -- 판단 필요일 때만 사유 지문 {chars, sha}. 원문 저장 안 함
     consult_mode     text CONSTRAINT requests_consult_mode_check CHECK (
                          consult_mode IS NULL OR (type='consultation' AND consult_mode IN ('in_person','video'))),  -- 상담 신청 때 보호자가 고른 방식(0050)
+    care_date        date,                 -- 투약·귀가를 할 날(0067). 화면이 고른 날 → 글에서 읽은 날 → 보낸 날. 다른 요청은 NULL
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
     FOREIGN KEY (requester_id, org_id) REFERENCES users(id, org_id),
@@ -271,6 +272,7 @@ CREATE INDEX requests_requester_idx    ON requests (requester_id, created_at DES
 -- 같은 내용 민원 = 같은 반 · 최근 30일 · 같은 주제, 보낸 학부모가 달라도 합산(T04 합의 3)
 CREATE INDEX requests_repeat_idx       ON requests (classroom_id, topic_key, created_at)
     WHERE type = 'complaint' AND topic_key IS NOT NULL;
+CREATE INDEX requests_care_date ON requests (org_id, classroom_id, care_date) WHERE care_date IS NOT NULL;  -- 오늘 케어·알림장 줄(0067)
 
 -- 학부모 요청 화면 오른쪽 대화
 CREATE TABLE request_messages (
@@ -1178,6 +1180,21 @@ CREATE TABLE bus_stop_children (
     FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
     FOREIGN KEY (stop_id,org_id) REFERENCES bus_stops(id,org_id)
 );
+-- 노선 시간표(0068). 켜진 시간표는 정한 요일·시각에 1분 주기 일꾼이 모의 운행을 저절로 띄워요. weekdays는 ISO 요일(월=1).
+CREATE TABLE bus_schedules (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    route_id uuid NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
+    weekdays smallint[] NOT NULL CHECK (cardinality(weekdays) > 0 AND weekdays <@ '{1,2,3,4,5,6,7}'),
+    depart_at time NOT NULL,
+    teacher_id uuid NOT NULL,
+    enabled boolean NOT NULL DEFAULT true,
+    FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
+    FOREIGN KEY (teacher_id,org_id) REFERENCES users(id,org_id),
+    UNIQUE (route_id,direction,depart_at),
+    UNIQUE (id,org_id)
+);
 CREATE TABLE bus_runs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL,
@@ -1188,10 +1205,16 @@ CREATE TABLE bus_runs (
     ended_at timestamptz,
     teacher_id uuid NOT NULL,
     stop_arrivals jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(stop_arrivals)='object'),
+    schedule_id uuid,                      -- 시간표로 저절로 출발한 운행(0068). 선생님이 직접 시작하면 NULL
+    service_date date,                     -- 그 시간표의 운행 날(한국 날짜). 시간표 하나는 하루 한 번만 떠요
+    progress double precision CHECK (progress >= 0),  -- 정류장 번호(0부터)로 센 줄 위 자리. 뒤로 가지 않아요
     CHECK ((status='running' AND ended_at IS NULL) OR (status='ended' AND ended_at IS NOT NULL AND ended_at>=started_at)),
     FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
     FOREIGN KEY (teacher_id,org_id) REFERENCES users(id,org_id),
-    UNIQUE (id,org_id)
+    UNIQUE (id,org_id),
+    CONSTRAINT bus_runs_schedule_fk FOREIGN KEY (schedule_id,org_id) REFERENCES bus_schedules(id,org_id),
+    CONSTRAINT bus_runs_schedule_date CHECK ((schedule_id IS NULL) = (service_date IS NULL)),
+    CONSTRAINT bus_runs_once_a_day UNIQUE (schedule_id,service_date)
 );
 CREATE UNIQUE INDEX bus_runs_one_running_idx ON bus_runs(route_id) WHERE status='running';
 CREATE TABLE bus_positions (

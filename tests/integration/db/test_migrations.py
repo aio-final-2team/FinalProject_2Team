@@ -84,11 +84,12 @@ def requests_column_order(dump):
 
 
 def request_snapshot(row):
-    # 0040의 빈 위험 칸 교체와 0050의 빈 상담 방식만 제외한다. 값이 있으면 비교를 생략하지 않고 실패시킨다.
+    # 0040의 빈 위험 칸 교체와 0050의 빈 상담 방식, 0067의 빈 할 날만 제외한다. 값이 있으면 비교를 생략하지 않고 실패시킨다.
     row = dict(row)
     assert row.pop("risk_reason", None) is None
     assert row.pop("risk_confidence", None) is None
     assert row.pop("consult_mode", None) is None
+    assert row.pop("care_date", None) is None  # 0067의 할 날. 시드 요청은 비어 있어요
     return row
 
 
@@ -1095,6 +1096,27 @@ def test_0031_bus_migration_scope_constraints_and_downgrade_preserves_children(s
     with seeded_db.connect() as c:
         assert dict(catalog(c)) == HEAD_CATALOG
         assert c.scalar(text("SELECT count(*) FROM bus_routes")) == 0
+
+
+def test_0068_bus_schedules_constraints_and_downgrade_keeps_runs(seeded_db, alembic_config):
+    with seeded_db.begin() as c:
+        assert c.scalar(text("SELECT count(*) FROM bus_schedules WHERE enabled")) == 2
+        run = c.scalar(text("INSERT INTO bus_runs(org_id,route_id,direction,teacher_id) "
+            "VALUES (:org,:route,'inbound',:teacher) RETURNING id"),
+            {"org": seed.ORG, "route": seed.BUS_ROUTE, "teacher": seed.TEACHER})
+        for sql in ("UPDATE bus_schedules SET weekdays='{0}'", "UPDATE bus_schedules SET weekdays='{}'",
+                    "UPDATE bus_runs SET schedule_id=(SELECT min(id::text)::uuid FROM bus_schedules)",
+                    "UPDATE bus_runs SET progress=-1"):
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(sql))
+    command.downgrade(alembic_config, "0067")
+    with seeded_db.connect() as c:
+        assert c.scalar(text("SELECT to_regclass('public.bus_schedules')")) is None
+        assert c.scalar(text("SELECT count(*) FROM bus_runs WHERE id=:id"), {"id": run}) == 1
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        assert c.scalar(text("SELECT schedule_id FROM bus_runs WHERE id=:id"), {"id": run}) is None
 
 
 def test_0069_already_sent_photos_keep_only_children_seen_in_faces(seeded_db, alembic_config):

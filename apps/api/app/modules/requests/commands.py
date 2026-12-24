@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.core.schedule import KST
 from app.modules.consultations import slot_audit
 from app.modules.orchestration import flow_audit
 from app.api.schemas.actions import MessageIn
@@ -74,11 +75,11 @@ def _enqueue(conn, req, message_id, trace_id, teacher_id):
                                      target, trace_id or str(uuid4())))
 
 
-def _insert_message(conn, req, sender_id, body):
+def _insert_message(conn, req, sender_id, body, sent_at=None):
     return dict(conn.execute(text("""
-        INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
-        VALUES (:org,:id,'user',:user,:body) RETURNING id,sender_type,body,created_at
-    """), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body)).mappings().one())
+        INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body,created_at)
+        VALUES (:org,:id,'user',:user,:body,COALESCE(:sent,now())) RETURNING id,sender_type,body,created_at
+    """), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body, sent=sent_at)).mappings().one())
 
 
 def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: str) -> int:
@@ -89,8 +90,20 @@ def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: 
     """), dict(org=org_id, rid=request_id, body=body)).scalar_one()
 
 
+CARE_DATE_DAYS = 31  # 화면·AI가 정할 수 있는 날: 보낸 날부터 31일 뒤까지
+
+
+def sent_date(conn):
+    return conn.scalar(text("SELECT (now() AT TIME ZONE 'Asia/Seoul')::date"))
+
+
+def valid_care_date(value, sent):
+    """보낸 날~31일 뒤 안의 날짜만 받아요. 밖이면 None."""
+    return value if value is not None and 0 <= (value - sent).days <= CARE_DATE_DAYS else None
+
+
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
-           pickup_guardian_id=None, source_note_id=None, consult_mode=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None, **care_fields):
     from app.modules.daily_notes.notes import request_received
 
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
@@ -113,27 +126,38 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
             raise ApiError(409, "INVALID_TRANSITION")
     require_complete(user, conn)
     missing = care_view([], type, detail)["missing_fields"] if type in CARE_REQUEST_TYPES else []
+    day = None
+    if type in CARE_REQUEST_TYPES:
+        # 화면이 고른 날이 먼저예요. 없으면 보낸 날에 두고, 글에 다른 날이 있으면 AI가 읽어 옮겨요(care_read).
+        # sent_at: 다른 글에서 나눠 만든 요청은 보호자가 그 글을 보낸 때가 기준이에요.
+        today = sent_at.astimezone(KST).date() if sent_at else sent_date(conn)
+        # same_day: 형제 칸처럼 원래 요청의 할 날을 그대로 옮길 때. 자정이 지나 만들어도 날이 밀리지 않아요.
+        day = same_day or valid_care_date(care_date, today)
+        if care_date is not None and day is None:
+            raise ApiError(422, "VALIDATION_FAILED", field="care_date")
+        detail["care_date_source"] = "screen" if day is not None else None
+        day = day or today
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
-                              previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode)
-        VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent,:consult_mode)
+                              previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode,care_date,created_at)
+        VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent,:consult_mode,:day,COALESCE(:sent,now()))
         ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
     """), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
            "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
            "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing),
-           "consult_mode": consult_mode}).mappings().one_or_none()
+           "consult_mode": consult_mode, "day": day, "sent": sent_at}).mappings().one_or_none()
     if row is None:
         slot_audit.conflict("intake", "23505")
         old = conn.execute(existing, values).mappings().one()
         scope.request_in_scope(user, old["id"], connection=conn)
         return old, False
     req = dict(row)
-    msg = _insert_message(conn, req, user.id, body)
+    msg = _insert_message(conn, req, user.id, body, sent_at)
     if type in CARE_REQUEST_TYPES or design == "a":
         req["assignee_id"] = homeroom_teacher(conn, req)
         assign(conn, user.org_id, req["id"], req["assignee_id"])
     event = record(conn, req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
-                   **({"fields": list(detail)} if type in CARE_REQUEST_TYPES else {}))
+                   **({"fields": [k for k in detail if k != "care_date_source"]} if type in CARE_REQUEST_TYPES else {}))
     if design == "a":
         _enqueue(conn, req, msg["id"], trace_id, req["assignee_id"])
     request_received(conn, req, event)
@@ -215,6 +239,11 @@ def save_classification(conn: Connection, org_id: UUID, request_id: UUID, fields
         return
     notice = req["type"] == "inquiry" and req["intent"] == "notice"
     set_status(conn, req, "awaiting_review" if notice else "classified", action="classified", **actor)
+
+
+def set_care_date(conn, org_id, request_id, day):
+    conn.execute(text("UPDATE requests SET care_date=:day WHERE id=:id AND org_id=:org"),
+                 dict(id=request_id, org=org_id, day=day))
 
 
 def update_care(conn: Connection, org_id: UUID, request_id: UUID, version: int, changes: dict) -> None:
@@ -321,3 +350,30 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
     store.link_followup(conn, org_id, dispatch_id, linked["id"])
     record(conn, linked, "assigned", actor_type="user", actor_id=confirmed_by, dispatch_id=str(dispatch_id))
     return linked["id"]
+
+
+def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None:
+    """다른 요청 글에 함께 적힌 투약·귀가를 그 아이의 케어 요청(확인 전)으로 만든다. 선생님 확인을 기다리지 않는다.
+
+    문의 답장 카드의 '검토 확인'과 상관없이 오늘 케어에 남는다. 빈 칸·할 날은 새 요청의 돌봄 읽기가 채운다.
+    같은 글의 같은 항목은 한 번만 만든다(재시도해도 같은 제출 키)."""
+    if item["source_kind"] != "request" or item["seq"] is None or item["work_type"] not in CARE_REQUEST_TYPES:
+        return None
+    req = get_request(conn, org_id, UUID(item["source_id"]), lock=True)
+    if req["type"] == item["work_type"] or (req["child_id"], req["classroom_id"]) != (item["child_id"], item["classroom_id"]):
+        return None
+    parent = _user(conn, org_id, req["requester_id"], "parent")
+    dialogue = messages(conn, org_id, req["id"])
+    while dialogue and dialogue[-1]["sender_role"] != "parent":
+        dialogue.pop()
+    if not dialogue or dialogue[-1]["id"] != item["input_version"]:
+        return None  # 그새 보호자 글이 더 왔으면 새 판이 다시 나눈다
+    key = f"{req['id']}:{item['input_version']}:{item['seq']}"
+    linked, created = intake(conn, parent, type=item["work_type"], body=followup_body(dialogue, item),
+                             child_id=req["child_id"], client_request_id="care-split:" + sha256(key.encode()).hexdigest(),
+                             design=config.settings.agent_design, trace_id=item["trace_id"],
+                             sent_at=dialogue[-1]["created_at"])
+    if created:
+        record(conn, req, "checked", dispatch_id=str(item["id"]), care_split_request_id=str(linked["id"]))
+    return linked["id"]
+

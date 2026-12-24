@@ -296,7 +296,7 @@ def test_family_only_memo_does_not_hide_medication_check_from_teacher(db_client,
     medication_id = seed.demo_id("7201")
     child_id = seed.demo_id("5412")
     with seeded_db.begin() as connection:
-        connection.execute(text("UPDATE requests SET created_at=:at WHERE id=:id"),
+        connection.execute(text("UPDATE requests SET created_at=:at,care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((:at) AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"),
                            {"at": datetime.now(KST), "id": medication_id})
 
     def writer(value):
@@ -320,7 +320,7 @@ def test_medication_code_check_and_checker_failure_are_both_saved(db_client, tea
     medication_id = seed.demo_id("7201")
     child_id = seed.demo_id("5412")
     with seeded_db.begin() as connection:
-        connection.execute(text("UPDATE requests SET created_at=:at WHERE id=:id"),
+        connection.execute(text("UPDATE requests SET created_at=:at,care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((:at) AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"),
                            {"at": datetime.now(KST), "id": medication_id})
 
     def check(value):
@@ -378,7 +378,7 @@ def test_superseded_graph_stops_before_next_model_call(
     monkeypatch.setattr("agents.ask.OpenAIModel", FakeModel)
     with seeded_db.begin() as connection:
         # 한 아이의 메모만 모델을 호출하게 해서 옛 실행의 호출 수를 정확히 센다.
-        connection.execute(text("UPDATE requests SET created_at=created_at-interval '1 day'"))
+        connection.execute(text("UPDATE requests SET created_at=created_at-interval '1 day',care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((created_at-interval '1 day') AT TIME ZONE 'Asia/Seoul')::date END"))
     with ThreadPoolExecutor(max_workers=1) as pool:
         previous = pool.submit(draft, db_client, teacher,
                                [{"child_id": str(seed.CHILD), "memo": "[TEST] 블록 놀이"}])
