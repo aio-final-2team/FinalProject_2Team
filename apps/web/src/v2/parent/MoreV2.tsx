@@ -87,7 +87,8 @@ function lines(items: Notification[]): Line[] {
       continue;
     }
     const last = out[out.length - 1];
-    if (last && !last.times && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "") && last.n.child_name === n.child_name) { if (!n.read_at) last.unread = true; continue; }
+    /* 요청에 매인 알림은 대화의 한 걸음이라 합치지 않는다(같은 글에 답이 세 번 오면 세 줄) */
+    if (last && !last.times && !n.request_id && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "") && last.n.child_name === n.child_name) { if (!n.read_at) last.unread = true; continue; }
     out.push({ n, unread: !n.read_at });
   }
   return out;
@@ -151,7 +152,7 @@ export function AlertsV2() {
                     <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
                     <span className="rmain">
                       <b>{title(l.n)}</b>
-                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
+                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.request_title && `“${l.n.request_title}”`, l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
                     </span>
                     {l.unread ? <span className="unread" aria-label="읽지 않음" /> : <span />}
                   </Row>

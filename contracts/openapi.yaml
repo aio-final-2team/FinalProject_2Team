@@ -13599,6 +13599,24 @@ components:
           - type: string
           - type: 'null'
           title: Child Name
+        request_type:
+          anyOf:
+          - type: string
+            enum:
+            - inquiry
+            - consultation
+            - complaint
+            - medication
+            - pickup
+          - type: 'null'
+          title: Request Type
+          description: 요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요
+        request_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Title
+          description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요
       type: object
       required:
       - id
