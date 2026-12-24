@@ -61,13 +61,16 @@ def classroom_in_scope(user, classroom_id, *, connection=None):
     return _checked(user, row, allowed, "classroom", classroom_id)
 
 
+def child_visible(connection, user, row):
+    """지금 이 아이를 볼 수 있는지만 본다. 거부 이력은 남기지 않는다."""
+    return _guardian(connection, user, row["id"]) if user.role == "parent" else _classroom(connection, user, row["classroom_id"])
+
+
 def child_in_scope(user, child_id, *, connection=None):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
         row = connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org"),
                                  {"id": child_id, "org": user.org_id}).mappings().one_or_none()
-        allowed = row is not None and (
-            _guardian(connection, user, child_id) if user.role == "parent"
-            else _classroom(connection, user, row["classroom_id"]))
+        allowed = row is not None and child_visible(connection, user, row)
     return _checked(user, row, allowed, "child", child_id)
 
 

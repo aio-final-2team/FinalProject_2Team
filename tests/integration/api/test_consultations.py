@@ -3,14 +3,16 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from threading import Event
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
 
 from app import backend
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.mock import seed, store
+from app.mock.records import Note, Notification
 from tests.integration.api.helpers import decision
 from tests.integration.api.helpers import BASE, err, make_notifications_due
 from tests.integration.api.test_cards import create, detail
@@ -122,11 +124,39 @@ def test_parent_notification_list_names_the_child_but_push_does_not(client, pare
     assert "하늘" not in sent["title"] + sent["body"] and sent["body"] == push.PUSH_BODY
 
 
-def test_notification_hides_request_title_from_teacher_who_lost_the_request(
+def note_of_child(data_backend):
+    """어제 별빛반에서 보낸 하늘이 알림장 하나를 만들어요."""
+    note, batch, day = uuid4(), uuid4(), datetime.now(KST).date() - timedelta(days=1)
+    if data_backend == "mock":
+        store.state().notes[note] = Note(note, seed.ORG, batch, seed.CHILD, day, {"items": []}, status="sent")
+        return note
+    with transaction() as connection:
+        room = connection.scalar(text("SELECT classroom_id FROM children WHERE id=:id"), {"id": seed.CHILD})
+        connection.execute(text("INSERT INTO daily_note_inputs(id,org_id,classroom_id,note_date,author_id)"
+                                " VALUES (:id,:org,:room,:day,:teacher)"),
+                           {"id": batch, "org": seed.ORG, "room": room, "day": day, "teacher": seed.TEACHER})
+        connection.execute(text("INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,content)"
+                                " VALUES (:id,:org,:batch,:child,:day,CAST(:content AS jsonb))"),
+                           {"id": note, "org": seed.ORG, "batch": batch, "child": seed.CHILD, "day": day,
+                            "content": '{"items": []}'})
+    return note
+
+
+def child_notice(data_backend, recipient, subject_type, subject_id):
+    row = dict(org_id=seed.ORG, recipient_id=recipient, kind="note_sent", title="[TEST] 아이 소식",
+               dedupe_key=f"[TEST] {uuid4()}", subject_type=subject_type, subject_id=subject_id)
+    if data_backend == "mock":
+        key, now = store.state().next_int(), store.now()
+        store.state().notifications[key] = Notification(id=key, body=None, deliver_after=now, created_at=now, **row)
+        return
+    with transaction() as connection:
+        connection.execute(text(f"INSERT INTO notifications({','.join(row)}) VALUES (:{',:'.join(row)})"), row)
+
+
+def test_notification_hides_request_and_child_from_teacher_who_lost_them(
     client, parent, teacher, teacher_other, director, consultation_backend, monkeypatch
 ):
-    """담임이 끝나고 카드도 넘긴 선생님은 요청을 열 수 없으니, 남아 있는 옛 알림에도 보호자 글 제목이 안 보여요."""
-    from app.core.schedule import KST
+    """담임이 끝나고 카드도 넘긴 선생님은 요청을 열 수 없으니, 남아 있는 옛 알림에도 보호자 글 제목과 아이 이름이 안 보여요."""
     if consultation_backend == "db":
         from app.modules.notifications import notifications
     else:
@@ -139,9 +169,19 @@ def test_notification_hides_request_title_from_teacher_who_lost_the_request(
     def shown(headers):
         make_notifications_due(consultation_backend, rid)
         items = client.get(f"{BASE}/notifications?size=100", headers=headers).json()["items"]
-        return {(n["request_type"], n["request_title"]) for n in items if n["request_id"] == rid}
+        return {(n["child_name"], n["request_type"], n["request_title"]) for n in items if n["request_id"] == rid}
 
-    title = {("consultation", "[TEST] 친구 관계 상담")}
+    def about_child(headers):
+        """요청 없이 아이에만 매인 알림(반 사진·알림장)의 아이 이름이에요."""
+        items = client.get(f"{BASE}/notifications?size=100", headers=headers).json()["items"]
+        return [n["child_name"] for n in items if n["title"] == "[TEST] 아이 소식"]
+
+    about = [("child", seed.CHILD), ("daily_note", note_of_child(consultation_backend))]
+    for who in (seed.TEACHER, seed.DIRECTOR, seed.PARENT):
+        for kind, subject in about:
+            child_notice(consultation_backend, who, kind, subject)
+    title = {("하늘", "consultation", "[TEST] 친구 관계 상담")}
+    assert about_child(teacher) == ["하늘"] * 2
     assert shown(teacher) == title
     assert client.post(f"{BASE}/cards/{cid}/reassign", headers=director,
                        json={"assignee_id": str(seed.TEACHER_OTHER), "reason": "[TEST] 인계"}).status_code == 200
@@ -156,8 +196,9 @@ def test_notification_hides_request_title_from_teacher_who_lost_the_request(
             if staff.user_id == seed.TEACHER:
                 staff.valid_to = yesterday
     err(client.get(f"{BASE}/requests/{rid}", headers=teacher), 404, "NOT_FOUND")
-    assert shown(teacher) == {(None, None)}
+    assert shown(teacher) == {(None, None, None)} and about_child(teacher) == [None] * 2
     assert shown(teacher_other) == shown(director) == shown(parent) == title
+    assert about_child(director) == about_child(parent) == ["하늘"] * 2
 
 
 @pytest.mark.parametrize("candidate_status", ["none", "discarded", "proposed", "chosen_by_parent"])

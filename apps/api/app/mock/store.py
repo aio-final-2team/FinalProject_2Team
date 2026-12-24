@@ -333,6 +333,13 @@ def request_visible(user, req) -> bool:
         c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
 
 
+def child_visible(user, child) -> bool:
+    """지금 이 아이를 볼 수 있는지만 봐요(DB의 scope.child_visible과 같은 판정)."""
+    if user.role == "parent":
+        return user.id in child.guardian_ids
+    return user.role != "teacher" or child.classroom_id in classroom_ids_of(user.id)
+
+
 def request_in_scope(user, request_id: UUID) -> Request:
     """범위 밖이면 있는지도 알리지 않고 404(API 설계 문서 4.2)."""
     req = _state.requests.get(request_id)
