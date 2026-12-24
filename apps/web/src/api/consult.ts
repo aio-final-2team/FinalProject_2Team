@@ -123,12 +123,19 @@ export function jitsiRoomUrl(url: string) {
   return `${url}#${Object.entries(cfg).map(([k, v]) => `${k}=${encodeURIComponent(JSON.stringify(v))}`).join("&")}`;
 }
 
-/** 카메라·마이크를 한 번 열어 보고 바로 닫는다. 거부되면 false.
-    화상 방(Jitsi)을 띄우기 전에 불러야 허용 창이 먼저 뜬다. 안 그러면 Jitsi가 먼저 카메라를 열려다 영어 오류 창을 띄운다(12/24 QA) */
+/** 카메라·마이크를 한 번 열어 보고 바로 닫는다. 들어갈 수 있으면 true.
+    화상 방(Jitsi)을 띄우기 전에 불러야 허용 창이 먼저 뜬다. 안 그러면 Jitsi가 먼저 카메라를 열려다 영어 오류 창을 띄운다(12/24 QA).
+    카메라가 없는 교실 PC는 마이크만으로 들어간다. 사람이 거부했으면(NotAllowedError) 다시 묻지 않고 false */
 export async function askMedia(): Promise<boolean> {
+  const open = async (c: MediaStreamConstraints) => (await navigator.mediaDevices.getUserMedia(c)).getTracks().forEach((k) => k.stop());
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    s.getTracks().forEach((k) => k.stop());
+    await open({ video: true, audio: true });
+    return true;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "NotAllowedError") return false;
+  }
+  try {
+    await open({ audio: true });
     return true;
   } catch {
     return false;

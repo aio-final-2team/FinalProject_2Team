@@ -358,6 +358,8 @@ def test_each_unbooked_consult_says_where_it_is(thread):
 # 화상 방을 열기 전에 카메라·마이크를 먼저 묻는다. 시험 브라우저엔 장치가 없어 허용·거부를 흉내 낸다
 MEDIA_OK = "() => { navigator.mediaDevices.getUserMedia = async () => ({getTracks: () => []}) }"
 MEDIA_DENIED = "() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('[TEST]', 'NotAllowedError') } }"
+MEDIA_NO_CAMERA = ("() => { window.asked = []; navigator.mediaDevices.getUserMedia = async (c) => { window.asked.push(!!c.video);"
+                   " if (c.video) throw new DOMException('[TEST]', 'NotFoundError'); return {getTracks: () => []} } }")
 
 
 def test_video_room_waits_for_camera_permission(thread):
@@ -370,12 +372,26 @@ def test_video_room_waits_for_camera_permission(thread):
     open_consult(page, rid, bid, detail, note)
     page.evaluate(MEDIA_DENIED)
     page.get_by_role("button", name="화상 들어가기").click()
-    page.get_by_text("카메라와 마이크를 쓸 수 없어요", exact=False).wait_for()
+    page.get_by_text("마이크를 쓸 수 없어요", exact=False).wait_for()
     assert joins == []
     page.evaluate(MEDIA_OK)
     page.get_by_role("button", name="화상 들어가기").click()
     page.get_by_text("지금은 들어갈 수 없어요").wait_for()
     assert joins == [1]
+
+
+def test_pc_without_camera_enters_with_microphone_only(thread):
+    """카메라가 없는 교실 PC(NotFoundError)는 마이크만으로 다시 묻고 들어간다"""
+    page = thread(card(), "/teacher/checks")
+    rid, bid, detail, note = consult(None, start=-5, end=25)
+    detail["consultation"]["booking"]["mode"] = "video"
+    joins = []
+    page.route(f"**/consultations/{bid}/join", lambda r: (joins.append(1), r.fulfill(status=409, json={"error": {"code": "INVALID_TRANSITION"}}))[1])
+    open_consult(page, rid, bid, detail, note)
+    page.evaluate(MEDIA_NO_CAMERA)
+    page.get_by_role("button", name="화상 들어가기").click()
+    page.get_by_text("지금은 들어갈 수 없어요").wait_for()
+    assert joins == [1] and page.evaluate("window.asked") == [True, False]
 
 
 def test_blocked_video_room_can_be_checked_again(thread):

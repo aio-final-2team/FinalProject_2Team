@@ -404,7 +404,7 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
       <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={enter}>
         {now < opens ? `${openDay}${hmShort(openAt)}에 열려요` : join.isPending ? "들어가는 중" : again ? "다시 들어가기" : "화상 들어가기"}
       </button>
-      {denied && <p className="fn" role="alert">카메라와 마이크를 쓸 수 없어요. 휴대폰 설정에서 유치온의 카메라·마이크를 켜고 다시 눌러 주세요.</p>}
+      {denied && <p className="fn" role="alert">마이크를 쓸 수 없어요. 마이크가 연결돼 있는지, 카메라·마이크 사용이 허용돼 있는지(브라우저는 주소창 왼쪽, 앱은 휴대폰 설정) 확인하고 다시 눌러 주세요.</p>}
       {join.isError && <p className="fn" role="alert">들어가지 못했어요. 잠시 뒤 다시 해 주세요.</p>}
     </section>
   );
