@@ -255,3 +255,33 @@ def test_editing_pickup_time_after_sending_reads_spoken_time(tour, client, paren
     assert patches and patches[0]["pickup_time"] == "17:10", patches
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
+
+def test_returned_medication_stays_on_home_with_the_reason(tour, client, parent, teacher):
+    """선생님이 돌려보낸 투약이 홈 투약 칸에서 흔적 없이 사라져 끝난 것처럼 보이던 것. 까닭과 함께 남는다"""
+    from app.mock import seed
+    made = client.post(f"{BASE}/requests", headers=parent, json={"client_request_id": "test-buddy-med-rej", "type": "medication", "child_id": str(seed.CHILD),
+                       "body": "[TEST] 연고 발라 주세요", "medication_name": "[TEST] 연고", "medication_dose": "조금", "medication_time": "낮잠 뒤"})
+    rid = made.json()["request"]["id"]
+    version = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]["version"]
+    done = client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher,
+                       json={"decision": "reject", "version": version, "reason_text": "[TEST] 투약의뢰서가 있어야 발라 줄 수 있어요"})
+    assert done.status_code == 200, done.text
+    page, seen = tour
+    page.goto("http://localhost/parent")
+    tile = page.locator(".tile", has_text="투약")
+    tile.get_by_text("투약의뢰서가 있어야 발라 줄 수 있어요").wait_for()
+    assert "오늘 투약 요청이 없어요" not in tile.inner_text()
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_continuing_a_finished_medication_lets_ai_decide_the_kind(tour, planner):
+    """먹인 투약에서 '이어서 새로 말하기'로 "취소해 주세요"를 쓰면 새 투약 부탁 카드가 뜨던 것. 앞 종류를 강제하지 않고 계획을 따른다"""
+    page, seen = tour
+    planner.plans["취소해"] = {"look": [], "send": {"type": "inquiry", "date": None}, "risk_level": "urgent"}
+    page.goto("http://localhost/parent/buddy?type=medication&prev=00000000-0000-4000-8000-0000000000ab")
+    say(page, "[TEST] 아니 잠깐만요 내일 먹이는 거였는데 벌써 먹였어요?? 취소해주세요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
+    assert "문의로 보내요" in card.inner_text() and not card.get_by_label("약", exact=True).count(), card.inner_text()
+    assert planner.sent, "AI 계획을 거치지 않았어요"
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])

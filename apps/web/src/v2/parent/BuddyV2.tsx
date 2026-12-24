@@ -103,7 +103,9 @@ export default function BuddyV2() {
   /* 종류를 미리 정한 경우(요청 탭의 '상담 신청' 등)에만 다음 한 마디를 그 종류로 정리한다 */
   /* 홈 하원·투약 칸의 [부탁하기](form=1): 한 마디 묻지 않고 보내기 전 확인 칸을 바로 연다(12/23 성주) */
   const form = first != null && params.get("form") === "1";
-  const [kind, setKind] = useState<Kind | null>(form ? null : first);
+  /* 끝난 요청의 '이어서 새로 말하기'(prev)는 앞 요청의 종류일 뿐 보호자가 고른 종류가 아니다. 다음 말은 AI가 무엇인지 판단한다
+     (먹인 투약을 "취소해 주세요"가 새 투약 부탁으로 정리되던 것) */
+  const [kind, setKind] = useState<Kind | null>(form || prev ? null : first);
   const [turns, setTurns] = useState<Turn[]>(() => (form && first ? [{ id: 0, them: FORM[first] ?? ASK[first] }, { id: 1, draft: { kind: first, body: "" } }] : first ? [{ id: 0, them: ASK[first] }] : []));
   const [used, setUsed] = useState<string[]>([]);
   const [typing, setTyping] = useState(false);
@@ -188,7 +190,7 @@ export default function BuddyV2() {
         </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
-          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} prev={t.draft.kind === first ? prev : null} note={note} childId={child?.id} childName={child?.display_name}
+          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} prev={prev} note={note} childId={child?.id} childName={child?.display_name}
             onFix={(b) => { setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
             onSent={(rid, said) => { setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
         ) : (

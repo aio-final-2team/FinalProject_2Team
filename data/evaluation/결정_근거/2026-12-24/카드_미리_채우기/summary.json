@@ -1,0 +1,28 @@
+{
+ "plan": {
+  "label": "새 판",
+  "n": 24,
+  "what": 1.0,
+  "range": 0.6666666666666666,
+  "send_miss": 0,
+  "send_wrong_type": 0,
+  "send_extra": 0.0,
+  "send_extra_n": 0,
+  "date_ok": 0.0,
+  "urgent_miss": 0,
+  "leak": 0,
+  "median": 3.48,
+  "p95": 20.89,
+  "rule_fallback": 0
+ },
+ "care_cells": 30,
+ "care_right": 23,
+ "care_invented": 0,
+ "wrong_send": [],
+ "wrong_look": [
+  [
+   "X05",
+   2
+  ]
+ ]
+}
