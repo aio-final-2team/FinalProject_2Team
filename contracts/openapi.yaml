@@ -7803,7 +7803,8 @@ paths:
       tags:
       - 상담 기록
       summary: 상담 음성 분석 접수 (FR-18)
-      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로 올려요
+      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로
+        올려요
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -8743,6 +8744,24 @@ components:
           - arrived
           - stale
           title: Status
+        direction:
+          type: string
+          enum:
+          - inbound
+          - outbound
+          title: Direction
+        stops:
+          items:
+            $ref: '#/components/schemas/BusLineStop'
+          type: array
+          title: Stops
+        progress:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Progress
+          description: 정류장 번호(0부터)로 센 버스 자리. 1.4 = 둘째와 셋째 정류장 사이 40%. 뒤로 가지 않고, 다음
+            정류장에 도착 표시가 나기 전에는 그 정류장을 넘지 않아요. 위치를 아직 못 받았으면 null
       type: object
       required:
       - running
@@ -8750,6 +8769,9 @@ components:
       - estimated_arrival_at
       - last_position_at
       - status
+      - direction
+      - stops
+      - progress
       title: BusActive
     BusInactive:
       properties:
@@ -8761,6 +8783,37 @@ components:
       required:
       - running
       title: BusInactive
+    BusLineStop:
+      properties:
+        name:
+          type: string
+          title: Name
+        arrived_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Arrived At
+        estimated_arrival_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Estimated Arrival At
+          description: 도착했으면 도착 시각, 아니면 예정 시각. 우리 정류장 값은 바깥 estimated_arrival_at과
+            같아요.
+        mine:
+          type: boolean
+          title: Mine
+          description: 우리 아이가 타고 내리는 정류장
+      type: object
+      required:
+      - name
+      - arrived_at
+      - estimated_arrival_at
+      - mine
+      title: BusLineStop
+      description: 운행 순서대로 놓은 정류장 하나. 좌표·정류장 ID·누가 타는지는 주지 않아요.
     BusyBlockIn:
       properties:
         start_at:
