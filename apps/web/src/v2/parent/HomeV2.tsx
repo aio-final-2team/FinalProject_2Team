@@ -1,6 +1,6 @@
 /* 학부모 v2 · 우리 아이. 캔버스 P1(아침·버스) · P2(바쁜 오후·상담) · P3(조용한 저녁·알림장) 형태 그대로.
    12/22 성주: 홈은 아이에 대해 확인할 것 위주. 원 일정·원 소식은 전체로.
-   통학버스는 운행 중일 때만 머리 오른쪽 칩으로. 위에서부터: 지금 한 가지(상담 직전) → 확인할 일(요청 할 일 + 오늘 투약·귀가) → 오늘(알림장·사진) */
+   위에서부터: 통학버스(운행 중일 때만 카드) → 지금 한 가지(상담 직전) → 확인할 일(요청 할 일 + 오늘 투약·귀가) → 오늘(알림장·사진) */
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -15,7 +15,7 @@ import { Ic } from "./ParentV2Layout";
 import { HomeSchedule, TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
-import { BusLine } from "./BusLine";
+import { BusCard } from "./BusLine";
 
 export default function HomeV2() {
   const { me, today, kids, child, note, pick } = useChild();
@@ -41,22 +41,18 @@ export default function HomeV2() {
             <span className="m-only"><MainLogo onBlue className="h-8" /></span>
             <Link className="hero-bell" to="/parent/notifications" aria-label={unread ? "알림, 새 알림 있음" : "알림"}>{Ic.bell}{unread && <span className="dot" />}</Link>
           </div>
-          <div className="hero-row">
-            <div className="hero-who">
-              <h1>{child ? `${nameI(child.display_name)}의 오늘` : "오늘"}</h1>
-              <p>{[room, dateLabel(kstDate(0))].filter(Boolean).join(" · ")}</p>
-              {kids.length > 1 && (
-                <div className="hero-kids" role="group" aria-label="아이 고르기">
-                  {kids.map((k) => <button key={k.id} type="button" className={child?.id === k.id ? "on" : ""} aria-pressed={child?.id === k.id} onClick={() => pick(k.id)}>{k.display_name}</button>)}
-                </div>
-              )}
+          <h1>{child ? `${nameI(child.display_name)}의 오늘` : "오늘"}</h1>
+          <p>{[room, dateLabel(kstDate(0))].filter(Boolean).join(" · ")}</p>
+          {kids.length > 1 && (
+            <div className="hero-kids" role="group" aria-label="아이 고르기">
+              {kids.map((k) => <button key={k.id} type="button" className={child?.id === k.id ? "on" : ""} aria-pressed={child?.id === k.id} onClick={() => pick(k.id)}>{k.display_name}</button>)}
             </div>
-            {busOn && <BusLine key={child?.id} b={busOn} />}
-          </div>
+          )}
         </div>
       </header>
 
       <main className="body home-grid">
+        {busOn && <BusCard key={child?.id} b={busOn} />}
         {loading ? <><div className="skel" /><div className="skel" style={{ height: 80 }} /></> : me.isError || today.isError ? (
           <BState face="sorry"><h3>오늘 소식을 불러오지 못했어요</h3><p className="muted">연결을 확인하고 다시 불러와 주세요.</p><button type="button" className="btn ghost" onClick={() => { me.refetch(); today.refetch(); }}>다시 불러오기</button></BState>
         ) : (
