@@ -1051,3 +1051,83 @@ html.pv2-on [data-theme-toggle]{display:none}
 /* 12/24 #740: '답이 왔어요' 줄의 아이콘은 새 소식이라 파랑 */
 .pv2 .rlist.fresh .ric{background:#EAF0FF;box-shadow:inset 0 0 0 1px #C9D6FB;color:var(--now)}
 :root[data-theme="dark"] .pv2 .rlist.fresh .ric{background:rgba(125,155,255,.16);color:var(--now-ink)}
+
+/* ── 12/24 #740 학부모 묶음 ── */
+/* 사진 크게 보기: 확대·끌기·저장 */
+.pv2 .pz{position:fixed;inset:0;z-index:80;background:#000;color:#fff;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none}
+.pv2 .pz-top{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
+.pv2 .pz-r{display:flex;justify-content:flex-end;gap:4px}
+.pv2 .pz-n{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.pv2 .pz-b{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer;transition:transform .12s ease-out,opacity .12s}
+.pv2 .pz-b:active{transform:scale(.9);opacity:.7}
+.pv2 .pz-b:disabled{opacity:.35}
+.pv2 .pz-b:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.pv2 .pz-stage{flex:1;min-height:0;display:grid;place-items:center;touch-action:none;overflow:hidden}
+.pv2 .pz-stage img{max-width:100%;max-height:100%;min-height:0;transition:transform .24s cubic-bezier(.2,.8,.2,1);will-change:transform;pointer-events:none;-webkit-user-drag:none}
+.pv2 .pz-nav{position:absolute;top:50%;margin-top:-22px;background:rgba(0,0,0,.45)}
+.pv2 .pz-nav.l{left:8px}.pv2 .pz-nav.r{right:8px}
+.pv2 .pz-cap{margin:0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));font-size:14px;line-height:1.5;text-align:center}
+.pv2 .pz-err{margin:0;padding:6px 16px;text-align:center;font-size:14px;font-weight:700;color:#FFB4A9}
+.pv2 .gcell{display:block;padding:0;border:0;background:none;border-radius:14px;cursor:pointer;transition:transform .12s ease-out}
+.pv2 .gcell:active{transform:scale(.97)}
+
+/* 당겨서 새로고침 */
+html.pv2-on{overscroll-behavior-y:contain}
+.pv2 .ptr{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top) - 44px);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--now-ink);box-shadow:0 2px 10px rgba(11,31,58,.18);opacity:0;pointer-events:none;transform:translate(-50%,0);transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .24s}
+.pv2 .ptr.busy svg{animation:pv2-spin .8s linear infinite}
+@keyframes pv2-spin{to{transform:rotate(360deg)}}
+
+/* 우리 반 글 좋아요·댓글 */
+.pv2 .pact{padding:4px 16px 0}
+.pv2 .pact-row{display:flex;gap:4px;margin-left:-11px}
+.pv2 .pact-b{min-width:44px;height:44px;padding:0 11px;display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:transform .12s ease-out}
+.pv2 .pact-b.on{color:var(--now-ink)}
+.pv2 .pact-b:active{transform:scale(.92)}
+.pv2 .pact-c{display:flex;flex-direction:column;gap:12px;padding:8px 0 4px;border-top:.5px solid var(--sep)}
+.pv2 .pact-c ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.pv2 .pact-c p{margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.pv2 .pact-c .pact-h{display:flex;align-items:center;gap:6px;font-size:13px}
+.pv2 .pact-h span{color:var(--ink2);font-size:12px}
+.pv2 .pact-h .textbtn{margin-left:auto;font-size:13px}
+.pv2 .pact form{display:flex;gap:8px}
+.pv2 .pact form input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
+.pv2 .pact form .btn{height:44px;flex:none}
+.pv2 .pact .err{margin:0;font-size:13px}
+
+/* 홈: 비어 있는 칸은 낮게 */
+.pv2 .card.h-wait{flex-direction:row;align-items:center;gap:12px;padding:12px 14px}
+.pv2 .card.h-wait h3{font-size:15px}.pv2 .card.h-wait p{margin:0;font-size:13px}
+.pv2 .tiles.care:not(:has(.tile:not(.empty))) .card.tile{min-height:0}
+@keyframes pv2-comein{from{opacity:0;transform:translateY(-16px)}}
+.pv2 .comein,.pv2 .grp:has(>.rlist.fresh){animation:pv2-comein .36s var(--ease-out)}
+.pv2[data-nav] :is(.comein,.grp:has(>.rlist.fresh)){animation:none}
+@media (prefers-reduced-motion:reduce){.pv2 :is(.comein,.grp:has(>.rlist.fresh)),.pv2 .ptr.busy svg{animation:none}}
+
+/* 누를 때 반응과 누르는 칸 44px(보이는 크기는 그대로) */
+.pv2 a.fold{text-decoration:none;color:inherit}
+.pv2 :is(.iconbtn,.hero-bell,.rmore,.textbtn,.ipost-more,.tile-line,.tile-more,.nphoto,.nmeal,.opost-c,.rgo){transition:transform .12s ease-out,opacity .12s}
+.pv2 :is(.iconbtn,.hero-bell):active{transform:scale(.92)}
+.pv2 :is(.rmore,.textbtn,.ipost-more,.tile-more,.opost-c):active{opacity:.5}
+.pv2 a.tile-line:active{transform:scale(.98)}
+.pv2 :is(.chip,.textbtn,.ipost-more,.tile-more,.ipost-menu){position:relative}
+.pv2 :is(.chip,.ipost-menu)::after{content:"";position:absolute;inset:-4px 0}
+.pv2 :is(.textbtn,.ipost-more,.tile-more)::after{content:"";position:absolute;inset:-9px -6px}
+.pv2 .all-out{height:52px}
+@media (min-width:1024px){.pv2 .all-out{display:none}}
+
+/* 어두운 화면의 층: 바탕 < 카드 < 위에 뜨는 창 순서로 조금씩 밝게(그림자 대신 밝기와 얇은 선) */
+:root[data-theme="dark"] .pv2 :is(.csheet,.psheet-panel){--surface:#1F2940;background:var(--surface);box-shadow:inset 0 .5px 0 rgba(238,242,250,.14)}
+:root[data-theme="dark"] .pv2 .ptr{background:#1F2940}
+/* 작게 보이는 단추의 누르는 칸도 44 이상 */
+.pv2 :is(.seg button,.segtabs button){position:relative}
+.pv2 :is(.seg button,.segtabs button)::after{content:"";position:absolute;inset:-5px 0}
+.pv2 .ipost-nav::after{content:"";position:absolute;inset:-4px}
+.pv2 button:not([class~="absolute"]):is([class~="h-8"],[class~="h-9"]){position:relative}
+.pv2 button:not([class~="absolute"]):is([class~="h-8"],[class~="h-9"])::after{content:"";position:absolute;inset:-6px 0}
+.pv2 :is(.seg button,.ipost-nav,.ipost-menu):active{opacity:.6}
+/* 뒤로 가기는 학부모 모든 안쪽 화면에서 같은 모양: 파랑, 16px, 아이콘 20 */
+.pv2 .navbar .back{color:var(--now-ink);font-size:16px;font-weight:500;gap:2px}
+.pv2 .navbar .back svg{width:20px;height:20px}
+/* 켤 때 카드가 밀리지 않게: 홈 대표 사진은 4:3 자리를 먼저 잡고 그 안에 통째로 보인다(자르지 않음) */
+.pv2 .h-note img.photo.full{aspect-ratio:4/3;height:auto;object-fit:contain;background:color-mix(in srgb,var(--now) 5%,var(--surface))}
+.pv2 .h-note div.photo.full{height:auto;aspect-ratio:4/3;border:0;border-radius:0}

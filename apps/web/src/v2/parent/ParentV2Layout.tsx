@@ -4,10 +4,12 @@ import { useSession } from "@/app/session";
 import { THEME_KEY } from "@/app/theme";
 import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { MainLogo } from "@/components/Brand";
+import { OfflineBar } from "@/components/OfflineBar";
 import { nameI } from "@/domain/notes";
 import { BUDDY, useChild, useTodayRequests } from "./data";
 import { WebRail } from "./Todo";
 import { useScrolled } from "./motion";
+import { PullRefresh } from "./AppFeel";
 import "./pv2.css";
 
 const S = (w: number, sw = 1.8) => ({ width: w, height: w, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: sw, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true });
@@ -62,8 +64,27 @@ function navDir(from: string, to: string) {
   return depth(to) < depth(from) ? "pop" : "push";
 }
 
+/* 뒤로 가기에 적힌 이름과 실제로 가는 곳을 맞춘다(12/24 #740): 목록 화면에서 안쪽 화면을 열면 그 목록을 기억해 두고, 뒤로는 거기로 간다.
+   새로고침했거나 목록을 거치지 않고 열었으면 화면마다 정해 둔 곳으로 간다 */
+const LISTS: Record<string, string> = { "/parent/home": "홈", "/parent/feed": "피드", "/parent/requests": "요청", "/parent/all": "전체", "/parent/notifications": "알림", "/parent/consultations": "상담", "/parent/all/care-history": "투약·귀가 기록" };
+const cameFrom = new Map<string, { to: string; label: string }>();
+let last = { path: "", full: "" };
+function remember(path: string, full: string) {
+  if (last.path && last.path !== path) {
+    const label = LISTS[last.path];
+    if (label) cameFrom.set(path, { to: last.full, label });
+    else cameFrom.delete(path);
+  }
+  last = { path, full };
+}
+/** 안쪽 화면의 뒤로: 열어 본 목록, 모르면 base */
+export function useBackTo(base: { to: string; label: string }) {
+  return cameFrom.get(useLocation().pathname) ?? base;
+}
+
 export function ParentV2Layout() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  remember(pathname, pathname + search); /* 아래 화면이 그려지기 전에 적어 둔다 */
   /* 요청 탭 숫자: 요청 탭에 보이는 것(상담·문의·민원)만. 투약·귀가는 홈에서 본다 */
   const actNow = useTodayRequests().actNow.filter((r) => r.type !== "medication" && r.type !== "pickup");
   const { child } = useChild();
@@ -111,6 +132,8 @@ export function ParentV2Layout() {
     <div ref={root} className={`pv2${rail ? " has-rail" : homeWide ? " home-wide" : wide ? " wide" : ""}`}>
       {/* 맨 위 상태 막대 자리: 내용이 밑으로 지나가면 반투명 재질이 깔린다(앱에서만 높이가 있다) */}
       <div className={`edge${scrolled ? " on" : ""}`} aria-hidden="true" />
+      <PullRefresh />
+      <OfflineBar />
       {/* 넓은 화면(1024px 이상): 팀 서버 학부모 화면처럼 왼쪽 메뉴. 아래 탭과 같은 항목, 유치온 친구는 맨 아래 카드 */}
       <aside className="side" aria-label="주 메뉴">
         <Link to="/parent/home" className="side-logo" aria-label="유치온 홈"><MainLogo className="h-7" /></Link>
