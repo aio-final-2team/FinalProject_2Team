@@ -13,4 +13,4 @@
 - **시험 환경**: docker-jitsi-meet `stable-11509-1`(팀 서버와 같은 판)을 시험용으로 따로 띄우고 `infra/jitsi/custom-config.js`를 넣음. 크롬 두 개에 가짜 마이크(`--use-fake-device-for-media-stream --use-file-for-fake-audio-capture`)로 서로 다른 높이의 소리를 넣고, 담임 크롬은 다른 주소의 페이지 안 iframe으로 방을 열었다(앱과 같은 모양).
 - **재는 법**: `spec.py <녹음.webm>` — 16kHz로 풀어 2초마다 440Hz·1500Hz 크기와 잡음 바닥(가운데 값)을 dB로 적는다. 측정 원본은 `측정.txt`.
 - **재현**: Jitsi를 `http://localhost:18180`에 띄우고 `node run.cjs out.webm`(보호자 재입장은 `REJOIN=1`, 자동재생 엄격은 `AP=user-gesture-required`, 목소리 파일은 `TW=… GW=…`). 소리 파일은 `ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=120" -ac 1 teacher.wav`처럼 만든다.
-- **확인하지 못한 것**: 아이폰 사파리(이 시험 컴퓨터에 없음), 안드로이드 앱 웹뷰 실기기(같은 크롬 엔진이지만 직접 돌리지는 않음), 실제 받아쓰기(팀 키로 따로 확인).
+- **확인하지 못한 것**: 아이폰 사파리(이 시험 컴퓨터에 없음), 안드로이드 앱 웹뷰 실기기(같은 크롬 엔진이지만 직접 돌리지는 않음), 30분 녹음을 실제로 받아쓴 글이 끝까지 오는지(나눠 받아쓰기를 켰지만, 나눈 조각마다 2,000토큰이 따로인지는 공식 문서에 없음. 뒤가 잘리면 5분마다 끊어 올리는 방식으로 바꿈).
