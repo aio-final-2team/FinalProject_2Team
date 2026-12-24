@@ -510,7 +510,8 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
     if (!recSince && !(await recorder.waitReady())) { setBusy(false); return setRecErr(REC_FAIL["not-ready"]); }
     try {
       if (recSince) {
-        await recorder.pause().catch(() => undefined);
+        /* 멈춘 것이 확인됐을 때만 '녹음 중'을 끈다. 모르게 녹음되는 일이 없게 */
+        try { await recorder.pause(); } catch { return setRecErr("녹음을 멈추지 못했어요. 아직 녹음 중일 수 있어요. 다시 눌러 주세요."); }
         setRecSince((await rec.mutateAsync(false)).recording_started_at);
       } else {
         const r = await rec.mutateAsync(true);
@@ -653,6 +654,9 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
     return () => window.removeEventListener("online", sendSaved);
   }, [saved, up.isError, sendSaved]);
   const upErr = up.error instanceof ApiError ? up.error : null;
+  /* 서버가 받지 않는 녹음(동의를 거둠, 취소된 상담 등)은 기기에서 지울 수 있다. 두 번 눌러야 지운다 */
+  const refused = !!upErr && upErr.status >= 400 && upErr.status < 500;
+  const [sure, setSure] = useState(false);
   if (quiet && !saved && !n && !up.isPending) return null;
   if (q.isLoading) return <div className="card" style={{ height: 160 }} />;
   if (q.isError) return <OnState mood="error" title="상담 기록을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요."><button type="button" className="btn" onClick={() => q.refetch()}>다시 불러오기</button></OnState>;
@@ -666,8 +670,13 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
       {saved && (
         <section className="card" style={{ gap: 6 }} role="status">
           <p className="hl">{up.isError ? "녹음을 아직 올리지 못했어요" : "상담 중 녹음한 것을 올리고 있어요"}</p>
-          <p className="fn">{up.isError ? (upErr?.status === 422 ? `${why(upErr, "올릴 수 없는 녹음이에요.")} 녹음은 이 기기에 남아 있어요.` : "녹음은 이 기기에 남아 있어요. 인터넷이 돌아오면 다시 올려요.") : `다 올라가면 ${NOTE_AGENT}가 받아쓰고 기록 초안을 만들어요. 올라갈 때까지 이 화면을 닫지 말아 주세요.`}</p>
-          {up.isError && <button type="button" className="btn" onClick={sendSaved}>다시 올리기</button>}
+          <p className="fn">{up.isError ? (refused ? `${why(upErr!, "지금은 올릴 수 없는 녹음이에요.")} 녹음은 이 기기에 남아 있어요.` : "녹음은 이 기기에 남아 있어요. 인터넷이 돌아오면 다시 올려요.") : `다 올라가면 ${NOTE_AGENT}가 받아쓰고 기록 초안을 만들어요. 올라갈 때까지 이 화면을 닫지 말아 주세요.`}</p>
+          {up.isError && (
+            <div className="row" style={{ gap: 8 }}>
+              {refused && <button type="button" className="btn f1" onClick={() => { if (!sure) return setSure(true); void clearRecording(bookingId); setSaved(null); up.reset(); }}>{sure ? "정말 지우기" : "이 기기에서 지우기"}</button>}
+              <button type="button" className="btn f1" onClick={sendSaved}>다시 올리기</button>
+            </div>
+          )}
         </section>
       )}
       {!saved && !n && !up.isPending && <section className="card" style={{ gap: 4 }}><p className="hl">상담을 마쳤어요</p><p className="fn">녹음하지 않았다면 이대로 끝이에요. 녹음했다면 아래에 올려 주세요.</p></section>}
