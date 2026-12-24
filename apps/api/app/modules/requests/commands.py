@@ -102,7 +102,7 @@ def valid_care_date(value, sent):
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
-           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, **care_fields):
     from app.modules.daily_notes.notes import request_received
 
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
@@ -131,7 +131,8 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
     if type in CARE_REQUEST_TYPES:
         # 화면이 고른 날이 먼저예요. 없으면 보낸 날에 두고, 글에 다른 날이 있으면 AI가 읽어 옮겨요(care_read).
         today = sent_date(conn)
-        day = valid_care_date(care_date, today)
+        # same_day: 형제 칸처럼 원래 요청의 할 날을 그대로 옮길 때. 자정이 지나 만들어도 날이 밀리지 않아요.
+        day = same_day or valid_care_date(care_date, today)
         if care_date is not None and day is None:
             raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail["care_date_source"] = "screen" if day is not None else None
