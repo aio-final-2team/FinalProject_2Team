@@ -5,6 +5,7 @@ import { switchMembership, type AccountInfo, type LoginOut, type Membership } fr
 import type { Role } from "@/domain/types";
 import { RestoreFailed } from "@/components/RestoreFailed";
 import { dropPush } from "./push";
+import { DRAFT_PREFIX } from "@/lib/draft";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
 export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; /** 담임 반 이름 (#439). 서버가 주기 전에는 없다 */ classrooms?: { id: string; name: string }[] };
@@ -160,7 +161,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sessionStorage.removeItem(ACCOUNT_KEY);
       sessionStorage.removeItem(SPLASH_KEY);
       /* 쓰다 만 학부모 요청 글은 같은 폰의 다음 사용자에게 보이면 안 된다(QA 2차) */
-      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest")) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX)) localStorage.removeItem(k);
     } catch {
       /* 무시 */
     }

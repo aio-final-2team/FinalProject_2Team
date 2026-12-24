@@ -6,7 +6,7 @@ import { careDay, useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
 import { careOrder, careTimeOf, careWhen } from "./CareV2";
 import { Chev } from "./Icons";
-import { Face, dayLong, thisWeek, useClassId, useKids } from "./media";
+import { Face, NoClass, dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
 import { isLate } from "./careClock";
@@ -33,8 +33,10 @@ export function HomeHeader({ actions }: { actions: React.ReactNode }) {
 }
 
 export function HomeCare() {
-  const care = useCareRequests(useClassId(), false, true);
+  const cls = useClassId();
+  const care = useCareRequests(cls, false, true);
   const open = openCare(care.data);
+  if (!cls) return <NoClass />; /* 맡은 반이 없으면 케어·아이들 대신 한 줄로 */
 
   return (
     <section className="card">
@@ -101,6 +103,7 @@ export function AddButton() {
   /* 주소의 record는 열자마자 지운다. 남겨 두면 뒤로 갔을 때 닫은 시트가 다시 열린다 */
   const asked = q.has("record");
   useEffect(() => { if (asked) setQ({}, { replace: true }); }, [asked, setQ]);
+  if (!useClassId()) return null; /* 기록·사진은 반 아이에게 남긴다 */
   return (
     <>
       <button type="button" className="ib44 blue" aria-label="기록 남기기" aria-haspopup="dialog" onClick={() => setRec(true)}>
