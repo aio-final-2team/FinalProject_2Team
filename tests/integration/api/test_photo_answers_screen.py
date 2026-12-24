@@ -83,6 +83,17 @@ def test_face_check_shows_the_face_large_and_whole_photo_on_tap(live):
     large.wait_for()
     shown = page.get_by_alt_text("확인할 얼굴").bounding_box()
     assert shown["width"] > 2000 * 250 / (80 * 2.2) * 0.9  # 얼굴(80픽셀)이 화면에서 100픽셀 넘게 커졌다
+    body = page.locator("body").inner_text()
+    assert "등록된 얼굴" not in body and "짐작 32%" in body  # 보호자 등록이 0명이어도 맞는 말만
     large.click()
     page.get_by_role("dialog", name="사진 크게 보기").wait_for()
+    private(page)
+
+
+def test_face_status_says_what_unregistered_children_are_found_with(live):
+    """얼굴 등록 현황이 사진 화면과 같은 사실을 말한다: 등록 전이어도 동의한 아이는 원 사진·선생님 확인 얼굴로 찾는다."""
+    page, open_page, _ = live
+    page.set_viewport_size({"width": 390, "height": 844})
+    open_page("teacher", "/teacher/class-faces")
+    page.get_by_text("원에 있는 아이 사진과 선생님이 확인한 얼굴로", exact=False).wait_for()
     private(page)

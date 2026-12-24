@@ -87,7 +87,7 @@ export default function FacesV2() {
         {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--tint)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue-fill)", transition: "width .3s" }} /></div>}
         {cur ? (
           <>
-            <AiLine who={AGENT.photo}>표시한 얼굴이 누구인지 골라 주세요. 고른 뒤 확정하기를 눌러야 이름이 저장돼요.</AiLine>
+            <AiLine who={AGENT.photo}>표시한 얼굴이 누구인지 골라 주세요. %는 반 아이 중 누구일지 나눈 짐작이라 낮으면 확실하지 않아요. 고른 뒤 확정하기를 눌러야 이름이 저장돼요.</AiLine>
             <section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
               <div style={{ padding: "16px 16px 0" }}><FacePhoto key={cur.id} src={img.data} box={cur.box} onOpen={() => setFull(true)} /></div>
               <p style={{ padding: "12px 16px 0", fontSize: 16, fontWeight: 700 }}>이 얼굴은 누구인가요?</p>
@@ -98,7 +98,7 @@ export default function FacesV2() {
                     <button key={c.child_id} type="button" role="radio" aria-checked={on} disabled={saving} onClick={() => setSelected(c.child_id)}
                       style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: 14, background: on ? "var(--tint)" : "var(--card)", boxShadow: on ? "inset 0 0 0 2px var(--blue)" : "inset 0 0 0 1px var(--line)" }}>
                       <Face name={kid(c.child_id)?.display_name ?? "?"} photo={kid(c.child_id)?.profile_photo} size={40} />
-                      <div className="f1" style={{ minWidth: 0 }}><p className="t">{kid(c.child_id)?.display_name}</p><p className="m num">등록된 얼굴과 {c.percent}% 비슷해요</p></div>
+                      <div className="f1" style={{ minWidth: 0 }}><p className="t">{kid(c.child_id)?.display_name}</p><p className="m num">{AGENT.photo} 짐작 {c.percent}%</p></div>
                       <span aria-hidden style={{ flex: "none", width: 24, height: 24, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: on ? "var(--blue-fill)" : "var(--card)", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)" }}>{on && <Check />}</span>
                     </button>
                   );
