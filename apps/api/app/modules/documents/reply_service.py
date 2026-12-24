@@ -101,7 +101,8 @@ def request_input(conn, incident):
 
 def earlier_text(conn, incident, item, req):
     """이 질문보다 앞에 보호자가 쓴 글. "그날 주차도 되나요?"가 무슨 날인지 알게 한다.
-    접수가 보통 문의·민원이라고 적어 둔 조각만 준다. 투약·귀가·건강처럼 코드가 답하는 조각과 분류 기록이 없는 글은 뺀다."""
+    접수가 보통 문의라고 적어 둔 조각만 준다. 투약·귀가·건강처럼 코드가 답하는 조각과 분류 기록이 없는 글은 뺀다.
+    민원에는 민감 표시가 붙지 않아서 건강 이야기가 있어도 알 수 없으므로 모두 뺀다."""
     if not item.evidence_span or not item.evidence_span[0]:  # 맨 앞 질문이다
         return ()
     rows = conn.execute(text("""
@@ -116,9 +117,9 @@ def earlier_text(conn, incident, item, req):
 
     def plain(row):
         flags = row["flags"] or {}
-        return (row["work_type"] in RECLASSIFY_TYPES and flags.get("risk_level") == "normal"
+        return (row["work_type"] == "inquiry" and flags.get("risk_level") == "normal"
                 and flags.get("urgency") != "urgent" and not flags.get("out_of_scope_kind") and not flags.get("by_hand")
-                and flags.get("child_info", "missing" if row["work_type"] == "inquiry" else None) is None)
+                and flags.get("child_info", "missing") is None)
 
     size = len(req["body"])
     spans = [(plain(r), r["evidence_start"] or 0, size if r["evidence_end"] is None else r["evidence_end"])
