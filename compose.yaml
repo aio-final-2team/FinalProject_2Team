@@ -69,6 +69,8 @@ services:
       LLM_MODEL_TRANSCRIBE: ${LLM_MODEL_TRANSCRIBE:-gpt-4o-mini-transcribe}
       NOTE_DRAFT_CONCURRENCY: ${NOTE_DRAFT_CONCURRENCY:-5}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # 비워 두면 OpenAI로 바로 가요. 같은 형식을 받는 중계를 쓸 때만 주소를 적어요.
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       METRICS_ENABLED: ${METRICS_ENABLED:-false}
       LAW_GO_KR_OC: ${LAW_GO_KR_OC:-}
       DATA_GO_KR_API_KEY: ${DATA_GO_KR_API_KEY:-}
