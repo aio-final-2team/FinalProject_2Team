@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "./client";
 import { fitPhotos, UPLOAD_MS } from "@/lib/photoFile";
 
-/** 피드·앨범 (API 38~49, 문서 3.29 [제안]). 글에는 작성자 이름이 없고 author_id만 온다 */
+/** 피드·앨범 (API 38~49, 문서 3.29 [제안]). 우리 반 글에는 author_label(예: 하늘이 보호자)이 온다 */
 export type Photo = { id: string; post_id: string; media_type: string; size_bytes: number; created_at: string; file_url: string };
-export type Post = { id: string; lane: "class" | "org"; classroom_id: string | null; author_id: string; body: string; status: "published" | "hidden"; share_neighborhood?: boolean; created_at: string; photos: Photo[] };
+export type Post = { id: string; lane: "class" | "org"; classroom_id: string | null; author_id: string; author_label?: string | null; body: string; status: "published" | "hidden"; share_neighborhood?: boolean; created_at: string; photos: Photo[] };
 export type Lane = { kind: "class" | "org"; id: string };
 type Page<T> = { items: T[]; total: number; page: number; size: number };
 

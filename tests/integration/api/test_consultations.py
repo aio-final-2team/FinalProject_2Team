@@ -96,10 +96,28 @@ def test_booking_notification_has_own_kind_title_and_local_date_time(client, par
     assert (str(notice["recipient_id"]), str(notice["card_id"]), notice["title"]) == (
         str(seed.PARENT), cid, "상담 예약 확정")
     start, end = (datetime.fromisoformat(slots[0]["period"][key]) for key in ("start", "end"))
-    assert notice["body"] == f"{start:%Y-%m-%d %H:%M}~{end:%H:%M} · 대면 상담"
+    assert notice["body"] == f"{start.month}월 {start.day}일 ({'월화수목금토일'[start.weekday()]}) {start:%H:%M}~{end:%H:%M} · 대면 상담"
     assert not any(n["kind"] == "sent_or_booked" for n in notices(consultation_backend, rid))
     err(book(client, teacher, cid, slots[0]), 409, "ALREADY_DECIDED")
     assert len([n for n in notices(consultation_backend, rid) if n["kind"] == "consultation_booked"]) == 1
+
+
+def test_parent_notification_list_names_the_child_but_push_does_not(client, parent, teacher, consultation_backend, monkeypatch):
+    """아이가 둘인 집은 어느 아이 소식인지 알아야 한다. 이름은 앱 안 목록에만 있고 잠금 화면에 뜨는 푸시 글에는 없다."""
+    from app.modules.notifications import push
+    if consultation_backend == "db":
+        from app.modules.notifications import notifications
+    else:
+        from app.mock import notifications
+    monkeypatch.setattr(backend, "notifications", notifications)
+    rid, cid, slots = prepare(client, parent, teacher)
+    assert choose(client, parent, rid, slots[:1]).status_code == 200
+    assert book(client, teacher, cid, slots[0]).status_code == 200
+    items = client.get(f"{BASE}/notifications?size=100", headers=parent).json()["items"]
+    booked = [n for n in items if n["kind"] == "consultation_booked" and n["request_id"] == rid]
+    assert [n["child_name"] for n in booked] == ["하늘"]
+    sent = push.message(booked[0]["id"], "consultation_booked", "consultation", "[TEST] token")["message"]["notification"]
+    assert "하늘" not in sent["title"] + sent["body"] and sent["body"] == push.PUSH_BODY
 
 
 @pytest.mark.parametrize("candidate_status", ["none", "discarded", "proposed", "chosen_by_parent"])
@@ -843,13 +861,23 @@ def test_consultation_recording_validation(audio_context, client, teacher, monke
     assert client.post(ctx.url+"/recordings", headers=teacher,
                        files=[("file", ("a.mp3", b"ID3")), ("file", ("b.mp3", b"ID3"))]).status_code == 422
     for data, extension in ((b"ID3[TEST]", "mp3"), (b"\xff\xfb[TEST]", "mp3"),
-                            (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a")):
+                            (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a"),
+                            (b"0000ftypiso5[TEST]", "m4a"), (b"\x1a\x45\xdf\xa3[TEST]", "webm")):
         assert notes.inspect(data)["extension"] == extension
     assert not list(ctx.root.rglob("*.*"))
     from app.core.config import load_settings
     monkeypatch.setenv("CONSULTATION_ANALYZER", "typo")
     with pytest.raises(ValueError, match="CONSULTATION_ANALYZER"):
         load_settings()
+
+
+def test_video_call_recording_webm_is_accepted(audio_context, client, teacher):
+    """화상 상담 중 브라우저가 녹음한 webm을 파일 고르기 없이 올린 것과 같은 요청이에요."""
+    ctx = audio_context
+    accepted = client.post(ctx.url+"/recordings", headers=teacher,
+                           files={"file": ("consult.webm", b"\x1a\x45\xdf\xa3[TEST]", "audio/webm")})
+    assert accepted.status_code == 202 and accepted.json()["status"] == "pending"
+    assert [f.suffix for f in ctx.root.rglob("*.webm")] == [".webm"]
 
 
 def test_unregistered_mp3_accepted_then_stub_fails(audio_context, client, teacher):
@@ -1060,3 +1088,14 @@ def test_consultation_recording_queue_idempotence_and_recovery(audio_context, cl
     # 재전달돼도 이미 만든 초안은 그대로예요.
     worker.consultation_note.apply(args=[new["id"]]).get()
     assert audio_saved(ctx)["status"] == "draft"
+
+
+def test_parent_list_carries_booked_start_for_buddy(client, parent, teacher):
+    """묻고 전하기가 '다음 주 상담'을 보낸 날이 아니라 잡힌 시각으로 찾게 목록에 시작 시각을 실어요"""
+    rid, cid, slots = prepare(client, parent, teacher)
+    row = lambda: next(i for i in client.get(f"{BASE}/requests", headers=parent).json()["items"] if i["id"] == rid)  # noqa: E731
+    assert row()["consult_start"] is None and row()["created_at"]
+    choose(client, parent, rid, slots[:1])
+    assert book(client, teacher, cid, slots[0]).status_code == 200
+    got = datetime.fromisoformat(row()["consult_start"])
+    assert got == datetime.fromisoformat(slots[0]["period"]["start"])

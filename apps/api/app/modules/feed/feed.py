@@ -154,9 +154,9 @@ def like(user, post_id, value):
 
 
 def comment_view(connection, user, post, comment):
-    author = connection.execute(text("SELECT u.display_name,o.name FROM users u "
+    author = connection.execute(text("SELECT u.display_name,u.role,o.name FROM users u "
         "JOIN organizations o ON o.id=u.org_id WHERE u.id=:id"), {"id": comment["author_id"]}).mappings().one()
-    return rules.comment_view(user, post, comment, author["display_name"], author["name"])
+    return rules.comment_view(user, post, comment, author["display_name"], author["name"], author["role"])
 
 
 def comments(user, post_id, page, size):

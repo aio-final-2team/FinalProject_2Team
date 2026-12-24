@@ -253,6 +253,7 @@ CREATE TABLE requests (
                      ) IS TRUE),          -- 판단 필요일 때만 사유 지문 {chars, sha}. 원문 저장 안 함
     consult_mode     text CONSTRAINT requests_consult_mode_check CHECK (
                          consult_mode IS NULL OR (type='consultation' AND consult_mode IN ('in_person','video'))),  -- 상담 신청 때 보호자가 고른 방식(0050)
+    care_date        date,                 -- 투약·귀가를 할 날(0067). 화면이 고른 날 → 글에서 읽은 날 → 보낸 날. 다른 요청은 NULL
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
     FOREIGN KEY (requester_id, org_id) REFERENCES users(id, org_id),
@@ -271,6 +272,7 @@ CREATE INDEX requests_requester_idx    ON requests (requester_id, created_at DES
 -- 같은 내용 민원 = 같은 반 · 최근 30일 · 같은 주제, 보낸 학부모가 달라도 합산(T04 합의 3)
 CREATE INDEX requests_repeat_idx       ON requests (classroom_id, topic_key, created_at)
     WHERE type = 'complaint' AND topic_key IS NOT NULL;
+CREATE INDEX requests_care_date ON requests (org_id, classroom_id, care_date) WHERE care_date IS NOT NULL;  -- 오늘 케어·알림장 줄(0067)
 
 -- 학부모 요청 화면 오른쪽 대화
 CREATE TABLE request_messages (

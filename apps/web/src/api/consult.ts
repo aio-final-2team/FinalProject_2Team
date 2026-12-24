@@ -111,14 +111,34 @@ export function useFaceEnrollments(classId: string) {
 }
 
 /** 12/23 성주: 화상 중 마이크·카메라는 Jitsi 도구 막대로 끄고 켠다. 막대에는 마이크·카메라만 남기고(나가기·녹음은 우리 아래 막대),
-    늘 보이게 하고, 휴대폰에서 앱 설치 화면으로 넘어가지 않게 한다. Jitsi 주소 뒤 #config.* 값(서버 변경 없음) */
+    늘 보이게 하고, 휴대폰에서 앱 설치 화면으로 넘어가지 않게 한다. Jitsi 주소 뒤 #config.* 값(서버 변경 없음).
+    12/24 들어가기 전 화면(prejoin) 끄기는 서버 설정(infra/jitsi/custom-config.js)에 둔다. 주소로 끄면 Jitsi가 마이크·카메라를 끈 채 들어가서
+    양쪽 첫마디가 안 들렸다 */
 export function jitsiRoomUrl(url: string) {
   if (!/^https?:/.test(url) || url.includes("#")) return url;
   const cfg: Record<string, unknown> = {
     "config.toolbarButtons": ["microphone", "camera"],
     "config.toolbarConfig.alwaysVisible": true,
-    "config.prejoinConfig.enabled": false,
     "config.disableDeepLinking": true,
   };
   return `${url}#${Object.entries(cfg).map(([k, v]) => `${k}=${encodeURIComponent(JSON.stringify(v))}`).join("&")}`;
+}
+
+/** 카메라·마이크를 한 번 열어 보고 바로 닫는다. 들어갈 수 있으면 true.
+    화상 방(Jitsi)을 띄우기 전에 불러야 허용 창이 먼저 뜬다. 안 그러면 Jitsi가 먼저 카메라를 열려다 영어 오류 창을 띄운다(12/24 QA).
+    카메라가 없는 교실 PC는 마이크만으로 들어간다. 사람이 거부했으면(NotAllowedError) 다시 묻지 않고 false */
+export async function askMedia(): Promise<boolean> {
+  const open = async (c: MediaStreamConstraints) => (await navigator.mediaDevices.getUserMedia(c)).getTracks().forEach((k) => k.stop());
+  try {
+    await open({ video: true, audio: true });
+    return true;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "NotAllowedError") return false;
+  }
+  try {
+    await open({ audio: true });
+    return true;
+  } catch {
+    return false;
+  }
 }

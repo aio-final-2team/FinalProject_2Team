@@ -59,10 +59,25 @@ def photo_view(photo):
         "similar_photo_ids": photo.get("similar_photo_ids", [])}
 
 
+def with_i(name):
+    """받침 있는 이름 뒤에 '이'를 붙여요(하늘 → 하늘이, 바다 → 바다)."""
+    code = ord(name[-1]) - 0xAC00 if name else -1
+    return name + "이" if 0 <= code < 11172 and code % 28 else name
+
+
+def class_author(post, children):
+    """우리 반 글의 글쓴이를 "하늘이 보호자"처럼 그 반 아이 이름으로만 보여요. 반 모임 참석자 명단과 같은 범위예요."""
+    if post["lane"] != "class":
+        return None
+    kids = sorted(c["display_name"] for c in children.values()
+                  if c["classroom_id"] == post["classroom_id"] and post["author_id"] in c["guardian_ids"])
+    return "·".join(map(with_i, kids)) + " 보호자" if kids else "우리 반 보호자"
+
+
 def post_view(user, post, photos, children):
     allowed = {p["id"] for p in photos if visible(user, post, p, children)}
     return {key: post[key] for key in ("id", "lane", "classroom_id", "author_id", "body", "status", "created_at")} | {
-        "share_neighborhood": post.get("share_neighborhood", False),
+        "author_label": class_author(post, children), "share_neighborhood": post.get("share_neighborhood", False),
         "photos": [photo_view({**p, "similar_photo_ids": [i for i in p.get("similar_photo_ids", []) if i in allowed]})
                    for p in photos if p["id"] in allowed]}
 
@@ -83,9 +98,18 @@ def can_delete_comment(user, post, comment):
     return comment["author_id"] == user.id or (user.role == "director" and post["org_id"] == user.org_id)
 
 
-def comment_view(user, post, comment, name, org_name):
+def comment_author(user, post, comment, name, org_name, role):
+    """동네에 걸린 글의 댓글은 이름 대신 원 이름으로만 보여요. 보호자 이름엔 아이 이름이 들어 있어요."""
+    if comment["org_id"] == user.org_id and not post.get("share_neighborhood") and post["org_id"] == user.org_id:
+        return name
+    if comment["author_id"] == user.id:
+        return "나"
+    return f"{org_name} " + {"teacher": "선생님", "director": "원장님"}.get(role, "학부모")
+
+
+def comment_view(user, post, comment, name, org_name, role):
     return {key: comment[key] for key in ("id", "post_id", "body", "created_at")} | {
-        "author_label": name if comment["org_id"] == user.org_id else f"{org_name} 학부모",
+        "author_label": comment_author(user, post, comment, name, org_name, role),
         "can_delete": can_delete_comment(user, post, comment)}
 
 

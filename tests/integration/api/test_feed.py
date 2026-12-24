@@ -1015,12 +1015,9 @@ def test_feed_comments_names_pagination_validation_and_author_notice(client, par
     third = add_comment(client, parent_other, own["id"], "가" * 1000)
     rows = client.get(path, headers=parent).json()
     assert [c["id"] for c in rows["items"]] == [first["id"], second["id"], third["id"]]
-    assert rows["items"][0]["author_label"] == backend.users.get_user(seed.PARENT).display_name
-    assert rows["items"][1]["author_label"] == seed.NEIGHBORHOOD_NAME + " 학부모"
-    assert rows["items"][2]["author_label"] == backend.users.get_user(seed.PARENT_OTHER).display_name
+    assert [c["author_label"] for c in rows["items"]] == ["나", seed.NEIGHBORHOOD_NAME + " 학부모", "가상 햇살유치원 학부모"]
     foreign = client.get(path, headers=peer).json()["items"]
-    assert foreign[0]["author_label"] == "가상 햇살유치원 학부모"
-    assert foreign[1]["author_label"] == backend.users.get_user(seed.NEIGHBORHOOD_PARENT).display_name
+    assert [c["author_label"] for c in foreign[:2]] == ["가상 햇살유치원 학부모", "나"]
     assert all(set(c) == {"id", "post_id", "body", "created_at", "author_label", "can_delete"} for c in foreign)
     page = client.get(path, headers=parent, params={"page": 2, "size": 1}).json()
     assert page["total"] == 3 and page["items"] == [rows["items"][1]]
@@ -1034,6 +1031,37 @@ def test_feed_comments_names_pagination_validation_and_author_notice(client, par
     assert all(n["title"] == "내 글에 새 댓글이 달렸어요" and n["body"] is None
                and n["subject_type"] == "feed_post" and n["subject_id"] == own["id"] for n in notices)
     assert not [n for n in client.get(BASE + "/notifications", headers=peer).json()["items"] if n["kind"] == "feed_comment"]
+
+
+def private_names(mode, org_id):
+    """[TEST] 다른 원에 나가면 안 되는 말: 그 원 아이 이름과 보호자 이름(보호자 이름엔 아이 이름이 들어 있어요)."""
+    if mode == "mock":
+        state = store.state()
+        names = [c.display_name for c in state.children.values() if c.org_id == org_id]
+        names += [u.display_name for u in state.users.values() if u.role == "parent" and u.org_id == org_id]
+    else:
+        with transaction() as connection:
+            names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org UNION "
+                "SELECT display_name FROM users WHERE role='parent' AND org_id=:org"), {"org": org_id}))
+    return {n for n in names if n}
+
+
+def test_neighborhood_responses_carry_no_child_or_guardian_names(client, parent, parent_other, feed_backend):
+    peer = neighbor(client)
+    own = post(client, parent, root=ORG)
+    share(client, parent, own["id"])
+    path = f"{BASE}/posts/{own['id']}/comments"
+    mine = [add_comment(client, a, own["id"])["author_label"] for a in (parent, parent_other, peer)]
+    texts = [client.put(f"{BASE}/posts/{own['id']}/like", headers=peer).text]
+    texts += [client.get(u, headers=peer).text for u in (path, NEIGHBORHOOD, BASE + "/notifications")]
+    names = private_names(feed_backend, seed.ORG)
+    assert names and not [n for n in names for t in texts if n in t]  # 다른 원이 받는 응답 전체에 0개
+    org_label, peer_label = "가상 햇살유치원 학부모", seed.NEIGHBORHOOD_NAME + " 학부모"
+    labels = lambda actor: [c["author_label"] for c in client.get(path, headers=actor).json()["items"]]
+    assert mine == ["나", "나", "나"]  # 댓글 쓰기 응답은 본인에게 '나'
+    assert labels(parent) == ["나", org_label, peer_label]  # 동네에 걸린 글이면 같은 원끼리도 이름 대신 원 이름
+    assert labels(parent_other) == [org_label, "나", peer_label]
+    assert labels(peer) == [org_label, org_label, "나"]
 
 
 def test_feed_comment_delete_is_author_or_posts_director_only(client, parent, parent_other, teacher, director, feed_backend):
@@ -1470,6 +1498,20 @@ def test_bus_last_stop_ends_and_erases_positions_in_both_directions(client, pare
     bus_ended(bus_backend[0], run["id"], "last_stop")
 
 
+def test_bus_running_run_is_the_same_for_every_teacher_and_both_children(client, teacher, teacher_other, parent_other, bus_backend):
+    def route(actor):
+        return next(r for r in client.get(BASE + "/bus/routes", headers=actor).json()["items"] if r["id"] == str(seed.BUS_ROUTE))
+    assert route(teacher)["running"] is None
+    run = bus_start(client, teacher)
+    assert route(teacher)["running"] == run | {"mine": True}
+    assert route(teacher_other)["running"] == run | {"mine": False}
+    err(bus_position(client, teacher_other, run, 0), 403, "FORBIDDEN")
+    for child in (seed.CHILD_OTHER, seed.demo_id("503")):
+        assert client.get(f"{BASE}/children/{child}/bus", headers=parent_other).json()["running"] is True
+    client.post(f"{BASE}/bus/runs/{run['id']}/end", headers=teacher)
+    assert route(teacher_other)["running"] is None
+
+
 @pytest.mark.parametrize("has_position", [False, True])
 def test_bus_parent_read_ends_at_ten_minutes_since_latest_position_or_start(client, parent, teacher, bus_backend, has_position):
     from datetime import timedelta
@@ -1567,7 +1609,14 @@ def test_bus_scope_operator_validation_and_one_running_route(client, parent, par
     run = bus_start(client, teacher)
     root = f"{BASE}/bus/runs/{run['id']}"
     child_url = f"{BASE}/children/{seed.CHILD}/bus"
-    assert client.get(f"{BASE}/children/{seed.demo_id('503')}/bus", headers=parent_other).json() == {"running": False}
+    unassigned = seed.demo_id("503")
+    if bus_backend[0] == "mock":
+        for d in ("inbound", "outbound"):
+            store.state().bus_stop_children.pop((unassigned, d))
+    else:
+        with transaction() as c:
+            c.execute(text("DELETE FROM bus_stop_children WHERE child_id=:id"), {"id": unassigned})
+    assert client.get(f"{BASE}/children/{unassigned}/bus", headers=parent_other).json() == {"running": False}
     for actor in (parent_other, teacher, director):
         err(client.get(child_url, headers=actor), 403, "FORBIDDEN")
     for actor in (parent, parent_other):
@@ -1679,3 +1728,13 @@ def test_bus_simulator_reverse_route_and_failure_cleanup(client, teacher, bus_ba
         simulate(BrokenClient(), "inbound", 0)
     assert count == [1]
     assert bus_start(client, teacher)["status"] == "running"
+
+
+def test_class_post_author_shows_whose_guardian_within_the_class(client, parent, parent_other):
+    mine, theirs = post(client, parent), post(client, parent_other)
+    labels = lambda actor: {p["id"]: p["author_label"] for p in client.get(CLASS + "/posts", headers=actor).json()["items"]}
+    assert labels(parent_other)[mine["id"]] == "하늘이 보호자"
+    # 다른 반(햇님반)에도 아이가 있는 보호자는 이 반 아이 이름만 보여요. 반 모임 참석자 명단과 같은 범위예요.
+    assert labels(parent)[theirs["id"]] == "노을이 보호자"
+    assert client.get(f"{BASE}/posts/{mine['id']}", headers=parent_other).json()["post"]["author_label"] == "하늘이 보호자"
+    assert post(client, parent, root=ORG)["author_label"] is None  # 원 소식은 전처럼 이름 없이

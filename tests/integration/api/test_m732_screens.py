@@ -346,3 +346,23 @@ def test_care_time_is_shown_as_written_or_asked_to_check(live):
     private(page)
     page.goto("http://localhost/teacher/home")
     page.get_by_text("시간 확인", exact=False).first.wait_for()
+
+
+# ── 맡은 반이 없는 선생님 ──
+
+def test_teacher_without_a_class_sees_one_message_not_errors(live, client):
+    """보조 선생님(teacher03)은 없는 반 번호로 불러 화면마다 오류가 나던 대신 '맡은 반이 없어요' 하나를 본다"""
+    import json
+    page, _, _ = live
+    asked = []
+    page.on("request", lambda r: asked.append(urlsplit(r.url).path) if "/classrooms/" in r.url else None)
+    data = client.post("/api/v1/auth/login", json={"login_id": "teacher03", "password": seed.DEMO_PASSWORD}).json()
+    assert data["user"]["classroom_ids"] == []
+    page.add_init_script(f"sessionStorage.setItem('yuchion.user', JSON.stringify({json.dumps(data['user'])}));"
+                         f"sessionStorage.setItem('yuchion.token', {json.dumps(data['access_token'])});")
+    for path in ("/teacher/home", "/teacher/care", "/teacher/photos", "/teacher/class-consents"):
+        page.goto("http://localhost" + path)
+        page.get_by_text("맡은 반이 없어요", exact=True).first.wait_for()
+        assert "불러오지 못했어요" not in page.locator("body").inner_text()
+    assert asked == []
+    private(page)
