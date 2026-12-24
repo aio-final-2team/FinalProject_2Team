@@ -83,9 +83,18 @@ def can_delete_comment(user, post, comment):
     return comment["author_id"] == user.id or (user.role == "director" and post["org_id"] == user.org_id)
 
 
-def comment_view(user, post, comment, name, org_name):
+def comment_author(user, post, comment, name, org_name, role):
+    """동네에 걸린 글의 댓글은 이름 대신 원 이름으로만 보여요. 보호자 이름엔 아이 이름이 들어 있어요."""
+    if comment["org_id"] == user.org_id and not post.get("share_neighborhood") and post["org_id"] == user.org_id:
+        return name
+    if comment["author_id"] == user.id:
+        return "나"
+    return f"{org_name} " + {"teacher": "선생님", "director": "원장님"}.get(role, "학부모")
+
+
+def comment_view(user, post, comment, name, org_name, role):
     return {key: comment[key] for key in ("id", "post_id", "body", "created_at")} | {
-        "author_label": name if comment["org_id"] == user.org_id else f"{org_name} 학부모",
+        "author_label": comment_author(user, post, comment, name, org_name, role),
         "can_delete": can_delete_comment(user, post, comment)}
 
 
