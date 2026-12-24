@@ -1728,3 +1728,13 @@ def test_bus_simulator_reverse_route_and_failure_cleanup(client, teacher, bus_ba
         simulate(BrokenClient(), "inbound", 0)
     assert count == [1]
     assert bus_start(client, teacher)["status"] == "running"
+
+
+def test_class_post_author_shows_whose_guardian_within_the_class(client, parent, parent_other):
+    mine, theirs = post(client, parent), post(client, parent_other)
+    labels = lambda actor: {p["id"]: p["author_label"] for p in client.get(CLASS + "/posts", headers=actor).json()["items"]}
+    assert labels(parent_other)[mine["id"]] == "하늘이 보호자"
+    # 다른 반(햇님반)에도 아이가 있는 보호자는 이 반 아이 이름만 보여요. 반 모임 참석자 명단과 같은 범위예요.
+    assert labels(parent)[theirs["id"]] == "노을이 보호자"
+    assert client.get(f"{BASE}/posts/{mine['id']}", headers=parent_other).json()["post"]["author_label"] == "하늘이 보호자"
+    assert post(client, parent, root=ORG)["author_label"] is None  # 원 소식은 전처럼 이름 없이
