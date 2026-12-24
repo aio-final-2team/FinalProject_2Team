@@ -214,6 +214,154 @@ def test_linking_word_left_out_of_quotes_keeps_a_sensitive_split(private):
     assert [fields.get("child_info") for _, _, fields in pieces] == ["medication", None]
 
 
+@pytest.mark.parametrize("sentence, expected", [
+    ("상담하고 싶어요", True), ("선생님과 상담 받고 싶어요", True), ("상담 부탁드립니다", True),
+    ("면담 신청합니다", True), ("다음 주에 상담 잡아주세요", True), ("한번 만나서 얘기 나누고 싶어요", True),
+    ("상담은 하고 싶지 않습니다", False), ("상담 신청 취소할게요", False),
+    ("지난주에 상담 신청했어요", False), ("친구 엄마가 상담 받고 싶대요", False),
+    ("상담 말고 답장 부탁드려요", False), ("상담 신청하고 싶은데 어떻게 해요?", False),
+    ("지난번 상담 때 말씀하신 대로 해 주세요", False), ("상담 내용 정리해 주세요", False),
+    ("면담에서 말씀하신 대로 부탁드려요", False), ("지난주 일로 상담하고 싶어요", True),
+    ("상담 좀 해 주세요", True), ("상담 일정 안내해 주세요", False),
+    ("상담하고 싶었는데 이제 괜찮아졌어요", False), ("예전엔 상담 받고 싶었는데 지금은 됐어요", False),
+    ("상담하고 싶었지만 이제 괜찮습니다", False), ("시간 괜찮으시면 상담하고 싶어요", True),
+    ("괜찮으시면 상담 부탁드려요", True),
+])
+def test_with_consultation_uses_general_request_and_exclusion_rules(sentence, expected):
+    from app.modules.requests import supervisor
+
+    body = f"{sentence}. 다른 문의도 알려 주세요."
+    proposal = {"intent": "ask", "items": [{"work_type": "inquiry", "quote": body}]}
+    original = {**proposal, "items": [dict(proposal["items"][0])]}
+
+    revised = supervisor.with_consultation("inquiry", body, proposal)
+
+    assert proposal == original
+    assert [item["work_type"] for item in revised["items"]] == (
+        ["consultation", "inquiry"] if expected else ["inquiry"])
+
+
+@pytest.mark.parametrize("body, expected_types", [
+    ("안녕하세요. 상담하고 싶어요.", None),
+    ("안녕하세요 선생님. 상담하고 싶어요.", None),
+    ("안녕하세요. 준비물이 궁금해요. 상담하고 싶어요.", ["inquiry", "consultation"]),
+])
+def test_with_consultation_discards_greeting_only_fragments(body, expected_types):
+    from app.modules.requests import supervisor
+
+    proposal = {"items": [{"work_type": "inquiry", "quote": body}]}
+    revised = supervisor.with_consultation("inquiry", body, proposal)
+
+    if expected_types is None:
+        assert revised is proposal
+    else:
+        assert [item["work_type"] for item in revised["items"]] == expected_types
+
+
+def test_with_consultation_matches_mixed_items_urgent_handling():
+    from app.modules.requests import supervisor
+    from app.modules.requests.requests import mixed_items
+
+    body = "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+    whole_values = {"urgency": "urgent", "risk_level": "urgent", "risk_category": "child_safety", "intent": "ask"}
+    single = {**whole_values, "items": [{"work_type": "inquiry", "quote": body}]}
+    split = {**whole_values, "items": [
+        {"work_type": "inquiry", "quote": "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. ",
+         "urgency": "urgent", "risk_level": "urgent", "risk_category": "child_safety"},
+        {"work_type": "consultation", "quote": "상담도 하고 싶어요"},
+    ]}
+
+    fixed = supervisor.with_consultation("inquiry", body, single)
+    actual = mixed_items("inquiry", body, fixed)
+    expected = mixed_items("inquiry", body, split)
+
+    assert fixed["items"][1] == {"work_type": "consultation", "quote": "상담도 하고 싶어요"}
+    assert actual == expected
+    assert actual[1][0][:2] == ("inquiry", (0, len(body)))
+    assert actual[1][1][2]["by_hand"] == "urgent"
+
+
+def test_with_consultation_skips_harm_in_same_sentence_and_preserves_urgency():
+    from app.modules.requests import supervisor
+    from app.modules.requests.requests import mixed_items
+
+    body = "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+    proposal = {"urgency": "urgent", "risk_level": "urgent", "risk_category": "child_safety",
+                "items": [{"work_type": "inquiry", "quote": body}]}
+    revised = supervisor.with_consultation("inquiry", body, proposal)
+    whole, pieces = mixed_items("inquiry", body, revised)
+
+    assert revised is proposal and [item["work_type"] for item in revised["items"]] == ["inquiry"]
+    assert whole["urgency"] == "urgent" and pieces == []
+
+
+def test_with_consultation_handles_empty_items_and_latest_unanswered_text():
+    from app.modules.requests import supervisor
+
+    body = supervisor.Dialogue([{"id": 1, "body": "상담하고 싶어요"}, {"id": 2, "body": "일주일 뒤 새 글. 상담 부탁드립니다."}], reopened=2)
+    proposal = {"intent": "ask"}
+    revised = supervisor.with_consultation("inquiry", body, proposal)
+
+    assert proposal == {"intent": "ask"}
+    assert [item["work_type"] for item in revised["items"]] == ["inquiry", "consultation"]
+    assert revised["items"][0]["quote"] == "일주일 뒤 새 글. "
+    assert revised["items"][1] == {"work_type": "consultation", "quote": "상담 부탁드립니다."}
+
+
+def test_with_consultation_leaves_existing_mixed_proposals_unchanged():
+    from app.modules.requests import supervisor
+
+    proposal = {"items": [{"work_type": "inquiry", "quote": "식단 문의"},
+                          {"work_type": "pickup", "quote": "상담도 하고 싶어요"}]}
+    assert supervisor.with_consultation("inquiry", "식단 문의 상담도 하고 싶어요", proposal) is proposal
+    assert supervisor.with_consultation("complaint", "상담도 하고 싶어요", proposal) is proposal
+
+
+@pytest.mark.parametrize("body", [
+    "문의가 있어요. 상담 부탁드려요. ",
+    "문의가 있어요. 상담하고 싶어요. 만나서 얘기 나누고 싶어요.",
+    "문의가 있어요.\n상담하고 싶어요.",
+])
+def test_with_consultation_skips_blank_fragments_and_joins_adjacent_requests(body):
+    from app.modules.requests import supervisor
+    from app.modules.requests.requests import mixed_items
+
+    proposal = {"items": [{"work_type": "inquiry", "quote": body}]}
+    revised = supervisor.with_consultation("inquiry", body, proposal)
+    whole, pieces = mixed_items("inquiry", body, revised)
+
+    assert [job for job, _, _ in pieces] == ["inquiry", "consultation"]
+    assert sum(job == "consultation" for job, _, _ in pieces) == 1
+    assert any(job == "inquiry" for job, _, _ in pieces)
+
+
+def test_mock_classification_uses_the_same_consultation_split(monkeypatch):
+    from uuid import uuid4
+
+    from app.mock import agent_reviews, store
+
+    org, room, child, parent, teacher = (uuid4() for _ in range(5))
+    req = store.Request(uuid4(), org, room, child, parent, "[TEST]", "inquiry",
+                        "다음 주 일정이 궁금해요. 상담도 하고 싶어요", started_design="a")
+    reviews = []
+    mock_state = store._State()
+    monkeypatch.setattr(store, "_state", mock_state)
+    monkeypatch.setattr(store, "_mock_proposal", lambda _: {"intent": "ask"})
+    monkeypatch.setattr(store, "homeroom_teacher", lambda _: teacher)
+
+    def add(*args, **kwargs):
+        key = uuid4()
+        mock_state.agent_reviews[key] = {}
+        reviews.append(args)
+        return key
+
+    monkeypatch.setattr(agent_reviews, "add", add)
+
+    store._classify(req)
+
+    assert [review[5] for review in reviews] == ["consultation"]
+
+
 @pytest.mark.parametrize("whole, item, expected", [
     ({}, {}, "other"), ({"child_info": "health"}, {"child_info": ["other"]}, "other"),
     ({"child_info": None}, {}, "other"), ({"child_info": None}, {"child_info": None}, None),

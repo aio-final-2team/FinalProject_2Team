@@ -459,7 +459,7 @@ def _mock_proposal(req: Request) -> dict:
 
 
 def _classify(req: Request, correction: list[Message] | None = None) -> dict:
-    from app.modules.requests.supervisor import Dialogue, validate_proposal
+    from app.modules.requests.supervisor import Dialogue, validate_proposal, with_consultation
 
     source = replace(req, body=Dialogue([vars(m) for m in correction])) if correction else req
     proposal = _mock_proposal(source)
@@ -467,6 +467,8 @@ def _classify(req: Request, correction: list[Message] | None = None) -> dict:
         # 지난 지목은 새 글로 대체하되 이전 대화의 긴급 신호까지 지우지는 않는다.
         latest = validate_proposal(req.type, correction[-1].body, proposal)
         proposal = {**proposal, "out_of_scope_kind": latest["out_of_scope_kind"]}
+    if req.started_design == "a" and isinstance(proposal, dict):
+        proposal = with_consultation(req.type, source.body, proposal)
     if req.started_design == "a" and isinstance(proposal, dict) and proposal.get("items"):
         from agents.compare.holds import classification
         from agents.graphs.role_policy import WRITE_KINDS
