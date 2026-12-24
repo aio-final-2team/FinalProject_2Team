@@ -6,7 +6,7 @@ from datetime import timedelta
 from agents.guardrails.injection import suspicious_chunk
 from app.api.labels import note_batch_label, staff_label
 from app.core.care import request_intent
-from app.core.scope import my_turn
+from app.core.request_rules import my_turn
 from app.mock import cards, documents, notes, store
 from app.mock.consultation_cancellation import is_cancelled
 

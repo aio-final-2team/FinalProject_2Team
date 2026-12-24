@@ -14,7 +14,7 @@ from app.core.consultation_video import booking_mode
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
-from app.core.request_rules import RECLASSIFY_TYPES
+from app.core.request_rules import RECLASSIFY_TYPES, my_turn
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports, reply_audit
 from app.modules.consultations import commands as schedule
@@ -88,7 +88,7 @@ def locked(user, card_id, *, decision=None):
                 raise ApiError(403, "FORBIDDEN_ROLE")
             current = scope.card_in_scope(user, card_id, decision=decision, connection=connection)
             # 교사의 결정은 현재 담당만 허용하고, 미배정 카드에는 기존 처리 규칙을 적용한다.
-            if not scope.my_turn(user, card["assignee_id"]):
+            if not my_turn(user, card["assignee_id"]):
                 raise ApiError(403, "FORBIDDEN_ROLE")
             card.update(classroom_id=current["classroom_id"], links=links, risk_holds=risk_holds)
             yield connection, card, req

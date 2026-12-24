@@ -12,6 +12,7 @@ from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.log_policy import visible_events
+from app.core.request_rules import my_turn
 from app.core.schedule import KST
 from app.modules.consultations.cancellation import is_cancelled
 from app.modules.orchestration import store
@@ -151,7 +152,7 @@ def _item(connection, card, req, batches, choices):
 
 def _bucket(user, card):
     """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요."""
-    if card["inbox_filter"] in ("needs_review", "uncertain") and not scope.my_turn(user, card["assignee_id"]):
+    if card["inbox_filter"] in ("needs_review", "uncertain") and not my_turn(user, card["assignee_id"]):
         return "in_progress"
     return card["inbox_filter"]
 
@@ -310,7 +311,7 @@ def detail(user, card_id):
         return {
             "card": {k: card[k] for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
-               "assignee": dict(assignee) if assignee else None, "my_turn": scope.my_turn(user, card["assignee_id"]),
+               "assignee": dict(assignee) if assignee else None, "my_turn": my_turn(user, card["assignee_id"]),
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
             "messages": messages,
