@@ -25,7 +25,10 @@ def auto_end(org_id):
 def routes(user):
     rules.operator(user)
     auto_end(user.org_id)
-    return {"items": [dict(r) for r in store.state().bus_routes.values() if r["org_id"] == user.org_id]}
+    state = store.state()
+    runs = {r["route_id"]: rules.running(r, user) for r in state.bus_runs.values()
+            if r["org_id"] == user.org_id and r["status"] == "running"}
+    return {"items": [dict(r) | {"running": runs.get(r["id"])} for r in state.bus_routes.values() if r["org_id"] == user.org_id]}
 
 
 def start(user, route_id, direction):
