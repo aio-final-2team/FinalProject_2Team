@@ -1502,7 +1502,7 @@ def test_bus_last_stop_ends_and_erases_positions_in_both_directions(client, pare
         assert response.json()["status"] == ("ended" if i == len(indices) - 1 else "running")
     ended = response.json()
     assert set(ended) == set(run) and len(ended["stop_arrivals"]) == len(indices)
-    assert client.get(f"{BASE}/children/{seed.CHILD}/bus", headers=parent).json() == {"running": False}
+    assert client.get(f"{BASE}/children/{seed.CHILD}/bus", headers=parent).json()["running"] is False
     err(bus_position(client, teacher, run, indices[-1]), 409, "INVALID_TRANSITION")
     assert client.post(f"{BASE}/bus/runs/{run['id']}/end", headers=teacher).json() == ended
     bus_ended(bus_backend[0], run["id"], "last_stop")
@@ -1534,8 +1534,8 @@ def test_bus_parent_read_ends_at_ten_minutes_since_latest_position_or_start(clie
     url = f"{BASE}/children/{seed.CHILD}/bus"
     assert client.get(url, headers=parent).json()["running"]
     clock[0] += timedelta(microseconds=1)
-    assert client.get(url, headers=parent).json() == {"running": False}
-    assert client.get(url, headers=parent).json() == {"running": False}
+    assert client.get(url, headers=parent).json()["running"] is False
+    assert client.get(url, headers=parent).json()["running"] is False
     bus_ended(mode, run["id"], "idle")
 
 
@@ -1559,7 +1559,7 @@ def test_bus_running_only_child_view_and_numeric_eta_speed_fallback(client, pare
     from datetime import timedelta
     from app.core import bus as rules
     url = f"{BASE}/children/{seed.CHILD}/bus"
-    assert client.get(url, headers=parent).json() == {"running": False}
+    assert client.get(url, headers=parent).json()["running"] is False
     run = bus_start(client, teacher)
     empty = client.get(url, headers=parent).json()
     assert empty["running"] and empty["status"] == "awaiting_position" and empty["estimated_arrival_at"] is None
@@ -1587,6 +1587,45 @@ def test_bus_running_only_child_view_and_numeric_eta_speed_fallback(client, pare
     assert seconds([sample, stopped]) == pytest.approx(504.779707, abs=.001)
     fixed["stop_arrivals"][str(path[0]["id"])] = t.isoformat()
     assert rules.due(fixed, path, [sample], path[0]["id"])  # 첫 수신이 도착 순간이어도 한 번 알려요.
+
+
+def test_bus_waiting_view_names_the_stops_of_the_next_scheduled_run(client, parent, parent_other, teacher, bus_backend, monkeypatch):
+    from dataclasses import replace
+    from datetime import datetime
+    from app.core import bus as rules
+    mode, clock = bus_backend
+    url = f"{BASE}/children/{seed.CHILD}/bus"
+    names = [s["name"] for s in seed.BUS_STOPS]  # 우리 정류장은 넷째
+    inbound = {"running": False, "stops": [{"name": n, "mine": i == 3} for i, n in enumerate(names)]}
+    outbound = {"running": False, "stops": inbound["stops"][::-1]}
+
+    def view(day, hour, minute):  # 2026-12-23은 수요일. 시간표는 평일 등원 08:20·하원 16:50
+        clock[0] = datetime(2026, 12, day, hour, minute, tzinfo=rules.KST)
+        return client.get(url, headers=parent).json()
+
+    assert view(23, 7, 0) == view(23, 8, 29) == inbound  # 08:30 전까지는 등원이 아직 뜰 수 있어요
+    assert view(23, 8, 30) == view(23, 16, 59) == outbound
+    assert view(23, 17, 0) == view(26, 12, 0) == inbound  # 오늘 것이 끝났거나 토요일이면 다음 등원
+    with monkeypatch.context() as m:
+        m.setattr(rules, "settings", replace(rules.settings, holidays=(datetime(2026, 12, 23).date(),)))
+        assert view(23, 12, 0) == inbound  # 휴원일에는 오늘 하원이 없어요
+    err(client.get(url, headers=parent_other), 403, "FORBIDDEN")
+    err(client.get(url, headers=teacher), 403, "FORBIDDEN")
+    stranger = uuid4()
+    if mode == "mock":
+        state = store.state()
+        state.children[seed.CHILD_OTHER].org_id = uuid4()
+        stranger = seed.CHILD_OTHER
+        state.bus_stop_children.clear()
+    else:
+        with transaction() as c:
+            org = c.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
+            room = c.scalar(text("INSERT INTO classrooms(org_id,name,school_year) VALUES (:org,'[TEST] 반',2026) RETURNING id"), {"org": org})
+            c.execute(text("INSERT INTO children(id,org_id,classroom_id,display_name) VALUES (:id,:org,:room,'[TEST]')"),
+                      {"id": stranger, "org": org, "room": room})
+            c.execute(text("DELETE FROM bus_stop_children"))
+    err(client.get(f"{BASE}/children/{stranger}/bus", headers=parent), 404, "NOT_FOUND")
+    assert view(23, 7, 0) == {"running": False, "stops": []}  # 타는 노선이 없는 아이
 
 
 def test_bus_five_minute_notice_once_per_child_and_all_current_guardians(client, parent, parent_other, teacher, bus_backend):
@@ -1631,7 +1670,7 @@ def test_bus_scope_operator_validation_and_one_running_route(client, parent, par
     else:
         with transaction() as c:
             c.execute(text("DELETE FROM bus_stop_children WHERE child_id=:id"), {"id": unassigned})
-    assert client.get(f"{BASE}/children/{unassigned}/bus", headers=parent_other).json() == {"running": False}
+    assert client.get(f"{BASE}/children/{unassigned}/bus", headers=parent_other).json()["running"] is False
     for actor in (parent_other, teacher, director):
         err(client.get(child_url, headers=actor), 403, "FORBIDDEN")
     for actor in (parent, parent_other):
@@ -1705,7 +1744,7 @@ def test_bus_end_erases_positions_atomically_keeps_summary_and_allows_next_run(c
     assert summary["status"] == "ended" and summary["ended_at"] and len(summary["stop_arrivals"]) == 1
     assert "latitude" not in json.dumps(summary) and "longitude" not in json.dumps(summary)
     assert not bus_data(mode, "bus_positions", run["id"])
-    assert client.get(f"{BASE}/children/{seed.CHILD}/bus", headers=parent).json() == {"running": False}
+    assert client.get(f"{BASE}/children/{seed.CHILD}/bus", headers=parent).json()["running"] is False
     repeated = client.post(root + "/end", headers=teacher).json()
     assert datetime.fromisoformat(repeated.pop("ended_at")) == datetime.fromisoformat(summary["ended_at"])
     assert repeated == {k: v for k, v in summary.items() if k != "ended_at"}
