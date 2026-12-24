@@ -45,7 +45,7 @@ def test_bus_auto_end_task_only_ends_idle_runs_and_is_repeatable(eager_worker, m
     from app.core import bus as rules
     from app.api.schemas.bus import PositionIn
     from app.modules.bus import bus
-    clock = [datetime.now(KST)]
+    clock = [datetime(2026, 12, 23, 12, tzinfo=KST)]  # 시간표 출발 시각(08:20·16:50)과 겹치지 않는 낮
     monkeypatch.setattr(rules, "now", lambda: clock[0])
     teacher = users.get_user(seed.TEACHER)
     old = bus.start(teacher, seed.BUS_ROUTE, "inbound")
