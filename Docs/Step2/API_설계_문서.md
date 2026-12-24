@@ -2294,10 +2294,10 @@ Content-Type: image/jpeg
 | ④ 요청 본문 | multipart `file` 정확히 1개. 예전 `virtual` 칸을 보내도 무시해요. 빈 파일은 안 되고 25MiB(26,214,400바이트) 이하 mp3·m4a·wav만 받아요. |
 | ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원 보호자·원장·다른 교사는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. 현재 판의 필수 확인을 마치지 않으면 403 CONSENT_REQUIRED예요. 파일명·MIME 대신 첫 바이트로 형식을 검사해요. 업로드 자체에 화상 방식·접속 시간 창 조건은 없어요. |
 | ⑥ 정상 응답 | 202 + 아래 상담 기록 응답. 접수 시 status=pending, ai_original·content·failure_reason·confirmed_by·confirmed_at은 null이에요. 이어 붙이는 접수면 id가 그대로이고 앞부분 ai_original·content도 함께 와요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED, 404 NOT_FOUND, 정리 중인 기록·담임이 고친 초안·확정한 기록은 409 INVALID_TRANSITION(`details.problem`에 이유, 방금 올린 것과 같은 음성이면 `details.uploaded=true`), 파일 개수·형식·크기·UUID 오류는 422 VALIDATION_FAILED예요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED, 404 NOT_FOUND, 정리 중인 기록·담임이 고친 초안·확정한 기록은 409 INVALID_TRANSITION(`details.problem`에 이유, 정리 중이거나 이미 대본에 들어간 음성을 다시 올렸으면 `details.uploaded=true`), 파일 개수·형식·크기·UUID 오류는 422 VALIDATION_FAILED예요. |
 | ⑦-1 보호자 동의 오류 | 예약한 보호자를 확인할 수 없거나 현재 판의 `ai_processing` 동의가 없으면 파일 저장 전에 422 VALIDATION_FAILED로 거절해요. `details.problem`은 “보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.”예요. |
 | ⑧ 실행 규칙 | 저장·커밋 뒤 작업 ID만 BackgroundTasks 또는 기존 Celery 워커에 전달해요. pending → processing → draft 또는 failed이고, 모델 호출 중에는 DB 트랜잭션·mock 잠금을 잡지 않아요. failed이거나 마지막 변경 뒤 5분을 넘긴 pending/processing은 같은 경로로 재업로드해요. 새 작업 ID로 교체하고 옛 음성을 지우며, 늦게 끝난 옛 결과는 저장하지 않아요. |
-| ⑧-1 이어 녹음 | 담임이 고치지 않은 draft나 요약만 실패한 failed에 새 음성을 올리면 같은 기록에 이어 붙여요. 새 음성만 받아쓰고, 앞 대본 뒤에 붙여 요약을 다시 만들어요. 그동안 응답의 status는 pending·processing이에요. 뒷부분 받아쓰기나 요약이 실패하거나 5분 넘게 멈추면 앞부분 대본·요약을 그대로 둔 채 이전 상태로 돌아오고 failure_reason에 까닭을 줘요. 이때 받아쓰기까지 됐으면 대본에는 뒷부분도 있어요. 담임이 고친 draft와 confirmed에는 붙이지 않아요. 새 음성을 받으면 이미 받아쓴 앞 음성 파일은 지우고, 마지막 음성은 확정할 때 지워요. |
+| ⑧-1 이어 녹음 | 담임이 고치지 않은 draft나 요약만 실패한 failed에 새 음성을 올리면 같은 기록에 이어 붙여요. 새 음성만 받아쓰고, 앞 대본 뒤에 붙여 요약을 다시 만들어요. 그동안 응답의 status는 pending·processing이에요. 뒷부분 받아쓰기나 요약이 실패하거나 5분 넘게 멈추면 앞부분 대본·요약을 그대로 둔 채 이전 상태로 돌아오고 failure_reason에 까닭을 줘요. 이때 받아쓰기까지 됐으면 대본에는 뒷부분도 있어요. 대본에 못 들어간 뒷부분을 같은 음성으로 다시 올리면 앞 대본 뒤에 다시 이어 붙여요. 요약이 없는 failed에서 이미 받아쓴 음성을 다시 올리면 요약만 다시 만들어요. 5분을 넘긴 옛 작업이 늦게 끝나도 그 뒤에 올린 녹음의 상태와 결과를 바꾸지 않아요. 담임이 고친 draft와 confirmed에는 붙이지 않아요. 새 음성을 받으면 이미 받아쓴 앞 음성 파일은 지우고, 마지막 음성은 확정할 때 지워요. |
 
 상담 기록 응답은 80~82번에서 같아요. 일반 요청·예약 응답과 학부모 화면에는 넣지 않아요.
 

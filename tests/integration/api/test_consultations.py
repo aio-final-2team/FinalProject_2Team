@@ -1182,10 +1182,185 @@ def test_second_recording_continues_after_failed_summary(audio_context, client, 
     assert note["ai_original"]["transcript"].startswith(before["ai_original"]["transcript"] + "\n")
 
 
-def test_second_recording_waits_and_reopens_the_front_when_stuck(audio_context, client, teacher, monkeypatch):
-    from dataclasses import replace
+def heard(data):
+    from agents import consultations as analysis
+    from agents.guardrails.sensitive import mask_sensitive
+    return mask_sensitive("\n".join(f"{role}: {line}" for role, line in analysis.registered(data)["lines"]))
+
+
+def six_minutes_later(ctx):
     from datetime import timedelta
     from types import SimpleNamespace
+    with backend.consultation_notes.edit(SimpleNamespace(id=seed.TEACHER, org_id=seed.ORG, role="teacher"), ctx.bid) as box:
+        box["note"]["updated_at"] -= timedelta(minutes=6)
+
+
+@pytest.mark.parametrize("step", ["transcribe", "summarize", "stuck"])
+def test_retrying_the_same_back_audio_keeps_the_front(audio_context, client, teacher, monkeypatch, step):
+    """[TEST] 실패한 뒷부분을 같은 파일로 다시 올려도 앞 대본이 남고, 뒷부분은 한 번만 들어가요."""
+    from dataclasses import replace
+    from agents import consultations as analysis
+    from app import worker
+    from app.core import jobs
+    ctx, read, back = audio_context, [], second_audio()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("[TEST]")
+    with monkeypatch.context() as patch:
+        patch.setattr(analysis, "summarize", broken)
+        first = audio_upload(client, teacher, ctx).json()
+        front = client.get(ctx.url+"/note", headers=teacher).json()["ai_original"]["transcript"]
+        if step == "transcribe":
+            patch.setattr(analysis, "transcribe", broken)
+        elif step == "stuck":
+            patch.setattr(jobs, "settings", replace(jobs.settings, run_in="worker"))
+            patch.setattr(worker.consultation_note, "apply_async", lambda **kw: None)
+        for _ in range(2):  # 거듭 실패해도 같아요.
+            assert audio_upload(client, teacher, ctx, back).status_code == 202
+            if step == "stuck":
+                six_minutes_later(ctx)
+            failed = client.get(ctx.url+"/note", headers=teacher).json()
+            assert failed["status"] == "failed" and failed["id"] == first["id"]
+            assert set(failed["ai_original"]) == {"transcript", "content"}
+            kept = failed["ai_original"]["transcript"]
+            assert kept.startswith(front + "\n") and kept.count("아버님") if step == "summarize" else kept == front
+    original = analysis.transcribe
+    monkeypatch.setattr(analysis, "transcribe", lambda path, **kw: read.append(path.name) or original(path, **kw))
+    assert audio_upload(client, teacher, ctx, back).status_code == 202
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert note["status"] == "draft" and note["failure_reason"] is None and note["id"] == first["id"]
+    assert note["ai_original"]["transcript"] == front + "\n" + heard(back)
+    assert len(read) == (0 if step == "summarize" else 1)  # 이미 받아쓴 음성은 다시 받아쓰지 않아요.
+
+
+@pytest.mark.parametrize("step", ["transcribe", "summarize", "queue", "stuck"])
+def test_retrying_back_audio_on_a_draft(audio_context, client, teacher, monkeypatch, step):
+    """[TEST] 대본에 못 들어간 뒷부분은 같은 파일로 다시 이어 붙이고, 이미 들어간 뒷부분만 올라간 것으로 답해요."""
+    from dataclasses import replace
+    from agents import consultations as analysis
+    from app import worker
+    from app.core import jobs
+    ctx, back = audio_context, second_audio()
+    first = audio_upload(client, teacher, ctx).json()
+    front = client.get(ctx.url+"/note", headers=teacher).json()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("[TEST]")
+    with monkeypatch.context() as patch:
+        if step in ("queue", "stuck"):
+            patch.setattr(jobs, "settings", replace(jobs.settings, run_in="worker"))
+            patch.setattr(worker.consultation_note, "apply_async", broken if step == "queue" else lambda **kw: None)
+        else:
+            patch.setattr(analysis, step, broken)
+        assert audio_upload(client, teacher, ctx, back).status_code == 202
+    if step == "stuck":
+        six_minutes_later(ctx)
+    failed = client.get(ctx.url+"/note", headers=teacher).json()
+    assert failed["status"] == "draft" and failed["content"] == front["content"] and failed["failure_reason"]
+    assert set(failed["ai_original"]) == set(front["ai_original"])
+    again = audio_upload(client, teacher, ctx, back)
+    if step == "summarize":
+        err(again, 409, "INVALID_TRANSITION")
+        assert again.json()["error"]["details"]["uploaded"] is True
+        return
+    assert again.status_code == 202, again.text
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert note["status"] == "draft" and note["failure_reason"] is None and note["id"] == first["id"]
+    assert note["ai_original"]["transcript"] == front["ai_original"]["transcript"] + "\n" + heard(back)
+    assert audio_upload(client, teacher, ctx, back).json()["error"]["details"]["uploaded"] is True
+
+
+def test_unmerged_back_audio_is_not_called_uploaded_after_teacher_edit(audio_context, client, teacher, monkeypatch):
+    from agents import consultations as analysis
+    ctx = audio_context
+    audio_upload(client, teacher, ctx)
+    content = client.get(ctx.url+"/note", headers=teacher).json()["content"]
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("[TEST]")
+    with monkeypatch.context() as patch:
+        patch.setattr(analysis, "transcribe", broken)
+        audio_upload(client, teacher, ctx, second_audio())
+    content["summary"] = "[TEST] 담임이 고친 요약"
+    saved = client.patch(ctx.url+"/note", headers=teacher, json={"content": content}).json()
+    refused = audio_upload(client, teacher, ctx, second_audio())
+    err(refused, 409, "INVALID_TRANSITION")
+    details = refused.json()["error"]["details"]
+    assert "선생님이 고친" in details["problem"] and not details.get("uploaded")
+    assert client.get(ctx.url+"/note", headers=teacher).json() == saved
+
+
+def test_new_audio_after_failed_back_summary_is_transcribed(audio_context, client, teacher, monkeypatch):
+    from agents import consultations as analysis
+    ctx = audio_context
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("[TEST]")
+    with monkeypatch.context() as patch:
+        patch.setattr(analysis, "summarize", broken)
+        audio_upload(client, teacher, ctx)
+        audio_upload(client, teacher, ctx, second_audio())
+    before = client.get(ctx.url+"/note", headers=teacher).json()["ai_original"]["transcript"]
+    summary = analysis.registered(second_audio())["summary_stub"]
+    monkeypatch.setattr(analysis, "summarize", lambda *args, **kwargs: summary)
+    assert audio_upload(client, teacher, ctx).status_code == 202
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert note["status"] == "draft"
+    assert note["ai_original"]["transcript"] == before + "\n" + heard(ctx.audio.read_bytes())
+
+
+@pytest.mark.parametrize("late", ["draft", "failed"])
+def test_late_back_job_never_touches_the_next_recording(audio_context, client, teacher, monkeypatch, late):
+    """[TEST] 5분을 넘긴 뒷부분 작업이 늦게 끝나도 그다음 녹음의 처리와 결과가 그대로예요."""
+    from concurrent.futures import ThreadPoolExecutor
+    from dataclasses import replace
+    from threading import Event
+    from agents import consultations as analysis
+    from app import worker
+    from app.core import consultation_notes as notes, jobs
+    ctx = audio_context
+    first = audio_upload(client, teacher, ctx).json()
+    front = client.get(ctx.url+"/note", headers=teacher).json()["ai_original"]["transcript"]
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, run_in="worker"))
+    monkeypatch.setattr(worker.consultation_note, "apply_async", lambda **kw: None)
+    steps = [(Event(), Event()), (Event(), Event())]
+    waiting = iter(steps)
+
+    def transcribe(path, **kwargs):
+        number = steps.index(step := next(waiting))
+        step[0].set()
+        assert step[1].wait(15)
+        if number == 0 and late == "failed":
+            raise RuntimeError("[TEST] 늦은 실패")
+        return ["[TEST] 늦은 B", "[TEST] 새 C"][number]
+    monkeypatch.setattr(analysis, "transcribe", transcribe)
+    monkeypatch.setattr(analysis, "summarize", lambda text_, **kwargs: dict(
+        summary=text_[-20:], parent_concerns=[], agreed_actions=[], sensitive_mentions=[], follow_up_date=None))
+    with ThreadPoolExecutor(2) as pool:
+        try:
+            assert audio_upload(client, teacher, ctx, second_audio()).status_code == 202
+            old = pool.submit(notes.run, first["id"])
+            assert steps[0][0].wait(15)
+            six_minutes_later(ctx)
+            assert audio_upload(client, teacher, ctx, b"\x1a\x45\xdf\xa3[TEST]").json()["id"] == first["id"]
+            new = pool.submit(notes.run, first["id"])
+            assert steps[1][0].wait(15)
+            before = audio_saved(ctx)
+            steps[0][1].set()
+            old.result(timeout=15)
+            assert audio_saved(ctx) == before
+            assert client.get(ctx.url+"/note", headers=teacher).json()["status"] == "processing"
+        finally:
+            for _, release in steps:
+                release.set()
+        new.result(timeout=15)
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert note["status"] == "draft" and note["failure_reason"] is None
+    assert note["ai_original"]["transcript"] == front + "\n[TEST] 새 C"
+
+
+def test_second_recording_waits_and_reopens_the_front_when_stuck(audio_context, client, teacher, monkeypatch):
+    from dataclasses import replace
     from app import worker
     from app.core import consultation_notes as notes, jobs
     ctx, third = audio_context, b"\x1a\x45\xdf\xa3[TEST]"
@@ -1206,14 +1381,13 @@ def test_second_recording_waits_and_reopens_the_front_when_stuck(audio_context, 
     # 뒷부분을 정리하던 일이 멈추면 5분 뒤 앞부분 초안을 다시 고칠 수 있고, 늦게 끝난 결과는 고친 글을 덮지 못해요.
     claimed = backend.consultation_notes.claim(audio_saved(ctx)["id"])
     assert client.get(ctx.url+"/note", headers=teacher).json()["status"] == "processing"
-    with backend.consultation_notes.edit(SimpleNamespace(id=seed.TEACHER, org_id=seed.ORG, role="teacher"), ctx.bid) as box:
-        box["note"]["updated_at"] -= timedelta(minutes=6)
+    six_minutes_later(ctx)
     stuck = client.get(ctx.url+"/note", headers=teacher).json()
     assert stuck["status"] == "draft" and "뒷부분" in stuck["failure_reason"] and stuck["ai_original"] == draft["ai_original"]
     draft["content"]["summary"] = "[TEST] 담임이 적은 요약"
     edited = client.patch(ctx.url+"/note", headers=teacher, json={"content": draft["content"]})
     assert edited.status_code == 200, edited.text
-    backend.consultation_notes.finish(claimed["id"], status="draft", ai_original={"transcript": "[TEST] 늦은 결과", "content": {}},
+    backend.consultation_notes.finish(claimed, status="draft", ai_original={"transcript": "[TEST] 늦은 결과", "content": {}},
                                       content={}, failure_reason=None)
     assert client.get(ctx.url+"/note", headers=teacher).json() == edited.json()
 

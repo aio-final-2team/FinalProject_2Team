@@ -196,7 +196,7 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
         who = audit.situation_card(conn, org, scope.child_id, scope.classroom_id, booking)
     if note["status"] == "pending":
         if problem:
-            notes.finish(key, status="failed", ai_original=None, content=None, failure_reason=problem)
+            notes.finish(note, status="failed", ai_original=None, content=None, failure_reason=problem)
             raise PermissionError(problem)
         try:
             note.update(org_id=org, child_id=scope.child_id, who=who, trace_id=incident.trace_id)
@@ -206,10 +206,10 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
                     raise PermissionError("담임이 바뀌었어요")
                 save_summary(conn, org, booking, dict(draft, id=key, created_by=scope.teacher_id))
         except consultation_notes.SummaryFailed as exc:
-            notes.finish(key, **exc.saved)
+            notes.finish(note, **exc.saved)
             raise
         except Exception as exc:
-            notes.finish(key, status="failed", ai_original=None, content=None,
+            notes.finish(note, status="failed", ai_original=None, content=None,
                          failure_reason=f"음성 분석 실패: {type(exc).__name__}. 음성을 다시 올려 주세요.")
             raise
     return summary_review(incident, item)

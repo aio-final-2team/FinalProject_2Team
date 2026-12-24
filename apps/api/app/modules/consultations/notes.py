@@ -126,14 +126,15 @@ def claim(note_id):
         return dict(row, **context) if context else dict(row, child_id=audit.legacy_child(connection, row))
 
 
-def finish(note_id, **changes):
+def finish(note, **changes):
+    """음성 경로는 올릴 때마다 새로 생겨요. 맡은 음성이 바뀌었으면 늦게 끝난 옛 작업이라 저장하지 않아요."""
     with transaction() as connection:
         connection.execute(text("""
             UPDATE consultation_notes SET status=:status,ai_original=CAST(:ai_original AS jsonb),
               drafted_at=CASE WHEN :status='draft' THEN now() END,
               content=CAST(:content AS jsonb),failure_reason=:failure_reason,updated_at=now()
-            WHERE id=:id AND (status='processing' OR ai_original->>'adding'='processing')
-        """), {"id": note_id,
+            WHERE id=:id AND audio_path=:audio_path AND (status='processing' OR ai_original->>'adding'='processing')
+        """), {"id": note["id"], "audio_path": note["audio_path"],
                **{k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in changes.items()}})
 
 

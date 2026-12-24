@@ -79,9 +79,10 @@ def claim(note_id):
         return deepcopy(note)
 
 
-def finish(note_id, **changes):
+def finish(claimed, **changes):
     with store._lock:
-        note = next((n for n in store.state().consultation_notes.values() if n["id"] == note_id), None)
+        note = next((n for n in store.state().consultation_notes.values()
+                     if (n["id"], n["audio_path"]) == (claimed["id"], claimed["audio_path"])), None)
         if note and "processing" in (note["status"], (note["ai_original"] or {}).get("adding")):
             note.update(deepcopy(changes), updated_at=datetime.now(KST))
 
