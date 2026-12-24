@@ -1,0 +1,51 @@
+{
+ "tag": "after2_new50x2",
+ "from": "16:53:54",
+ "to": "16:55:24",
+ "plans": 100,
+ "ai_calls": 113,
+ "rule": 0,
+ "median": 2.42,
+ "p95": 4.67,
+ "max": 5.82,
+ "방법": {
+  "n": 40,
+  "all_ok": 40,
+  "what": 40,
+  "type_ok": 40,
+  "card": 0,
+  "send_miss": 0,
+  "send_extra": 0,
+  "urgent_miss": 0,
+  "inquiry": 40
+ },
+ "부탁": {
+  "n": 40,
+  "all_ok": 40,
+  "what": 40,
+  "type_ok": 40,
+  "card": 40,
+  "send_miss": 0,
+  "send_extra": 0,
+  "urgent_miss": 0,
+  "inquiry": 0
+ },
+ "찾기": {
+  "n": 20,
+  "all_ok": 20,
+  "what": 20,
+  "type_ok": 20,
+  "card": 0,
+  "send_miss": 0,
+  "send_extra": 0,
+  "urgent_miss": 0,
+  "inquiry": 0
+ },
+ "전체": {
+  "n": 100,
+  "all_ok": 100,
+  "send_miss": 0,
+  "send_extra": 0,
+  "urgent_miss": 0
+ }
+}
