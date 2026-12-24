@@ -2646,7 +2646,7 @@ Content-Type: application/json
 | ③ 경로·쿼리 | 108 GET `/api/v1/bus/routes`, 109 POST `/api/v1/bus/routes/{route_id}/runs`, 110 POST `/api/v1/bus/runs/{run_id}/positions`, 111 POST `.../end`, 112 GET `/api/v1/children/{child_id}/bus`. ID는 UUID, 쿼리는 없어요. |
 | ④ 요청 본문 | 109는 `{direction:"inbound" 또는 "outbound"}`, 110은 `{latitude,longitude}`만 받아요. 시각은 서버가 정하며, 나머지는 본문이 없어요. |
 | ⑤ 검증·권한 | 108·109는 같은 기관 교직원, 110·111은 운행을 연 교직원만 가능해요. 112는 현재 그 아이에 연결된 보호자만 가능하며, 같은 기관 남의 아이·교직원은 403, 다른 기관·없는 아이는 404예요. 위도 -90~90·경도 -180~180의 유한 숫자만 받아요. |
-| ⑥ 정상 응답 | 108은 200 `{items:[{id,name,stops}]}`, 109는 201 `Run`, 110·111은 200 `Run`이에요. 112는 운행 중이면 `BusActive`(운행 순서대로 놓은 정류장 이름·시각과 줄 위 자리 `progress` 포함), 운행·배정이 없거나 끝났으면 `{"running":false}`만 줘요. |
+| ⑥ 정상 응답 | 108은 200 `{items:[{id,name,stops}]}`, 109는 201 `Run`, 110·111은 200 `Run`이에요. 112는 운행 중이면 `BusActive`(운행 순서대로 놓은 정류장 이름·시각과 줄 위 자리 `progress` 포함), 운행 중이 아니면 `{"running":false,"stops":[{name,mine}]}`로 정류장 이름과 우리 정류장만 줘요. 정류장은 시간표에서 가장 가까운 다음 운행의 노선·방향 순서이고(시간표가 없으면 등원 방향), 타는 노선이 없으면 빈 목록이에요. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 409 INVALID_TRANSITION(노선 중복 운행·종료 뒤 위치 전송), 422 VALIDATION_FAILED(방향·좌표·ID·입력 외 칸). |
 | ⑧ 실행 규칙 | 등원은 정류장 순서대로, 하원은 역순이에요. 순서상 다음 정류장의 50m 안에서 위치를 받으면 도착 시각을 남겨요. 마지막 위치부터 미방문 정류장을 따라 우리 정류장까지 하버사인 거리를 더하고 최근 최대 다섯 위치의 평균 속도로 나눈 뒤 남은 정류장마다 30초를 더해요. 표본 부족·1m/s 미만·100km/h 초과는 18km/h를 써요. 3분 넘게 위치가 없으면 stale이에요. 위치 수신 때 5분 이내이면 운행·아이 키로 중복을 막고 현재 활성 보호자 모두에게 `bus_arriving` 알림을 한 번 보내요. 운행 잠금 안에서 갱신하며, 종료 상태와 위치 전체 삭제는 한 트랜잭션이에요. 같은 종료 재호출은 최초 종료 시각을 유지해요. 정류장마다 도착 예정은 같은 계산을 앞 정류장부터 이어 더한 값이고 우리 정류장 값이 바깥 `estimated_arrival_at`이에요. `progress`는 도착한 마지막 정류장 번호(0부터)에 다음 정류장까지 두 정류장을 잇는 선 위로 간 몫을 더한 값이에요. 위치를 받을 때마다 큰 쪽만 남겨 뒤로 가지 않고, 다음 정류장 도착이 찍히기 전에는 0.99 몫을 넘지 않아요. |
 
@@ -2658,7 +2658,7 @@ Content-Type: application/json
 | started_at·ended_at | Run | datetime / datetime 또는 null | 운행 시작·끝 |
 | stop_arrivals | Run | object, 기본 {} | 정류장 UUID를 키로 한 도착 시각. 종료 뒤에도 요약에 남아요 |
 | running.mine | 교직원 노선 응답 | boolean | 내가 직접 시작한 운행이면 true. 시간표로 저절로 뜬 운행은 누구에게나 false라 화면이 폰 위치를 섞어 보내지 않아요 |
-| running | 보호자 응답 | boolean | false면 이 칸만 있어요 |
+| running | 보호자 응답 | boolean | false면 이 칸과 `stops[]`(`{name,mine}`)만 있어요 |
 | remaining_stop_count | BusActive | integer | 우리 정류장까지 포함한 남은 정류장 수, 도착 뒤 0 |
 | estimated_arrival_at·last_position_at | BusActive | datetime 또는 null | 도착 예정·마지막 위치 수신 시각. 위치가 아직 없으면 둘 다 null |
 | status | BusActive | awaiting_position·running·arrived·stale | 첫 위치 대기·운행·우리 정류장 도착·수신 지연 |

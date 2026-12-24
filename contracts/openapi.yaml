@@ -8779,9 +8779,16 @@ components:
           type: boolean
           const: false
           title: Running
+        stops:
+          items:
+            $ref: '#/components/schemas/BusWaitingStop'
+          type: array
+          title: Stops
+          description: 아이가 다음에 탈 운행의 순서대로 놓은 정류장. 타는 노선이 없으면 빈 목록
       type: object
       required:
       - running
+      - stops
       title: BusInactive
     BusLineStop:
       properties:
@@ -8814,6 +8821,21 @@ components:
       - mine
       title: BusLineStop
       description: 운행 순서대로 놓은 정류장 하나. 좌표·정류장 ID·누가 타는지는 주지 않아요.
+    BusWaitingStop:
+      properties:
+        name:
+          type: string
+          title: Name
+        mine:
+          type: boolean
+          title: Mine
+          description: 우리 아이가 타고 내리는 정류장
+      type: object
+      required:
+      - name
+      - mine
+      title: BusWaitingStop
+      description: 운행 전에 보여 주는 정류장 하나. 시각·좌표·정류장 ID·누가 타는지는 주지 않아요.
     BusyBlockIn:
       properties:
         start_at:

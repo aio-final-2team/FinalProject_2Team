@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from math import asin, cos, radians, sin, sqrt
 from uuid import uuid4
 
+from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.schedule import KST
 
@@ -134,6 +135,28 @@ def view(run, stops, positions, stop_id):
             "last_position_at": latest["recorded_at"] if latest else None,
             "status": "stale" if stale else "awaiting_position" if latest is None else "arrived" if not remaining else "running",
             "direction": run["direction"], "stops": line, "progress": run.get("progress")}
+
+
+def next_ride(rides):
+    """운행 전에 보여 줄 노선·방향 하나를 골라요. 보호자가 다음에 기다릴 버스라서 시간표가 가장 가까운 것으로 정했어요.
+    출발 시각이 됐어도 아직 저절로 뜰 수 있는 동안은 그 운행이고, 시간표가 없으면 등원 방향이에요."""
+    at = now()
+
+    def departure(ride):
+        for days in range(8 if ride["depart_at"] else 0):
+            day = at.date() + timedelta(days=days)
+            leave = datetime.combine(day, ride["depart_at"], KST)
+            if (day.isoweekday() in ride["weekdays"] and day not in settings.holidays
+                    and at < leave + timedelta(minutes=BUS_LATE_START_MINUTES)):
+                return leave
+        return at + timedelta(days=8)
+    return min(rides, key=lambda r: (departure(r), r["direction"]), default=None)
+
+
+def waiting(stops, ride):
+    """운행 중이 아닐 때는 정류장 이름과 우리 정류장만 줘요."""
+    return {"running": False, "stops": [{"name": s["name"], "mine": s["id"] == ride["stop_id"]}
+                                        for s in ordered(stops, ride["direction"])] if ride else []}
 
 
 def due(run, stops, positions, stop_id):
