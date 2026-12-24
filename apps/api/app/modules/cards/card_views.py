@@ -35,6 +35,29 @@ def requester_fields(connection, req):
     return {"child_id": req["child_id"], **names}
 
 
+def consult_context(connection, req):
+    """상담 카드가 앞뒤 사정을 알게 하는 칸: 취소·시간 바꾸기 기록, '맞는 시간 없음'으로 적은 글, 이어서 보낸 앞 요청."""
+    from app.modules.consultations.cancellation import history
+    empty = {"cancellations": [], "parent_wish": None, "previous_request": None}
+    if req is None:
+        return empty
+    wish = connection.execute(text("""
+        SELECT detail->>'preferred_times' AS text,created_at AS at FROM events
+        WHERE org_id=:org AND request_id=:id AND detail ? 'preferred_times' ORDER BY id DESC LIMIT 1
+    """), {"org": req["org_id"], "id": req["id"]}).mappings().one_or_none() if req["type"] == "consultation" else None
+    # 앞 요청은 같은 반일 때만 보여요. 반이 바뀐 뒤의 옛 요청은 지금 담임의 범위가 아니에요.
+    prev = connection.execute(text("""
+        SELECT id,type,title,body,status,created_at FROM requests
+        WHERE org_id=:org AND id=:prev AND classroom_id=:room
+    """), {"org": req["org_id"], "prev": req["previous_request_id"], "room": req["classroom_id"]}).mappings().one_or_none() \
+        if req.get("previous_request_id") else None
+    return {
+        "cancellations": history(connection, req["org_id"], req["id"]) if req["type"] == "consultation" else [],
+        "parent_wish": dict(wish) if wish else None,
+        "previous_request": dict(prev) | {"cancellations": history(connection, req["org_id"], prev["id"])} if prev else None,
+    }
+
+
 def staff_request(connection, req, card_kind=None):
     return {
         k: req[k]
@@ -317,6 +340,7 @@ def detail(user, card_id):
                 for row in choices
             ],
             "requested_mode": req["consult_mode"] if req else None,
+            **consult_context(connection, req),
             "rule": dict(rule) if rule else None,
             "director_instruction": {
                 "text": instruction["text"],

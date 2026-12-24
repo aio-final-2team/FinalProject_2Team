@@ -67,6 +67,9 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
             store.set_request_status(req, "needs_info", action="cancelled", card=card, **detail)
             wanted = next((e.detail["preferred_times"] for e in reversed(store.events_of(req.id))
                            if "preferred_times" in e.detail), None)
+            from app.modules.consultations.slots import fallback_preference
+            if by == "parent" and fallback_preference(reason, store.now()):
+                wanted = reason  # 보호자가 바꾸는 이유에 원하는 때를 적었으면 그게 가장 새 희망(DB판 _wish와 같음)
             for old in store.slots_of_request(req.id):
                 if old.card_id == card.id and old.status in ("proposed", "chosen_by_parent"):
                     old.status = "discarded"

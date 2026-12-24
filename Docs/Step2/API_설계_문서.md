@@ -1126,6 +1126,7 @@ HTTP/1.1 200 OK
 | `request` | 응답 | object | 항상 | null 가능 | 3.2 요약 + body·risk_level·risk_category·repeat_count·classroom_id | 요청 없는 카드면 null |
 | `messages[]` | 응답 | object[] | 항상 | 빈 목록 가능 | id·sender_type·sender_role·body·created_at(3.2와 같음) | 요청의 전체 대화. 요청 없는 카드면 빈 목록 |
 | `evidence[]`·`warnings[]`·`parent_choices[]`·`rule`·`director_instruction` | 응답 | 목록·object | 항상 | rule·director_instruction은 null 가능 | 3.7 참고 | 근거·경고·선택 시간·규칙·원장 지시 |
+| `cancellations[]`·`parent_wish`·`previous_request` | 응답 | 목록·object | 항상 | 빈 목록·null 가능 | 상담 카드가 앞뒤 사정을 알게 하는 칸. `cancellations[]`는 이 상담의 취소·시간 바꾸기 기록(요청 상세의 `consultation.cancellations`와 같은 모양: 원래 시간·이유·누가·다시 잡기 여부), `parent_wish {text, at}`은 보호자가 '맞는 시간이 없어요'로 마지막에 적은 글, `previous_request {id, type, title, body, status, created_at, cancellations[]}`는 끝난 요청을 이어서 새로 보냈을 때의 앞 요청(같은 반일 때만) | 취소·바꾸기 기록·희망 글·앞 요청 |
 | `timeline[]` | 응답 | object[] | 항상 | 빈 목록 가능 | id·action·request_id·card_id·agent_name·actor_type·actor_id·from_status·to_status·detail·created_at | 같은 요청의 이력 또는 해당 카드의 이력을 저장 순서대로 |
 | `stage`·`token`·`card`·`done` | SSE data | object | 이벤트별 | request_status는 null 가능 | {stage, at}·{text}·{id, status, version}·{request_status} | token·card는 교직원만 받음 |
 
@@ -2973,7 +2974,7 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 
 알림은 상대에게 한 번만 가요(`consultation_cancelled`, 제목 "상담이 취소됐어요", 본문에 시간·방식과 이유, `request_id` 포함). 담임이 취소하면 신청 보호자에게, 보호자가 취소하면 담임에게 가요. 신청자가 아닌 보호자가 취소하면 신청자에게도 가요. 반려·정보 요청 알림은 따로 나가지 않아요.
 
-다시 잡기(`reschedule=true`)는 맞는 시간이 없다고 답했을 때와 같은 방식으로 새 후보 세 개를 내요. 방금 취소한 시각은 후보에서 빠져요. 신청 때 적은 희망 시간은 그대로 쓰고, 후보가 하나도 없으면 취소는 그대로 되고 희망 시간을 묻는 지금 흐름으로 가요. 보호자가 새 시간을 고르고 담임이 다시 확정하면 일반 확정과 같아요. 알림은 하나만 가요. 보호자에게는 "취소됐어요 + 같은 대화에서 시간을 다시 골라 주세요 + 이유", 담임에게는 "취소됐어요 + 보호자가 시간을 다시 고르는 중이에요 + 이유"예요. 후보가 몇 개 나왔는지와 상관없이 같은 문구예요. 후보 없이 만든 예약(슬롯이 없는 예약)은 다시 잡을 수 없어서 409예요.
+다시 잡기(`reschedule=true`)는 맞는 시간이 없다고 답했을 때와 같은 방식으로 새 후보 세 개를 내요. 방금 취소한 시각은 후보에서 빠져요. 보호자가 이유에 원하는 때(요일·시각)를 적었으면 그 희망을 먼저 쓰고(이유 글은 AI에 보내지 않고 규칙으로만 읽어요), 아니면 신청 때 적은 희망 시간을 그대로 쓰고, 후보가 하나도 없으면 취소는 그대로 되고 희망 시간을 묻는 지금 흐름으로 가요. 보호자가 새 시간을 고르고 담임이 다시 확정하면 일반 확정과 같아요. 알림은 하나만 가요. 보호자에게는 "취소됐어요 + 같은 대화에서 시간을 다시 골라 주세요 + 이유", 담임에게는 "취소됐어요 + 보호자가 시간을 다시 고르는 중이에요 + 이유"예요. 후보가 몇 개 나왔는지와 상관없이 같은 문구예요. 후보 없이 만든 예약(슬롯이 없는 예약)은 다시 잡을 수 없어서 409예요.
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
