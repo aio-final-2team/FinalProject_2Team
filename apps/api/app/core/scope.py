@@ -90,6 +90,11 @@ def request_in_scope(user, request_id, *, connection=None):
     return _checked(user, row, allowed, "request", request_id, request_id=request_id)
 
 
+def my_turn(user, assignee_id):
+    """받은함 목록·글 상세·결정이 같이 쓰는 담당 판정. 교사는 지금 담당이거나 아직 담당이 없는 글만 처리해요."""
+    return user.role == "director" or assignee_id in (None, user.id)
+
+
 def card_in_scope(user, card_id, *, decision=None, connection=None):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")

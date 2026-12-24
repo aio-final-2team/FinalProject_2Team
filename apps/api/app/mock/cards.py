@@ -7,6 +7,7 @@ from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
+from app.core.scope import my_turn
 from app.mock import consultation_video, store
 from app.mock.records import Approval, Booking
 from app.mock.request_actions import request_state
@@ -71,7 +72,7 @@ def result(card, req, next_card=None):
 def decide(user, card_id, body, background_tasks=None):
     with store._lock:
         card = in_scope(user, card_id)
-        if card.kind == "director_report" and user.role != "director":
+        if (card.kind == "director_report" and user.role != "director") or not my_turn(user, card.assignee_id):
             raise ApiError(403, "FORBIDDEN_ROLE")
         version(card, body.version)
         req = store.state().requests.get(card.request_id)
