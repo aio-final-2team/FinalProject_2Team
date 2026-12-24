@@ -114,6 +114,7 @@ export default function BuddyV2() {
   const id = useRef(2);
   const end = useRef<HTMLDivElement>(null);
   const said = useRef<string[]>([]); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
+  const shown = useRef<{ from: string; to: string }[]>([]); /* 바로 앞 답에서 보여 준 기간. "사진은요?"처럼 이어 물으면 서버가 이 기간을 이어 쓴다 */
   const talk = useRef(0); /* 지금 대화 번호. 아이를 바꾸거나 새로 시작하면 늘어나고, 앞 대화에서 기다리던 답은 버린다(첫째 부탁이 둘째 카드로 가지 않게) */
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
@@ -121,9 +122,9 @@ export default function BuddyV2() {
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, typing]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; talk.current++; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); said.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; talk.current++; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); said.current = []; shown.current = []; };
   /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
-  const restart = () => { talk.current++; setTyping(false); setThread(null); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; };
+  const restart = () => { talk.current++; setTyping(false); setThread(null); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
 
   const add = (ts: Omit<Turn, "id">[]) => setTurns((x) => [...x.filter((t) => !t.draft), ...ts.map((t) => ({ ...t, id: id.current++ }))]);
   const later = (ts: Omit<Turn, "id">[]) => { const now = talk.current; setTyping(true); window.setTimeout(() => { if (talk.current !== now) return; setTyping(false); add(ts); }, 480); };
@@ -137,9 +138,10 @@ export default function BuddyV2() {
     said.current = [...said.current, q].slice(-3);
     let ai: Plan | null = null;
     try {
-      ai = await api<Plan>("/api/v1/parent/ask", { method: "POST", signal: AbortSignal.timeout(8000), body: JSON.stringify({ child_id: child!.id, text: q, recent, opened_note_date: noteDate }) });
+      ai = await api<Plan>("/api/v1/parent/ask", { method: "POST", signal: AbortSignal.timeout(8000), body: JSON.stringify({ child_id: child!.id, text: q, recent, opened_note_date: noteDate, previous_look: shown.current }) });
     } catch { /* 아래 대역으로 */ }
-    if (ai?.source === "ai") return ai;
+    if (ai?.source === "ai") { shown.current = ai.look.map(({ from, to }) => ({ from, to })); return ai; }
+    shown.current = [];
     const hit = LOOKUP.find((l) => l.re.test(q));
     const [from, to] = ruleRange(q, kstDate(0)) ?? [date, date];
     const want = intent(q);

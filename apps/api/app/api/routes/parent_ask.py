@@ -35,4 +35,5 @@ def parent_question(body: ParentAskIn, user: CurrentUser = Depends(require_roles
         return parent_ask.rule_plan(body.text)
     names = org_names(user.org_id)
     with ai_run("request", "supervisor", org_id=user.org_id, child_id=body.child_id, target_type="parent_ask"):
-        return parent_ask.plan(body.text, body.recent, body.opened_note_date, names=names)
+        return parent_ask.plan(body.text, body.recent, body.opened_note_date, names=names,
+                               previous=[(s.from_, s.to) for s in body.previous_look])

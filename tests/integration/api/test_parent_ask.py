@@ -107,3 +107,19 @@ def test_care_fields_for_the_card_only_when_written_as_is(client, parent, outsid
     assert len(outside.sent) == 2  # 칸을 읽으려고 AI를 더 부르지 않아요
     outside.answer = {"look": [], "send": {"type": "inquiry", "care": {"medication_name": "시럽"}}, "risk_level": "normal"}
     assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 시럽 얘기 좀 여쭤봐 주세요"}).json()["send"]["care"] is None
+
+
+def test_follow_up_carries_the_range_the_screen_just_showed(client, parent, outside):
+    """"지난주 사진" 다음 "준비물은 뭐였어요"를 오늘로 찾던 것. AI가 이어 간다고 하고 글에 때가 없을 때만 앞 답의 기간을 옮겨요"""
+    last_week = [{"from": "2026-12-14", "to": "2026-12-20"}]
+    outside.answer = {"look": [{"what": "supplies", "from": None, "to": None}], "same_time": True, "send": None, "risk_level": "normal"}
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 준비물은 뭐였어요", "recent": ["[TEST] 지난주 사진 보여주세요"], "previous_look": last_week}
+    got = client.post(URL, json=body, headers=parent).json()["look"][0]
+    assert (got["from"], got["to"]) == ("2026-12-14", "2026-12-20"), got
+    # 글이 때를 말했으면(AI가 날을 냄) 이어 간다고 해도 글의 때가 먼저, 옮긴 기간도 날짜 선(지난 기록은 오늘까지)을 다시 거쳐요
+    own = parent_ask.validate({"look": [{"what": "meal", "from": "2026-12-24", "to": "2026-12-24"}], "same_time": True}, TODAY, previous=[(date(2026, 12, 14), date(2026, 12, 20))])
+    ahead = parent_ask.validate({"look": [{"what": "photos"}], "same_time": True}, TODAY, previous=[(date(2026, 12, 21), date(2026, 12, 27))])
+    alone = parent_ask.validate({"look": [{"what": "pickup"}], "same_time": False}, TODAY, previous=[(date(2026, 12, 14), date(2026, 12, 20))])
+    assert [(p["look"][0]["from"], p["look"][0]["to"]) for p in (own, ahead, alone)] == [
+        ("2026-12-24", "2026-12-24"), ("2026-12-21", "2026-12-24"), ("2026-12-24", "2026-12-24")]
+    assert client.post(URL, json={**body, "previous_look": [{"from": "2026-12-14", "to": "2026-12-20", "text": "x"}]}, headers=parent).status_code == 422

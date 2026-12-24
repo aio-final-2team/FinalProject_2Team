@@ -349,3 +349,19 @@ def test_edited_card_lets_the_server_read_the_day_again(tour, planner, edit):
     card.get_by_role("button", name="선생님께 보내기").click()
     page.wait_for_function("() => !document.querySelector('[aria-label=\"보내기 전에 확인\"]') || document.querySelector('.err')")
     assert bodies and bodies[0].get("care_date") == (None if edit else tomorrow), bodies
+
+
+def test_follow_up_sends_the_range_just_shown(tour, planner):
+    """이어 묻는 말에 화면이 바로 앞 답에서 보여 준 기간만 실어 보내요(글·기록 내용은 안 감)"""
+    page, seen = tour
+    planner.plans["지난주 사진"] = {"look": [{"what": "photos", "from": "2026-12-14", "to": "2026-12-20"}], "send": None, "risk_level": "normal"}
+    planner.plans["준비물은"] = {"look": [{"what": "supplies", "from": None, "to": None}], "same_time": True, "send": None, "risk_level": "normal"}
+    asks = []
+    page.on("request", lambda r: asks.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/parent/ask") else None)
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 지난주 사진 보여주세요")
+    page.wait_for_function("() => !document.querySelector('[aria-label=\"입력 중\"]')")
+    say(page, "[TEST] 준비물은 뭐였어요")
+    page.wait_for_function("() => !document.querySelector('[aria-label=\"입력 중\"]')")
+    assert [a.get("previous_look") for a in asks] == [[], [{"from": "2026-12-14", "to": "2026-12-20"}]], asks
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
