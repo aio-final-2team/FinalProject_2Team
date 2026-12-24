@@ -115,7 +115,9 @@ def propose(req_type, body, fields, model, *, sent=None, children=()):
     if not isinstance(proposal, dict):
         return values
     if "today" in data:
-        values[DATE_FIELD] = read_date(proposal.get(DATE_FIELD), sent) or sent
+        day = read_date(proposal.get(DATE_FIELD), sent)
+        if day:  # 날짜 말이 없는 글("시럽 2.5ml이에요")은 앞서 정한 날을 바꾸지 않아요. 첫 글은 접수 때 보낸 날이 들어가 있어요
+            values[DATE_FIELD] = day
     if "children" in data:
         picked = proposal.get("for_children")
         values["for_children"] = [name for name in children[1:] if isinstance(picked, list) and name in picked]
@@ -151,10 +153,12 @@ def apply_read(connection, row, values):
     if day == "check":
         checks.add("date")
         day = None
+    elif day:
+        checks.discard("date")  # 덧붙인 글로 날이 정해졌어요
     if other_child:
         checks.add("other_child")
     detail = {**row["care_detail"], **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
-              **({"care_checks": sorted(checks)} if checks else {})}
+              **({"care_checks": sorted(checks)} if checks or "care_checks" in row["care_detail"] else {})}
     moved = day is not None and day != row.get("care_date")
     if moved:
         commands.set_care_date(connection, row["org_id"], row["id"], day)
@@ -180,9 +184,8 @@ def copy_to_sibling(connection, row, detail, child_id):
     elif detail.get("pickup_guardian_id") and str(detail["pickup_guardian_id"]) in {
             str(g["id"]) for g in care._guardians(connection, row["org_id"], child_id)}:
         fields["pickup_guardian_id"] = detail["pickup_guardian_id"]  # 그 형제의 등록 인계자이기도 할 때만
-    day = commands.valid_care_date(row.get("care_date"), commands.sent_date(connection))
     copy, created = commands.intake(connection, parent, client_request_id=key, type=row["type"], body=row["body"],
-                                    child_id=child_id, trace_id=None, care_date=day,
+                                    child_id=child_id, trace_id=None, same_day=row.get("care_date"),
                                     design=store.started_design(connection, "request", row["id"]) or "legacy", **fields)
     if not created:
         return copy
