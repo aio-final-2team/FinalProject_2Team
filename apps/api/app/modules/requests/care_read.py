@@ -15,7 +15,7 @@ from sqlalchemy import text
 
 import agents.llm
 from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
-from agents.ask import Door
+from agents.ask import About, Door
 from agents.llm import ModelError
 from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
@@ -133,15 +133,11 @@ def siblings(connection, req):
 
 def reading_about(connection, req):
     """이 아이와 형제 이름은 그대로, 같은 원 다른 집 아이 이름만 가려요. (아이 이름 목록, About)"""
-    from agents.ask import About
-    from app.modules.documents.answer import protected_names, request_who
-    from app.modules.requests.supervisor import request_names
-
     own = connection.scalar(text("SELECT display_name FROM children WHERE id=:id AND org_id=:org"),
                             {"id": req["child_id"], "org": req["org_id"]})
     family = [own, *(c["display_name"] for c in siblings(connection, req))]
-    others = [name for name in request_names(req) if name not in family]
-    return family, About(others, (*protected_names(request_who(req)), *family))
+    who = about(req)
+    return family, About([name for name in who.names if name not in family], (*who.protected, *family))
 
 
 def apply_read(connection, row, values):
