@@ -6,6 +6,7 @@ from datetime import timedelta
 from agents.guardrails.injection import suspicious_chunk
 from app.api.labels import note_batch_label, staff_label
 from app.core.care import request_intent
+from app.core.scope import my_turn
 from app.mock import cards, documents, notes, store
 from app.mock.consultation_cancellation import is_cancelled
 
@@ -80,6 +81,10 @@ def item(card):
 
 
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
+    def bucket(card):  # 담당이 바뀐 글은 옛 담임에게 '대기 중'이에요(DB와 같은 판정)
+        found = inbox_filter(card)
+        return "in_progress" if found in ("needs_review", "uncertain") and not my_turn(user, card.assignee_id) else found
+
     with store._lock:
         store.expire()
         candidates = []
@@ -91,14 +96,14 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
                     or (kind and card.kind != kind) or (assignee and card.assignee_id != user.id)):
                 continue
             candidates.append(card)
-        type_selected = [c for c in candidates if inbox_filter(c) == filter] if filter else [c for c in candidates if inbox_filter(c) != "done"]
+        type_selected = [c for c in candidates if bucket(c) == filter] if filter else [c for c in candidates if bucket(c) != "done"]
         type_counts = {key: sum(store.state().requests[c.request_id].type == key for c in type_selected if c.request_id)
                        for key in ("complaint", "consultation", "inquiry")}
         type_counts["all"] = len(type_selected)
         if request_type and request_type != "all":
             candidates = [c for c in candidates if c.request_id and store.state().requests[c.request_id].type == request_type]
-        counts = Counter(inbox_filter(c) for c in candidates)
-        selected = [c for c in candidates if inbox_filter(c) == filter] if filter else [c for c in candidates if inbox_filter(c) != "done"]
+        counts = Counter(bucket(c) for c in candidates)
+        selected = [c for c in candidates if bucket(c) == filter] if filter else [c for c in candidates if bucket(c) != "done"]
         selected.sort(key=lambda c: (not item(c)["is_urgent"], c.due_at is None, c.due_at or store.now(), str(c.id)))
         return {"items": [item(c) for c in selected[(page-1)*size:page*size]], "total": len(selected), "page": page,
                 "size": size, "counts": {key: counts[key] for key in FILTERS}, "type_counts": type_counts}
@@ -130,6 +135,7 @@ def detail(user, card_id):
         note_batch = notes.batch_view(card.subject_id, card.org_id) if card.subject_type == "daily_note_batch" else None
         return {"card": {k: getattr(card, k) for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
                         | {"summary": card.draft.get("summary", ""), "note_batch": note_batch,
+                           "assignee": person(card.assignee_id), "my_turn": my_turn(user, card.assignee_id),
                            "status_label": note_batch_label(card.status, note_batch["draft_status"], card.draft.get("validation_result")) if note_batch else None},
                 "request": staff_request(req, card.kind) if req else None,
                 "evidence": evidence, "warnings": warnings,
