@@ -418,6 +418,17 @@ def test_later_video_consult_says_which_day_it_opens(thread):
     page.get_by_text("3일 남았어요", exact=True).wait_for()
 
 
+@pytest.mark.parametrize("mode,shown", [("video", "화상 · 보호자가 화상으로 신청했어요"), (None, "햇살방 · 대면")])
+def test_parent_chosen_consult_mode_shows_before_booking(thread, mode, shown):
+    """보호자가 화상으로 신청했으면 확정 전 시간 줄에 '화상'이 보인다(확정하면 서버가 신청한 방식으로 잡는다)"""
+    data = card(kind="consult_slots", draft={})
+    data["request"].update(type="consultation", status="awaiting_review")
+    data.update(requested_mode=mode, parent_choices=[dict(slot_id=7, period=dict(start=AT.format(0), end=AT.format(1)), room="햇살방",
+                                                       chosen_at=AT.format(0), hold_expires_at=AT.format(1))])
+    page = thread(data)
+    page.get_by_role("radiogroup", name="보호자가 고른 시간").get_by_text(shown, exact=True).wait_for()
+
+
 def test_teacher_alerts_say_which_child_and_which_letter(thread):
     """선생님 알림이 "새 카드가 왔어요"만 줄줄이 뜨던 것: 줄마다 아이·종류·보호자 글 첫 줄이 보인다(12/24 QA)."""
     page = thread(card(), "/teacher/checks")

@@ -116,8 +116,9 @@ def like(user, post_id, value):
 
 def comment_view(user, post, comment):
     state = store.state()
-    return rules.comment_view(user, post, comment, state.users[comment["author_id"]].display_name,
-                              state.organizations[comment["org_id"]]["name"])
+    author = state.users[comment["author_id"]]
+    return rules.comment_view(user, post, comment, author.display_name,
+                              state.organizations[comment["org_id"]]["name"], author.role)
 
 
 def comments(user, post_id, page, size):

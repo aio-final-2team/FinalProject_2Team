@@ -300,7 +300,7 @@ def test_handoff_keeps_code_risk_assignment_and_notifications(
         monkeypatch.setattr(runner, "run_request", lambda _: None)
         now = datetime.now(KST)
         with seeded_db.begin() as connection:
-            connection.execute(text("UPDATE requests SET created_at=:at WHERE id=:id"),
+            connection.execute(text("UPDATE requests SET created_at=:at,care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((:at) AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"),
                                {"id": rid, "at": now-timedelta(minutes=6)})
         runner.sweep_missing_cards(now)
         runner.sweep_missing_cards(now+timedelta(minutes=5))

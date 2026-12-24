@@ -68,6 +68,7 @@ def sync_request_note(content, checks, request, *, remove=False, existing_only=F
     if existing_only and not any(belongs(line) for line in content["items"]):
         return content, checks
     lines = [] if remove else care_lines([request])
+    existing_only = existing_only or change == "undone"
     if change == "completed" and [line["value"] for line in lines] == [
             line["value"] for line in content["items"] if belongs(line)]:
         return content, checks
@@ -82,6 +83,8 @@ def sync_request_note(content, checks, request, *, remove=False, existing_only=F
                               action="새 글을 읽고 이 줄이 맞는지 확인해 주세요.")
         elif change == "completed":
             checks[-1].update(problem="투약·귀가 완료가 줄에 반영됐어요.", action="줄을 확인해 주세요.")
+        elif change == "undone":
+            checks[-1].update(problem="선생님이 투약·귀가 완료를 되돌렸어요.", action="줄이 지금 상태와 맞는지 확인해 주세요.")
     return result, checks
 
 
@@ -101,12 +104,19 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
     return {}
 
 
+# 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
+LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
+             "completed_at", "care_date", "care_checks", "pickup_name", "pickup_relation", "medication_name",
+             "medication_dose", "changed_fields")
+
+
 def care_view(events, req_type, care_detail):
     fields = input_detail(req_type, **{k: care_detail.get(k) for k in (
         "pickup_guardian_id", "pickup_name", "pickup_relation", "pickup_time", *MEDICATION_FIELDS)})
     result = {"pickup_time": None, **fields, "version": 1, "unregistered_pickup": req_type == "pickup" and not fields.get("pickup_guardian_id"),
               "cancelled_by_parent": False, "rejection": None,
               "confirmed_at": None, "completed_at": None, "result_line": None,
+              "care_checks": list(care_detail.get("care_checks") or ()), "changed_fields": [], "undone": None,
               "missing_fields": [key for key in MEDICATION_FIELDS if not (fields.get(key) or "").strip()]
               if req_type == "medication" else []}
     for event in events:
@@ -116,12 +126,18 @@ def care_view(events, req_type, care_detail):
             result["confirmed_at"] = None
             if event["action"] == "care_updated":
                 result.update(fields)
+                result["changed_fields"] = sorted({*result["changed_fields"], *(detail.get("fields") or ())})
         elif detail.get("care_decision") == "confirm":
             result.update(detail.get("pickup_snapshot", {}))
             result["confirmed_at"] = event["created_at"]
         elif detail.get("care_decision") == "complete":
             result["completed_at"] = event["created_at"]
             result["result_line"] = detail.get("result_line")
+            result["undone"] = None
+        elif detail.get("care_decision") == "undo":
+            # 잘못 누른 완료를 되돌려요. 확인한 상태는 그대로고, 결과 한 줄도 같이 지워요.
+            result.update(completed_at=None, result_line=None,
+                          undone={"reason_text": detail.get("reason_text"), "at": event["created_at"]})
         elif detail.get("care_decision") == "reject":
             result["rejection"] = {"reason_code": "other", "reason_text": detail["reason_text"]}
         elif detail.get("cancelled_by_parent"):
@@ -139,6 +155,10 @@ def check_decision(req_type, status, care, body):
         if status not in ("received", "assigned"):
             raise ApiError(409, "INVALID_TRANSITION")
         return "rejected"
+    if body.decision == "undo":
+        if status != "completed" or care["completed_at"] is None:
+            raise ApiError(409, "INVALID_TRANSITION")
+        return "assigned"
     expected_guardian = care.get("pickup_guardian_id")
     if (str(body.pickup_guardian_id) if body.pickup_guardian_id else None) != expected_guardian:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
