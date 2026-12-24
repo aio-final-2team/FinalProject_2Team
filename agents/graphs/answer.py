@@ -22,6 +22,7 @@ PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 WRITE_FORMAT = "\nJSON 하나로 답한다: {\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}], \"facts\": [{\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}]}], \"no_evidence\": bool, \"conflict\": bool, \"partial\": bool, \"unanswered\": [str], \"teacher_note\": str}"
 WRITE_FORMAT += '\n보낸 알림장 인용은 {"chunk_id": null, "source": "daily_note", "note_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 기억은 사실 근거가 아니다.'
 WRITE_FORMAT += '\n담임 관찰 기록 인용은 {"chunk_id": null, "source": "daily_record", "record_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. quote는 원문 그대로, text는 담임 메모 말투 대신 보호자에게 보낼 말로 쓴다.'
+WRITE_FORMAT += '\n사진 속 활동 인용은 {"chunk_id": null, "source": "photo_activity", "photo_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 이 글은 반 전체가 한 활동이다. "반에서 ○○을 했어요"처럼 쓰고, 이 아이가 한 행동이나 기분은 쓰지 않는다.'
 # 답보다 먼저 적는 대상 판단. 검사 AI에게만 넘기고 초안·카드에는 싣지 않는다. 아이의 반이 있는 문의에서만 쓴다.
 SCOPE_WRITE = '"scope": {"quote": str, "child": "해당함|해당 안 함|자료에 안 정해져 있음"}, '
 SCOPE_WRITE_RULE = "\nscope는 답보다 먼저 채운다. quote에는 질문한 일의 대상 반·나이를 적은 자료의 줄을 그대로 옮긴다. 물어본 값과 다른 줄이나 다른 조각에 있을 수 있고, 없으면 비운다. child에는 이 아이가 그 대상에 드는지 셋 중 하나를 적는다. 대상을 따로 정하지 않은 안내와 원 전체 안내는 '해당함'이고, 반마다 다른데 이 아이 반이 어느 쪽인지 자료에 없을 때만 '자료에 안 정해져 있음'이다. text는 이 판단과 맞게 쓴다. 안 정해져 있으면 해당하지 않는다고 단정하지 말고, 안내 내용을 알려 주면서 어느 반 것인지는 안내에 적혀 있지 않다고 밝힌다."
@@ -43,12 +44,16 @@ child_info = ContextVar("child_info", default=None)
 HANDLED = "투약·귀가 요청의 처리 상태는 서버가 기록을 보고 답에 따로 적는다."
 # 문서 조각이 아닌 아이 개인 근거. card_evidence 대신 카드 초안에 남기고 이 칸들로 원 후보와 대조해요.
 PERSONAL = {"daily_note": ("note_id", "note_date"), "daily_record": ("record_id", "record_date"),
-            "care_request": ("request_id", "request_date")}
+            "care_request": ("request_id", "request_date"), "photo_activity": ("photo_id", "activity_date")}
 WRITE_FORMAT += "\n입력의 asked_on은 이 질문을 받은 날이다. 질문과 자료에 나오는 오늘·내일·이번 주는 asked_on 기준 날짜로 바꿔 읽는다. 마감이 지났는지는 상황 카드의 오늘로 본다."
 
 
 def child_day_question(body):
     return bool(re.search(r"낮잠.*(?:잤|잔|잠들)|(?:점심|밥|식사).*먹었|(?:오늘|어제|그제).*(?:뭐|무엇).*했|(?:오늘|어제|그제).*어땠", body))
+
+
+def child_activity_question(body):
+    return child_day_question(body) or bool(re.search(r"어떻게\s*(?:지냈|보냈)|잘\s*(?:지냈|보냈|놀았)|(?:뭐|무엇|무슨).*?(?:했|놀았|활동)", body))
 
 
 def child_about_question(body):
@@ -74,6 +79,15 @@ def record_chunk(record_id, record_date, body):
     day = date.fromisoformat(str(record_date))
     return {"chunk_id": None, "source": "daily_record", "record_id": str(record_id), "record_date": str(day),
             "title": f"{day.month}월 {day.day}일 관찰 기록", "quote": quote, "content": quote, "score": 1.0}
+
+
+def activity_chunk(photo_id, activity_date, body):
+    quote = mask_sensitive(body or "").strip()
+    if not quote or suspicious_chunk(quote):
+        return None
+    day = date.fromisoformat(str(activity_date))
+    return {"chunk_id": None, "source": "photo_activity", "photo_id": str(photo_id), "activity_date": str(day),
+            "title": f"{day.month}월 {day.day}일 사진 속 활동", "quote": quote, "content": quote, "score": 1.0}
 
 
 def gather_on():
@@ -451,6 +465,7 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
               + "\n" + _situation_rules(who) + _audience_rule(candidates) + CHECK_FORMAT)
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."
     prompt += "\nsource=daily_record는 담임이 그 아이에 대해 남긴 관찰 기록이다. record_id와 record_date·quote를 대조하고 기록에 없는 일을 초안이 덧붙였는지 본다."
+    prompt += "\nsource=photo_activity는 담임이 확인한 사진에 연결된 반 전체 활동 글이다. photo_id와 activity_date·quote를 대조한다. 반 활동을 이 아이의 행동·감정으로 바꾸거나 활동 글에 없는 식사·낮잠·건강 내용을 덧붙였으면 출처 문제로 돌려보낸다."
     if draft.get("partial"):
         prompt += ("\n부분 답변에서는 unanswered에 든 질문 항목이 고정 담임 확인 문구와 함께 남아 있으면 그 항목의 미답 자체는 누락 오류로 돌려보내지 않는다. "
                    "facts의 각 사실 문장을 같은 facts 항목의 evidence 인용과 따로 대조하고, 인용이 없거나 실제 조각이 뒷받침하지 않는 사실은 통과시키지 않는다. "
