@@ -260,6 +260,11 @@ def notify_event(connection, event, req, card):
 
 
 # 예약 뒤에 담임이 바뀌어도 발송·목록·읽음에서 같은 반 범위를 확인한다.
+# 아이가 둘 이상인 집에서 어느 아이 소식인지 앱 안 목록에만 보여 줘요. 폰 푸시 글에는 넣지 않아요(push.py).
+CHILD_NAME = """(SELECT c.display_name FROM children c WHERE c.org_id=n.org_id AND c.id=coalesce(
+    (SELECT r.child_id FROM requests r WHERE (r.id,r.org_id)=(n.request_id,n.org_id)),
+    (SELECT d.child_id FROM daily_notes d WHERE n.subject_type='daily_note' AND (d.id,d.org_id)=(n.subject_id,n.org_id)),
+    CASE WHEN n.subject_type='child' THEN n.subject_id END))"""
 CALENDAR_ACCESS = """(n.dedupe_key NOT LIKE 'calendar:%' OR EXISTS (
     SELECT 1 FROM users t LEFT JOIN classroom_staff s ON (s.org_id,s.user_id)=(t.org_id,t.id)
       AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE) AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)
@@ -272,9 +277,10 @@ def listing(user, page, size, sort):
     with transaction() as connection:
         # 발송·재시도 상태와 별개로 노출은 기존 계약의 deliver_after를 기준으로 해요.
         rows = [dict(row) for row in connection.execute(text(f'''
-            SELECT n.* FROM notifications n WHERE org_id=:org AND recipient_id=:user AND deliver_after<=now()
+            SELECT n.*,{CHILD_NAME} AS child_name FROM notifications n
+            WHERE n.org_id=:org AND n.recipient_id=:user AND n.deliver_after<=now()
               AND {CALENDAR_ACCESS}
-            ORDER BY created_at,id
+            ORDER BY n.created_at,n.id
         '''), {'org': user.org_id, 'user': user.id}).mappings()]
         if sort.startswith('-'):
             rows.reverse()

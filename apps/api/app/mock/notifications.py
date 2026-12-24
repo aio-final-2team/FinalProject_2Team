@@ -162,7 +162,18 @@ def read(user, notification_id):
         return notification.__dict__
 
 
+def child_name(n):
+    """어느 아이 소식인지. 앱 안 목록에만 쓰고 폰 푸시 글에는 넣지 않아요."""
+    state = store.state()
+    req = state.requests.get(n.request_id) if n.request_id else None
+    note = state.notes.get(n.subject_id) if n.subject_type == "daily_note" else None
+    child_id = (req.child_id if req else None) or (note.child_id if note else None) or (
+        n.subject_id if n.subject_type == "child" else None)
+    child = state.children.get(child_id) if child_id else None
+    return child.display_name if child else None
+
+
 def listing(user, page, size, sort):
     rows = sorted(visible(user), key=lambda row: row.created_at, reverse=sort.startswith('-'))
-    return {'items': [row.__dict__ for row in rows[(page-1)*size:page*size]],
+    return {'items': [{**row.__dict__, 'child_name': child_name(row)} for row in rows[(page-1)*size:page*size]],
             'total': len(rows), 'page': page, 'size': size}
