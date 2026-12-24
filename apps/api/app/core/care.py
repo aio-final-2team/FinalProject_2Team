@@ -104,9 +104,9 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
     return {}
 
 
-# 보호자가 적는 관계 말과 등록 관계(child_guardians.relation). 화면이 코드를 '엄마·아빠·조부모'로 보여 주는 것의 거꾸로예요
-RELATION_CODE = {"엄마": "mother", "어머니": "mother", "아빠": "father", "아버지": "father",
-                 "할머니": "grandparent", "할아버지": "grandparent", "조부모": "grandparent"}
+# 보호자가 적는 관계 말과 등록 관계(child_guardians.relation). 조부모는 할머니인지 할아버지인지 등록에 없어서
+# 관계 말만으로 등록된 분이라고 하지 않아요(할아버지가 등록된 집에 할머니가 오는 경우). 이름이 맞으면 돼요
+RELATION_CODE = {"엄마": "mother", "어머니": "mother", "아빠": "father", "아버지": "father"}
 
 
 def registered_pickup(guardians, detail):

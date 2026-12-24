@@ -267,8 +267,9 @@ function Draft({ kind: first, body: firstBody, date, fill, prev, note, childId, 
     /* AI 계획이 글에서 글자 그대로 옮긴 약·양·오는 분(fill). 보내면 선생님이 받는 값과 같다. AI를 못 썼으면 아래 대역만 */
     const c: CareInput = Object.fromEntries(Object.entries(fill ?? {}).filter(([, v]) => v && body.includes(String(v)))) as CareInput;
     if (first === "pickup") {
-      const rel = ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => body.includes(w));
-      if (rel && !c.pickup_relation) c.pickup_relation = rel;
+      /* 낱말 대역은 AI가 읽지 못했을 때만. "엄마 친구가"를 엄마로 채우면 등록된 분으로 넘어가서, 오는 분으로 바로 쓴 말("엄마가")이 하나일 때만 채운다 */
+      const rel = fill ? [] : ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].filter((w) => new RegExp(`(^|\\s)${w}(가|이|께서)`).test(body));
+      if (rel.length === 1) c.pickup_relation = rel[0];
       const t = said ? toHHMM(said) : null;
       if (t) c.pickup_time = t;
     }

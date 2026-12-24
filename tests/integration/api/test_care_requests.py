@@ -1016,3 +1016,12 @@ def test_registered_guardian_by_relation_is_not_unregistered(client, parent, tea
     assert mom["unregistered_pickup"] is False and mom["pickup_guardian_id"] == str(seed.PARENT), mom
     assert care(pickup_relation="아빠")["unregistered_pickup"] is True
     assert care(pickup_name="[TEST] 박민수", pickup_relation="엄마")["unregistered_pickup"] is True
+
+
+def test_grandparent_word_alone_is_not_a_registered_guardian():
+    """등록 관계 '조부모'는 할머니인지 할아버지인지 몰라요. 관계 말만으로는 등록된 분이 아니고, 이름이 맞아야 해요"""
+    from app.core.care import registered_pickup
+    home = [{"id": "g1", "display_name": "[TEST] 박철수", "relation": "grandparent"}, {"id": "m1", "display_name": "[TEST] 이영희", "relation": "mother"}]
+    assert registered_pickup(home, {"pickup_relation": "할머니"}) is None
+    assert registered_pickup(home, {"pickup_relation": "엄마 친구"}) is None
+    assert registered_pickup(home, {"pickup_name": "[TEST] 박철수", "pickup_relation": "할아버지"}) == "g1"
