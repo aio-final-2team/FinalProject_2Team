@@ -214,8 +214,9 @@ export default function ThreadV2() {
   const decidable = ["pending", "in_review"].includes(d.card.status) && ["awaiting_review", "needs_info"].includes(d.request?.status ?? "");
   const holdUntil = holdQ.data?.find((x) => x.id === cardId)?.hold_until ?? null;
   const readAt = d.request?.parent_confirmed_at ?? null;
-  /* 처리 완료(complete)는 보낸 민원 답장에만 된다(서버 규칙). 문의는 보내면 끝나 버튼을 내면 늘 409 */
-  const wrap = !consultType && !handed && d.request?.type === "complaint" && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
+  /* 처리 완료(complete)는 보낸 민원 답장과, AI가 일부만 답해 나머지를 알려 드리기로 하고 그대로 보낸 문의 답장(partial)에만 된다(서버 규칙 wrap_up_left) */
+  const promised = d.request?.type === "inquiry" && !!d.card.draft.partial;
+  const wrap = !consultType && !handed && (d.request?.type === "complaint" || promised) && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
   const urgent = risk === "urgent";
   const escalated = d.request?.status === "escalated";
   const afterRead = !!readAt && d.messages.some((m) => m.sender_role === "parent" && m.created_at > readAt);
@@ -245,6 +246,7 @@ export default function ThreadV2() {
   /* 긴급인지 못 정한 까닭은 서버가 준 것(위험 이유·검사 지적·경고)을 모두 보인다 */
   const why = judge ? (warnText || "글만으로는 긴급인지 알기 어려워요.")
     : onHold ? (holdUntil ? `${dayText(holdUntil)}에 다시 볼게요. 그날이 되면 선생님 차례로 다시 올라와요.` : "다시 볼 날이 되면 선생님 차례로 다시 올라와요.")
+    : wrap && promised ? "보호자에게 나머지는 확인한 뒤 알려 드리기로 했어요. 알려 드린 뒤 마무리해 주세요."
     : wrap ? (!readAt ? "지금 마무리하려면 이유를 한 줄 남겨 주세요." : afterRead ? "그 뒤로 보호자가 글을 남겼어요. 읽어 보고 마무리해 주세요." : "그 뒤로 새 글은 없어요. 더 할 일이 없으면 마무리해 주세요.")
     : why0;
   const hint = judge || onHold || wrap ? "" : closed ? ""

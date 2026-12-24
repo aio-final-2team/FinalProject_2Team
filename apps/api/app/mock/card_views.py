@@ -6,6 +6,7 @@ from datetime import timedelta
 from agents.guardrails.injection import suspicious_chunk
 from app.api.labels import note_batch_label, staff_label
 from app.core.care import request_intent
+from app.core.request_rules import wrap_up_left
 from app.core.scope import my_turn
 from app.mock import cards, documents, notes, store
 from app.mock.consultation_cancellation import is_cancelled
@@ -83,6 +84,10 @@ def item(card):
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     def bucket(card):  # 담당이 바뀐 글은 옛 담임에게 '대기 중'이에요(DB와 같은 판정)
         found = inbox_filter(card)
+        req = store.state().requests.get(card.request_id)
+        if (found == "done" and req and req.type == "inquiry" and req.status == "sent_or_booked"
+                and card.kind == "reply_draft" and card.status == "done" and wrap_up_left(req.type, card.draft)):
+            found = "needs_review"  # 나머지를 알려 드리기로 하고 보낸 문의(DB와 같은 판정)
         return "in_progress" if found in ("needs_review", "uncertain") and not my_turn(user, card.assignee_id) else found
 
     with store._lock:

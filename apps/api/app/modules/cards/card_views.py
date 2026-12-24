@@ -10,6 +10,7 @@ from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
+from app.core.request_rules import wrap_up_left
 from app.core.db import transaction
 from app.core.log_policy import visible_events
 from app.core.schedule import KST
@@ -150,11 +151,16 @@ def _item(connection, card, req, batches, choices):
     }
 
 
-def _bucket(user, card):
-    """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요."""
-    if card["inbox_filter"] in ("needs_review", "uncertain") and not scope.my_turn(user, card["assignee_id"]):
+def _bucket(user, card, req):
+    """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요.
+    나머지를 알려 드리기로 하고 보낸 문의는 마무리할 때까지 '선생님 차례'에 남아요."""
+    bucket = card["inbox_filter"]
+    if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
+            and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])):
+        bucket = "needs_review"
+    if bucket in ("needs_review", "uncertain") and not scope.my_turn(user, card["assignee_id"]):
         return "in_progress"
-    return card["inbox_filter"]
+    return bucket
 
 
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
@@ -168,7 +174,7 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
         requests = ports.get_requests(connection, user.org_id, {card["request_id"] for card in cards if card["request_id"]})
         batches = batch_views(connection, {c["subject_id"] for c in cards if c["subject_type"] == "daily_note_batch"}, user.org_id)
         choices = _choice_counts(connection, user.org_id, cards)
-        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), _bucket(user, card))
+        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), _bucket(user, card, requests.get(card["request_id"])))
                       for card in cards]
         candidates = [(row, bucket) for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
         type_selected = (

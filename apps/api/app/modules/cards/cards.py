@@ -14,7 +14,7 @@ from app.core.consultation_video import booking_mode
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
-from app.core.request_rules import RECLASSIFY_TYPES
+from app.core.request_rules import RECLASSIFY_TYPES, wrap_up_left
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports, reply_audit
 from app.modules.consultations import commands as schedule
@@ -314,7 +314,7 @@ def decide(user, card_id, body, background_tasks=None):
                 valid
                 and card["kind"] == "reply_draft"
                 and card["status"] == "done"
-                and req["type"] == "complaint"
+                and wrap_up_left(req["type"], card["draft"])
                 and req["status"] == "sent_or_booked"
             )
         elif choice == "resume":
