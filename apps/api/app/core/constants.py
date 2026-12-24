@@ -54,7 +54,8 @@ def care_report_body(request_type, urgent):
 
 def consultation_booking_body(start, end, mode):
     label = "화상" if mode == "video" else "대면"
-    return f"{start.astimezone(KST):%Y-%m-%d %H:%M}~{end.astimezone(KST):%H:%M} · {label} 상담"
+    start, end = start.astimezone(KST), end.astimezone(KST)
+    return f"{start.month}월 {start.day}일 ({'월화수목금토일'[start.weekday()]}) {start:%H:%M}~{end:%H:%M} · {label} 상담"
 
 
 def consultation_cancel_body(start, end, mode, reason, rescheduled, to_parent):

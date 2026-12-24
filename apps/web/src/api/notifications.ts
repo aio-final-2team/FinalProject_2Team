@@ -12,6 +12,8 @@ export type Notification = {
   subject_id: string | null;
   read_at: string | null;
   deliver_after: string;
+  /** 어느 아이 소식인지(앱 안 목록에만 있고 폰 푸시 글에는 없다) */
+  child_name?: string | null;
 };
 
 export const useNotifications = () =>

@@ -12,6 +12,7 @@ from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.log_policy import visible_events
+from app.core.request_rules import my_turn
 from app.core.schedule import KST
 from app.modules.consultations.cancellation import is_cancelled
 from app.modules.orchestration import store
@@ -150,6 +151,15 @@ def _item(connection, card, req, batches, choices):
     }
 
 
+def _bucket(user, card):
+    """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요.
+    원장에게 올라간 보고(다침 같은 긴급)는 옮기지 않아요. 담임도 바로 알아야 해서 전처럼 맨 앞 목록에 있어요."""
+    if (card["inbox_filter"] in ("needs_review", "uncertain") and card["kind"] != "director_report"
+            and not my_turn(user, card["assignee_id"])):
+        return "in_progress"
+    return card["inbox_filter"]
+
+
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     with transaction() as connection:
         cards = [
@@ -161,7 +171,7 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
         requests = ports.get_requests(connection, user.org_id, {card["request_id"] for card in cards if card["request_id"]})
         batches = batch_views(connection, {c["subject_id"] for c in cards if c["subject_type"] == "daily_note_batch"}, user.org_id)
         choices = _choice_counts(connection, user.org_id, cards)
-        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), card["inbox_filter"])
+        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), _bucket(user, card))
                       for card in cards]
         candidates = [(row, bucket) for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
         type_selected = (
@@ -300,9 +310,12 @@ def detail(user, card_id):
             ).mappings()
         ]
         note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
+        assignee = connection.execute(text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org"),
+                                      {"id": card["assignee_id"], "org": user.org_id}).mappings().one_or_none()
         return {
             "card": {k: card[k] for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
+               "assignee": dict(assignee) if assignee else None, "my_turn": my_turn(user, card["assignee_id"]),
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
             "messages": messages,

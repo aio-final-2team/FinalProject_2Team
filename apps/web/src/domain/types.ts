@@ -2,7 +2,7 @@ import type { InboxFilter, RequestIntent, RequestType, Risk, Status } from "./st
 
 /** 필드 이름은 임시다. 11/18 T10 계약 회의에서 정한 이름으로 바꾼다. */
 export type Source = { doc: string; where: string; effective: string; old?: boolean };
-export type Slot = { id: string; at: string; mode: "대면" | "전화"; picked: boolean };
+export type Slot = { id: string; at: string; mode: "대면" | "전화" | "화상"; picked: boolean };
 export type HistoryItem = { at: string; who: string; what: string };
 export type Role = "parent" | "teacher" | "director";
 

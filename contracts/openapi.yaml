@@ -9325,6 +9325,16 @@ components:
           anyOf:
           - $ref: '#/components/schemas/NoteBatchView'
           - type: 'null'
+        assignee:
+          anyOf:
+          - $ref: '#/components/schemas/Person'
+          - type: 'null'
+          description: 지금 담당. 원장이 담당을 바꾸면 바뀐 선생님이에요
+        my_turn:
+          type: boolean
+          title: My Turn
+          description: 보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true
+          default: true
       type: object
       required:
       - id
@@ -13464,6 +13474,11 @@ components:
           type: string
           format: date-time
           title: Deliver After
+        child_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Child Name
       type: object
       required:
       - id
@@ -13925,6 +13940,12 @@ components:
           type: string
           format: uuid
           title: Author Id
+        author_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author Label
+          description: '우리 반 글의 글쓴이(예: 하늘이 보호자). 그 반 아이 이름만 써요. 원 소식은 null'
         body:
           type: string
           title: Body

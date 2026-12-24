@@ -134,6 +134,24 @@ def test_care_mixed_into_an_inquiry_becomes_its_own_care_request(db_client, seed
     assert split["missing_fields"]  # 빈 칸은 그대로 두고 확인 필요
 
 
+def test_care_split_reads_the_day_from_when_the_parent_sent_it(db_client, seeded_db):
+    """밤에 보낸 글을 자정이 지나 나눠도 '내일'은 보낸 날의 다음 날이에요."""
+    body, sent_day = "[TEST] 내일 기침약 4ml 먹여 주세요. 행사도 알려 주세요", TODAY() - timedelta(days=1)
+    rid = submit(db_client, "inquiry", body).json()["request"]["id"]
+    with transaction() as connection:
+        for table, key in (("requests", "id"), ("request_messages", "request_id")):
+            connection.execute(text(f"UPDATE {table} SET created_at=created_at-interval '1 day' WHERE {key}=:id"), {"id": rid})
+        req = commands.get_request(connection, row(rid)["org_id"], UUID(rid))
+        message = commands.messages(connection, req["org_id"], req["id"])[-1]
+        made = commands.create_care_split(connection, req["org_id"], {
+            "id": uuid4(), "source_kind": "request", "source_id": rid, "seq": 1, "work_type": "medication",
+            "child_id": req["child_id"], "classroom_id": req["classroom_id"], "input_version": message["id"],
+            "evidence_start": 7, "evidence_end": body.index(".") + 1, "trace_id": None})
+        split = commands.messages(connection, req["org_id"], made)[-1]
+    assert row(made)["care_date"] == sent_day  # 날짜를 읽기 전에는 보낸 날이에요
+    assert row(made)["created_at"] == split["created_at"] == message["created_at"]  # AI가 '내일'을 셀 기준
+
+
 def decide(client, rid, decision, **extra):
     teacher = login(client, "teacher01")
     version = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]["version"]
