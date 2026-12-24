@@ -584,15 +584,11 @@ def send(user, body):
 
 
 def revision(user, review_id):
-    """정정 제안에만 쓰는 본문. 지워진 관찰과 취소된 돌봄이 남지 않게 열 때 다시 읽는다."""
-    from agents.graphs.daily_note import care_lines
-    from app.core.care import care_view
-    from app.modules.daily_records.records import with_record_memos
-
+    """보낸 본문을 보존하고 새 활동만 오늘 하루 줄에 덧붙인다."""
     require_complete(user)
     with transaction() as conn:
         row = conn.execute(text("""
-            SELECT i.org_id,i.classroom_id,n.child_id,n.note_date,n.version,n.id,v.activities
+            SELECT i.org_id,i.classroom_id,n.child_id,n.version,n.id,n.content,v.activities
             FROM daily_note_revisions v JOIN agent_reviews r ON r.id=v.review_id AND r.org_id=v.org_id
             JOIN daily_notes n ON n.id=r.daily_note_id AND n.org_id=r.org_id AND n.child_id=r.child_id
             JOIN daily_note_inputs i ON i.id=n.input_id AND i.org_id=n.org_id
@@ -602,13 +598,12 @@ def revision(user, review_id):
         if not row:
             raise ApiError(404, "NOT_FOUND")
         target = review.close_scope(conn, user, row["classroom_id"], row["child_id"])
-        source = {"type": "teacher_input"}
-        items = [dict(key="day", label="오늘 하루", value=row["activities"], source=source)]
-        memo = with_record_memos(conn, row, {}).get(str(target.child_id), "")
-        if memo.strip():
-            items.append(dict(key="child", label="아이 메모", value=memo, source=source))
-        items.extend(care_lines([dict(request_id=str(r["id"]), type=r["type"], text=r["body"],
-                                      care=care_view(r["care_history"], r["type"], r["care_detail"]))
-                                 for r in care_requests(conn, target, row["note_date"])]))
+        items = [dict(line) for line in row["content"]["items"]]
+        day = next((line for line in items if line["key"] == "day"), None)
+        if day:
+            day["value"] += "\n" + row["activities"]
+        else:
+            items.insert(0, dict(key="day", label="오늘 하루", value=row["activities"],
+                                 source={"type": "teacher_input"}))
         validate_content({"items": items})
         return dict(daily_note_id=row["id"], version=row["version"], content={"items": items})
