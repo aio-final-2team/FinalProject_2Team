@@ -1,6 +1,7 @@
 /* 학부모 v2 틀. 캔버스 '학부모 · 첫 화면은 우리 아이 하나'(P1~P13)의 5칸 탭 그대로. 12/22 */
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useSession } from "@/app/session";
+import { THEME_KEY } from "@/app/theme";
 import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { MainLogo } from "@/components/Brand";
 import { nameI } from "@/domain/notes";
@@ -76,6 +77,18 @@ export function ParentV2Layout() {
   const wide = ["/parent/feed", "/parent/requests", "/parent/all"].includes(pathname);
   /* 떠 있는 밝게·어둡게 버튼은 이 틀에서 숨긴다(아래 탭을 가린다) */
   useEffect(() => { document.documentElement.classList.add("pv2-on"); return () => document.documentElement.classList.remove("pv2-on"); }, []);
+  /* 12/24 #740: 폰 설정이 어두우면 공용 카드 색만 어두워지고 학부모 글자는 남색으로 남아 안 보였다.
+     사용자가 고른 화면 모드가 없을 때만 기기 설정을 data-theme으로 옮겨, 이 틀의 어두운 색도 같이 켠다 */
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    const m = window.matchMedia("(prefers-color-scheme: dark)");
+    /* 내 정보에서 고른 모드(yuchion.theme)가 있으면 건드리지 않는다 */
+    const chosen = () => { try { return !!localStorage.getItem(THEME_KEY); } catch { return false; } };
+    const sync = () => { if (chosen()) return; if (m.matches) html.dataset.theme = "dark"; else delete html.dataset.theme; };
+    sync();
+    m.addEventListener("change", sync);
+    return () => { m.removeEventListener("change", sync); if (!chosen()) delete html.dataset.theme; };
+  }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   /* 화면 옮김: 더 안쪽으로 가면 오른쪽에서 밀려 들어오고, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다 */
   const root = useRef<HTMLDivElement>(null);

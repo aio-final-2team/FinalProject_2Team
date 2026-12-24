@@ -1034,3 +1034,16 @@ html.pv2-on [data-theme-toggle]{display:none}
 
 /* 12/24 QA 19번: 나가기 확인 창이 떠 있는 동안 뒤의 화상 화면과 아래 나가기 버튼은 누름을 받지 않는다 */
 .pv2 .ccall:has(>.csheet-bg)>:not(.csheet-bg){pointer-events:none}
+
+/* 12/24 #740: 아래 메뉴가 84px로 고정돼 홈 막대가 없는 폰에서 밑이 비었다. 메뉴 54px + 기기 아래 여백(최소 8px)만 쓰고, 그 위에 뜨는 것도 같은 값에 맞춘다 */
+.pv2{--tabh:calc(54px + max(8px,env(safe-area-inset-bottom)))}
+@media (max-width:1023.98px){
+  .pv2 .tabs{height:var(--tabh)}
+  .pv2 .fab{bottom:calc(var(--tabh) + 16px)}
+  .pv2 .dock:not(.nofoot){bottom:var(--tabh)}
+  .pv2 .thread [data-bottom-bar]{bottom:var(--tabh)}
+}
+/* 어두운 화면: 파란 글자 버튼과 파란 아이콘은 밝은 파랑으로 */
+:root[data-theme="dark"] .pv2 .textbtn,:root[data-theme="dark"] .pv2 .ric,:root[data-theme="dark"] .pv2 .ibx{color:var(--now-ink)}
+/* 입력 칸이 메뉴 바로 위에 있는 화면에서는 캐릭터가 위로 솟지 않고 메뉴 안에 들어간다(입력 칸을 가리지 않게) */
+@media (max-width:1023.98px){.pv2:has(.dock:not(.nofoot),.thread [data-bottom-bar]) .tab.ctr img{width:42px;height:42px;margin-top:0}}
