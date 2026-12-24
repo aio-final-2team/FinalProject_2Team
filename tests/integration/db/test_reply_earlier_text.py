@@ -100,6 +100,17 @@ def test_sensitive_answered_text_stays_out_of_a_follow_up(seeded_db, seen, first
     assert "해열제" not in text and "외할머니" not in text
 
 
+def test_a_complaint_is_never_given_as_earlier_text(seeded_db, seen):
+    """민원에는 민감 표시가 붙지 않아서, 약 이야기가 있어도 접수 기록만으로는 알 수 없다."""
+    first = "[TEST] 약 먹이는 걸 잊으셔서 속상했어요."
+    with seeded_db.begin() as conn:
+        rid = start(conn, "complaint", f"{first} {NEXT}")
+    run_all(seeded_db, rid, split(dict(work_type="complaint", quote=first, topic_key="other"),
+                                  dict(work_type="complaint", quote=NEXT, topic_key="communication"), kind="complaint"))
+    asked = [data for *_, data in seen if data["question"].strip() == NEXT]
+    assert asked and all(not data.get("related_questions") for data in asked)
+
+
 def test_a_single_question_is_sent_exactly_as_before(seeded_db, seen):
     def ask():
         with seeded_db.begin() as conn:
