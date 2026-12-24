@@ -191,7 +191,7 @@ def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     hidden은 이 사진을 보여 주지 않을 아이다. note_photos가 받는 아이마다 뺀다."""
     if not photo_ids:
         return []
-    sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by FROM class_photos
+    sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by,sent_audience FROM class_photos
              WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status<>'removed'
              ORDER BY id"""
     photos = conn.execute(text(sql + (" FOR SHARE" if lock else "")),

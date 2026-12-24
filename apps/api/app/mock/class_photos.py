@@ -56,7 +56,8 @@ def create(user, classroom_id, taken_on, uploads):
                 photos.append({"id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id,
                                "uploaded_by": user.id, "taken_on": taken_on, "status": "processing", **metadata,
                                "storage_path": media.save(data, metadata, mock=True), "blur_score": None,
-                               "published_by": None, "published_at": None, "created_at": store.now()})
+                               "published_by": None, "published_at": None, "sent_audience": None,
+                               "created_at": store.now()})
         except Exception:
             for photo in photos:
                 media.remove(photo["storage_path"])
@@ -122,6 +123,8 @@ def assign(user, photo_id, face_id, child_id):
             key = uuid4()
             state.face_gallery[key] = {"id": key, "org_id": user.org_id, "child_id": child_id,
                                        "embedding": face["embedding"], "source": "confirmed", "source_face_id": face_id}
+        if photo["status"] == "published":  # 보낸 뒤 고치면 그 사진만 다시 정해요.
+            photo["sent_audience"] = rules.decide_audience(photo, rows, children)
         record(user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                before=str(before) if before else None, child_id=str(child_id) if child_id else None)
         forget(user.org_id)
@@ -186,9 +189,10 @@ def publish(user, classroom_id, taken_on, photo_ids):
         if any(rules.nobody_left(rows, rules.hidden_children(rows, children, face_consented))
                for rows in (faces_of(p["id"]) for p in photos)):
             raise ApiError(409, "INVALID_TRANSITION")
-        for photo in photos:
+        for photo in photos:  # 받는 아이는 보낼 때 정해 두고, 이미 보낸 사진은 다시 정하지 않아요.
             if photo["status"] != "published":
-                photo.update(status="published", published_by=user.id, published_at=store.now())
+                photo.update(status="published", published_by=user.id, published_at=store.now(),
+                             sent_audience=rules.decide_audience(photo, faces_of(photo["id"]), children))
         record(user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
         return {"photo_ids": photo_ids}
 

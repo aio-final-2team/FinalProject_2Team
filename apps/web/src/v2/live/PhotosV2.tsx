@@ -3,6 +3,7 @@ import { AGENT } from "@/domain/agentNames";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { useClassPhotos, type PhotoDay } from "@/api/classPhotos";
+import { useClassroomConsents } from "@/api/consents";
 import { ApiError, api } from "@/api/client";
 import { useCreatePost, usePhotoUrl } from "@/api/feed";
 import { fetchBlobUrl } from "@/api/client";
@@ -125,6 +126,9 @@ export default function PhotosV2() {
   const [tagErr, setTagErr] = useState("");
   const [emptyErr, setEmptyErr] = useState("");
   const kids = useKids();
+  /* 12/24 #767: 고를 수 있는 아이는 보호자가 얼굴 찾기에 동의한 아이(동의 현황의 complete)만. 나머지는 흐리게 */
+  const consents = useClassroomConsents(tagging ? cls : undefined);
+  const noConsent = (id: string) => !!consents.data && !consents.data.some((c) => c.child_id === id && c.complete);
   const notes = useTodayNotes();
   const post = useCreatePost({ kind: "class", id: cls });
   /* 12/22 올리기는 기록 시트의 사진 고르기(번호 격자)와 같은 흐름 하나로 */
@@ -376,7 +380,8 @@ export default function PhotosV2() {
               <button type="button" aria-label="닫기" onClick={() => setTagging(null)} style={{ fontSize: 24, lineHeight: 1, width: 36, flex: "none" }}>×</button>
             </div>
             {items.find((p) => p.id === tagging) && <div style={{ width: 140, flex: "none" }}><Thumb p={items.find((p) => p.id === tagging)!} /></div>}
-            <KidGrid kids={kids.data ?? []} on={(id) => tagPick.includes(id)} onPick={(id) => setTagPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]))} disabled={tagChildren.isPending} />
+            <KidGrid kids={kids.data ?? []} on={(id) => tagPick.includes(id)} off={noConsent} onPick={(id) => setTagPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]))} disabled={tagChildren.isPending} />
+            {(kids.data ?? []).some((k) => noConsent(k.id)) && <p className="cap">흐린 아이는 보호자가 아직 얼굴 찾기에 동의하지 않아 고를 수 없어요.</p>}
             {tagErr && <p role="alert" className="cap" style={{ color: "#B42318", fontWeight: 700 }}>{tagErr}</p>}
             <button type="button" className="b1" style={{ flex: "none", ...dimIf(tagPick.length > 0 && !tagChildren.isPending) }} disabled={!tagPick.length || tagChildren.isPending} onClick={() => saveTags(tagging, tagPick)}>{tagChildren.isPending ? "저장하는 중" : tagPick.length ? `${tagPick.length}명 저장` : "아이를 골라 주세요"}</button>
           </div>

@@ -26,19 +26,24 @@ def test_answers_stay_and_picked_child_can_be_sent(live, client, teacher, monkey
     files = [("files", ("[TEST]a.jpg", PHOTO, "image/jpeg")), ("files", ("[TEST]b.png", encoded_photo("PNG"), "image/png"))]
     made = client.post(ROOT, params={"taken_on": today}, headers=teacher, files=files)
     assert made.status_code == 201
+    consents = client.get(f"/api/v1/classrooms/{seed.CLASS_STAR}/consents", headers=teacher).json()["items"]
+    waiting = next(c["display_name"] for c in consents if not c["complete"])  # 보호자가 얼굴 찾기에 아직 동의하지 않은 아이
     try:
-        check(page, open_page, writes, client)
+        check(page, open_page, writes, client, waiting)
     finally:  # 오늘 날짜 사진이라 같은 DB를 쓰는 다음 화면 시험에 섞이지 않게 지운다
         for photo in made.json()["items"]:
             client.delete(f"/api/v1/class-photos/{photo['id']}", headers=teacher)
 
 
-def check(page, open_page, writes, client):
+def check(page, open_page, writes, client, waiting):
     open_page("teacher", "/teacher/photos")
     ask = page.get_by_label("얼굴을 찾지 못한 사진")
     ask.get_by_role("button", name="없어요").first.click()
     ask.get_by_role("button", name="있어요").click()
     sheet = page.get_by_role("dialog", name="사진 속 아이 고르기")
+    sheet.get_by_text("흐린 아이는 보호자가 아직 얼굴 찾기에 동의하지 않아 고를 수 없어요.").wait_for()
+    assert sheet.get_by_role("button", name=waiting, exact=True).is_disabled()  # 동의 전 아이는 흐리게, 누를 수 없음(#767)
+    assert sheet.get_by_role("button", name="하늘").is_enabled()
     sheet.get_by_role("button", name="하늘").click()
     sheet.get_by_role("button", name="1명 저장").click()
     sheet.wait_for(state="detached")

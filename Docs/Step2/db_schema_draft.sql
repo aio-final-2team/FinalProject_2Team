@@ -1038,6 +1038,7 @@ CREATE TABLE class_photos (
     published_by uuid,
     published_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
+    sent_audience uuid[],  -- 0069 보낼 때 정한 받는 아이
     FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
     FOREIGN KEY (uploaded_by,org_id) REFERENCES users(id,org_id),
     FOREIGN KEY (published_by,org_id) REFERENCES users(id,org_id),

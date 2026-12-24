@@ -1784,9 +1784,10 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 | status | text NOT NULL, 기본 processing, CHECK processing·blurry·ready·published·removed·failed | 정리·공개 상태 |
 | published_by | uuid NULL 허용, (published_by,org_id) → users | 공개 승인자 |
 | published_at | timestamptz NULL 허용 | 처음 공개한 시각 |
+| sent_audience | uuid[] NULL 허용 | 보낼 때 정한 받는 아이(0069). NULL은 아직 보내지 않았거나 얼굴이 없는 사진 |
 | created_at | timestamptz NOT NULL, 기본 now() | 접수 시각 |
 
-인덱스 class_photos_day_idx(org_id,classroom_id,taken_on)로 하루 사진을 찾는다. processing에서 정리가 끝나면 점수 130 미만은 blurry, 나머지는 ready다. 하루 넘게 processing이면 주기 점검이 failed로 닫는다(0062). legacy는 접수한 지 하루, A는 정리를 시도했다가 처음 실패한 지 하루가 기준이고, 동의를 기다리는 사진은 닫지 않는다. 고른 사진은 published로 바꾸고 승인자·시각을 기록한다. 흐린 사진도 선택 공개가 가능하다. removed는 조회에서 제외하되 이번 API에는 삭제 경로가 없다.
+인덱스 class_photos_day_idx(org_id,classroom_id,taken_on)로 하루 사진을 찾는다. processing에서 정리가 끝나면 점수 130 미만은 blurry, 나머지는 ready다. 하루 넘게 processing이면 주기 점검이 failed로 닫는다(0062). legacy는 접수한 지 하루, A는 정리를 시도했다가 처음 실패한 지 하루가 기준이고, 동의를 기다리는 사진은 닫지 않는다. 고른 사진은 published로 바꾸고 승인자·시각을 기록한다. 이때 받는 아이도 `sent_audience`에 정해 두고(얼굴을 모두 알아봤으면 나온 아이, 하나라도 못 알아봤으면 그 반 모든 아이), 가정 앨범·알림·알림장 표지는 보낸 사진을 볼 때 이 값만 읽는다. 보낸 뒤 선생님이 그 사진의 얼굴을 고치면 그 사진만 다시 정한다. 숨길 아이·동의 철회·퇴소는 볼 때 바로 뺀다. 0069 upgrade는 이미 보낸 사진을 그때 규칙(얼굴로 나온 아이만)으로 채워 받는 집이 넓어지지 않게 하고, downgrade는 열을 지운다. 흐린 사진도 선택 공개가 가능하다. removed는 조회에서 제외하되 이번 API에는 삭제 경로가 없다.
 
 ### 검출 얼굴 `class_photo_faces`
 
@@ -2340,6 +2341,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.52 | 2026-12-24 | 0062에서 반 사진 상태 `failed`(정리 못함), 이력·알림 종류 `class_photo_failed`를 더해요. 0063 다음 번호로 이어 head가 0062가 돼요. 되돌리면 실패 사진은 `processing`으로 돌아가고 그 이력·알림은 지워요. 표·뷰·트리거·FK·컬럼 수는 그대로예요(표 68·FK 154·컬럼 670). | 영민 |
 | v0.53 | 2026-12-24 | [제안] 0065에서 휴대폰 알림 기기 표 `push_devices`(1표·6열·FK 2)와 `notifications.pushed_at`을 더해요. 표 69·FK 156·컬럼 677(ERD 그림과 1.3 관계 표는 다음 판에서 이 표를 더해요). 0062 다음 번호로 이어 head가 0065가 돼요 | 태웅 |
 | v0.54 | 2026-12-24 | [제안] 0066에서 알림 종류 넷(`consultation_starting`·`class_photo_published`·`join_approved`·`care_handled`)과 알림 대상 `child`를 더해요. 표·열 수는 그대로예요(표 69·FK 156·컬럼 677). head가 0066이 돼요 | 태웅 |
+| v0.56 | 2026-12-24 | [제안] 0069에서 `class_photos.sent_audience`(보낼 때 정한 받는 아이, 1열)를 더해요. 이미 보낸 사진은 얼굴로 나온 아이로 채워요(표 70·FK 159·컬럼 690). head가 0069가 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

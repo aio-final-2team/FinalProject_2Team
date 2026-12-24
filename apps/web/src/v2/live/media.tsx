@@ -47,12 +47,13 @@ export function Face({ name, photo, size = 36 }: { name: string; photo?: Profile
 }
 
 export type Kid = { id: string; display_name: string; profile_photo?: ProfilePhoto };
-/** 반 아이 고르기 격자(얼굴 확인의 '다른 아이'와 사진의 '아이가 있어요'가 같이 쓴다) */
-export function KidGrid({ kids, on, onPick, disabled }: { kids: Kid[]; on: (id: string) => boolean; onPick: (id: string) => void; disabled?: boolean }) {
+/** 반 아이 고르기 격자(얼굴 확인의 '다른 아이'와 사진의 '아이가 있어요'가 같이 쓴다).
+    off인 아이는 흐리게 두고 누를 수 없다(사진: 보호자가 얼굴 찾기에 아직 동의하지 않은 아이 — 서버가 422로 막는다) */
+export function KidGrid({ kids, on, onPick, disabled, off }: { kids: Kid[]; on: (id: string) => boolean; onPick: (id: string) => void; disabled?: boolean; off?: (id: string) => boolean }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: 10 }}>
       {kids.map((k) => (
-        <button key={k.id} type="button" disabled={disabled} aria-pressed={on(k.id)} onClick={() => onPick(k.id)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, borderRadius: 12, outline: on(k.id) ? "2px solid var(--blue)" : "none", outlineOffset: 4 }}>
+        <button key={k.id} type="button" disabled={disabled || off?.(k.id)} aria-pressed={on(k.id)} onClick={() => onPick(k.id)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, borderRadius: 12, outline: on(k.id) ? "2px solid var(--blue)" : "none", outlineOffset: 4, opacity: off?.(k.id) ? 0.45 : undefined }}>
           <Face name={k.display_name} photo={k.profile_photo} size={44} />
           <span style={{ fontSize: 12, fontWeight: on(k.id) ? 700 : 500 }}>{k.display_name}</span>
         </button>

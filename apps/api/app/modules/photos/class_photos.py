@@ -441,6 +441,10 @@ def assign(user, photo_id, face_id, child_id):
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
                 {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
+        if photo["status"] == "published":  # 보낸 뒤 선생님이 얼굴을 고치면 그 사진만 받는 아이를 다시 정해요.
+            connection.execute(text("UPDATE class_photos SET sent_audience=CAST(:audience AS uuid[]) WHERE id=:id AND org_id=:org"),
+                {"audience": rules.decide_audience(photo, ports.face_metadata(connection, user.org_id, [photo_id])[photo_id],
+                                                   children), "id": photo_id, "org": user.org_id})
         event = record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                        **audit.decision(connection, photo, face, child_id),
                        before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
@@ -519,12 +523,16 @@ def publish(user, classroom_id, taken_on, photo_ids):
             rows = faces[photo["id"]]
             if photo["status"] in ("processing", "failed") or rules.nobody_left(rows, hidden(photo, rows)):
                 raise ApiError(409, "INVALID_TRANSITION")
-        connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
-            WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
-            {"user": user.id, "org": user.org_id, "ids": photo_ids})
+        # 받는 아이는 보낼 때 정해 두고(sent_audience), 볼 때는 그 값만 읽어요. 이미 보낸 사진은 다시 정하지 않아요.
+        sent = [dict(p, status="published", sent_audience=rules.decide_audience(p, faces[p["id"]], family))
+                for p in photos if p["status"] != "published"]
+        for photo in sent:
+            connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now(),
+                sent_audience=CAST(:audience AS uuid[]) WHERE org_id=:org AND id=:id AND status<>'published'"""),
+                {"user": user.id, "org": user.org_id, "id": photo["id"], "audience": photo["sent_audience"]})
         event = record(connection, user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
         # 새로 공개한 사진만, 받을 수 있는 집에 아이마다 하루 한 줄 알려요. 숨긴 아이 집에는 가지 않아요.
-        for photo in (dict(p, status="published") for p in photos if p["status"] != "published"):
+        for photo in sent:
             for guardian, child in sorted(rules.receivers(photo, faces[photo["id"]], family,
                                                           hidden(photo, faces[photo["id"]])), key=str):
                 notifications.enqueue(connection, dict(event, card_id=None), None, guardian, "class_photo_published",

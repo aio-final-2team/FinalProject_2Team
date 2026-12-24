@@ -243,10 +243,10 @@ def nobody_left(face_rows, hidden):
     return not tagged - hidden and (bool(tagged) or any(erased(f) for f in face_rows))
 
 
-def audience(photo, face_rows, children, hidden=()):
-    """이 사진을 볼 아이(그 집)예요. 얼굴을 모두 알아봤으면 나온 아이만, 하나라도 못 알아봤으면 그 반 모든 아이예요(지혜 12/24).
-    못 알아본 얼굴 = 아무도 정하지 않은 얼굴이에요. 선생님이 '반 아이 아님'으로 정한 얼굴과 퇴소·철회로 지운 얼굴은 넓히지 않아요
-    (잘못 붙은 이름을 고치면 반 전체로 퍼지면 안 돼요). 숨길 아이는 빼고, 넓힐 때도 그 반 아이만 넣어요.
+def decide_audience(photo, face_rows, children):
+    """보낼 때 정해 저장하는 받는 아이예요(`sent_audience`). 얼굴을 모두 알아봤으면 나온 아이만, 하나라도 못 알아봤으면
+    그 반 모든 아이예요(지혜 12/24). 못 알아본 얼굴 = 아무도 정하지 않은 얼굴이에요. 선생님이 '반 아이 아님'으로 정한 얼굴과
+    퇴소·철회로 지운 얼굴은 넓히지 않아요(잘못 붙은 이름을 고치면 반 전체로 퍼지면 안 돼요). 넓힐 때도 그 반 아이만 넣어요.
     얼굴이 없는 사진은 None(아이별로 가르지 않음)이에요."""
     if not face_rows:
         return None
@@ -254,7 +254,19 @@ def audience(photo, face_rows, children, hidden=()):
     if any(f["child_id"] is None and f.get("decided_by") is None and f.get("decided_at") is None for f in face_rows):
         shown |= {key for key, child in children.items() if child["classroom_id"] == photo["classroom_id"]
                   and not child.get("withdrawn_at")}
-    return {key for key in shown if key in children and key not in hidden}
+    return sorted(key for key in shown if key in children)
+
+
+def audience(photo, face_rows, children, hidden=()):
+    """이 사진을 볼 아이(그 집)예요. 보낸 사진은 보낼 때 정한 아이만 읽고, 다시 계산하지 않아요(영민 #767: 이미 보낸 사진이
+    넓어지거나, 나중에 들어온 아이 집에 들어오기 전 사진이 보이면 안 돼요). 보내기 전이면 지금 정하는 대로 계산해요.
+    어느 쪽이든 숨길 아이(동의 철회 등)와 퇴소한 아이는 지금 기준으로 바로 빼요. None은 아이별로 가르지 않는 사진이에요."""
+    shown = photo.get("sent_audience")
+    if shown is None:
+        shown = decide_audience(photo, face_rows, children)
+    if shown is None:
+        return None
+    return {key for key in shown if key in children and key not in hidden and not children[key].get("withdrawn_at")}
 
 
 def receivers(photo, face_rows, children, hidden=()):
