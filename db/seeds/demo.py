@@ -85,6 +85,11 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
             connection.execute(text("INSERT INTO bus_stop_children(org_id,child_id,stop_id,direction) "
                 "VALUES (:org,:child,:stop,:direction) ON CONFLICT DO NOTHING"),
                 {"org": seed.ORG, "child": child_id, "stop": stop_id, "direction": direction})
+        if connection.scalar(text("SELECT to_regclass('public.bus_schedules') IS NOT NULL")):
+            for schedule in seed.BUS_SCHEDULES:
+                connection.execute(text("INSERT INTO bus_schedules(id,org_id,route_id,direction,weekdays,depart_at,teacher_id) "
+                    "VALUES (:id,:org,:route_id,:direction,:weekdays,CAST(:depart_at AS time),:teacher_id) ON CONFLICT DO NOTHING"),
+                    schedule | {"org": seed.ORG})
     for room in seed.ROOMS:
         connection.execute(text("""
             INSERT INTO rooms (id, org_id, name) VALUES (:id, :org_id, :name) ON CONFLICT DO NOTHING
