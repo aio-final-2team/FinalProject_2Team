@@ -843,13 +843,23 @@ def test_consultation_recording_validation(audio_context, client, teacher, monke
     assert client.post(ctx.url+"/recordings", headers=teacher,
                        files=[("file", ("a.mp3", b"ID3")), ("file", ("b.mp3", b"ID3"))]).status_code == 422
     for data, extension in ((b"ID3[TEST]", "mp3"), (b"\xff\xfb[TEST]", "mp3"),
-                            (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a")):
+                            (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a"),
+                            (b"0000ftypiso5[TEST]", "m4a"), (b"\x1a\x45\xdf\xa3[TEST]", "webm")):
         assert notes.inspect(data)["extension"] == extension
     assert not list(ctx.root.rglob("*.*"))
     from app.core.config import load_settings
     monkeypatch.setenv("CONSULTATION_ANALYZER", "typo")
     with pytest.raises(ValueError, match="CONSULTATION_ANALYZER"):
         load_settings()
+
+
+def test_video_call_recording_webm_is_accepted(audio_context, client, teacher):
+    """화상 상담 중 브라우저가 녹음한 webm을 파일 고르기 없이 올린 것과 같은 요청이에요."""
+    ctx = audio_context
+    accepted = client.post(ctx.url+"/recordings", headers=teacher,
+                           files={"file": ("consult.webm", b"\x1a\x45\xdf\xa3[TEST]", "audio/webm")})
+    assert accepted.status_code == 202 and accepted.json()["status"] == "pending"
+    assert [f.suffix for f in ctx.root.rglob("*.webm")] == [".webm"]
 
 
 def test_unregistered_mp3_accepted_then_stub_fails(audio_context, client, teacher):
