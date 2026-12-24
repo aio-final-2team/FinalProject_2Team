@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.core.schedule import KST
 from app.modules.consultations import slot_audit
 from app.modules.orchestration import flow_audit
 from app.api.schemas.actions import MessageIn
@@ -74,11 +75,11 @@ def _enqueue(conn, req, message_id, trace_id, teacher_id):
                                      target, trace_id or str(uuid4())))
 
 
-def _insert_message(conn, req, sender_id, body):
+def _insert_message(conn, req, sender_id, body, sent_at=None):
     return dict(conn.execute(text("""
-        INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
-        VALUES (:org,:id,'user',:user,:body) RETURNING id,sender_type,body,created_at
-    """), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body)).mappings().one())
+        INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body,created_at)
+        VALUES (:org,:id,'user',:user,:body,COALESCE(:sent,now())) RETURNING id,sender_type,body,created_at
+    """), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body, sent=sent_at)).mappings().one())
 
 
 def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: str) -> int:
@@ -102,7 +103,7 @@ def valid_care_date(value, sent):
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
-           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None, **care_fields):
     from app.modules.daily_notes.notes import request_received
 
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
@@ -128,7 +129,8 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
     day = None
     if type in CARE_REQUEST_TYPES:
         # 화면이 고른 날이 먼저예요. 없으면 보낸 날에 두고, 글에 다른 날이 있으면 AI가 읽어 옮겨요(care_read).
-        today = sent_date(conn)
+        # sent_at: 다른 글에서 나눠 만든 요청은 보호자가 그 글을 보낸 때가 기준이에요.
+        today = sent_at.astimezone(KST).date() if sent_at else sent_date(conn)
         # same_day: 형제 칸처럼 원래 요청의 할 날을 그대로 옮길 때. 자정이 지나 만들어도 날이 밀리지 않아요.
         day = same_day or valid_care_date(care_date, today)
         if care_date is not None and day is None:
@@ -137,20 +139,20 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         day = day or today
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
-                              previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode,care_date)
-        VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent,:consult_mode,:day)
+                              previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode,care_date,created_at)
+        VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent,:consult_mode,:day,COALESCE(:sent,now()))
         ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
     """), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
            "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
            "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing),
-           "consult_mode": consult_mode, "day": day}).mappings().one_or_none()
+           "consult_mode": consult_mode, "day": day, "sent": sent_at}).mappings().one_or_none()
     if row is None:
         slot_audit.conflict("intake", "23505")
         old = conn.execute(existing, values).mappings().one()
         scope.request_in_scope(user, old["id"], connection=conn)
         return old, False
     req = dict(row)
-    msg = _insert_message(conn, req, user.id, body)
+    msg = _insert_message(conn, req, user.id, body, sent_at)
     if type in CARE_REQUEST_TYPES or design == "a":
         req["assignee_id"] = homeroom_teacher(conn, req)
         assign(conn, user.org_id, req["id"], req["assignee_id"])
@@ -369,7 +371,8 @@ def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None
     key = f"{req['id']}:{item['input_version']}:{item['seq']}"
     linked, created = intake(conn, parent, type=item["work_type"], body=followup_body(dialogue, item),
                              child_id=req["child_id"], client_request_id="care-split:" + sha256(key.encode()).hexdigest(),
-                             design=config.settings.agent_design, trace_id=item["trace_id"])
+                             design=config.settings.agent_design, trace_id=item["trace_id"],
+                             sent_at=dialogue[-1]["created_at"])
     if created:
         record(conn, req, "checked", dispatch_id=str(item["id"]), care_split_request_id=str(linked["id"]))
     return linked["id"]
