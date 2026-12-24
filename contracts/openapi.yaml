@@ -7758,7 +7758,7 @@ paths:
       tags:
       - 상담 기록
       summary: 상담 음성 분석 접수 (FR-18)
-      description: mp3·m4a·wav 음성 1개
+      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로 올려요
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -14761,6 +14761,10 @@ components:
             $ref: '#/components/schemas/StopOut'
           type: array
           title: Stops
+        running:
+          anyOf:
+          - $ref: '#/components/schemas/RunningOut'
+          - type: 'null'
       type: object
       required:
       - id
@@ -14885,6 +14889,60 @@ components:
       - ended_at
       - stop_arrivals
       title: RunOut
+    RunningOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        route_id:
+          type: string
+          format: uuid
+          title: Route Id
+        direction:
+          type: string
+          enum:
+          - inbound
+          - outbound
+          title: Direction
+        status:
+          type: string
+          enum:
+          - running
+          - ended
+          title: Status
+        started_at:
+          type: string
+          format: date-time
+          title: Started At
+        ended_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Ended At
+        stop_arrivals:
+          additionalProperties:
+            type: string
+            format: date-time
+          propertyNames:
+            format: uuid
+          type: object
+          title: Stop Arrivals
+        mine:
+          type: boolean
+          title: Mine
+      type: object
+      required:
+      - id
+      - route_id
+      - direction
+      - status
+      - started_at
+      - ended_at
+      - stop_arrivals
+      - mine
+      title: RunningOut
     SandboxResetOut:
       properties:
         org_name:

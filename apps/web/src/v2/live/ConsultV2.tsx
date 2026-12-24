@@ -1,22 +1,24 @@
 /* 선생님 v2 상담 (12/22 성주 "학부모랑 비슷하게 바로 만들어" → "흐름 맞춰줘").
    캔버스 '상담·화상상담'(483ZvnvsAgRSB9Qyx3tamn) 흐름 그대로:
    상담 목록(오늘 상담 큰 카드 → 할 일 → 예정 → 지난 상담) → 들어가기 전 → 화상 중(Video-T) → 끝난 뒤 녹음 올리기(After-T) → 기록 확인·확정.
-   API는 팀 서버 그대로(예약 담임 본인만). 12/23 화상 중 [녹음 시작·멈춤]은 POST recording-status로 보호자 화면에도 알린다(녹음 파일은 끝난 뒤 올린다).
+   API는 팀 서버 그대로(예약 담임 본인만). 12/23 화상 중 [녹음 시작·멈춤]은 POST recording-status로 보호자 화면에도 알린다.
+   12/24 화상 중 녹음은 화상 방 안 녹음기가 실제로 녹음하고(callRecording.ts), 나가면 파일 고르기 없이 올라간다.
    12/22 성주 결정: 녹음 안 한 상담은 할 일 아님(끝난 일), 녹음 안내는 상담 화면 처음에, 늦어짐은 다음 보호자에게 알림·화상 안에선 둘 다 같은 띠,
    밀린 상담은 선생님이 다시 잡기, 취소는 이유 필수, '맞는 시간 없음'이면 원하는 때 한 줄. */
 import { AGENT } from "@/domain/agentNames";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useConsultDelay, type Cancellation, type Slot } from "@/api/requests";
 import { useNotifications } from "@/api/notifications";
-import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
+import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, askMedia, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { AiNote, OnLine, OnState } from "./OnState";
 import { useSheetBack } from "@/components/useSheetBack";
+import { clearRecording, savedRecording, useCallRecorder, type RecFail } from "./callRecording";
 
 const MIN = 60_000, DAY = 86_400_000;
 /* AI 이름(12/22): 상담 기록 초안은 서버 상담 분석(agents/consultations.py)이 만들고 팀 이름표에 따로 이름이 없어 'AI'.
@@ -279,6 +281,7 @@ export function ConsultV2() {
           </>
         ) : (
           <>
+            {video && phase === "during" && <RecordFlow bookingId={b.id} quiet={!left} />}
             {video ? <Enter b={b} now={now} onJoin={setRoom} /> : (
               <section className="card" style={{ gap: 6 }}>
                 <p className="hl">{phase === "during" ? "지금 상담 시간이에요" : `${day(b.period.start)} ${hm(b.period.start)}에 만나요`}</p>
@@ -377,6 +380,9 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
   const { s } = span(b);
   const opens = s - 10 * MIN;
   const err = join.error instanceof ApiError ? join.error : null;
+  const [denied, setDenied] = useState(false);
+  /* 허용 창을 먼저 띄우고 허용한 뒤에만 방을 연다(보호자 화면과 같음) */
+  const enter = async () => { setDenied(false); if (!(await askMedia())) { setDenied(true); return; } join.mutate(b.id, { onSuccess: onJoin }); };
   const left = Math.ceil((s - now) / MIN);
   /* 오늘이 아니면 날짜를 앞에 붙인다. 시각만 적으면 오늘 그때 열리는 줄 안다 */
   const openAt = new Date(opens).toISOString(), openDay = day(openAt) === "오늘" ? "" : `${day(openAt)} `;
@@ -395,12 +401,13 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
       {!again && (
         <div className="list">
           <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>카메라·마이크</b><span className="fn">들어가면 사용을 물어봐요. 허용해 주세요.</span></p>
-          <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>녹음</b><span className="fn">녹음하려면 들어간 뒤 [녹음 시작]을 눌러 주세요. 켜 둔 동안 보호자 화면에도 '녹음 중'이 떠요. 녹음 파일은 끝난 뒤 올려요.</span></p>
+          <p className="li" style={{ minHeight: 44, gap: 10 }}><b style={{ width: 86, flex: "none", fontSize: 14 }}>녹음</b><span className="fn">녹음하려면 들어간 뒤 [녹음 시작]을 눌러 주세요. 켜 둔 동안 보호자 화면에도 '녹음 중'이 떠요. 나가면 녹음이 바로 올라가요.</span></p>
         </div>
       )}
-      <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={() => join.mutate(b.id, { onSuccess: onJoin })}>
+      <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={enter}>
         {now < opens ? `${openDay}${hmShort(openAt)}에 열려요` : join.isPending ? "들어가는 중" : again ? "다시 들어가기" : "화상 들어가기"}
       </button>
+      {denied && <p className="fn" role="alert">마이크를 쓸 수 없어요. 마이크가 연결돼 있는지, 카메라·마이크 사용이 허용돼 있는지(브라우저는 주소창 왼쪽, 앱은 휴대폰 설정) 확인하고 다시 눌러 주세요.</p>}
       {join.isError && <p className="fn" role="alert">들어가지 못했어요. 잠시 뒤 다시 해 주세요.</p>}
     </section>
   );
@@ -468,6 +475,12 @@ function DelayCard({ b, requestId }: { b: Booking; requestId: string }) {
   );
 }
 
+const REC_FAIL: Record<RecFail, string> = {
+  "not-ready": "이 화상 방에서는 아직 녹음할 수 없어요. 화상 화면이 다 열린 뒤 다시 눌러 주세요.",
+  blocked: "이 기기에서 소리를 녹음하지 못했어요. 화상 화면을 한 번 누른 뒤 다시 눌러 주세요.",
+  unsupported: "이 브라우저는 녹음을 지원하지 않아요. 크롬이나 사파리 최신판에서 열어 주세요.",
+  timeout: "녹음을 시작하지 못했어요. 다시 눌러 주세요.",
+};
 /* 화상 중(캔버스 Video-T): 어두운 화면, 위에 보호자·남은 시간, 끝나기 10분 전 띠 안 '늦어짐 알리기', 아래 나가기. 탭 막대는 숨긴다 */
 function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; requestId: string; child: string | null; onLeave: () => void }) {
   const now = useNow(15_000);
@@ -477,27 +490,59 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
   const [sheet, setSheet] = useState<"delay" | "leave" | null>(null);
   /* 12/23 #681 1번(태웅님): 녹음은 선생님이 [녹음 시작]을 눌러야 켜진다(recording-status). 켜져 있을 때만 위에 '녹음 중'을 보이고,
      보호자 화면에도 같은 때만 안내가 뜬다. 녹음하지 않으면 녹음 안내는 어디에도 없다 */
-  const [recSince, setRecSince] = useState<string | null>(b.recording_started_at ?? null);
+  /* 12/24: '녹음 중'은 화상 방 안 녹음기가 실제로 시작된 뒤에만 켠다. 서버(동의·시간)를 먼저 묻고, 녹음기가 못 켜지면 표시를 되돌린다 */
+  const [recSince, setRecSince] = useState<string | null>(null);
   const [recErr, setRecErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [recorded, setRecorded] = useState(false);
   const rec = useRecordingStatus(b.id, requestId);
-  const toggleRec = () => {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const recorder = useCallRecorder(frame, b.id, room.room_url);
+  const note = useConsultNote(b.id);
+  const [leftover, setLeftover] = useState(false);
+  useEffect(() => {
+    void savedRecording(b.id).then((f) => setLeftover(!!f));
+    /* 들어올 때 녹음기는 꺼져 있다. 지난번 창이 닫혀 '녹음 중'이 남았으면 끈다 */
+    if (b.recording_started_at) rec.mutate(false);
+  }, [b.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blockedWhy = note.data && note.data.status !== "failed" ? "이 상담 녹음은 이미 올렸어요."
+    : leftover ? "앞서 녹음한 것이 이 기기에 있어요. 나간 뒤 상담 화면에서 올라가요." : "";
+  const toggleRec = async () => {
     setRecErr("");
-    rec.mutate(!recSince, {
-      onSuccess: (r) => setRecSince(r.recording_started_at),
-      onError: (e) => setRecErr(e instanceof ApiError && e.status === 422 ? "보호자의 AI 기록 동의가 없어 녹음을 켤 수 없어요." : e instanceof ApiError && e.status === 409 ? "지금은 녹음을 켤 수 없어요. 상담 시간을 확인해 주세요." : "녹음 상태를 바꾸지 못했어요. 다시 눌러 주세요."),
-    });
+    if (!recSince && blockedWhy) return setRecErr(blockedWhy);
+    setBusy(true);
+    if (!recSince && !(await recorder.waitReady())) { setBusy(false); return setRecErr(REC_FAIL["not-ready"]); }
+    try {
+      if (recSince) {
+        /* 멈춘 것이 확인됐을 때만 '녹음 중'을 끈다. 모르게 녹음되는 일이 없게 */
+        try { await recorder.pause(); } catch { return setRecErr("녹음을 멈추지 못했어요. 아직 녹음 중일 수 있어요. 다시 눌러 주세요."); }
+        setRecSince((await rec.mutateAsync(false)).recording_started_at);
+      } else {
+        const r = await rec.mutateAsync(true);
+        try { await recorder.start(); } catch (f) {
+          await rec.mutateAsync(false).catch(() => undefined);
+          return setRecErr(REC_FAIL[f as RecFail] ?? REC_FAIL.timeout);
+        }
+        setRecorded(true);
+        setRecSince(r.recording_started_at);
+      }
+    } catch (e) {
+      setRecErr(e instanceof ApiError && e.status === 422 ? "보호자의 AI 기록 동의가 없어 녹음을 켤 수 없어요." : e instanceof ApiError && e.status === 409 ? "지금은 녹음을 켤 수 없어요. 상담 시간을 확인해 주세요." : "녹음 상태를 바꾸지 못했어요. 다시 눌러 주세요.");
+    } finally { setBusy(false); }
   };
-  /* 녹음을 켠 채 나가면 녹음 중 표시도 끈 뒤 나간다. 끄지 못해도 나가기는 막지 않는다 */
+  /* 나가면 녹음을 끝내 마지막 조각까지 기기에 적고 '녹음 중' 표시를 끈 뒤 나간다. 올리기는 나온 화면(RecordFlow)이 한다. 끄지 못해도 나가기는 막지 않는다 */
   const gone = useRef(false);
-  const leave = () => {
-    if (!recSince) return onLeave();
+  const leave = async () => {
     gone.current = true;
-    rec.mutate(false, { onSettled: onLeave });
+    setBusy(true);
+    await recorder.stop();
+    if (recSince) await rec.mutateAsync(false).catch(() => undefined);
+    onLeave();
   };
   /* [나가기]를 거치지 않고 떠날 때(뒤로 가기·다른 화면·창 닫기)도 녹음 표시를 끈다. 창 닫기는 keepalive로 한 번만 시도 */
   const qc = useQueryClient();
   const recRef = useRef<string | null>(recSince);
-  recRef.current = rec.isPending ? "pending" : recSince; // 바꾸는 중이면 켜졌을 수도 있으니 끄는 쪽으로 본다
+  recRef.current = busy ? "pending" : recSince; // 바꾸는 중이면 켜졌을 수도 있으니 끄는 쪽으로 본다
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -540,19 +585,19 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
               : <button type="button" onClick={() => setSheet("delay")} style={{ height: 34, padding: "0 14px", borderRadius: 999, background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 14, fontWeight: 600 }}>늦어짐 알리기</button>}
         </div>
       </div>
-      <iframe src={jitsiRoomUrl(room.room_url)} title="화상 상담" allow="camera; microphone; fullscreen; display-capture; autoplay" style={{ flex: 1, width: "100%", border: 0, background: "#0E1522" }} />
+      <iframe ref={frame} src={jitsiRoomUrl(room.room_url)} title="화상 상담" allow="camera; microphone; fullscreen; display-capture; autoplay" style={{ flex: 1, width: "100%", border: 0, background: "#0E1522" }} />
       <div style={{ padding: "14px 16px calc(24px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         {recErr && <p role="alert" style={{ fontSize: 13, color: "#FFB4B6", textAlign: "center" }}>{recErr}</p>}
         <div style={{ display: "flex", gap: 28, justifyContent: "center" }}>
-        <button type="button" onClick={toggleRec} disabled={rec.isPending} aria-pressed={!!recSince} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#fff", fontSize: 12, fontWeight: 600 }}>
+        <button type="button" onClick={() => void toggleRec()} disabled={busy} aria-pressed={!!recSince} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#fff", fontSize: 12, fontWeight: 600 }}>
           <span style={{ width: 56, height: 56, borderRadius: "50%", background: recSince ? "#fff" : "rgba(255,255,255,.14)", color: recSince ? "#E5484D" : "#fff", display: "grid", placeItems: "center", transition: "background .18s, color .18s" }}>{recSince ? <span style={{ width: 18, height: 18, borderRadius: 4, background: "#E5484D" }} /> : Ico.mic}</span>
-          {rec.isPending ? "바꾸는 중" : recSince ? "녹음 멈춤" : "녹음 시작"}
+          {busy ? "바꾸는 중" : recSince ? "녹음 멈춤" : recorded ? "이어서 녹음" : "녹음 시작"}
         </button>
         <button type="button" onClick={() => setSheet("leave")} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#fff", fontSize: 12, fontWeight: 600 }}>
           <span style={{ width: 56, height: 56, borderRadius: "50%", background: "#E5484D", display: "grid", placeItems: "center" }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 15.5c5-4.6 13-4.6 18 0l-2.4 2.4-3.4-1.5v-2.6a11 11 0 0 0-6.4 0v2.6l-3.4 1.5z" /></svg></span>나가기
         </button>
         </div>
-        <a href={jitsiRoomUrl(room.room_url)} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: "#C9D3E6", textDecoration: "underline" }}>화면이 안 보이면 새 창으로 열기</a>
+        <a href={jitsiRoomUrl(room.room_url)} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: "#C9D3E6", textDecoration: "underline" }}>화면이 안 보이면 새 창으로 열기 · 새 창에서는 녹음이 안 돼요</a>
       </div>
       {sheet && (
         <div className="cs-bg" onClick={() => setSheet(null)} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "flex-end" }}>
@@ -560,8 +605,8 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
             style={{ background: "var(--card)", color: "var(--ink)", width: "100%", borderRadius: "22px 22px 0 0", padding: "18px 16px calc(30px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 12 }}>
             {sheet === "delay"
               ? <DelayPick b={b} requestId={requestId} onClose={() => setSheet(null)} onDone={(iso) => { setExtendedTo(iso); setSheet(null); }} />
-              : <><div><p className="hl">상담에서 나갈까요?</p><p className="fn">{recSince ? "녹음 중 표시도 함께 꺼져요. " : ""}끝나고 30분까지 다시 들어올 수 있어요. 녹음했다면 나간 뒤 올려 주세요.</p></div>
-                  <div className="row" style={{ gap: 8 }}><button type="button" className="btn f1" onClick={() => setSheet(null)}>계속하기</button><button type="button" className="btn pri" style={{ flex: 2 }} onClick={leave} disabled={rec.isPending}>{rec.isPending ? "나가는 중" : "나가기"}</button></div></>}
+              : <><div><p className="hl">상담에서 나갈까요?</p><p className="fn">{recorded ? "녹음은 나가면 바로 올라가요. 다시 들어와서 이어 녹음할 수는 없어요. " : ""}끝나고 30분까지 다시 들어올 수 있어요.</p></div>
+                  <div className="row" style={{ gap: 8 }}><button type="button" className="btn f1" onClick={() => setSheet(null)}>계속하기</button><button type="button" className="btn pri" style={{ flex: 2 }} onClick={() => void leave()} disabled={busy}>{busy ? "나가는 중" : "나가기"}</button></div></>}
           </section>
         </div>
       )}
@@ -585,14 +630,38 @@ function Step({ k, step, title, sub }: { k: number; step: number; title: string;
 const why = (e: ApiError, fallback: string) => (e.details as { problem?: string } | undefined)?.problem ?? fallback;
 /** 실패한 까닭. 개발용 오류 이름이 섞인 글은 그대로 보이지 않는다 */
 const failText = (reason: string | null) => (reason && !/[A-Za-z]{3}/.test(reason) ? reason : "녹음을 기록으로 정리하지 못했어요. 녹음을 다시 올려 주세요.");
-function RecordFlow({ bookingId }: { bookingId: string }) {
+/* quiet: 상담 시간 중 화상에서 나오기 전에는 올릴 녹음이나 기록이 있을 때만 보인다 */
+function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: boolean }) {
   const q = useConsultNote(bookingId);
   const up = useUploadRecording(bookingId);
   const [fileName, setFileName] = useState<string>();
   const [over, setOver] = useState(false);
   const send = (f?: File) => { if (f && !up.isPending) { setFileName(f.name); up.mutate(f); } };
   const n = q.data;
+  /* 화상 중 녹음한 것(이 기기에 모아 둔 것)은 고르지 않아도 바로 올린다. 못 올리면 남겨 두고 인터넷이 돌아오면 다시 올린다 */
+  const [saved, setSaved] = useState<File | null>(null);
+  useEffect(() => { void savedRecording(bookingId).then(setSaved); }, [bookingId]);
+  const sendSaved = useCallback(() => {
+    if (!saved || up.isPending) return;
+    setFileName("상담 중 녹음한 것");
+    up.mutate(saved, { onSuccess: () => { void clearRecording(bookingId); setSaved(null); } });
+  }, [saved, up, bookingId]);
+  const noteStatus = q.isLoading ? "loading" : n?.status ?? "none";
+  useEffect(() => {
+    if (!saved || noteStatus === "loading" || up.isPending || up.isError) return;
+    if (noteStatus !== "none" && noteStatus !== "failed") { void clearRecording(bookingId); setSaved(null); return; } /* 이미 올라간 것 */
+    sendSaved();
+  }, [saved, noteStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!saved || !up.isError) return;
+    window.addEventListener("online", sendSaved);
+    return () => window.removeEventListener("online", sendSaved);
+  }, [saved, up.isError, sendSaved]);
   const upErr = up.error instanceof ApiError ? up.error : null;
+  /* 서버가 받지 않는 녹음(동의를 거둠, 취소된 상담 등)은 기기에서 지울 수 있다. 두 번 눌러야 지운다 */
+  const refused = !!upErr && upErr.status >= 400 && upErr.status < 500;
+  const [sure, setSure] = useState(false);
+  if (quiet && !saved && !n && !up.isPending) return null;
   if (q.isLoading) return <div className="card" style={{ height: 160 }} />;
   if (q.isError) return <OnState mood="error" title="상담 기록을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요."><button type="button" className="btn" onClick={() => q.refetch()}>다시 불러오기</button></OnState>;
   if (n?.status === "confirmed") return <NoteView n={n} />;
@@ -602,8 +671,20 @@ function RecordFlow({ bookingId }: { bookingId: string }) {
   const step = !n || failed ? 1 : n.status === "draft" ? 3 : 2;
   return (
     <>
-      {!n && !up.isPending && <section className="card" style={{ gap: 4 }}><p className="hl">상담을 마쳤어요</p><p className="fn">녹음하지 않았다면 이대로 끝이에요. 녹음했다면 아래에 올려 주세요.</p></section>}
-      {step === 1 && (
+      {saved && (
+        <section className="card" style={{ gap: 6 }} role="status">
+          <p className="hl">{up.isError ? "녹음을 아직 올리지 못했어요" : "상담 중 녹음한 것을 올리고 있어요"}</p>
+          <p className="fn">{up.isError ? (refused ? `${why(upErr!, "지금은 올릴 수 없는 녹음이에요.")} 녹음은 이 기기에 남아 있어요.` : "녹음은 이 기기에 남아 있어요. 인터넷이 돌아오면 다시 올려요.") : `다 올라가면 ${NOTE_AGENT}가 받아쓰고 기록 초안을 만들어요. 올라갈 때까지 이 화면을 닫지 말아 주세요.`}</p>
+          {up.isError && (
+            <div className="row" style={{ gap: 8 }}>
+              {refused && <button type="button" className="btn f1" onClick={() => { if (!sure) return setSure(true); void clearRecording(bookingId); setSaved(null); up.reset(); }}>{sure ? "정말 지우기" : "이 기기에서 지우기"}</button>}
+              <button type="button" className="btn f1" onClick={sendSaved}>다시 올리기</button>
+            </div>
+          )}
+        </section>
+      )}
+      {!saved && !n && !up.isPending && <section className="card" style={{ gap: 4 }}><p className="hl">상담을 마쳤어요</p><p className="fn">녹음하지 않았다면 이대로 끝이에요. 녹음했다면 아래에 올려 주세요.</p></section>}
+      {step === 1 && !saved && !(up.isPending && fileName === "상담 중 녹음한 것") && (
         <section className="card" style={{ gap: 4 }}>
           <p className="dp" style={{ fontWeight: 700, fontSize: 17 }}>{typed ? "요약을 만들지 못했어요" : failed ? "녹음을 다시 올려 주세요" : "녹음 올리기"}</p>
           <p className="fn" style={{ marginBottom: 8 }}>{failed ? failText(n!.failure_reason) : `녹음 파일을 올리면 ${NOTE_AGENT}가 받아쓰고 상담 기록 초안을 만들어요. 보호자에게는 보이지 않아요.`}</p>
@@ -616,7 +697,7 @@ function RecordFlow({ bookingId }: { bookingId: string }) {
         </section>
       )}
       {n && <section className="card flush" aria-label="상담 기록 진행"><div className="list" role={step === 2 ? "status" : undefined}>
-        <Step k={1} step={step} title="녹음 올리기" sub={step > 1 ? "올렸어요" : "끝난 상담의 녹음 파일 1개"} />
+        <Step k={1} step={step} title="녹음 올리기" sub={step > 1 ? "올렸어요" : "상담 중 녹음한 것이나 녹음 파일 1개"} />
         <Step k={2} step={step} title={step === 2 ? `${NOTE_AGENT}가 초안 만드는 중` : `${NOTE_AGENT}가 기록 초안 만들기`} sub={step === 2 ? `${fileName ? `${fileName} · ` : ""}화면을 나가도 계속돼요` : step > 2 ? "다 만들었어요" : "받아쓰고 요약해요"} />
         <Step k={3} step={step} title="초안 확인하고 확정하기" sub="조심해서 다룰 말은 따로 보여 드려요. 확정 전엔 고칠 수 있어요." />
       </div></section>}

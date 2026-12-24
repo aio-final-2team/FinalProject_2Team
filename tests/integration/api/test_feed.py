@@ -1470,6 +1470,20 @@ def test_bus_last_stop_ends_and_erases_positions_in_both_directions(client, pare
     bus_ended(bus_backend[0], run["id"], "last_stop")
 
 
+def test_bus_running_run_is_the_same_for_every_teacher_and_both_children(client, teacher, teacher_other, parent_other, bus_backend):
+    def route(actor):
+        return next(r for r in client.get(BASE + "/bus/routes", headers=actor).json()["items"] if r["id"] == str(seed.BUS_ROUTE))
+    assert route(teacher)["running"] is None
+    run = bus_start(client, teacher)
+    assert route(teacher)["running"] == run | {"mine": True}
+    assert route(teacher_other)["running"] == run | {"mine": False}
+    err(bus_position(client, teacher_other, run, 0), 403, "FORBIDDEN")
+    for child in (seed.CHILD_OTHER, seed.demo_id("503")):
+        assert client.get(f"{BASE}/children/{child}/bus", headers=parent_other).json()["running"] is True
+    client.post(f"{BASE}/bus/runs/{run['id']}/end", headers=teacher)
+    assert route(teacher_other)["running"] is None
+
+
 @pytest.mark.parametrize("has_position", [False, True])
 def test_bus_parent_read_ends_at_ten_minutes_since_latest_position_or_start(client, parent, teacher, bus_backend, has_position):
     from datetime import timedelta
@@ -1567,7 +1581,14 @@ def test_bus_scope_operator_validation_and_one_running_route(client, parent, par
     run = bus_start(client, teacher)
     root = f"{BASE}/bus/runs/{run['id']}"
     child_url = f"{BASE}/children/{seed.CHILD}/bus"
-    assert client.get(f"{BASE}/children/{seed.demo_id('503')}/bus", headers=parent_other).json() == {"running": False}
+    unassigned = seed.demo_id("503")
+    if bus_backend[0] == "mock":
+        for d in ("inbound", "outbound"):
+            store.state().bus_stop_children.pop((unassigned, d))
+    else:
+        with transaction() as c:
+            c.execute(text("DELETE FROM bus_stop_children WHERE child_id=:id"), {"id": unassigned})
+    assert client.get(f"{BASE}/children/{unassigned}/bus", headers=parent_other).json() == {"running": False}
     for actor in (parent_other, teacher, director):
         err(client.get(child_url, headers=actor), 403, "FORBIDDEN")
     for actor in (parent, parent_other):

@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- 로고 다음 웹 화면이 그려지기 전까지 하얗게 번쩍이지 않게 앱 바탕색으로 -->
+        <item name="android:windowBackground">@color/app_bg</item>
     </style>
 
 

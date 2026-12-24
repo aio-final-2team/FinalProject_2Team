@@ -205,3 +205,20 @@ def test_director_overdue_tile_lists_only_overdue_requests(tour, client):
     page.wait_for_url("**/director/inbox?filter=review")
     page.wait_for_timeout(1000)
     assert page.locator('a[href*="/director/inbox/"]').count() >= rows
+
+
+def test_unsent_post_survives_the_app_being_closed(tour):
+    """폰이 뒤에 있는 앱을 꺼도(다시 열기 = 새로 불러오기) 쓰던 글이 남고, '지우고 닫기'를 하면 지워진다."""
+    page, _ = tour
+    page.goto("http://localhost/parent/feed")
+    write = page.get_by_role("button", name=re.compile("에 글쓰기$"))
+    write.click()
+    page.get_by_label("내용").fill("[TEST] 쓰다 만 글")
+    page.reload()
+    write.click()
+    assert page.get_by_label("내용").input_value() == "[TEST] 쓰다 만 글"
+    page.get_by_role("button", name="닫기", exact=True).last.click()
+    page.get_by_role("button", name="지우고 닫기").click()
+    page.get_by_label("내용").wait_for(state="detached")
+    write.click()
+    assert page.get_by_label("내용").input_value() == ""
