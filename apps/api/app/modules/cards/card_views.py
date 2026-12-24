@@ -151,8 +151,10 @@ def _item(connection, card, req, batches, choices):
 
 
 def _bucket(user, card):
-    """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요."""
-    if card["inbox_filter"] in ("needs_review", "uncertain") and not my_turn(user, card["assignee_id"]):
+    """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요.
+    원장에게 올라간 보고(다침 같은 긴급)는 옮기지 않아요. 담임도 바로 알아야 해서 전처럼 맨 앞 목록에 있어요."""
+    if (card["inbox_filter"] in ("needs_review", "uncertain") and card["kind"] != "director_report"
+            and not my_turn(user, card["assignee_id"])):
         return "in_progress"
     return card["inbox_filter"]
 

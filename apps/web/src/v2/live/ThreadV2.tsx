@@ -228,7 +228,7 @@ export default function ThreadV2() {
     : told ? "AI가 정해진 안내를 보냈어요"
     : reported ? "원장님이 확인하는 글이에요"
     : held ? "원장님 지시를 기다리고 있어요"
-    : handed ? `지금 담당은 ${handed} 선생님이에요`
+    : handed ? `지금 담당은 ${handed.replace(/ ?선생님$/, "")} 선생님이에요`
     : stopped ? (stopped === "on_hold" ? "보류해 둔 글이에요" : "담당 선생님을 정하고 있는 글이에요")
     : waitingParent ? "보호자가 시간을 고르는 중이에요"
     : notMine ? "지금 담당인 선생님만 시간을 확정할 수 있어요"

@@ -83,7 +83,8 @@ def item(card):
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     def bucket(card):  # 담당이 바뀐 글은 옛 담임에게 '대기 중'이에요(DB와 같은 판정)
         found = inbox_filter(card)
-        return "in_progress" if found in ("needs_review", "uncertain") and not my_turn(user, card.assignee_id) else found
+        moved = card.kind != "director_report" and not my_turn(user, card.assignee_id)  # 긴급 보고는 담임 목록에 그대로
+        return "in_progress" if moved and found in ("needs_review", "uncertain") else found
 
     with store._lock:
         store.expire()
