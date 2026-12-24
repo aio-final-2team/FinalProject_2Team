@@ -55,22 +55,17 @@ def _booking(connection, user, booking_id):
     return initial, first, _actor(connection, user, initial, first)
 
 
-def _wish(user, booking_id, now, reason=None):
-    """다시 잡을 때 쓸 희망 시간이에요. AI를 기다리는 동안 DB를 붙잡지 않게 글만 꺼내고 연결을 돌려준 뒤에 읽어요.
-    보호자가 바꾸는 이유에 원하는 때를 적었으면('수요일 4시로 바꿀 수 있을까요') 그게 가장 새 희망이에요.
-    취소 이유는 AI에 보내지 않는 글이라(API 3.70) 규칙으로만 읽어요."""
+def _wish(user, booking_id, now):
+    """다시 잡을 때 쓸 희망 시간이에요. AI를 기다리는 동안 DB를 붙잡지 않게 글만 꺼내고 연결을 돌려준 뒤에 읽어요."""
     from app.modules.consultations import slot_audit, slots as timetable
 
     with transaction() as connection:
-        initial, first, by = _booking(connection, user, booking_id)
+        initial, first, _ = _booking(connection, user, booking_id)
         if initial["status"] != "confirmed":
             raise ApiError(409, "INVALID_TRANSITION")
         # 처음 읽어 둔 희망이 있으면 다시 써요. 상담 사연이 든 글은 그 기록이 없을 때만 읽어요.
         known = slot_audit.last_wish(connection, user.org_id, first["id"], now.date())
         wanted = timetable.wish_text(connection, first)
-        told = timetable.nameless(connection, first, reason) if by == "parent" else None
-    if told and (latest := timetable.fallback_preference(told, now)):
-        return latest
     return (timetable.read_preference(wanted, now) or {}) if known is None else known
 
 
@@ -80,7 +75,7 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
     from app.modules.requests import requests as intake
 
     now = (now or datetime.now(KST)).astimezone(KST)
-    preference = _wish(user, booking_id, now, reason) if reschedule else None
+    preference = _wish(user, booking_id, now) if reschedule else None
     with transaction() as connection:
         initial, first, by = _booking(connection, user, booking_id)
         is_a = store.started_design(connection, "request", first["id"]) == "a"
