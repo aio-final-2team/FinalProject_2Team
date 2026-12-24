@@ -22,6 +22,9 @@ export function AllV2() {
   const room = child?.classroom_name ?? undefined;
   const { consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id);
+  const { theme } = useTheme();
+  const { signOut } = useSession();
+  const nav = useNavigate();
   const [q, setQ] = useState("");
   const next = (useCalendar(kstDate(0), kstDate(30)).data ?? [])[0];
   const name = child ? nameI(child.display_name) : "우리 아이";
@@ -38,9 +41,9 @@ export function AllV2() {
         { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
       ] },
       { name: "설정", rows: [
-        { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
+        { to: "/parent/memory", ic: "spark", tone: "blue", t: "유치온이 기억한 내용", d: "돌봄 메모, 상담과 연락" },
         { to: "/parent/all/consents", ic: "shield", t: "보호자 동의 내역" },
-        { to: "/parent/all/me", ic: "person", t: "내 정보", d: "계정 관리 · 로그아웃" },
+        { to: "/parent/all/me", ic: "person", t: "내 정보", d: "이름 · 소속 · 계정 관리" },
       ] },
     ];
     const k = q.trim();
@@ -60,11 +63,14 @@ export function AllV2() {
             <div className="card flush">
               <div className="list">
                 {g.rows.map((r) => <Link key={r.to} className="li" to={r.to}><span className={`ibx${r.tone ? ` ${r.tone}` : ""}`} aria-hidden="true">{Ic[r.ic]}</span><div className="grow"><p className="t">{r.t}</p>{r.d && <p className="d">{r.d}</p>}</div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>)}
+                {g.name === "설정" && !q.trim() && <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>}
               </div>
             </div>
           </section>
         ))}
         {!groups.length && <p className="small" style={{ textAlign: "center" }}>'{q.trim()}'에 맞는 기능이 없어요.</p>}
+        {/* 로그아웃은 전체 맨 아래에(12/24 성주: 내 정보 안에 숨지 않게). 넓은 화면은 옆 메뉴 맨 아래에 있어 여기서는 감춘다 */}
+        <button type="button" className="btn ghost all-out" onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
       </main>
     </>
   );
@@ -201,11 +207,9 @@ export function ScheduleV2() {
   );
 }
 
-/** 내 정보: 선생님 '알림 설정 · 내 정보'(MeV2)와 같은 구성. 알림 받는 시간 API는 교직원 전용이라 학부모에는 없다 */
+/** 내 정보: 선생님 '알림 설정 · 내 정보'(MeV2)와 같은 구성(화면 모드·로그아웃·동의 내역은 전체에 바로). 알림 받는 시간 API는 교직원 전용이라 학부모에는 없다 */
 export function MeV2() {
-  const { theme } = useTheme();
-  const { user, signOut } = useSession();
-  const nav = useNavigate();
+  const { user } = useSession();
   const { child, kids } = useChild();
   const room = child?.classroom_name ?? undefined;
   const who = child ? `${nameI(child.display_name)} 보호자` : "보호자";
@@ -223,11 +227,8 @@ export function MeV2() {
         <div className="card flush">
           <div className="list">
             <Link className="li" to="/parent/all/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
-            <Link className="li" to="/parent/all/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
-            <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>
           </div>
         </div>
-        <button type="button" className="btn ghost" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
       </main>
     </>
   );
