@@ -55,12 +55,11 @@ def test_daily_note_observes_outside_mask(monkeypatch):
 def test_request_graph_observes_outside_mask(monkeypatch):
     order, runs = trace_order(monkeypatch)
     real = Real()
-    import agents.graphs.answer as answer_graph
 
-    monkeypatch.setattr(answer_graph, "OpenAIModel", lambda role: real)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: real)
     req = dict(model_names=[SECRET], child_name="[TEST] 현재아이")
 
-    model = graph_agent._masked(req, "CHECKER", observe=True)
+    model = graph_agent._masked(req, "답 검사", observe=True)
     model.json("규칙", json.dumps({"body": f"{SECRET}와 다퉜어요"}, ensure_ascii=False))
 
     assert order == [("observe", True)]

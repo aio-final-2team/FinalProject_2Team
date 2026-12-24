@@ -190,8 +190,7 @@ def test_event_inquiry_cites_forecast(db_client, seeded_db, monkeypatch):
             return {"text": "내일은 비가 올 수 있다는 예보예요.", "no_evidence": False, "conflict": False,
                     "evidence": [{"chunk_id": chunk["chunk_id"], "quote": chunk_quote}]}
 
-    from agents.graphs import answer as graph
-    monkeypatch.setattr(graph, "OpenAIModel", ForecastWriter)
+    monkeypatch.setattr("agents.ask.OpenAIModel", ForecastWriter)
     card, evidence, _ = create_card(db_client, "내일 현장체험 때 비 오나요?")
     assert [e["quote"] for e in evidence] == [chunk_quote]
     assert evidence[0]["location"] == str(tomorrow)
@@ -240,7 +239,6 @@ def forecast_run(seeded_db, monkeypatch, fail):
 
 
 def test_forecast_api_called_without_holding_db_connection(db_client, seeded_db, monkeypatch):
-    from agents.graphs import answer as graph
     import json
 
     class ForecastWriter(Writer):
@@ -252,7 +250,7 @@ def test_forecast_api_called_without_holding_db_connection(db_client, seeded_db,
                     "evidence": [{"chunk_id": chunk["chunk_id"], "quote": "강수확률 최대 60%"}]}
 
     setup_graph(seeded_db, monkeypatch, None)
-    monkeypatch.setattr(graph, "OpenAIModel", ForecastWriter)
+    monkeypatch.setattr("agents.ask.OpenAIModel", ForecastWriter)
     monkeypatch.setattr(public_sources, "WeatherClient", FakeWeather)
     FakeWeather.calls, FakeWeather.held, FakeWeather.fail = 0, [], False
     with seeded_db.begin() as connection:

@@ -3,6 +3,8 @@ import { useLayoutEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { MeSheet } from "@/components/MeSheet";
 import { TabBar, tabOn } from "@/components/TabBar";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useCards } from "@/api/cards";
 import { useNotes } from "@/api/notes";
 import { useReviewList } from "@/api/reviews";
@@ -21,7 +23,12 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   const nav = useNavigate();
   const { data } = useCards("review");
   const notes = useNotes(role === "teacher" ? user?.classroom_ids[0] : undefined, todayKST());
-  const review = data?.counts.review ?? 0;
+  /* 선생님 받은함의 '선생님 차례' 숫자와 같게, 먼저 정할 글(긴급인지 정할 글)도 센다. 원장님께 올린 글은 원장님이 정한다. 캐시는 받은함·홈과 같이 쓴다 */
+  const judge = useQuery({
+    enabled: role === "teacher", queryKey: ["v2-inbox", "uncertain"], refetchInterval: 30_000,
+    queryFn: () => api<{ total: number; items: { kind: string }[] }>("/api/v1/cards?filter=uncertain&size=50"),
+  });
+  const review = (data?.counts.review ?? 0) + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
   /* 12/22 받은함 숫자 = 보호자 글 확인 필요, 홈 숫자 = AI가 확인을 기다리는 일(검토함) */
   const aiCheck = useReviewList(role === "teacher" ? undefined : false).data?.filter((r) => r.allowed_actions.length).length ?? 0;
   const noteLeft = notes.data?.filter((n) => n.status === "needs_check").length ?? 0;
@@ -76,8 +83,15 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
             {ASK_TITLE}
           </Link>
         )}
+        {/* 원장은 아래 탭 바의 '내 정보'가 웹 폭에서는 숨는다. 원 준비·초대·연결 요청·동의 내역이 거기 들어 있어서 왼쪽 메뉴에도 둔다 */}
+        {role === "director" && (
+          <button type="button" className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-body font-semibold text-ink hover:bg-fill" onClick={() => setMe(true)}>
+            <Icon name="profile" className="size-5" />
+            내 정보
+          </button>
+        )}
         <button
-          className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-sub text-ink2 hover:bg-fill"
+          className={`${role === "director" ? "" : "mt-auto "}flex items-center gap-3 rounded-xl px-3 py-2.5 text-sub text-ink2 hover:bg-fill`}
           onClick={() => {
             signOut();
             nav("/login");

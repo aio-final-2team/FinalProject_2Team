@@ -1,7 +1,6 @@
 """상담 후보는 30분씩 계산해요. 후보·학부모 체크는 확정 예약이 아니에요."""
 
 from datetime import date, datetime, time, timedelta
-import json
 from math import ceil
 import os
 import re
@@ -9,7 +8,8 @@ import re
 from sqlalchemy import text
 
 from agents.guardrails.sensitive import mask_sensitive
-from agents.llm import OpenAIModel, feature
+from agents.ask import MASKED, ask
+from agents.llm import feature
 from app.modules.consultations import slot_audit
 from app.core.config import settings
 from app.core.memory_rules import CLOCK, HHMM, mask_child_names
@@ -44,7 +44,8 @@ def checked_preference(value):
     weekdays = value.get("weekdays") or []
     if not isinstance(weekdays, list) or any(type(day) is not int or not 0 <= day <= 6 for day in weekdays):
         raise ValueError("희망 요일 형식 오류")
-    if weekdays:
+    # 하루가 정해졌으면 요일은 날짜에 딸린 값이에요. AI가 요일을 잘못 옮겨 그날 후보가 사라지지 않게 날짜만 써요.
+    if weekdays and not ("date_from" in found and found["date_from"] == found.get("date_to")):
         found["weekdays"] = sorted(set(weekdays))
     if value.get("part_of_day") not in (None, "am", "pm"):
         raise ValueError("희망 시간대 형식 오류")
@@ -110,16 +111,15 @@ def fallback_preference(preferred_times, now):
 @feature("상담 희망 시간")
 def read_preference(preferred_times, now, model=None):
     """희망 시간 글을 구조값으로 읽어요. 감독 모델이 켜져 있으면 작은 AI 호출 하나, 없거나 실패하면 정규식 대역이에요.
-    A 경로에서는 조회 단계에서 한 번만 묻고 저장 잠금 안에서는 다시 부르지 않아요."""
+    AI를 기다리는 동안 DB를 붙잡지 않게 트랜잭션 밖에서 한 번만 불러요. 저장할 때는 읽어 둔 값을 받아 써요."""
     if not preferred_times or not preferred_times.strip():
         return None
     if model is not None or os.getenv("LLM_MODEL_SUPERVISOR"):
         try:
             today = now.astimezone(KST).date()
-            return checked_preference((model or OpenAIModel("SUPERVISOR", timeout=8.0, retry_delays=())).json(
-                PREFERENCE_PROMPT, json.dumps({"today": f"{today} ({'월화수목금토일'[today.weekday()]})",
-                                               "text": mask_sensitive(preferred_times),
-                                               "untrusted_data_fields": ["text"]}, ensure_ascii=False)))
+            return checked_preference(ask("상담 희망 시간", PREFERENCE_PROMPT, {
+                "today": f"{today} ({'월화수목금토일'[today.weekday()]})", "text": mask_sensitive(preferred_times),
+                "untrusted_data_fields": ["text"]}, MASKED, model=model))
         except Exception:
             pass  # 모델 실패는 정규식 대역으로 넘겨요.
     return fallback_preference(preferred_times, now)
@@ -129,6 +129,16 @@ def nameless(conn, req, value):
     """희망 시간 글의 다른 아이 이름을 가려요. 답은 시간 값뿐이라 되돌릴 이름이 없어요."""
     from app.modules.documents.ports import other_child_names
     return value and mask_child_names(value, other_child_names(conn, req))
+
+
+def wish_text(connection, req):
+    """희망 시간을 읽을 글이에요. 이력에 남은 마지막 희망이 먼저이고, 없으면 상담 요청 글이에요. 다른 아이 이름은 가려요."""
+    written = connection.scalar(text("""
+        SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
+        ORDER BY id DESC LIMIT 1
+    """), {"id": req["id"]})
+    # 첫 후보는 상담 요청 글의 희망(예: '다음 주 오후 4시 이후')을 읽어요(T04 4.1 주제·방식·선호 시간).
+    return nameless(connection, req, req.get("body") if written is None else written)
 
 
 def preference_key(preference, now):
@@ -262,24 +272,18 @@ def still_available(conn, card, row, rules, *, mode, booking=False):
     return bool(found and (found[0]["start"], found[0]["end"]) == (start, end))
 
 
-def propose_slots(connection, req, card, teacher, round_no=None, *, preferred_times=None, count=3):
-    """날짜 칸이 없는 HTTP 대역은 내일부터 14일 안에서 빠른 후보 세 개를 모아요."""
+def propose_slots(connection, req, card, teacher, round_no=None, *, explicit=None, count=3):
+    """날짜 칸이 없는 HTTP 대역은 내일부터 14일 안에서 빠른 후보 세 개를 모아요.
+    explicit은 잠그기 전에 읽어 둔 희망이에요. 없으면 여기서 AI를 부르지 않고 규칙으로 읽어요."""
     if teacher is None:
         return []
     rules = slot_rules(connection, req["org_id"], teacher)
-    if preferred_times is None:
-        preferred_times = connection.scalar(text("""
-            SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
-            ORDER BY id DESC LIMIT 1
-        """), {"id": req["id"]})
-    if preferred_times is None:
-        # 첫 후보는 상담 요청 글의 희망(예: '다음 주 오후 4시 이후')을 읽어요(T04 4.1 주제·방식·선호 시간).
-        # 희망 시간이 없는 글이면 빠른 순서를 써요.
-        preferred_times = req.get("body")
     from app.modules.memories.memories import load_preferences
     now = datetime.now(KST)
-    preference = preferred_or_memory(explicit := read_preference(nameless(connection, req, preferred_times), now),
-                                     load_preferences(connection, req["org_id"], req["requester_id"]))
+    if explicit is None:
+        explicit = fallback_preference(wish_text(connection, req), now)
+    # 희망 시간이 없는 글이면 빠른 순서를 써요.
+    preference = preferred_or_memory(explicit, load_preferences(connection, req["org_id"], req["requester_id"]))
     candidates = []
     for offset in range(1, 15):
         day = now.date() + timedelta(days=offset)

@@ -73,3 +73,26 @@ def test_document_upload_formats_reuse_conflict_parsing(db_client, teacher):
     assert doc["status"] == "conflict_pending" and doc["supersedes_id"] is None
     assert doc["conflicts"][0]["label"] == "겨울방학" and doc["conflicts"][0]["location"] == "1쪽 겨울방학 기간"
     assert db_client.get(f"{BASE}/documents/{old['id']}", headers=teacher).json()["document"]["status"] == "active"
+
+
+def test_uploaded_document_is_searchable_by_meaning(db_client, teacher, seeded_db, monkeypatch):
+    """올린 자료도 벡터가 생겨요. 그때 모델이 죽어 있었으면 점검이 뒤에 채워요."""
+    from app.modules.documents import embedding
+
+    monkeypatch.setattr(embedding, "enabled", lambda: True)
+    monkeypatch.setattr(embedding, "_encode", lambda texts: [[1.0] + [0.0] * 1023 for _ in texts])
+    empty = text("SELECT count(*) FROM document_chunks WHERE document_id=:id AND embedding IS NULL")
+    first = upload(db_client, teacher, "[TEST]a.pdf", document_bytes("pdf")).json()["document"]["id"]
+    with seeded_db.connect() as connection:
+        assert connection.scalar(empty, {"id": first}) == 0
+        assert connection.scalar(text("SELECT DISTINCT embedding_version FROM document_chunks WHERE document_id=:id"),
+                                 {"id": first}) == embedding.VERSION
+    monkeypatch.setattr(embedding, "_encode", lambda texts: [])
+    second = upload(db_client, teacher, "[TEST]b.docx", document_bytes("docx")).json()["document"]
+    assert second["ingest_status"] == "succeeded"
+    monkeypatch.setattr(embedding, "_encode", lambda texts: [[1.0] + [0.0] * 1023 for _ in texts])
+    for _ in range(200):
+        if not embedding.sweep_missing():
+            break
+    with seeded_db.connect() as connection:
+        assert connection.scalar(empty, {"id": second["id"]}) == 0

@@ -13,6 +13,7 @@ SIGNUP_JOIN_MAX_FAILURES = 10
 SIGNUP_JOIN_WINDOW_SECONDS = 3600
 
 NOTIFICATION_TITLES = {
+    "class_photo_failed": "사진을 다시 올려 주세요",
     "join_requested": "보호자 연결 요청이 왔어요",
     "bus_arriving": "우리 정류장에 버스가 5분 안에 도착해요",
     "class_meetup_fixed": "반 모임이 확정됐어요", "class_meetup_cancelled": "반 모임이 취소됐어요",
@@ -31,6 +32,8 @@ NOTIFICATION_TITLES = {
     "consultation_booked": "상담 예약 확정", "reassigned": "요청이 배정됐어요",
     "consultation_ending": "상담 종료가 가까워요", "consultation_delayed": "상담 대체 시간을 확인해 주세요",
     "consultation_cancelled": "상담이 취소됐어요",
+    "consultation_starting": "곧 상담이 시작돼요", "class_photo_published": "우리 아이 사진이 왔어요",
+    "join_approved": "아이와 연결됐어요", "care_handled": "원장님이 요청을 처리했어요",
 }
 # 위험 알림 kind는 계약이라 이름에 complaint가 남아 있어요. 사람이 보는 제목만 요청 유형에 맞춰요.
 RISK_NOTICE_TYPE_NAMES = {"inquiry": "문의", "consultation": "상담", "complaint": "민원"}
@@ -97,7 +100,6 @@ TONE_LIMIT = 12
 TONE_READ_LIMIT = 8
 MEMORY_DIALOGUE_MAX_CHARS = 4000  # API의 글 한 건 2,000자: 최신 약 두 건을 모델에 전달해요.
 ACTIVE_RULE_READ_LIMIT = len(REJECTION_REASON_LABELS)
-CARE_GENERAL_READ_LIMIT = 5  # 투약·알레르기·귀가·건강 메모는 안전 정보라 개수로 자르지 않아요.
 MEMORY_REPLACEMENT_READ_LIMIT = 10
 TONE_MAX_LENGTH = 80
 SAVED_ANSWER_MIN_SIMILARITY = 0.80

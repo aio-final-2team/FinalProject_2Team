@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from agents import dates
 from agents.graphs import answer
+from agents.graphs.daily_note import menu_day
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 from app.core import class_photos
@@ -19,7 +20,7 @@ from app.core.calendar import clashing
 from app.core.care import care_view
 from app.core.config import settings
 from app.core.constants import CONSENT_VERSION, SAVED_ANSWER_MIN_SIMILARITY, TONE_READ_LIMIT
-from app.core.memory_rules import mask_child_names, prioritized_child_notes
+from app.core.memory_rules import mask_child_names
 from app.core.note_activities import activity_evidence
 from app.core.request_rules import classify
 from app.core.schedule import KST, working_day
@@ -240,13 +241,6 @@ class Ports:
             AND kind='tone' AND deleted_at IS NULL AND confirm_status='confirmed'
             ORDER BY created_at DESC,id DESC LIMIT :limit""", limit=TONE_READ_LIMIT)
 
-    def _child_notes(self, child):
-        rows = self._rows("""SELECT kind,content,structured->>'category' AS category FROM design_a.memories
-            WHERE org_id=:org AND child_id=:target AND kind='care_note' AND confirm_status='confirmed'
-            AND deleted_at IS NULL AND NOT (structured ? 'superseded_by') ORDER BY created_at DESC,id DESC""",
-                          target=child)
-        return prioritized_child_notes((r["kind"], r["content"], r["category"]) for r in rows)
-
     def _prior_answer(self):
         vector = _vector(mask_sensitive(self._mask(self.event.body, all_names=True)))
         if not vector:
@@ -270,15 +264,13 @@ class Ports:
         return rows[0] if rows else None
 
     def memories(self):
-        """승인된 말투·선호·돌봄 기억과 비슷한 승인 답변을 참고해요. 사실 근거로 인용하지 않아요."""
+        """승인된 말투·선호와 비슷한 승인 답변을 참고해요. 사실 근거로 인용하지 않아요."""
         self.memory = {"memories": self._tones()}
         if self.s.guardian_id:
             self.memory["preferences"] = self._rows("""
                 SELECT kind,content,structured FROM design_a.memories WHERE org_id=:org AND owner_id=:parent
                 AND kind='preference' AND child_id IS NULL AND confirm_status='confirmed'
                 AND deleted_at IS NULL AND NOT (structured ? 'superseded_by') ORDER BY created_at DESC,id DESC LIMIT 5""")
-        if self.s.child_id and not self.complaint:
-            self.memory["child_notes"] = self._child_notes(self.s.child_id)
         if self.job == "inquiry":
             self.memory["prior_answer"] = self._prior_answer()
         return self.memory
@@ -519,7 +511,7 @@ class Ports:
             FROM design_a.daily_records WHERE org_id=:org AND classroom_id=:class AND note_date=:today
             AND (CAST(:child AS uuid) IS NULL OR child_id=:child) AND deleted_at IS NULL GROUP BY child_id""")
         by_child = {r["child_id"]: r["memo"] for r in memos}
-        children = [dict(c, memo=by_child.get(cid, ""), care_notes=self._child_notes(cid), requests=requests[cid])
+        children = [dict(c, memo=by_child.get(cid, ""), requests=requests[cid])
                     for c in roster for cid in (c["child_id"],) if not s.child_id or str(cid) == str(s.child_id)]
         menu = self._rows(r"""
             SELECT d.id AS document_id,d.title,string_agg(c.content,E'\n' ORDER BY c.chunk_index) AS text
@@ -530,9 +522,9 @@ class Ports:
               AND (NOT EXISTS (SELECT 1 FROM design_a.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org)
                 OR EXISTS (SELECT 1 FROM design_a.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org
                            AND dc.classroom_id=:class))
-            GROUP BY d.id ORDER BY bool_or(c.content ~ ('\|\s*' || :mmdd || '([^0-9]|$)')) DESC,
+            GROUP BY d.id ORDER BY bool_or(c.content ~ :day_row) DESC,
                  d.effective_from DESC NULLS LAST,d.created_at DESC,d.id LIMIT 1
-        """, mmdd=str(s.today)[5:])
+        """, day_row=r"\|\s*" + menu_day(s.today))
         payload = dict(input_id=self.event.id, note_date=s.today, classroom=classroom, memories=self._tones(),
                        activities=s.activities, supplies=supplies, activity_items=activity_evidence(s.activity_items),
                        roster_names=[c["display_name"] for c in roster], children=children, menu=menu[0] if menu else None)

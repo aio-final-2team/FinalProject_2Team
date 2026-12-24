@@ -5,12 +5,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useDeletePost, usePhotoUrl, usePosts, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
+import { useSheetBack } from "@/components/useSheetBack";
 import { Back } from "./Icons";
 import PhotoViewer from "./PhotoViewer";
-import { useClassId, useKids } from "./media";
 
 /**
- * 반 피드(v2) · 캔버스 V2T11Feed 모양. 12/21 성주: 이웃 공유는 이번에 뺀다.
+ * 원 소식(v2) · 캔버스 V2T11Feed 모양. 12/23 성주·태웅: 반 글은 보호자끼리만 보는 서버 규칙(lane_access)이라 선생님은 반 피드를 열 수 없어서, 원 소식(organizations/{org}/posts)을 보여 주고 올리기는 숨긴다.
+ * 12/21 성주: 이웃 공유는 이번에 뺀다.
  * API: GET classrooms/{id}/posts(PostView: like_count·liked_by_me·comment_count), PUT/DELETE posts/{id}/like, GET/POST posts/{id}/comments, DELETE posts/{id}.
  * 글쓴이는 author_id만 와서 내 글이면 내 이름, 아니면 '선생님'. 숨기기는 원장·원 칸 글만이라 선생님 화면에는 없다.
  * 올리기는 오늘 사진 화면의 '반 피드에 올리기' 시트(/teacher/photos?feed=1)를 쓴다.
@@ -51,7 +52,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
     <section className="card flush" style={{ gap: 0, overflow: "hidden" }}>
       <div className="row" style={{ gap: 10, padding: "14px 16px" }}>
         <span className="av" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--tint)", display: "grid", placeItems: "center", fontWeight: 700 }}>{who.slice(0, 1)}</span>
-        <div className="f1"><p style={{ fontWeight: 700 }}>{who}</p><p className="cap">별빛반 · {ago(p.created_at)} · 별빛반 보호자</p></div>
+        <div className="f1"><p style={{ fontWeight: 700 }}>{who}</p><p className="cap">{ago(p.created_at)} · 원 전체</p></div>
         {mine && <button type="button" aria-label="글 메뉴" onClick={() => setMenu(!menu)} style={{ fontSize: 20, padding: "0 6px" }}>···</button>}
       </div>
       {menu && (
@@ -63,6 +64,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
               <button type="button" className="btn sm" style={{ background: "var(--red, #E5484D)", color: "#fff" }} onClick={() => del.mutate(p.id)}>삭제</button>
             </div>
           ) : <button type="button" className="btn gray sm" onClick={() => setAsk(true)}>글 삭제</button>}
+          {del.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700, marginTop: 6 }}>글을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
         </div>
       )}
       {p.photos.length > 0 && (
@@ -89,6 +91,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
 
 function Comments({ postId, onClose }: { postId: string; onClose: () => void }) {
   const qc = useQueryClient();
+  useSheetBack(true, onClose);
   const list = useQuery({ queryKey: ["feed", "comments", postId], queryFn: () => api<{ items: Cm[] }>(`/api/v1/posts/${postId}/comments?size=50`).then((r) => r.items) });
   const [text, setText] = useState("");
   const add = useMutation({
@@ -111,16 +114,16 @@ function Comments({ postId, onClose }: { postId: string; onClose: () => void }) 
           <input className="srch f1" style={{ height: 44, padding: "0 12px" }} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기" aria-label="댓글 달기" />
           <button type="button" className="btn" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()}>올리기</button>
         </div>
+        {add.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>댓글을 올리지 못했어요. 쓴 글은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
+        {list.isError && <p className="cap" role="alert">댓글을 불러오지 못했어요.</p>}
       </div>
     </>
   );
 }
 
 export default function FeedV2() {
-  const cls = useClassId();
   const { user } = useSession();
-  const posts = usePosts({ kind: "class", id: cls });
-  const kids = useKids();
+  const posts = usePosts(user ? { kind: "org", id: user.org_id } : undefined);
   const [view, setView] = useState<{ post: PV; i: number } | null>(null);
   const [cm, setCm] = useState<string | null>(null);
   const list = (posts.data ?? []) as PV[];
@@ -128,15 +131,14 @@ export default function FeedV2() {
   return (
     <>
       <header className="hd">
-        <div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>반 피드</h1><p className="sub num">별빛반 · 보호자 {kids.data?.length ?? ""}가정</p></div>
-        <div className="acts"><Link to="/teacher/photos?feed=1" className="btn gray sm">+ 올리기</Link></div>
+        <div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>원 소식</h1><p className="sub">원 전체에 올라온 이야기와 사진이에요</p></div>
       </header>
       <main className="main">
         {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
-        {!posts.isLoading && list.length === 0 && (
-          <OnState title="아직 올린 글이 없어요">
-            <Link to="/teacher/photos?feed=1" className="b1" style={{ alignSelf: "stretch" }}>반 피드에 올리기</Link>
-          </OnState>
+        {posts.isError ? (
+          <OnState mood="error" title="원 소식을 불러오지 못했어요"><button type="button" className="b1" style={{ alignSelf: "stretch" }} onClick={() => posts.refetch()}>다시 불러오기</button></OnState>
+        ) : !posts.isLoading && list.length === 0 && (
+          <OnState title="아직 올라온 소식이 없어요" />
         )}
       </main>
       {cm && <Comments postId={cm} onClose={() => setCm(null)} />}

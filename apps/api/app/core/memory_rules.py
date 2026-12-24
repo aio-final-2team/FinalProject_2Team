@@ -3,8 +3,7 @@
 import re
 
 from app.core.errors import ApiError
-from app.core.constants import CARE_NOTE_CATEGORIES, CARE_GENERAL_READ_LIMIT, RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
-from app.core.memory_selection import related_first
+from app.core.constants import CARE_NOTE_CATEGORIES, RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
 from agents.guardrails.sensitive import SENSITIVE
 
 HHMM = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
@@ -62,6 +61,11 @@ def clock_times(content):
     return times
 
 
+def has_private_words(body):
+    """진단·질환·가정사가 든 글이에요. 이런 글은 기억하지 않으니 기억 AI에도 보내지 않아요."""
+    return bool(re.search(PRIVATE_WORDS, body, re.I))
+
+
 def parent_candidates(candidates, body, names, existing=()):
     """기억 AI가 고른 후보에서 선만 지켜요. 반복인지·어떤 종류인지는 AI 판단을 따라요.
 
@@ -69,7 +73,7 @@ def parent_candidates(candidates, body, names, existing=()):
     """
     if not isinstance(candidates, list) or len(candidates) > 2:
         raise ValueError("보호자 기억 후보 형식 오류")
-    if re.search(PRIVATE_WORDS, body, re.I):
+    if has_private_words(body):
         return
     for item in candidates:
         if not isinstance(item, dict) or item.get("kind") not in ("preference", "care_note"):
@@ -104,19 +108,6 @@ def parent_candidates(candidates, body, names, existing=()):
         if type(old) is int and any(m["id"] == old and m["kind"] == item["kind"] for m in existing):
             candidate["replaces"] = old
         yield candidate
-
-
-def prioritized_child_notes(rows, *, include_ids=False, query="", prompt_limits=False):
-    """투약·알레르기·귀가·건강 메모는 전부, 일반 메모는 상한까지 골라요. A는 관련 메모부터, legacy는 최신순이에요."""
-    categorized, recent = [], []
-    for row in related_first(rows, query if prompt_limits else "", content=lambda row: row[1]):
-        kind, content, category = row[:3]
-        item = {"kind": kind, "content": content, **({"id": row[3]} if include_ids else {})}
-        if category in CARE_NOTE_CATEGORIES:
-            categorized.append({**item, "category": category})
-        elif len(recent) < CARE_GENERAL_READ_LIMIT:
-            recent.append(item)
-    return categorized + recent
 
 
 def fallback_parent_candidates(body):
@@ -154,7 +145,7 @@ def checked_rule(reply, reason_code, names):
     rule_text = rule.get("rule_text") if isinstance(rule, dict) else None
     data = rule.get("rule_json", {}) if isinstance(rule, dict) else None
     if (not isinstance(rule_text, str) or not rule_text.strip() or len(rule_text.strip()) > RULE_TEXT_MAX_LENGTH
-            or re.search(r"[\r\n]", rule_text) or SENSITIVE.search(rule_text) or re.search(PRIVATE_WORDS, rule_text, re.I)
+            or re.search(r"[\r\n]", rule_text) or SENSITIVE.search(rule_text) or has_private_words(rule_text)
             or mask_child_names(rule_text, names) != rule_text or not isinstance(data, dict)):
         raise ValueError("규칙 제안 형식 오류")
     data = {key: data[key] for key in RULE_KEYS if key in data}

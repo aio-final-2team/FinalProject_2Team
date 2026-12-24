@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 폰 알림 작은 아이콘 색(브랜드 블루) -->
+    <color name="notification_accent">#2F5BEA</color>
+</resources>

@@ -1,0 +1,102 @@
+"""[TEST] 선생님이 직접 쓴 글이 업무 카드를 묻는 것이면 AI가 카드를 고르고, 자료를 묻는 글은 지금처럼 자료로 답해요."""
+
+import re
+from datetime import datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from agents.graphs import answer
+from agents.llm import ModelError
+from app.core import staff_ask
+from app.core.schedule import KST
+from app.modules.documents.tools import RequestToolbox, StaffToolbox
+
+DOC = {"chunk_id": 7, "document_title": "[TEST] 안내", "location": "준비물", "score": 0.6, "content": "준비물은 앞치마예요."}
+SOURCES = {7: {"document_id": "d", "title": "[TEST] 안내", "location": "준비물", "effective_date": None}}
+FROM_DOC = {"answer": "앞치마예요.", "evidence": [SOURCES[7]], "conflict": False}
+FIND = {"tool": "documents", "args": {"doc_type": "notice", "query": "준비물"}}
+card = lambda task: {"tool": "open_task", "args": {"task": task}}  # noqa: E731
+
+
+def ask(monkeypatch, *rounds):
+    """정해 둔 차례대로 고르는 '자료 찾는 AI'로 한 번 묻고, 응답과 부른 모델을 돌려줘요."""
+    used, rounds = [], list(rounds)
+
+    def reply(role):
+        used.append(role)
+        if role == "GATHER":
+            step = rounds.pop(0) if rounds else []
+            if isinstance(step, Exception):
+                raise step
+            return {"calls": step, "done": not step}
+        if role == "CHECKER":
+            return {"passed": True, "issues": []}
+        return {"text": "앞치마예요.", "evidence": [{"chunk_id": 7, "quote": DOC["content"]}], "no_evidence": False, "conflict": False}
+
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **_: SimpleNamespace(json=lambda system, user: reply(role)))
+    return staff_ask.respond("[TEST] 질문", lambda kind, query: [DOC] if kind == "notice" else [], SOURCES), used
+
+
+@pytest.mark.parametrize(("picked", "buttons"), [
+    (["left"], "'남은 업무'"), (["consult", "today", "today"], "'오늘 일정', '상담 준비'")])
+def test_only_cards_ends_after_one_call(monkeypatch, picked, buttons):
+    result, used = ask(monkeypatch, [card(task) for task in picked])
+    assert result == {"answer": f"위의 {buttons} 버튼에서 바로 볼 수 있어요.", "evidence": [], "conflict": False}
+    assert used == ["GATHER"]
+
+
+@pytest.mark.parametrize("rounds", [
+    ([card("today"), FIND],), ([FIND], [card("today")]),  # 자료도 같이 찾으면 순서와 상관없이 자료로 답해요
+    ([card("내일")],), ([card(["today"])],), ([{"tool": "open_task", "args": {}}],),  # 없는 카드는 열지 않아요
+    (ModelError("[TEST]"),)])
+def test_otherwise_answers_from_documents(monkeypatch, rounds):
+    result, used = ask(monkeypatch, *rounds)
+    assert result == FROM_DOC and used[-2:] == ["DOCUMENT", "CHECKER"]
+
+
+def test_fixed_search_never_opens_cards(monkeypatch):
+    monkeypatch.setenv("ANSWER_GATHER", "fixed")
+    assert ask(monkeypatch, [card("left")]) == (FROM_DOC, ["DOCUMENT", "CHECKER"])
+
+
+@pytest.mark.parametrize("kind", ["inquiry", "complaint"])
+def test_parent_requests_have_no_card_tool(kind):
+    box = RequestToolbox({"type": kind, "org_id": "org", "child_id": "child"})
+    assert "open_task" in {spec["name"] for spec in StaffToolbox(None).specs()} - {spec["name"] for spec in box.specs()}
+    with pytest.raises(ValueError, match="없는 도구"):
+        box.call("open_task", {"task": "left"})
+
+
+def test_button_names_match_the_screen():
+    screen = (Path(__file__).resolve().parents[2] / "apps/web/src/v2/live/AskV2.tsx").read_text(encoding="utf-8")
+    assert dict(re.findall(r'\{ key: "(\w+)", label: "([^"]+)" \}', screen)) == staff_ask.TASK_LABELS
+
+
+def test_care_question_is_answered_by_code_from_requests(monkeypatch):
+    """AI는 투약·귀가 질문이라는 것만 고르고, 아이·시간·글은 코드가 써요. '알림장 준비'로 잘못 보내던 것."""
+    today = datetime.now(KST)
+    rows = [dict(type="medication", child_name="[TEST]하늘", medication_time="12:30", title="해열제 5ml 먹여 주세요", status="received", created_at=today),
+            dict(type="medication", child_name="[TEST]새봄", medication_time="09:10", title="감기약이요", status="assigned",
+                 created_at=today - timedelta(days=1))]
+    sent = []
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **_: SimpleNamespace(
+        json=lambda system, user: sent.append(user) or {"calls": [card("care")], "done": False}))
+    result = staff_ask.respond("[TEST] 오늘 약 먹일 아이 있어?", lambda *_: [], {}, care=lambda: rows)
+    asked = today - timedelta(days=1)
+    assert result["evidence"] == [] and result["answer"].splitlines() == [
+        "투약 2건", f"· [TEST]새봄 · 09:10 · “감기약이요” · {asked.month}월 {asked.day}일 접수 · 확인함, 아직 완료 전",
+        "· [TEST]하늘 · 12:30 · “해열제 5ml 먹여 주세요” · 확인 전", "",
+        "아직 안 끝난 귀가 요청은 없어요.", "", "확인과 완료는 ‘오늘 케어’ 화면에서 할 수 있어요."]
+    assert len(sent) == 1 and "해열제" not in sent[0] and "하늘" not in sent[0]
+
+
+def test_care_with_other_cards_names_them_too(monkeypatch):
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **_: SimpleNamespace(
+        json=lambda system, user: {"calls": [card("care"), card("left")], "done": False}))
+    row = dict(type="pickup", child_name="[TEST]하늘", title="[TEST] 할머니가 가요", status="received", created_at=datetime.now(KST))
+    cards = "위의 '남은 업무' 버튼에서 바로 볼 수 있어요."
+    assert staff_ask.respond("[TEST] 질문", lambda *_: [], {})["answer"] == cards  # 없으면 카드만
+    assert staff_ask.respond("[TEST] 질문", lambda *_: [], {}, care=lambda: [row])["answer"] == (
+        "아직 안 끝난 귀가 1건도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요.\n" + cards)

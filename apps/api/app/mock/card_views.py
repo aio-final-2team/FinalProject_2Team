@@ -3,6 +3,7 @@
 from collections import Counter
 from datetime import timedelta
 
+from agents.guardrails.injection import suspicious_chunk
 from app.api.labels import note_batch_label, staff_label
 from app.core.care import request_intent
 from app.mock import cards, documents, notes, store
@@ -120,6 +121,8 @@ def detail(user, card_id):
             warnings.append("check_unavailable")
         if card.draft.get("notify_failed"):
             warnings.append("notify_failed")
+        if has_reply and req and any(m.sender_role == "parent" and suspicious_chunk(m.body) for m in store.messages_of(req.id)):
+            warnings.append("partly_hidden")
         instructions = [a for a in store.state().approvals if a.decision == "instruct"
                         and store.state().cards[a.card_id].request_id == card.request_id] if req else []
         instruction = instructions[-1] if instructions else None

@@ -30,6 +30,27 @@ def test_anything_not_written_by_the_parent_is_dropped(proposal, kept):
     assert quoted_values(BODY, proposal, MED) == kept
 
 
+@pytest.mark.parametrize("body,proposal,kept", [
+    # 띄어쓰기로만 이어 쓴 두 값은 잘린 값이 아님
+    ("해열제 12ml 12시 30분에 먹여 주세요", {"medication_dose": "12ml", "medication_time": "12시 30분"}, True),
+    ("해열제 12ml, 12시 30분에 먹여 주세요", {"medication_dose": "12ml", "medication_time": "12시 30분"}, True),
+    ("해열제 12ml\n12:30 에 먹여 주세요", {"medication_dose": "12ml", "medication_time": "12:30"}, True),
+    ("해열제 2.5 ml 12시 30분", {"medication_dose": "2.5ml", "medication_time": "12시 30분"}, True),
+    ("해열제 12ml 12:30에 먹여 주세요", {"medication_dose": "12ml", "medication_time": "12:30"}, True),
+    ("점심 12:30에 해열제", {"medication_time": "2:30"}, False),
+    ("점심 12:30에 해열제", {"medication_time": "12:3"}, False),
+    # 띄어 써도 단위를 떼거나 숫자를 자른 값은 버림
+    ("해열제 2.5 ml 먹여 주세요", {"medication_dose": "2.5"}, False),
+    ("해열제 2.5 ml 먹여 주세요", {"medication_dose": "5ml"}, False),
+    ("해열제 2. 5ml 먹여 주세요", {"medication_dose": "5ml"}, False),
+    ("해열제 1 5ml 먹여 주세요", {"medication_dose": "5ml"}, False),
+    ("해열제 12ml 12시 30분에 먹여 주세요", {"medication_dose": "2ml", "medication_time": "2시 30분"}, False),
+    ("해열제 12ml 12시 30 분에 먹여 주세요", {"medication_time": "12시 30"}, False),
+])
+def test_values_joined_only_by_spaces_are_not_cut_values(body, proposal, kept):
+    assert quoted_values("[TEST] " + body, proposal, MED) == (proposal if kept else {})
+
+
 def test_sensitive_text_and_overlong_values_are_not_stored():
     body = "[TEST] 이모(010-1234-5678)가 데리러 가요. " + "가" * 120
     proposal = {"pickup_name": "010-1234-5678", "pickup_relation": "가" * 120}

@@ -11,7 +11,8 @@ from secrets import randbelow
 from sqlalchemy import text
 
 from agents.guardrails.sensitive import mask_sensitive
-from agents.llm import OpenAIModel
+from agents.ask import MASKED, Door
+from agents.llm import model_name
 from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.log_policy import fingerprint
@@ -106,9 +107,8 @@ def mode():
 def evaluate(feature, inputs, output, *, names=(), model=None):
     if feature not in FEATURES:
         raise ValueError('지원하지 않는 채점 기능')
-    model = model or OpenAIModel('QUALITY', retry_delays=())
     body = mask_child_names(mask_sensitive(json.dumps(dict(input=inputs, output=output), ensure_ascii=False)), names)
-    result = model.json(PROMPT.read_text(encoding='utf-8') + '\n기능: ' + feature, body)
+    result = Door('품질 채점', MASKED, model=model).json(PROMPT.read_text(encoding='utf-8') + '\n기능: ' + feature, body)
     if not isinstance(result, dict):
         raise ValueError('채점 객체 필요')
     scores = {key: result.get(key) for key in CRITERIA}
@@ -145,46 +145,57 @@ def sweep(*, model=None):
     count = 0
     try:
         with transaction() as conn:
-            # 업무 행은 잠그지 않는다. API·worker 중 채점기 하나만 동작한다.
+            # 다른 실행이 고르거나 저장하는 중이면 다음 차례에 본다. 업무 행은 잠그지 않는다.
             if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended('quality:scoring',0))")):
                 return 0
             # 기존 judge 호출 이력으로 아직 시도하지 않은 초안을 먼저 읽어 장애 건이 뒤의 초안을 막지 않게 한다.
             rows = conn.execute(text(CANDIDATES), dict(mode=selected, version=VERSION, batch=BATCH,
                                                        days=settings.ai_run_retention_days)).mappings().all()
-            for row in rows:
-                try:
-                    with conn.begin_nested():
-                        names = conn.scalars(text("SELECT display_name FROM children WHERE org_id=:org UNION "
-                                                  "SELECT display_name FROM users WHERE org_id=:org"),
-                                             dict(org=row['org_id'])).all()
-                        with ai_run('quality_scoring', 'judge', org_id=row['org_id'], child_id=row['child_id'],
-                                    target_type=row['target_type'], target_id=row['id'], prompt_version=VERSION):
-                            criteria = evaluate(row['feature'], row['inputs'], row['output'], names=names, model=model)
-                        fresh = conn.execute(text(f"SELECT inputs,output,saved_at FROM ({SAVED}) s WHERE s.org_id=:org "
-                                                  "AND s.target_type=:type AND s.id=:id"),
-                                             dict(org=row['org_id'], type=row['target_type'], id=row['id'])).mappings().one_or_none()
-                        if not fresh or (fresh['inputs'], fresh['output'], fresh['saved_at']) != (row['inputs'], row['output'], row['saved_at']):
-                            continue  # 채점 중 바뀌거나 승인된 초안에 이전 결과를 붙이지 않는다.
-                        prior = conn.scalar(text("SELECT count(*) FROM ai_eval_scores WHERE org_id=:org "
-                                                 "AND feature=:feature AND rubric_version=:version"),
-                                            dict(org=row['org_id'], feature=row['feature'], version=VERSION))
-                        result = score(criteria)
-                        criteria.update(source_id=row['source_id'], input=fingerprint(row['inputs']), output=fingerprint(row['output']))
-                        saved = conn.scalar(text("""INSERT INTO ai_eval_scores(org_id,child_id,ai_run_id,feature,
-                            target_type,target_id,judge_model,rubric_version,score,criteria,human_sample)
-                            VALUES (:org,:child,:run,:feature,:type,:target,:model,:version,:score,CAST(:criteria AS jsonb),:human)
-                            RETURNING id"""), dict(org=row['org_id'], child=row['child_id'], run=row['ai_run_id'],
-                            feature=row['feature'], type=row['target_type'], target=str(row['id']),
-                            model=(model.name if model else OpenAIModel('QUALITY').name), version=VERSION, score=result,
-                            criteria=json.dumps(criteria), human=prior < WINDOW or result < THRESHOLD or randbelow(10) == 0))
-                        _notify(conn, dict(row, id=saved))
-                        count += 1
-                except Exception as error:
-                    log.warning('quality_scoring_failed error_type=%s', type(error).__name__)
+            names = {org: conn.scalars(text("SELECT display_name FROM children WHERE org_id=:org UNION "
+                                            "SELECT display_name FROM users WHERE org_id=:org"), dict(org=org)).all()
+                     for org in {row['org_id'] for row in rows}}
+        for row in rows:
+            try:
+                # 채점 AI는 DB 연결을 돌려준 뒤에 부르고, 저장할 때 그 사이 바뀐 것이 없는지 다시 본다.
+                with ai_run('quality_scoring', 'judge', org_id=row['org_id'], child_id=row['child_id'],
+                            target_type=row['target_type'], target_id=row['id'], prompt_version=VERSION):
+                    criteria = evaluate(row['feature'], row['inputs'], row['output'], names=names[row['org_id']], model=model)
+                with transaction() as conn:
+                    count += _save(conn, row, criteria, model)
+            except Exception as error:
+                log.warning('quality_scoring_failed error_type=%s', type(error).__name__)
     except Exception as error:
         log.warning('quality_scoring_failed error_type=%s', type(error).__name__)
         return 0
     return count
+
+
+def _save(conn, row, criteria, model):
+    """채점하는 사이 바뀌거나 지워진 초안, 다른 실행이 먼저 채점한 초안에는 점수를 붙이지 않는다."""
+    # API·worker가 함께 돌아도 저장은 한 번에 하나만 한다.
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('quality:scoring',0))"))
+    fresh = conn.execute(text(f"SELECT inputs,output,saved_at FROM ({SAVED}) s WHERE s.org_id=:org "
+                              "AND s.target_type=:type AND s.id=:id"),
+                         dict(org=row['org_id'], type=row['target_type'], id=row['id'])).mappings().one_or_none()
+    if not fresh or (fresh['inputs'], fresh['output'], fresh['saved_at']) != (row['inputs'], row['output'], row['saved_at']):
+        return 0
+    values = dict(org=row['org_id'], feature=row['feature'], type=row['target_type'], target=str(row['id']), version=VERSION)
+    if conn.scalar(text("""SELECT EXISTS (SELECT 1 FROM ai_eval_scores WHERE org_id=:org AND feature=:feature
+            AND target_type=:type AND target_id=:target AND rubric_version=:version
+            AND criteria->>'source_id'=:source)"""), dict(values, source=row['source_id'])):
+        return 0
+    prior = conn.scalar(text("SELECT count(*) FROM ai_eval_scores WHERE org_id=:org "
+                             "AND feature=:feature AND rubric_version=:version"), values)
+    result = score(criteria)
+    criteria = dict(criteria, source_id=row['source_id'], input=fingerprint(row['inputs']), output=fingerprint(row['output']))
+    saved = conn.scalar(text("""INSERT INTO ai_eval_scores(org_id,child_id,ai_run_id,feature,
+        target_type,target_id,judge_model,rubric_version,score,criteria,human_sample)
+        VALUES (:org,:child,:run,:feature,:type,:target,:model,:version,:score,CAST(:criteria AS jsonb),:human)
+        RETURNING id"""), dict(values, child=row['child_id'], run=row['ai_run_id'],
+        model=(model.name if model else model_name('QUALITY')), score=result,
+        criteria=json.dumps(criteria), human=prior < WINDOW or result < THRESHOLD or randbelow(10) == 0))
+    _notify(conn, dict(row, id=saved))
+    return 1
 
 
 def _director(conn, user):

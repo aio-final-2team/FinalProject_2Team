@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.modules.requests.supervisor import Dialogue
+from app.modules.requests.supervisor import Dialogue, classify_items
 from tests.unit.test_a_dispatch import p as ports_fixture, run
 
 p = ports_fixture
@@ -96,3 +96,68 @@ def test_long_dialogue_keeps_full_fallback_and_model_precedence(p, proposal):
         p.reply.draft_answer.assert_not_called()
     else:
         p.reply.draft_answer.assert_called_once()
+
+
+ASKED, REPLIED, THANKS = "[TEST] 요즘 낮잠을 잘 자나요?", "[TEST] 휴식 시간을 가져요.", "네 감사해요. 책은 어떤 걸 좋아하나요?"
+
+
+def follow_up(*latest, reopened=3):
+    messages = [dict(id=i, body=b) for i, b in enumerate((ASKED, REPLIED, *latest), 1)]
+    return Dialogue(messages, reopened)
+
+
+def plan_of(body, *kinds):
+    lines = body.split("\n")
+    return SimpleNamespace(json=lambda *_: {"items": [dict(work_type=kind, quote=line) for kind, line in zip(kinds, lines, strict=True)]})
+
+
+def test_answered_question_is_not_asked_again_after_a_follow_up():
+    """답을 받고 이어 물으면, 이미 답한 앞 질문의 카드가 또 생기던 것."""
+    body = follow_up(THANKS)
+    whole, pieces = classify_items("inquiry", body, plan_of(body, *["inquiry"] * 3))
+    assert [(job, body[a:b]) for job, (a, b), _ in pieces] == [("inquiry", THANKS)]
+    body = follow_up(THANKS, "사진도 보고 싶어요.")  # 답을 기다리는 동안 더 쓴 글은 모두 할 일이에요
+    assert [body[a:b] for _, (a, b), _ in classify_items("inquiry", body, plan_of(body, *["inquiry"] * 4))[1]] == [THANKS, "사진도 보고 싶어요."]
+
+
+def test_unanswered_or_changed_kind_keeps_every_piece():
+    body = follow_up(THANKS, reopened=None)  # 아직 답을 다 받지 않았으면 앞 질문도 남아요
+    assert len(classify_items("inquiry", body, plan_of(body, *["inquiry"] * 3))[1]) == 3
+    body = follow_up("상담하고 싶어요.")  # 이어 쓴 글에 고른 종류가 없으면 버리지 않아요
+    assert len(classify_items("inquiry", body, plan_of(body, "inquiry", "inquiry", "consultation"))[1]) == 3
+
+
+def test_model_is_told_which_words_are_still_unanswered(monkeypatch):
+    """대화를 이어 붙여 보내면서 어디까지 답했는지 알려 주지 않아, 이미 답한 질문도 할 일로 꼽던 것."""
+    from contextlib import nullcontext
+
+    from app.modules.orchestration import entry
+
+    sent = []
+    monkeypatch.setattr(entry.audit, "incident_run", lambda *_: nullcontext())
+    monkeypatch.setattr(entry.supervisor, "request_model", lambda _: SimpleNamespace(json=lambda s, u: sent.append((s, json.loads(u)))))
+    for reopened in (3, None):
+        run_ = object.__new__(entry._Run)
+        run_.event, run_.plan = SimpleNamespace(request_type="inquiry"), {}
+        run_.body = follow_up("감사해요. 010-1234-5678이에요.", reopened=reopened)
+        run_.json("[TEST]", json.dumps({"body": str(run_.body)}))
+    (told, data), (plain, alone) = sent
+    assert "open_text만" in told and data["open_text"].startswith("감사해요.") and "1234" not in data["open_text"]
+    assert ASKED in data["body"] and "open_text만" not in plain and "open_text" not in alone
+
+
+@pytest.mark.parametrize("intent", ["ask", "notice"])
+def test_single_item_from_the_open_words_is_enough(intent):
+    body = follow_up("네 감사합니다!")
+    model = SimpleNamespace(json=lambda *_: {"intent": intent, "items": [dict(work_type="inquiry", quote="네 감사합니다!", intent=intent)]})
+    whole, pieces = classify_items("inquiry", body, model)
+    assert [body[a:b] for _, (a, b), _ in pieces] == ["네 감사합니다!"] and whole["intent"] == intent
+    _, pieces = classify_items("inquiry", body, SimpleNamespace(json=lambda *_: {"intent": intent, "items": []}))
+    assert [body[a:b] for _, (a, b), _ in pieces] == ["네 감사합니다!"]
+
+
+def test_words_left_out_of_the_quote_do_not_bring_back_the_answered_question():
+    """AI가 "다행이네요." 같은 말을 인용에서 빠뜨리면 이미 답한 앞 질문까지 할 일이 되던 것."""
+    body = follow_up("다행이네요. 내일은 등원 안 해요.")
+    model = SimpleNamespace(json=lambda *_: {"intent": "notice", "items": [dict(work_type="inquiry", quote="내일은 등원 안 해요.", intent="notice")]})
+    assert [body[a:b] for _, (a, b), _ in classify_items("inquiry", body, model)[1]] == ["다행이네요. 내일은 등원 안 해요."]

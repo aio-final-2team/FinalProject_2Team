@@ -25,11 +25,16 @@ def save(mode, candidates, body=None, existing=(), **changes):
     return req
 
 
-def load(mode, child_id, reader_id, **limits):
+def confirmed_notes(mode, child_id):
+    """보호자가 확인해 지금 유효한 돌봄 메모예요."""
+    from sqlalchemy import text
     if mode == 'db':
         with transaction() as c:
-            return backend.memories.load_child_notes(c, seed.ORG, child_id, reader_id, **limits)
-    return backend.memories.load_child_notes(seed.ORG, child_id, reader_id)
+            return [dict(r) for r in c.execute(text(f"""SELECT kind,content FROM memories m WHERE child_id=:child
+                AND kind='care_note' AND confirm_status='confirmed' AND {backend.memories.CURRENT_MEMORY}"""),
+                {'child': child_id}).mappings()]
+    return [dict(kind=m.kind, content=m.content) for m in store.state().memories.values()
+            if m.child_id == child_id and m.kind == 'care_note' and m.confirm_status == 'confirmed' and backend.memories._current(m)]
 
 
 CARE = dict(kind='care_note', content='견과류 알레르기가 있어요.')
@@ -39,7 +44,7 @@ PREF = dict(kind='preference', content='평소 상담은 오후 4시 이후를 �
 def test_memory_parent_pending_dedupe_and_preference(memory_backend):
     req = save(memory_backend, [CARE, PREF])
     save(memory_backend, [CARE, PREF])
-    assert load(memory_backend, req['child_id'], seed.PARENT) == []
+    assert confirmed_notes(memory_backend, req['child_id']) == []
     if memory_backend == 'db':
         from sqlalchemy import text
         with transaction() as c:
@@ -70,88 +75,10 @@ def test_memory_parent_lines_block_diagnosis_sensitive_paraphrase_and_care_as_pr
         assert not store.state().memories
 
 
-def test_confirmed_care_category_precedes_five_recent_notes(client, parent, memory_backend):
-    import json
-    from unittest.mock import Mock
-    from agents.graphs import daily_note
-
-    req = save(memory_backend, [dict(CARE, structured={"category": "알레르기"})])
-    pickup = dict(kind="care_note", content="[TEST] 귀가 때마다 보호자에게 연락해 주세요.")
-    save(memory_backend, [dict(pickup, structured={"category": "귀가"})], pickup["content"])
-    recent = [dict(kind="care_note", content=f"[TEST] 책 {i}권을 읽어 주세요.") for i in range(1, 7)]
-    for item in recent:
-        save(memory_backend, [item], item["content"])
-    rows = client.get("/api/v1/memories?kind=care_note", headers=parent).json()["items"]
-    assert next(m for m in rows if m["content"] == CARE["content"])["structured"]["category"] == "알레르기"
-    assert load(memory_backend, req["child_id"], seed.TEACHER) == []
-    for row in rows:
-        path = f"/api/v1/memories/{row['id']}/confirm"
-        assert client.post(path, headers=parent, json={"decision": "remember"}).status_code == 200
-
-    child = {"display_name": "[TEST]", "care_notes": load(memory_backend, req["child_id"], seed.TEACHER)}
-    model = Mock(spec=["json"])  # [TEST] 없는 observed 훅을 Mock이 자동으로 만들어 내지 않게 해요.
-    model.json.return_value = {"child": ""}
-    daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
-    assert model.json.call_count == 1
-    assert json.loads(model.json.call_args.args[1])["care_notes"] == [
-        dict(pickup, category="귀가"), dict(CARE, category="알레르기"), *reversed(recent[-5:])]
-
-
-def test_every_allergy_and_medication_note_reaches_reply_and_daily_note(memory_backend):
-    import json
-    from unittest.mock import Mock
-    from sqlalchemy import text
-    from agents.graphs import answer, daily_note
-
-    notes = {"알레르기": ["견과류 알레르기가 있어요.", "달걀 알레르기가 있어요.", "우유 알레르기가 있어요."],
-             "투약": ["시럽은 점심을 먹고 먹어요.", "안약은 낮잠 뒤에 넣어요.", "연고는 손을 씻고 발라요."]}
-    for category, contents in notes.items():
-        for content in contents:
-            req = save(memory_backend, [dict(kind="care_note", content=content, structured={"category": category})], content)
-    if memory_backend == "db":
-        with transaction() as c:
-            c.execute(text("UPDATE memories SET confirm_status='confirmed',confirmed_at=now()"))
-    else:
-        for m in store.state().memories.values():
-            m.confirm_status = "confirmed"
-    # DB는 실제 작성 경로처럼 상한과 관련 낱말을 함께 넘겨요.
-    limits = dict(prompt_limits=True, query="우유") if memory_backend == "db" else {}
-    model = Mock(spec=["json"])
-    model.json.return_value = {"child": ""}
-    child = {"display_name": "[TEST]", "care_notes": load(memory_backend, req["child_id"], seed.TEACHER, **limits)}
-    daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
-    sent = [json.loads(model.json.call_args.args[1])["care_notes"]]
-    model.json.return_value = {"text": "", "evidence": [], "no_evidence": True}
-    answer.write_answer("[TEST] 간식이 뭐예요?", [{"chunk_id": 1, "content": "[TEST] 간식 안내", "score": 1.0}], model, model,
-                        child_notes=load(memory_backend, req["child_id"], seed.PARENT, **limits))
-    sent.append(json.loads(model.json.call_args_list[1].args[1])["child_notes"])
-    for rows in sent:
-        assert sorted((r["category"], r["content"]) for r in rows) == sorted(
-            (category, content) for category, contents in notes.items() for content in contents)
-
-
-def test_memory_child_reader_scope_and_deleted(memory_backend):
-    from sqlalchemy import text
-    req = save(memory_backend, [CARE])
-    if memory_backend == 'db':
-        with transaction() as c:
-            c.execute(text("UPDATE memories SET confirm_status='confirmed',confirmed_at=now()"))
-    else:
-        for m in store.state().memories.values():
-            m.confirm_status = 'confirmed'
-    assert load(memory_backend, req['child_id'], seed.PARENT)
-    assert load(memory_backend, req['child_id'], seed.TEACHER)
-    assert not load(memory_backend, req['child_id'], seed.TEACHER_OTHER)
-    assert not load(memory_backend, req['child_id'], seed.DIRECTOR)
-    assert not load(memory_backend, seed.CHILDREN[1]['id'], seed.PARENT)
-    assert not load(memory_backend, req['child_id'], seed.PARENT_OTHER)
-    if memory_backend == 'db':
-        with transaction() as c:
-            c.execute(text('UPDATE memories SET deleted_at=now()'))
-    else:
-        for m in store.state().memories.values():
-            m.deleted_at=store.now()
-    assert not load(memory_backend, req['child_id'], seed.TEACHER)
+def test_care_category_is_kept_for_the_guardian(client, parent, memory_backend):
+    save(memory_backend, [dict(CARE, structured={"category": "알레르기"})])
+    row, = client.get("/api/v1/memories?kind=care_note", headers=parent).json()["items"]
+    assert (row["content"], row["structured"]["category"]) == (CARE["content"], "알레르기")
 
 
 def test_memory_parent_get_scope_and_candidate_detail(client,parent,parent_other,teacher,director,memory_backend):
@@ -178,10 +105,10 @@ def test_memory_parent_confirmation_discard_delete(client,parent,parent_other,te
     assert client.post(path,headers=teacher,json={'decision':'remember'}).status_code==403
     confirmed=client.post(path,headers=parent,json={'decision':'remember'})
     assert confirmed.status_code==200 and confirmed.json()['confirmed_at']
-    assert load(memory_backend,req['child_id'],seed.TEACHER)==[CARE]
+    assert confirmed_notes(memory_backend,req['child_id'])==[CARE]
     assert client.post(path,headers=parent,json={'decision':'discard'}).status_code==409
     assert client.delete(f'/api/v1/memories/{mid}',headers=parent).status_code==204
-    assert not load(memory_backend,req['child_id'],seed.TEACHER)
+    assert not confirmed_notes(memory_backend,req['child_id'])
     assert client.post(path,headers=parent,json={'decision':'remember'}).status_code==404
     save(memory_backend,[CARE])
     mid=client.get('/api/v1/memories?kind=care_note',headers=parent).json()['items'][0]['id']
@@ -190,7 +117,7 @@ def test_memory_parent_confirmation_discard_delete(client,parent,parent_other,te
     row=client.get('/api/v1/memories?kind=care_note',headers=parent).json()['items'][0]
     assert row['content']=='' and row['structured']=={} and row['confirmed_at'] is None
     assert client.post(path,headers=parent,json={'decision':'remember'}).status_code==409
-    assert not load(memory_backend,req['child_id'],seed.PARENT)
+    assert not confirmed_notes(memory_backend,req['child_id'])
 
 
 def test_memory_saved_answer_toggle_scope_and_invalidation(client,teacher,teacher_other,director,parent,saved_case):
@@ -302,9 +229,9 @@ def test_care_update_only_after_confirmation(client, parent, memory_backend, cho
     save(memory_backend, [dict(NEW_CARE, replaces=old["id"])], NEW_CARE["content"], [old])
     new, history = listed(client, parent)
     assert new["structured"]["replaces"] == old["id"] and new["confirm_status"] == "pending"
-    assert load(memory_backend, seed.CHILD, seed.TEACHER) == [CARE]
+    assert confirmed_notes(memory_backend, seed.CHILD) == [CARE]
     assert decide(client, parent, new, choice).status_code == 200
-    assert load(memory_backend, seed.CHILD, seed.TEACHER) == [NEW_CARE if choice == "remember" else CARE]
+    assert confirmed_notes(memory_backend, seed.CHILD) == [NEW_CARE if choice == "remember" else CARE]
     after = listed(client, parent)[1]
     if choice == "remember":
         assert after["structured"]["superseded_by"] == new["id"]

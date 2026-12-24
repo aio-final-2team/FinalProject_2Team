@@ -3,7 +3,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useDocuments, type Doc } from "@/api/documents";
 import { usePhotoUrl } from "@/api/feed";
-import { parseMenu, type MealDay } from "@/api/meals";
+import { weekMeals } from "@/api/meals";
 import type { MealPhoto } from "@/api/mealPhotos";
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useSession } from "@/app/session";
@@ -15,14 +15,17 @@ import { useSheetBack } from "@/components/useSheetBack";
  * 12/21 목데이터를 지우고 팀 서버 응답을 그대로 쓴다(Docker 빌드가 apps/web 밖 시드 파일을 읽지 못해서).
  */
 export function useWeekMenu(from: string, to: string) {
-  const docs = useDocuments();
-  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.title.includes("식단표") && !d.title.startsWith("가상"));
+  const docs = useDocuments(true);
+  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.effective_from <= to && (!d.effective_to || d.effective_to >= from));
   const details = useQueries({
     queries: picked.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${d.id}`).then((r) => r.document), staleTime: 5 * 60_000 })),
   });
-  const days: MealDay[] = details.flatMap((q) => (q.data?.chunks ?? []).flatMap((c) => parseMenu(c.content, Number(q.data!.effective_from.slice(0, 4)))));
-  const uniq = new Map(days.filter((d) => d.date >= from && d.date <= to).map((d) => [d.date, d]));
-  return { data: [...uniq.values()].sort((a, b) => a.date.localeCompare(b.date)), isLoading: docs.isLoading || details.some((q) => q.isLoading) };
+  return {
+    data: weekMeals(details.flatMap((q) => q.data ? [q.data] : []), from, to),
+    isLoading: docs.isLoading || details.some((q) => q.isLoading),
+    isError: docs.isError || details.some((q) => q.isError),
+    refetch: () => Promise.all([docs.refetch(), ...details.filter((q) => q.isError).map((q) => q.refetch())]),
+  };
 }
 
 export const useMealPhotos = (from: string, to: string) =>
@@ -125,12 +128,13 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
 }
 
 /** 고치기: 글이 있던 자리에서 바로 고친다(모든 화면 공통). 누르면 바로 입력할 수 있게 커서를 끝에 두고, 글 길이만큼 늘어난다 */
-export function EditField({ value, onChange, label, max = 500, small }: { value: string; onChange: (v: string) => void; label: string; max?: number; small?: boolean }) {
+export function EditField({ value, onChange, label, max = 500, small, placeholder }: { value: string; onChange: (v: string) => void; label: string; max?: number; small?: boolean; placeholder?: string }) {
   const fit = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; } };
   return (
     <textarea
       className="field edit-field"
       aria-label={label}
+      placeholder={placeholder}
       maxLength={max}
       value={value}
       rows={2}
@@ -140,3 +144,9 @@ export function EditField({ value, onChange, label, max = 500, small }: { value:
     />
   );
 }
+
+/** 'YYYY-MM-DD'가 든 달의 첫날·마지막 날. 31일이 없는 달에 -31을 붙이면 서버가 날짜로 읽지 못해 거절한다 */
+export const monthRange = (day: string) => {
+  const last = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).getUTCDate();
+  return { from: `${day.slice(0, 8)}01`, to: `${day.slice(0, 8)}${String(last).padStart(2, "0")}` };
+};

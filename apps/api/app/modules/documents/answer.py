@@ -16,6 +16,7 @@ from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Scope
 from app.core.schedule import KST
 
+from agents.ask import Door
 from agents.graphs import answer as writing
 from app.modules.requests import audit
 from app.modules.documents.search import search_documents
@@ -152,20 +153,22 @@ def references(req, *, prompt_limits=False):
     try:
         with transaction() as conn:
             preferences = memories.load_preferences(conn, org, parent)
-            notes = memories.load_child_notes(conn, org, req["child_id"], parent, prompt_limits=prompt_limits, query=req.get("body", ""))
     except Exception:
-        preferences, notes = [], []
-    return dict(memories=tones, preferences=preferences, child_notes=notes,
+        preferences = []
+    return dict(memories=tones, preferences=preferences,
                 prior_answer=saved_answers.find_saved_answer(req))
 
 
 @draft_run("reply", "request")
-def answer_for_request(req, writer=None, checker=None, forecast=None):
+def answer_for_request(req, writer=None, checker=None, forecast=None, gather_model=None):
     """forecast는 고정 검색 경로(ANSWER_GATHER=fixed)에서 run_request가 트랜잭션 밖에서 가져와 저장해 둔 예보 근거(없으면 None).
     ANSWER_GATHER=agent면 자료 찾는 AI가 RequestToolbox로 근거를 모으고(예보도 AI가 forecast 도구로 불러요), 못 모으면
     아래 search로 고정 검색해요. 그때만 질문 낱말(event_day)로 예보를 대역으로 가져와요."""
     from app.modules.documents.public_sources import question_forecast
     from app.modules.documents.tools import RequestToolbox
+    from app.modules.requests import supervisor
+    who = request_who(req)
+    about = supervisor.about(req, who)
     user = SimpleNamespace(id=req["requester_id"], org_id=req["org_id"], role="parent")
     late = {"forecast": forecast, "tried": forecast is not None or not writing.gather_on() or req["type"] != "inquiry"}
 
@@ -185,9 +188,10 @@ def answer_for_request(req, writer=None, checker=None, forecast=None):
 
     try:
         with audit.request_run(req, "gather"):
-            return writing.draft_answer(req["body"], search, writer=observed_model(writer or writing.OpenAIModel("DOCUMENT"), role="writer"),
-                                        checker=observed_model(checker or writing.OpenAIModel("CHECKER"), role="checker"), **references(req),
-                                        today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req),
+            return writing.draft_answer(req["body"], search, writer=observed_model(writer or Door("답 쓰기", about), role="writer"),
+                                        checker=observed_model(checker or Door("답 검사", about), role="checker"), **references(req),
+                                        today=asked_on(req), gather_tools=RequestToolbox(req), who=who,
+                                        gather_model=gather_model or Door("자료 찾기", about),
                                         reply_card=True)
     except Exception:  # 모델·자료 오류가 카드 생성을 막지 않도록 한다
         return writing.fallback(["search", "write"])

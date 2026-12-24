@@ -7,8 +7,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+
 from agents.graphs import answer
 from agents.graphs.gather import gather
+from agents.ask import NO_PERSON
 from agents.guardrails.child_names import NameModel
 from app.modules.documents.answer import protected_names
 from app.core.schedule import KST
@@ -68,7 +71,7 @@ def test_gather_writer_and_checker_share_card_and_only_writer_checker_get_situat
     answer.write_answer("안내가 있나요?", [CHUNK], writer, checker, today=ASKED, who=WHO)
 
     assert SITUATION.exists()
-    rules = answer._prompt("situation.md", "# 상황 카드 규칙").strip()
+    rules = answer._prompt("situation.md", "# 상황 카드 규칙", "## 알림장").strip()
     context = ["- 오늘: 2026-12-23(수)", "- 글이 온 날: 2026-12-22(화)", "- 이 요청의 아이: 새봄이",
                "- 이 아이의 반: 햇님반", "- 이 아이의 나이: 만 5세(흔히 7세 반이라고도 불러요)"]
     gather_system = gathered.calls[0][0]
@@ -77,6 +80,8 @@ def test_gather_writer_and_checker_share_card_and_only_writer_checker_get_situat
     checker_system, checker_payload = checker.calls[0]
     assert all(line in gather_system and line in writer_system and line in checker_system for line in context)
     assert rules in writer_system and rules in checker_system and rules not in gather_system
+    note_rules = answer._prompt("situation.md", "## 알림장").strip()
+    assert note_rules not in writer_system and note_rules not in checker_system
     assert gather_payload["asked_on"] == answer.day_label(ASKED) and "today" not in gather_payload
     assert writer_payload["asked_on"] == checker_payload["asked_on"] == answer.day_label(ASKED)
     assert "today" not in writer_payload and "today" not in checker_payload
@@ -89,7 +94,7 @@ def test_classroom_name_is_protected_while_other_child_name_is_masked():
     from app.modules.requests.supervisor import SupervisorModel
 
     assert SupervisorModel(model, ["바다"], target={"child_name": "새봄이"},
-                           classroom="햇님반").protected == ("새봄이", "햇님반")
+                           classroom="햇님반").model.about.protected == ("새봄이", "햇님반")
 
     wrapped.json(answer._common(ASKED, who), json.dumps({"text": "햇님반 자료", "other": "바다"}, ensure_ascii=False))
 
@@ -99,11 +104,11 @@ def test_classroom_name_is_protected_while_other_child_name_is_masked():
 
 def test_other_child_named_like_the_classroom_is_still_masked():
     """반 이름이 '바다'이고 다른 아이도 '바다'면, 반 이름을 지키려다 그 아이 이름이 나가면 안 돼요."""
-    from app.modules.requests.supervisor import RequestModel
+    from agents.ask import About, Door
 
     who = {"role": "학부모", "child": "새봄이", "classroom": "바다", "age_group": 5}
     model = Model({"text": "확인했어요."})
-    RequestModel(model, ["바다"], protected=protected_names(who)).json(
+    Door("답 쓰기", About(["바다"], protected_names(who)), model=model).json(
         answer._common(ASKED, who), json.dumps({"question": "바다가 새봄이를 밀었어요"}, ensure_ascii=False))
     sent = model.calls[0][0] + json.dumps(model.calls[0][1], ensure_ascii=False)
     assert "바다" not in sent and "새봄이" in sent
@@ -139,7 +144,7 @@ def test_extra_reply_uses_day_the_request_arrived(monkeypatch):
     monkeypatch.setattr(reply_service, "current_input", lambda *_: True)
     monkeypatch.setattr(reply_service, "_candidates", lambda *_: [])
     monkeypatch.setattr(documents, "request_who", lambda _: who)
-    monkeypatch.setattr(entry.supervisor, "scoped_model", lambda model, _: model)
+    monkeypatch.setattr(entry.supervisor, "about", lambda _: NO_PERSON)
 
     def write(question, candidates, writer, checker, **kwargs):
         seen.update(kwargs)
@@ -220,7 +225,7 @@ def test_classify_scoped_without_created_at_passes_none_asked(monkeypatch):
     from app.modules.requests import supervisor
     from app.modules.documents import answer as documents
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "test")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda *_: Model({}))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: Model({}))
     monkeypatch.setattr(supervisor, "request_names", lambda *_: [])
     monkeypatch.setattr(documents, "request_who", lambda *_: {"role": "학부모", "child": None, "today": TODAY})
     calls = []
@@ -236,7 +241,7 @@ def test_daily_note_and_consultation_prompts_replace_today_without_identity(monk
 
     common = daily_note.note_common("2026-12-22")
     assert "{today}" not in common and "- 알림장 날짜: 2026-12-22(화)" in common
-    assert "- 이 아이의 반:" not in common and "- 이 아이의 나이:" not in common
+    assert "- 이 아이의 반: 모름" in common and "- 이 아이의 나이: 모름" in common
     captured = {}
 
     class SummaryModel:
@@ -244,7 +249,7 @@ def test_daily_note_and_consultation_prompts_replace_today_without_identity(monk
             captured["system"] = system
             return {}
 
-    monkeypatch.setattr(consultations, "OpenAIModel", lambda *_: SummaryModel())
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: SummaryModel())
     consultations.summarize("교사: 확인", stub=False, day=ASKED)
     assert "{today}" not in captured["system"]
 
@@ -272,3 +277,22 @@ def test_request_who_always_keeps_child_key_without_child_id():
 
     assert request_who({"child_name": "새봄이", "child_id": None})["child"] == "새봄이"
     assert request_who({"child_id": None})["child"] is None
+
+
+@pytest.mark.parametrize("scope", [{"quote": "새나가면안됨", "child": "해당 안 함"}, "새나가면안됨", ["새나가면안됨"], 7, None])
+@pytest.mark.parametrize("no_evidence", [False, True])
+@pytest.mark.parametrize("passed", [False, True])
+def test_scope_goes_only_to_the_checker(scope, no_evidence, passed):
+    """대상 칸은 검사 AI만 봐요. 담임 카드에 실리는 초안·검사 결과·메모에는 없고, 모양이 틀려도 답은 나와요."""
+    reply = {"scope": scope, "text": "확인했어요.", "evidence": [{"chunk_id": 9, "quote": "햇님반 안내예요."}],
+             "no_evidence": no_evidence, "conflict": False, "teacher_note": "안내문을 봤어요."}
+    verdict = {"passed": passed, "issues": [] if passed else [{"field": "대상", "problem": "다시 봐 주세요."}]}
+    for who in (WHO, {"role": "교직원"}):
+        writer, checker = Model(reply), Model(verdict)
+        result = answer.write_answer("안내가 있나요?", [CHUNK], writer, checker, today=ASKED, who=who, reply_card=True)
+        sent, payload = checker.calls[0]
+        shown = json.dumps(result, ensure_ascii=False, default=str) + answer.card_text(result)
+        assert "새나가면안됨" not in shown and "scope" not in shown and result["text"] and result["check_result"]
+        parent = "classroom" in who
+        assert (answer.SCOPE_WRITE in writer.calls[0][0]) is (answer.SCOPE_WRITE_RULE in writer.calls[0][0]) is parent
+        assert (answer.SCOPE_CHECK_RULE in sent) is ("scope" in payload) is (parent and bool(scope))

@@ -67,9 +67,9 @@ def day_dossier(box):
     memos = defaultdict(list)
     for record in records:
         memos[record["child_id"]].append(record["body"])
-    care, notes = _care(box), queries.child_notes(box)
+    care = _care(box)
     children = [dict(child_id=c["id"], display_name=c["display_name"], memo="\n".join(memos[c["id"]]),
-                     care_notes=notes.get(c["id"], []), requests=care[c["id"]])
+                     requests=care[c["id"]])
                 for c in roster if not s.child_id or c["id"] == str(s.child_id)]
     payload = dict(input_id=box.event.id, note_date=s.today, classroom=classroom, activities=s.activities, supplies="",
                    activity_items=activity_evidence(s.activity_items), roster_names=[c["display_name"] for c in roster],

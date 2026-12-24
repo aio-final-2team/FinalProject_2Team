@@ -28,12 +28,14 @@ export function AskBrief() {
   const [open, setOpen] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, true>>({});
   const finish = (k: string) => { setDone((v) => ({ ...v, [k]: true })); setOpen(null); };
+  /* 31일이 없는 달에 31일을 보내면 서버가 거절한다. 그 달의 마지막 날을 구한다 */
+  const monthEnd = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).toISOString().slice(0, 10);
   const [cards, notes, photos, cal] = useQueries({
     queries: [
       { queryKey: ["brief-cards"], queryFn: () => api<{ items: CardItem[] }>("/api/v1/cards?filter=needs_review&size=100").then((r) => r.items) },
       { queryKey: ["brief-notes", cls, today], queryFn: () => api<{ items: Note[] }>(`/api/v1/daily-notes?date=${today}&classroom_id=${cls}&size=100`).then((r) => r.items.filter((n) => n.status === "needs_check" && n.open_checks.length)) },
       { queryKey: ["brief-photos", cls, today], queryFn: () => api<{ items: { id: string; file_url: string }[]; review: Review[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`) },
-      { queryKey: ["brief-cal", today.slice(0, 7)], queryFn: () => api<{ items: Cal[] }>(`/api/v1/calendar?from=${today.slice(0, 8)}01&to=${today.slice(0, 8)}31`).then((r) => r.items.filter((e) => e.conflict)) },
+      { queryKey: ["brief-cal", today.slice(0, 7)], queryFn: () => api<{ items: Cal[] }>(`/api/v1/calendar?from=${today.slice(0, 8)}01&to=${monthEnd}`).then((r) => r.items.filter((e) => e.conflict)) },
     ],
   });
   const faces = (photos.data?.review ?? []).filter((r) => r.decision === "ambiguous" && !done[`face-${r.id}`]);

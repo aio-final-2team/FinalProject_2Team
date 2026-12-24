@@ -36,8 +36,8 @@ DELETE_ORDER = tuple("ai_eval_scores ai_runs access_logs daily_note_sent_version
                      "daily_notes daily_note_inputs daily_records growth_videos feed_likes feed_comments "
                      "face_gallery class_photo_faces class_photos "
                      "feed_photo_children feed_photos feed_posts meal_photos "
-                     "document_classrooms document_chunks documents staff_busy_blocks rooms child_guardians children "
-                     "classroom_staff user_consents user_settings users classrooms".split())
+                     "document_classrooms document_chunk_audiences document_chunks documents staff_busy_blocks rooms child_guardians children "
+                     "classroom_staff user_consents user_settings refresh_tokens push_devices users classrooms".split())
 # 원을 지운 기록(purged_orgs)은 원이 사라진 뒤에도 남는 장부라 지우기 목록에 넣지 않아요.
 KEPT_TABLES = ("purged_orgs",)
 INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings classroom_staff children "

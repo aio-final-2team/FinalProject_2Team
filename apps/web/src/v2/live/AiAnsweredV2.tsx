@@ -37,7 +37,7 @@ export default function AiAnsweredV2() {
       <header className="hd sm">
         <div className="f1">
           <Link to="/teacher/inbox" className="back"><Back />받은함</Link>
-          <h1>{child ? `${child} · ` : ""}{kind}</h1>
+          <h1>{child && <>{child}<span className="dot">·</span></>}{kind}</h1>
           <p className="sub num">권한 밖 문의{d ? ` · ${hm(d.request.created_at)}` : ""}</p>
         </div>
       </header>

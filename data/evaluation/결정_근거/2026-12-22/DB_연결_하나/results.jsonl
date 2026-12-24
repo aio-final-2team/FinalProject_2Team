@@ -1,0 +1,8 @@
+{"side": "before", "max_conn": 15, "threads": 8, "jobs": 40, "total_s": 0.1, "longest_s": 0.1, "failed": 0, "kinds": []}
+{"side": "before", "max_conn": 15, "threads": 14, "jobs": 70, "total_s": 0.1, "longest_s": 0.1, "failed": 0, "kinds": []}
+{"side": "before", "max_conn": 15, "threads": 40, "jobs": 200, "total_s": 150.1, "longest_s": 30.0, "failed": 187, "kinds": ["TimeoutError"]}
+{"side": "before", "max_conn": 35, "threads": 40, "jobs": 200, "total_s": 90.2, "longest_s": 30.1, "failed": 112, "kinds": ["TimeoutError"]}
+{"side": "after", "max_conn": 15, "threads": 8, "jobs": 40, "total_s": 0.1, "longest_s": 0.0, "failed": 0, "kinds": []}
+{"side": "after", "max_conn": 15, "threads": 14, "jobs": 70, "total_s": 0.1, "longest_s": 0.1, "failed": 0, "kinds": []}
+{"side": "after", "max_conn": 15, "threads": 40, "jobs": 200, "total_s": 0.3, "longest_s": 0.2, "failed": 0, "kinds": []}
+{"side": "after", "max_conn": 35, "threads": 40, "jobs": 200, "total_s": 0.3, "longest_s": 0.2, "failed": 0, "kinds": []}

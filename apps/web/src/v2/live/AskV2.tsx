@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 import { useStaffAsk } from "@/api/staff";
 import { useSession } from "@/app/session";
+import { draftReasons, editOnly, type DraftCard } from "./cardState";
 import { Chev, Send } from "./Icons";
 import { EditField, EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -13,10 +14,11 @@ import "./AskV2.css";
  * AI에게 묻기(v2) = 선생님 비서. 12/21 성주 와이어프레임 그대로: 인사 → 지금 확인하면 좋은 업무 칩 → 대화.
  * 대화: 내 말 → 자료 조회 상태 → 결과 요약과 업무 카드(→ 주인 화면).
  * 온은 듣는 중(깜빡임)·생각 중(눈 굴림)·말하는 중(통통)으로 움직이고, 글은 한 글자씩 나온다. 움직임 줄이기 설정이면 바로 다 보여 준다.
- * 업무는 지금 팀 API로 모으고(새 API 없음), 보내기·확정은 선생님이 주인 화면에서 한다. 묻는 말은 POST /staff/ask.
+ * 업무는 지금 팀 API로 모으고(새 API 없음), 보내기·확정은 선생님이 주인 화면에서 한다.
+ * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
 type Task = "today" | "left" | "notes" | "consult";
-type Turn = { id: number; q: string; log?: string; tasks?: Task[]; clarify?: boolean; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean };
+type Turn = { id: number; q: string; log?: string; tasks?: Task[]; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean };
 type CardItem = { id: string; kind: string; request_type?: string | null; child_name?: string | null; title: string; is_urgent?: boolean };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
 type Note = { id: string; child_id: string; status: string; version: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
@@ -29,7 +31,7 @@ const readHistory = (key: string): Turn[] => {
     if (typeof window === "undefined") return [];
     const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]");
     if (!Array.isArray(saved)) return [];
-    return (saved as Turn[]).filter((turn) => turn && typeof turn.id === "number" && typeof turn.q === "string").slice(-20).map((turn) => turn.pending ? { ...turn, pending: false, error: true, a: "답을 받지 못했어요. 다시 시도해 주세요." } : turn);
+    return (saved as Turn[]).filter((turn) => turn && typeof turn.id === "number" && typeof turn.q === "string").slice(-20).map((turn) => turn.pending || !(turn.a || turn.tasks || turn.log) ? { ...turn, pending: false, error: true, a: "답을 받지 못했어요. 다시 시도해 주세요." } : turn);
   } catch {
     return [];
   }
@@ -41,15 +43,14 @@ const TASKS: { key: Task; label: string }[] = [
   { key: "notes", label: "알림장 준비" },
   { key: "consult", label: "상담 준비" },
 ];
-/* 일을 맡기는 말이면 업무별로 나눈다. 묻는 말(언제·뭐·어떻게)은 /staff/ask로 보낸다 */
-const ORDER = /(준비|정리|챙겨|모아|보여|확인해)/;
-const KEYS: [Task, RegExp][] = [["notes", /알림장/], ["consult", /상담/], ["today", /일정/], ["left", /(남은|할 일|업무|받은함)/]];
-const route = (t: string): { tasks: Task[] } | { clarify: true } | null => {
-  const chip = TASKS.find((x) => x.label === t);
-  if (chip) return { tasks: [chip.key] };
-  if (!ORDER.test(t)) return null;
-  const tasks = KEYS.filter(([, re]) => re.test(t)).map(([k]) => k);
-  return tasks.length ? { tasks } : { clarify: true };
+/** 서버가 카드로 보라고 한 답(core/staff_ask.py task_answer)이면 그 카드들. 문장이 다르면 글로 그대로 보여 준다.
+ *  투약·귀가 건수가 앞줄에 붙어 오면 마지막 줄이 카드 문장이다(noteBefore). */
+const lastLine = (answer: string) => answer.slice(answer.lastIndexOf("\n") + 1);
+export const noteBefore = (answer: string) => answer.slice(0, Math.max(0, answer.lastIndexOf("\n")));
+export const cardsIn = (answer: string): Task[] => {
+  const last = lastLine(answer);
+  const found = TASKS.filter((x) => last.includes(`'${x.label}'`));
+  return last === `위의 ${found.map((x) => `'${x.label}'`).join(", ")} 버튼에서 바로 볼 수 있어요.` ? found.map((x) => x.key) : [];
 };
 const who = (c: CardItem) => c.child_name || "반 전체";
 const isConsult = (c: CardItem) => c.kind === "consult_slots" || c.kind === "consult_summary" || c.request_type === "consultation" || c.request_type === "consult";
@@ -191,9 +192,8 @@ export default function AskV2() {
     setText("");
     setQuick(false);
     const id = nextId();
-    const routed = route(t);
-    if (routed && "clarify" in routed) return addTurn({ id, q: t, clarify: true });
-    if (routed) return addTurn({ id, q: t, tasks: routed.tasks });
+    const chip = TASKS.find((x) => x.label === t);
+    if (chip) return addTurn({ id, q: t, tasks: [chip.key] });
     addTurn({ id, q: t, pending: true });
     const put = (x: Partial<Turn>) => setTurns((v) => v.map((o) => (o.id === id ? { ...o, ...x, pending: false } : o)));
     await fetchAnswer(t, put);
@@ -203,7 +203,8 @@ export default function AskV2() {
   const fetchAnswer = async (q: string, put: (result: Partial<Turn>) => void) => {
     try {
       const [r] = await Promise.all([staffAsk.mutateAsync(q), wait(700)]);
-      put({ a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
+      const tasks = cardsIn(r.answer);
+      put(tasks.length ? { tasks, a: noteBefore(r.answer) || undefined, error: false } : { a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
     } catch {
       put({ a: "답을 가져오지 못했어요.", error: true });
     }
@@ -238,16 +239,8 @@ export default function AskV2() {
             <div key={t.id} className="col" style={{ gap: 10 }}>
               {t.log ? <OnGroup mood="happy"><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
-                {t.clarify ? (
-                  <OnGroup mood="idle">
-                    <div className="col" style={{ alignItems: "flex-start", gap: 8 }}>
-                      <div className="bub ans in">어떤 업무를 준비할까요?</div>
-                      <div role="group" aria-label="준비할 업무 선택" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, width: "100%" }}>
-                        {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ justifyContent: "center", minHeight: 40 }} onClick={() => ask(k.label)}>{k.label}</button>)}
-                      </div>
-                    </div>
-                  </OnGroup>
-                ) : t.tasks ? <TaskReply tasks={t.tasks} onOpen={setOpen} /> : <Answer turn={t} onRetry={retry} />}
+                {t.tasks && <TaskReply tasks={t.tasks} onOpen={setOpen} />}
+                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} />}
               </>}
             </div>
           ))}
@@ -263,7 +256,7 @@ export default function AskV2() {
         )}
         <div className="inp" style={{ paddingLeft: 6, paddingRight: 6, gap: 6 }}>
           <button type="button" aria-label={quick ? "빠른 요청 닫기" : "빠른 요청 열기"} aria-expanded={quick} aria-controls="ask-quick" onClick={() => setQuick((v) => !v)} style={{ width: 34, height: 34, borderRadius: 17, display: "grid", placeItems: "center", color: "var(--ink2)", flex: "none" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ transform: quick ? "rotate(45deg)" : "none", transition: "transform .2s ease-out" }}><path d="M12 5v14" /><path d="M5 12h14" /></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ transform: quick ? "rotate(45deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><path d="M12 5v14" /><path d="M5 12h14" /></svg>
           </button>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="질문하거나 맡길 일을 적어 주세요" aria-label="질문이나 맡길 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
           <button type="submit" className={`go${text.trim() && !busy ? "" : " off"}`} aria-label="보내기" disabled={busy}><Send /></button>
@@ -281,7 +274,7 @@ function Answer({ turn, onRetry }: { turn: Turn; onRetry: (id: number) => void }
   return (
     <OnGroup mood={typed ? "happy" : "talk"}>
       {turn.conflict && <span className="chip ai in">자료끼리 날짜가 달라요</span>}
-      <div className="bub ans in"><Typed text={turn.a} onDone={() => setTyped(true)} /></div>
+      <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>
       {typed && turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
       {turn.error && <button type="button" className="pill chipb in" onClick={() => onRetry(turn.id)}>다시 시도</button>}
     </OnGroup>
@@ -332,7 +325,7 @@ function TaskReply({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void
     const items = (cards.data ?? []).filter(isConsult);
     const first = items[0];
     const summary = first?.kind === "consult_summary";
-    return { key: t, title: first ? `${who(first)} 상담${items.length > 1 ? ` 외 ${items.length - 1}건` : ""}` : "상담", line: first ? (summary ? "최근 관찰기록 정리 완료" : "상담 시간 후보 준비 완료") : "지금 확인할 상담 요청은 없어요", go: "상담 확인하기", empty: !first };
+    return { key: t, title: first ? `${who(first)} 상담${items.length > 1 ? ` 외 ${items.length - 1}건` : ""}` : "상담", line: first ? (summary ? "최근 관찰기록 정리 완료" : first.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요") : "지금 확인할 상담 요청은 없어요", go: "상담 확인하기", empty: !first };
   };
   const results = ready && !failed ? tasks.map(make) : [];
   const steps = tasks.map((task) => task === "today" ? { name: "원 일정", what: "오늘 일정 조회", done: cal.isSuccess && !cal.isFetching }
@@ -379,7 +372,7 @@ function TaskReply({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void
   );
 }
 
-type Detail = { card: { version: number; draft: { text?: string; risk_reason?: string } }; request?: { body?: string }; evidence: Evidence[] };
+type Detail = DraftCard & { card: { version: number }; request?: { body?: string; status?: string; risk_level?: string | null }; evidence: Evidence[] };
 const TITLE: Record<Task, string> = { today: "오늘 일정", left: "남은 업무", notes: "알림장 확인", consult: "상담 확인" };
 
 /**
@@ -452,6 +445,13 @@ function TaskSheet({ task, onClose, onDone }: { task: Task; onClose: () => void;
 
 const sm = { height: 40, fontSize: 14, borderRadius: 12, whiteSpace: "nowrap" as const };
 
+/** 그 사이 바뀌어 막힌 일(409)이면 새로 불러오고 서버가 준 까닭을 보인다. 그대로 두면 옛 판으로 계속 막힌다 */
+const stale = (e: unknown, refresh: () => unknown) => {
+  if (!(e instanceof ApiError && e.status === 409)) return undefined;
+  void refresh();
+  return `${e.message} 최신 내용을 새로 불러왔어요.`;
+};
+
 function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void }) {
   const { notes } = useToday(["notes"]);
   const kids = useKids();
@@ -476,7 +476,7 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
       setEditing(null);
       setEditValues([]);
       onDone(`${name(n.child_id)} 알림장을 확인했어요.`);
-    } catch { setErr("저장하지 못했어요. 다시 시도해 주세요."); } finally { setBusy(""); }
+    } catch (e) { setErr(stale(e, refresh) ?? "저장하지 못했어요. 다시 시도해 주세요."); } finally { setBusy(""); }
   };
   const send = async () => {
     setBusy("send"); setErr("");
@@ -485,7 +485,7 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
       await refresh();
       setAsk(false);
       onDone(`알림장 ${r.sent_count}명을 보냈어요.`, true);
-    } catch { setErr("보내지 못했어요. 다시 시도해 주세요."); } finally { setBusy(""); }
+    } catch (e) { setErr(stale(e, refresh) ?? "보내지 못했어요. 다시 시도해 주세요."); } finally { setBusy(""); }
   };
   if (notes.isLoading) return <p className="fn">알림장을 불러오고 있어요…</p>;
   if (notes.isError) return <div className="col" style={{ alignItems: "flex-start" }}><p className="fn" role="alert">알림장을 불러오지 못했어요.</p><button type="button" className="pill chipb" onClick={() => void notes.refetch()}>다시 불러오기</button></div>;
@@ -493,12 +493,16 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
     <>
       <p className="fn">{check.length ? `${check.length}명은 확인이 필요해요. 확인이 끝나면 아래에서 보낼 수 있어요.` : ready ? `${ready}명 알림장을 보낼 준비가 됐어요.` : "확인할 알림장이 없어요."}</p>
       {check.map((n) => {
-        const c = n.open_checks[0];
+        const c = n.open_checks[0]; /* 확인을 누르면 이 아이 것이 모두 끝나므로 확인할 것을 모두 보인다 */
         return (
           <section key={n.id} className="card in" style={{ gap: 8, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
             <b style={{ fontSize: 15 }}>{name(n.child_id)}</b>
-            <p style={{ fontSize: 14, lineHeight: 1.5 }}>{c.problem}</p>
-            {c.sentence && <p style={{ fontSize: 14, lineHeight: 1.5, background: "var(--card)", borderRadius: 10, padding: "8px 10px" }}>{c.sentence}</p>}
+            {n.open_checks.map((x) => (
+              <Fragment key={x.id}>
+                <p style={{ fontSize: 14, lineHeight: 1.5 }}>{x.problem}</p>
+                {x.sentence && <p style={{ fontSize: 14, lineHeight: 1.5, background: "var(--card)", borderRadius: 10, padding: "8px 10px" }}>{x.sentence}</p>}
+              </Fragment>
+            ))}
             {editing === n.id ? (
               <div className="col" style={{ gap: 8 }}>
                 {n.content?.items.map((line, i) => <EditField key={`${line.key}${i}`} label={line.label} max={2000} value={editValues[i] ?? ""} onChange={(value) => setEditValues((current) => current.map((item, index) => index === i ? value : item))} />)}
@@ -549,7 +553,7 @@ function CardsPane({ consult, onDone }: { consult: boolean; onDone: (log: string
             <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : c.id)} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 48, padding: "8px 0", textAlign: "left", fontSize: 15 }}>
               {c.is_urgent && <span style={{ background: "#FFE1E3", color: "#9B1C25", borderRadius: 999, padding: "1px 7px", fontSize: 11, fontWeight: 800, flex: "none" }}>긴급</span>}
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: on ? 700 : 500 }}>{who(c)} · {c.title}</span>
-              <span style={{ display: "inline-flex", width: 10, color: "var(--ink3)", transform: on ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform .2s ease-out" }}><Chev /></span>
+              <span style={{ display: "inline-flex", width: 10, color: "var(--ink3)", transform: on ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             {on && <CardBody c={c} onDone={(log) => { setOpen(null); onDone(log); }} />}
           </div>
@@ -571,13 +575,18 @@ function CardBody({ c, onDone }: { c: CardItem; onDone: (log: string) => void })
   if (!d && q.isError) return <div className="col" style={{ alignItems: "flex-start", paddingBottom: 12 }}><p className="fn" role="alert">상세 내용을 불러오지 못했어요.</p><button type="button" className="pill chipb" onClick={() => void q.refetch()}>다시 불러오기</button></div>;
   if (!d) return <p className="fn" style={{ padding: "0 0 12px" }}>상세 내용을 불러오고 있어요…</p>;
   const draft = d.card.draft?.text ?? "";
+  const reasons = draftReasons(d);
+  const same = editOnly(d) && (edit ?? draft).trim() === draft.trim(); /* 고치지 않으면 서버가 보내기를 막는 초안 */
+  /* 답장을 쓰는 카드가 아니면 여기서 보낼 수 없다. 처리하는 화면으로 보낸다(글 화면이 종류에 맞는 곳으로 이어 준다) */
+  const waits = d.request?.status === "escalated" ? "원장님 지시를 기다리는 글이에요." : d.request?.risk_level === "uncertain" ? "급한 일인지 먼저 정해야 하는 글이에요." : "";
+  const elsewhere = !!waits || (c.kind !== "reply_draft" && c.kind !== "consult_slots");
   const send = async () => {
     setBusy(true); setErr("");
     try {
       await api(`/api/v1/cards/${c.id}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: edit !== null ? "edit_approve" : "approve", ...(edit !== null ? { edited_content: { text: edit } } : {}) }) });
       await qc.invalidateQueries();
       onDone(`${who(c)}${isConsult(c) ? " 상담" : ""} 답장을 보냈어요.`);
-    } catch { setErr("보내지 못했어요. 받은함에서 다시 확인해 주세요."); } finally { setBusy(false); }
+    } catch (e) { setErr(stale(e, () => qc.invalidateQueries()) ?? "보내지 못했어요. 받은함에서 다시 확인해 주세요."); } finally { setBusy(false); }
   };
   return (
     <div className="in" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 0 14px" }}>
@@ -588,21 +597,27 @@ function CardBody({ c, onDone }: { c: CardItem; onDone: (log: string) => void })
           <p className="fn">보호자가 고른 시간을 받은함에서 확정해 주세요.</p>
           <Link to={`/teacher/inbox/${c.id}`} replace className="btn pri" style={sm}>상담 시간 확정하러 가기</Link>
         </>
+      ) : elsewhere ? (
+        <>
+          <p className="fn">{waits || (c.kind === "director_report" ? "원장님이 확인하는 글이에요." : "여기서 답장을 보내는 글이 아니에요.")}</p>
+          <Link to={`/teacher/inbox/${c.id}`} replace className="btn pri" style={sm}>열어 보기</Link>
+        </>
       ) : draft ? (
         <>
           <p className="fn" style={{ color: "var(--lav)", fontWeight: 700 }}>AI 답장 초안</p>
+          {reasons.length > 0 && <p className="fn" style={{ whiteSpace: "pre-line" }}>{reasons.join("\n")}</p>}
           {edit === null ? <p style={{ fontSize: 15, lineHeight: 1.55 }}>{draft}</p> : <EditField label="답장" max={2000} value={edit} onChange={setEdit} />}
           {d.evidence?.length > 0 && <EvidenceChips items={d.evidence} />}
           <div className="row" style={{ gap: 6 }}>
             {edit === null
               ? <button type="button" className="btn gray f1" style={sm} onClick={() => setEdit(draft)}>고치기</button>
               : <button type="button" className="btn gray f1" style={sm} onClick={() => setEdit(null)}>취소</button>}
-            <button type="button" className="btn pri" style={{ ...sm, flex: 2 }} disabled={busy || (edit !== null && !edit.trim())} onClick={send}>{busy ? "보내고 있어요" : edit !== null ? "고친 대로 보내기" : "이대로 보내기"}</button>
+            <button type="button" className="btn pri" style={{ ...sm, flex: 2 }} disabled={busy || !!same || (edit !== null && !edit.trim())} onClick={send}>{busy ? "보내고 있어요" : same ? "고친 뒤 보낼 수 있어요" : edit !== null ? "고친 대로 보내기" : "이대로 보내기"}</button>
           </div>
         </>
       ) : (
         <>
-          <p className="fn">{d.card.draft?.risk_reason ?? "AI 초안이 없어 여기서 직접 답장을 작성해 주세요."}</p>
+          <p className="fn" style={{ whiteSpace: "pre-line" }}>{reasons.length ? reasons.join("\n") : "AI 초안이 없어 여기서 직접 답장을 작성해 주세요."}</p>
           <EditField label="답장 직접 작성" max={2000} value={edit ?? ""} onChange={setEdit} />
           <button type="button" className="btn pri" style={sm} disabled={busy || !edit?.trim()} onClick={send}>{busy ? "보내고 있어요" : "작성한 답장 보내기"}</button>
         </>

@@ -128,22 +128,26 @@ def test_ai_preference_is_used_and_model_failure_falls_back(monkeypatch):
     def model(reply):
         return lambda role, timeout=None, retry_delays=None: SimpleNamespace(json=lambda system, user: seen.append(user) or (
             reply() if callable(reply) else reply))
-    monkeypatch.setattr(slots, "OpenAIModel", model({"date_from": "2026-12-02", "date_to": "2026-12-02",
+    monkeypatch.setattr("agents.ask.OpenAIModel", model({"date_from": "2026-12-02", "date_to": "2026-12-02",
                                                       "weekdays": [], "part_of_day": None, "after": "16:00", "before": None}))
     value = slots.read_preference("[TEST] 셋째 날 느지막이 010-1234-5678", now)
     assert value == {"date_from": "2026-12-02", "date_to": "2026-12-02", "after": "16:00"}
     assert '"today": "2026-11-30 (월)"' in seen[-1] and "010-1234-5678" not in seen[-1]
     assert sorted(slot_candidates(), key=slots.preference_key(value, now))[0]["start"] == at("2026-12-02T16:00:00")
-    monkeypatch.setattr(slots, "OpenAIModel", model({"weekdays": [], "after": None}))
+    monkeypatch.setattr("agents.ask.OpenAIModel", model({"date_from": "2026-12-02", "date_to": "2026-12-02", "weekdays": [4]}))
+    assert slots.read_preference("[TEST] 셋째 날", now) == {"date_from": "2026-12-02", "date_to": "2026-12-02"}  # 틀린 요일
+    monkeypatch.setattr("agents.ask.OpenAIModel", model({"date_from": "2026-12-01", "date_to": "2026-12-04", "weekdays": [2]}))
+    assert slots.read_preference("[TEST] 이번 주 수요일", now)["weekdays"] == [2]
+    monkeypatch.setattr("agents.ask.OpenAIModel", model({"weekdays": [], "after": None}))
     assert slots.read_preference("[TEST] 내일 오전", now) is None  # AI가 희망이 없다고 하면 정규식이 덮지 않아요.
     for broken in ({"after": "4pm"}, {"weekdays": [9]}, {"date_from": "2026-12-03", "date_to": "2026-12-01"}, ["x"]):
-        monkeypatch.setattr(slots, "OpenAIModel", model(broken))
+        monkeypatch.setattr("agents.ask.OpenAIModel", model(broken))
         assert slots.read_preference("[TEST] 내일 오전", now) == {"date_from": "2026-12-01", "date_to": "2026-12-01",
                                                                    "part_of_day": "am"}
-    monkeypatch.setattr(slots, "OpenAIModel", model(lambda: (_ for _ in ()).throw(RuntimeError("[TEST] 실패"))))
+    monkeypatch.setattr("agents.ask.OpenAIModel", model(lambda: (_ for _ in ()).throw(RuntimeError("[TEST] 실패"))))
     assert slots.read_preference("[TEST] 수요일 오후", now) == {"weekdays": [2], "part_of_day": "pm"}
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR")
-    monkeypatch.setattr(slots, "OpenAIModel", lambda *a, **k: pytest.fail("[TEST] 모델 없음인데 불렀어요"))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *a, **k: pytest.fail("[TEST] 모델 없음인데 불렀어요"))
     assert slots.read_preference("[TEST] 16:00 이후", now) == {"after": "16:00"}
 
 
@@ -156,3 +160,19 @@ def test_rule_bounds_apply_weekdays_only_on_listed_days():
         at("2026-12-01T12:00:00"), at("2026-12-01T17:00:00"))
     assert rule_bounds(rules, wednesday, at("2026-12-02T09:00:00"), at("2026-12-02T18:00:00")) == (
         at("2026-12-02T10:00:00"), at("2026-12-02T17:00:00"))
+
+
+@pytest.mark.parametrize("start,expected", [
+    ("2026-12-01T08:10:00", "2026-12-01T08:30:00"), ("2026-12-01T08:31:00", "2026-12-01T08:31:00"),
+    ("2026-12-01T12:10:00", "2026-12-01T12:10:00"), ("2026-12-01T18:30:00", "2026-12-01T18:30:00"),
+    ("2026-12-01T19:01:00", "2026-12-02T08:30:00"), ("2026-12-04T21:00:00", "2026-12-07T08:30:00"),
+    ("2026-12-24T21:00:00", "2026-12-28T08:30:00"),
+])
+def test_medication_notices_follow_drop_off_hours_before_quiet_time(monkeypatch, start, expected):
+    monkeypatch.setattr(schedule, "settings", replace(config.settings, holidays=(date(2026, 12, 25),)))
+    quiet = lambda user_id, connection=None: {"quiet_start": "12:00", "quiet_end": "14:00"}  # 담임 방해금지 12~14시
+    assert schedule.deliver_after(at(start), "teacher", request_type="medication", user_id="t", lookup=quiet) == at(expected)
+    late = lambda user_id, connection=None: {"quiet_start": "18:00", "quiet_end": "09:30"}
+    assert schedule.deliver_after(at("2026-12-01T07:00:00"), "teacher", request_type="medication", user_id="t",
+                                  lookup=late) == at("2026-12-01T08:30:00")  # 방해금지 끝이 08:30보다 늦어도 08:30
+    assert schedule.deliver_after(at("2026-12-01T21:00:00"), "teacher", request_type="pickup") == at("2026-12-01T21:00:00")

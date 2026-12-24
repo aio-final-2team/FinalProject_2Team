@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from agents.ask import About, Door
 from app.modules.requests import supervisor
 
 TARGET = dict(child_id="[TEST]-child", child_name="하늘")
@@ -12,7 +13,7 @@ TARGET = dict(child_id="[TEST]-child", child_name="하늘")
 
 def classify(proposal, target=TARGET, legacy=False):
     raw = SimpleNamespace(json=lambda *_: proposal)
-    model = supervisor.RequestModel(raw, []) if legacy else supervisor.SupervisorModel(raw, [], target=target)
+    model = Door("답 쓰기", About([]), model=raw) if legacy else supervisor.SupervisorModel(raw, [], target=target)
     return model.json("[TEST]", json.dumps(dict(request_type="inquiry", body="[TEST] 하늘의 기록을 보여 주세요.")))
 
 

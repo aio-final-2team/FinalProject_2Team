@@ -41,7 +41,9 @@ def mode(request, monkeypatch):
 def prepare(work="photo", kind="needs_info", hold=None, room=seed.CLASS_STAR, source=None):
     teacher = seed.TEACHER if room == seed.CLASS_STAR else seed.TEACHER_OTHER
     purpose = "human" if kind == "director_report" and work != "consult_prep" else work
-    payload = {"summary": "[TEST] 요지", "text": "[TEST] 내부 원문", "evidence_ids": ["비공개"]}
+    payload = {"summary": "[TEST] 요지", "evidence_ids": ["비공개"]}
+    # 추가 확인의 글은 담당에게 보이는 까닭이고, 나머지 종류의 글은 초안이라 검토함에 보이지 않는다.
+    payload["text"] = "[TEST] 확인할 내용" if kind == "needs_info" else "[TEST] 내부 원문"
     source_kind, sid = ("request", source) if source else (work, uuid4())
     if backend.users is store:
         assigned = seed.DIRECTOR if purpose == "human" else teacher
@@ -94,7 +96,7 @@ def test_filter_before_page(client, teacher):
     for page, rid in enumerate((second, first), 1):
         data = client.get(URL, headers=teacher, params=dict(kind="needs_info", size=1, page=page)).json()
         assert data["total"] == 2 and data["items"][0]["id"] == str(rid)
-        assert set(data["items"][0]) == {"id", "version", "kind", "reason", "target", "allowed_actions", "child_name", "request_preview", "event_check"}
+        assert set(data["items"][0]) == {"id", "version", "kind", "reason", "target", "allowed_actions", "child_name", "request_preview", "event_check", "reason_note"}
     assert client.get(URL, headers=teacher, params=dict(classroom_id=str(seed.CLASS_SUN))).json()["total"] == 0
 
 

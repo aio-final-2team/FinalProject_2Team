@@ -183,10 +183,10 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     if kind in ("consultation", "inquiry"):
         if planner and not urgent and whole.get("intent") == "ask":
             initial = handoff_items(incident, initial, masked, latest, planner)
-        initial, preferences = consultation_items(
+        initial, preferences, wanted = consultation_items(
             initial, masked, incident.scope.today, latest, planner.items if planner else (),
             merge=(workers or {}).get("schedule") is None)
-        inputs = dict(inputs, slot_preferences=preferences)
+        inputs = dict(inputs, slot_preferences=preferences, slot_wanted=wanted)
     next_seq = len(pieces) + 1
     bundles = list(_reply_groups(initial, latest))
     paths = {item: {ROUTES[item.work_type]} for item in initial}
@@ -246,8 +246,9 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     names = other_child_names(conn, dict(org_id=org, child_id=incident.scope.child_id))
                     related = {}
                     for group in bundles:
-                        texts = {i: masked[slice(*i.evidence_span)] for i in group if i in claims}
-                        for item in texts:
+                        # 투약·귀가·건강처럼 코드가 답하는 조각은 다른 질문의 문맥으로도 AI에 보내지 않는다.
+                        texts = {i: masked[slice(*i.evidence_span)] for i in group if i in claims and not initial[i].get("child_info")}
+                        for item in group:
                             related[item] = tuple(t for i, t in texts.items() if i != item)
                     inputs = dict(inputs, related=related, model_names=names)
             pending = defaultdict(dict)
@@ -269,10 +270,12 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                             if initial.get(item, {}).get("handoff") == job:
                                 inputs = dict(inputs, handoff_item=follow)
                                 if job == "consultation":
-                                    inputs["slot_preferences"] = {follow: inputs["slot_preferences"][item]}
+                                    for key in ("slot_preferences", "slot_wanted"):
+                                        inputs[key] = {follow: inputs[key][item]} if item in inputs[key] else {}
                             next_seq += 1
                             paths[follow] = paths[item] | {ROUTES[job]}
-                            pending[claims[item]][follow] = {"report": request}
+                            pending[claims[item]][follow] = {"report": request, **{
+                                k: v for k, v in initial.get(item, {}).items() if k == "child_info"}}
                     results[item] = replace(result, holds=prior.holds + result.holds, reports=tuple(reports))
     active = tuple(r for i, r in results.items() if i not in skipped)
     # 영민님의 마지막 점검은 이 자리에 연결한다.

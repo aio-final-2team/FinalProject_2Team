@@ -111,7 +111,8 @@ class Toolbox(Ports):
                                      SimpleNamespace(json=write), self.trace.model("CHECKER"),
                                      today=self.s.today, who=reply.answer_context(self, picked),
                                      reply_card=bool(self.event.request_types),
-                                     explain_conflict=not self.event.request_types, **self.memory)
+                                     explain_conflict=not self.event.request_types,
+                                     **self.memory)
         check = result["check_result"]
         if check["attempt"] == 0:
             self.trace.fallbacks.append({"kind": "draft_answer", "reason": check["issues"][0]["problem"],
@@ -153,8 +154,7 @@ class Toolbox(Ports):
         """실행기가 준 상담 녹취록을 요약하고 건강 등 주의할 발언을 표시한 비공개 상담 기록 초안을 남겨요."""
         if not self.s.transcript or not self.s.child_id or self.s.guardian_id:
             raise PermissionError("담임 교사의 상담 녹취록이 필요해요")
-        summarize = _bind(consultations.summarize, OpenAIModel=self.trace.model)
-        summary = summarize(self.s.transcript, stub=False, day=self.s.today)
+        summary = consultations.summarize(self.s.transcript, stub=False, day=self.s.today, model=self.trace.model("DOCUMENT"))
         return self._card("consult_summary", summary)
 
     def _write_card_spec(self):

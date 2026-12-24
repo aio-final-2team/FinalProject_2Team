@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
+from agents.guardrails.injection import suspicious_chunk
 from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
@@ -20,6 +21,9 @@ from app.modules.requests.requests import _expire, _expire_due, _hold_until, sou
 from app.modules.daily_notes.notes import batch_view, batch_views
 
 FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", "done")
+
+
+PERSONAL_LABELS = {"care_request": "보호자 요청", "daily_note": "보낸 알림장", "daily_record": "담임 메모"}
 
 
 def requester_fields(connection, req):
@@ -217,6 +221,16 @@ def detail(user, card_id):
             warnings.append("stale_evidence")
         personal = (card["draft"].get("note_evidence") or card["draft"].get("record_evidence")
                     or card["draft"].get("care_evidence"))
+        # 담임이 어느 기록을 보면 되는지 알게 개인 근거도 같은 칸에 싣는다. 같은 제목은 한 줄로 묶는다.
+        shown = {}
+        for row in [r for key in ("care_evidence", "note_evidence", "record_evidence") for r in card["draft"].get(key) or []]:
+            day = row.get("request_date") or row.get("note_date") or row.get("record_date")
+            item = shown.setdefault(row["title"], dict(document_title=row["title"], location=PERSONAL_LABELS[row["source"]],
+                                                       effective_from=day, quote="", is_current=True))
+            item["quote"] = "\n".join(filter(None, (item["quote"], row["quote"])))
+        evidence += shown.values()
+        # 코드가 '요청이 없어요'라고 답한 카드는 근거를 못 찾은 것이 아니다.
+        personal = personal or (card["check_result"] or {}).get("note")
         has_reply = card["kind"] == "reply_draft"
         if has_reply and req and req["type"] == "consultation" and card["draft"].get("text"):
             # 다른 날짜를 되묻는 정해진 글이에요. 자료로 답한 글이 아니라 근거·검사 경고를 붙이지 않아요.
@@ -231,6 +245,9 @@ def detail(user, card_id):
             warnings.append("check_unavailable")
         if card["draft"].get("notify_failed"):
             warnings.append("notify_failed")
+        messages = ports.messages(connection, user.org_id, req["id"]) if req else []
+        if has_reply and any(m["sender_role"] == "parent" and suspicious_chunk(m["body"]) for m in messages):
+            warnings.append("partly_hidden")  # AI에 보낸 복사본에서만 가렸다. 담임은 원문을 그대로 본다.
         instruction = (
             connection.execute(
                 text("""
@@ -286,7 +303,7 @@ def detail(user, card_id):
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
-            "messages": ports.messages(connection, user.org_id, req["id"]) if req else [],
+            "messages": messages,
             "evidence": evidence,
             "warnings": warnings,
             "parent_choices": [

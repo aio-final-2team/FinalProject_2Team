@@ -18,3 +18,4 @@ numpy>=2,<3
 pillow>=11,<13
 imageio-ffmpeg==0.8.2
 mcp==2.3.0
+google-auth[requests]>=2.30,<3  # 휴대폰 알림(FCM HTTP v1)의 서비스 계정 접근 토큰

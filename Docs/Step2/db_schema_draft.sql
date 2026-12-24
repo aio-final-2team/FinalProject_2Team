@@ -1,4 +1,4 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.47 (0047 기록·감사 사슬, 얼굴 등록 0049, 상담 방식·녹음 상태 0050, 상담 취소 알림 0051 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.50 (0047 기록·감사 사슬, 얼굴 등록 0049, 상담 방식·녹음 상태 0050, 상담 취소 알림 0051, 반 사진 정리 못함 0062 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
 -- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051을 차례로 적용해요.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
@@ -481,7 +481,7 @@ CREATE TABLE events (
     'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
     'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'consultation_mode_changed', 'consultation_joined', 'neighborhood_shared', 'neighborhood_unshared', 'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted', 'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided','class_meetup_created','class_meetup_rsvped','class_meetup_fixed','class_meetup_cancelled','bus_arriving','director_verified','invite_created','invite_revoked','invite_used',
     'join_requested','join_approved','join_rejected','member_withdrawn',
-    'classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','child_records_purged','daily_note_regenerated','daily_note_check_resolved','memory_deleted','saved_answer_selected','saved_answer_approved','consultation_note_uploaded','consultation_note_edited','consultation_note_confirmed','notification_deferred','dispatch_recovered','review_redrafted','consultation_recording_changed')),
+    'classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','child_records_purged','daily_note_regenerated','daily_note_check_resolved','memory_deleted','saved_answer_selected','saved_answer_approved','consultation_note_uploaded','consultation_note_edited','consultation_note_confirmed','notification_deferred','dispatch_recovered','review_redrafted','consultation_recording_changed','class_photo_failed')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -794,7 +794,7 @@ CREATE TABLE notifications (
     recipient_id  uuid NOT NULL,
     request_id    uuid,
     card_id       uuid,
-    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post', 'feed_photo')),  -- 알림장·피드 글·사진
+    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post', 'feed_photo', 'child')),  -- 알림장·피드 글·사진·아이(반 사진 도착)
     subject_id    uuid,
     -- T04 9장 알림 시점 11가지 + 계약표 6장 기본값 2가지(⑥ 상담 시간 잡아 두기 풀림, ⑨ 보류 자동 재개)
     -- T48 상담 예정 종료 10분 전·명시된 지연의 대체 시간 제안 2가지 추가(v0.13)
@@ -805,7 +805,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed','consultation_starting','class_photo_published','join_approved','care_handled')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -818,6 +818,7 @@ CREATE TABLE notifications (
     sent_at       timestamptz,
     read_at       timestamptz,
     next_attempt_at timestamptz NOT NULL DEFAULT now(), -- 노출 시각은 유지하고 다음 발송·재시도를 예약해요.
+    pushed_at     timestamptz,                         -- 휴대폰 알림(FCM)을 맡은 시각(0065). 한 번만 보내요
     FOREIGN KEY (recipient_id, org_id) REFERENCES users(id, org_id),
     FOREIGN KEY (request_id, org_id) REFERENCES requests(id, org_id),
     FOREIGN KEY (card_id, org_id) REFERENCES cards(id, org_id),
@@ -1033,7 +1034,7 @@ CREATE TABLE class_photos (
     size_bytes integer NOT NULL CHECK (size_bytes BETWEEN 1 AND 5242880),
     sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
     blur_score double precision,
-    status text NOT NULL DEFAULT 'processing' CHECK (status IN ('processing','blurry','ready','published','removed')),
+    status text NOT NULL DEFAULT 'processing' CHECK (status IN ('processing','blurry','ready','published','removed','failed')),
     published_by uuid,
     published_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -1435,6 +1436,26 @@ CREATE INDEX ai_eval_scores_run_idx ON ai_eval_scores (ai_run_id);
 CREATE INDEX ai_eval_scores_created_idx ON ai_eval_scores (created_at);
 CREATE INDEX ai_eval_scores_feature_idx ON ai_eval_scores (org_id, feature, created_at);
 
+-- 안내문 조각 안의 문장마다 대상(반·나이)을 AI 제안과 사람 확인으로 나눠 담아요(0063).
+CREATE TABLE document_chunk_audiences (
+        id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        chunk_id        bigint NOT NULL,
+        org_id          uuid NOT NULL,
+        line_text       text NOT NULL CHECK (length(line_text) BETWEEN 1 AND 500),
+        proposed        jsonb,
+        proposed_reason text,
+        proposed_at     timestamptz,
+        confirmed       jsonb,
+        confirmed_by    uuid REFERENCES users(id),
+        confirmed_at    timestamptz,
+        FOREIGN KEY (chunk_id, org_id) REFERENCES document_chunks(id, org_id) ON DELETE CASCADE,
+        UNIQUE (chunk_id, line_text),
+        CHECK ((confirmed IS NULL) = (confirmed_by IS NULL) AND (confirmed IS NULL) = (confirmed_at IS NULL)),
+        CHECK (proposed IS NULL OR jsonb_typeof(proposed) = 'object'),
+        CHECK (confirmed IS NULL OR jsonb_typeof(confirmed) = 'object'),
+        CHECK (proposed IS NOT NULL OR confirmed IS NOT NULL)
+    );
+
 -- 보호자 연결을 먼저 지워도 해당 아이의 등록분만 지워요(0049).
 CREATE FUNCTION forget_unlinked_face_enrollment() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
@@ -1444,3 +1465,34 @@ CREATE FUNCTION forget_unlinked_face_enrollment() RETURNS trigger LANGUAGE plpgs
         END $$;
 CREATE TRIGGER face_enrollment_guardian_unlinked AFTER DELETE ON child_guardians
     FOR EACH ROW EXECUTE FUNCTION forget_unlinked_face_enrollment();
+
+-- 0064: 재발급 토큰을 한 번 쓰면 다음 토큰으로 바꾸는(회전) 기록. 토큰 글자는 남기지 않고 번호(id)와 시각만 둬요.
+CREATE TABLE refresh_tokens (
+    id text PRIMARY KEY,
+    family_id uuid NOT NULL,
+    user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    account_id uuid REFERENCES accounts(id) ON DELETE CASCADE,
+    org_id uuid REFERENCES organizations(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    used_at timestamptz,
+    replaced_by text,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (user_id IS NOT NULL OR account_id IS NOT NULL)
+);
+CREATE INDEX refresh_tokens_family_idx ON refresh_tokens(family_id);
+CREATE INDEX refresh_tokens_expires_idx ON refresh_tokens(expires_at);
+CREATE INDEX refresh_tokens_user_idx ON refresh_tokens(user_id);
+CREATE INDEX refresh_tokens_account_idx ON refresh_tokens(account_id);
+
+-- 휴대폰 알림을 받을 기기(0065). 토큰은 기기 하나에 하나라 같은 토큰을 다른 사람이 등록하면 그 사람 것으로 옮겨요.
+CREATE TABLE push_devices (
+    token text PRIMARY KEY CHECK (char_length(token) BETWEEN 1 AND 4096),
+    org_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    platform text NOT NULL CHECK (platform IN ('android')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_seen_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (user_id, org_id) REFERENCES users(id, org_id) ON DELETE CASCADE
+);
+CREATE INDEX push_devices_user_idx ON push_devices(user_id, org_id);

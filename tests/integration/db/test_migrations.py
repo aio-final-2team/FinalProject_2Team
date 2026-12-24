@@ -23,9 +23,10 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0051"
-# 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 650}
+HEAD_REVISION = "0066"
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 69, "triggers": 4, "foreign_keys": 156, "columns": 677}
+BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
 
 def catalog(connection):
@@ -102,7 +103,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.downgrade(alembic_config, "0047")
     with db_engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0047"
-        assert dict(catalog(connection)) == HEAD_CATALOG | {"triggers": 2, "columns": 648}
+        assert dict(catalog(connection)) == HEAD_CATALOG | BEFORE_0064 | {"triggers": 2, "columns": 648}
     prior_dump = schema_dump()
     command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
@@ -130,6 +131,33 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
         connection.exec_driver_sql((ROOT / "Docs/Step2/db_schema_draft.sql").read_text(encoding="utf-8"))
     assert schema_dump() == first_dump
     command.stamp(alembic_config, "head")
+
+
+def test_0062_downgrade_returns_failed_photo_to_processing(seeded_db, alembic_config):
+    photo_id = uuid4()
+    with seeded_db.begin() as connection:
+        connection.execute(text("""INSERT INTO class_photos
+            (id,org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256,status)
+            VALUES (:id,:org,:class,:user,'2026-11-30','[TEST] 0062','image/jpeg',1,:sha,'failed')"""),
+            {"id": photo_id, "org": seed.ORG, "class": seed.CLASS_STAR, "user": seed.TEACHER, "sha": "0" * 64})
+        connection.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
+            VALUES (:org,'system','class_photo_failed',CAST(:detail AS jsonb))"""),
+            {"org": seed.ORG, "detail": json.dumps({"photo_ids": [str(photo_id)], "reason": "expired"})})
+        connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','child_records_purged')"),
+                           {"org": seed.ORG})
+        connection.execute(text("""INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key)
+            VALUES (:org,:user,'class_photo_failed','[TEST]','[TEST] 0062')"""),
+            {"org": seed.ORG, "user": seed.TEACHER})
+
+    command.downgrade(alembic_config, "0044")
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": photo_id}) == "processing"
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='class_photo_failed'")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='child_records_purged'")) == 1
+        assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind='class_photo_failed'")) == 0
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='child_records_purged'")) == 1
 
 
 def test_withdrawal_0035_backfill_and_round_trip(seeded_db, alembic_config):
@@ -382,7 +410,9 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
         events_before = connection.execute(text("SELECT * FROM events ORDER BY id")).mappings().all()
         notifications_before = connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings().all()
     old_events = [e for e in events_before if e["action"] not in new_actions]
-    old_notifications = [n for n in notifications_before if n["kind"] not in new_kinds]
+    # 0065의 pushed_at은 0011로 내리면 없어지는 칸이라 비교에서 뺀다.
+    old_notifications = [{k: v for k, v in n.items() if k != "pushed_at"} for n in notifications_before
+                         if n["kind"] not in new_kinds]
 
     command.downgrade(alembic_config, "0011")
     with seeded_db.begin() as connection:
@@ -399,7 +429,8 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
                                  {"values": list(new_actions)}) == 0
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind=ANY(:values)"),
                                  {"values": list(new_kinds)}) == 0
-        assert connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings().all() == old_notifications
+        assert [{k: v for k, v in n.items() if k != "pushed_at"} for n in
+                connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings()] == old_notifications
         for table, column, value in (("events", "action", new_actions[0]), ("notifications", "kind", new_kinds[0])):
             with pytest.raises(IntegrityError) as error, connection.begin_nested():
                 connection.execute(text(f"UPDATE {table} SET {column}=:value"), {"value": value})
@@ -409,7 +440,8 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
         assert connection.execute(text("SELECT * FROM events ORDER BY id")).mappings().all() == old_events
-        assert connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings().all() == old_notifications
+        assert [{k: v for k, v in n.items() if k != "pushed_at"} for n in
+                connection.execute(text("SELECT * FROM notifications ORDER BY id")).mappings()] == old_notifications
         assert connection.scalar(text("SELECT bool_and(convalidated) FROM pg_constraint "
                                       "WHERE conname IN ('events_action_check','notifications_kind_check')")) is True
         # 새 값이 없는 DB의 downgrade는 제약 검증 상태까지 원래 스키마와 같아요.
@@ -799,7 +831,7 @@ def test_0050_video_shares_room_and_downgrade_stops_without_deleting(seeded_db, 
     seeded_db.dispose()
     with seeded_db.connect() as c:
         assert c.scalars(text("SELECT action FROM events WHERE request_id=:id"), {"id": rid}).all() == ["checked"]
-        assert dict(catalog(c)) == HEAD_CATALOG | {"columns": 648}
+        assert dict(catalog(c)) == HEAD_CATALOG | BEFORE_0064 | {"columns": 648}
     command.upgrade(alembic_config, "head")
     seeded_db.dispose()
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.graphs.search_audit import gathered
-from agents.llm import OpenAIModel
+from agents.ask import Door
 
 MAX_ROUNDS = 2
 MAX_CALLS = 3
@@ -15,10 +15,10 @@ PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "note_gather.md"
 log = logging.getLogger(__name__)
 
 
-def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=None):
+def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=None, who=None):
     """아이 한 명의 날짜 범위 자료를 모은다. 실패하면 None, 성공하면 신뢰하지 않은 조각 목록."""
     trace = trace if trace is not None else []
-    model = model if model is not None else OpenAIModel("GATHER")
+    model = model if model is not None else Door("알림장 자료 찾기")
     try:
         specs = toolbox.specs()
     except Exception as error:  # noqa: BLE001 - 도구 목록 오류도 고정 입력으로 돌아간다
@@ -29,6 +29,10 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
     allowed = {spec["name"] for spec in specs}
     seen, found, summary, tools_used = set(), [], [], []
     system = PROMPT.read_text(encoding="utf-8")
+    if who is not None:
+        from agents.situation import lines, pick
+        context = pick("note", who)
+        system += "\n\n## 지금 상황\n" + "\n".join(lines(context, event_day=note_date, event_label="알림장 날짜"))
     for round_no in range(1, MAX_ROUNDS + 1):
         request = {"child_name": mask_sensitive(child_name), "date": note_date,
                    "teacher_memo": mask_sensitive(teacher_memo or ""), "tools": specs,
@@ -94,29 +98,25 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
 class FixtureToolbox:
     """가상 별빛반 시연 자료만 제공하는 도구함."""
 
-    def __init__(self, child_name="가온", date="2026-12-07"):
-        self.child_name, self.date = child_name, date
+    def __init__(self, date="2026-12-07"):
+        self.date = date
 
     def specs(self):
         return [
             {"name": "child_photos", "description": "그날 이 아이 사진 메타데이터",
              "args": {"date": "YYYY-MM-DD"}},
-            {"name": "child_notes", "description": "승인된 아이 메모", "args": {}},
         ]
 
     def call(self, name, args):
-        if name not in {"child_photos", "child_notes"}:
+        if name != "child_photos":
             raise ValueError("없는 도구예요")
         if not isinstance(args, dict) or set(args) - {"date"}:
             raise ValueError("date만 받을 수 있어요")
         if args.get("date", self.date) != self.date:
             raise ValueError("요청 날짜가 도구함 범위를 벗어났어요")
-        if name == "child_photos":
-            return [
-                {"title": "블록으로 마을 만들기", "content": "블록으로 마을 만들기", "photo_id": "fixture-photo-1",
-                 "tag": "confirmed", "source": {"type": "photo", "photo_id": "fixture-photo-1"}},
-                {"title": "텃밭에 물 주기", "content": "텃밭에 물 주기", "photo_id": "fixture-photo-2",
-                 "tag": "auto", "source": {"type": "photo", "photo_id": "fixture-photo-2"}},
-            ]
-        return [{"title": "승인된 아이 메모", "content": f"{self.child_name}가 블록 놀이에 참여함",
-                 "source": {"type": "child_note", "id": "fixture-note-1"}}]
+        return [
+            {"title": "블록으로 마을 만들기", "content": "블록으로 마을 만들기", "photo_id": "fixture-photo-1",
+             "tag": "confirmed", "source": {"type": "photo", "photo_id": "fixture-photo-1"}},
+            {"title": "텃밭에 물 주기", "content": "텃밭에 물 주기", "photo_id": "fixture-photo-2",
+             "tag": "auto", "source": {"type": "photo", "photo_id": "fixture-photo-2"}},
+        ]

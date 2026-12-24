@@ -159,5 +159,7 @@ def decide(user, request_id, approve):
             store.state().guardian_relations[(child.id, member.id)] = row["relation"]
             _used(invite, member)
         row.update(status="approved" if approve else "rejected", decided_by=user.id, decided_at=signup.now())
-        _event(user.org_id, user.id, "join_approved" if approve else "join_rejected", join_request_id=str(row["id"]))
+        ev = _event(user.org_id, user.id, "join_approved" if approve else "join_rejected", join_request_id=str(row["id"]))
+        if approve:
+            notifications.create(ev, member.id, "join_approved")
         return _view(row)

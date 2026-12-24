@@ -19,6 +19,7 @@ from app.modules.orchestration import entry
 from app.modules.requests import agent_stub, commands, graph_agent
 from tests.integration.db.test_a_decisions import decide, prepare
 from tests.integration.db.test_a_reply import EVENT, QUESTION, QUOTE, upload
+from tests.integration.db.test_care_read import answered
 from tests.integration.db.test_cards import BASE, auth, create
 
 PRIVATE = "[TEST] 은하의 비공개 사유"
@@ -53,7 +54,7 @@ def model(monkeypatch, proposal):
     def call(self, system, user):
         data = json.loads(user)
         if self.role == "SUPERVISOR":
-            result = proposal
+            result = answered(proposal)
         elif self.role == "DOCUMENT":
             chunk = next(c for c in data["chunks"] if QUOTE in c["content"])
             result = dict(text=REPLY, evidence=[dict(chunk_id=chunk["chunk_id"], quote=QUOTE)])
@@ -192,7 +193,7 @@ def test_staff_question_events(seeded_db, monkeypatch, design, failed):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     user = users.get_user(seed.TEACHER)
 
-    def respond(*args):
+    def respond(*args, **_):
         if failed:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE")
         return dict(answer=PRIVATE, evidence=[PRIVATE])
@@ -251,7 +252,7 @@ def test_legacy_followup_reason(db_client, seeded_db, monkeypatch):
 
 def test_staff_event_failure_does_not_hide_answer(seeded_db, monkeypatch, caplog):
     user = users.get_user(seed.TEACHER)
-    monkeypatch.setattr(staff_ask, "respond", lambda *args: dict(answer=PRIVATE, evidence=[]))
+    monkeypatch.setattr(staff_ask, "respond", lambda *args, **_: dict(answer=PRIVATE, evidence=[]))
     with seeded_db.begin() as conn:
         conn.execute(text("""ALTER TABLE events ADD CONSTRAINT test_record_failure
                           CHECK (detail->>'tool' IS DISTINCT FROM 'staff_ask') NOT VALID"""))

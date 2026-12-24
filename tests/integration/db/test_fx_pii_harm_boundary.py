@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app.core import users
 from app.mock import seed
 from app.modules.documents import reply_service as reply
-from app.modules.requests import agent_stub, commands, graph_agent, supervisor
+from app.modules.requests import agent_stub, commands, graph_agent
 from tests.integration.db.test_a_reply import run
 from tests.integration.db.test_cards import BASE, auth
 from tests.integration.db.test_request_tools_db import sent_inquiry
@@ -30,7 +30,7 @@ def test_explicit_harm_stops_only_a_workers(seeded_db, monkeypatch, path):
     calls = []
     monkeypatch.setattr(reply, "draft_answer", lambda *args: calls.append(args))
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: Model())
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: Model())
     monkeypatch.setattr(agent_stub, "prefetch_public", lambda *a, **kw: {})
     monkeypatch.setattr(agent_stub, "draft_outside_lock", lambda req, fields, _: calls.append(fields)
                         if fields["risk_level"] != "urgent" else None)
@@ -70,7 +70,7 @@ def test_legacy_followup_preserves_develop_uncertain_classification(db_client, s
             return super().json(system, user)
 
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: Followup())
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda _: Followup())
     monkeypatch.setenv("ANSWER_WRITER", "stub")
     response = db_client.post(f"{BASE}/requests/{card['request_id']}/messages", headers=auth(seed.PARENT),
                               json={"body": BODY})

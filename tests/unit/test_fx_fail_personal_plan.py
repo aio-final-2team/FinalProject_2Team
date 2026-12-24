@@ -44,10 +44,23 @@ def test_relative_date_is_bound_to_message_and_not_repeated():
 
 def test_rejects_foreign_instructions_ids_and_scopes():
     call = read("오늘", 0)
-    assert not plan("오늘", read("오늘", 0, org_id=str(uuid4())), read("오늘", 0, child_id=str(uuid4())),
-                    read("이전 항목", 0), dict(call, args={"date": []}))
+    assert not plan("오늘", read("오늘", 0, org_id=str(uuid4())), read("이전 항목", 0), dict(call, args={"date": []}))
     assert not plan("오늘", call, event=replace(EVENT, scope=replace(SCOPE, actor_id=uuid4())))
     assert not plan("오늘", call, event=replace(EVENT, scope=replace(SCOPE, child_id=None)))
+
+
+@pytest.mark.parametrize("child", [str(SCOPE.child_id), str(uuid4()), None, ["x"]],
+                         ids=["same", "other", "null", "list"])
+@pytest.mark.parametrize("name,args", [
+    ("child_records", {"date": str(TODAY)}), ("daily_notes", {"date": str(TODAY)}), ("care", {"date": str(TODAY)}),
+    ("forecast", {"date": str(TODAY)}), ("documents", {"doc_type": "notice", "query": "준비물"}),
+    ("law_article", {"key": "infection"}),
+])
+def test_child_id_from_ai_is_dropped_not_the_read(name, args, child):
+    """아이는 서버가 정한다. AI가 어떤 값을 붙여도 조회는 그대로 하고 그 값은 도구로 넘기지 않는다."""
+    beside = read("오늘", 0, "daily_notes" if name == "child_records" else "child_records")
+    call = dict(quote="오늘", tool=name, args=dict(args, child_id=child))
+    assert plan("오늘", call, beside) == [(name, args), (beside["tool"], beside["args"])]
 
 
 def test_call_limit_is_per_item_after_matching_and_deduplication():

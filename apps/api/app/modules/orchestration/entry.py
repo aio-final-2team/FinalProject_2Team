@@ -1,5 +1,6 @@
 """커밋된 A 배정만 실행한다. 분류와 각 항목은 독립된 선점·저장 단위다."""
 
+import json
 import logging
 import os
 from concurrent.futures import Future, ThreadPoolExecutor, wait
@@ -17,8 +18,7 @@ from agents.graphs.dispatch import _save, dispatch
 from agents.graphs.role_tools import SourceClassifier, stopped
 from agents.graphs.role_worker import consultation_items, run_worker
 from agents.guardrails import refusal
-from agents.guardrails.sensitive import mask_nested
-from agents.llm import OpenAIModel, feature, keep_trace
+from agents.llm import feature, keep_trace
 from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.core.memory_context import dialogue_window
@@ -74,38 +74,53 @@ def owner_ports(note_review=None, *, consult_body=None):
         save = schedule.save_proposal if draft.kind == "consult_slots" else cards.save_card
         return save(conn, org, key, draft)
 
-    def review_care(conn, org, event, item):
+    def extra_care(event, item):
         # 추가 돌봄은 검토만 요청한다. 보호자가 선택한 돌봄만 양식을 채울 수 있다.
-        if event.source_kind == "request" and item.work_type != event.request_type:
-            return RoleResult(item, needs_info=("보호자에게 돌봄 신청을 확인해 주세요.",))
-        return notes.review_care(conn, org, event, item)
+        return event.source_kind == "request" and item.work_type != event.request_type
 
-    def consult_slots(conn, org, scope, day, rid):
+    def prepare_care(org, event, item):
+        return None if extra_care(event, item) else notes.prepare_care(org, event, item)
+
+    def review_care(conn, org, event, item, prepared=None):
+        if extra_care(event, item):
+            return RoleResult(item, needs_info=("보호자에게 돌봄 신청을 확인해 주세요.",))
+        return notes.review_care(conn, org, event, item, prepared)
+
+    def last_body(conn, org, rid):
+        return consult_body or next(m["body"] for m in reversed(commands.messages(conn, org, rid))
+                                    if m["sender_role"] == "parent")
+
+    def read_wish(org, scope, day, rid, wanted=None):
+        """하루가 정해진 희망만 AI로 읽는다. 나머지는 consult_slots가 규칙으로 읽는다."""
+        from app.modules.consultations.slots import fallback_preference
+
+        if day == scope.today:
+            with transaction() as conn:
+                found = fallback_preference(last_body(conn, org, rid), datetime.now(KST))
+            if not found or found.get("date_from") != day.isoformat():
+                return None
+        return slots.read_wish(org, scope, day, rid, wanted or consult_body)
+
+    def consult_slots(conn, org, scope, day, rid, wish=None):
         from app.modules.consultations.slots import fallback_preference
         from app.modules.requests.requests import _slot_candidates
 
         # 무모델 경로의 기본 날짜가 오늘이면 서버가 마지막 희망 글에서 날짜 범위를 복원한다.
-        if day != scope.today:
-            return slots.consult_slots(conn, org, scope, day, rid)
+        if day != scope.today or wish is not None:
+            return slots.consult_slots(conn, org, scope, day, rid, wish)
         req = commands.get_request(conn, org, rid)
         if (req["classroom_id"], req["child_id"], req["requester_id"], req["assignee_id"]) != (
                 scope.classroom_id, scope.child_id, scope.guardian_id, scope.teacher_id):
             raise PermissionError("상담 대상 불일치")
-        body = consult_body or next(m["body"] for m in reversed(commands.messages(conn, org, rid))
-                                    if m["sender_role"] == "parent")
         now = datetime.now(KST)
-        preference = fallback_preference(body, now)
-        if preference and preference.get("date_from") == day.isoformat():
-            if consult_body:
-                return slots.available(conn, org, req, scope.teacher_id, day, body) if scope.teacher_id else []
-            return slots.consult_slots(conn, org, scope, day, rid)
+        preference = fallback_preference(last_body(conn, org, rid), now)
         return _slot_candidates(conn, req, scope.teacher_id, now, preference)
 
     return OwnerPorts(transaction, store, commands, _Ports(cards, save_card=save_card), PhotoTools(),
-                      _Ports(notes, note_review or review, review_care=review_care),
-                      _Ports(slots, schedule, preparation, event_checks, consult_slots=consult_slots),
+                      _Ports(notes, note_review or review, prepare_care=prepare_care, review_care=review_care),
+                      _Ports(slots, schedule, preparation, event_checks, read_wish=read_wish, consult_slots=consult_slots),
                       _Ports(documents, reply_service), memories.load_tones, memories.load_preferences,
-                      memories.load_child_notes, saved_answers.find_saved_answer)
+                      saved_answers.find_saved_answer)
 
 
 def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_review=None):
@@ -123,7 +138,14 @@ def _request(conn, event, *, lock=False):
     latest = latest_parent_version(messages)
     if latest != event.input_version or req["status"] in ("completed", "rejected"):
         return None, ""
-    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest])
+    # 답을 다 받은 뒤 이어 쓴 글은 접수와 같은 거래에서 되돌림 기록을 남긴다(requests.parent_message). 시각이 같다.
+    reopened_at = conn.scalar(text("""
+        SELECT max(created_at) FROM events WHERE request_id=:id AND org_id=:org AND action='returned'
+          AND actor_type='user' AND from_status='sent_or_booked'
+    """), dict(id=rid, org=org))
+    reopened = reopened_at and next((m["id"] for m in messages
+                                     if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
+    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened)
 
 
 def _incident(conn, row):
@@ -264,17 +286,21 @@ class _Superseded(Exception):
 def _extra_reply(event, item, sources):
     """추가 답변도 보호자 범위와 해당 업무의 자료 제한을 적용하고 검토안만 반환한다."""
     from agents.graphs import answer
-    from app.modules.documents import answer as documents, reply_service
+    from app.modules.documents import answer as documents, private_reply, reply_service
 
     with transaction() as conn:
         req = reply_service.request_input(conn, event)
         if not reply_service.current_input(conn, req, event.input_version) or req["urgency"] == "urgent":
             return reply_service.SkippedReply(item)
-        body = supervisor.safe_body(req["body"])[slice(*item.evidence_span)]
+        whole, body = dict(req), supervisor.safe_body(req["body"])[slice(*item.evidence_span)]
         req.update(body=body, type=item.work_type)
+        if (private := answer.child_info.get()) and event.scope.child_id:
+            return reply_service._card(item, event.scope, req, private_reply.reply(conn, event.scope, req, *private, sources))
+        reply_service.read_earlier(conn, event, item, whole)
         candidates = reply_service._candidates(conn, event.scope, req, sources)
-    writer, checker = (supervisor.scoped_model(reply_service._Model(role), req) for role in ("DOCUMENT", "CHECKER"))
-    draft = answer.write_answer(body, mask_nested(candidates), writer, checker, today=documents.asked_on(req),
+    about = supervisor.about(req)
+    writer, checker = (reply_service.answer_model(site, about) for site in ("답 쓰기", "답 검사"))
+    draft = answer.write_answer(body, answer.masked_candidates(candidates), writer, checker, today=documents.asked_on(req),
                                 who=documents.request_who(req), reply_card=True)
     return RoleResult(item, (CardDraft("reply_draft", item.work_type, dict(draft, text=answer.card_text(draft))),))
 
@@ -355,21 +381,26 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
+            if getattr(self.body, "answered", 0):
+                system += supervisor.OPEN_TEXT_RULE
+                user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
+                                       untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
         with audit.incident_run(self.event, "supervisor"):
-            return supervisor.request_model(OpenAIModel("SUPERVISOR"), self.event).json(system, user)
+            return supervisor.request_model(self.event).json(system, user)
 
     def group_consultations(self, pieces, proposal):
         """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
         body = self.body
         initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
-        grouped, preferences = consultation_items(
+        grouped, preferences, wanted = consultation_items(
             initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
             proposal.get("items", ()), merge=True)
         items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
         return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
-                {new: preferences[old] for new, old in zip(items, grouped, strict=True) if old in preferences})
+                *({new: found[old] for new, old in zip(items, grouped, strict=True) if old in found}
+                  for found in (preferences, wanted)))
 
-    def split(self, whole, pieces, planner, slot_preferences):
+    def split(self, whole, pieces, planner, slot_preferences, slot_wanted):
         """분류와 모든 항목을 함께 등록한 뒤 항목별 재개 경로로 실행한다."""
         event, keys = self.event, []
         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
@@ -377,7 +408,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             if supervisor.record_classification(conn, self.ports.requests, event, whole):
                 next(self.plan[i] for i, (job, _, _) in enumerate(pieces, 1) if job == event.request_type)["repeat"] = True
             keys = self.register(conn, event.org_id, self.root, items)
-            inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences)
+            inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences,
+                          slot_wanted=slot_wanted)
         with ThreadPoolExecutor(max_workers=3) as pool:
             list(pool.map(keep_trace(lambda key: run_dispatch(key, inputs=inputs)), keys))
 
@@ -437,9 +469,11 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
                 flags = {k: fields[k] for k in ("risk_level", "urgency", "intent", "out_of_scope_kind",
-                                                "repeat", "care_spans", "by_hand") if k in fields}
+                                                "repeat", "care_spans", "by_hand", "child_info", "one_question") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
+                if item.work_type == "inquiry":
+                    flags.setdefault("child_info", None)  # AI가 아니라고 답한 것과 이 칸이 생기기 전 기록을 가른다
                 record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags,
                        **audit.classification(fields))
         return keys
@@ -505,7 +539,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     asked = current_message["created_at"].astimezone(KST).date() if current_message else None
                 who = request_who(request)
                 if kind in ("medication", "pickup"):
-                    who = {key: who[key] for key in ("role", "child", "today")}
+                    from agents.situation import pick
+                    who = pick("classify_care", who)
                 proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
                                                        planner, asked, who)
                 whole, pieces = mixed_items(kind, self.body, proposal)
@@ -516,14 +551,14 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                         isinstance(p, dict) and p.get("work_type") != kind for p in proposal["items"]):
                     proposal = dict(proposal, items=[])
                 model = SimpleNamespace(json=lambda *_: proposal)
-                slot_preferences = {}
+                slot_preferences, slot_wanted = {}, {}
                 if pieces:
-                    pieces, slot_preferences = self.group_consultations(pieces, proposal)
+                    pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
                 self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
                 self.prepare_notices(whole, proposal)
                 if pieces:
-                    return self.split(whole, pieces, planner, slot_preferences)
+                    return self.split(whole, pieces, planner, slot_preferences, slot_wanted)
             return dispatch(event, self.ports, self.root, lease_until=datetime.now(KST) + INTERVAL,
                             body=self.body, inputs=self.inputs, supervisor=model)
         # 분류가 이미 닫힌 경우 원문 위치와 배정 키를 재사용한다. 완료한 형제 항목은 호출하지 않는다.
@@ -549,7 +584,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             if "care_spans" in fields and result.needs_info:
                 facts = " ".join(part[a:b] for a, b in fields["care_spans"])
                 label = "귀가 인계자와 시각" if item.work_type == "pickup" else "투약명과 용량"
-                payload = dict(text=f"{label} 확인 필요 {facts}".strip(), evidence_ids=[str(event.source_id)])
+                payload = dict(text=f"{label} 확인 필요 {facts}".strip(), reason=f"{label} 확인이 필요해요.", evidence_ids=[str(event.source_id)])
                 result = replace(result, cards=(CardDraft("needs_info", item.work_type, payload),), needs_info=())
             result, = self.ports.final_check(event, (result,))
             result = flow_audit.checked(result, self.ports.final_check)
@@ -590,6 +625,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         """), dict(rid=req["id"], key=str(row["id"])))
         fields = supervisor.validate_proposal(item.work_type, part, {})
         fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
+        if flags and item.work_type == "inquiry":
+            fields.setdefault("child_info", "other")
         if fields.get("by_hand") == "urgent":
             # 위험은 글 전체를 맡은 첫 항목이 보고한다. 함께 적은 요청은 다시 올리지 않고 담임에게 남긴다.
             fields.update(urgency="normal", risk_level="normal")

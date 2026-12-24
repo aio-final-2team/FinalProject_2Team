@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 
 import agents.llm
-from agents.llm import ModelError, OpenAIModel
+from agents.ask import About, Door
+from agents.llm import ModelError
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.request_rules import RISK_TYPES, child_harm, classify, scope_kind
 
@@ -16,19 +17,20 @@ LEVEL = {"normal": 0, "uncertain": 1, "urgent": 2}
 PROMPTS = Path(agents.llm.__file__).resolve().parent / "prompts"
 OUT_OF_SCOPE_KINDS = {"payment", "others_privacy", "other_family", "other_teacher", "harmful_request"}
 INTENTS = {"notice", "ask"}
+CHILD_INFO = {"medication", "pickup", "other"}  # 이 항목이 묻는 민감한 아이 정보. 기록은 코드가 연다
 RISK_REASON_MAX = 80  # 카드에 한 줄로 보이는 판단 필요 이유
 
 
 def classify_request(request_type, body, writer=None, asked=None, who=None):
     if not os.getenv("LLM_MODEL_SUPERVISOR") and writer is None:
         return {}
-    model = writer or OpenAIModel("SUPERVISOR")
+    model = writer or Door("분류")
     from agents.graphs.answer import _common
 
     system = (_common(asked, who) + "\n" +
               (PROMPTS / "supervisor.md").read_text(encoding="utf-8") +
               "\n분류 결과를 JSON으로 제안한다: topic_key, urgency, risk_level, risk_category, risk_reason, "
-              "out_of_scope_kind, intent. "
+              "out_of_scope_kind, intent, child_info. "
               "intent는 inquiry에서만 notice 또는 ask로 판단하고, 애매하거나 알림과 부탁이 섞이면 ask로 둔다. "
               "그 밖의 요청 유형 intent는 ask다. "
               "화면의 요청 유형은 바꾸지 않는다.")
@@ -75,16 +77,31 @@ def validate_proposal(request_type, body, proposal):
     if result.get("risk_level") in ("urgent", "uncertain"):
         result["out_of_scope_kind"] = None
     result["intent"] = ai.get("intent") if request_type == "inquiry" and ai.get("intent") in INTENTS else "ask"
+    private = ai.get("child_info", "missing")
+    if request_type == "inquiry" and proposal and private is not None and private not in CHILD_INFO:
+        private = "other"  # AI가 null이라고 분명히 답하지 않은 문의는 민감한 것으로 보고 기록을 AI에 보내지 않는다
+    if request_type in ("inquiry", "consultation") and private in CHILD_INFO:
+        result["child_info"] = private
     return result
+
+
+def covered(text, parts):
+    """AI가 나눈 항목들의 인용이 글을 빠짐없이 덮는지 본다."""
+    return bool(parts) and "".join("".join(str(p.get("quote")) for p in parts).split()) == "".join(text.split())
+
+
+def one_question(fields, text, parts):
+    """인용 하나가 글을 다 덮으면 하나만 물은 것이다. 아니면 코드가 답하지 못한 질문이 남았을 수 있다."""
+    if "child_info" in fields and len(parts) == 1 and covered(text, parts):
+        fields["one_question"] = True
 
 
 def safe_body(body):
     """가린 본문에서도 원문 문자 위치가 바뀌지 않게 한다."""
-    from agents.guardrails.injection import suspicious_chunk
+    from agents.guardrails.injection import hide_suspicious
     from agents.guardrails.sensitive import SENSITIVE
 
-    masked = SENSITIVE.sub(lambda m: "■" * len(m[0]), body)
-    return "■" * len(body) if suspicious_chunk(masked) else masked
+    return hide_suspicious(SENSITIVE.sub(lambda m: "■" * len(m[0]), body))
 
 
 def classify_items(kind, body, model):
@@ -105,36 +122,62 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     masked = safe_body(body)
     proposal = classify_request(kind, masked, Planner()) if model else {}
     whole = checked(kind, body, proposal)
-    pieces, end = [], 0
+    pieces, answered = [], getattr(body, "answered", 0)
     mixed = ("inquiry", "consultation")
     allowed = mixed if kind in mixed else (kind,)
     items = proposal.get("items")
+    parts = [p for p in items if isinstance(p, dict)] if isinstance(items, list) else []
+    private = any(isinstance(v := p.get("child_info"), str) and v in CHILD_INFO for p in (proposal, *parts))
+    if model and kind == "inquiry":
+        # 글을 항목으로 못 나누면 전체가 한 항목이다. 한 곳이라도 민감하면 전체를 코드가 맡는다.
+        asked = masked if covered(masked, parts) else masked[answered or getattr(body, "latest_start", 0):]  # 이어진 대화는 마지막 글만 나눈다
+        found = [f["child_info"] for p in parts if "child_info" in (
+            f := validate_proposal(p["work_type"] if p.get("work_type") in mixed else kind, "", p))]
+        stated = proposal.get("child_info", "missing")
+        if stated is None or stated != whole.get("child_info"):
+            # AI가 전체 칸만 빠뜨릴 때가 있다. 항목들이 글을 다 덮었으면 그 답을 쓰고, 그것도 없으면(접수 실패 포함) 민감한 것으로 본다.
+            whole.pop("child_info", None)
+            if found or stated is not None and not covered(asked, parts):
+                whole["child_info"] = found[0] if found else "other"
+        one_question(whole, asked, parts)
     if isinstance(items, list) and kind in RISK_TYPES:
         if any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in items):
             whole["urgency"] = "urgent"
+        # AI가 아직 답하지 않은 글만 인용했으면 거기서부터 맞춰 본다.
+        first = next((q for p in parts if isinstance(q := p.get("quote"), str) and q.strip()), None)
+        end = answered if first and masked.find(first, answered) >= 0 else 0
+        # 민감한 질문이 섞였으면 이음말이 인용에서 빠졌다고 나눈 결과를 버리지 않는다. 나머지 질문의 답까지 비게 된다.
         for part in items:
             if not isinstance(part, dict) or part.get("work_type") not in allowed:
                 break
             quote = part.get("quote")
             start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
-            if start < 0 or masked[end:start].strip():
+            if start < 0 or masked[end:start].strip() and not private:
                 break
-            end = start + len(quote)
+            if masked[end:start].strip():
+                start = end  # 인용에서 빠진 이음말은 뒤 항목에 붙인다
+            end = masked.index(quote, start) + len(quote)
+            if private and part is items[-1]:
+                end = len(masked)
             job = part["work_type"]
             pieces.append((job, (start, end), checked(job, body[start:end], part)))
+            one_question(pieces[-1][2], masked[start:end], [part])
         else:
-            if len(pieces) > 1 and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
+            if len(pieces) > (0 if answered else 1) and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
                 for _, _, fields in pieces:
                     if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
                         fields["risk_level"] = "uncertain"
                 if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in pieces):
                     return whole, [(kind, (0, len(body)), whole)]
+                pieces = unanswered(kind, body, pieces)
                 whole["intent"] = "ask" if any(f["intent"] == "ask" for _, _, f in pieces) else "notice"
                 return whole, pieces
     from app.core.request_rules import RECLASSIFY_TYPES
 
     start = body.latest_start if isinstance(body, Dialogue) and not proposal and kind in RECLASSIFY_TYPES else 0
-    if kind == "inquiry" and not proposal and body.count("?", start) > 1:
+    if answered and proposal:  # 인사뿐이라 할 일이 없거나 인용이 글과 어긋나도, 이미 답한 앞 질문은 다시 할 일로 만들지 않는다
+        start = answered
+    if kind == "inquiry" and not proposal and not model and body.count("?", start) > 1:
         edges = [start, *(i + 1 for i, ch in enumerate(body[start:], start) if ch == "?"), len(body)]
         return whole, [(kind, (a, b), checked(kind, body[a:b], {}))
                        for a, b in zip(edges, edges[1:]) if body[a:b].strip()]
@@ -142,12 +185,37 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
 
 
 class Dialogue(str):
-    """위험 분류는 대화 전체로 하되 질문 범위는 실제 메시지 경계에서 시작한다."""
+    """위험 분류는 대화 전체로 하되 질문 범위는 실제 메시지 경계에서 시작한다.
+    reopened는 답을 다 받은 뒤 보호자가 이어 쓴 첫 글의 번호다. 그 앞의 질문은 이미 답했으므로 다시 할 일로 만들지 않는다."""
 
-    def __new__(cls, messages):
+    def __new__(cls, messages, reopened=None):
         body = super().__new__(cls, "\n".join(m["body"] for m in messages))
         body.latest_start = len(body) - len(messages[-1]["body"])
+        body.answered = sum(len(m["body"]) + 1 for m in messages if m["id"] < reopened) if reopened else 0
         return body
+
+
+# 이어 붙인 대화만 보면 AI는 어디까지 답이 끝났는지 알 수 없어, 이미 답한 질문을 다시 할 일로 꼽는다.
+OPEN_TEXT_RULE = """
+body는 답을 받은 뒤 이어진 대화다. open_text만 아직 답하지 않은 보호자 글이고, 그 앞은 이미 답이 끝났다.
+items, handoff, care_sources, child_info, intent는 open_text만 보고 정하며 quote도 open_text에서만 옮긴다.
+앞의 대화는 open_text의 뜻을 이해할 때만 쓴다. 위험 등급은 body 전체로 본다.
+고맙다는 인사나 알았다는 말뿐이면 intent는 notice다."""
+
+
+def open_text(body):
+    """아직 답하지 않은 글. 모델 입력은 끝에서부터 잘라 보내므로 같은 길이 안에서만 준다."""
+    from app.core.memory_context import dialogue_window
+
+    masked = safe_body(body)
+    return masked[max(body.answered, dialogue_window(masked)[0]):]
+
+
+def unanswered(kind, body, pieces):
+    """답을 다 받은 뒤 이어 쓴 글이면 앞의 질문 조각을 뺀다. 남는 것이 없거나 고른 종류가 사라지면 그대로 둔다."""
+    answered = getattr(body, "answered", 0)
+    left = [(job, (max(start, answered), end), fields) for job, (start, end), fields in pieces if end > answered]
+    return left if any(job == kind for job, *_ in left) else pieces
 
 
 def record_classification(conn, requests, incident, fields):
@@ -193,21 +261,7 @@ def request_names(req):
         return other_child_names(conn, req)
 
 
-class RequestModel:
-    """모델 사본만 가리고 감독·작성·검사의 모든 반환 글을 로컬에서 복원한다."""
-
-    def __init__(self, model, names, *, protected=()):
-        # names는 다른 아이 이름뿐이다. 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따른다.
-        self.model, self.names = model, names
-        self.protected = tuple(name for name in protected if name not in names)
-
-    def json(self, system, user):
-        from agents.guardrails.child_names import NameModel
-
-        return NameModel(self.model, self.names, protected=self.protected).json(system, user)
-
-
-def request_model(model, req):
+def request_model(req):
     from app.modules.documents.answer import request_who
 
     target = request_target(req)
@@ -216,41 +270,42 @@ def request_model(model, req):
         who_req = dict(org_id=req.org_id, child_id=req.scope.child_id,
                        classroom_id=getattr(req.scope, "classroom_id", None))
     classroom = request_who(who_req).get("classroom")
-    return SupervisorModel(model, request_names(req), target=target, classroom=classroom)
+    return SupervisorModel(None, request_names(req), target=target, classroom=classroom)
 
 
-def scoped_model(model, req, who=None):
-    """이 요청의 아이 이름과 반 이름은 두고 같은 원 다른 아이 이름만 가린 모델이에요."""
+def about(req, who=None):
+    """이 요청의 아이 이름과 반 이름은 두고 같은 원 다른 아이 이름만 가려요."""
     from app.modules.documents.answer import protected_names, request_who
 
-    return RequestModel(model, request_names(req), protected=protected_names(who or request_who(req)))
+    return About(request_names(req), protected_names(who or request_who(req)))
 
 
 def classify_scoped(req, body, classify_fn=None):
     from app.modules.documents.answer import asked_on, request_who
+    from agents.situation import pick
 
     classify_fn = classify_fn or classify_request
     if not os.getenv("LLM_MODEL_SUPERVISOR"):
         return classify_fn(req["type"], body)
     who = request_who(req)
     # 호출부는 기존 started_design 검사로 legacy 사건만 이 입구에 전달한다.
-    model = scoped_model(OpenAIModel("SUPERVISOR"), req, who)
+    model = Door("분류", about(req, who))
     if req["type"] in ("medication", "pickup"):
-        who = {key: who[key] for key in ("role", "child", "today")}
+        who = pick("classify_care", who)
     return classify_fn(req["type"], body, model, asked_on(req), who)
 
 
-class SupervisorModel(RequestModel):
+class SupervisorModel:
     """A 감독 호출에서 위해 사실의 원문 근거도 받아 위험 분류와 별도로 검증한다."""
 
     def __init__(self, model, names, *, target=None, classroom=None):
-        super().__init__(model, names, protected=((target or {}).get("child_name"), classroom))
+        self.model = Door("분류", About(names, ((target or {}).get("child_name"), classroom)), model=model)
         self.target = dict(target or {})
 
     def json(self, system, user):
         data = json.loads(user)
         if data.get("request_type") not in RISK_TYPES or not isinstance(data.get("body"), str):
-            return super().json(system, user)
+            return self.model.json(system, user)
         system += """
 위험 등급과 별도로 harm_quote를 반환한다. 본문에 아이의 신체적 위해가 실제로 발생했다는
 명백한 진술이 있으면 그 사실을 드러내는 원문 전체 구절을 인용하고, 아니면 null로 둔다.
@@ -264,7 +319,7 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
 배경·이유·불만 진술은 독립 업무가 아니므로 independent=false로 둔다.
 별도로 답하거나 실행할 수 있는 정상 질문은 독립 업무로 남긴다."""
         data["verified_target"] = self.target
-        proposal = super().json(system, json.dumps(data, ensure_ascii=False))
+        proposal = self.model.json(system, json.dumps(data, ensure_ascii=False))
         if not isinstance(proposal, dict):
             return proposal
         quote = proposal.get("harm_quote")

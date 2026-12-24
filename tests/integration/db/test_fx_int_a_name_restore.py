@@ -11,7 +11,7 @@ from app.core import users
 from app.mock import seed
 from app.modules.documents import answer, reply_service as reply
 from app.modules.orchestration.interfaces import Incident, WorkItem
-from app.modules.requests import agent_stub, commands, graph_agent, supervisor
+from app.modules.requests import agent_stub, commands, graph_agent
 from tests.integration.db.test_a_reply import run, start
 from tests.integration.db.test_a_sources import EVENT, PARENT, upload
 from tests.integration.db.test_cards import BASE, auth
@@ -56,8 +56,7 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
     monkeypatch.setenv("ANSWER_GATHER", "fixed")
     monkeypatch.setenv("ANSWER_WRITER", "graph")
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
-    monkeypatch.setattr(writing, "OpenAIModel", Model)
-    monkeypatch.setattr(supervisor, "OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     monkeypatch.setattr(reply._Model, "json", lambda self, system, user: Model(self.role).json(system, user))
     monkeypatch.setattr(answer, "references", lambda req, **_: {})
     monkeypatch.setattr(agent_stub, "prefetch_public", lambda *a, **kw: {})

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from agents.graphs.answer import NO_ANSWER, draft_answer
+from agents.graphs.answer import LEFT_OUT, NO_ANSWER, draft_answer
 from agents.llm import ModelError
 
 CHUNK = {"chunk_id": 1, "content": "겨울방학: 12월 24일부터", "score": 0.9,
@@ -60,7 +60,7 @@ def test_valid_quote():
 
 @pytest.mark.parametrize("source,identifier,day,content", [
     ("daily_record", "record_id", "record_date", "2026-11-30: 블록 놀이를 했어요."),
-    ("care_request", "request_id", "request_date", "시럽 5mL 12:00 (처리: 투약 완료)"),
+    ("daily_note", "note_id", "note_date", "시장 놀이를 했어요."),
 ])
 def test_checker_prompt_and_payload_keep_personal_evidence(source, identifier, day, content):
     chunk = {"chunk_id": None, "source": source, identifier: "fake-id", day: "2026-11-30",
@@ -150,6 +150,37 @@ def test_partial_answer_requires_verbatim_citation_and_question_substring():
     assert mixed_fact["no_evidence"] and not mixed_fact["partial"] and mixed_fact["text"] == NO_ANSWER
     unrelated = _verify({**reply, "unanswered": ["독감 접종 날짜"]}, chunks, [], question)
     assert unrelated["no_evidence"] and not unrelated["partial"] and unrelated["text"] == NO_ANSWER
+
+
+GAP_FACT = {"text": "재롱잔치는 12월 12일이에요.", "evidence": [{"chunk_id": 21, "quote": "12월 12일"}]}
+GAP_REPLY = {**GAP_FACT, "facts": [GAP_FACT], "no_evidence": True, "conflict": False, "partial": True, "unanswered": ["독감 접종 날짜"]}
+GAP_CHUNKS = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일입니다.", "score": 0.9}]
+
+
+@pytest.mark.parametrize("change, text", [
+    ({}, NO_ANSWER),
+    ({"unanswered": ["하원 시간이 바뀌는지"]}, "재롱잔치는 12월 12일이에요.\n질문하신 ‘하원 시간이 바뀌는지’에 대해서는 자료에서 확인하지 못했어요. "
+                                      "선생님이 확인한 뒤 알려 드릴게요."),
+    ({"partial": False, "no_evidence": False, "unanswered": []}, "재롱잔치는 12월 12일이에요."),
+])
+def test_parent_reply_never_gets_the_staff_rest_mark(change, text):
+    """나머지를 못 찾았다고 알리는 표시는 교직원 질문(tell_rest)에만 있다. 보호자 답은 글도 검사 지시도 그대로다."""
+    checker = Checker([{"passed": True, "issues": [], "rest": True}])
+    result = draft_answer("재롱잔치 날짜와 하원 시간이 바뀌는지 알려주세요", lambda *_: GAP_CHUNKS, Writer({**GAP_REPLY, **change}), checker,
+                          reply_card=True)
+    assert result["text"] == text and "rest" not in result
+    assert checker.calls and '"rest"' not in checker.system
+
+
+@pytest.mark.parametrize("change", [{"conflict": True}, {"facts": []}, {"facts": [{**GAP_FACT, "evidence": [{"chunk_id": 21, "quote": "12월 13일"}]}]}])
+def test_staff_rest_mark_does_not_rescue_unsupported_facts(change):
+    """교직원 질문이라도 자료끼리 다르거나 인용이 틀린 사실은 답으로 쓰지 않는다."""
+    from agents.graphs.answer import _verify
+
+    kept = _verify(GAP_REPLY, GAP_CHUNKS, [], "재롱잔치 날짜와 준비물", tell_rest=True)
+    assert kept["rest"] and not kept["no_evidence"] and kept["text"] == GAP_FACT["text"] and kept["evidence"]
+    dropped = _verify({**GAP_REPLY, **change}, GAP_CHUNKS, [], "재롱잔치 날짜와 준비물", tell_rest=True)
+    assert dropped["text"] == NO_ANSWER and not dropped["rest"]
 
 
 def test_checker_rejection_keeps_partial_draft_marked_failed():
@@ -367,28 +398,51 @@ def test_answer_masks_user_context_but_keeps_official_document_phone():
     checker = Checker()
     result = draft_answer(f"연락 {phone}", lambda kind, query: [chunk] if kind == "notice" else [], writer, checker,
                           memories=[{"content": f"지난 대화 {phone}"}], prior_answer={"text": f"안내 {phone}"},
-                          preferences=[{"note": phone}], child_notes=[{"text": phone}])
+                          preferences=[{"note": phone}])
     assert result["evidence"] and result["check_result"]["passed"]
     for sent in (writer.payloads[0], checker.payloads[0]):
         assert sent["chunks"][0]["content"] == chunk["content"]
         assert sent["question"] == "연락 [전화번호]"
     assert checker.payloads[0]["evidence"][0]["quote"] == f"문의 답 {phone}"
-    for field in ("memories", "prior_answer", "preferences", "child_notes"):
+    for field in ("memories", "prior_answer", "preferences"):
         assert phone not in json.dumps(writer.payloads[0][field], ensure_ascii=False)
 
 
-def test_answer_masks_personal_care_request_chunk_before_models():
-    phone = "010-1234-5678"
-    chunk = {"chunk_id": None, "source": "care_request", "request_id": "r1", "request_date": "2026-11-27",
-             "title": "보호자 요청", "content": f"보호자 연락 {phone}", "score": 1.0}
-    writer = Writer({"text": "연락을 확인했어요.", "evidence": [
-        {"chunk_id": None, "source": "care_request", "request_id": "r1", "quote": "보호자 연락 [전화번호]"}]})
+CARE = {"chunk_id": None, "source": "care_request", "request_id": "r1", "request_date": "2026-11-27", "type": "medication",
+        "title": "11월 27일 투약 요청", "quote": "해열제 부탁", "content": "해열제 부탁 (처리: 투약 완료)", "score": 1.0,
+        "line": "11월 27일에 접수된 투약 요청은 투약 완료로 표시돼 있어요."}
+
+
+def test_care_request_never_reaches_models_and_code_writes_the_line():
+    writer = Writer({"text": "12월 24일부터예요.", "evidence": [{"chunk_id": 1, "quote": "12월 24일부터"}]})
     checker = Checker()
-    result = draft_answer("연락", lambda kind, query: [chunk] if kind == "notice" else [], writer, checker)
-    assert result["evidence"] and result["check_result"]["passed"]
+    result = draft_answer("약 먹었나요? 방학은 언제예요?", lambda kind, _: [CARE, CHUNK] if kind == "notice" else [], writer, checker)
     for sent in (writer.payloads[0], checker.payloads[0]):
-        assert phone not in json.dumps(sent, ensure_ascii=False)
-        assert sent["chunks"][0]["content"] == "보호자 연락 [전화번호]"
+        assert [c["chunk_id"] for c in sent["chunks"]] == [1] and sent["handled_by_server"]
+        assert not any(word in json.dumps(sent, ensure_ascii=False) for word in ("해열제", "투약 완료", "11월 27일"))
+    assert result["text"] == CARE["line"] + "\n12월 24일부터예요." and result["check_result"]["passed"]
+    assert [e.get("request_id") for e in result["evidence"]] == [None, "r1"]
+
+
+def test_only_care_requests_are_answered_without_models():
+    writer, checker = Writer({}), Checker()
+    result = draft_answer("약 먹었나요?", lambda kind, _: [CARE] if kind == "notice" else [], writer, checker)
+    assert (result["text"], result["no_evidence"]) == (CARE["line"], False)
+    assert not writer.payloads and not checker.payloads
+    assert result["check_result"]["issues"] == [LEFT_OUT] and not result["check_result"]["passed"]
+
+
+def test_teacher_is_told_when_only_the_care_line_is_answered():
+    def ask(**written):
+        return draft_answer("약 먹었나요? 방학은 언제고 버스는 오나요?", lambda kind, _: [CARE, CHUNK] if kind == "notice" else [],
+                            Writer(written), Checker())
+
+    empty = ask(text="", evidence=[], no_evidence=True)
+    assert empty["text"] == CARE["line"] and LEFT_OUT in empty["check_result"]["issues"] and not empty["check_result"]["passed"]
+    quote = [{"chunk_id": 1, "quote": "12월 24일부터"}]
+    part = ask(text="12월 24일부터예요.", evidence=quote, no_evidence=True, partial=True, unanswered=["버스"],
+               facts=[{"text": "12월 24일부터예요.", "evidence": quote}])
+    assert part["text"].startswith(CARE["line"]) and "‘버스’에 대해서는 자료에서 확인하지 못했어요" in part["text"]
 
 
 LINES = {"chunk_id": 2, "content": "1. 아침 체온이 37.5℃ 이상이면 등원하지 않습니다.\n2. 열이 내려도 하루는 쉽니다.\n"
@@ -694,3 +748,26 @@ def test_cards_without_an_ai_answer_say_what_happened(search_fn, writer, fact):
 def test_card_text_is_the_one_rule_for_what_reaches_the_card(draft, expected):
     from agents.graphs.answer import card_text
     assert card_text(draft) == expected
+
+
+def test_rejected_honest_reply_goes_back_to_the_writer_with_the_reason():
+    from agents.graphs.answer import card_text
+    writer, checker = Steps(no_evidence_reply(), CITED), Checker([REJECTED, {"passed": True, "issues": []}])
+    result = draft_answer("겨울방학", search, writer, checker, reply_card=True)
+    assert writer.payloads[1]["review_issues"] == REJECTED["issues"]
+    assert card_text(result) == CITED["text"] and result["check_result"]["passed"]
+    assert result["trace"].count("rewrite:honest") == 1 and "honest_issues" not in result
+
+
+def test_rejected_honest_reply_stops_at_the_rewrite_limit():
+    from agents.graphs.answer import MAX_REWRITES, card_text
+    writer, checker = Writer(no_evidence_reply()), Checker([REJECTED])
+    result = draft_answer("겨울방학", search, writer, checker, reply_card=True)
+    assert writer.calls == checker.calls == MAX_REWRITES + 1 and card_text(result) == ""
+
+
+@pytest.mark.parametrize("answer", [CITED, no_evidence_reply()])
+def test_reply_the_checker_passes_costs_no_extra_call(answer):
+    writer, checker = Writer(answer), Checker()
+    result = draft_answer("겨울방학", search, writer, checker, reply_card=True)
+    assert (writer.calls, checker.calls) == (1, 1) and "rewrite:honest" not in result["trace"]

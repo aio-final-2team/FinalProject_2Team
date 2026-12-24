@@ -4,10 +4,12 @@ import json
 import os
 from hashlib import sha256
 from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
-from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import mask_sensitive
-from agents.llm import OpenAIModel, model_call
+from agents.ask import About, ask
+from agents.llm import model_call
 
 FIXTURES = Path(__file__).resolve().parents[1] / "data/fixtures/kg-demo-01/consult_audio"
 PROMPTS = Path(__file__).with_name("prompts")
@@ -34,7 +36,7 @@ def transcribe(path, *, stub):
         return call.transcript(response)
 
 
-def summarize(transcript, *, stub, day, names=()):
+def summarize(transcript, *, stub, day, names=(), who=None, model=None):
     if stub:
         scripts = json.loads((FIXTURES / "scripts.json").read_text())
         for script in scripts:
@@ -42,7 +44,11 @@ def summarize(transcript, *, stub, day, names=()):
             if transcript == mask_sensitive(expected):
                 return script["summary_stub"]
         raise ValueError("등록되지 않은 시험 대본이에요.")
-    system = (PROMPTS / "common.md").read_text().replace("{today}", day.isoformat())
+    from agents.situation import lines, pick
+    context = pick("consultation", who)
+    context["today"] = context.get("today") or datetime.now(ZoneInfo("Asia/Seoul")).date()
+    system = (PROMPTS / "common.md").read_text().replace("- 오늘: {today}", "\n".join(
+        lines(context, event_day=day, event_label="상담한 날")))
     system += "\n" + (PROMPTS / "consultations.md").read_text()
-    return NameModel(OpenAIModel("DOCUMENT"), names).json(system, json.dumps({
-        "transcript": mask_sensitive(transcript), "untrusted_data_fields": ["transcript"]}, ensure_ascii=False))
+    about = About(names, (context.get("child"), context.get("classroom")))
+    return ask("상담 요약", system, {"transcript": mask_sensitive(transcript), "untrusted_data_fields": ["transcript"]}, about, model=model)

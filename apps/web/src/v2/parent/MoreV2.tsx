@@ -1,0 +1,234 @@
+import { setTheme, useTheme } from "@/app/theme";
+/* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
+   전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router";
+import { useSession } from "@/app/session";
+import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
+import { usePushOpen } from "@/app/usePushOpen";
+import { kstDate, kstDay, useCalendar } from "@/api/staff";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
+import { nameI } from "@/domain/notes";
+import { Av, BackTop, Ic } from "./ParentV2Layout";
+import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
+import { BState } from "./BState";
+import { SchedRow, mergeEvents } from "./Todo";
+
+type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
+
+export function AllV2() {
+  const { child } = useChild();
+  const room = child?.classroom_name ?? undefined;
+  const { consult } = useTodayRequests();
+  const booking = useTodayBooking(consult?.id);
+  const [q, setQ] = useState("");
+  const next = (useCalendar(kstDate(0), kstDate(30)).data ?? [])[0];
+  const name = child ? nameI(child.display_name) : "우리 아이";
+  const groups = useMemo(() => {
+    const g: { name: string; rows: Row[] }[] = [
+      { name, rows: [
+        { to: "/parent/consultations", ic: "tConsult", t: "상담", d: booking ? `오늘 ${hm(booking.booking.period.start)} 예약 있음` : undefined },
+        { to: "/parent/all/care-history", ic: "tMed", t: "투약·귀가 기록", d: "지난 요청과 처리 결과" },
+        ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "등하원 버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
+        { to: "/parent/child", ic: "photo", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
+      ] },
+      { name: "원", rows: [
+        { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "가정통신문에서 나온 날짜" },
+        { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
+      ] },
+      { name: "설정", rows: [
+        { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
+        { to: "/consents", ic: "shield", t: "보호자 동의 내역" },
+        { to: "/parent/all/me", ic: "person", t: "내 정보", d: "계정 관리 · 로그아웃" },
+      ] },
+    ];
+    const k = q.trim();
+    return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows })).filter((x) => x.rows.length);
+  }, [q, name, booking, next]);
+
+  return (
+    <>
+      <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+        <div><h1 className="ttl">전체</h1>{child && <p className="sub">{[`${name} 보호자`, room].filter(Boolean).join(" · ")}</p>}</div>
+        <label className="search" role="search">{Ic.search}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기능 이름으로 찾기 (예: 일정, 동의)" aria-label="기능 찾기" style={{ flex: 1, border: 0, outline: 0, background: "transparent", font: "inherit", color: "var(--ink)", minWidth: 0 }} /></label>
+      </header>
+      <main className="body">
+        {groups.map((g) => (
+          <section key={g.name} className="grp">
+            <p className="sec">{g.name}</p>
+            <div className="card flush">
+              <div className="list">
+                {g.rows.map((r) => <Link key={r.to} className="li" to={r.to}><span className={`ibx${r.tone ? ` ${r.tone}` : ""}`} aria-hidden="true">{Ic[r.ic]}</span><div className="grow"><p className="t">{r.t}</p>{r.d && <p className="d">{r.d}</p>}</div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>)}
+              </div>
+            </div>
+          </section>
+        ))}
+        {!groups.length && <p className="small" style={{ textAlign: "center" }}>'{q.trim()}'에 맞는 기능이 없어요.</p>}
+      </main>
+    </>
+  );
+}
+
+const TONE: Record<string, string> = { note_sent: "c5", note_corrected: "c5", bus_arriving: "c3" };
+
+/* 12/23 알림(벤치마킹: iOS 알림 묶음·토스 알림함). 학부모 알림은 모두 바로 오고(기획서 F2), 화면에서만 날짜별로 묶는다.
+   - 같은 날 버스 도착 알림은 한 줄로 합쳐 시각만 나열한다.
+   - 투약·귀가·요청 처리 알림은 합치지 않고 한 건씩(진행 상황은 홈 두 칸, 알림은 '선생님이 처리했어요' 결과). */
+type Line = { n: Notification; unread: boolean; times?: string[] };
+function lines(items: Notification[]): Line[] {
+  const out: Line[] = [];
+  let busLine: Line | undefined;
+  for (const n of items) {
+    if (n.kind === "bus_arriving") {
+      if (!busLine) { busLine = { n, unread: !n.read_at, times: [] }; out.push(busLine); }
+      busLine.times!.push(hm(n.deliver_after));
+      if (!n.read_at) busLine.unread = true;
+      continue;
+    }
+    const last = out[out.length - 1];
+    if (last && !last.times && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "")) { if (!n.read_at) last.unread = true; continue; }
+    out.push({ n, unread: !n.read_at });
+  }
+  return out;
+}
+const dayTitle = (d: string) => d === kstDate(0) ? "오늘" : d === kstDate(-1) ? "어제" : `${md(d)} (${"일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()]})`;
+
+export function AlertsV2() {
+  const list = useNotifications();
+  const read = useReadNotification();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const { pick } = useChild();
+  const items = list.data?.items ?? [];
+  const day = (n: Notification) => kstDay(n.deliver_after);
+  const groups: { d: string; items: Notification[] }[] = [];
+  for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }
+  /* 눌렀을 때 갈 곳. 갈 곳이 없는 알림(얼굴 확인 알림 같은)은 null이고 눌리는 것처럼 보이지 않게 칸만 그린다 */
+  const where = (n: Notification): string | null =>
+    n.kind === "consultation_starting" && n.request_id ? `/parent/consultations/${n.request_id}/room` /* 곧 시작: 화상이면 들어가는 방, 대면이면 시간·장소 */
+    : n.kind === "class_photo_published" ? "/parent/child"
+    : n.kind === "join_approved" ? "/parent/home"
+    : n.request_id ? `/parent/requests/${n.request_id}`
+    : n.subject_type === "daily_note" || n.kind.startsWith("note_") ? `/parent/notes/${day(n)}`
+    : n.kind === "bus_arriving" ? "/parent/bus"
+    /* 요청·알림장에 매이지 않은 알림은 그 소식이 있는 피드로 보낸다 */
+    : n.kind === "feed_comment" ? "/parent/feed?tab=neighborhood"
+    : n.kind.startsWith("class_meetup") ? "/parent/feed?tab=meetup"
+    : null;
+  const go = (l: Line) => {
+    const n = l.n;
+    if (l.times) items.filter((x) => x.kind === "bus_arriving" && day(x) === day(n) && !x.read_at).forEach((x) => read.mutate(x.id));
+    else if (!n.read_at) read.mutate(n.id);
+    const to = where(n);
+    if (!to) return;
+    if (n.kind === "class_photo_published" && n.subject_type === "child" && n.subject_id) pick(n.subject_id); /* 아이가 둘이면 그 사진의 아이 앨범으로 */
+    /* 알림장은 그 알림장의 아이와 날짜로 연다. 지난 알림장을 고친 알림은 받은 날과 알림장 날짜가 다르고, 아이가 둘이면 고른 아이의 것이 아닐 수 있다 */
+    if (to.startsWith("/parent/notes/") && n.subject_id) {
+      void findNote(qc, n.subject_id, day(n)).then((hit) => { if (hit) pick(hit.child_id); nav(hit ? `/parent/notes/${hit.note_date}` : to); });
+      return;
+    }
+    nav(to);
+  };
+  usePushOpen(list, (n) => go({ n, unread: !n.read_at }));
+  const title = (n: Notification) => n.kind === "note_sent" ? "알림장이 왔어요" : n.kind === "bus_arriving" ? "버스 도착 알림" : n.title;
+  return (
+    <>
+      <BackTop to="/parent/home" label="홈" title="알림" />
+      <main className="body">
+        {list.isPending ? <div className="skel" /> : list.isError ? (
+          <BState face="sorry"><h3>알림을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => list.refetch()}>다시 불러오기</button></BState>
+        ) : !groups.length ? <BState face="guide"><h3>아직 받은 알림이 없어요</h3></BState> : groups.map((g) => (
+          <section key={g.d} className="pweek">
+            <p className="pweek-t">{dayTitle(g.d)}</p>
+            <div className="card rlist">
+              {lines(g.items).map((l) => {
+                const Row = where(l.n) ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
+                return (
+                  <Row key={l.n.id} {...(Row === "button" ? { type: "button" as const } : { style: { cursor: "default" } })} className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
+                    <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
+                    <span className="rmain">
+                      <b>{title(l.n)}</b>
+                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    {l.unread ? <span className="unread" aria-label="읽지 않음" /> : <span />}
+                  </Row>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </main>
+    </>
+  );
+}
+
+/** 원 일정(12/23 벤치마킹: Google·Apple 캘린더 목록): 달별로 묶고, 줄은 날짜·제목·남은 날. 출처는 맨 아래 한 줄로 모은다 */
+export function ScheduleV2() {
+  const cal = useCalendar(kstDate(0), kstDate(30));
+  const items = mergeEvents(cal.data ?? []);
+  const thisYear = kstDate(0).slice(0, 4);
+  const months: { key: string; title: string; items: typeof items }[] = [];
+  for (const e of items) {
+    const key = e.date.slice(0, 7);
+    let m = months.find((x) => x.key === key);
+    if (!m) { m = { key, title: `${key.slice(0, 4) === thisYear ? "" : `${key.slice(0, 4)}년 `}${Number(key.slice(5, 7))}월`, items: [] }; months.push(m); }
+    m.items.push(e);
+  }
+  return (
+    <>
+      <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일" />
+      <main className="body">
+        {cal.isPending ? <div className="skel" /> : cal.isError ? (
+          <BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></BState>
+        ) : items.length === 0 ? (
+          <BState face="guide"><h3>앞으로 30일 안에 잡힌 원 일정이 없어요</h3></BState>
+        ) : (
+          <>
+            {months.map((m) => (
+              <section key={m.key} className="pweek">
+                <p className="pweek-t">{m.title}</p>
+                <div className="card rlist pnotes">
+                  {m.items.map((e) => <SchedRow key={`${e.date}-${e.title}`} e={e} />)}
+                </div>
+              </section>
+            ))}
+            <p className="small" style={{ textAlign: "center", margin: "4px 0 0" }}>가정통신문에서 찾은 날짜예요</p>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+
+/** 내 정보: 선생님 '알림 설정 · 내 정보'(MeV2)와 같은 구성. 알림 받는 시간 API는 교직원 전용이라 학부모에는 없다 */
+export function MeV2() {
+  const { theme } = useTheme();
+  const { user, signOut } = useSession();
+  const nav = useNavigate();
+  const { child, kids } = useChild();
+  const room = child?.classroom_name ?? undefined;
+  const who = child ? `${nameI(child.display_name)} 보호자` : "보호자";
+  return (
+    <>
+      <BackTop to="/parent/all" label="전체" title="내 정보" />
+      <main className="body">
+        <section className="card" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Av name={user?.display_name ?? who} />
+          <div style={{ minWidth: 0 }}>
+            <h3>{user?.display_name ?? who}</h3>
+            <p className="small" style={{ margin: 0 }}>{[user?.display_name && user.display_name !== who ? who : "보호자", room, kids.length > 1 ? `아이 ${kids.length}명` : null].filter(Boolean).join(" · ")}</p>
+          </div>
+        </section>
+        <div className="card flush">
+          <div className="list">
+            <Link className="li" to="/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+            <Link className="li" to="/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+            <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>
+          </div>
+        </div>
+        <button type="button" className="btn ghost" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
+      </main>
+    </>
+  );
+}

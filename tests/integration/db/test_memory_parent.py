@@ -3,7 +3,7 @@ import json
 from datetime import datetime
 from types import SimpleNamespace
 from sqlalchemy import text
-from agents.graphs import answer, daily_note
+from agents.graphs import daily_note
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.mock import seed
@@ -24,43 +24,41 @@ def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch):
             assert c.scalar(text("SELECT count(*) FROM approvals")) == 1
             assert c.scalar(text("SELECT count(*) FROM requests WHERE status='sent_or_booked'")) == 1
         return {'candidates':[CARE,PREF]}
-    monkeypatch.setattr(memories,'OpenAIModel',lambda role: SimpleNamespace(json=extract))
+    monkeypatch.setattr("agents.ask.OpenAIModel",lambda role: SimpleNamespace(json=extract))
     card,_,_=create_card(db_client, CARE['content']+' '+PREF['content'])
     approve(db_client,card,'approve')
     assert len(calls)==1 and 'parent_body' in calls[0]
     seen=[]
     monkeypatch.setenv('ANSWER_WRITER','graph')
-    monkeypatch.setattr(answer,'OpenAIModel',lambda role: SimpleNamespace(json=lambda s,u: seen.append((role,json.loads(u))) or
+    monkeypatch.setattr("agents.ask.OpenAIModel",lambda role: SimpleNamespace(json=lambda s,u: seen.append((role,json.loads(u))) or
                         ({'text':'','evidence':[]} if role=='DOCUMENT' else {'passed':True,'issues':[]})))
     state={'request_id':card['request_id'],'parallel':{'chunks':[],'memories':[]}}
     draft=graph_agent._write_request(state)['draft']
-    assert seen[-1][1]['child_notes']==[] and seen[-1][1]['preferences'][0]['content']==PREF['content']
+    assert seen[-1][1]['preferences'][0]['content']==PREF['content']
     entry={'id':'[TEST]','org_id':seed.ORG,'classroom_id':seed.CLASS_STAR,'author_id':seed.TEACHER,
            'note_date':datetime.now(KST).date(),'child_memos':[],'activities':'[TEST] 놀이','supplies':''}
     with transaction() as c:
         payload=_payload(c,entry)
-        assert all(child['care_notes']==[] for child in payload['children'])
         c.execute(text("UPDATE memories SET confirm_status='confirmed',confirmed_at=now() WHERE kind='care_note'"))
     graph_agent._write_request(state)
-    assert seen[-1][1]['child_notes']==[CARE]
+    assert 'child_notes' not in seen[-1][1] and CARE['content'] not in json.dumps(
+        {k:v for k,v in seen[-1][1].items() if k!='question'},ensure_ascii=False)
     graph_agent._check_request({**state,'draft':draft})
     assert all(key not in seen[-1][1] for key in ('preferences','child_notes','memories'))
     with transaction() as c:
         payload=_payload(c,entry)
     own=next(x for x in payload['children'] if x['child_id']==str(seed.CHILD))
-    assert own['care_notes']==[CARE]
-    assert all(x['care_notes']==[] for x in payload['children'] if x!=own)
+    assert CARE['content'] not in json.dumps(payload,ensure_ascii=False)
     model=SimpleNamespace(json=lambda s,u: seen.append(('daily',json.loads(u))) or {'child':'','checks':[]})
     daily_note.write(model,payload,own,[])
-    assert seen[-1][1]['care_notes']==[CARE]
     daily_note.review(model,payload,own,[])
-    assert 'care_notes' not in seen[-1][1]
+    assert all('care_notes' not in sent and CARE['content'] not in str(sent) for _,sent in seen[-2:])
 
 
 def test_memory_parent_disabled_and_failure_use_fallback_without_changing_request(db_client, monkeypatch):
     """[TEST] 모델 없음·실패 대역: 낱말 후보를 같은 선으로 저장하고, 요청 상태는 그대로예요."""
     monkeypatch.setenv('LLM_MODEL_MEMORY','')
-    monkeypatch.setattr(memories,'OpenAIModel',lambda role: (_ for _ in ()).throw(RuntimeError('[TEST] fail')))
+    monkeypatch.setattr("agents.ask.OpenAIModel",lambda role: (_ for _ in ()).throw(RuntimeError('[TEST] fail')))
     care='[TEST] 평소 낮잠 전에 책을 읽어 줘요.'
     card,_,_=create_card(db_client,care)
     approve(db_client,card,'approve')
@@ -81,7 +79,7 @@ def test_memory_parent_model_is_asked_without_keywords_and_may_answer_none(db_cl
     """[TEST] 낱말이 없어도 동의가 있으면 기억 AI에 묻고, AI가 0개라 하면 대역 낱말로 덮지 않아요."""
     monkeypatch.setenv('LLM_MODEL_MEMORY','fake-memory')
     calls=[]
-    monkeypatch.setattr(memories,'OpenAIModel',lambda role: SimpleNamespace(
+    monkeypatch.setattr("agents.ask.OpenAIModel",lambda role: SimpleNamespace(
         json=lambda s,u: calls.append(json.loads(u)) or {'candidates':[]}))
     card,_,_=create_card(db_client,'[TEST] 준비물 알려 주세요. '+CARE['content'])
     approve(db_client,card,'approve')
@@ -136,11 +134,15 @@ def test_consultation_time_ai_value_reaches_slot_search(seeded_db,monkeypatch):
     req=save('db',[PREF])
     monkeypatch.setenv('LLM_MODEL_SUPERVISOR','fake-model')
     texts,seen=[],[]
-    monkeypatch.setattr(slots,'OpenAIModel',lambda role,timeout=None,retry_delays=None: SimpleNamespace(
+    monkeypatch.setattr("agents.ask.OpenAIModel",lambda role,timeout=None,retry_delays=None: SimpleNamespace(
         json=lambda s,u: texts.append(json.loads(u)['text']) or {'weekdays':[3],'part_of_day':'pm'}))
     monkeypatch.setattr(slots,'find_consult_slots',lambda *a,**kw: seen.append(kw['preference']) or [])
     with transaction() as c:
-        slots.propose_slots(c,{**req,'body':'[TEST] 목요일 느지막이 뵙고 싶어요.'},{'id':None},seed.TEACHER)
+        asked={**req,'body':'[TEST] 목요일 느지막이 뵙고 싶어요.'}
+        body=slots.wish_text(c,asked)
+    wish=slots.read_preference(body,datetime.now(KST))
+    with transaction() as c:
+        slots.propose_slots(c,asked,{'id':None},seed.TEACHER,explicit=wish)
     assert texts==['[TEST] 목요일 느지막이 뵙고 싶어요.'] and seen[-1]=={'weekdays':[3],'part_of_day':'pm'}
 
 
@@ -158,7 +160,7 @@ def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_clie
         old = next(m for m in payload["existing"] if m["kind"] == "preference")
         return {"candidates": [dict(NEW_PREF, replaces=old["id"])]}
 
-    monkeypatch.setattr(memories, "OpenAIModel", lambda role: SimpleNamespace(json=extract))
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=extract))
     first, _, _ = create_card(db_client, CARE["content"] + " " + PREF["content"])
     approve(db_client, first, "approve")
     second, _, _ = create_card(db_client, NEW_PREF["content"])
@@ -168,7 +170,7 @@ def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_clie
     assert all(set(m) == {"id", "kind", "content"} for m in inputs[1]["existing"])
     seen = []
     monkeypatch.setenv("ANSWER_WRITER", "graph")
-    monkeypatch.setattr(answer, "OpenAIModel", lambda role: SimpleNamespace(
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(
         json=lambda s, u: seen.append(json.loads(u)) or {"text": "", "evidence": []}))
     graph_agent._write_request({"request_id": second["request_id"], "parallel": {"chunks": []}})
     assert [m["content"] for m in seen[0]["preferences"]] == [NEW_PREF["content"]]

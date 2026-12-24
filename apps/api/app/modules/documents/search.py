@@ -17,11 +17,12 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from agents.graphs.missed_reads import MEANING, missed, missed_reads
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
-from . import embedding
+from . import audience, embedding
 
 DOC_TYPES = ("notice", "schedule", "menu", "policy", "consult_timetable")
 # 낱말 끝에 붙는 조사·어미. 긴 것부터 떼요
@@ -70,12 +71,12 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
 
 
 def query_vector(query, *, strict=False):
-    if not embedding.enabled():
+    if not embedding.enabled() or MEANING in (missed_reads.get() or ()):
         return None
     vectors = embedding.embed([query])
     if vectors and len(vectors[0]) == 1024:
         return "[" + ",".join(map(str, vectors[0])) + "]"
-    if strict:
+    if not missed(MEANING) and strict:
         raise RuntimeError("문서 검색 벡터를 만들지 못했어요")
 
 
@@ -123,7 +124,9 @@ def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=No
     params = dict(ids=ids, org=org_id, types=list(types), today=today, parent=parent, allowed_classes=allowed_classes,
                   classroom=str(classroom_id) if classroom_id else None, vector=vector, version=embedding.VERSION)
     rows = connection.execute(text(sql + (" FOR SHARE OF d, ch" if lock else "")), params).mappings().all()
-    return [row for row in rows if not suspicious_chunk(row["content"])]
+    rows = [row for row in rows if not suspicious_chunk(row["content"])]
+    # 사람이 확인한 문장별 대상이 있으면 이 아이에게 해당하는지를 코드가 사실로 붙인다. 조각은 빼지 않는다.
+    return audience.annotate(connection, org_id, classroom_id, rows)
 
 
 def rank(rows, query, today, top_k, allowed_chunk_ids=None):
@@ -136,7 +139,8 @@ def rank(rows, query, today, top_k, allowed_chunk_ids=None):
         value = round(0.5 * lexical + 0.5 * max(0.0, row["vector_score"]), 3) if row["vector_score"] is not None else lexical
         if value > 0:
             ranked.append({key: row[key] for key in ("chunk_id", "document_title", "location", "effective_from", "content")}
-                          | {"location": row["location"] or "본문", "score": value})
+                          | {"location": row["location"] or "본문", "score": value}
+                          | ({"audience_lines": row["audience_lines"]} if row.get("audience_lines") else {}))
     def order(row):
         # 점수가 같으면 지금 시행 중인 문서, 제목·위치에 낱말이 있는 조각, 낱말이 더 많이 나오는 조각, 새 판 순서
         heads = sum((w in row["document_title"]) + (w in row["location"]) for w in words)

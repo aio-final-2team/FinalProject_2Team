@@ -136,7 +136,7 @@ def day_view(photos, face_rows):
 
 
 def check_no_children(photo, face_rows):
-    if photo["status"] == "processing" or face_rows:
+    if photo["status"] in ("processing", "failed") or face_rows:
         raise ApiError(409, "INVALID_TRANSITION", problem="정리가 끝나고 얼굴을 찾지 못한 사진만 확인할 수 있어요.")
 
 
@@ -220,10 +220,16 @@ def nobody_left(face_rows, hidden):
     return not tagged - hidden and (bool(tagged) or any(erased(f) for f in face_rows))
 
 
+def receivers(photo, face_rows, children, hidden=()):
+    """이 사진을 받을 (보호자, 아이) 짝이에요. 가정 목록(can_receive)과 사진 알림이 같은 판정을 써요."""
+    if photo["status"] != "published":
+        return set()
+    return {(guardian, f["child_id"]) for f in face_rows if f["child_id"] in children and f["child_id"] not in hidden
+            for guardian in children[f["child_id"]]["guardian_ids"]}
+
+
 def can_receive(user, photo, face_rows, children, hidden=()):
-    return photo["status"] == "published" and any(
-        f["child_id"] in children and f["child_id"] not in hidden
-        and user.id in children[f["child_id"]]["guardian_ids"] for f in face_rows)
+    return any(guardian == user.id for guardian, _ in receivers(photo, face_rows, children, hidden))
 
 
 def eligible(child_id, photo, children, consented):

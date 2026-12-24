@@ -7,7 +7,8 @@ from app.core.schedule import KST
 
 ENDING = "consultation_ending"
 DELAYED = "consultation_delayed"
-KINDS = (ENDING, DELAYED)
+STARTING = "consultation_starting"
+KINDS = (ENDING, DELAYED, STARTING)
 # 지금 상담이 길어진다는 안내. 저장하는 알림 종류는 DELAYED 그대로이고 키·제목·문구만 달라요.
 EXTENDED = "consultation_extended"
 
@@ -54,6 +55,9 @@ def alerts(bookings, now):
     for booking in bookings:
         if booking["status"] != "confirmed" or booking["end"] <= now:
             continue
+        # 시작 10분 전(그보다 늦게 잡혔으면 바로) 한 번. 키에 시작 시각이 있어 시간이 바뀌면 새로 가요.
+        if now < booking["start"] <= now + timedelta(minutes=10):
+            yield booking, STARTING, booking["start"]
         if booking["start"] <= now and booking["end"] - timedelta(minutes=10) <= now:
             yield booking, ENDING, None
         if booking["start"] <= now and booking["expected_end_at"]:
@@ -64,6 +68,8 @@ def alerts(bookings, now):
 
 
 def message(booking, kind, candidates, *, parent=False):
+    if kind == STARTING:
+        return f"{booking['start'].astimezone(KST):%H:%M}에 상담이 시작돼요."
     if kind == EXTENDED:
         return f"지금 상담이 예정보다 길어져 {booking['end'].astimezone(KST):%m/%d %H:%M}쯤 끝날 예정이에요."
     if kind == ENDING and parent:

@@ -43,6 +43,11 @@ class EventReview(BaseModel):
     conflicts: list[dict]
 
 
+class ReviewPreparation(BaseModel):
+    summaries: list[str] = Field(description="이전에 확정한 상담 요약")
+    observations: list[str] = Field(description="요즘 관찰 기록")
+
+
 class StaffReview(BaseModel):
     id: UUID
     version: int
@@ -53,8 +58,14 @@ class StaffReview(BaseModel):
     missing_fields: list[Literal["previous_record", "observation"]] = Field(
         default_factory=list, exclude_if=lambda value: not value,
         description="상담 준비의 빈 입력 코드(현재 예약 담임만). 원문은 포함하지 않아요")
+    preparation: ReviewPreparation | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="상담 준비로 모은 자료(현재 예약 담임만). 다른 아이 이름과 번호는 가려요")
     child_name: str | None = None
     request_preview: str | None = Field(default=None, description="접수 글의 맡은 구간 또는 정정 초안 첫 줄을 가린 뒤 40자로 자른 요지")
+    reason_note: str | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="담당이 남긴 확인 이유. 내부 코드·보호자 글·답장 초안은 빼고 다른 아이 이름과 번호는 가려요")
     event_check: EventReview | None = Field(default=None, description="행사 점검 또는 정정 안내의 원 통신문과 충돌 정보")
 
 

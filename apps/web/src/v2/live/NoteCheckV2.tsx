@@ -31,6 +31,8 @@ export default function NoteCheckV2() {
   const location = useLocation();
   const [pick, setPick] = useState<string | null>(() => (location.state as { noteId?: string } | null)?.noteId ?? null);
   const [edit, setEdit] = useState<string[] | null>(null);
+  const [unsaved, setUnsaved] = useState<{ childId: string; body: string } | null>(null); /* 알림장에는 들어갔지만 오늘 기록에 못 남긴 글 */
+  const [newMemo, setNewMemo] = useState(""); /* 초안을 못 만든 아이처럼 아이 메모 줄이 없을 때 새로 쓰는 글 */
   const [err, setErr] = useState("");
   const [undo, setUndo] = useState<Record<string, true>>({});
   if (q.isLoading) return <NotesHeader />;
@@ -51,7 +53,17 @@ export default function NoteCheckV2() {
     { label: "반 활동만", count: commonOnly },
   ];
   const kid = (id: string) => kids.data?.find((k) => k.id === id);
-  const patch = async (n: Note, body: Record<string, unknown>) => {
+  /* 알림장 저장은 그대로 두고, 기록이 실패하면 알려서 다시 남기게 한다 */
+  const keepRecord = async (r: { childId: string; body: string }) => {
+    try {
+      await api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: r.childId, body: r.body, note_date: today }) });
+      setUnsaved(null);
+      void qc.invalidateQueries({ queryKey: ["v2-day-records"] });
+    } catch {
+      setUnsaved(r);
+    }
+  };
+  const patch = async (n: Note, body: Record<string, unknown>, memo?: string) => {
     if (saving.current) return;
     saving.current = true;
     setPending(true);
@@ -61,6 +73,9 @@ export default function NoteCheckV2() {
       qc.setQueryData<NotePage>(queryKey, replaceNote(note));
       setPick(null);
       setEdit(null);
+      setNewMemo("");
+      /* 새로 쓴 아이 글은 오늘 기록에도 남긴다. 그래야 초안을 다시 만들 때 사라지지 않는다(옛 화면과 같음) */
+      if (memo) void keepRecord({ childId: n.child_id, body: memo });
       void qc.invalidateQueries({ queryKey });
     } catch {
       setErr("저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
@@ -83,6 +98,14 @@ export default function NoteCheckV2() {
   const shown = (n: Note) => {
     const fx = fixesOf(n).filter((f) => !undo[f.c.id]);
     return n.content.items.map((l, i) => fx.find((f) => f.at === i)?.c.sentence ?? l.value);
+  };
+  const hasChild = (n: Note) => n.content.items.some((l) => l.key === "child");
+  const openEdit = (n: Note) => { setNewMemo(""); setEdit(shown(n)); };
+  /* 고친 줄에 더해, 새로 쓴 아이 메모는 반 공통 줄 바로 뒤에 아이 메모 줄로 넣는다(옛 화면과 같은 자리) */
+  const editedItems = (n: Note, vals: string[], memo: string) => {
+    const lines = n.content.items.map((l, i) => ({ ...l, value: vals[i].trim() }));
+    const text = memo.trim();
+    return text && !hasChild(n) ? [...lines.slice(0, 1), { key: "child" as const, label: "아이 메모", value: text, source: { type: "teacher_input" as const } }, ...lines.slice(1)] : lines;
   };
   const total = notes.length;
   const ready = total > 0 && left.length === 0 && !q.isError;
@@ -108,6 +131,12 @@ export default function NoteCheckV2() {
               </div>
             );
           })}
+          {edit && !hasChild(cur) && (
+            <div className="col" style={{ gap: 6, borderTop: ".5px solid var(--sep)", paddingTop: 10 }}>
+              <div className="chips"><span className="chip">아이 메모</span><span className="cap">오늘 {kid(cur.child_id)?.display_name ?? "아이"} 이야기를 직접 써 주세요</span></div>
+              <EditField label="아이 메모 쓰기" value={newMemo} onChange={setNewMemo} />
+            </div>
+          )}
           {cur.open_checks.length > 1 && (
             <ul className="col" aria-label="추가 확인 사유" style={{ gap: 4 }}>
               {cur.open_checks.slice(1).map((check) => <li key={check.id} className="cap">{check.problem}</li>)}
@@ -119,12 +148,12 @@ export default function NoteCheckV2() {
     {err && <p className="cap" style={{ color: "var(--ink)" }}>{err}</p>}
     {edit ? (
       <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn gray f1" onClick={() => setEdit(null)}>취소</button>
-        <button type="button" className={`btn pri f1${edit.some((v) => !v.trim()) ? " off" : ""}`} style={{ flex: 2 }} disabled={pending || edit.some((v) => !v.trim())} onClick={() => patch(cur, { content: { items: cur.content.items.map((l, i) => ({ ...l, value: edit[i].trim() })) } })}>고친 대로 저장</button>
+        <button type="button" className="btn gray f1" onClick={() => { setEdit(null); setNewMemo(""); }}>취소</button>
+        <button type="button" className={`btn pri f1${edit.some((v) => !v.trim()) ? " off" : ""}`} style={{ flex: 2 }} disabled={pending || edit.some((v) => !v.trim())} onClick={() => patch(cur, { content: { items: editedItems(cur, edit, newMemo) } }, !hasChild(cur) ? newMemo.trim() : undefined)}>고친 대로 저장</button>
       </div>
     ) : (
       <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn gray f1" onClick={() => setEdit(shown(cur))}>고치기</button>
+        <button type="button" className="btn gray f1" onClick={() => openEdit(cur)}>{!hasChild(cur) && cur.open_checks.some((c) => c.kind === "draft_failed") ? "아이 이야기 쓰기" : "고치기"}</button>
         <button type="button" className="btn pri f1" style={{ flex: 2 }} disabled={pending} onClick={() => { const v = shown(cur); patch(cur, v.some((x, i) => x !== cur.content.items[i].value) ? { content: { items: cur.content.items.map((l, i) => ({ ...l, value: v[i] })) } } : {}); }}>확인했어요</button>
       </div>
     )}
@@ -135,6 +164,13 @@ export default function NoteCheckV2() {
       <NotesHeader back={loadInputId(cls, today) || notes.some((note) => note.input_id) ? { to: "/teacher/notes?step=activity", label: "초안 다시 만들기" } : undefined} />
       <main className="main bb">
         <NoteSteps at={3} />
+        {unsaved && (
+          <section className="card" role="alert">
+            <p className="t" style={{ fontWeight: 700 }}>오늘 기록에는 못 남겼어요</p>
+            <p className="cap">쓴 글은 알림장에 저장했어요. 오늘 기록에 없으면 초안을 다시 만들 때 이 글이 빠져요.</p>
+            <button type="button" className="btn" onClick={() => void keepRecord(unsaved)}>다시 남기기</button>
+          </section>
+        )}
         {q.isError && <Empty title="알림장을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
         {left.length > 0 && (
           <>
@@ -156,7 +192,7 @@ export default function NoteCheckV2() {
             <section className="card flush" aria-label="아이별 확인 사유"><div className="list">
               {left.map((n) => (
                 <div key={n.id}>
-                  <button type="button" className="li" aria-expanded={n.id === pick} disabled={pending} style={{ width: "100%", textAlign: "left" }} onClick={() => { setPick(n.id === pick ? null : n.id); setEdit(null); }}>
+                  <button type="button" className="li" aria-expanded={n.id === pick} disabled={pending} style={{ width: "100%", textAlign: "left" }} onClick={() => { setPick(n.id === pick ? null : n.id); setEdit(null); setNewMemo(""); }}>
                     <Face name={kid(n.child_id)?.display_name ?? "?"} photo={kid(n.child_id)?.profile_photo} size={32} />
                     <div className="f1" style={{ minWidth: 0 }}>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>

@@ -7,6 +7,7 @@ AI가 인자를 어떻게 적어도 다른 집 자료를 부를 수 없어요. �
 
 from datetime import date, datetime, timedelta
 
+from agents.graphs import missed_reads
 from app.core.schedule import KST
 
 DOC_TYPES = ("notice", "schedule", "menu", "policy")
@@ -22,6 +23,15 @@ CHILD_TOOLS = {
     "child_records": "담임이 이 아이에 대해 그날 남긴 관찰 기록(놀이·친구 관계·식사·낮잠·몸 상태 메모). 날마다 최근 3개",
     "daily_notes": "그날 이 아이 보호자에게 실제로 보낸 알림장(오늘 하루·식사·준비물·아이 메모 줄)",
     "care": "그날 이 아이 보호자가 낸 투약·귀가 요청 글과 처리 상태(선생님 확인 대기·확인 완료·투약 완료·인계 완료·반려·취소)",
+}
+
+STAFF_TASKS = {
+    "today": "원 달력에서 오늘 날짜에 잡힌 일정의 제목. 오늘 하루만 나온다",
+    "left": "이 선생님이 확인할 받은함 글 전부(문의·민원·상담 요청)와 그 건수, 긴급 건수",
+    "notes": "이 반 아이들의 오늘 알림장 초안. 확인이 필요한 아이, 보낼 준비가 된 수, 보낸 수가 나온다",
+    "consult": "받은함 글 가운데 상담 요청과 상담 기록만",
+    "care": "보호자가 이 앱으로 보낸 투약(약 먹일 아이)과 귀가(누가 몇 시에 데리러 오는지) 요청 가운데 아직 안 끝난 것. "
+            "받은함과 알림장에는 안 나온다",
 }
 
 
@@ -70,13 +80,29 @@ class StaffToolbox:
 
     def __init__(self, search):
         self.search = search
+        self.searched, self.opened = False, set()
+
+    @property
+    def tasks(self):
+        """AI가 업무 카드만 골랐을 때 열 카드예요. 자료도 찾았으면 비워서 자료로 답하게 해요."""
+        return [] if self.searched else [task for task in STAFF_TASKS if task in self.opened]
 
     def specs(self):
-        return [documents_spec(DOC_TYPES)]
+        cards = "; ".join(f"{task}={shows}" for task, shows in STAFF_TASKS.items())
+        return [documents_spec(DOC_TYPES),
+                {"name": "open_task", "description": "이 앱에 지금 쌓여 있는 선생님 업무를 카드로 보여 줘요. 원이 올린 자료의 내용은 나오지 않아요.",
+                 "args": {"task": f"카드 하나. {cards}"}}]
 
     def call(self, name, args):
+        if name == "open_task":
+            _check_keys(args, ("task",))
+            if args["task"] not in list(STAFF_TASKS):
+                raise ValueError(f"task는 {'|'.join(STAFF_TASKS)} 중 하나예요")
+            self.opened.add(args["task"])
+            return []
         if name != "documents":
             raise ValueError("없는 도구예요")
+        self.searched = True
         return self.search(*_doc_args(args, DOC_TYPES))
 
 
@@ -92,6 +118,7 @@ class RequestToolbox:
         self.doc_types = allowed_doc_types(req["type"])
         self.child = req["type"] == "inquiry" and bool(req.get("child_id"))
         self.law_failed = set()
+        self.care_days = set()  # 투약·귀가를 물은 날. 요청이 없어도 코드가 없다고 답한다
 
     @property
     def law_unchecked(self):
@@ -151,14 +178,16 @@ class RequestToolbox:
                                            classroom_id=self.req["classroom_id"], top_k=8)["chunks"]
         if name == "forecast" and self.req["type"] == "inquiry":
             day = self._day(args, *self._forecast_days())
-            chunk = public_sources.legacy_source(public_sources.stored_forecast, self.req["org_id"], day)
+            chunk = public_sources.legacy_source(public_sources.stored_forecast, self.req["org_id"], day,
+                                                 name=missed_reads.FORECAST)
             return [{k: v for k, v in chunk.items() if k != "quote"}] if chunk else []
         if name == "law_article" and self.req["type"] == "complaint":
             _check_keys(args, ("key",))
             key, keys = args["key"], public_sources.law_topics()
             if not isinstance(key, str) or key not in keys:
                 raise ValueError(f"key는 {'|'.join(keys)} 중 하나예요")
-            chunk = public_sources.legacy_source(public_sources.stored_law, self.req["org_id"], key)
+            chunk = public_sources.legacy_source(public_sources.stored_law, self.req["org_id"], key,
+                                                 name=missed_reads.LAW)
             if chunk is None:
                 self.law_failed.add(key)
                 return []
@@ -171,4 +200,5 @@ class RequestToolbox:
             return source.record_chunks(self.req, [day])
         if name == "daily_notes":
             return source.sent_note_chunks(self.req, day, day)
+        self.care_days.add(day)
         return source.care_request_chunks(self.req, day)

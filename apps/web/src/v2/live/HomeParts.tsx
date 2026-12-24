@@ -4,10 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
+import { careOrder, careTimeOf, careWhen } from "./CareV2";
 import { Chev } from "./Icons";
 import { Face, dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
+import { isLate } from "./careClock";
 
 /**
  * 우리 반 홈의 데이터 부분(12/18 설계 1번).
@@ -16,9 +18,8 @@ import RecordSheet from "./RecordSheet";
  * - 아이들: GET /classrooms/{id}/children. 챙길 일(투약·하원·상담)이 있는 아이가 앞, 두 줄(10명)까지, 'N명 ›'으로 전체.
  */
 const TYPE = { medication: "투약", pickup: "하원" } as const;
-const timeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
 const openCare = (items?: CareItem[]) =>
-  (items ?? []).filter((c) => c.status === "received" || c.status === "assigned").sort((a, b) => (timeOf(a) ?? "99").localeCompare(timeOf(b) ?? "99"));
+  (items ?? []).filter((c) => c.status === "received" || c.status === "assigned").sort((a, b) => careOrder(a) - careOrder(b)); /* 12/23 오늘 케어 화면과 같은 순서 */
 
 export function HomeHeader({ actions }: { actions: React.ReactNode }) {
   const user = useSession().user;
@@ -32,18 +33,19 @@ export function HomeHeader({ actions }: { actions: React.ReactNode }) {
 }
 
 export function HomeCare() {
-  const care = useCareRequests(useClassId());
+  const care = useCareRequests(useClassId(), false, true);
   const open = openCare(care.data);
-  if (!open.length) return null;
 
   return (
     <section className="card">
-      <div className="sh"><h2>오늘 케어</h2><Link to="/teacher/care" className="lk">전체 {open.length}<Chev /></Link></div>
-      <div className="care">
+      <div className="sh"><h2>오늘 케어</h2><Link to="/teacher/care" className="lk">{open.length ? `전체 ${open.length}` : "오늘 케어 보기"}<Chev /></Link></div>
+      {care.isError && <div className="row" role="alert"><p className="fn">최신 요청을 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void care.refetch()}>다시 불러오기</button></div>}
+      {!open.length && !care.isError && <p className="fn">{care.isPending ? "요청을 불러오고 있어요." : "지금 챙길 투약·귀가 요청이 없어요."}</p>}
+      {open.length > 0 && <div className="care">
         {open.slice(0, 3).map((c, i) => (
-          <div key={c.id} className={i === 0 ? "on" : ""}><b>{timeOf(c) ?? "오늘"}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
+          <div key={c.id} className={i === 0 ? "on" : ""}><b style={careWhen(c).length > 6 ? { fontSize: 14 } : undefined}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
         ))}
-      </div>
+      </div>}
     </section>
   );
 }

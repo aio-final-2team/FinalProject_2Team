@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
 import { Face, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
+import { partialLine, saveEach } from "./saveEach";
 import { useSheetBack } from "@/components/useSheetBack";
 
 /**
@@ -16,7 +17,7 @@ import { useSheetBack } from "@/components/useSheetBack";
  */
 type Rec = { child_id: string };
 
-export default function RecordSheet({ preset = [], onClose, start = "rec" }: { preset?: string[]; onClose: () => void; start?: "rec" | "photo" }) {
+export default function RecordSheet({ preset = [], onClose, start = "rec", date }: { preset?: string[]; onClose: () => void; start?: "rec" | "photo"; date?: string }) {
   useSheetBack(true, onClose);
   const [tab, setTab] = useState(start);
   const nav = useNavigate();
@@ -32,13 +33,22 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
   const has = new Set((recs.data ?? []).map((r) => r.child_id));
   const list = [...(kids.data ?? [])].sort((a, b) => Number(has.has(a.id)) - Number(has.has(b.id)));
   const drafted = (notes.data ?? []).length > 0;
+  /* 이번 글로 저장된 아이 수(못 한 아이만 다시 눌러도 이어서 센다)와 못 한 아이 */
+  const [total, setTotal] = useState(0);
+  const [missed, setMissed] = useState<string[]>([]);
+  const nameOf = (id: string) => kids.data?.find((k) => k.id === id)?.display_name ?? "아이";
   const save = useMutation({
-    /* 저장된 아이는 바로 고른 목록에서 뺀다. 중간에 실패해도 다시 누르면 남은 아이만 저장한다 */
-    mutationFn: async () => { for (const id of pick) { await api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: id, body: text.trim(), note_date: today }) }); setPick((a) => a.filter((x) => x !== id)); } return pick.length; },
-    onSuccess: (n) => { setSaved(n); setText(""); setPick(preset); },
+    /* 한 아이가 실패해도 나머지는 저장한다. 저장된 아이는 고른 목록에서 빼서, 다시 누르면 못 한 아이만 저장한다 */
+    mutationFn: () => saveEach(pick, (id) => api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: id, body: text.trim(), note_date: today }) })),
+    onSuccess: ({ done, failed }) => {
+      const n = total + done.length;
+      setMissed(failed);
+      if (failed.length) { setTotal(n); setPick(failed); return; }
+      setSaved(n); setTotal(0); setText(""); setPick(preset);
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ["v2-day-records"] }),
   });
-  const { day, upload } = useClassPhotos(cls, today);
+  const { upload } = useClassPhotos(cls, date ?? today);
   const file = useRef<HTMLInputElement>(null);
   const [up, setUp] = useState(0);
   /* 12/22 사진 올리기(캔버스 V2T09Pick 느낌): 폰 선택 창에서 고른 뒤 시트 안에서 큰 미리보기 + 번호 격자로 고르고 [N장 올리기].
@@ -67,7 +77,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
   };
   const send = () => {
     const fs = onList.map((x) => x.f);
-    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); nav("/teacher/photos/faces?return=upload", { replace: true }); onClose(); } });
+    upload.mutate(fs, { onSuccess: () => { shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); setUp((n) => n + fs.length); nav(`/teacher/photos${date && date !== today ? `?date=${date}` : ""}`, { replace: true }); onClose(); /* 12/23 올린 뒤엔 사진 화면(집)으로, 확인은 거기서 */ } });
   };
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
@@ -79,7 +89,6 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <p className="hl dp" style={{ fontSize: 20 }}>{tab === "photo" ? "사진 올리기" : "기록 남기기"}</p>
-            {tab === "photo" && <p className="cap num">1 / 5 · 사진 올리기</p>}
           </div>
           <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
@@ -110,8 +119,8 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
         <label htmlFor="observation-record" className="cap" style={{ fontWeight: 700, color: "var(--ink)" }}>관찰한 일을 적어 주세요</label>
         <textarea id="observation-record" className="srch" style={{ flex: "none", minHeight: 96, padding: 12, resize: "vertical", color: "var(--ink)", fontSize: 15 }} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setSaved(0); }} placeholder="예: 블록 탑이 무너지자 다시 쌓자고 했어요." aria-label="관찰 기록" />
         <p className="cap" role="status" style={saved ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{saved ? `${saved}명 저장했어요` : drafted ? "이미 만든 오늘 알림장에는 추가되지 않아요." : "보거나 들은 행동을 중심으로 적어 주세요."}</p>
-        {save.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>기록을 저장하지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.</p>}
-        <button type="button" className="b1" style={{ flex: "none" }} disabled={!pick.length || !text.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "저장하는 중" : !pick.length ? "아이를 먼저 골라 주세요" : pick.length > 1 ? `${pick.length}명 기록 저장` : "기록 저장"}</button>
+        {missed.length > 0 && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{partialLine(total, missed.map(nameOf))}</p>}
+        <button type="button" className="b1" style={{ flex: "none" }} disabled={!pick.length || !text.trim() || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "저장하는 중" : !pick.length ? "아이를 먼저 골라 주세요" : missed.length ? `못 한 ${pick.length}명 다시 저장` : pick.length > 1 ? `${pick.length}명 기록 저장` : "기록 저장"}</button>
           </>
         ) : (
           <>
@@ -121,7 +130,6 @@ export default function RecordSheet({ preset = [], onClose, start = "rec" }: { p
                   <span>+ 사진 고르기<br /><span className="cap" style={{ fontWeight: 400 }}>한 번에 20장까지</span></span>
                 </button>
                 <p className="cap" role="status" style={up ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{up ? `${up}장 올렸어요` : "보내기 전엔 가정에 보이지 않아요."}</p>
-                <Link to="/teacher/photos" replace className="btn" style={{ flex: "none", height: 48 }} onClick={onClose}>사진 보기{day.data?.items.length ? ` · ${day.data.items.length}장` : ""}</Link>
               </>
             ) : (
               <>

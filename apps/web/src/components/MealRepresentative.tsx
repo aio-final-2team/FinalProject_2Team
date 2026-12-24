@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { usePhotoUrl } from "@/api/feed";
 import { useMealPhoto } from "@/api/mealPhotos";
+import { useSheetBack } from "@/components/useSheetBack";
 
 /** 식단표 점심 아래 급식 참고 사진. 서버(API 76·77)가 주는 사진만 보여 주고, 없으면 아무것도 그리지 않는다 */
 export function MealRepresentative({ date }: { date: string }) {
   const meal = useMealPhoto(date).data;
   const src = usePhotoUrl(meal?.file_url ?? "").data;
   const [open, setOpen] = useState(false);
+  useSheetBack(open, () => setOpen(false));
   if (!meal || !src) return null;
   const label = "급식 참고 사진";
   return (

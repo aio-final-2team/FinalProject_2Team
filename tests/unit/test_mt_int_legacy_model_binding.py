@@ -9,9 +9,8 @@ from app.modules.documents import answer, reply_service
 from app.modules.requests import supervisor
 
 
-@pytest.mark.parametrize("writer", ["given", "missing"])
 @pytest.mark.parametrize("gather", ["fixed", "agent"])
-def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monkeypatch, gather, writer):
+def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monkeypatch, gather):
     from app.modules.documents.tools import RequestToolbox
 
     question = "[TEST] 하늘이가 노을에게 준비물을 알려 주나요?"
@@ -35,7 +34,7 @@ def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monk
             return dict(text=chunk["content"], evidence=[dict(chunk_id=7, quote=chunk["content"])])
 
     monkeypatch.setenv("ANSWER_GATHER", gather)
-    monkeypatch.setattr(writing, "OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     monkeypatch.setattr(answer, "search_documents", lambda *a, **kw: dict(chunks=[source]))
     monkeypatch.setattr(answer, "references", lambda _: dict(memories=[dict(content="노을에게 알려요")]))
     monkeypatch.setattr(answer, "request_who", lambda _: dict(child="하늘이"))
@@ -47,15 +46,7 @@ def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monk
     req = dict(type="inquiry", requester_id="parent", org_id="org", classroom_id="room", child_id=None,
                body=question)
 
-    if writer == "missing":
-        # [TEST] 기록 래퍼 안쪽의 주입된 본체를 writer·checker 없이 불러 기본 모델 경로를 시험해요.
-        bound = []
-        monkeypatch.setattr(reply_service, "draft_run", lambda *_: lambda func: bound.append(func) or func)
-        reply_service.legacy_answer(req)
-        calls.clear()
-        result = bound[-1](req, forecast=None)
-    else:
-        result = reply_service.legacy_answer(req)
+    result = reply_service.legacy_answer(req)
 
     assert result["check_result"]["passed"]
     assert result["text"] == content and result["evidence"][0]["quote"] == content
@@ -65,4 +56,3 @@ def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monk
         assert "하늘이" in data["question"]
     assert req["body"] == question and source["content"] == content
     assert answer.answer_for_request is original_answer and writing.draft_answer is original_draft
-    assert writing.OpenAIModel is Model

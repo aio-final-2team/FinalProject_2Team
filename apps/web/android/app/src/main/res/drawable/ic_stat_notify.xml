@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 상태바 작은 알림 아이콘: 안드로이드가 흰색 실루엣만 쓴다. 유치온 얼굴(둥근 몸에 눈 둘, 웃는 입)을 뚫어 그렸다 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,2.5 C17.2,2.5 21.5,6.7 21.5,12 C21.5,17.3 17.2,21.5 12,21.5 C6.8,21.5 2.5,17.3 2.5,12 C2.5,6.7 6.8,2.5 12,2.5 Z M9,9.7 C8.3,9.7 7.7,10.3 7.7,11 C7.7,11.7 8.3,12.3 9,12.3 C9.7,12.3 10.3,11.7 10.3,11 C10.3,10.3 9.7,9.7 9,9.7 Z M15,9.7 C14.3,9.7 13.7,10.3 13.7,11 C13.7,11.7 14.3,12.3 15,12.3 C15.7,12.3 16.3,11.7 16.3,11 C16.3,10.3 15.7,9.7 15,9.7 Z M7.8,14.2 C9,17 15,17 16.2,14.2 C14.4,15.6 9.6,15.6 7.8,14.2 Z" />
+</vector>

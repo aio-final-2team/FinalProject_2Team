@@ -28,12 +28,12 @@ def account_backend(request, monkeypatch):
             connection.execute(text("DELETE FROM accounts"))
             connection.execute(text("DELETE FROM phone_verifications"))
         from app.core import users
-        from app.modules.accounts import accounts
+        from app.modules.accounts import accounts, refresh_tokens
         from app.modules.consents import consents
     else:
-        from app.mock import accounts, consents
+        from app.mock import accounts, consents, refresh_tokens
         users = store
-    for name, value in (("accounts", accounts), ("users", users), ("consents", consents)):
+    for name, value in (("accounts", accounts), ("users", users), ("consents", consents), ("refresh_tokens", refresh_tokens)):
         monkeypatch.setattr(backend, name, value)
     return request.param
 
@@ -282,7 +282,7 @@ def test_refresh_legacy_login_renews_expiry_and_can_be_reused(client, monkeypatc
     assert body["refresh_token"] != first["refresh_token"]
     assert datetime.fromisoformat(body["refresh_expires_at"]) > datetime.fromisoformat(first["refresh_expires_at"])
     claims = jwt.decode(body["refresh_token"], settings.jwt_secret, algorithms=["HS256"])
-    assert set(claims) == {"sub", "ver", "kind", "iat", "exp"}
+    assert set(claims) == {"sub", "ver", "kind", "iat", "exp", "jti", "fam"}
     assert claims["kind"] == "refresh" and claims["exp"] - claims["iat"] == settings.jwt_refresh_ttl_days * 86400
     assert datetime.fromisoformat(body["refresh_expires_at"]).timestamp() == claims["exp"]
     headers = {"Authorization": "Bearer " + body["access_token"]}

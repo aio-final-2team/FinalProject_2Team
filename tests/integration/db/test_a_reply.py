@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import text
 
 from agents.graphs.role_tools import Toolbox
+from agents.llm import OpenAIModel
 from app.core import users
 from app.mock import seed
 from app.modules.cards import commands as cards
@@ -35,12 +36,17 @@ def start(conn, kind="inquiry", body=QUESTION):
     return req["id"]
 
 
+def only_supervisor(fake):
+    """감독만 가짜로 바꾸고 자료 찾기·답 쓰기·답 검사는 그대로 둔다."""
+    return lambda role, **options: fake if role == "SUPERVISOR" else OpenAIModel(role, **options)
+
+
 def run_all(engine, rid, supervisor=None):
     """복합 글은 분류 뒤 항목마다 따로 실행된다. 결과는 저장된 검토와 카드로 확인한다."""
     with engine.connect() as conn:
         root = next(r for r in dispatches(conn, rid) if r["seq"] is None and r["status"] == "open")
     with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
-            patch.object(entry, "OpenAIModel", return_value=supervisor):
+            patch("agents.ask.OpenAIModel", side_effect=only_supervisor(supervisor)):
         entry.run_dispatch(root["id"])
 
 
@@ -59,7 +65,7 @@ def run(engine, rid, supervisor=None):
     with patch.object(entry._Run, "execute", capture), patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
         if supervisor:
             with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
-                    patch.object(entry, "OpenAIModel", return_value=supervisor):
+                    patch("agents.ask.OpenAIModel", side_effect=only_supervisor(supervisor)):
                 entry.run_dispatch(root["id"])
         else:
             entry.run_dispatch(root["id"])
@@ -187,6 +193,33 @@ def test_new_input_during_writing_discards_old_version(seeded_db, monkeypatch):
     with seeded_db.connect() as conn:
         assert commands.get_request(conn, ORG, rid)["risk_level"] == "urgent"
         assert conn.scalars(text("SELECT kind FROM cards WHERE request_id=:id"), dict(id=rid)).all() == ["director_report"]
+
+
+def test_follow_up_after_answer_starts_from_the_new_message(seeded_db):
+    """답을 다 받고 이어 쓴 글은 앞 질문을 다시 할 일로 만들지 않아요. 답을 기다리는 동안 더 쓴 글은 모두 할 일이에요."""
+    def body(rid):
+        with seeded_db.connect() as conn:
+            event = SimpleNamespace(org_id=ORG, source_id=rid, input_version=conn.scalar(text(
+                "SELECT max(id) FROM request_messages WHERE request_id=:id AND sender_id=:parent"), dict(id=rid, parent=seed.PARENT)))
+            return entry._request(conn, event)[1]
+
+    def say(rid, sender, words, status=None):
+        with seeded_db.begin() as conn:
+            if status:
+                conn.execute(text("UPDATE requests SET status=:s WHERE id=:id"), dict(s=status, id=rid))
+            commands.append_message(conn, ORG, rid, sender, words)
+
+    with seeded_db.begin() as conn:
+        rid = start(conn)
+    say(rid, seed.PARENT, "[TEST] 우산도 챙기나요?")
+    assert body(rid).answered == 0
+    say(rid, seed.TEACHER, "[TEST] 물통만 챙겨 주세요.", "approved")
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE requests SET status='sent_or_booked' WHERE id=:id"), dict(id=rid))
+    say(rid, seed.PARENT, "[TEST] 감사해요. 몇 시에 오나요?")
+    say(rid, seed.PARENT, "[TEST] 간식도 있나요?")
+    talk = body(rid)
+    assert talk[talk.answered:] == "[TEST] 감사해요. 몇 시에 오나요?\n[TEST] 간식도 있나요?"
 
 
 def test_correction_is_one_internal_review(seeded_db):

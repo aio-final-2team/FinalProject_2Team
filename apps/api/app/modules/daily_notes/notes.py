@@ -50,11 +50,8 @@ def suggest_activities(user, classroom_id, body):
         faces, allowed = note_activities.suggestion_consent(connection, user.org_id, classroom_id, body.photo_ids)
         skipped = note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id, faces, allowed)
         audit.transfer(rows, {p["id"] for p in photos} - {p.photo_id for p in skipped})
-        records = list(connection.scalars(text("""SELECT body FROM daily_records
-            WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
-            ORDER BY child_id,created_at,id"""), values))
         names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))
-    result, provider, metrics = audit.suggest(user, classroom_id, body, photos, records, names, skipped)
+    result, provider, metrics = audit.suggest(user, classroom_id, body, photos, names, skipped)
     from app.modules.feed.feed import record as record_event
     with transaction() as connection:
         record_event(connection, user, "note_activities_suggested", photo_count=len(photos) - len(skipped),
@@ -62,11 +59,11 @@ def suggest_activities(user, classroom_id, body):
     return result
 
 
-def reply(user, note_id, body, background_tasks, trace_id):
+def reply(user, note_id, body, background_tasks, trace_id, client_request_id=None):
     from app.modules.requests.requests import create
 
     note = scope.note_in_scope(user, note_id)
-    req, _ = create(user, background_tasks=background_tasks, client_request_id=str(uuid4()),
+    req, _ = create(user, background_tasks=background_tasks, client_request_id=client_request_id or str(uuid4()),
                     type="inquiry", body=body, child_id=note["child_id"], previous_request_id=None,
                     trace_id=trace_id, source_note_id=note_id)
     return {"request_id": req["id"]}

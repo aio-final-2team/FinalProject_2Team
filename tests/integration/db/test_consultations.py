@@ -18,6 +18,7 @@ from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.consultations import commands, ports, slots
+from app.modules.consultations import audit as consultation_audit
 from app.modules.orchestration.interfaces import CardDraft, Scope
 from tests.integration.db.test_cards import BASE, auth, create
 
@@ -50,12 +51,35 @@ def add_booking(connection, teacher, room, start, end, status="confirmed", mode=
         VALUES (:org,:class,:child,:parent,:key,'consultation','[TEST] 충돌 일정') RETURNING id
     """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
            "parent": seed.PARENT, "key": str(uuid4())})
-    connection.execute(text("""
+    booking_id = connection.scalar(text("""
         INSERT INTO consultation_bookings (org_id,request_id,teacher_id,room_id,period,confirmed_by,status,mode,video_room)
-        VALUES (:org,:request,:teacher,:room,tstzrange(:start,:end,'[)'),:user,:status,:mode,:video)
+        VALUES (:org,:request,:teacher,:room,tstzrange(:start,:end,'[)'),:user,:status,:mode,:video) RETURNING id
     """), {"org": seed.ORG, "request": rid, "teacher": teacher, "room": room,
            "start": start, "end": end, "user": seed.TEACHER, "status": status, "mode": mode,
            "video": new_room() if mode == "video" else None})
+    return booking_id
+
+
+def test_summary_uses_classroom_from_consultation_request_after_child_moves(seeded_db):
+    day = future_day()
+    with seeded_db.begin() as connection:
+        room = connection.scalar(text("SELECT id FROM rooms WHERE org_id=:org ORDER BY id LIMIT 1"), {"org": seed.ORG})
+        booking_id = add_booking(connection, seed.TEACHER, room, at(day, 9), at(day, 9, 30))
+        booking = connection.execute(text("""
+            SELECT b.id,b.request_id,r.child_id,r.classroom_id FROM consultation_bookings b
+            JOIN requests r ON (r.id,r.org_id)=(b.request_id,b.org_id)
+            WHERE b.org_id=:org AND b.id=:id
+        """), {"org": seed.ORG, "id": booking_id}).mappings().one()
+        original = connection.execute(text("SELECT name,age_group FROM classrooms WHERE id=:id"),
+                                      {"id": booking["classroom_id"]}).mappings().one()
+        connection.execute(text("UPDATE children SET classroom_id=:room WHERE org_id=:org AND id=:child"),
+                           {"room": seed.CLASS_SUN, "org": seed.ORG, "child": booking["child_id"]})
+        target = consultation_audit.legacy_context(connection, {"org_id": seed.ORG, "booking_id": booking["id"]})
+        assert "request_classroom_id" not in target
+        assert target["who"]["classroom"] == original["name"]
+        assert target["who"]["age_group"] == original["age_group"]
+        # 녹음을 올린 날이 아니라 예약된 상담 날이에요.
+        assert target["who"]["event_day"] == day
 
 
 def test_candidates_respect_work_hours_busy_blocks_half_open_bounds_and_limit(seeded_db, monkeypatch):
@@ -535,16 +559,10 @@ def test_a_empty_day_asks_for_another_day_without_holding(seeded_db, owners):
             assert not conn.scalar(text(f"SELECT count(*) FROM {table}"))
 
 
-def test_a_preference_before_locks_and_idempotent_three_half_hours(seeded_db, owners, monkeypatch):
+def test_a_search_inside_transaction_never_calls_ai_and_idempotent_three_half_hours(seeded_db, owners, monkeypatch):
+    monkeypatch.setattr(slots, "read_preference", lambda *_: pytest.fail("[TEST] 트랜잭션 안에서 AI를 불렀어요"))
     with seeded_db.begin() as conn:
         rid = new_request(conn)
-        read = slots.read_preference
-
-        def preference(body, now):
-            assert not conn.scalar(text("SELECT count(*) FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='advisory'"))
-            return read(body, now)
-
-        monkeypatch.setattr(slots, "read_preference", preference)
         rows = candidates(conn, rid)
         assert len(rows) == 3 and all(r["start"].astimezone(KST).hour >= 12 for r in rows)
         assert not conn.scalar(text("SELECT count(*) FROM consultation_slots"))

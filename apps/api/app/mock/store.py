@@ -186,6 +186,8 @@ class _State:
         self.join_requests = {}
         self.guardian_relations = {}
         self.membership_used_at = {}
+        self.refresh_tokens = {}
+        self.push_devices = {}
         org = seed.ORG
         self.organizations = {org: {"name": "가상 햇살유치원", "region": seed.NEIGHBORHOOD_REGION, "is_virtual": True},
                               seed.NEIGHBORHOOD_ORG: {"name": seed.NEIGHBORHOOD_NAME,
@@ -278,6 +280,10 @@ def find_user_by_login(login_id: str) -> User | None:
 def authenticate(login_id: str, password: str) -> User | None:
     user = find_user_by_login(login_id)
     return user if user and user.is_active and user.password == password else None
+
+
+def classroom_names(ids, connection=None) -> dict[UUID, str]:
+    return {i: _state.classrooms[i].name for i in ids if i in _state.classrooms}
 
 
 def children_of(parent_id: UUID, connection=None) -> list[Child]:

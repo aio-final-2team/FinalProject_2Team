@@ -25,6 +25,8 @@ class RequestItem(BaseModel):
     updated_at: datetime
     next_action: str | None
     hold_until: date | None = None
+    child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
+    child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
 
 
 class RequestList(Page):
@@ -301,7 +303,8 @@ class NotificationView(BaseModel):
                   "slot_hold_expired", "hold_resumed", "consultation_ending", "consultation_delayed", "care_requested", "care_confirmed",
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
                   "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
-                  "join_requested", "consultation_cancelled"]
+                  "join_requested", "consultation_cancelled", "class_photo_failed", "consultation_starting",
+                  "class_photo_published", "join_approved", "care_handled"]
     title: str
     body: str | None
     request_id: UUID | None

@@ -14,7 +14,11 @@ export type Doc = { id: string; title: string; doc_type: string; status: string;
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
-export const useDocuments = () => useQuery({ queryKey: ["documents"], queryFn: () => api<{ items: Doc[] }>("/api/v1/documents?size=100").then((r) => r.items) });
+export const useDocuments = (refresh = false) => useQuery({
+  queryKey: ["documents"],
+  queryFn: () => api<{ items: Doc[] }>("/api/v1/documents?size=100&sort=-created_at").then((r) => r.items),
+  refetchInterval: refresh ? 30_000 : false,
+});
 export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };
@@ -42,4 +46,32 @@ export function useUploadDocument() {
       }
     },
   });
+}
+
+/** 안내문 문장별 대상 확인 (장부 Y-430). AI가 제안하고 사람이 확인한 것만 답에 쓰인다 */
+export type AudienceTarget = { kind: "all" | "classrooms" | "age"; classroom_ids?: string[]; ages?: number[] };
+export type AudienceLine = { text: string; proposed: AudienceTarget | null; reason: string | null; confirmed: AudienceTarget | null; confirmed_at: string | null };
+export type Audience = {
+  document_id: string;
+  classrooms: { id: string; name: string; age_group: number | null }[];
+  chunks: { chunk_index: number; location: string | null; content: string; lines: AudienceLine[] }[];
+  confirmed_count: number;
+  proposed_count: number;
+  reconfirm_needed: boolean;
+};
+
+export const useAudience = (id?: string) =>
+  useQuery({ queryKey: ["audience", id], queryFn: () => api<{ audience: Audience }>(`/api/v1/documents/${id}/audience`).then((r) => r.audience), enabled: !!id, retry: false });
+
+export function useAudienceActions(id: string) {
+  const qc = useQueryClient();
+  const done = (r: { audience: Audience }) => qc.setQueryData(["audience", id], r.audience);
+  return {
+    suggest: useMutation({ mutationFn: () => api<{ audience: Audience }>(`/api/v1/documents/${id}/audience/suggestions`, { method: "POST" }), onSuccess: done }),
+    save: useMutation({
+      mutationFn: (lines: { chunk_index: number; text: string; target: AudienceTarget | null }[]) =>
+        api<{ audience: Audience }>(`/api/v1/documents/${id}/audience`, { method: "PUT", body: JSON.stringify({ lines }) }),
+      onSuccess: done,
+    }),
+  };
 }

@@ -2,13 +2,14 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { OnState } from "./OnState";
 import { Back, Chev } from "./Icons";
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { api, ApiError } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { useNotes as useClassNotes } from "@/api/notes";
 import { CorrectSheet } from "@/features/notes/CorrectSheet";
 import { COMMON_KEYS, type DailyNote, type NoteReply } from "@/domain/notes";
 import { dayLong, Face, thisWeek, useClassId, useKids } from "./media";
+import { AddAfterSend } from "./RevisionV2";
 
 /**
  * 보낸 알림장(아이별 목록) · 지난 알림장(날짜 목록) · 아이 알림장 한 장. 12/18 성주 결정 1-가: 목데이터로 새로 만든다.
@@ -65,6 +66,45 @@ export const whatWent = (items: { key: string; label: string }[]) => {
 
 /** 날짜별 보낸 알림장(12/21 프로토타입 '지난 알림장' 기준): 모든 가정이 받은 공통 알림장 한 장 + 아이별로 다른 줄만 펼쳐 보기.
  *  공통 줄은 서버와 같은 기준(day·supplies·meal), 그 밖(아이 메모·돌봄·보호자 요청)은 아이별 줄 */
+/* 12/23 발송 결과(GET .../delivery)와 다시 보내기(POST .../delivery/retry). 앱 알림이 안 갔거나 가는 중일 때만 띠를 띄운다 */
+type Delivery = { failed_count: number; pending_count: number; retryable_count: number };
+function DeliveryBand({ inputId }: { inputId: string }) {
+  const path = `/api/v1/daily-notes/drafts/${inputId}/delivery`;
+  const [msg, setMsg] = useState("");
+  const q = useQuery({ queryKey: ["note-delivery", inputId], queryFn: () => api<Delivery>(path), retry: false, staleTime: 0,
+    refetchInterval: (x) => (x.state.data?.pending_count ? 15_000 : false) });
+  const retry = useMutation({
+    mutationFn: () => api<{ requeued_count: number }>(`${path}/retry`, { method: "POST" }),
+    onSuccess: ({ requeued_count: n }) => setMsg(n ? `${n}명에게 다시 보내고 있어요` : "다시 보낼 알림이 없어요"),
+    onError: (e) => setMsg(e instanceof ApiError && e.status !== 500 && e.message ? e.message : "다시 보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    onSettled: () => void q.refetch(),
+  });
+  if (q.error instanceof ApiError && q.error.status === 404) return null;
+  /* 발송 결과를 못 불러오면 말없이 숨기지 않는다. 안 간 보호자가 있어도 모르고 지나간다 */
+  if (q.isError) return (
+    <section className="card" aria-label="앱 알림 발송 결과" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 10, alignItems: "center" }}>
+        <p className="fn f1" role="alert">앱 알림 발송 결과를 불러오지 못했어요.</p>
+        <button type="button" className="btn gray sm" style={{ flex: "none" }} disabled={q.isFetching} onClick={() => void q.refetch()}>다시 불러오기</button>
+      </div>
+    </section>
+  );
+  if (!q.data) return null;
+  const { failed_count: failed, pending_count: pending, retryable_count: can } = q.data;
+  if (!failed && !pending && !msg) return null;
+  return (
+    <section className="card" aria-label="앱 알림 발송 결과" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 10, alignItems: "center" }}>
+        <div className="f1" style={{ minWidth: 0 }} role="status">
+          <p className="hl">{failed ? `앱 알림이 안 간 보호자 ${failed}명` : pending ? `앱 알림 보내는 중 ${pending}명` : "앱 알림을 모두 보냈어요"}</p>
+          <p className="fn" style={{ marginTop: 2 }}>{msg || (failed ? (can ? "알림장은 앱에 들어가 있어요. 알림만 다시 보낼 수 있어요." : "지금은 다시 보낼 수 없어요. 보호자께 직접 알려 주세요.") : "끝나면 여기에서 결과를 알려 드려요.")}</p>
+        </div>
+        {failed > 0 && can > 0 && <button type="button" className="btn pri sm" style={{ flex: "none" }} disabled={retry.isPending} onClick={() => { setMsg(""); retry.mutate(); }}>{retry.isPending ? "보내는 중" : "다시 보내기"}</button>}
+      </div>
+    </section>
+  );
+}
+
 export function SentList() {
   const [q] = useSearchParams();
   const sentCount = (useLocation().state as { sentCount?: number } | null)?.sentCount;
@@ -74,11 +114,13 @@ export function SentList() {
   const kids = useKids();
   const [f, setF] = useState<"all" | "reply" | "unsent">("all");
   const [find, setFind] = useState("");
+  const [adding, setAdding] = useState(false);
   const list = notes.data ?? [];
   const sent = list.filter((n) => n.sent_at).length;
   const replied = list.filter((n) => (n.replies?.length ?? 0) > 0).length;
   const kid = (id: string) => kids.data?.find((k) => k.id === id);
   const common = sharedNote(list.filter((note) => note.status === "sent"));
+  const deliveryInput = list.find((n) => n.sent_at && n.input_id)?.input_id;
   const shown = list
     .filter((n) => (f === "reply" ? (n.replies?.length ?? 0) > 0 : f === "unsent" ? !n.sent_at : true))
     .filter((n) => !find.trim() || (kid(n.child_id)?.display_name ?? "").includes(find.trim()))
@@ -88,6 +130,17 @@ export function SentList() {
       <Head back="보낸 알림장" to="/teacher/notes/past" title={`${dayLong(date).replace(/ [월화수목금토일]요일$/, "")} 알림장`} sub={replied ? `보호자 답장 ${replied}` : ""} />
       <main className="main">
         {!!sentCount && <p className="hl" role="status">알림장을 {sentCount}명에게 보냈어요</p>}
+        {date === today && sent > 0 && (
+          <button type="button" className="card" onClick={() => setAdding(true)} style={{ width: "100%", textAlign: "left", padding: "12px 14px", display: "flex", flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <div className="f1" style={{ minWidth: 0 }}>
+              <p className="t" style={{ fontSize: 15 }}>보낸 뒤 활동 더하기</p>
+              <p className="m" style={{ marginTop: 2 }}>AI가 아이별 정정 후보를 써요. 확인하기 전까지 보낸 알림장은 그대로예요.</p>
+            </div>
+            <span className="chev"><Chev /></span>
+          </button>
+        )}
+        {adding && <AddAfterSend date={date} onClose={() => setAdding(false)} />}
+        {deliveryInput && <DeliveryBand inputId={deliveryInput} />}
         {notes.isError && !notes.data ? (
           <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>
         ) : !notes.isLoading && list.length === 0 && <p className="cap">이 날 알림장이 없어요</p>}

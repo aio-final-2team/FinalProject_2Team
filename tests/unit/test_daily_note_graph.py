@@ -276,17 +276,17 @@ def test_unexpected_child_error_falls_back_when_care_recovery_fails(monkeypatch)
     assert note["end"] == "handoff" and note["handoff_reason"] == "draft_failed"
 
 
-def test_checker_false_is_overridden_when_separate_noncare_phrase_exists():
+def test_checker_false_with_code_suspicion_retries_once_then_passes():
     req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
     writer = Script({"child": None, "requests": []})
     checker = Script({"checks": [], "memo_has_other": False})
     [note] = draft_daily_notes(payload([kid("a", "가온", "약 먹음, 블록 놀이", [req])]), writer, checker)
-    assert writer.calls == checker.calls == MAX_RETURNS + 1
+    assert writer.calls == checker.calls == 2
     assert all(step["memo_has_other"] is False and step["memo_has_other_code"] is True
                for step in note["trace"] if step["step"] == "check")
-    assert [issue["kind"] for issue in writer.users[-1]["review_issues"]] == ["care_memo_left_out"]
-    assert note["end"] == "handoff" and note["handoff_reason"] == "return_limit"
-    assert {check["kind"] for check in note["open_checks"]} == {"sensitive", "return_limit"}
+    assert [issue["kind"] for issue in writer.users[1]["review_issues"]] == ["care_memo_left_out"]
+    assert note["end"] != "handoff" and not any(check["kind"] == "return_limit" for check in note["open_checks"])
+    assert note["trace"][1]["memo_code_only"] is True
 
 
 def test_checker_false_allows_rewrite_to_recover_noncare_phrase():
@@ -372,9 +372,9 @@ def test_memo_beyond_care_table(kind, memo, request_text, care, expected):
     assert memo_beyond_care(memo, [req]) is expected
 
 
-@pytest.mark.parametrize("recovered", [True, False], ids=["writer-recovers", "return-limit"])
+@pytest.mark.parametrize("recovered", [True, False], ids=["writer-recovers", "one-rewrite-then-pass"])
 @pytest.mark.parametrize("case", ["A", "B", "D"])
-def test_checker_false_observation_is_recovered_or_handed_off(case, recovered):
+def test_checker_false_observation_is_recovered_or_passes_after_one_rewrite(case, recovered):
     cases = {
         "A": ("pickup", "오늘 하원은 할머니가 하세요.", {"pickup_name": "할머니"},
               "오늘 블록 놀이를 열심히 했어요. 할머니가 하원해요.", "오늘 블록 놀이를 열심히 했어요."),
@@ -393,18 +393,70 @@ def test_checker_false_observation_is_recovered_or_handed_off(case, recovered):
     writer = Script(*answers)
     checker = Script(*([{"checks": [], "memo_has_other": False}] * (2 if recovered else MAX_RETURNS + 1)))
     [note] = draft_daily_notes(payload([kid("a", "가온", memo, [req])]), writer, checker)
-    assert writer.calls == checker.calls == (2 if recovered else MAX_RETURNS + 1)
+    assert writer.calls == checker.calls == 2
     if recovered:
         assert "child" in keys(note) and note["end"] != "handoff"
         returns = [step for step in note["trace"] if step["step"] == "return"]
         assert any("care_memo_left_out" in step["kinds"] for step in returns)
         assert next(line for line in note["content"]["items"] if line["key"] == "child")["value"] == observation
     else:
-        assert note["end"] == "handoff" and note["handoff_reason"] == "return_limit"
-        handoff = next(check for check in note["open_checks"] if check["kind"] == "return_limit")
-        assert handoff["item_key"] == "child" and "메모" in handoff["problem"] and "메모" in handoff["action"]
+        assert note["end"] != "handoff" and writer.calls == checker.calls == 2
+        assert not any(check["kind"] == "return_limit" for check in note["open_checks"])
+        assert any(step.get("memo_code_only") is True for step in note["trace"] if step["step"] == "check")
     care_line = next(line for line in note["content"]["items"] if line["key"] == kind)
     assert care_line["source"]["request_id"] == "r1"
+
+
+def test_checker_true_once_with_code_suspicion_still_hands_off():
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
+    writer = Script(*([{"child": None, "requests": []}] * (MAX_RETURNS + 1)))
+    checker = Script({"checks": [], "memo_has_other": True}, {"checks": [], "memo_has_other": False},
+                     {"checks": [], "memo_has_other": False})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "약 먹고 블록 놀이", [req])]), writer, checker)
+    assert writer.calls == checker.calls == MAX_RETURNS + 1
+    assert note["handoff_reason"] == "return_limit"
+    assert not any(step.get("memo_code_only") for step in note["trace"] if step["step"] == "check")
+
+
+def test_checker_held_child_check_keeps_return_limit_held():
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
+    writer = Script(*([{"child": None, "requests": []}] * 2))
+    checker = Script(
+        {"checks": [{"item_key": "child", "kind": "sensitive", "problem": "확인", "action": "살펴봐요"}], "memo_has_other": False},
+        {"checks": [{"item_key": "child", "kind": "sensitive", "problem": "확인", "action": "살펴봐요"}], "memo_has_other": False},
+    )
+    [note] = draft_daily_notes(payload([kid("a", "가온", "약 먹고 블록 놀이", [req])]), writer, checker)
+    assert note["handoff_reason"] == "return_limit"
+    assert any(c["problem"] == "선생님 메모를 알림장에 옮기지 않았어요." for c in note["open_checks"])
+
+
+@pytest.mark.parametrize("memo", [
+    "해열제 5ml 점심 먹고 바로 먹였어요", "간식 먹고 콧물약 챙겨 먹임", "약 남기지 않고 다 먹었어요",
+    "12:40 해열제 투약, 약통은 가방에 넣어 드렸어요", "콧물약 3ml 물이랑 같이 먹였습니다", "점심 약 먹이는 것 확인했어요",
+    "할머니 손 잡고 하원했어요", "3시 반에 할머니 만나서 갔어요", "삼촌 오셔서 신분 확인하고 인계했습니다",
+    "5시 조금 넘어 삼촌이랑 귀가", "할머니께 가방이랑 같이 인계 완료", "삼촌 차 타고 하원함",
+])
+def test_care_only_short_memos_pass_without_handoff(memo):
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
+    writer = Script(*([{"child": None, "requests": []}] * 3))
+    checker = Script(*([{"checks": [], "memo_has_other": False}] * 3))
+    [note] = draft_daily_notes(payload([kid("a", "가온", memo, [req])]), writer, checker)
+    assert note["end"] != "handoff"
+    assert not any(c["kind"] == "return_limit" for c in note["open_checks"])
+
+
+@pytest.mark.parametrize("observation", [
+    "약 먹고 나서 친구랑 기차놀이 했어요", "해열제 먹인 뒤에도 이마가 계속 뜨거웠어요", "콧물약 먹기 싫다고 울었어요",
+    "간식 반만 먹고 콧물약 먹음", "점심에 국을 두 번 먹고 약도 잘 먹었어요", "약 먹고 그림책 세 권 읽음",
+    "할머니 오시기 전까지 모래놀이에 푹 빠졌어요", "하원할 때 무릎을 살짝 긁혔어요", "삼촌 기다리며 동생에게 책을 읽어 주었어요",
+    "할머니 보고 활짝 웃으며 달려갔어요", "삼촌이 오자 더 놀고 싶다고 했어요", "귀가 전에 친구와 다퉜다가 화해했어요",
+])
+def test_mixed_care_observations_survive_checker_false(observation):
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
+    writer = Script({"child": None, "requests": []}, {"child": observation, "requests": []})
+    checker = Script(*([{"checks": [], "memo_has_other": False}] * 2))
+    [note] = draft_daily_notes(payload([kid("a", "가온", observation, [req])]), writer, checker)
+    assert any(line["key"] == "child" and line["value"] == observation for line in note["content"]["items"])
 
 
 def test_checker_false_w2_c_does_not_rewrite_medication_spacing_difference():
@@ -588,8 +640,21 @@ def test_meal_line_uses_only_that_day_row():
     from agents.graphs.daily_note import meal_text
 
     assert meal_text(WEEK, "2026-11-18") == "점심: 카레라이스②⑥, 계란국① / 오후 간식: 사과"
-    assert meal_text(WEEK, "2026-11-20") == WEEK  # 행이 없으면 원문
+    assert meal_text(WEEK, "2026-11-20") == ""  # 표에 그날 줄이 없으면(방학·휴원) 표 원문을 싣지 않는다
+    for written in ("11/18(수)", "11월 18일", "2026-11-18"):
+        assert meal_text(WEEK.replace("11-18(수)", written), "2026-11-18").startswith("점심: 카레라이스")
+    assert meal_text(WEEK.replace("11-18(수)", "11/1"), "2026-11-18") == ""
     assert meal_text("점심: 카레라이스", "2026-11-18") == "점심: 카레라이스"
+
+
+def test_day_missing_from_menu_table_leaves_meal_out_for_parents_and_models():
+    """12/24처럼 식단표에 없는 날, 표 원문이 반 전체 알림장 '식사' 칸에 통째로 들어가던 것."""
+    writer, checker = Script({"child": "블록 놀이를 했어요.", "requests": []}), Script(OK)
+    day = {**payload([kid("a", "민지", "블록 놀이")], menu={**MENU, "text": WEEK}), "note_date": "2026-11-20"}
+    [note] = draft_daily_notes(day, writer, checker, workers=1)
+    assert keys(note) == ["day", "child"]
+    sent = json.dumps(writer.users + checker.users, ensure_ascii=False)
+    assert writer.calls and checker.calls and "카레라이스" not in sent
 
 
 def test_same_line_same_kind_checks_are_merged():

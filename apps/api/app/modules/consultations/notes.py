@@ -60,6 +60,13 @@ def guardian_of(note):
         return booking_guardian(connection, note["org_id"], note["booking_id"])
 
 
+def other_child_names(note):
+    """분석 모델에 보내는 글에서 가릴, 이 상담 아이 말고 다른 아이들의 이름이에요."""
+    from app.modules.documents.ports import other_child_names as names
+    with transaction() as connection:
+        return names(connection, dict(org_id=note["org_id"], child_id=note["child_id"]))
+
+
 @contextmanager
 def edit(user, booking_id, *, for_upload=False):
     with transaction() as connection:
@@ -102,7 +109,10 @@ def claim(note_id):
         row = connection.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() "
                                       "WHERE id=:id AND status='pending' RETURNING *"),
                                  {"id": note_id}).mappings().one_or_none()
-        return dict(row, child_id=audit.legacy_child(connection, row)) if row else None
+        if not row:
+            return None
+        context = audit.legacy_context(connection, row)
+        return dict(row, **context) if context else dict(row, child_id=audit.legacy_child(connection, row))
 
 
 def finish(note_id, *, pending=False, **changes):
@@ -172,7 +182,7 @@ def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) 
           AND n.status='processing' AND n.created_at >= clock_timestamp()-:keep RETURNING n.id
     """), dict(org=org_id, booking=booking_id, id=draft["id"], teacher=draft["created_by"],
                keep=KEEP, content=json.dumps(content),
-               original=json.dumps(dict(transcript=original["transcript"], content=content))))
+               original=json.dumps(dict(original, content=content))))
     if not saved:
         raise ValueError("상담 초안을 적용할 수 없어요")
     return saved

@@ -13,6 +13,7 @@ from app.mock import seed
 from app.modules.orchestration import entry, store
 from app.modules.requests import commands
 from tests.integration.db.test_a_reply import QUESTION, run, run_all, start
+from tests.integration.db.test_care_read import answered
 from tests.integration.db.test_fx_fail_replies import split
 from tests.integration.db.test_fx_ntf_followup import set_active
 from tests.integration.db.test_pr2fix_int import evidence as evidence
@@ -72,7 +73,7 @@ def test_handoff_resume_reaches_review_without_public_card(seeded_db, monkeypatc
         _, dialogue = entry._request(conn, event)
     model = split(body, handoff=dict(needed="consultation", quote=body))
     with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
-            patch.object(entry, "OpenAIModel", return_value=model), patch.object(entry._Run, "complete", interrupt):
+            patch("agents.ask.OpenAIModel", return_value=model), patch.object(entry._Run, "complete", interrupt):
         instance = entry._Run(event, claim, dialogue, {})
         with pytest.raises(ExceptionGroup):
             instance.execute(root)
@@ -148,10 +149,10 @@ def test_normal_mixed_request_notifies_only_public_card(seeded_db, evidence, mon
     """항목은 동시에 돌아서 어느 쪽이 먼저 끝나도 알림은 답장 카드 한 번이어야 한다."""
     appointment = "[TEST] 내일 담임과 만나고 싶어요."
     body = f"{appointment} {QUESTION}"
-    classifier = SimpleNamespace(json=lambda *_: dict(items=[
+    classifier = SimpleNamespace(json=lambda *_: answered(dict(items=[
         dict(work_type="consultation", quote=appointment, intent="ask"),
         dict(work_type="inquiry", quote=QUESTION, intent="ask"),
-    ]))
+    ])))
     with seeded_db.begin() as conn:
         rid = start(conn, body=body)
     finish_last(monkeypatch, last)
@@ -292,10 +293,10 @@ def test_one_save_failure_full_runtime(seeded_db, evidence, monkeypatch, failed_
 
     appointment = "[TEST] 내일 담임과 만나고 싶어요."
     body = f"{appointment} {QUESTION}"
-    classifier = SimpleNamespace(json=lambda *_: dict(items=[
+    classifier = SimpleNamespace(json=lambda *_: answered(dict(items=[
         dict(work_type="consultation", quote=appointment, intent="ask"),
         dict(work_type="inquiry", quote=QUESTION, intent="ask"),
-    ]))
+    ])))
     with seeded_db.begin() as conn:
         rid = start(conn, body=body)
         root = next(r for r in dispatches(conn, rid) if r["seq"] is None)
@@ -310,7 +311,7 @@ def test_one_save_failure_full_runtime(seeded_db, evidence, monkeypatch, failed_
         return original(self, conn, org, claim, result)
 
     with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
-            patch.object(entry, "OpenAIModel", return_value=classifier), \
+            patch("agents.ask.OpenAIModel", return_value=classifier), \
             patch.object(entry._Run, "complete", fail_once):
         entry.run_dispatch(root["id"])
     with seeded_db.connect() as conn:

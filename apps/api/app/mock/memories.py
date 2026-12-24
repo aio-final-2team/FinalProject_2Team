@@ -10,7 +10,7 @@ from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION
                                 SAVED_ANSWER_MIN_SIMILARITY)
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, prioritized_child_notes)
+                                    fallback_parent_candidates)
 from app.mock import store
 from app.mock.records import Memory, Rule
 from agents.guardrails.sensitive import mask_sensitive
@@ -108,19 +108,6 @@ def load_preferences(org_id, owner_id):
             and m.child_id is None and m.confirm_status == "confirmed" and _current(m)][:5]
 
 
-def load_child_notes(org_id, child_id, reader_id):
-    child = store.state().children.get(child_id)
-    user = store.state().users.get(reader_id)
-    if (not child or child.org_id != org_id or not user or user.org_id != org_id
-            or not (reader_id in child.guardian_ids or
-                    (user.role == "teacher" and child.classroom_id in store.classroom_ids_of(reader_id)))):
-        return []
-    rows = sorted(store.state().memories.values(), key=lambda m: (m.created_at, m.id), reverse=True)
-    return prioritized_child_notes(
-        (m.kind, m.content, m.structured.get("category")) for m in rows if m.org_id == org_id and m.child_id == child_id
-        and m.kind == "care_note" and m.confirm_status == "confirmed" and _current(m))
-
-
 def save_parent_candidates(req, candidates, names, existing=()):
     from app.mock.records import Notification
     child = store.state().children.get(req["child_id"])
@@ -200,11 +187,8 @@ def remember_rejection(user, card, decision, reason_code, reason_text):
     if user.role != "teacher":
         return
     with store._lock:
-        req = store.state().requests.get(card.request_id)
-        classroom_id = req.classroom_id if req else None
         content = mask_child_names(reason_text or "거절 이유: " + reason_code,
-                                  (c.display_name for c in store.state().children.values() if c.org_id == user.org_id
-                                   and (classroom_id is None or c.classroom_id == classroom_id)))
+                                  (c.display_name for c in store.state().children.values() if c.org_id == user.org_id))
         memory = Memory(store.state().next_int(), user.org_id, user.id, "rejection_reason",
                         content, reason_code=reason_code,
                         structured={"decision": decision, "card_version": card.version},

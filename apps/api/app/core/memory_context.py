@@ -34,6 +34,8 @@ def bounded_classifier(classifier):
         # 정규화된 대역 값을 AI 제안으로 오해하지 않게 원래 제안으로 전체를 검증해요.
         fields = validate_proposal(kind, body, proposal)
         fields["intent"] = whole["intent"]
+        fields.pop("child_info", None)  # 항목까지 보고 정한 값을 따른다
+        fields.update({k: whole[k] for k in ("child_info", "one_question") if k in whole})
         if whole["urgency"] == "urgent":
             fields["urgency"] = "urgent"
         whole.clear()  # 긴급으로 바뀌면 판단 필요일 때만 쓰던 사유도 지워요.

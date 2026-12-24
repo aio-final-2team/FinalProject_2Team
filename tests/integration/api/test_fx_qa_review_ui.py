@@ -42,6 +42,7 @@ def test_followup_is_primary_before_confirm(scene, width):
     reviews.append(row)
     start("teacher")
     detail = page.get_by_role("article")
+    detail.wait_for()
     buttons = detail.get_by_role("button")
     assert buttons.all_text_contents() == ["후속 요청 만들기", "검토 확인", "재점검"]
     assert "bg-accent" in buttons.first.get_attribute("class")

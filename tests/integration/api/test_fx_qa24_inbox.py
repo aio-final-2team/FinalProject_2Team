@@ -31,7 +31,7 @@ def test_urgent_report_visible_in_teacher_review_without_decision(
         return route.fulfill(status=response.status_code, json=response.json())
 
     page.route("**/api/v1/**", api)
-    open_page("teacher", "/teacher/inbox?filter=review")
+    open_page("teacher", "/teacher/old/inbox?filter=review")
     listing = page.get_by_role("region", name="받은함 목록")
     link = listing.locator(f'a[href*="{report["id"]}"]')
     link.wait_for()
@@ -78,12 +78,12 @@ def test_reply_hides_same_request_report_in_list_and_other_tab_count(
         return route.fulfill(status=response.status_code, json=response.json())
 
     page.route("**/api/v1/**", api)
-    open_page("teacher", "/teacher/inbox?filter=review")
+    open_page("teacher", "/teacher/old/inbox?filter=review")
     listing = page.get_by_role("region", name="받은함 목록")
     listing.locator(f'a[href*="{pair["reply_draft"]["id"]}"]').wait_for()
     assert listing.locator(f'a[href*="{pair["director_report"]["id"]}"]').count() == 0
     assert listing.get_by_role("tab", name="확인 필요").inner_text() == f"확인 필요{expected}"
-    listing.get_by_role("tab", name="완료", exact=False).click()
+    listing.get_by_role("tab", name="끝남", exact=False).click()
     from playwright.sync_api import expect
     expect(listing.get_by_role("tab", name="확인 필요")).to_have_text(f"확인 필요{expected}")
     assert not writes

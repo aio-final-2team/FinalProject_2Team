@@ -6,7 +6,6 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from agents.graphs import answer
 from app.core import config
 from app.mock import seed
 from tests.integration.api.test_staff_ask import Model, add_doc
@@ -18,7 +17,7 @@ URL = BASE + "/staff/instructions"
 @pytest.fixture
 def inquiry(db_client, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
-    monkeypatch.setattr(answer, "OpenAIModel", Model)
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
     monkeypatch.setenv("ANSWER_GATHER", "fixed")
     monkeypatch.setattr("app.modules.documents.embedding.enabled", lambda: False)
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)

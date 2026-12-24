@@ -11,7 +11,7 @@ from sqlalchemy.engine import Connection
 
 from agents import dates
 from agents.compare.design_a.ports import DATE, event_check
-from agents.graphs.daily_note import NO_SUPPLIES, meal_text
+from agents.graphs.daily_note import NO_SUPPLIES, menu_row
 from app.core import users
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -116,7 +116,7 @@ def menu(conn, scope, day):
         if not doc or doc["visibility"] not in ("parents", "all") or (doc["effective_from"] or day) > day:
             continue
         body = "\n".join(lines)
-        rank = (meal_text(body, str(day)) != body, doc["effective_from"] or date.min, doc["created_at"], key)
+        rank = (menu_row(body, str(day)) is not None, doc["effective_from"] or date.min, doc["created_at"], key)
         candidates[rank] = dict(document_id=key, title=doc["title"], text=body)
     return candidates[max(candidates)] if candidates else None
 
@@ -187,6 +187,14 @@ def next_attendance(day):
     return following
 
 
+# 통신문 원문이 굵은 글씨 표시(**·__)를 달고 있어도 학부모 알림장에는 글자만 보여요. 날짜·요일 대조는 원문 줄 그대로 해요.
+EMPHASIS = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
+
+
+def plain_line(line):
+    return EMPHASIS.sub(r"\2", line)
+
+
 def notice_supplies(materials, following):
     grouped = {}
     sources = [dict(row, id=row["chunk_id"]) for row in materials]
@@ -209,7 +217,7 @@ def notice_supplies(materials, following):
                             return [], Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
                                             tuple(r["chunk_id"] for r in chunks))
                 if active:
-                    selected.append(line.strip())
+                    selected.append(plain_line(line.strip()))
         if selected:
             lines.append(dict(key="supplies", label="준비물", value="\n".join(selected),
                               source=dict(type="document", document_id=str(key), document_title=chunks[0]["document_title"])))
