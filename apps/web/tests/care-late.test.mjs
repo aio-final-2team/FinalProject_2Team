@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture } from './render.mjs';
 
-const { isLate, clockMinutes, kstMinutes } = await fixture(`export { isLate, clockMinutes, kstMinutes } from '@/v2/live/careClock';`);
+const { isLate, clockMinutes, kstMinutes, orderMinutes } = await fixture(`export { isLate, clockMinutes, kstMinutes, orderMinutes } from '@/v2/live/careClock';`);
 
 /** 한국 시각 12/23 hh:mm 의 순간 */
 const kst = (hm, day = '2026-12-23') => Date.parse(`${day}T${hm}:00+09:00`);
@@ -37,4 +37,19 @@ test('오늘 접수한 일만 시각을 견줘요(다른 날 접수는 몇 일 �
 test('한국 시각은 밤 12시를 넘기면 날짜가 바뀐 것으로 센다', () => {
   assert.equal(kstMinutes(Date.parse('2026-12-23T15:30:00Z')), 30); // KST 12/24 00:30
   assert.equal(isLate(care(), '16:00', Date.parse('2026-12-23T15:30:00Z')), false); // 12/24 00:30: 오늘 접수 아님
+});
+
+test('어제 부탁한 오늘 약도 시각이 지나면 지남이에요', () => {
+  const c = care({ created_at: '2026-12-22T20:00:00+09:00', care_date: '2026-12-23' });
+  assert.equal(isLate(c, '12:30', kst('13:00')), true);
+  assert.equal(isLate(care({ care_date: '2026-12-24' }), '12:30', kst('13:00')), false);
+});
+
+test('줄 세우기는 하나로 정해지는 시각만 읽어요', () => {
+  assert.equal(orderMinutes('12:30'), 750);
+  assert.equal(orderMinutes('오후 2시 30분'), 870);
+  assert.equal(orderMinutes('오전 10시 반'), 630);
+  assert.equal(orderMinutes('12시 30분'), 750);
+  assert.equal(orderMinutes('오후 12시'), 720);
+  for (const t of ['2시', '오전 10시와 오후 2시', '4시 10분 전', '오후 4시 10분 전', '2시간마다', '점심 먹은 뒤', '', null]) assert.equal(orderMinutes(t), null, String(t));
 });

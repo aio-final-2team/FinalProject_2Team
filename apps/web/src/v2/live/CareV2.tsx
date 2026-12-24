@@ -6,8 +6,9 @@ import { CHECK_LABEL, MISSING_LABEL, careDay, useCareDecision, useCareRequests, 
 import { Back, Check, Chev } from "./Icons";
 import { Face, useClassId, useKidPhotos } from "./media";
 import { Empty } from "./InboxV2";
+import { useRequest } from "@/api/requests";
 import { useSheetBack } from "@/components/useSheetBack";
-import { clockMinutes, isLate } from "./careClock";
+import { clockMinutes, isLate, orderMinutes } from "./careClock";
 
 /**
  * 오늘 케어(v2). 흐름은 팀 프로토타입 tCare: 지금 챙길 일 · 다음 예정 → 줄을 누르면 아래 시트 → 완료·반려하면 '마친 일'로.
@@ -22,8 +23,21 @@ export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medicati
    하원 시간은 선택 칸이라 비어도 missing_fields에 없지만, 보호자 글에는 "5시에 데리러 가요"처럼 있을 수 있어 '없음'이라고 단정하지 않는다 */
 export const careWhen = (c: CareItem) => careTimeOf(c)?.trim() || "시간 확인";
 /* 정렬용 순서(표시는 안 함): 시각은 분, '점심 식후'처럼 글로 쓴 때는 끼니 순서, 시간을 모르면 맨 앞(먼저 확인) */
-const SLOT: [RegExp, number][] = [[/아침|등원/, 480], [/오전/, 600], [/점심/, 720], [/오후/, 840], [/간식/, 900], [/하원/, 960], [/저녁/, 1080]];
-export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = clockMinutes(t); if (m !== null) return m; const s = t && SLOT.find(([r]) => r.test(t)); return s ? s[1] + 1 : t ? 1500 : -1; };
+const SLOT: [RegExp, number][] = [[/아침|등원/, 480], [/오전/, 600], [/점심/, 720], [/낮잠/, 780], [/오후/, 840], [/간식/, 900], [/하원/, 960], [/저녁/, 1080]];
+export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = orderMinutes(t); if (m !== null) return m; const s = t && SLOT.find(([r]) => r.test(t)); return s ? s[1] + 1 : t ? 1500 : -1; };
+/* 12/24 QA: 제목(title)은 보호자가 처음 보낸 글의 첫 줄 40자라 뒷부분이 잘리고, 나중에 고친 양·시각이 반영되지 않는다.
+   서버가 준 칸(보호자가 고치면 바뀐다)을 그대로 보이고, 칸이 다 비었을 때만 제목을 쓴다 */
+export const careWhat = (c: CareItem) => {
+  const parts = c.type === "medication" ? [c.medication_name, c.medication_dose] : [c.pickup_name, c.pickup_relation];
+  const said = parts.map((v) => v?.trim()).filter(Boolean);
+  if (!said.length) return c.title;
+  return [...said, ...(c.type === "medication" && !c.medication_dose?.trim() ? ["양 비어 있음"] : [])].join(" · ");
+};
+type CareField = "medication_name" | "medication_dose" | "medication_time" | "pickup_name" | "pickup_relation" | "pickup_time";
+const FIELDS: Record<CareItem["type"], [CareField, string][]> = {
+  medication: [["medication_name", "약"], ["medication_dose", "양"], ["medication_time", "먹일 때"]],
+  pickup: [["pickup_name", "오는 분"], ["pickup_relation", "관계"], ["pickup_time", "시간"]],
+};
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
 type CareAct = (d: "confirm" | "complete" | "reject", why?: string) => void;
@@ -62,7 +76,7 @@ export default function CareV2() {
   const isOpen = (c: CareItem) => !local[c.id] && (c.status === "received" || c.status === "assigned");
   const open = items
     .filter(isOpen)
-    .map((item) => ({ item, minutes: clockMinutes(careTimeOf(item)) }))
+    .map((item) => ({ item, minutes: orderMinutes(careTimeOf(item)) }))
     .sort((a, b) => careOrder(a.item) - careOrder(b.item));
   const due = open.filter(({ minutes }) => minutes === null || minutes <= dueBy).map(({ item }) => item);
   const next = open.filter(({ minutes }) => minutes !== null && minutes > dueBy).map(({ item }) => item);
@@ -78,7 +92,8 @@ export default function CareV2() {
     <button key={c.id} type="button" className="li" style={{ textAlign: "left", width: "100%" }} onClick={() => setSheet(c)}>
       <span className="num s-now" style={{ width: 64, flex: "none", fontSize: careTimeOf(c) && clockMinutes(careTimeOf(c)) !== null ? 15 : 13, lineHeight: 1.3, wordBreak: "keep-all", color: careTimeOf(c) ? undefined : "var(--ink3)" }}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</span>
       <Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={32} />
-      <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {CARE_TYPE[c.type]}</p><p className="m" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title}</p></div>
+      <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {CARE_TYPE[c.type]}</p><p className="m" style={{ overflowWrap: "anywhere" }}>{careWhat(c)}</p>{!!c.changed_fields?.length && <p className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</p>}</div>
+      {c.next_action === "confirm" ? <span className="chip blue" style={{ flex: "none" }}>확인 전</span> : <span className="cap" style={{ flex: "none" }}>확인함</span>}
       <span className="chev"><Chev /></span>
     </button>
   );
@@ -120,14 +135,25 @@ export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: bool
   useSheetBack(true, onClose);
   const photoOf = useKidPhotos();
   const [reject, setReject] = useState(false);
+  /* 보호자가 쓴 글 전체는 상세에만 있다(목록의 title은 40자) */
+  const detail = useRequest(c.id);
+  const said = (detail.data?.messages ?? []).filter((m) => m.sender_role === "parent" || (m.sender_type === "user" && !m.sender_role)).map((m) => m.body);
+  const changed = new Set(c.changed_fields ?? []);
   return (
     <>
           <div className="scrim" onClick={onClose} />
-          <div className="sheet" role="dialog" aria-label={`${c.child_name} ${CARE_TYPE[c.type]}`}>
+          <div className="sheet" role="dialog" aria-label={`${c.child_name} ${CARE_TYPE[c.type]}`} style={{ maxHeight: "88%", overflow: "auto" }}>
             <span className="grab" />
             <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{`${CARE_TYPE[c.type]} · ${careWhen(c)}`}</span>
-            <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>{c.child_name}</p><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px", wordBreak: "keep-all" }}>{c.title}</p></div></div>
+            <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px" }}>{c.child_name}</p></div></div>
+            <CareFacts c={c} changed={changed} />
             <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}{careDay(c) !== today() && ` · ${Number(careDay(c).slice(5, 7))}월 ${Number(careDay(c).slice(8, 10))}일 일`}</p>
+            <section style={{ flex: "none", borderRadius: 12, padding: "10px 12px", boxShadow: "inset 0 0 0 1px var(--line)" }}>
+              <p className="cap" style={{ fontWeight: 700 }}>보호자가 보낸 글</p>
+              {detail.isPending ? <p className="fn">불러오는 중이에요</p> : said.length ? said.map((t, i) => <p key={i} style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere", marginTop: 4 }}>{t}</p>)
+                : <><p style={{ fontSize: 15, lineHeight: 1.55, overflowWrap: "anywhere", marginTop: 4 }}>{c.title}</p><button type="button" className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700, minHeight: 32 }} onClick={() => void detail.refetch()}>글 전체를 불러오지 못했어요. 다시 불러오기</button></>}
+              {changed.size > 0 && <p className="cap" style={{ marginTop: 6 }}>이 글을 보낸 뒤 보호자가 칸을 고쳤어요. 고친 내용은 위 칸에 있어요.</p>}
+            </section>
             {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{CHECK_LABEL[k] ?? k}</span></p>)}
             {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>등록되지 않은 분이 데리러 와요. 원에 먼저 확인해 주세요.</span></p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
@@ -146,6 +172,20 @@ export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: bool
             )}
           </div>
     </>
+  );
+}
+
+/** 서버가 준 칸을 그대로. 빈 칸은 비었다고만 하고 추측하지 않는다 */
+function CareFacts({ c, changed }: { c: CareItem; changed: Set<string> }) {
+  return (
+    <dl style={{ flex: "none", margin: 0, display: "grid", gridTemplateColumns: "56px 1fr", gap: "6px 10px", fontSize: 15, lineHeight: 1.45 }}>
+      {FIELDS[c.type].map(([key, label]) => (
+        <div key={key} style={{ display: "contents" }}>
+          <dt style={{ color: "var(--ink2)" }}>{label}</dt>
+          <dd style={{ margin: 0, fontWeight: 700, overflowWrap: "anywhere", color: c[key]?.trim() ? undefined : "var(--ink3)" }}>{c[key]?.trim() || "비어 있어요"}{changed.has(key) && <span className="chip blue" style={{ marginLeft: 6 }}>고침</span>}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
