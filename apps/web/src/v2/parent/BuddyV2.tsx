@@ -12,6 +12,7 @@ import { useNoteReply } from "@/api/notes";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
 import { TYPE_LABEL, useCreateRequest, usePickupGuardians, type CareInput, type RequestType } from "@/api/requests";
 import { kstDate } from "@/api/staff";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
 import { BUDDY, md, useChild, useNotesOn } from "./data";
@@ -293,6 +294,9 @@ function Draft({ kind: first, body: firstBody, date, prev, note, childId, childN
     if (first === "medication" && said) c.medication_time = said;
     return c;
   });
+  /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고 보낸다. 글에 '화상'이라고 썼으면 미리 골라 둔다 */
+  const [mode, setMode] = useState<"in_person" | "video">(() => (firstBody.includes("화상") ? "video" : "in_person"));
+  const pickMode = kind === "consultation" && SHOW_OPTIONAL_FEATURES;
   const [pickKind, setPickKind] = useState(false);
   const guardians = usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? [];
   const [err, setErr] = useState("");
@@ -320,7 +324,7 @@ function Draft({ kind: first, body: firstBody, date, prev, note, childId, childN
     if (!text) return setErr(kind === "medication" ? "약 이름이나 보낼 말을 적어 주세요." : "오는 분이나 보낼 말을 적어 주세요.");
     /* 투약·귀가는 그날(care_date)을 같이 보낸다. 다른 종류에는 서버가 받지 않는 칸이다 */
     const day = date && (kind === "medication" || kind === "pickup") ? { care_date: date } : {};
-    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...fields, ...day }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
+    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...fields, ...day, ...(pickMode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
   };
 
   return (
@@ -339,6 +343,11 @@ function Draft({ kind: first, body: firstBody, date, prev, note, childId, childN
             <span className="kindline">{TYPE_LABEL[kind]}{ro(TYPE_LABEL[kind] ?? "")} 보내요<button type="button" className="lnk" onClick={() => setPickKind(true)}>바꾸기</button></span>
           )}
         </dd>
+        {pickMode && <><dt>방식</dt><dd>
+          <span className="qchips" role="group" aria-label="상담 방식 고르기">
+            {([["in_person", "대면"], ["video", "화상"]] as const).map(([v, t]) => <button key={v} type="button" className={`chip${mode === v ? " on" : ""}`} aria-pressed={mode === v} onClick={() => setMode(v)}>{t}</button>)}
+          </span>
+        </dd></>}
         {CARE[kind]?.map((f) => {
           const quick = f.key === "pickup_name" ? guardians.map((g) => g.display_name) : QUICK[f.key] ?? [];
           return (

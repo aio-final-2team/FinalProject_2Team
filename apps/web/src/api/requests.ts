@@ -89,7 +89,8 @@ export function useCreateRequest() {
   /* 접수는 됐는데 응답만 끊겼을 수 있다. 실패한 뒤 같은 날 같은 내용을 다시 보내면 같은 키를 써서 한 건만 접수한다 */
   const sent = useRef({ content: "", key: "" });
   return useMutation({
-    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null } & CareInput) => {
+    /* consult_mode: 상담 신청에서 보호자가 고른 방식(화상·대면). 선택 기능이 꺼져 있으면 보내지 않는다(서버가 화상을 422로 거절) */
+    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null; consult_mode?: "in_person" | "video" } & CareInput) => {
       const content = JSON.stringify([new Date().toDateString(), b]);
       if (sent.current.content !== content) sent.current = { content, key: uuid() };
       return api<{ request: { id: string; status: string } }>("/api/v1/requests", {
