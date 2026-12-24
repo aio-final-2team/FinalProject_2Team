@@ -30,7 +30,7 @@ CHANNEL_ID = "yuchion_default"
 URGENT_KINDS = frozenset({"urgent_complaint", "bus_arriving", "care_requested", "cancelled", "care_handled",
                           "consultation_starting", "consultation_cancelled", "consultation_delayed"})
 MAX_AGE = timedelta(hours=1)  # 처음 켜거나 오래 멈췄다 켜져도 옛 알림이 쏟아지지 않게 해요
-BATCH = 100
+BATCH = 500  # 9시에 밤사이 알림이 몰려도 한 사람 것이 여러 묶음으로 갈리지 않게 넉넉히 잡아요
 TIMEOUT = httpx.Timeout(5.0, connect=3.0)
 ATTEMPTS = 3
 PASS_SECONDS = 20  # 한 번에 이만큼만 써요. 남은 것은 이번에는 건너뛰어요(앱 안 알림은 이미 있어요)
@@ -73,6 +73,30 @@ def message(notification_id, kind, request_type, token):
         "android": {"priority": "high" if kind in URGENT_KINDS else "normal",
                     "notification": {"channel_id": CHANNEL_ID}},
     }}
+
+
+def summary(count, token):
+    """급하지 않은 알림이 겹치면 하나로 알려요. 번호 0은 목록에 없어서, 누르면 앱이 알림 목록에 머물러요."""
+    return {"message": {
+        "token": token,
+        "notification": {"title": f"새 알림이 {count}개 있어요", "body": PUSH_BODY},
+        "data": {"notification_id": "0", "kind": "summary"},
+        "android": {"priority": "normal", "notification": {"channel_id": CHANNEL_ID}},
+    }}
+
+
+def _bundle(rows):
+    """기기마다 보낼 것. 급한 것은 하나씩 먼저, 급하지 않은 것이 둘 이상이면 한 번에.
+    밤에 쌓인 알림이 9시에 한꺼번에 나갈 때 선생님 휴대폰이 글 수만큼 울리지 않아요."""
+    urgent, calm = [], {}
+    for row in rows:
+        if row.kind in URGENT_KINDS:
+            urgent.append(([row.id], message(row.id, row.kind, row.request_type, row.token)))
+        else:
+            calm.setdefault(row.token, []).append(row)
+    return urgent + [([r.id for r in group], summary(len(group), token) if len(group) > 1
+                      else message(group[0].id, group[0].kind, group[0].request_type, token))
+                     for token, group in calm.items()]
 
 
 def error_code(response):
@@ -171,21 +195,22 @@ def send_recent(now=None):
     deadline = time.monotonic() + PASS_SECONDS
     errors, dead, invalid, sent = Counter(), [], [], 0
     tried, skipped = set(), set()
-    for row in rows:
+    for ids, body in _bundle(rows):
+        token = body["message"]["token"]
         if time.monotonic() > deadline:
             errors["SKIPPED"] += 1
-            skipped.add(row.id)
+            skipped.update(ids)
             continue
-        tried.add(row.id)
-        code = _send(fcm, message(row.id, row.kind, row.request_type, row.token), deadline)
+        tried.update(ids)
+        code = _send(fcm, body, deadline)
         if code is None:
             sent += 1
             continue
         errors[code] += 1
         if code in DEAD_CODES:
-            dead.append(row.token)
+            dead.append(token)
         elif code == INVALID_TOKEN:
-            invalid.append(row.token)
+            invalid.append(token)
     # 틀린 토큰이 한꺼번에 많으면 토큰보다 우리 글이 틀렸을 수 있어서 지우지 않고 기록만 해요.
     if len(invalid) <= max(2, sent):
         dead += invalid

@@ -26,6 +26,9 @@ class FakeFcm:
     def send(self, body):
         message = body["message"]
         # 보낼 때는 앱 안 알림이 이미 커밋되어 있고, 행 잠금도 풀려 있어야 해요.
+        if message["data"]["kind"] == "summary":
+            self.sent.append(message)
+            return self.answers.get(message["token"])
         with self.engine.connect() as connection:
             status = connection.scalar(text("SELECT status FROM notifications WHERE id=:id FOR UPDATE NOWAIT"),
                                        {"id": int(message["data"]["notification_id"])})
@@ -105,6 +108,23 @@ def test_push_goes_once_and_skips_deferred_old_read_and_inactive(seeded_db, fcm)
     assert delivery.deliver_pending(NOW + timedelta(minutes=1)) == 0
     assert push.send_recent(NOW + timedelta(minutes=2)) == 0
     assert len(fcm.sent) == 1  # 두 번 가지 않고, 미룬 알림은 아직 안 가요
+
+
+def test_overlapping_calm_notifications_become_one(seeded_db, fcm):
+    """밤에 쌓인 알림이 아침에 몰려도 한 번만 울려요. 급한 것은 묶지 않고, 다른 사람 것과 섞이지 않아요."""
+    device(seeded_db, "[TEST]phone")
+    device(seeded_db, "[TEST]teacher", seed.TEACHER)
+    calm = [insert(seeded_db, f"calm{i}", status="sent", sent_at=NOW) for i in range(3)]
+    urgent = [insert(seeded_db, f"urgent{i}", status="sent", sent_at=NOW) for i in range(2)]
+    alone = insert(seeded_db, "alone", recipient=seed.TEACHER, status="sent", sent_at=NOW)
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE notifications SET kind='care_requested' WHERE id=ANY(:ids)"), {"ids": urgent})
+    assert push.send_recent(NOW) == 4
+    got = [(m["token"], m["data"]["notification_id"], m["notification"]["title"]) for m in fcm.sent]
+    assert {(t, n) for t, n, _ in got} == {("[TEST]phone", str(i)) for i in urgent} | {
+        ("[TEST]phone", "0"), ("[TEST]teacher", str(alone))}
+    assert next(title for _, n, title in got if n == "0") == f"새 알림이 {len(calm)}개 있어요"
+    assert push.send_recent(NOW) == 0
 
 
 def test_dead_token_is_removed_but_denied_or_a_wave_of_invalid_is_kept(seeded_db, fcm):
