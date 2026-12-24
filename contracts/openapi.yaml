@@ -9325,6 +9325,16 @@ components:
           anyOf:
           - $ref: '#/components/schemas/NoteBatchView'
           - type: 'null'
+        assignee:
+          anyOf:
+          - $ref: '#/components/schemas/Person'
+          - type: 'null'
+          description: 지금 담당. 원장이 담당을 바꾸면 바뀐 선생님이에요
+        my_turn:
+          type: boolean
+          title: My Turn
+          description: 보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true
+          default: true
       type: object
       required:
       - id

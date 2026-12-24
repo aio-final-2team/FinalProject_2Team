@@ -91,3 +91,8 @@ def direct_notice_kind(request_type, body, fields):
                                          or (request_type == "consultation" and kind == "other_teacher")):
         return kind
     return None
+
+
+def my_turn(user, assignee_id):
+    """받은함 목록·글 상세·결정이 같이 쓰는 담당 판정. 교사는 지금 담당이거나 아직 담당이 없는 글만 처리해요."""
+    return user.role == "director" or assignee_id in (None, user.id)

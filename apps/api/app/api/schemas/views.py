@@ -188,6 +188,8 @@ class CardView(CardState):
     check_attempts: int
     status_label: str | None = None
     note_batch: NoteBatchView | None = None
+    assignee: Person | None = Field(default=None, description="지금 담당. 원장이 담당을 바꾸면 바뀐 선생님이에요")
+    my_turn: bool = Field(default=True, description="보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true")
 
 
 class EvidenceView(SourceOut):
