@@ -1002,26 +1002,10 @@ def test_parent_stale_care_copy_describes_request_without_guessing_actor(client,
     assert response.json()["error"]["message"] == "요청 내용이 바뀌었어요. 최신 내용을 확인하고 다시 고쳐 주세요."
 
 
-def test_registered_guardian_by_relation_is_not_unregistered(client, parent, teacher, care_backend, monkeypatch):
-    """등록 보호자(부탁한 엄마 본인)가 관계만 고르고 오면 '등록되지 않은 분'이 아니에요. 이름을 다른 분으로 적으면 미등록 그대로"""
-    if care_backend == "mock":
-        monkeypatch.setitem(seed.GUARDIAN_RELATIONS, (seed.CHILD, seed.PARENT), "mother")
-    else:
-        with transaction() as connection:
-            connection.execute(text("UPDATE child_guardians SET relation='mother' WHERE child_id=:c AND user_id=:u"),
-                               {"c": seed.CHILD, "u": seed.PARENT})
-    care = lambda **f: client.get(f"{BASE}/requests/{create(client, parent, 'pickup', pickup_guardian_id=None, **f).json()['request']['id']}",  # noqa: E731
-                                  headers=teacher).json()["care"]
-    mom = care(pickup_relation="엄마", pickup_time="16:00")
-    assert mom["unregistered_pickup"] is False and mom["pickup_guardian_id"] == str(seed.PARENT), mom
-    assert care(pickup_relation="아빠")["unregistered_pickup"] is True
-    assert care(pickup_name="[TEST] 박민수", pickup_relation="엄마")["unregistered_pickup"] is True
-
-
-def test_grandparent_word_alone_is_not_a_registered_guardian():
-    """등록 관계 '조부모'는 할머니인지 할아버지인지 몰라요. 관계 말만으로는 등록된 분이 아니고, 이름이 맞아야 해요"""
-    from app.core.care import registered_pickup
-    home = [{"id": "g1", "display_name": "[TEST] 박철수", "relation": "grandparent"}, {"id": "m1", "display_name": "[TEST] 이영희", "relation": "mother"}]
-    assert registered_pickup(home, {"pickup_relation": "할머니"}) is None
-    assert registered_pickup(home, {"pickup_relation": "엄마 친구"}) is None
-    assert registered_pickup(home, {"pickup_name": "[TEST] 박철수", "pickup_relation": "할아버지"}) == "g1"
+def test_words_never_make_a_registered_guardian(client, parent, teacher, care_backend):
+    """관계나 이름을 글·칸에서 읽은 것만으로는 등록된 분이 아니에요("엄마 친구가 가요"의 엄마). 보호자가 등록된 분을 고른 것만 등록이에요"""
+    care = lambda **f: client.get(f"{BASE}/requests/{create(client, parent, 'pickup', **f).json()['request']['id']}", headers=teacher).json()["care"]  # noqa: E731
+    for relation in ("엄마", "아빠", "할머니"):
+        assert care(pickup_guardian_id=None, pickup_relation=relation)["unregistered_pickup"] is True, relation
+    chosen = care(pickup_guardian_id=str(seed.PARENT))
+    assert chosen["unregistered_pickup"] is False and chosen["pickup_guardian_id"] == str(seed.PARENT), chosen

@@ -339,11 +339,13 @@ function Draft({ kind: first, body: firstBody, date, fill, prev, note, childId, 
           const quick = f.key === "pickup_name" ? guardians.map((g) => g.display_name) : QUICK[f.key] ?? [];
           return (
             <Fragment key={f.key}><dt>{f.label}</dt><dd>
-              <input value={care[f.key] ?? ""} onChange={(e) => setCare((c) => ({ ...c, [f.key]: e.target.value, ...(f.key === "pickup_name" ? { pickup_guardian_id: undefined } : {}) }))} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
+              <input value={care[f.key] ?? ""} onChange={(e) => setCare((c) => ({ ...c, [f.key]: e.target.value, ...(f.key === "pickup_name" ? { pickup_guardian_id: guardians.find((g) => g.display_name === e.target.value.trim())?.id } : {}) }))} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
               {f.key === "pickup_time" && (care.pickup_time?.trim() ? <TimeRead raw={care.pickup_time} /> : unread && <p className="small" style={{ margin: "4px 0 0" }}>몇 시인지 적어 주세요</p>)}
+              {/* 글에서 읽은 이름·관계("엄마 친구가"의 엄마)로는 등록된 분으로 보지 않는다. 보호자가 이름을 누르거나 똑같이 적었을 때만 pickup_guardian_id를 보낸다 */}
+              {f.key === "pickup_name" && guardians.length > 0 && !care.pickup_guardian_id && <p className="small" style={{ margin: "4px 0 0" }}>등록된 보호자가 오시면 이름을 눌러 주세요</p>}
               {quick.length > 0 && (
                 <span className="qchips" role="group" aria-label={`${f.label} 고르기`}>
-                  {quick.map((v) => { const on = care[f.key] === v; return (
+                  {quick.map((v) => { const on = care[f.key] === v && (f.key !== "pickup_name" || !!care.pickup_guardian_id); return (
                     <button key={v} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on}
                       onClick={() => setCare((c) => ({ ...c, [f.key]: on ? "" : v, ...(f.key === "pickup_name" ? { pickup_guardian_id: on ? undefined : guardians.find((g) => g.display_name === v)?.id } : {}) }))}>{v}</button>
                   ); })}

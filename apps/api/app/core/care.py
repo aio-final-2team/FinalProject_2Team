@@ -104,21 +104,6 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
     return {}
 
 
-# 보호자가 적는 관계 말과 등록 관계(child_guardians.relation). 조부모는 할머니인지 할아버지인지 등록에 없어서
-# 관계 말만으로 등록된 분이라고 하지 않아요(할아버지가 등록된 집에 할머니가 오는 경우). 이름이 맞으면 돼요
-RELATION_CODE = {"엄마": "mother", "어머니": "mother", "아빠": "father", "아버지": "father"}
-
-
-def registered_pickup(guardians, detail):
-    """오는 분 이름이나 관계가 이 아이의 등록 보호자 한 분과 맞으면 그분 id예요(부탁한 보호자 본인도 등록 보호자예요).
-    맞는 분이 없거나 둘 이상이면 None이라 선생님이 한 번 더 확인해요. guardians: [{id, display_name, relation}]"""
-    name = (detail.get("pickup_name") or "").strip()
-    code = RELATION_CODE.get((detail.get("pickup_relation") or "").strip())
-    found = [g for g in guardians if name and g["display_name"] == name] or (
-        [g for g in guardians if g["relation"] == code] if code and not name else [])
-    return str(found[0]["id"]) if len(found) == 1 else None
-
-
 # 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
              "completed_at", "care_date", "care_checks", "pickup_name", "pickup_relation", "medication_name",

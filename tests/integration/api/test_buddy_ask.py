@@ -222,6 +222,30 @@ def test_card_shows_what_the_teacher_will_receive(tour, planner, text, send, wan
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
+@pytest.mark.parametrize("text", ["엄마 친구가 5시에 데리러 가요", "엄마 대신 이웃분이 5시에 가요", "엄마는 못 가고 이모가 5시에 가요", "엄마가 못 가서 옆집 분이 5시에 가요"])
+def test_registered_guardian_only_when_the_parent_picks_one(tour, planner, text):
+    """AI가 관계를 '엄마'로 읽어도 등록된 분으로 보내지 않는다. 등록된 보호자 이름을 눌러야 등록된 분이다(아이를 넘겨주는 일이라 사람이 고른 것만)"""
+    page, seen = tour
+    from app.core.parent_ask import kst_today
+    planner.plans["[TEST]"] = {"look": [], "send": {"type": "pickup", "date": kst_today().isoformat(), "care": {"pickup_relation": "엄마"}}, "risk_level": "normal"}
+    posts = []
+    page.on("request", lambda r: posts.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
+    for pick in (False, True):
+        page.goto("http://localhost/parent/buddy")
+        say(page, f"[TEST] {text}")
+        card = page.get_by_role("region", name="보내기 전에 확인")
+        card.get_by_text("등록된 보호자가 오시면 이름을 눌러 주세요").wait_for()
+        if pick:
+            card.get_by_role("group", name="오는 분 고르기").get_by_role("button").first.click()
+            card.get_by_text("등록된 보호자가 오시면 이름을 눌러 주세요").wait_for(state="detached")
+        send = card.get_by_role("button", name="선생님께 보내기")
+        send.click()
+        if card.get_by_text("벌써 지난 시각이에요").count():
+            send.click()
+        card.wait_for(state="detached")
+    assert "pickup_guardian_id" not in posts[0] and posts[1]["pickup_guardian_id"], posts
+
+
 def test_edited_text_drops_prefilled_values_it_no_longer_says(tour, planner):
     """카드에서 글을 5ml→3ml로 고치면 처음 글에서 채운 양(5ml)이 남아 선생님께 가던 것. 고친 글에 그대로 없는 값은 빼고, 칸에 직접 쓴 값은 둔다"""
     page, seen = tour
