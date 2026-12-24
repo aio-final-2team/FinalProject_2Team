@@ -39,7 +39,7 @@ export function AllV2() {
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
-        { to: "/consents", ic: "shield", t: "보호자 동의 내역" },
+        { to: "/parent/all/consents", ic: "shield", t: "보호자 동의 내역" },
         { to: "/parent/all/me", ic: "person", t: "내 정보", d: "계정 관리 · 로그아웃" },
       ] },
     ];
@@ -222,8 +222,8 @@ export function MeV2() {
         </section>
         <div className="card flush">
           <div className="list">
-            <Link className="li" to="/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
-            <Link className="li" to="/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+            <Link className="li" to="/parent/all/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+            <Link className="li" to="/parent/all/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
             <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>
           </div>
         </div>
