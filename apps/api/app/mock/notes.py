@@ -118,7 +118,7 @@ def request_received(req, event):
     if req.type not in NOTE_REQUEST_TYPES:
         return
     entry = next((i for i in store.state().note_inputs.values() if i.org_id == req.org_id
-                  and i.classroom_id == req.classroom_id and i.note_date == req.created_at.astimezone(KST).date()), None)
+                  and i.classroom_id == req.classroom_id and i.note_date == (req.care_date or req.created_at.astimezone(KST).date())), None)
     note = next((n for n in store.state().notes.values() if entry and n.input_id == entry.id
                  and n.child_id == req.child_id), None)
     if note is None:

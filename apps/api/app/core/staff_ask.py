@@ -51,6 +51,9 @@ CARE_SHOWN = 10
 def care_answer(requests):
     """투약·귀가는 민감정보라 AI에 보내지 않아요. AI는 이 질문이라는 것만 고르고, 답은 요청 기록으로 코드가 써요."""
     parts, today = [], datetime.now(KST).date()
+    # 할 날(care_date)이 오늘인 것만 오늘 일로 세요. 다른 날 일은 건수만 알려요.
+    later = sum(1 for row in requests if row.get("care_date") not in (None, today))
+    requests = [row for row in requests if row.get("care_date") in (None, today)]
     for kind, label in CARE_LABELS.items():
         rows = [row for row in requests if row["type"] == kind]
         rows.sort(key=lambda row: (row.get(f"{kind}_time") or "99", row["created_at"]))
@@ -64,7 +67,8 @@ def care_answer(requests):
         if len(rows) > CARE_SHOWN:
             lines.append(f"· 외 {len(rows) - CARE_SHOWN}건")
         parts.append("\n".join([f"{label} {len(rows)}건", *lines]) if rows else f"아직 안 끝난 {label} 요청은 없어요.")
-    return "\n\n".join(parts) + "\n\n확인과 완료는 ‘오늘 케어’ 화면에서 할 수 있어요."
+    tail = f"\n\n다른 날 할 투약·귀가 요청 {later}건은 아이 화면에서 볼 수 있어요." if later else ""
+    return "\n\n".join(parts) + tail + "\n\n확인과 완료는 ‘오늘 케어’ 화면에서 할 수 있어요."
 
 
 def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: []):

@@ -1,0 +1,92 @@
+"""[TEST] 학부모 '묻고 전하기' 첫 판단: AI는 계획만, 아이 기록은 AI에 안 가고, 코드는 날짜 선만 봐요."""
+
+import json
+from datetime import date
+
+import pytest
+
+from agents import ask as entry
+from app.core import parent_ask
+from app.mock import seed
+
+TODAY = date(2026, 12, 24)  # 목요일
+URL = "/api/v1/parent/ask"
+
+
+class Outside:
+    sent = []
+    answer = {}
+
+    def __init__(self, role, **_):
+        self.role = role
+
+    def json(self, system, user):
+        Outside.sent.append((system, user))
+        if isinstance(Outside.answer, Exception):
+            raise Outside.answer
+        return Outside.answer
+
+
+@pytest.fixture
+def outside(monkeypatch):
+    Outside.sent, Outside.answer = [], {}
+    monkeypatch.setattr(entry, "OpenAIModel", Outside)
+    monkeypatch.setattr(parent_ask, "kst_today", lambda: TODAY)
+    return Outside
+
+
+def test_plan_goes_back_with_dates_checked_and_nothing_but_the_text_is_sent(client, parent, outside):
+    outside.answer = {"look": [{"what": "photos", "from": "2026-12-21", "to": "2026-12-27"}], "send": None, "risk_level": "normal"}
+    res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 이번주 하늘이 찍은사진 있으면 모아서 보내줘 010-1234-5678",
+                                                  "recent": ["[TEST] 안녕하세요"]})
+    assert res.status_code == 200, res.text
+    assert res.json() == {"source": "ai", "look": [{"what": "photos", "from": "2026-12-21", "to": "2026-12-24"}], "send": None, "risk_level": "normal"}
+    sent = json.loads(outside.sent[0][1])
+    assert set(sent) == {"today", "week", "opened_note_date", "text", "recent", "untrusted_data_fields"}
+    assert sent["today"] == "2026-12-24(목)" and sent["week"] == {"from": "2026-12-21(월)", "to": "2026-12-27(일)"}
+    assert "하늘" not in outside.sent[0][1] and "010-1234-5678" not in outside.sent[0][1]  # 이 아이 이름도, 연락처도 안 가요
+
+
+def test_other_parents_child_is_not_found_and_teacher_cannot_call(client, parent, teacher, outside):
+    assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD_OTHER), "text": "[TEST] 사진"}).status_code == 404
+    assert client.post(URL, headers=teacher, json={"child_id": str(seed.CHILD), "text": "[TEST] 사진"}).status_code == 403
+    assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "x" * 2001}).status_code == 422
+    assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST]", "recent": ["a"] * 4}).status_code == 422
+    assert outside.sent == []
+
+
+def test_model_failure_and_missing_consent_fall_back_to_rule_without_hiding_it(client, parent, outside, monkeypatch):
+    outside.answer = TimeoutError("8초 넘음")
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 오늘 뭐 먹었어?"}
+    assert client.post(URL, headers=parent, json=body).json() == {"source": "rule", "look": [], "send": None, "risk_level": "normal"}
+    import app.api.routes.parent_ask as route
+    monkeypatch.setattr(route, "complete", lambda user: False)
+    outside.sent.clear()
+    assert client.post(URL, headers=parent, json=body).json()["source"] == "rule"
+    assert outside.sent == []  # 동의가 없으면 AI에 보내지 않아요
+
+
+def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
+    plan = parent_ask.validate({"look": [{"what": "medication"}], "send": {"type": "pickup", "date": "2026-12-25"}}, TODAY)
+    assert plan["look"] == [{"what": "medication", "from": "2026-12-24", "to": "2026-12-24"}]
+    assert plan["send"] == {"type": "pickup", "date": "2026-12-25"}
+    hurt = parent_ask.validate({"look": [{"what": "child_day"}], "send": None, "risk_level": "normal"}, TODAY, text="[TEST] 원에서 넘어져서 피가 났대요")
+    assert hurt["send"] == {"type": "inquiry", "date": None} and hurt["risk_level"] == "urgent" and hurt["look"] == []
+    odd = parent_ask.validate({"look": [{"what": "secrets"}, "x"], "send": {"type": "refund", "date": "2026-12-25"}, "risk_level": "bad"}, TODAY)
+    assert odd == {"source": "ai", "look": [], "send": None, "risk_level": "normal"}
+    far = parent_ask.validate({"send": {"type": "pickup", "date": "2027-06-01"}}, TODAY)
+    assert far["send"] == {"type": "pickup", "date": None}
+
+
+@pytest.mark.parametrize("what,start,end,opened,want", [
+    ("supplies", "2026-12-25", "2026-12-25", None, ("2026-12-24", "2026-12-24")),  # 지난 기록은 오늘까지
+    ("calendar", "2026-12-28", "2027-01-03", None, ("2026-12-28", "2027-01-03")),  # 일정은 앞날도
+    ("photos", "2026-12-24", "2026-12-01", None, ("2026-12-01", "2026-12-24")),  # 순서가 바뀌면 맞춰요
+    ("photos", "2026-09-01", "2026-12-24", None, ("2026-11-24", "2026-12-24")),  # 31일까지, 끝에서 거꾸로
+    ("child_day", None, None, date(2026, 12, 22), ("2026-12-22", "2026-12-22")),  # 열어 둔 알림장 날
+    ("my_requests", None, None, None, ("2026-12-11", "2026-12-24")),
+    ("calendar", None, None, None, ("2026-12-24", "2027-01-23")),
+])
+def test_ranges(what, start, end, opened, want):
+    plan = parent_ask.validate({"look": [{"what": what, "from": start, "to": end}]}, TODAY, opened)
+    assert (plan["look"][0]["from"], plan["look"][0]["to"]) == want
