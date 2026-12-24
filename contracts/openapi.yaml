@@ -7758,7 +7758,7 @@ paths:
       tags:
       - 상담 기록
       summary: 상담 음성 분석 접수 (FR-18)
-      description: mp3·m4a·wav 음성 1개
+      description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로 올려요
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
