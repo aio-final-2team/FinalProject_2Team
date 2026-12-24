@@ -20,9 +20,9 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
   const [err, setErr] = useState("");
   const [askDrop, setAskDrop] = useState(false);
   const { closing, close } = useSheetClose(onClose);
-  const { panel, grab } = useDragDismiss(close);
-  /* 쓰던 글이 있으면 바로 닫지 않고 한 번 묻는다 */
+  /* 쓰던 글이 있으면 바로 닫지 않고 한 번 묻는다. 손잡이로 끌어내릴 때도 같다(12/24 #740) */
   const dirty = body.trim() !== "" || files.length !== initialFiles.length;
+  const { panel, grab } = useDragDismiss(() => (dirty ? (setAskDrop(true), false) : close()));
   const ask = () => (dirty ? setAskDrop(true) : close());
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);

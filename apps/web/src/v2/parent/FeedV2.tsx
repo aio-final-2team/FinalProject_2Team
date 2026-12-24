@@ -1,9 +1,9 @@
 /* 학부모 v2 · 피드. 12/22 성주: 제목은 '피드', 오른쪽 위에 글쓰기·아이 앨범 아이콘(앨범 카드·글쓰기 버튼·칸 안내는 뺌).
    칸: 우리 반 · 원 소식 · 동네(선택 기능). 올라온 글은 둥근 테두리 카드(인스타 피드형).
    공감·댓글 수는 동네 글만 서버가 준다. 우리 반·원 소식은 시간과 사진 수만. 사진은 원본 비율 그대로. */
-import { useMemo, useRef, useState, type UIEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
@@ -35,6 +35,14 @@ export default function FeedV2() {
   const classLane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
   const orgLane = user ? { kind: "org" as const, id: user.org_id } : undefined;
   const posts = usePosts(tab === "class" ? classLane : tab === "org" ? orgLane : undefined);
+  /* 12/24 #740 새 글이 1분 넘게 안 뜨던 것: 피드를 보는 동안 30초마다, 창으로 돌아올 때 다시 읽는다(읽기만, AI 호출 없음) */
+  const qc = useQueryClient();
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") qc.invalidateQueries({ queryKey: ["feed", "posts"] }); };
+    const t = setInterval(again, 30_000);
+    document.addEventListener("visibilitychange", again);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", again); };
+  }, [qc]);
   const hood = useQuery({ queryKey: ["feed", "neighborhood", 1], queryFn: () => api<{ items: HoodPost[]; total: number }>("/api/v1/feed/neighborhood?page=1&size=20"), enabled: tab === "neighborhood" });
   const album = useAlbum(classLane, child?.id);
   const [compose, setCompose] = useState(false);

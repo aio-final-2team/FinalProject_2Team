@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { useSession } from "@/app/session";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
+import { useMyRequests } from "@/api/requests";
 import { usePushOpen } from "@/app/usePushOpen";
 import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -92,6 +93,14 @@ function lines(items: Notification[]): Line[] {
   }
   return out;
 }
+/* 12/24 결함 11: 서버 글의 "2026-12-24 14:00~14:30"을 "12월 24일(목) 오후 2:00~2:30"으로 읽기 쉽게 */
+const ampm = (h: number, m: string) => `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${m}`;
+export const niceWhen = (t: string | null) =>
+  t?.replace(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?(?:\s*~\s*(\d{2}):(\d{2}))?/g, (_, y, mo, d, h, mi, h2, mi2) => {
+    const wd = "일월화수목금토"[new Date(`${y}-${mo}-${d}T12:00:00Z`).getUTCDay()];
+    const end = h2 ? `~${(+h2 < 12) === (+h < 12) ? `${+h2 % 12 || 12}:${mi2}` : ampm(+h2, mi2)}` : "";
+    return `${+mo}월 ${+d}일(${wd}) ${ampm(+h, mi)}${end}`;
+  }) ?? null;
 const dayTitle = (d: string) => d === kstDate(0) ? "오늘" : d === kstDate(-1) ? "어제" : `${md(d)} (${"일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()]})`;
 
 export function AlertsV2() {
@@ -99,8 +108,15 @@ export function AlertsV2() {
   const read = useReadNotification();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const { pick } = useChild();
+  const { pick, kids } = useChild();
+  const mine = useMyRequests();
   const items = list.data?.items ?? [];
+  /* 12/24 결함 11: 아이가 둘이면 어느 아이 알림인지 앞에 붙인다(요청은 요청의 아이, 아이 사진은 그 아이). 하나면 붙이지 않는다 */
+  const who = (n: Notification): string | null => {
+    if (kids.length < 2) return null;
+    const r = n.request_id ? mine.data?.items.find((x) => x.id === n.request_id) : undefined;
+    return r?.child_name ?? (n.subject_type === "child" ? kids.find((k) => k.id === n.subject_id)?.display_name ?? null : null);
+  };
   const day = (n: Notification) => kstDay(n.deliver_after);
   const groups: { d: string; items: Notification[] }[] = [];
   for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }
@@ -149,7 +165,7 @@ export function AlertsV2() {
                     <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
                     <span className="rmain">
                       <b>{title(l.n)}</b>
-                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
+                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [who(l.n), niceWhen(l.n.body), hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
                     </span>
                     {l.unread ? <span className="unread" aria-label="읽지 않음" /> : <span />}
                   </Row>
