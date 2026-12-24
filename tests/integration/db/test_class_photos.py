@@ -1023,9 +1023,14 @@ def test_group_photo_stays_in_other_family_album(photo_env, monkeypatch, design,
 
 @pytest.mark.parametrize("photo_env", ["db"], indirect=True)
 def test_sent_cover_hides_only_from_revoked_family(photo_env, monkeypatch):
+    # 못 알아본 얼굴이 있는 단체 사진이라 반 모든 집 알림장에 표지가 가요(지혜 12/24). 하늘만 나온 사진은 하늘 집에만.
+    alone = created(photo_env)
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[0]),
+                                                             Face([200, 20, 310, 150], .99, VECTORS[300])])
     photo = created(photo_env)
     values = dict(org=seed.ORG, room=seed.CLASS_STAR, day=DAY, author=seed.TEACHER,
-                  items=json.dumps([{"title": "[TEST] 산책", "cover_photo_id": photo["id"]}]))
+                  items=json.dumps([{"title": "[TEST] 산책", "cover_photo_id": photo["id"]},
+                                    {"title": "[TEST] 혼자", "cover_photo_id": alone["id"]}]))
     with transaction() as conn:
         values["input"] = conn.scalar(text("""
             INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activity_items)
@@ -1043,7 +1048,8 @@ def test_sent_cover_hides_only_from_revoked_family(photo_env, monkeypatch):
             shown = notes.photos_by_note(conn, seed.ORG, rows)
         return [len(shown[c]) for c in (seed.CHILD, OTHER)]
 
-    assert covers() == [1, 1]
+    assert covers() == [2, 1]
+    err(photo_env[1].get(alone["file_url"], headers=auth(seed.PARENT_OTHER)), 404, "NOT_FOUND")
     for actor in (seed.PARENT, seed.PARENT_OTHER):
         assert photo_env[1].get(photo["file_url"], headers=auth(actor)).status_code == 200
     revoke("child_face")

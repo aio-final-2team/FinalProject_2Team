@@ -805,6 +805,16 @@ def test_growth_video_permissions_minimum_and_recent_twelve_in_time_order(client
     err(client.post(VIDEO_CREATE, headers=parent), 403, "FORBIDDEN")
 
 
+def test_growth_video_made_before_comes_back_for_the_child(client, parent, parent_other, video_queue, feed_backend):
+    """[TEST] 화면을 나갔다 와도(다른 기기·새 창) 이미 만든 영상을 다시 찾아요. 다른 집은 못 봐요."""
+    made_before = f"{BASE}/children/{seed.CHILD}/growth-videos"
+    assert client.get(made_before, headers=parent).json() == {"items": []}
+    post(client, parent, tags=[[seed.CHILD]] * 3)
+    made = client.post(VIDEO_CREATE, headers=parent).json()
+    assert [v["id"] for v in client.get(made_before, headers=parent).json()["items"]] == [made["id"]]
+    err(client.get(made_before, headers=parent_other), 403, "FORBIDDEN")
+
+
 def test_growth_video_concurrent_reuse_worker_dispatch_and_broker_failure(client, parent, video_queue,
                                                                        feed_backend, monkeypatch):
     from app import worker
@@ -1555,11 +1565,16 @@ def test_bus_running_only_child_view_and_numeric_eta_speed_fallback(client, pare
     assert empty["running"] and empty["status"] == "awaiting_position" and empty["estimated_arrival_at"] is None
     assert bus_position(client, teacher, run, 0).status_code == 200
     result = client.get(url, headers=parent).json()
-    assert set(result) == {"running", "remaining_stop_count", "estimated_arrival_at", "last_position_at", "status"}
+    assert set(result) == {"running", "remaining_stop_count", "estimated_arrival_at", "last_position_at", "status",
+                           "direction", "stops", "progress"}
+    mine = [s for s in result["stops"] if s["mine"]]
+    assert [s["name"] for s in result["stops"]] == [s["name"] for s in seed.BUS_STOPS] and len(mine) == 1
+    assert mine[0]["estimated_arrival_at"] == result["estimated_arrival_at"] and result["progress"] == 0
     assert result["remaining_stop_count"] == 3 and result["status"] == "running"
     assert "latitude" not in json.dumps(result) and "longitude" not in json.dumps(result)
     t = bus_backend[1][0]
-    path = [{"id": uuid4(), "stop_order": i + 1, "latitude": 0., "longitude": lon} for i, lon in enumerate((0.01, 0.02))]
+    path = [{"id": uuid4(), "stop_order": i + 1, "name": "[TEST]", "latitude": 0., "longitude": lon}
+            for i, lon in enumerate((0.01, 0.02))]
     fixed = {"status": "running", "direction": "inbound", "stop_arrivals": {}}
     sample = {"latitude": 0., "longitude": 0., "recorded_at": t}
     def seconds(samples):
@@ -1659,6 +1674,7 @@ def test_bus_stale_boundary_arrival_and_stop_order_do_not_regress(client, parent
         assert bus_position(client, teacher, run, index).status_code == 200
     got = client.get(url, headers=parent).json()
     assert got["remaining_stop_count"] == 0 and got["status"] == "arrived" and got["estimated_arrival_at"]
+    assert got["progress"] == 3  # 첫 정류장으로 돌아간 위치를 받아도 줄 위 자리는 뒤로 가지 않아요
     assert len(bus_position(client, teacher, run, 0).json()["stop_arrivals"]) == 4
 
 

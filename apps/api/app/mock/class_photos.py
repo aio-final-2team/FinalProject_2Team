@@ -41,7 +41,9 @@ def faces_of(photo_id):
 def cover_photos(org_id):
     """알림장 표지로 쓸 사진에, 보여 주지 않을 아이를 함께 붙여요."""
     children, consented = context(org_id)
-    return [{**p, "hidden": rules.hidden_children(faces_of(p["id"]), children, consented)}
+    def hidden(p):
+        return rules.hidden_children(faces_of(p["id"]), children, consented)
+    return [{**p, "hidden": hidden(p), "audience": rules.audience(p, faces_of(p["id"]), children, hidden(p))}
             for p in store.state().class_photos.values() if p["org_id"] == org_id]
 
 
@@ -54,7 +56,8 @@ def create(user, classroom_id, taken_on, uploads):
                 photos.append({"id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id,
                                "uploaded_by": user.id, "taken_on": taken_on, "status": "processing", **metadata,
                                "storage_path": media.save(data, metadata, mock=True), "blur_score": None,
-                               "published_by": None, "published_at": None, "created_at": store.now()})
+                               "published_by": None, "published_at": None, "sent_audience": None,
+                               "created_at": store.now()})
         except Exception:
             for photo in photos:
                 media.remove(photo["storage_path"])
@@ -86,7 +89,7 @@ def day(user, classroom_id, taken_on):
         check_access(user, classroom_id)
         rows = [p for p in store.state().class_photos.values() if p["org_id"] == user.org_id
                 and p["classroom_id"] == classroom_id and p["taken_on"] == taken_on and p["status"] != "removed"]
-        return rules.day_view(rows, [f for p in rows for f in faces_of(p["id"])])
+        return rules.day_view(rows, [f for p in rows for f in faces_of(p["id"])], empty_by(user.org_id))
 
 
 def assign(user, photo_id, face_id, child_id):
@@ -120,6 +123,8 @@ def assign(user, photo_id, face_id, child_id):
             key = uuid4()
             state.face_gallery[key] = {"id": key, "org_id": user.org_id, "child_id": child_id,
                                        "embedding": face["embedding"], "source": "confirmed", "source_face_id": face_id}
+        if photo["status"] == "published":  # 보낸 뒤 고치면 그 사진만 다시 정해요.
+            photo["sent_audience"] = rules.decide_audience(photo, rows, children)
         record(user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                before=str(before) if before else None, child_id=str(child_id) if child_id else None)
         forget(user.org_id)
@@ -133,6 +138,22 @@ def confirm_no_children(user, photo_id, confirmed):
         record(user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
 
 
+def set_children(user, photo_id, child_ids):
+    with store._lock:
+        photo = checked(user, photo_id, teacher=True)
+        rows = faces_of(photo_id)
+        rules.check_children_tag(photo, rows)
+        children, consented = context(user.org_id)
+        for child_id in child_ids:
+            rules.check_child(child_id, photo, children, consented)
+        state = store.state()
+        for face in rows:
+            if rules.picked_by_teacher(face):
+                state.class_photo_faces.pop(face["id"])
+        state.class_photo_faces.update((f["id"], f) for f in rules.teacher_tags(photo, child_ids, user.id, store.now()))
+        record(user, "class_photo_face_decided", photo_id=str(photo_id), child_ids=[str(c) for c in dict.fromkeys(child_ids)])
+
+
 def photo_send_check(org_id, classroom_id):
     state = store.state()
     children, face_consented = context(org_id)
@@ -141,12 +162,15 @@ def photo_send_check(org_id, classroom_id):
                  and (org, uid, "child_info", version) in state.consents}
     ai_children = {key for key, child in children.items() if guardians.intersection(child["guardian_ids"])}
     gallery = {g["child_id"] for g in state.face_gallery.values() if g["org_id"] == org_id}
-    latest = {e.detail["photo_id"]: e for e in state.events
+    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
+                                  store.teachers_of(org_id), empty_by(org_id))
+
+
+def empty_by(org_id):
+    latest = {e.detail["photo_id"]: e for e in store.state().events
               if e.org_id == org_id and e.action == "class_photo_face_decided" and e.actor_type == "user"
               and e.actor_id is not None and "no_children" in e.detail}
-    empty_by = {key: e.actor_id for key, e in latest.items() if e.detail["no_children"] is True}
-    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
-                                  store.teachers_of(org_id), empty_by)
+    return {key: e.actor_id for key, e in latest.items() if e.detail["no_children"] is True}
 
 
 def publish(user, classroom_id, taken_on, photo_ids):
@@ -165,9 +189,10 @@ def publish(user, classroom_id, taken_on, photo_ids):
         if any(rules.nobody_left(rows, rules.hidden_children(rows, children, face_consented))
                for rows in (faces_of(p["id"]) for p in photos)):
             raise ApiError(409, "INVALID_TRANSITION")
-        for photo in photos:
+        for photo in photos:  # 받는 아이는 보낼 때 정해 두고, 이미 보낸 사진은 다시 정하지 않아요.
             if photo["status"] != "published":
-                photo.update(status="published", published_by=user.id, published_at=store.now())
+                photo.update(status="published", published_by=user.id, published_at=store.now(),
+                             sent_audience=rules.decide_audience(photo, faces_of(photo["id"]), children))
         record(user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
         return {"photo_ids": photo_ids}
 
@@ -209,7 +234,8 @@ def file(user, photo_id):
                 if user.role == "parent" and (child is None or user.id not in child["guardian_ids"]):
                     continue
                 entry = store.state().note_inputs[note.input_id]
-                if note_activities.note_photos(entry.activity_items, [{**photo, "hidden": hidden}], note.org_id,
+                shown = {**photo, "hidden": hidden, "audience": rules.audience(photo, rows, children, hidden)}
+                if note_activities.note_photos(entry.activity_items, [shown], note.org_id,
                                                entry.classroom_id, note.note_date, note.child_id):
                     allowed = True
                     break

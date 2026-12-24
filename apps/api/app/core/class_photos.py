@@ -120,7 +120,7 @@ def photo_view(photo, face_rows=(), *, parent=False):
     return view
 
 
-def day_view(photos, face_rows):
+def day_view(photos, face_rows, empty=()):
     items = [photo_view(p, [f for f in face_rows if f["photo_id"] == p["id"]]) for p in photos]
     groups, review, unclassified = {}, [], []
     for photo in items:
@@ -132,12 +132,35 @@ def day_view(photos, face_rows):
             unclassified.append(photo["id"])
     return {"items": items, "children": [{"child_id": c, "photo_ids": ids} for c, ids in groups.items()],
             "blurry": [p["id"] for p in items if p["status"] == "blurry"], "review": review,
-            "unclassified": unclassified}
+            "unclassified": unclassified,
+            "no_children": [p["id"] for p in items if not p["faces"] and str(p["id"]) in set(map(str, empty))]}
 
 
 def check_no_children(photo, face_rows):
     if photo["status"] in ("processing", "failed") or face_rows:
         raise ApiError(409, "INVALID_TRANSITION", problem="정리가 끝나고 얼굴을 찾지 못한 사진만 확인할 수 있어요.")
+
+
+# 얼굴을 못 찾은 사진에 선생님이 고른 아이예요. 얼굴 자리 없이(상자 0) 얼굴 표에 넣어서
+# 가정에 보내기·알림·동의 철회·퇴소 지우기가 얼굴로 찾은 아이와 같은 길을 타요.
+NO_BOX = [0, 0, 0, 0]
+
+
+def picked_by_teacher(face):
+    return face["det"] == 0 and list(face["box"]) == NO_BOX
+
+
+def check_children_tag(photo, face_rows):
+    """사진 AI가 아이를 찾았거나 확인할 얼굴이 남은 사진에는 손으로 더하지 않아요. 그 얼굴에서 정해요."""
+    if photo["status"] not in ("ready", "blurry") or any(
+            not picked_by_teacher(f) and (f["child_id"] or f["decision"] == "ambiguous") for f in face_rows):
+        raise ApiError(409, "INVALID_TRANSITION", problem="사진 속 얼굴에서 아이를 정해 주세요.")
+
+
+def teacher_tags(photo, child_ids, user_id, now):
+    return [{"id": uuid4(), "org_id": photo["org_id"], "photo_id": photo["id"], "box": NO_BOX, "det": 0.0,
+             "embedding": None, "decision": "auto", "candidates": [], "child_id": child,
+             "decided_by": user_id, "decided_at": now} for child in dict.fromkeys(child_ids)]
 
 
 def automatic_tags_trusted(roster, eligible, gallery_children):
@@ -220,12 +243,38 @@ def nobody_left(face_rows, hidden):
     return not tagged - hidden and (bool(tagged) or any(erased(f) for f in face_rows))
 
 
+def decide_audience(photo, face_rows, children):
+    """보낼 때 정해 저장하는 받는 아이예요(`sent_audience`). 얼굴을 모두 알아봤으면 나온 아이만, 하나라도 못 알아봤으면
+    그 반 모든 아이예요(지혜 12/24). 못 알아본 얼굴 = 아무도 정하지 않은 얼굴이에요. 선생님이 '반 아이 아님'으로 정한 얼굴과
+    퇴소·철회로 지운 얼굴은 넓히지 않아요(잘못 붙은 이름을 고치면 반 전체로 퍼지면 안 돼요). 넓힐 때도 그 반 아이만 넣어요.
+    얼굴이 없는 사진은 None(아이별로 가르지 않음)이에요."""
+    if not face_rows:
+        return None
+    shown = {f["child_id"] for f in face_rows if f["child_id"]}
+    if any(f["child_id"] is None and f.get("decided_by") is None and f.get("decided_at") is None for f in face_rows):
+        shown |= {key for key, child in children.items() if child["classroom_id"] == photo["classroom_id"]
+                  and not child.get("withdrawn_at")}
+    return sorted(key for key in shown if key in children)
+
+
+def audience(photo, face_rows, children, hidden=()):
+    """이 사진을 볼 아이(그 집)예요. 보낸 사진은 보낼 때 정한 아이만 읽고, 다시 계산하지 않아요(영민 #767: 이미 보낸 사진이
+    넓어지거나, 나중에 들어온 아이 집에 들어오기 전 사진이 보이면 안 돼요). 보내기 전이면 지금 정하는 대로 계산해요.
+    어느 쪽이든 숨길 아이(동의 철회 등)와 퇴소한 아이는 지금 기준으로 바로 빼요. None은 아이별로 가르지 않는 사진이에요."""
+    shown = photo.get("sent_audience")
+    if shown is None:
+        shown = decide_audience(photo, face_rows, children)
+    if shown is None:
+        return None
+    return {key for key in shown if key in children and key not in hidden and not children[key].get("withdrawn_at")}
+
+
 def receivers(photo, face_rows, children, hidden=()):
-    """이 사진을 받을 (보호자, 아이) 짝이에요. 가정 목록(can_receive)과 사진 알림이 같은 판정을 써요."""
+    """이 사진을 받을 (보호자, 아이) 짝이에요. 가정 목록(can_receive)·사진 알림·알림장 표지가 같은 판정(audience)을 써요."""
     if photo["status"] != "published":
         return set()
-    return {(guardian, f["child_id"]) for f in face_rows if f["child_id"] in children and f["child_id"] not in hidden
-            for guardian in children[f["child_id"]]["guardian_ids"]}
+    return {(guardian, child) for child in audience(photo, face_rows, children, hidden) or ()
+            for guardian in children[child]["guardian_ids"]}
 
 
 def can_receive(user, photo, face_rows, children, hidden=()):

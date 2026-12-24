@@ -42,12 +42,13 @@ export function AllV2() {
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
         { to: "/consents", ic: "shield", t: "보호자 동의 내역" },
+        ...(child ? [{ to: `/parent/children/${child.id}/face-enrollment`, ic: "person" as const, t: "아이 얼굴 등록", d: "등록 내역 · 다시 등록 · 지우기" }] : []),
         { to: "/parent/all/me", ic: "person", t: "내 정보", d: "계정 관리 · 로그아웃" },
       ] },
     ];
     const k = q.trim();
     return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows })).filter((x) => x.rows.length);
-  }, [q, name, booking, next]);
+  }, [q, name, booking, next, child]);
 
   return (
     <>

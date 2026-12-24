@@ -3,10 +3,10 @@ import { api, ApiError } from "./client";
 import { fitPhotos, PhotoFileError, UPLOAD_MS } from "@/lib/photoFile";
 import type { ActivityItem, ActivitySource } from "@/domain/notes";
 
-export type PhotoFace = { id: string; box: number[]; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
+export type PhotoFace = { id: string; box: number[]; det?: number; decided_by?: string | null; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
 export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready" | "published" | "removed" | "failed"; file_url: string; faces: PhotoFace[] };
 export type FamilyClassPhoto = { id: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
-export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[] };
+export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[]; no_children?: string[] };
 export type SuggestedActivity = Omit<ActivityItem, "sources"> & { sources: Exclude<ActivitySource, "teacher">[] };
 export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[]; skipped_photos: { photo_id: string; reason: string }[]; skipped_photo_count: number };
 
@@ -65,6 +65,9 @@ export function useClassPhotos(cid: string, date: string) {
   });
   /* 얼굴을 찾지 못한 사진에 아이가 없음을 확인하거나 취소(PUT /class-photos/{id}/no-children). 확인한 사진만 알림장 초안 AI가 볼 수 있다 */
   const noChildren = useMutation({ mutationFn: (v: { photo: string; confirmed: boolean }) =>
-    api(`/api/v1/class-photos/${v.photo}/no-children`, { method: "PUT", body: JSON.stringify({ confirmed: v.confirmed }) }) });
-  return { day, upload, assign, publish, suggest, remove, noChildren };
+    api(`/api/v1/class-photos/${v.photo}/no-children`, { method: "PUT", body: JSON.stringify({ confirmed: v.confirmed }) }), onSuccess: refresh });
+  /* 얼굴을 찾지 못한 사진에 선생님이 고른 아이를 붙인다(빈 목록이면 뗀다, PUT /class-photos/{id}/children). 붙이면 그 집에 보낼 수 있다 */
+  const tagChildren = useMutation({ mutationFn: (v: { photo: string; children: string[] }) =>
+    api(`/api/v1/class-photos/${v.photo}/children`, { method: "PUT", body: JSON.stringify({ child_ids: v.children }) }), onSuccess: refresh });
+  return { day, upload, assign, publish, suggest, remove, noChildren, tagChildren };
 }

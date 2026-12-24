@@ -1040,6 +1040,7 @@ CREATE TABLE class_photos (
     published_by uuid,
     published_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
+    sent_audience uuid[],  -- 0069 보낼 때 정한 받는 아이
     FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
     FOREIGN KEY (uploaded_by,org_id) REFERENCES users(id,org_id),
     FOREIGN KEY (published_by,org_id) REFERENCES users(id,org_id),
@@ -1179,6 +1180,21 @@ CREATE TABLE bus_stop_children (
     FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
     FOREIGN KEY (stop_id,org_id) REFERENCES bus_stops(id,org_id)
 );
+-- 노선 시간표(0068). 켜진 시간표는 정한 요일·시각에 1분 주기 일꾼이 모의 운행을 저절로 띄워요. weekdays는 ISO 요일(월=1).
+CREATE TABLE bus_schedules (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    route_id uuid NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
+    weekdays smallint[] NOT NULL CHECK (cardinality(weekdays) > 0 AND weekdays <@ '{1,2,3,4,5,6,7}'),
+    depart_at time NOT NULL,
+    teacher_id uuid NOT NULL,
+    enabled boolean NOT NULL DEFAULT true,
+    FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
+    FOREIGN KEY (teacher_id,org_id) REFERENCES users(id,org_id),
+    UNIQUE (route_id,direction,depart_at),
+    UNIQUE (id,org_id)
+);
 CREATE TABLE bus_runs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL,
@@ -1189,10 +1205,16 @@ CREATE TABLE bus_runs (
     ended_at timestamptz,
     teacher_id uuid NOT NULL,
     stop_arrivals jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(stop_arrivals)='object'),
+    schedule_id uuid,                      -- 시간표로 저절로 출발한 운행(0068). 선생님이 직접 시작하면 NULL
+    service_date date,                     -- 그 시간표의 운행 날(한국 날짜). 시간표 하나는 하루 한 번만 떠요
+    progress double precision CHECK (progress >= 0),  -- 정류장 번호(0부터)로 센 줄 위 자리. 뒤로 가지 않아요
     CHECK ((status='running' AND ended_at IS NULL) OR (status='ended' AND ended_at IS NOT NULL AND ended_at>=started_at)),
     FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
     FOREIGN KEY (teacher_id,org_id) REFERENCES users(id,org_id),
-    UNIQUE (id,org_id)
+    UNIQUE (id,org_id),
+    CONSTRAINT bus_runs_schedule_fk FOREIGN KEY (schedule_id,org_id) REFERENCES bus_schedules(id,org_id),
+    CONSTRAINT bus_runs_schedule_date CHECK ((schedule_id IS NULL) = (service_date IS NULL)),
+    CONSTRAINT bus_runs_once_a_day UNIQUE (schedule_id,service_date)
 );
 CREATE UNIQUE INDEX bus_runs_one_running_idx ON bus_runs(route_id) WHERE status='running';
 CREATE TABLE bus_positions (

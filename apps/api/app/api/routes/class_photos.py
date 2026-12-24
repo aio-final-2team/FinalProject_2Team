@@ -12,7 +12,7 @@ from starlette.formparsers import MultiPartException
 from app import backend
 from app.api.routes.feed import OpenPhotoResponse, uploads
 from app.api.schemas.class_photos import (
-    AssignmentResult, FaceAssignment, NoChildrenConfirmation, PhotoDay, PhotoList, PublishPhotos,
+    AssignmentResult, FaceAssignment, NoChildrenConfirmation, PhotoChildren, PhotoDay, PhotoList, PublishPhotos,
 )
 from app.api.schemas.common import errors
 from app.core import class_photos as rules, jobs, media
@@ -98,6 +98,13 @@ def confirm_no_children(photo_id: UUID, body: NoChildrenConfirmation,
     """얼굴을 찾지 못한 사진에 아이가 없음을 교사가 확인하거나 취소해요."""
     require_complete(user)
     backend.class_photos.confirm_no_children(user, photo_id, body.confirmed)
+
+
+@router.put("/class-photos/{photo_id}/children", status_code=204, responses=errors(401, 403, 404, 409, 422))
+def set_children(photo_id: UUID, body: PhotoChildren, user: CurrentUser = Depends(require_roles("teacher"))):
+    """얼굴을 찾지 못한 사진에 선생님이 고른 아이를 붙이거나(빈 목록이면) 떼요. 그 아이 가정에 보낼 수 있어요."""
+    require_complete(user)
+    backend.class_photos.set_children(user, photo_id, body.child_ids)
 
 
 @router.post("/classrooms/{classroom_id}/class-photos/publish", response_model=PublishPhotos,
