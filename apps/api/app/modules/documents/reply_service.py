@@ -202,8 +202,9 @@ def _candidates(conn, scope, req, sources, care_days=()):
     if req["type"] != "inquiry" or not scope.child_id:
         return chunks
     photo_chunks = []
-    if writing.child_activity_question(req["body"]):
-        for day in answer.asked_days(req["body"], answer.asked_on(req)):
+    body = req.get("body") or ""
+    if body and writing.child_activity_question(body):
+        for day in answer.asked_days(body, answer.asked_on(req)):
             if not 0 <= (scope.today - day).days <= tools.DAYS_BEFORE or notes.daily_notes(conn, scope.org_id, scope, day):
                 continue
             photo_chunks.extend(notes.photo_activities(conn, scope.org_id, scope, day))

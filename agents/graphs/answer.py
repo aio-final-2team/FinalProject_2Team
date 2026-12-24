@@ -22,7 +22,7 @@ PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 WRITE_FORMAT = "\nJSON 하나로 답한다: {\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}], \"facts\": [{\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}]}], \"no_evidence\": bool, \"conflict\": bool, \"partial\": bool, \"unanswered\": [str], \"teacher_note\": str}"
 WRITE_FORMAT += '\n보낸 알림장 인용은 {"chunk_id": null, "source": "daily_note", "note_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 기억은 사실 근거가 아니다.'
 WRITE_FORMAT += '\n담임 관찰 기록 인용은 {"chunk_id": null, "source": "daily_record", "record_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. quote는 원문 그대로, text는 담임 메모 말투 대신 보호자에게 보낼 말로 쓴다.'
-WRITE_FORMAT += '\n사진 속 활동 인용은 {"chunk_id": null, "source": "photo_activity", "photo_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 이 글은 반 전체가 한 활동이다. "반에서 ○○을 했어요"처럼 쓰고, 이 아이가 한 행동이나 기분은 쓰지 않는다.'
+WRITE_FORMAT += '\n사진 속 활동 인용은 {"chunk_id": null, "source": "photo_activity", "photo_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 이 글은 반 전체가 한 활동이다. "반에서 블록 놀이를 했어요"처럼 쓰고, 이 아이가 한 행동이나 기분은 쓰지 않는다.'
 # 답보다 먼저 적는 대상 판단. 검사 AI에게만 넘기고 초안·카드에는 싣지 않는다. 아이의 반이 있는 문의에서만 쓴다.
 SCOPE_WRITE = '"scope": {"quote": str, "child": "해당함|해당 안 함|자료에 안 정해져 있음"}, '
 SCOPE_WRITE_RULE = "\nscope는 답보다 먼저 채운다. quote에는 질문한 일의 대상 반·나이를 적은 자료의 줄을 그대로 옮긴다. 물어본 값과 다른 줄이나 다른 조각에 있을 수 있고, 없으면 비운다. child에는 이 아이가 그 대상에 드는지 셋 중 하나를 적는다. 대상을 따로 정하지 않은 안내와 원 전체 안내는 '해당함'이고, 반마다 다른데 이 아이 반이 어느 쪽인지 자료에 없을 때만 '자료에 안 정해져 있음'이다. text는 이 판단과 맞게 쓴다. 안 정해져 있으면 해당하지 않는다고 단정하지 말고, 안내 내용을 알려 주면서 어느 반 것인지는 안내에 적혀 있지 않다고 밝힌다."
