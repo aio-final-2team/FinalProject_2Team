@@ -419,6 +419,17 @@ def _consult_questions(connection, org_id, requests):
     """), {"org": org_id, "ids": ids}))
 
 
+def _consult_starts(connection, org_id, requests):
+    """확정된 상담의 시작 시각이에요. '다음 주 상담'은 보낸 날이 아니라 이 시각으로 찾아요."""
+    ids = [req["id"] for req in requests if req["type"] == "consultation"]
+    if not ids:
+        return {}
+    return dict(connection.execute(text("""
+        SELECT request_id,lower(period) FROM consultation_bookings
+        WHERE org_id=:org AND request_id=ANY(:ids) AND status='confirmed'
+    """), {"org": org_id, "ids": ids}).all())
+
+
 def _child_names(connection, org_id, requests):
     return dict(connection.execute(text("SELECT id,display_name FROM children WHERE org_id=:org AND id=ANY(:ids)"),
                                    {"org": org_id, "ids": [r["child_id"] for r in requests if r["child_id"]]}).all())
@@ -513,6 +524,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         holds = _hold_untils(connection, shown)
         questions = _consult_questions(connection, user.org_id, shown)
         names = _child_names(connection, user.org_id, shown)
+        starts = _consult_starts(connection, user.org_id, shown)
         for req in shown:
             action = None
             question = req["id"] in questions
@@ -520,8 +532,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                 action = "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
-            items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id")},
-                          "child_name": names.get(req["child_id"]),
+            items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id", "created_at")},
+                          "child_name": names.get(req["child_id"]), "consult_start": starts.get(req["id"]),
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
                                                        if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,

@@ -7,7 +7,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
 import { useFamilyClassPhotos } from "@/api/classPhotos";
 import { useMyRequests, type RequestSummary, type RequestType } from "@/api/requests";
-import { kstDate, kstDay, useCalendar } from "@/api/staff";
+import { kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { itemLabel, noMd, type Child } from "@/domain/notes";
 import { md, notesOn, useBus } from "./data";
@@ -151,7 +151,7 @@ function CalFound({ look, onAsk, onEmpty }: Props) {
 function CareFound({ look, child, name, onAsk, onEmpty }: Props) {
   const notes = useNoteHits(look, child, name);
   const reqs = useMyRequests();
-  const day = (r: RequestSummary) => (r as RequestSummary & { care_date?: string | null }).care_date ?? kstDay(r.updated_at);
+  const day = (r: RequestSummary) => (r as RequestSummary & { care_date?: string | null }).care_date ?? kstDay(r.created_at ?? r.updated_at);
   const rows = (reqs.data?.items ?? []).filter((r) => r.type === look.what && (!r.child_id || r.child_id === child.id) && day(r) >= look.from && day(r) <= look.to);
   const ready = notes.ready && !reqs.isPending;
   const failed = reqs.isError || notes.failed;
@@ -173,18 +173,29 @@ function CareFound({ look, child, name, onAsk, onEmpty }: Props) {
   );
 }
 
+/** 보낸 요청은 보낸 때~마지막 변화가 기간에 걸치면 보인다. 상담은 잡힌 시각으로 찾고, 아직 안 잡힌 상담은 진행 중이면 늘 보인다 */
+const DONE = ["completed", "rejected"];
+const inRange = (r: RequestSummary, look: Look) => {
+  const start = r.consult_start ? kstDay(r.consult_start) : null;
+  if (look.what === "consultation" && start) return start >= look.from && start <= look.to;
+  if (look.what === "consultation" && !DONE.includes(r.status)) return true;
+  return kstDay(r.created_at ?? r.updated_at) <= look.to && kstDay(r.updated_at) >= look.from;
+};
+
 function ReqFound({ look, child, onAsk, onEmpty }: Props) {
   const reqs = useMyRequests();
-  const types = look.what === "consultation" ? ["consultation"] : null;
-  const rows = (reqs.data?.items ?? []).filter((r) => (!r.child_id || r.child_id === child.id) && (!types || types.includes(r.type))
-    && kstDay(r.updated_at) >= look.from && (look.what === "consultation" || kstDay(r.updated_at) <= look.to));
+  const consult = look.what === "consultation";
+  const rows = (reqs.data?.items ?? []).filter((r) => (!r.child_id || r.child_id === child.id) && (!consult || r.type === "consultation") && inRange(r, look));
   useEmpty(!reqs.isPending && !reqs.isError, rows.length, onEmpty);
   if (reqs.isPending) return <>보낸 요청을 찾고 있어요.</>;
   if (reqs.isError) return <Shell line="보낸 요청을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
   const where = span(look.from, look.to);
-  if (!rows.length) return <Shell line={`${where} 보낸 ${WHAT_LABEL[look.what]} 요청이 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
+  if (!rows.length) return <Shell line={`${where} ${consult ? "잡힌 상담도, 진행 중인 상담 요청도" : "보낸 요청이"} 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
+  const booked = rows.filter((r) => r.consult_start).map((r) => r.consult_start as string).sort();
+  const line = consult && booked.length ? `상담은 ${md(kstDay(booked[0]))}(${weekday(kstDay(booked[0]))}) ${kstHm(booked[0])}에 잡혀 있어요.`
+    : `${consult ? "진행 중인 상담 요청" : `${where} 보낸 요청`}이 ${rows.length}건 있어요.`;
   return (
-    <Shell line={`${where} 보낸 ${look.what === "consultation" ? "상담 요청" : "요청"}이 ${rows.length}건 있어요.`} onAsk={onAsk}>
+    <Shell line={line} onAsk={onAsk}>
       <div className="card rlist">{rows.slice(0, SHOWN).map((r) => <ReqLine key={r.id} r={r} />)}</div>
     </Shell>
   );

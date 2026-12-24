@@ -241,8 +241,12 @@ function TimeRead({ raw }: { raw: string }) {
   return <p className="small" style={{ margin: "4px 0 0" }}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시{mi ? ` ${mi}분으로` : "로"} 보내요</p>;
 }
 const KO_HOUR: Record<string, number> = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열한: 11, 열두: 12, 열: 10 };
-/** 귀가 시간 글을 서버가 받는 HH:MM으로. 앞에서부터 시간만 읽고 뒤의 '쯤·에·까지·데리러 가요'는 버린다.
- *  오전·오후가 없으면 한 자리로 쓴 1~7시는 하원 시간이라 오후로 본다("4:30"·"4시 반" → 16:30, "07:30"은 그대로) */
+const HOUR = "(\\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)";
+/** 시간 말 하나: 시·분·반과 바로 뒤의 '전·후'까지("4시 10분 전"). 약 양(2.5ml)은 시간으로 보지 않는다 */
+const TIME_SRC = `(오전|오후)?\\s*${HOUR}\\s*(시(?!간)(\\s*(반|\\d{1,2}\\s*분?))?|[:：.]\\d{2}(?!\\s*(ml|밀리|㎖)))(\\s*(am|pm))?(\\s*[전후])?`;
+/** 귀가 시간 글을 서버가 받는 HH:MM으로. 시간 말을 끝까지 다 읽었을 때만 답하고, 남은 말이 시간을 더 말하면
+ *  ("4시 10분 전", "3시에서 4시 사이") 앞부분만 맞는 답처럼 채우지 않고 null. 뒤의 '쯤·에·까지·데리러 가요'는 시간이 아니라 둔다.
+ *  오전·오후가 없으면 한 자리로 쓴 1~7시는 하원 시간이라 오후로 본다("4:30"·"4시 반"·"4시45" → 16:30·16:30·16:45, "07:30"은 그대로) */
 function toHHMM(raw: string): string | null {
   let s = raw.replace(/\s+/g, "").toLowerCase();
   s = s.replace(/^(오전|오후)?(열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)시/, (_, ap = "", k: string) => `${ap}${KO_HOUR[k]}시`);
@@ -250,8 +254,10 @@ function toHHMM(raw: string): string | null {
   let m = s.match(/^(오전|오후)?(\d{1,2})[:：.](\d{2})(am|pm)?/);
   if (m) { ap = m[1] ?? (m[4] === "pm" ? "오후" : m[4] === "am" ? "오전" : undefined); h = +m[2]; mi = +m[3]; one = m[2].length === 1; }
   else if ((m = s.match(/^(\d{2})(\d{2})$/))) { h = +m[1]; mi = +m[2]; }
-  else if ((m = s.match(/^(오전|오후)?(\d{1,2})시(반|(\d{1,2})분)?/))) { ap = m[1]; h = +m[2]; mi = m[3] === "반" ? 30 : m[4] ? +m[4] : 0; one = h <= 9; }
+  else if ((m = s.match(/^(오전|오후)?(\d{1,2})시(반|(\d{1,2})분?)?/))) { ap = m[1]; h = +m[2]; mi = m[3] === "반" ? 30 : m[4] ? +m[4] : 0; one = h <= 9; }
   else return null;
+  const rest = s.slice(m[0].length);
+  if (/^[\d분전후~\-]/.test(rest) || new RegExp(TIME_SRC, "i").test(rest)) return null;
   if (ap === "오후" && h < 12) h += 12;
   else if (ap === "오전" && h === 12) h = 0;
   else if (!ap && one && h >= 1 && h <= 7) h += 12;
@@ -259,10 +265,10 @@ function toHHMM(raw: string): string | null {
   return `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
 }
 
-/** 보호자 글 안에서 시간 부분만 찾는다("할머니가 4시 반쯤 데리러 가요" → "4시 반"). 약 양(2.5ml)은 시간으로 보지 않는다 */
-function findTime(text: string): string | null {
-  const m = text.match(/(오전|오후)?\s*(\d{1,2}|열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*(시(?!간)(\s*(반|\d{1,2}\s*분))?|[:：.]\d{2}(?!\s*(ml|mL|ML|밀리|㎖)))(\s*(am|pm))?/i);
-  return m ? m[0].trim() : null;
+/** 보호자 글 안의 시간 말("할머니가 4시 반쯤 데리러 가요" → "4시 반"). 없으면 undefined, 시간이 둘 이상이면 null */
+function findTime(text: string): string | null | undefined {
+  const all = [...text.matchAll(new RegExp(TIME_SRC, "gi"))];
+  return all.length === 0 ? undefined : all.length === 1 ? all[0][0].trim() : null;
 }
 
 /** P12 '보내기 전에 확인해 주세요' */
@@ -273,9 +279,11 @@ function Draft({ kind: first, body: firstBody, date, prev, note, childId, childN
   const [body, setBody] = useState(firstBody);
   /* 보호자가 한 말에 관계·시간이 있으면 케어 칸에 미리 채운다("할머니가 4시 반쯤 데리러 가요" → 관계 할머니, 시간 16:30). 고칠 수 있다.
      귀가 시간은 서버가 받는 16:30 꼴로, 투약 시간은 자유 글이라 쓴 말 그대로("오후 2시") 넣는다 */
+  /* 글에 시간 말이 있는데 다 읽지 못했으면("3시에서 4시 사이") 칸을 비워 두고 몇 시인지 묻는다 */
+  const said = findTime(firstBody);
+  const unread = first === "pickup" && said !== undefined && !(said && toHHMM(said));
   const [care, setCare] = useState<CareInput>(() => {
     const c: CareInput = {};
-    const said = findTime(firstBody);
     if (first === "pickup") {
       const rel = ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => firstBody.includes(w));
       if (rel) c.pickup_relation = rel;
@@ -336,7 +344,7 @@ function Draft({ kind: first, body: firstBody, date, prev, note, childId, childN
           return (
             <Fragment key={f.key}><dt>{f.label}</dt><dd>
               <input value={care[f.key] ?? ""} onChange={(e) => setCare((c) => ({ ...c, [f.key]: e.target.value, ...(f.key === "pickup_name" ? { pickup_guardian_id: undefined } : {}) }))} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
-              {f.key === "pickup_time" && care.pickup_time?.trim() && <TimeRead raw={care.pickup_time} />}
+              {f.key === "pickup_time" && (care.pickup_time?.trim() ? <TimeRead raw={care.pickup_time} /> : unread && <p className="small" style={{ margin: "4px 0 0" }}>몇 시인지 적어 주세요</p>)}
               {quick.length > 0 && (
                 <span className="qchips" role="group" aria-label={`${f.label} 고르기`}>
                   {quick.map((v) => { const on = care[f.key] === v; return (

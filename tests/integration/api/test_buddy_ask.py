@@ -138,3 +138,43 @@ def test_one_photo_source_failing_is_not_called_empty(tour, planner):
     page.get_by_text("사진을 다 불러오지 못했어요").wait_for(timeout=30000)
     assert "사진은 아직 없어요" not in page.locator("main").inner_text()
     assert not page.get_by_role("region", name="보내기 전에 확인").count()
+
+
+@pytest.mark.parametrize("said,want", [("4시45에", "16:45"), ("4시 반쯤", "16:30"), ("4시 10분 전에", ""), ("3시에서 4시 사이에", "")])
+def test_pickup_time_fills_only_when_the_whole_time_is_read(tour, planner, said, want):
+    """'4시45'를 16:00으로, '3시에서 4시 사이'를 15:00으로 채우던 것. 다 못 읽으면 비워 두고 몇 시인지 묻는다"""
+    page, seen = tour
+    from app.core.parent_ask import kst_today
+    planner.plans["데리러"] = {"look": [], "send": {"type": "pickup", "date": kst_today().isoformat()}, "risk_level": "normal"}
+    page.goto("http://localhost/parent/buddy")
+    say(page, f"[TEST] 오늘 할머니가 {said} 데리러 가요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
+    assert card.get_by_label("시간", exact=True).input_value() == want
+    assert (card.get_by_text("몇 시인지 적어 주세요").count() == 1) == (not want)
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_next_week_consultation_found_by_booked_time(tour, planner):
+    """2주 전에 신청해 다음 주로 잡힌 상담. 보낸 날로 거르면 안 보였다. 아직 안 잡힌 상담은 진행 중이면 보인다"""
+    from datetime import timedelta
+    from app.core.parent_ask import kst_today
+    from app.mock import seed
+    today = kst_today()
+    monday = today - timedelta(days=today.weekday()) + timedelta(days=7)
+    old = f"{(today - timedelta(days=14)).isoformat()}T01:00:00Z"
+    row = {"type": "consultation", "status": "sent_or_booked", "status_label": "예약 확정", "updated_at": old, "created_at": old,
+           "next_action": None, "hold_until": None, "child_id": str(seed.CHILD), "child_name": None}
+    items = [{**row, "id": "00000000-0000-4000-8000-0000000000c1", "title": "[TEST] 친구 관계 상담", "consult_start": f"{(monday + timedelta(days=1)).isoformat()}T06:00:00Z"},
+             {**row, "id": "00000000-0000-4000-8000-0000000000c2", "title": "[TEST] 지난 상담", "status": "completed", "consult_start": None}]
+    page, seen = tour
+    page.route("**/api/v1/requests?size=50", lambda r: r.fulfill(json={"items": items, "total": 2, "page": 1, "size": 50}))
+    planner.plans["상담 언제"] = {"look": [{"what": "consultation", "from": monday.isoformat(), "to": (monday + timedelta(days=6)).isoformat()}],
+                                 "send": None, "risk_level": "normal"}
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 다음 주 상담 언제예요?")
+    page.get_by_text("15:00에 잡혀 있어요").wait_for()
+    main = page.locator("main").inner_text()
+    assert "친구 관계 상담" in main and "지난 상담" not in main, main
+    assert not page.get_by_role("region", name="보내기 전에 확인").count()
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])

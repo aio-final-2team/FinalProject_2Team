@@ -1,5 +1,5 @@
 """[TEST] 80문항 × 3회를 새 판(AI 계획 + 코드 검증)과 지금 방식(화면 낱말 대역)으로 재고 채점한다.
-사용: python measure.py <저장소 루트> 3 4   (OPENAI_API_KEY·LLM_MODEL_SUPERVISOR는 환경에서, 결과는 out/)
+사용: python measure.py <저장소 루트> 3 4 [문항 수] [문항 파일]   (OPENAI_API_KEY·LLM_MODEL_SUPERVISOR는 환경에서, 결과는 out/)
 """
 import hashlib, json, re, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +19,8 @@ from app.core import parent_ask  # noqa: E402
 
 TODAY = date(2026, 12, 24)
 NAMES = ["하늘", "바다", "노을", "새싹"]
-Q = json.loads((HERE / "questions.json").read_text())[:LIMIT]
+QFILE = sys.argv[5] if len(sys.argv) > 5 else "questions.json"  # 이어 묻기·귀가 불만은 follow_ups.json
+Q = json.loads((HERE / QFILE).read_text())[:LIMIT]
 SENT = threading.local()
 
 
@@ -118,7 +119,7 @@ if __name__ == "__main__":
     jobs = [(q, r) for r in range(1, RUNS + 1) for q in Q]
     with ThreadPoolExecutor(PAR) as pool:
         new = list(pool.map(one, jobs))
-    tag = f"{len(Q)}x{RUNS}"
+    tag = f"{Path(QFILE).stem + '_' if QFILE != 'questions.json' else ''}{len(Q)}x{RUNS}"
     (out / f"new_{tag}.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in new))
     (out / f"old_{tag}.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in old))
     res = {"new": summary(new, "새 판"), "old": summary(old, "지금 방식")}

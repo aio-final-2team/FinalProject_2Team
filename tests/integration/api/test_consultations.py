@@ -1060,3 +1060,14 @@ def test_consultation_recording_queue_idempotence_and_recovery(audio_context, cl
     # 재전달돼도 이미 만든 초안은 그대로예요.
     worker.consultation_note.apply(args=[new["id"]]).get()
     assert audio_saved(ctx)["status"] == "draft"
+
+
+def test_parent_list_carries_booked_start_for_buddy(client, parent, teacher):
+    """묻고 전하기가 '다음 주 상담'을 보낸 날이 아니라 잡힌 시각으로 찾게 목록에 시작 시각을 실어요"""
+    rid, cid, slots = prepare(client, parent, teacher)
+    row = lambda: next(i for i in client.get(f"{BASE}/requests", headers=parent).json()["items"] if i["id"] == rid)  # noqa: E731
+    assert row()["consult_start"] is None and row()["created_at"]
+    choose(client, parent, rid, slots[:1])
+    assert book(client, teacher, cid, slots[0]).status_code == 200
+    got = datetime.fromisoformat(row()["consult_start"])
+    assert got == datetime.fromisoformat(slots[0]["period"]["start"])
