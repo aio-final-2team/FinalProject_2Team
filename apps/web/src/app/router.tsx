@@ -64,6 +64,7 @@ const AllP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.
 const MeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.MeV2 })));
 const CareHistoryP2 = lazy(() => import("@/v2/parent/CareHistoryV2"));
 const ScheduleP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.ScheduleV2 })));
+const NoticeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.NoticeV2 })));
 const AlertsP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AlertsV2 })));
 const BuddyP2 = lazy(() => import("@/v2/parent/BuddyV2"));
 const NoteP2 = lazy(() => import("@/v2/parent/NoteV2"));
@@ -256,6 +257,7 @@ export const router = createBrowserRouter([
       { path: "all/care-history", element: <CareHistoryP2 /> },
       { path: "all/me", element: <MeP2 /> },
       { path: "schedule", element: <ScheduleP2 /> },
+      { path: "notice/:id", element: <NoticeP2 /> }, /* 12/24 원 일정 출처 통신문 원문 */
       { path: "buddy", element: <BuddyP2 /> },
       { path: "old/home", element: <ParentHome /> },
       { path: "old/notifications", element: <NotificationsPage /> },

@@ -7,7 +7,7 @@ import { api } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
-import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
+import { calendarQuery, useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
 import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
@@ -139,7 +139,7 @@ export function MealsV2() {
 
 /* ── 원 일정: 달력(아이엠스쿨 학사일정처럼 일정 있는 날만 점) + 고른 날 목록. 데이터는 원 일정 API(63) ── */
 type CalSource = { document_id: string; document_title: string; location: string };
-type CalItem = CalSource & { date: string; end_date: string | null; title: string; conflict?: boolean; conflict_dates?: string[]; sources?: CalSource[] };
+type CalItem = CalSource & { date: string; end_date: string | null; title: string; conflict?: boolean; conflict_dates?: string[]; sources?: CalSource[]; confirmed?: boolean; event_id?: string | null; closed?: boolean };
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 const calendarName = (item: CalItem) => item.title.replace(/\s+/g, "");
 const comparisonDates = (item: CalItem) => [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
@@ -185,8 +185,10 @@ export function CalendarV2() {
   const [ym, setYm] = useState({ y: Number(firstDate.slice(0, 4)), m: Number(firstDate.slice(5, 7)) - 1 });
   const [sel, setSel] = useState(firstDate);
   const from = iso(ym.y, ym.m, 1), to = iso(ym.y, ym.m + 1, 0);
-  const q = useQuery({ queryKey: ["calendar", from, to], queryFn: () => api<{ items: CalItem[] }>(`/api/v1/calendar?from=${from}&to=${to}`).then((r) => r.items) });
-  const items = q.data ?? [];
+  const q = useQuery(calendarQuery(from, to));
+  const items: CalItem[] = q.data?.items ?? [];
+  const closedDays = new Set(q.data?.closed_days ?? []);
+  const confirm = useConfirmEvent();
   const on = (d: string) => items.filter((e) => e.date === d || (e.end_date && e.date <= d && d <= e.end_date));
   const lead = new Date(`${from}T00:00:00Z`).getUTCDay();
   const days = Number(to.slice(8));
@@ -197,7 +199,7 @@ export function CalendarV2() {
     .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
   return (
     <>
-      <Head title="원 일정" sub="가정통신문에서 찾은 날짜예요." />
+      <Head title="원 일정" sub="확인한 일정만 보호자에게 보여요." />
       <main className="main">
         {comparisons.size > 0 && (
           <Group title="먼저 확인할 일정">
@@ -221,7 +223,7 @@ export function CalendarV2() {
                 <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${dayLong(d)}${has ? `, 일정 ${on(d).length}개` : ""}${warn ? ", 날짜 다름" : ""}`} aria-pressed={isSel}
                   style={{ height: 44, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
                   <span className="num" style={{ width: 30, height: 30, borderRadius: 15, display: "grid", placeItems: "center", fontSize: 15, fontWeight: isSel || isToday ? 700 : 500,
-                    background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 ? "#D14343" : "var(--ink)" }}>{Number(d.slice(8))}</span>
+                    background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 || closedDays.has(d) ? "#D14343" : "var(--ink)" }}>{Number(d.slice(8))}</span>
                   <span style={{ width: 5, height: 5, borderRadius: 3, background: warn ? "var(--lav)" : has ? "var(--blue-fill)" : "transparent" }} />
                 </button>
               );
@@ -243,6 +245,22 @@ export function CalendarV2() {
                     </p>
                   </div>
                   {e.conflict && <span className="chip" style={{ background: "var(--lav-tint)", color: "var(--lav)" }}>날짜 다름</span>}
+                  {/* 12/24 원 일정 하나로: 확인한 일정만 보호자에게 간다. 후보는 '확인'(쉬는 날이면 '쉬는 날'), 확인한 것은 '취소' */}
+                  {e.confirmed ? (
+                    <div className="row" style={{ gap: 6 }}>
+                      <span className="chip">{e.closed ? "쉬는 날" : "확인함"}</span>
+                      <button type="button" className="btn gray sm" disabled={confirm.isPending} onClick={() => e.event_id && confirm.mutate({ remove: e.event_id })}>취소</button>
+                    </div>
+                  ) : (
+                    <div className="row" style={{ gap: 6 }}>
+                      {[false, true].map((closed) => (
+                        <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
+                          onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed } })}>
+                          {closed ? "쉬는 날" : "확인"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div></section>
@@ -250,10 +268,35 @@ export function CalendarV2() {
             !q.isLoading && <p className="cap">일정이 없어요</p>
           )}
         </Group>
+        <AddEvent date={sel} />
+        {confirm.isError && <p role="alert" className="cap">일정을 저장하지 못했어요. 다시 눌러 주세요.</p>}
         {!q.isLoading && !q.isError && items.length === 0 && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
         {q.isError && <p className="cap">일정을 불러오지 못했어요</p>}
       </main>
     </>
+  );
+}
+
+/** 자료에 날짜 줄이 없어 후보로 안 뽑힌 행사(줄글 통신문)를, 고른 날에 자료를 골라 직접 확인해 더한다 */
+const FIELD = { height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" } as const;
+function AddEvent({ date }: { date: string }) {
+  const docs = (useDocuments().data ?? []).filter((d) => d.status === "active" && d.ingest_status === "succeeded");
+  const confirm = useConfirmEvent();
+  const [doc, setDoc] = useState(""), [title, setTitle] = useState(""), [closed, setClosed] = useState(false);
+  const ready = !!doc && !!title.trim() && !confirm.isPending;
+  const add = () => ready && confirm.mutate({ add: { document_id: doc, title: title.trim(), date, end_date: null, closed } }, { onSuccess: () => setTitle("") });
+  return (
+    <Group title={`${dayLong(date)}에 일정 더하기`}>
+      <section className="card" style={{ gap: 8 }}>
+        <select className="field" style={FIELD} aria-label="일정이 나온 자료" value={doc} onChange={(e) => setDoc(e.target.value)}>
+          <option value="">일정이 나온 자료를 골라 주세요</option>
+          {docs.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+        </select>
+        <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="예: 눈썰매 체험" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>
+        <button type="button" className={`btn${ready ? "" : " gray"}`} disabled={!ready} onClick={add}>확인하고 더하기</button>
+      </section>
+    </Group>
   );
 }
 

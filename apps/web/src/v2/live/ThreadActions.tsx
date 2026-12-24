@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
+import { useClosedDays } from "@/api/staff";
 import { useSheetBack } from "@/components/useSheetBack";
 
 /**
@@ -43,16 +44,18 @@ const SHEET: Record<SheetKind, { title: string; sub: string; choices: Choice[]; 
 const kst = (d: Date) => new Date(d.getTime() + 9 * 3600_000);
 const ymd = (d: Date) => kst(d).toISOString().slice(0, 10);
 const md = (d: Date) => { const k = kst(d); return `${k.getUTCMonth() + 1}/${k.getUTCDate()}`; };
-/** 보류 날짜 세 칸: 내일 · 모레 · 다음 주 월요일 */
-function holdDays() {
+/** 보류 날짜 세 칸: 다음 등원일 · 그다음 등원일 · 다음 주 첫 등원일. 원 쉬는 날(주말·휴원·방학)은 건너뛴다 */
+function holdDays(closed: Set<string>) {
   const now = new Date();
   const add = (n: number) => new Date(now.getTime() + n * 86400_000);
-  const dow = kst(now).getUTCDay();
+  const open = (from: number) => { let n = from; while (closed.has(ymd(add(n))) || [0, 6].includes(kst(add(n)).getUTCDay())) n += 1; return n; };
+  const first = open(1), second = open(first + 1), dow = kst(now).getUTCDay();
+  const name = (n: number, other: string) => (n === 1 ? "내일" : n === 2 ? "모레" : other);
   return [
-    { label: "내일", date: add(1) },
-    { label: "모레", date: add(2) },
-    { label: "다음 주", date: add(((8 - dow) % 7) || 7) },
-  ].map((x) => ({ ...x, value: ymd(x.date), sub: md(x.date) }));
+    { label: name(first, "다음 등원일"), n: first },
+    { label: name(second, "그다음 등원일"), n: second },
+    { label: "다음 주", n: open(((8 - dow) % 7) || 7) },
+  ].filter((x, i, all) => all.findIndex((y) => y.n === x.n) === i).map((x) => ({ label: x.label, value: ymd(add(x.n)), sub: md(add(x.n)) }));
 }
 export const dayText = (iso: string) => {
   const d = new Date(`${iso}T00:00:00+09:00`);
@@ -85,7 +88,8 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
   const s = SHEET[kind];
   const [pick, setPick] = useState<number | "free" | null>(kind === "complete" ? "free" : null);
   const [free, setFree] = useState("");
-  const days = holdDays();
+  const closed = useClosedDays(ymd(new Date()), ymd(new Date(Date.now() + 30 * 86400_000)));
+  const days = holdDays(closed.data ?? new Set());
   const [day, setDay] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

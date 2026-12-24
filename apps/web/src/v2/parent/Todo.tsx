@@ -184,7 +184,7 @@ export function SchedRow({ e }: { e: CalendarItem }) {
   const l = left(e.date, e.end_date);
   const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
   return (
-    <div className="rrow pnote sev">
+    <Link className="rrow pnote sev" to={`/parent/notice/${e.document_id}`} aria-label={`${e.title}, ${e.document_title} 원문 보기`}>
       <span className="pnote-d"><b>{Number(e.date.slice(8, 10))}</b><span>{WDK(e.date)}</span></span>
       <span className="sev-m">
         <b>{e.title}</b>
@@ -192,7 +192,7 @@ export function SchedRow({ e }: { e: CalendarItem }) {
         {diff && <span className="sev-w">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
       </span>
       <span className={`sev-l${l === "오늘" || l === "진행 중" ? " now" : ""}`}>{l}</span>
-    </div>
+    </Link>
   );
 }
 
@@ -259,7 +259,7 @@ export function EventRow({ e }: { e: CalendarItem }) {
   const others = Math.max(0, titles.length - (e.conflict ? 2 : 1));
   const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
   return (
-    <div className="rrow ev" style={{ cursor: "default" }}>
+    <Link className="rrow ev" to={`/parent/notice/${e.document_id}`} aria-label={`${e.title}, ${e.document_title} 원문 보기`}>
       <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
       <span className="rmain">
         <b>{e.title}</b>
@@ -267,6 +267,6 @@ export function EventRow({ e }: { e: CalendarItem }) {
         {diff && <span className="ev-diff">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
         {from && <span className="ev-src">{from}{others ? ` 외 ${others}건` : ""}에서</span>}
       </span>
-    </div>
+    </Link>
   );
 }
