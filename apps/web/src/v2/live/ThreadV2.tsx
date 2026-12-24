@@ -405,7 +405,8 @@ export default function ThreadV2() {
                 onChange={(e) => { setEdit(e.target.value); grow(e.target); }}
               />
               {mustEdit ? <button type="button" className="b1 send" onClick={() => barRef.current?.querySelector("textarea")?.focus()}>초안 고쳐 쓰기</button>
-              : <button type="button" className={`b1 send${draft.trim() ? "" : " off"}`} disabled={!draft.trim() || busy} onClick={send}>{busy ? "보내는 중" : "보내기"}</button>}
+              /* 누르는 순간 입력창 포커스가 빠지면 글자판이 내려가며 자리가 움직여 첫 누름이 빗나갔다(12/24 실물 폰). 포커스를 두고 보낸다 */
+              : <button type="button" className={`b1 send${draft.trim() ? "" : " off"}`} disabled={!draft.trim() || busy} onMouseDown={(e) => e.preventDefault()} onClick={send}>{busy ? "보내는 중" : "보내기"}</button>}
             </div>
           </div>
         )}
