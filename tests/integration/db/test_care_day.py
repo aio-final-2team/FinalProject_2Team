@@ -1,5 +1,6 @@
 """[TEST] 투약·귀가가 '할 날'(care_date)에 맞는 아이 칸에 뜨는지, 섞인 글·두 아이·완료 되돌리기를 임시 DB에서 봐요."""
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -9,9 +10,12 @@ from sqlalchemy import text
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.mock import seed
+from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Scope
 from app.modules.requests import care_read, commands, ports
-from tests.integration.db.test_care_read import BASE, Reader, listed, login
+from tests.integration.db.test_a_dispatch_store import assign, deadline
+from tests.integration.db.test_care_read import BASE, Reader, agent as agent, listed, login
+from tests.integration.db.test_fx_note_claim_guard import claimed_care, review
 
 TODAY = lambda: datetime.now(KST).date()  # noqa: E731
 
@@ -89,6 +93,17 @@ def test_sibling_named_in_the_same_request_gets_a_check_on_their_own_child(db_cl
         assert connection.scalar(text("SELECT count(*) FROM requests WHERE child_id=:c"), {"c": bada}) == 1
 
 
+def test_sibling_copy_keeps_the_original_day_after_midnight(db_client, seeded_db):
+    noeul, bada, yesterday = UUID(str(seed.demo_id("503"))), seed.CHILD_OTHER, TODAY() - timedelta(days=1)
+    rid = submit(db_client, "pickup", "[TEST] 오늘 노을이랑 바다 둘 다 제가 데리러 갈게요", who="parent02", child=noeul).json()["request"]["id"]
+    with transaction() as connection:  # 어제 밤에 보냈고 자정이 지나서야 읽어요
+        connection.execute(text("UPDATE requests SET created_at=created_at-interval '1 day',care_date=:day WHERE id=:id"),
+                           {"id": rid, "day": yesterday})
+    care_read.read_care(rid, Reader({"care_date": str(yesterday), "for_children": ["노을", "바다"], "other_child": False}))
+    with transaction() as connection:
+        assert connection.scalar(text("SELECT care_date FROM requests WHERE child_id=:c AND type='pickup'"), {"c": bada}) == yesterday
+
+
 def test_other_familys_child_is_never_created_only_flagged(db_client, seeded_db):
     rid = submit(db_client, "pickup", "[TEST] ○○이랑 하늘이 같이 데리러 갈게요").json()["request"]["id"]
     before = len(db_client.get(BASE + "/care-requests?size=100", headers=login(db_client, "teacher01")).json()["items"])
@@ -155,3 +170,29 @@ def test_care_list_carries_names_doses_and_changed_fields(db_client, seeded_db):
     item = listed(db_client, rid)
     assert item["medication_name"] == "[TEST] 시럽" and item["medication_dose"] == "3ml"
     assert item["changed_fields"] == ["medication_dose"]
+
+
+@pytest.mark.parametrize("first,second,expected,checks", [
+    (1, "none", 1, []),            # "내일" → "시럽 2.5ml이에요": 할 날은 내일 그대로예요
+    (1, 2, 2, []),                 # "내일" → "모레로 바꿔 주세요"
+    ("unclear", 1, 1, []),         # 날을 못 정함 → "내일이요": 날짜 확인 표시도 빠져요
+    ("unclear", "none", 0, ["date"]),
+])
+def test_added_message_keeps_the_day_unless_it_names_one(db_client, seeded_db, agent, first, second, expected, checks):
+    day = lambda v: str(TODAY() + timedelta(days=v)) if isinstance(v, int) else v  # noqa: E731
+    event, item, claim = claimed_care(db_client, seeded_db, "medication")
+    agent.answer = {"care_date": day(first)}
+    review(seeded_db, event, replace(item, claim=claim))
+    rid = str(event.source_id)
+    sent = db_client.post(f"{BASE}/requests/{rid}/messages", headers=login(db_client, "parent01"),
+                          json={"client_message_id": str(uuid4()), "body": "[TEST] 덧붙인 글"})
+    assert sent.status_code < 300, sent.text
+    with seeded_db.begin() as conn:
+        version = conn.scalar(text("SELECT max(id) FROM request_messages WHERE request_id=:id"), {"id": rid})
+        event = replace(event, input_version=version)
+        key, = assign(conn, event, item)
+        claim = store.claim(conn, seed.ORG, key, deadline(conn))
+    agent.answer = {"care_date": day(second)}
+    review(seeded_db, event, replace(item, claim=claim))
+    saved = listed(db_client, rid)
+    assert saved["care_date"] == day(expected) and saved["care_checks"] == checks
