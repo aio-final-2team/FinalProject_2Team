@@ -1205,10 +1205,11 @@ def meetup_url(row, action):
     return f"{BASE}/class-meetups/{row['id']}/{action}"
 
 
-def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, parent, meetup_backend):
+def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, parent, teacher, meetup_backend):
     from datetime import datetime, timedelta
-    from tests.integration.api.test_calendar import add
-    add(meetup_backend, f"- 원 행사: {meetup_day()} ~ {meetup_day(1)}", targets=[seed.CLASS_STAR])
+    from tests.integration.api.test_calendar import add, confirm
+    doc = add(meetup_backend, f"- 원 행사: {meetup_day()} ~ {meetup_day(1)}", targets=[seed.CLASS_STAR])
+    confirm(client, teacher, doc, title="원 행사", day=meetup_day(), end_date=meetup_day(1))  # 학부모 쪽은 선생님이 확인한 원 일정만 피해요
     response = meetup(client, parent)
     assert response.status_code == 201, response.text
     row = response.json()
@@ -1229,11 +1230,12 @@ def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, par
         err(meetup(client, parent, **changes), 422, "VALIDATION_FAILED")
 
 
-def test_meetup_empty_candidates_and_weekend_window(client, parent, meetup_backend):
-    from tests.integration.api.test_calendar import add
+def test_meetup_empty_candidates_and_weekend_window(client, parent, teacher, meetup_backend):
+    from tests.integration.api.test_calendar import add, confirm
     row = meetup(client, parent, date_from=meetup_day(), date_to=meetup_day(), preference="weekend_day").json()
     assert row["slots"] == [] and "다른 날짜" in row["notice"]
-    add(meetup_backend, f"- 원 행사: {meetup_day()} ~ {meetup_day(13)}")
+    doc = add(meetup_backend, f"- 원 행사: {meetup_day()} ~ {meetup_day(13)}")
+    confirm(client, teacher, doc, title="원 행사", day=meetup_day(), end_date=meetup_day(13))
     row = meetup(client, parent).json()
     assert row["slots"] == [] and row["notice"]
     err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
@@ -1392,8 +1394,8 @@ def test_missed_latest_fifty_and_deleted_post_invalidates_same_last_id(client, p
     assert str(removed) not in {p["id"] for p in calls[-1][1]["posts"]}
 
 
-def test_missed_summary_failure_and_calendar_conflicts_include_open_candidates(client, parent, missed_backend):
-    from tests.integration.api.test_calendar import add
+def test_missed_summary_failure_and_calendar_conflicts_include_open_candidates(client, parent, teacher, missed_backend):
+    from tests.integration.api.test_calendar import add, confirm
     mode, calls, model = missed_backend
     url = CLASS + "/missed"
     old = meetup(client, parent).json()
@@ -1402,7 +1404,8 @@ def test_missed_summary_failure_and_calendar_conflicts_include_open_candidates(c
     client.post(meetup_url(fixed, "fix"), headers=parent, json={"slot_id": fixed["slots"][0]["id"]})
     client.post(meetup_url(cancelled, "cancel"), headers=parent)
     days = [slot["start_at"][:10] for slot in opened["slots"]]
-    add(mode, f"- 원 행사 변경: {min(days)} ~ {max(days)}", targets=[seed.CLASS_STAR])
+    doc = add(mode, f"- 원 행사 변경: {min(days)} ~ {max(days)}", targets=[seed.CLASS_STAR])
+    confirm(client, teacher, doc, title="원 행사 변경", day=min(days), end_date=max(days))
     result = client.get(url, headers=parent).json()
     assert result["status"] == "empty" and calls == []
     conflicts = result["conflicts"]
