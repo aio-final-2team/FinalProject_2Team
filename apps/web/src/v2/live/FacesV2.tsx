@@ -8,6 +8,7 @@ import { Back, Check } from "./Icons";
 import { OnState } from "./OnState";
 import { AiLine, Face, KidGrid, thisWeek, useClassId, useKids } from "./media";
 import { photoDate } from "@/features/notes/photos/photoDate";
+import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 
 /**
  * 얼굴 확인(v2). 구글 포토 "이 사람이 누구인가요?"처럼 한 장씩 넘긴다. 서버와 같게: 사진 AI가 자신 있는 얼굴은 이미 붙였고,
@@ -16,20 +17,29 @@ import { photoDate } from "@/features/notes/photos/photoDate";
  */
 type Review = { id: string; photo_id: string; decision: string; box?: number[]; candidates: { child_id: string; percent: number }[] };
 
-/** 확인할 사진 + 지금 묻는 얼굴 자리 표시(box = 원본 픽셀 x1,y1,x2,y2, PhotoViewer와 같은 규칙). 사진을 자르지 않아야 자리가 맞는다 */
-function FacePhoto({ src, box }: { src?: string; box?: number[] }) {
+/** 확인할 얼굴을 크게(box = 원본 픽셀 x1,y1,x2,y2, PhotoViewer와 같은 규칙). 얼굴 둘레를 정사각으로 잘라 키우고, 누르면 사진 전체(PhotoViewer).
+    12/24 QA: 반 전체 사진에서 얼굴 표시가 손톱만 해서 누구인지 볼 수 없었다 */
+function FacePhoto({ src, box, onOpen }: { src?: string; box?: number[]; onOpen: () => void }) {
   const [size, setSize] = useState<[number, number] | null>(null);
   if (!src) return <span className="pic" />;
-  const [x1, y1, x2, y2] = box ?? [];
-  const show = size && box?.length === 4;
+  if (!size || box?.length !== 4) return <img src={src} alt="확인할 사진" onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} style={{ display: "block", maxWidth: "100%", maxHeight: 300, margin: "0 auto", borderRadius: 14 }} />;
+  const [w, h] = size;
+  const [x1, y1, x2, y2] = box;
+  const side = Math.min(Math.max(x2 - x1, y2 - y1) * 2.2, w, h);
+  const cx = Math.min(Math.max((x1 + x2 - side) / 2, 0), w - side);
+  const cy = Math.min(Math.max((y1 + y2 - side) / 2, 0), h - side);
+  const pct = (v: number) => `${(v / side) * 100}%`;
   return (
-    <div style={{ position: "relative", width: "fit-content", maxWidth: "100%", margin: "0 auto", overflow: "hidden", borderRadius: 14 }}>
-      <img src={src} alt="확인할 사진" onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} style={{ display: "block", maxWidth: "100%", maxHeight: 300, borderRadius: 14 }} />
-      {show && <span aria-hidden style={{ position: "absolute", left: `${(x1 / size[0]) * 100}%`, top: `${(y1 / size[1]) * 100}%`, width: `${((x2 - x1) / size[0]) * 100}%`, height: `${((y2 - y1) / size[1]) * 100}%`, borderRadius: 8, border: "3px solid var(--blue)", boxShadow: "0 0 0 9999px rgba(11,31,58,.32)" }} />}
-    </div>
+    <button type="button" onClick={onOpen} style={{ display: "block", width: "min(100%, 280px)", margin: "0 auto" }}>
+      <span style={{ position: "relative", display: "block", aspectRatio: "1", overflow: "hidden", borderRadius: 14 }}>
+        <img src={src} alt="확인할 얼굴" style={{ position: "absolute", maxWidth: "none", height: "auto", width: pct(w), left: pct(-cx), top: pct(-cy) }} />
+        <span aria-hidden style={{ position: "absolute", left: pct(x1 - cx), top: pct(y1 - cy), width: pct(x2 - x1), height: pct(y2 - y1), borderRadius: 8, border: "3px solid var(--blue)" }} />
+      </span>
+      <span className="cap" style={{ display: "block", marginTop: 6, textAlign: "center" }}>눌러서 사진 전체 보기</span>
+    </button>
   );
 }
-type Day = { items: { id: string; file_url: string; status?: string }[]; review: Review[] };
+type Day = { items: { id: string; file_url: string; status?: string; faces?: ViewFace[] }[]; review: Review[] };
 
 export default function FacesV2() {
   const cls = useClassId();
@@ -44,6 +54,7 @@ export default function FacesV2() {
   const [selected, setSelected] = useState<string | "not-class" | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [full, setFull] = useState(false);
   const list = (q.data?.review ?? []).filter((r) => r.decision === "ambiguous");
   const left = list.filter((r) => !done[r.id]);
   const processing = q.data?.items.some((item) => item.status === "processing") ?? false;
@@ -78,7 +89,7 @@ export default function FacesV2() {
           <>
             <AiLine who={AGENT.photo}>표시한 얼굴이 누구인지 골라 주세요. 고른 뒤 확정하기를 눌러야 이름이 저장돼요.</AiLine>
             <section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
-              <div style={{ padding: "16px 16px 0" }}><FacePhoto key={cur.id} src={img.data} box={cur.box} /></div>
+              <div style={{ padding: "16px 16px 0" }}><FacePhoto key={cur.id} src={img.data} box={cur.box} onOpen={() => setFull(true)} /></div>
               <p style={{ padding: "12px 16px 0", fontSize: 16, fontWeight: 700 }}>이 얼굴은 누구인가요?</p>
               <div role="radiogroup" aria-label="후보 아이" style={{ display: "grid", gap: 8, padding: "10px 16px 16px" }}>
                 {cur.candidates.map((c) => {
@@ -129,6 +140,7 @@ export default function FacesV2() {
           )
         )}
       </main>
+      {full && photo && <PhotoViewer photos={[photo]} start={0} onClose={() => setFull(false)} name={(id) => kid(id)?.display_name ?? ""} date={date === today ? undefined : date} />}
     </>
   );
 }

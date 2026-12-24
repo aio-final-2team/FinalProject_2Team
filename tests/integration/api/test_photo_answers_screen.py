@@ -58,3 +58,31 @@ def check(page, open_page, writes, client):
     tagged = next(w[1].split("/")[-2] for w in writes if w[1].endswith("/children"))
     assert tagged in [p["id"] for p in mine["items"]]
     private(page)
+
+
+def test_face_check_shows_the_face_large_and_whole_photo_on_tap(live):
+    """얼굴 확인에서 그 얼굴 둘레를 크게 보여 주고, 누르면 사진 전체를 연다."""
+    from io import BytesIO
+    from uuid import uuid4
+
+    from PIL import Image
+
+    page, open_page, _ = live
+    page.set_viewport_size({"width": 390, "height": 844})
+    out = BytesIO()
+    Image.new("RGB", (2000, 1500), "white").save(out, "JPEG")
+    pid, fid = str(uuid4()), str(uuid4())
+    face = dict(id=fid, box=[900, 600, 960, 680], det=0.9, decision="ambiguous", child_id=None, decided_by=None,
+                candidates=[dict(child_id=str(seed.CHILD), percent=32)])
+    day = dict(items=[dict(id=pid, status="ready", file_url=f"/api/v1/files/{pid}", faces=[face])], children=[],
+               blurry=[], review=[dict(face, photo_id=pid)], unclassified=[], no_children=[])
+    page.route(re.compile(r"/api/v1/classrooms/[^/]+/class-photos\?"), lambda r: r.fulfill(json=day))
+    page.route(re.compile(r"/api/v1/files/"), lambda r: r.fulfill(body=out.getvalue(), content_type="image/jpeg"))
+    open_page("teacher", "/teacher/photos/faces")
+    large = page.get_by_role("button", name=re.compile("사진 전체 보기"))
+    large.wait_for()
+    shown = page.get_by_alt_text("확인할 얼굴").bounding_box()
+    assert shown["width"] > 2000 * 250 / (80 * 2.2) * 0.9  # 얼굴(80픽셀)이 화면에서 100픽셀 넘게 커졌다
+    large.click()
+    page.get_by_role("dialog", name="사진 크게 보기").wait_for()
+    private(page)
