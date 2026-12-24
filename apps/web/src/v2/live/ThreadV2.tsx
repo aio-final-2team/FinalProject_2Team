@@ -28,6 +28,8 @@ type Detail = {
   evidence: Evidence[];
   director_instruction?: { text: string } | null;
   parent_choices?: { slot_id: number; period: { start: string; end: string }; room: string }[];
+  /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다(고르지 않았으면 대면) */
+  requested_mode?: "in_person" | "video" | null;
   timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string } | null; created_at: string }[]; // API EventView
 };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
@@ -332,7 +334,7 @@ export default function ThreadV2() {
               {choices.map((c) => (
                 <label key={c.slot_id}>
                   <input type="radio" name="slot" checked={picked === c.slot_id} onChange={() => setSlot(c.slot_id)} style={{ width: 20, height: 20, accentColor: "var(--blue)", flex: "none" }} />
-                  <span className="f1"><b className="num" style={{ fontSize: 15 }}>{slotText(c.period.start, c.period.end)}</b><br /><span className="fn">{c.room}</span></span>
+                  <span className="f1"><b className="num" style={{ fontSize: 15 }}>{slotText(c.period.start, c.period.end)}</b><br /><span className="fn">{d.requested_mode === "video" ? "화상 · 보호자가 화상으로 신청했어요" : c.room ? `${c.room} · 대면` : "대면"}</span></span>
                 </label>
               ))}
             </div>

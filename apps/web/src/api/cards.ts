@@ -36,6 +36,8 @@ type CardDetail = {
   messages?: Array<{ id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }>;
   rule?: null | { id: string; reason_code: string; rule_text: string; status: string };
   parent_choices: Array<{ slot_id: number; period: Period; room: string; chosen_at: string; hold_expires_at: string }>;
+  /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다 */
+  requested_mode?: "in_person" | "video" | null;
   director_instruction: null | { text: string; by: Person; at: string };
   timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string; detail?: { dispatch_id?: string; hold_id?: string; code?: string } }>;
 };
@@ -109,7 +111,7 @@ function riskReleased(timeline: CardDetail["timeline"]) {
 const cardFromDetail = (data: CardDetail): CardWithReason => {
   const req = data.request;
   const sources: Source[] = data.evidence.map((e) => ({ doc: e.document_title, where: e.location ?? "", effective: e.effective_from ?? "", old: !e.is_current }));
-  const slots: Slot[] | undefined = data.parent_choices.length ? data.parent_choices.map((s) => ({ id: String(s.slot_id), at: formatPeriod(s.period), mode: "대면", picked: true })) : undefined;
+  const slots: Slot[] | undefined = data.parent_choices.length ? data.parent_choices.map((s) => ({ id: String(s.slot_id), at: formatPeriod(s.period), mode: data.requested_mode === "video" ? "화상" : "대면", picked: true })) : undefined;
   const history: HistoryItem[] = data.timeline.map((e) => ({ at: e.created_at, who: actorName(e.actor_type, e.agent_name, e.action), what: actionLabel(e.action) }));
   const draft = typeof data.card.draft.text === "string" ? data.card.draft.text : undefined;
   return {
