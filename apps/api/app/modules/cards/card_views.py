@@ -326,10 +326,12 @@ def detail(user, card_id):
         note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
         assignee = connection.execute(text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org"),
                                       {"id": card["assignee_id"], "org": user.org_id}).mappings().one_or_none()
+        passed_over = bool(req) and card["kind"] == "reply_draft" and commands.passed_over(connection, card)
         return {
             "card": {k: card[k] for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
                "assignee": dict(assignee) if assignee else None, "my_turn": my_turn(user, card["assignee_id"]),
+               "passed_over": passed_over, "next_card_id": commands.next_card(connection, card) if passed_over else None,
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
             "messages": messages,

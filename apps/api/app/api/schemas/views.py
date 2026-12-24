@@ -190,6 +190,8 @@ class CardView(CardState):
     note_batch: NoteBatchView | None = None
     assignee: Person | None = Field(default=None, description="지금 담당. 원장이 담당을 바꾸면 바뀐 선생님이에요")
     my_turn: bool = Field(default=True, description="보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true")
+    passed_over: bool = Field(default=False, description="보호자가 이어 써서 새 카드가 맡은 답장 카드인지. true면 이 카드로는 처리 완료를 못 해요")
+    next_card_id: UUID | None = Field(default=None, description="물러난 카드의 남은 질문이나 새 글을 맡은 답장 카드. 아직 없거나 물러난 카드가 아니면 null")
 
 
 class EvidenceView(SourceOut):

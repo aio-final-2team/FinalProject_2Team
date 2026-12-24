@@ -173,13 +173,22 @@ def promised(db_client, seeded_db, monkeypatch):
 def test_promise_moves_to_new_card_when_parent_writes_again(db_client, seeded_db, promised):
     """이어 쓰면 약속한 질문은 새 카드가 맡고, 처리 완료가 안 되는 옛 카드는 '선생님 차례'에서 빠져요."""
     rid, old = promised
+
+    def shown(cid):
+        card = _detail(db_client, cid)["card"]
+        return card["passed_over"], card["next_card_id"]
+    assert shown(old["id"]) == (False, None)
     _say(db_client, seeded_db, rid, Planner(SHOES))
     left, shoes = _open_cards(seeded_db, rid)
+    # 옛 카드를 직접 열어도 물러난 카드인 것과 남은 질문을 맡은 새 카드를 알 수 있어요.
+    assert shown(old["id"]) == (True, str(left["id"]))
+    assert shown(left["id"]) == shown(shoes["id"]) == (False, None)
     assert (left["evidence_start"], left["evidence_end"]) == (old["evidence_start"], old["evidence_end"])
     assert "출발 시각" in _detail(db_client, left["id"])["card"]["draft"]["text"]
     assert _send(db_client, shoes, "[TEST] 실내화 챙겨 주세요.") == "awaiting_review"
     assert _turn(db_client, seed.TEACHER, left["id"])
     assert _send(db_client, left, "[TEST] 9시에 출발해요.") == "sent_or_booked"
+    assert shown(old["id"]) == (True, str(left["id"]))  # 새 카드까지 답한 뒤에도 같아요
     assert not _turn(db_client, seed.TEACHER, old["id"]) and _turn(db_client, seed.TEACHER, old["id"], "done")
 
     _say(db_client, seeded_db, rid, Planner("[TEST] 도시락도 싸나요?"))

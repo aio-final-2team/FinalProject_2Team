@@ -340,6 +340,18 @@ def passed_over(conn: Connection, card: dict) -> bool:
     return any(behind(item, inputs) for item in items)
 
 
+def next_card(conn: Connection, card: dict) -> UUID | None:
+    """물러난 카드 뒤의 새 글을 맡은 답장 카드예요. 여러 장이면 가장 앞 원문(이어 받은 질문)을 맡은 카드예요."""
+    return conn.scalar(text("""
+        SELECT c.id FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+        JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+        WHERE c.org_id=:org AND c.request_id=:request AND c.kind='reply_draft' AND c.status<>'rejected'
+          AND d.input_version>(SELECT max(o.input_version) FROM agent_reviews x
+              JOIN agent_dispatch o ON (o.org_id,o.id)=(x.org_id,x.dispatch_id) WHERE x.org_id=:org AND x.card_id=:card)
+        ORDER BY d.input_version DESC,d.evidence_start,c.id LIMIT 1
+    """), dict(org=card["org_id"], request=card["request_id"], card=card["id"]))
+
+
 def save_approval(conn: Connection, org_id: UUID, card_id: UUID, version: int, actor_id: UUID,
                   decision: dict) -> None:
     get_card(conn, org_id, card_id)
