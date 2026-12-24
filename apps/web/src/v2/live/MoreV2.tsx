@@ -5,7 +5,7 @@ import { Back, Check, Chev } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
-import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus } from "@/api/memory";
+import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
 import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
 import { usePushOpen } from "@/app/usePushOpen";
@@ -296,6 +296,9 @@ export function ConsentsV2() {
 }
 
 /* ── 내 AI 기억 = 말투 기억 (기존 MemoryPage). GET /memories, 지우기 DELETE /memories/{id} ── */
+/* 서버의 title은 승인한 답만 질문이고 나머지는 묶음 이름("말투"·"선호")이라, 기억한 말은 content예요.
+   보호자 이유 글이 없는 거절은 content가 코드 글이라 위의 이유 이름만 보여요 */
+const memoryText = (i: Memory) => (i.kind === "saved_answer" ? i.title ?? i.content : i.content === `거절 이유: ${i.reason_code}` ? "" : i.content);
 const mdKst = (iso: string) => { const k = new Date(Date.parse(iso) + 9 * 3600_000); return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일`; };
 export function MemoryV2() {
   const q = useMemories();
@@ -316,7 +319,7 @@ export function MemoryV2() {
             <section className="card flush"><div className="list">
               {items.filter((i) => (KIND_LABEL[i.kind] ?? "기억") === k).map((i) => (
                 <div key={String(i.id)} className="li">
-                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}<p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{i.title ?? i.content}</p><p className="m num">{mdKst(i.created_at)}{i.kind === "saved_answer" && statusOf(i) ? ` · ${statusOf(i) === "off" ? "꺼짐" : "쓰는 중"}` : i.kind === "rule" && statusOf(i) ? ` · ${statusOf(i) === "active" ? "켜짐" : "꺼짐"}` : ""}</p></div>
+                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}{memoryText(i) && <p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{memoryText(i)}</p>}<p className="m num">{mdKst(i.created_at)}{i.kind === "saved_answer" && statusOf(i) ? ` · ${statusOf(i) === "off" ? "꺼짐" : "쓰는 중"}` : i.kind === "rule" && statusOf(i) ? ` · ${statusOf(i) === "active" ? "켜짐" : "꺼짐"}` : ""}</p></div>
                   {i.kind === "saved_answer" && (
                     <button type="button" className="btn gray sm" disabled={savedAnswer.isPending} onClick={() => { const next = statusOf(i) === "off" ? "active" : "off"; savedAnswer.mutate({ id: String(i.id), status: next }, { onSuccess: () => say(next === "off" ? "껐어요" : "켰어요"), onError: () => say("바꾸지 못했어요") }); }}>{statusOf(i) === "off" ? "켜기" : "끄기"}</button>
                   )}
