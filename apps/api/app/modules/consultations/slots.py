@@ -58,7 +58,7 @@ def checked_preference(value):
             found[key] = value[key]
     if "after" in found and "before" in found and found["after"] >= found["before"]:
         raise ValueError("희망 시각 범위 오류")
-    return in_open_hours(found or None)
+    return in_open_hours(found or None, morning=found.get("part_of_day") == "am")
 
 
 def fallback_preference(preferred_times, now):
@@ -107,13 +107,14 @@ def fallback_preference(preferred_times, now):
         found["part_of_day"] = "pm"
     elif "오전" in value:
         found["part_of_day"] = "am"
-    return in_open_hours(found or None)
+    return in_open_hours(found or None, morning=meridiem == "오전")
 
 
-def in_open_hours(found):
+def in_open_hours(found, *, morning):
     """오전·오후 없이 적은 '4시'는 04:00이 아니라 원이 여는 시간 안의 16:00이에요.
-    운영 시간보다 이른 시각이 12시간 뒤로 옮기면 운영 시간 안에 들 때만 옮겨요."""
-    if not found:
+    운영 시간보다 이른 시각이 12시간 뒤로 옮기면 운영 시간 안에 들 때만 옮겨요.
+    오전이라고 적은 시각(morning)은 운영 시간 전이어도 그대로 둬요."""
+    if not found or morning:
         return found
     opening, closing = (value.hour*60 + value.minute for value in settings.work_hours)
     for key in ("after", "before"):

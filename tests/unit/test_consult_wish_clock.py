@@ -32,3 +32,20 @@ def test_ai_reading_of_an_early_clock_is_moved_inside_open_hours(monkeypatch):
         json=lambda system, user: next(replies)))
     assert slots.read_preference("[TEST] 화요일 4시", NOW) == {"weekdays": [1], "after": "16:00", "before": "16:30"}
     assert slots.read_preference("[TEST] 10시 이후", NOW) == {"after": "10:00"}
+
+
+@pytest.mark.parametrize("written,expected", [
+    ("[TEST] 오전 6시 이후", {"after": "06:00"}),
+    ("[TEST] 오전 5시~10시", {"after": "05:00", "before": "10:00"}),
+    ("[TEST] 4시 이후", {"after": "16:00"}),
+    ("[TEST] 오후 4시 이후", {"after": "16:00"}),
+])
+def test_written_morning_is_not_moved_to_the_afternoon(written, expected):
+    """오전이라고 적은 시각은 원이 열기 전이어도 그대로예요. 오전·오후를 안 적은 시각만 오후로 읽어요."""
+    assert slots.fallback_preference(written, NOW) == expected
+
+
+def test_ai_reading_of_a_morning_clock_is_kept():
+    value = {"part_of_day": "am", "after": "06:00", "before": "10:00"}
+    assert slots.checked_preference(dict(value)) == value
+    assert slots.checked_preference({"part_of_day": None, "after": "04:00"}) == {"after": "16:00"}
