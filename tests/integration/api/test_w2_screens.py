@@ -1,4 +1,4 @@
-"""[TEST] 선생님의 '내 AI 기억' 화면. 서버 응답은 시험이 정해 준 모양을 써요."""
+"""[TEST] 선생님의 '내 AI 기억'과 알림 미루는 시간 화면. 서버 응답은 시험이 정해 준 모양을 써요."""
 
 from uuid import uuid4
 
@@ -25,3 +25,16 @@ def test_teacher_sees_what_is_remembered(web):
     screen = page.locator("main").last.inner_text()
     assert "[TEST] 답은 짧게 써요" in screen and "[TEST] 인사말을 먼저 써요" in screen
     assert "사실이 달라요" in screen and "wrong_fact" not in screen
+
+
+def test_quiet_hours_are_not_read_as_receiving_hours(web):
+    page, open_page, *_ = web
+    page.route("**/api/v1/me/notification-settings",
+               lambda r: r.fulfill(json={"quiet_start": "18:30", "quiet_end": "08:00"}))
+    open_page("teacher", "/teacher/me")
+    page.get_by_text("알림 미루는 시간", exact=True).wait_for()
+    assert "18:30 ~ 08:00" in page.locator("main").last.inner_text()
+    assert "알림 받는 시간" not in page.locator("body").inner_text()
+    page.get_by_text("알림 미루는 시간", exact=True).click()
+    page.get_by_role("heading", name="알림 미루는 시간", exact=True).wait_for()
+    assert "알림 받는 시간" not in page.locator("body").inner_text()

@@ -437,7 +437,7 @@ export function NotificationsV2() {
   usePushOpen(q, open);
   return (
     <>
-      <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />
+      <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 미루는 시간</Link>} />
       <main className="main">
         {q.isError && <p className="cap">알림을 불러오지 못했어요</p>}
         {items.length > 0 && (
@@ -457,7 +457,7 @@ export function NotificationsV2() {
   );
 }
 
-/* ── 알림 받는 시간 (기존 NotifySettingsPage). GET·PATCH /me/notification-settings ── */
+/* ── 알림 미루는 시간 (기존 NotifySettingsPage). GET·PATCH /me/notification-settings ── */
 export function NotifySettingsV2() {
   const q = useNotificationSettings();
   const save = useSaveNotificationSettings();
@@ -469,10 +469,10 @@ export function NotifySettingsV2() {
   const half = (s === "") !== (e === "");
   return (
     <>
-      <Head title="알림 받는 시간" back="알림" to="/teacher/notifications" />
+      <Head title="알림 미루는 시간" back="알림" to="/teacher/notifications" />
       <main className="main">
         <section className="card">
-          <div className="sh"><h2>알림을 미룰 시간</h2></div>
+          <div className="sh"><h2>이 시간에는 알림을 미뤄요</h2></div>
           <div className="row" style={{ gap: 8 }}>
             <label className="f1"><span className="cap">시작</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={s} onChange={(x) => setS(x.target.value)} /></label>
             <label className="f1"><span className="cap">끝</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={e} onChange={(x) => setE(x.target.value)} /></label>
@@ -502,7 +502,7 @@ export function MeV2() {
           <div className="row" style={{ gap: 12 }}><span className="av" style={{ width: 48, height: 48, fontSize: 18 }}>{(user?.display_name ?? "선생님")[0]}</span><div className="f1"><p className="hl">{user?.display_name ?? "선생님"}</p><p className="fn">선생님</p></div></div>
         </section>
         <section className="card flush"><div className="list">
-          <Row t="알림 받는 시간" m={quiet?.quiet_start && quiet.quiet_end ? `${quiet.quiet_start} ~ ${quiet.quiet_end} · 아이 안전 알림은 바로 와요` : "정한 시간이 없어요"} to="/teacher/notify-settings" />
+          <Row t="알림 미루는 시간" m={quiet?.quiet_start && quiet.quiet_end ? `${quiet.quiet_start} ~ ${quiet.quiet_end} · 아이 안전 알림은 바로 와요` : "정한 시간이 없어요"} to="/teacher/notify-settings" />
           <Row t="계정 관리" m="소속 · 카카오 연결 · 탈퇴" to="/account" />
         </div></section>
         <button type="button" className="btn gray" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
