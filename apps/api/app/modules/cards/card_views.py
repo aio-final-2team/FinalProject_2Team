@@ -158,7 +158,9 @@ def _bucket(user, card, req):
     if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
             and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])):
         bucket = "needs_review"
-    if bucket in ("needs_review", "uncertain") and not scope.my_turn(user, card["assignee_id"]):
+    # 원장 보고는 원장님 차례지만 선생님 차례에 '원장님 확인 중'으로 함께 보여 줘요(전과 같아요).
+    if (bucket in ("needs_review", "uncertain") and card["kind"] != "director_report"
+            and not scope.my_turn(user, card["assignee_id"])):
         return "in_progress"
     return bucket
 

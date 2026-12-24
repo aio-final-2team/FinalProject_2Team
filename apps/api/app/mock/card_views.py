@@ -88,7 +88,8 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
         if (found == "done" and req and req.type == "inquiry" and req.status == "sent_or_booked"
                 and card.kind == "reply_draft" and card.status == "done" and wrap_up_left(req.type, card.draft)):
             found = "needs_review"  # 나머지를 알려 드리기로 하고 보낸 문의(DB와 같은 판정)
-        return "in_progress" if found in ("needs_review", "uncertain") and not my_turn(user, card.assignee_id) else found
+        demote = found in ("needs_review", "uncertain") and card.kind != "director_report" and not my_turn(user, card.assignee_id)
+        return "in_progress" if demote else found
 
     with store._lock:
         store.expire()
