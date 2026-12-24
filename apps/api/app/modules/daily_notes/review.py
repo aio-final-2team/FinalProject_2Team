@@ -330,9 +330,17 @@ def propose(conn, target, key, body):
         raise ApiError(422, "VALIDATION_FAILED")
     names = documents.other_child_names(conn, dict(org_id=org, child_id=target.child_id))
     own_name = notes[0].display_name if target.child_id else ""
-    masked = mask_child_names(body.activities, names, protected=(own_name,) if own_name else ())
+    matched = []
+
+    def collect(match):
+        if match[0] not in matched:
+            matched.append(match[0])
+        return "○○"
+
+    masked = mask_child_names(body.activities, names, protected=(own_name,) if own_name else (), replacement=collect)
     if masked != body.activities:
-        raise ApiError(422, "VALIDATION_FAILED", "다른 아이 이름이 들어 있어요. 이름을 빼고 다시 적어 주세요.")
+        quoted = ", ".join(f"'{name}'" for name in matched)
+        raise ApiError(422, "VALIDATION_FAILED", f"다른 아이 이름과 같은 말이 있어요: {quoted}. 다른 말로 바꿔 적어 주세요.")
     event = Incident(org, uuid5(key, kind), kind, key, version, None, replace(target, child_id=None), str(key))
     root = store.enqueue(conn, org, event)
     if previous and previous.teacher_id == teacher:

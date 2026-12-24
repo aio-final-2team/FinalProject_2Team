@@ -199,7 +199,7 @@ def test_class_revision_rejects_child_name_before_creating_any_candidate(sent, s
     with pytest.raises(ApiError) as exc:
         signal(user, f"[TEST] {name}가 블록 놀이를 했어요.", child=None)
     assert exc.value.status == 422
-    assert exc.value.message == "다른 아이 이름이 들어 있어요. 이름을 빼고 다시 적어 주세요."
+    assert exc.value.message == f"다른 아이 이름과 같은 말이 있어요: '{name}'. 다른 말로 바꿔 적어 주세요."
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT count(*) FROM daily_note_revisions WHERE org_id=:org AND note_id IN "
                                     "(SELECT id FROM daily_notes WHERE input_id=:key)"), dict(org=seed.ORG, key=key))
@@ -234,6 +234,22 @@ def test_class_revision_distinguishes_names_from_compound_words(sent, seeded_db)
         signal(user, f"[TEST] {name}이가 블록 놀이를 했어요.", child=None)
     assert exc.value.status == 422
     assert len(reviews_for(user, key)) == before
+
+
+def test_class_revision_reports_names_in_text_order_once(sent, seeded_db):
+    key, _ = sent
+    user = users.get_user(seed.TEACHER)
+    with seeded_db.connect() as conn:
+        names = conn.scalars(text("SELECT display_name FROM children WHERE classroom_id=:room "
+                                  "AND withdrawn_at IS NULL ORDER BY id"), dict(room=ROOM)).all()
+    first, second, unused = names[:3]
+    with pytest.raises(ApiError) as exc:
+        signal(user, f"[TEST] {second}와 {first}가 {second} 노래를 불렀어요.", child=None)
+    assert exc.value.status == 422
+    assert exc.value.message == (f"다른 아이 이름과 같은 말이 있어요: '{second}', '{first}'. "
+                                 "다른 말로 바꿔 적어 주세요.")
+    assert unused not in exc.value.message
+    assert signal(user, "[TEST] 아이들이 블록 놀이를 했어요.", child=None) == key
 
 
 @pytest.mark.parametrize(("kind", "activity", "memo", "detail", "line", "request_id"), [
