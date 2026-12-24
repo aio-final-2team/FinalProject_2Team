@@ -38,9 +38,9 @@ export function ConsentAgreePage() {
         onSuccess: async () => {
           setConsentsComplete(true);
           toast({ kind: "ok", title: "동의를 저장했습니다" });
-          /* 12/24 얼굴 찾기에 동의한 보호자는 바로 아이 얼굴 등록으로 이어 간다(아이가 없거나 못 읽으면 첫 화면) */
-          const kid = role === "parent" && list.some((c) => c.id === "child_face")
-            ? await api<{ children: { id: string }[] }>("/api/v1/me").then((m) => m.children[0]?.id, () => undefined) : undefined;
+          /* 12/24 얼굴 찾기에 동의한 보호자는 아직 얼굴을 등록하지 않은 아이 등록으로 이어 간다(형제면 그 아이).
+             약관이 바뀌어 다시 동의할 때 모두 등록했으면 원래 가던 곳으로(성주 #767) */
+          const kid = role === "parent" && list.some((c) => c.id === "child_face") ? await unenrolledChild() : undefined;
           nav(kid ? `/parent/children/${kid}/face-enrollment` : from && from !== "/consents/agree" ? from : HOME[role], { replace: true });
         },
         onError: (e) => {
@@ -73,4 +73,16 @@ export function ConsentAgreePage() {
       </QueryState>
     </div>
   );
+}
+
+/** 얼굴 등록을 아직 하지 않았거나 실패한 첫 아이. 모두 등록했거나 못 읽으면 없음 */
+async function unenrolledChild() {
+  try {
+    const { children } = await api<{ children: { id: string }[] }>("/api/v1/me");
+    for (const c of children) {
+      const { status } = await api<{ status: string }>(`/api/v1/children/${c.id}/face-enrollment`);
+      if (status === "none" || status === "failed") return c.id;
+    }
+  } catch { /* 못 읽으면 원래 가던 곳으로 */ }
+  return undefined;
 }
