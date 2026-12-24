@@ -5,7 +5,7 @@
      AI를 못 쓰면(동의 없음·실패·8초 넘김) 아래 낱말 대역으로 내려가고, '이번 주·어제·12월 22일' 같은 날짜는 코드가 읽는다.
    - 선생님께 보낼 요청은 확인 카드로 보여 주고, 보호자가 누른 뒤 접수한다. 접수 응답이 온 뒤에만 '선생님께 전했어요'.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
-import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
@@ -114,18 +114,19 @@ export default function BuddyV2() {
   const id = useRef(2);
   const end = useRef<HTMLDivElement>(null);
   const said = useRef<string[]>([]); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
+  const talk = useRef(0); /* 지금 대화 번호. 아이를 바꾸거나 새로 시작하면 늘어나고, 앞 대화에서 기다리던 답은 버린다(첫째 부탁이 둘째 카드로 가지 않게) */
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
   const suggest = (noteDate ? ["선생님께 답장 쓸게요", `오늘 ${name}는 어땠어?`, "오늘 뭐 먹었어?", "내일 준비물이 뭐야?"] : [`오늘 ${name}는 어땠어?`, "오늘 뭐 먹었어?", "내일 준비물이 뭐야?", "선생님과 상담하고 싶어", "약을 보내려고 해요", "하원 때 다른 분이 가요"]).filter((q) => !used.includes(q));
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, typing]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); said.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; talk.current++; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); said.current = []; };
   /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
-  const restart = () => { setThread(null); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; };
+  const restart = () => { talk.current++; setTyping(false); setThread(null); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; };
 
   const add = (ts: Omit<Turn, "id">[]) => setTurns((x) => [...x.filter((t) => !t.draft), ...ts.map((t) => ({ ...t, id: id.current++ }))]);
-  const later = (ts: Omit<Turn, "id">[]) => { setTyping(true); window.setTimeout(() => { setTyping(false); add(ts); }, 480); };
+  const later = (ts: Omit<Turn, "id">[]) => { const now = talk.current; setTyping(true); window.setTimeout(() => { if (talk.current !== now) return; setTyping(false); add(ts); }, 480); };
   const offer = (k: Kind, body: string) => later([{ them: OFFER[k] }, { draft: { kind: k, body } }]);
   /* 찾아봤는데 하나도 없을 때만 확인 카드를 띄운다(찾은 답 아래에는 늘 작은 '선생님께 묻기'가 있다) */
   const empty = (q: string) => () => add([{ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾지 못했어요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } }]);
@@ -152,7 +153,9 @@ export default function BuddyV2() {
     if (/^(선생님과 )?상담하고 싶어$|^약을 보내려고 해요$|^하원 때 다른 분이 가요$/.test(q)) { const k = intent(q)!; setKind(k); return later([{ them: ASK[k] }]); }
     if (!child) return later([{ them: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
     setTyping(true);
+    const now = talk.current;
     void planFor(q).then((p) => {
+      if (talk.current !== now) return;
       const out: Omit<Turn, "id">[] = [];
       const send = p.send ? { kind: p.send.type as Kind, body: q, date: p.send.date, fill: p.send.care ?? undefined } : null;
       if (p.risk_level === "urgent" && send) {
@@ -249,23 +252,28 @@ function Draft({ kind: first, body: firstBody, date, fill, prev, note, childId, 
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
   const [body, setBody] = useState(firstBody);
+  /* 글을 고치면 처음 읽은 날을 쓰지 않는다. 서버가 고친 글에서 할 날을 다시 읽는다 */
+  const when = body.trim() === firstBody.trim() ? date : null;
   /* 보호자가 한 말에 관계·시간이 있으면 케어 칸에 미리 채운다("할머니가 4시 반쯤 데리러 가요" → 관계 할머니, 시간 16:30). 고칠 수 있다.
      귀가 시간은 서버가 받는 16:30 꼴로, 투약 시간은 자유 글이라 쓴 말 그대로("오후 2시") 넣는다 */
   /* 글에 시간 말이 있는데 다 읽지 못했으면("3시에서 4시 사이") 칸을 비워 두고 몇 시인지 묻는다 */
-  const said = findTime(firstBody);
+  const said = findTime(body);
   const unread = first === "pickup" && said !== undefined && !(said && toHHMM(said));
-  const [care, setCare] = useState<CareInput>(() => {
+  /* 미리 채운 칸은 지금 보낼 말에서 읽는다. 글을 고치면 고친 글에 그대로 없는 값은 빠지고(서버가 고친 글에서 다시 읽는다), 보호자가 칸에 직접 쓴 값은 그대로 둔다 */
+  const [typed, setTyped] = useState<CareInput>({});
+  const care: CareInput = useMemo(() => {
     /* AI 계획이 글에서 글자 그대로 옮긴 약·양·오는 분(fill). 보내면 선생님이 받는 값과 같다. AI를 못 썼으면 아래 대역만 */
-    const c: CareInput = Object.fromEntries(Object.entries(fill ?? {}).filter(([, v]) => v)) as CareInput;
+    const c: CareInput = Object.fromEntries(Object.entries(fill ?? {}).filter(([, v]) => v && body.includes(String(v)))) as CareInput;
     if (first === "pickup") {
-      const rel = ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => firstBody.includes(w));
+      const rel = ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].find((w) => body.includes(w));
       if (rel && !c.pickup_relation) c.pickup_relation = rel;
       const t = said ? toHHMM(said) : null;
       if (t) c.pickup_time = t;
     }
     if (first === "medication" && said && !c.medication_time) c.medication_time = said;
-    return c;
-  });
+    return { ...c, ...typed };
+  }, [body, fill, first, said, typed]);
+  const setCare = (f: (c: CareInput) => CareInput) => setTyped((t) => { const next = f(care); return { ...t, ...Object.fromEntries(Object.entries(next).filter(([k, v]) => care[k as keyof CareInput] !== v)) }; });
   /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고 보낸다. 글에 '화상'이라고 썼으면 미리 골라 둔다 */
   const [mode, setMode] = useState<"in_person" | "video">(() => (firstBody.includes("화상") ? "video" : "in_person"));
   const pickMode = kind === "consultation" && SHOW_OPTIONAL_FEATURES;
@@ -299,7 +307,7 @@ function Draft({ kind: first, body: firstBody, date, fill, prev, note, childId, 
     const text = body.trim() || (CARE[kind] ?? []).map((f) => fields[f.key]).filter(Boolean).join(" · ");
     if (!text) return setErr(kind === "medication" ? "약 이름이나 보낼 말을 적어 주세요." : "오는 분이나 보낼 말을 적어 주세요.");
     /* 투약·귀가는 그날(care_date)을 같이 보낸다. 다른 종류에는 서버가 받지 않는 칸이다 */
-    const day = date && (kind === "medication" || kind === "pickup") ? { care_date: date } : {};
+    const day = when && (kind === "medication" || kind === "pickup") ? { care_date: when } : {};
     create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...fields, ...day, ...(pickMode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
   };
 
@@ -308,7 +316,7 @@ function Draft({ kind: first, body: firstBody, date, fill, prev, note, childId, 
       <h3>보내기 전에 확인해 주세요</h3>
       <dl className="kv">
         <dt>아이</dt><dd>{childName ?? "—"}</dd>
-        {date && <><dt>날짜</dt><dd>{dayName(date)}</dd></>}
+        {when && <><dt>날짜</dt><dd>{dayName(when)}</dd></>}
         <dt>종류</dt>
         <dd>
           {kind === "reply" ? "알림장 답장" : pickKind ? (
