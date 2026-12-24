@@ -114,15 +114,16 @@ function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
   ].filter((ph) => ph.day >= look.from && ph.day <= look.to && !seen.has(ph.file_url) && !!seen.add(ph.file_url))
     .sort((a, b) => b.day.localeCompare(a.day));
   const pending = album.isPending || sent.isPending;
-  const failed = album.isError && sent.isError;
+  const failed = album.isError || sent.isError; /* 한 곳만 못 불러와도 '없어요'라고 하지 않는다 */
   useEmpty(!pending && !failed, photos.length, onEmpty);
   if (pending) return <>앨범을 찾고 있어요.</>;
-  if (failed) return <Shell line="앨범을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
+  if (failed && !photos.length) return <Shell line="사진을 다 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
   const where = span(look.from, look.to);
   if (!photos.length) return <Shell line={`${where}에 올라온 ${name} 사진은 아직 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
   return (
     <Shell line={`${where} ${name} 사진이 ${photos.length}장 있어요.`} onAsk={onAsk}>
       <div className="g3">{photos.slice(0, PHOTOS).map((ph) => <AuthPhoto key={ph.id} photo={ph} alt={`${md(ph.day)} 사진`} className="photo sq" />)}</div>
+      {failed && <p className="small" style={{ margin: 0 }}>사진을 다 불러오지 못해 더 있을 수 있어요.</p>}
       <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/child">앨범에서 모두 보기</Link>
     </Shell>
   );
@@ -153,19 +154,21 @@ function CareFound({ look, child, name, onAsk, onEmpty }: Props) {
   const day = (r: RequestSummary) => (r as RequestSummary & { care_date?: string | null }).care_date ?? kstDay(r.updated_at);
   const rows = (reqs.data?.items ?? []).filter((r) => r.type === look.what && (!r.child_id || r.child_id === child.id) && day(r) >= look.from && day(r) <= look.to);
   const ready = notes.ready && !reqs.isPending;
-  useEmpty(ready && !notes.failed && !reqs.isError, rows.length + notes.hits.length, onEmpty);
+  const failed = reqs.isError || notes.failed;
+  useEmpty(ready && !failed, rows.length + notes.hits.length, onEmpty);
   if (!ready) return <>{WHAT_LABEL[look.what]} 기록을 찾고 있어요.</>;
   const where = span(look.from, look.to);
   const what = WHAT_LABEL[look.what];
   const none = !rows.length && !notes.hits.length;
-  const line = reqs.isError && notes.failed ? `${what} 기록을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요.`
+  const line = failed && none ? `${what} 기록을 다 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요.`
     : none ? `${where} 보낸 ${what} 요청도, 알림장에 적힌 ${what}도 없어요.`
     : rows.length ? `${where} ${what} 요청이 ${rows.length}건 있어요.` : `${where} 알림장에 이렇게 적혀 있어요.`;
   return (
-    <Shell line={line} onAsk={onAsk} quiet={none && !!onEmpty}>
+    <Shell line={line} onAsk={onAsk} quiet={none && !failed && !!onEmpty}>
       {rows.length > 0 && <div className="card rlist">{rows.slice(0, SHOWN).map((r) => <ReqLine key={r.id} r={r} />)}</div>}
       {rows.length > 0 && notes.hits.length > 0 && <>알림장에도 적혀 있어요.</>}
       {notes.links}
+      {failed && !none && <p className="small" style={{ margin: 0 }}>{what} 기록을 다 불러오지 못해 더 있을 수 있어요.</p>}
     </Shell>
   );
 }

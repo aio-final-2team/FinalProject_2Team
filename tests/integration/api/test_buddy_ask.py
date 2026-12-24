@@ -124,3 +124,17 @@ def test_model_down_falls_back_to_words_and_still_answers(tour, planner):
     page.get_by_role("region", name="보내기 전에 확인").wait_for()
     assert f"{BASE}/parent/ask" in posts
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_one_photo_source_failing_is_not_called_empty(tour, planner):
+    """반 사진만 못 불러오고 앨범이 비면 '없어요'가 아니라 '다 불러오지 못했어요'"""
+    page, seen = tour
+    from app.core.parent_ask import kst_today
+    today = kst_today().isoformat()
+    planner.plans["찍은사진"] = {"look": [{"what": "photos", "from": today, "to": today}], "send": None, "risk_level": "normal"}
+    page.route("**/api/v1/class-photos", lambda r: r.fulfill(status=500, json={"error": {"code": "INTERNAL"}}))
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 오늘 찍은사진 보여줘")
+    page.get_by_text("사진을 다 불러오지 못했어요").wait_for(timeout=30000)
+    assert "사진은 아직 없어요" not in page.locator("main").inner_text()
+    assert not page.get_by_role("region", name="보내기 전에 확인").count()
