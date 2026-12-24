@@ -138,3 +138,27 @@ def test_album_offers_face_enrollment_only_until_it_is_done(live):
     page.goto("http://localhost/parent/all")
     page.get_by_role("link", name=re.compile("아이 얼굴 등록")).wait_for()
     private(page)
+
+
+def test_agreeing_again_goes_to_face_enrollment_only_for_a_child_not_enrolled(live):
+    """[TEST] 약관이 바뀌어 다시 동의할 때 모두 등록했으면 원래 가던 곳으로, 형제 중 등록 안 한 아이가 있으면 그 아이로(성주 #767)."""
+    from app.mock import store
+
+    page, open_page, _ = live
+    page.set_viewport_size({"width": 390, "height": 844})
+    store.state().children[seed.CHILD_OTHER].guardian_ids.append(seed.PARENT)  # 형제
+    status = {str(seed.CHILD): "ready", str(seed.CHILD_OTHER): "ready"}
+    page.route(re.compile(r"/api/v1/children/[^/]+/face-enrollment$"), lambda r: r.fulfill(json={
+        "status": status[r.request.url.split("/")[-2]], "used": 0, "total": 0, "updated_at": None}))
+    asked = {"terms_version": "[TEST] 새 판", "complete": False,
+             "items": [{"item": "child_face", "label": "아이 얼굴 찾기", "required": True, "agreed_at": None}]}
+    page.route(re.compile(r"/api/v1/consents$"), lambda r: r.fulfill(json=asked if r.request.method == "GET" else {
+        **asked, "complete": True, "items": [{**asked["items"][0], "agreed_at": "2026-12-24T14:00:00Z"}]}))
+    for sibling, lands in (("ready", "**/parent/home"), ("none", f"**/parent/children/{seed.CHILD_OTHER}/face-enrollment")):
+        status[str(seed.CHILD_OTHER)] = sibling
+        open_page("parent", "/consents/agree")
+        page.get_by_role("button", name="모두 동의합니다").click()
+        for box in page.get_by_role("button", name=re.compile("직접 선택")).all():
+            box.click()
+        page.get_by_role("button", name="동의하고 시작하기").click()
+        page.wait_for_url(lands)
