@@ -6,7 +6,8 @@ import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import { useNotifications } from "@/api/notifications";
-import { useAlbum } from "@/api/feed";
+import { useAlbum, usePosts } from "@/api/feed";
+import { useSession } from "@/app/session";
 import { kstDate, kstDay } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
@@ -23,8 +24,13 @@ export default function HomeV2() {
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
-  const album = useAlbum(child ? { kind: "class", id: child.classroom_id } : undefined, child?.id);
-  const photosToday = (album.data ?? []).filter((p) => kstDay(p.created_at) === kstDate(0));
+  const lane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
+  const album = useAlbum(lane, child?.id);
+  /* 내가 올린 사진은 피드에만(12/24 QA): '선생님이 올렸어요' 줄에서 뺀다 */
+  const { user } = useSession();
+  const posts = usePosts(lane);
+  const mine = new Set((posts.data ?? []).filter((p) => p.author_id === user?.id).map((p) => p.id));
+  const photosToday = (album.data ?? []).filter((p) => kstDay(p.created_at) === kstDate(0) && !mine.has(p.post_id));
   const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;
@@ -67,7 +73,7 @@ export default function HomeV2() {
               </section>
             ) : busOn && !SHOW_OPTIONAL_FEATURES ? (
               <section className="now" aria-label="지금">
-                <p className="when" style={{ margin: 0 }}>지금 · {busOn.status === "arrived" ? "버스 도착" : "등하원 버스"}</p>
+                <p className="when" style={{ margin: 0 }}>지금 · {busOn.status === "arrived" ? "버스 도착" : "통학버스"}</p>
                 <h3>{busOn.status === "arrived" ? "버스가 우리 정류장에 왔어요" : busOn.status === "awaiting_position" ? "버스 위치를 받고 있어요" : "버스가 오고 있어요"}</h3>
                 {busOn.status !== "arrived" && busOn.status !== "awaiting_position" && <p>우리 정류장까지 {busOn.remaining_stop_count}곳 남았어요.{busOn.estimated_arrival_at ? ` ${hm(busOn.estimated_arrival_at)} 도착 예정이에요.` : ""}</p>}
                 {busOn.status === "stale" && <p>위치가 잠시 늦게 들어오고 있어요.</p>}
@@ -90,7 +96,7 @@ export default function HomeV2() {
             <TodayTodo className="home-todo" />
             <HomeSchedule />
 
-            {/* 하원 버스는 운행 중일 때만(12/22 성주). 운행 전에는 칸을 띄우지 않는다 */}
+            {/* 통학버스는 운행 중일 때만(12/22 성주). 운행 전에는 칸을 띄우지 않는다 */}
             {SHOW_OPTIONAL_FEATURES && busOn && <BusCard b={busOn} />}
 
             {photosToday.length > 0 && (
@@ -128,12 +134,12 @@ function TodayNote({ note }: { note: DailyNote }) {
   );
 }
 
-/** 하원 버스: 운행 중일 때만 띄운다 */
+/** 통학버스: 운행 중일 때만 띄운다 */
 function BusCard({ b }: { b: NonNullable<ReturnType<typeof useBus>["data"]> }) {
   const st = !b.running ? "운행 전" : b.status === "arrived" ? "도착" : b.status === "stale" ? "위치 확인 중" : "운행 중";
   return (
-    <Link className="card bus" to="/parent/bus" aria-label={`하원 버스 ${st}`}>
-      <span className="tile-h"><span className="ric" aria-hidden="true">{Ic.bus}</span><b>하원 버스</b><span className={`bus-st${b.running ? " on" : ""}`}>{st}</span></span>
+    <Link className="card bus" to="/parent/bus" aria-label={`통학버스 ${st}`}>
+      <span className="tile-h"><span className="ric" aria-hidden="true">{Ic.bus}</span><b>통학버스</b><span className={`bus-st${b.running ? " on" : ""}`}>{st}</span></span>
       <span className={`bus-bar${b.running ? " on" : ""}`} aria-hidden="true"><i /><span /><i /></span>
       <span className="bus-foot"><span>{!b.running ? "운행이 시작되면 위치를 보여 드려요" : b.status === "arrived" ? "우리 정류장에 도착했어요" : b.status === "awaiting_position" ? "버스 위치를 확인하고 있어요" : `우리 정류장까지 ${b.remaining_stop_count}곳`}</span><b>우리 정류장{b.running && b.status !== "arrived" && b.estimated_arrival_at ? ` · ${hm(b.estimated_arrival_at)}쯤` : ""}</b></span>
     </Link>
