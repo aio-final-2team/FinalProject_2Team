@@ -194,7 +194,7 @@ def _inherited(job, text, flags, whole, unfinished=False):
         fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
     fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand") if k in flags})
     if unfinished:
-        fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "wish_spans", "formal") if k in flags})
+        fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "formal") if k in flags})
         own = flags.get("risk_level") or "normal"
         fields["risk_level"] = own if flags.get("out_of_scope_kind") else max(fields["risk_level"], own, key=LEVEL.get)
         return fields
@@ -233,10 +233,11 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             fields["urgency"] = "urgent"
         return fields
 
-    masked, mine = safe_body(body), _parent_only(body)
+    masked = safe_body(body)
+    mine = masked if getattr(body, "reread", False) else _parent_only(body)
     proposal = classify_request(kind, masked, Planner()) if model else {}
     whole = checked(kind, body, proposal)
-    pieces, latest = [], getattr(body, "latest_start", 0)
+    pieces, latest = [], getattr(body, "unread", 0)
     mixed = ("inquiry", "consultation")
     allowed = mixed if kind in mixed else (kind,)
     items = proposal.get("items")
@@ -317,7 +318,7 @@ class Dialogue(str):
     divided는 감독 AI가 이미 나눈 마지막 글의 번호(없으면 0)다. latest_start는 그 뒤로 아직 나누지 않은 첫 보호자 글의 시작이고,
     번호를 모르면 마지막 글의 시작이다."""
 
-    def __new__(cls, messages, reopened=None, carried=(), divided=None):
+    def __new__(cls, messages, reopened=None, carried=(), divided=None, reread=False):
         body = super().__new__(cls, "\n".join(m["body"] for m in messages))
         starts = [0, *accumulate(len(m["body"]) + 1 for m in messages)]
         parents = [(m, start) for m, start in zip(messages, starts) if m.get("sender_role", "parent") == "parent"]
@@ -326,6 +327,8 @@ class Dialogue(str):
         left = [start for m, start in parents if divided is not None and m["id"] > divided]
         body.latest_start = max(body.answered, left[0] if left else len(body) - len(messages[-1]["body"]))
         body.settled = body.latest_start if divided else body.answered  # 여기까지는 답했거나 이미 나눴다
+        body.reread = reread
+        body.unread = body.answered if reread else body.latest_start  # 여기부터 감독 AI가 읽고 나눈다. reread는 답 안 한 글을 모두 다시 읽는 상담 요청이다
         # carried: 앞 판에서 나눴지만 아직 답이 나가지 않은 질문의 (종류, 위치, 분류, 카드도 보고도 없이 끝났는지).
         # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다. 나머지를 알려 드리기로 한 질문만 남는다.
         body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {},
@@ -353,7 +356,7 @@ def open_text(body):
     from app.core.memory_context import dialogue_window
 
     masked = safe_body(body)
-    return masked[max(body.latest_start, dialogue_window(masked)[0]):]
+    return masked[max(body.unread, dialogue_window(masked)[0]):]
 
 
 def unanswered(kind, body, pieces):

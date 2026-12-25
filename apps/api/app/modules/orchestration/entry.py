@@ -46,7 +46,6 @@ TRACE_NAMES = dict(request="요청 처리", consult_summary="상담 요약")
 # AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items와 with_carried가 by_hand에 적는다.
 BY_HAND = {
     "urgent": "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요.",
-    "scope": "원장님이 확인 중인 상담 요청에 함께 적은 희망이에요. 원장님 답을 들은 뒤 시간을 정해 주세요.",
     "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
     "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
     "director": "원장님이 확인한 질문이에요. 지시가 있으면 보고 직접 답해 주세요.",
@@ -141,7 +140,7 @@ _ITEMS = """
     SELECT d.*,f.flags,f.flags->>'intent'='notice' IS TRUE
            OR EXISTS (SELECT FROM agent_reviews r LEFT JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
                       WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND (c.status IS DISTINCT FROM 'rejected'
-                        OR r.kind<>'director_report' AND (r.kind,r.purpose)<>('consult_slots','manual')
+                        OR r.kind<>'director_report'
                         OR EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id AND a.decision NOT IN ('hold','resume'))))
            OR EXISTS (SELECT FROM events e WHERE e.org_id=d.org_id AND e.request_id=:id
                         AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'care_split_request_id') AS done
@@ -165,6 +164,9 @@ def _request(conn, event, *, lock=False):
     """), dict(id=rid, org=org))
     reopened = reopened_at and next((m["id"] for m in messages
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
+    messages = [m for m in messages if m["id"] <= latest]
+    if req["type"] == "consultation":  # 상담 요청은 답이 나가기 전이면 대화 전체를 다시 읽고, 희망 시간은 마지막 글에서만 읽는다
+        return req, supervisor.Dialogue(messages, reopened, reread=True)
     # 감독 AI가 이미 나눈 마지막 판. 항목이 하나라도 끝났으면 나눈 판이다. 시작 전에 새 글이 와서 건너뛰거나
     # 항목이 모두 새 글에 밀린 판은 아직 나누지 않은 글로 보고 다시 나눈다.
     params = dict(org=org, id=rid, latest=latest, type=req["type"])
@@ -191,13 +193,12 @@ def _request(conn, event, *, lock=False):
           AND flags->>'intent' IS DISTINCT FROM 'notice'
           AND NOT EXISTS (  -- 뒤 판의 답장 카드가 그 원문까지 맡았으면 그 카드만 본다. 초안을 쓰다 멈춘 판은 카드가 없다
             SELECT FROM items x WHERE x.work_type=last.work_type AND x.input_version>last.input_version
-              AND (x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end
-                OR unfinished AND x.work_type='consultation')  -- 뒤 판의 상담 항목이 앞 상담의 희망까지 모았거나 바꿨다
+              AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end
               AND (unfinished AND x.done OR EXISTS (SELECT FROM agent_reviews y WHERE (y.org_id,y.dispatch_id)=(x.org_id,x.id)
                 AND y.kind='reply_draft' AND y.card_id IS NOT NULL)))
         ORDER BY evidence_start
     """), dict(params, divided=divided)).mappings().all()
-    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened, carried, divided)
+    return req, supervisor.Dialogue(messages, reopened, carried, divided)
 
 
 def _incident(conn, row):
@@ -435,7 +436,9 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
-            if getattr(self.body, "latest_start", 0):
+            if self.event.request_type == "consultation":  # 판단은 대화 전체로 하고 항목은 마지막 글만 나눈다(_request)
+                system = system.replace("보호자 글(open_text가 있으면 open_text)의", "마지막 보호자 글의", 1)
+            if getattr(self.body, "unread", 0):
                 system += supervisor.OPEN_TEXT_RULE
                 user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
                                        untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
@@ -444,17 +447,14 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 
     def group_consultations(self, pieces, proposal):
         """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
-        body, only_one = self.body, self.event.request_type == "consultation"
-        if only_one and any(job == "consultation" and f.get("out_of_scope_kind") for job, _, f in pieces):
-            # 다른 선생님 상담을 원장이 정하기 전에는 시간을 먼저 고르게 하지 않는다. 저장도 거절돼 장애 보고가 한 장 더 생긴다.
-            pieces = [(job, span, dict(f, by_hand="scope") if job == "consultation" and not f.get("out_of_scope_kind") else f)
-                      for job, span, f in pieces]
+        body = self.body
         initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
         # 이어 받은 항목은 AI의 items에 없다. 그만큼 밀어 새 글의 항목과 자리를 맞춘다.
-        old = [None for _, (_, end), _ in pieces if end <= getattr(body, "latest_start", 0)]
+        carried = [span for _, span, *_ in getattr(body, "carried", ())]
+        old = [None for _, span, _ in pieces if span in carried]
         grouped, preferences, wanted = consultation_items(
             initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
-            [*old, *(proposal.get("items") or ())], merge=True, only_one=only_one)
+            [*old, *(proposal.get("items") or ())], merge=True, carried=carried)
         items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
         return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
                 *({new: found[old] for new, old in zip(items, grouped, strict=True) if old in found}
@@ -532,8 +532,6 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                                                 "repeat", "care_spans", "by_hand", "child_info", "one_question") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
-                if fields.get("wish_spans"):
-                    flags["wish_spans"] = fields["wish_spans"]
                 if item.work_type == "inquiry":
                     flags.setdefault("child_info", None)  # AI가 아니라고 답한 것과 이 칸이 생기기 전 기록을 가른다
                 record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags,
@@ -617,10 +615,6 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 model = SimpleNamespace(json=lambda *_: proposal)
                 if not pieces and any(job not in RECLASSIFY_TYPES for job, *_ in getattr(self.body, "carried", ())):
                     whole, pieces = supervisor.classify_items(kind, self.body, model)  # 이어 받은 상담·투약·귀가는 항목별 경로만 처리한다
-                elif not pieces and kind == "consultation":  # 다른 선생님 상담과 희망 시간이 섞인 글도 그렇다
-                    mixed = supervisor.classify_items(kind, self.body, model)
-                    if len({bool(f.get("out_of_scope_kind")) for *_, f in mixed[1]}) > 1:
-                        whole, pieces = mixed
                 slot_preferences, slot_wanted = {}, {}
                 if pieces:
                     pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal)
@@ -645,8 +639,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         if not (stop and stop.skip_worker) and fields.get("intent") != "notice":
             # 인용 경계가 민감값 한가운데에 있어도 전체에서 가린 뒤에 자른다.
             masked = supervisor.safe_body(self.body)
-            spans = [*(fields.get("wish_spans") or ()), item.evidence_span or (0, len(masked))]
-            part = "\n".join(masked[a:b] for a, b in spans)
+            part = masked[slice(*item.evidence_span)] if item.evidence_span else masked
             if item.work_type == "consultation" and part != self.body:
                 self.ports = replace(self.ports, schedule=owner_ports(consult_body=part).schedule)
             split = None

@@ -235,29 +235,20 @@ def test_urgent_question_nobody_saw_makes_the_whole_request_urgent():
         ("inquiry", (0, len(body)), None), ("consultation", (body.index(meet), len(body)), "urgent")]
 
 
-@pytest.mark.parametrize("kind", ["inquiry", "consultation"])
-@pytest.mark.parametrize("new,found", [
-    ("화요일 가능해요.", dict(date_from="2027-01-04", date_to="2027-01-10", part_of_day="pm", weekdays=[1])),
-    ("오전으로 바꿀게요.", dict(part_of_day="am")),
-], ids=["adds", "changes"])
-def test_meeting_wish_is_gathered_without_the_words_between(kind, new, found):
-    """앞 판에서 못 끝낸 상담의 희망은 새 희망과 함께 남아요. 새 글이 조건을 바꿨으면 상담 요청에서는 새 희망만 써요."""
+def test_carried_meeting_is_read_from_its_own_message():
+    """문의 글에서 못 끝낸 상담 부탁은 새 글의 희망과 따로 남고, 제 글의 희망을 그대로 읽어요. 사이의 귀가 글은 섞이지 않아요."""
     from types import SimpleNamespace
 
     from app.modules.orchestration.entry import _Run
 
-    ask, ride = "다음 주 오후에 상담하고 싶어요.", "4시에 이모가 데리러 가요."
+    ask, ride, new = "다음 주 오후에 상담하고 싶어요.", "4시에 이모가 데리러 가요.", "화요일 가능해요."
     body = _talk(("parent", f"{ask} {ride}"), ("parent", new), latest=2, carried=[_unseen(ask, job="consultation")])
     whole = dict(risk_level="normal", urgency="normal", intent="ask", out_of_scope_kind=None)
-    span = (len(ask) + len(ride) + 2, len(body))
-    pieces = supervisor.with_carried(kind, body, whole, [("consultation", span, dict(whole))])
-    run = SimpleNamespace(body=body, event=SimpleNamespace(request_type=kind, scope=SimpleNamespace(today=date(2026, 12, 28))))
+    pieces = supervisor.with_carried("inquiry", body, whole, [("consultation", (body.index(new), len(body)), dict(whole))])
+    run = SimpleNamespace(body=body, event=SimpleNamespace(request_type="inquiry", scope=SimpleNamespace(today=date(2026, 12, 28))))
     pieces, preferences, _ = _Run.group_consultations(run, pieces, dict(items=[]))
-    assert list(preferences.values())[-1] == found and pieces[-1][1] == span
-    if new.startswith("화"):
-        assert len(pieces) == 1 and pieces[0][2]["wish_spans"] == [[0, len(ask)]]
-    else:
-        assert len(pieces) == (1 if kind == "consultation" else 2) and "wish_spans" not in pieces[-1][2]
+    assert [body[a:b] for _, (a, b), _ in pieces] == [ask, new]
+    assert list(preferences.values()) == [dict(date_from="2027-01-04", date_to="2027-01-10", part_of_day="pm"), dict(weekdays=[1])]
 
 
 OLD = dict(inquiry="[TEST] 하원 때 가방 챙겨 주나요?", complaint="[TEST] 하원이 자꾸 늦어요.", consultation="다음 주 오후에 상담하고 싶어요.",
@@ -291,36 +282,33 @@ def _follow(kind, job, carried, new):
 @pytest.mark.parametrize("new", NEW)
 @pytest.mark.parametrize("job", OLD)
 def test_nothing_is_lost_or_leaked_whatever_was_left(job, new):
-    """앞 항목의 업무·상태·위험과 새 글을 모두 엮어요. 앞 질문은 한 번만 남고, 민감하거나 권한 밖인 글은 답을 쓰는 AI에 가지 않아요."""
+    """문의·민원에 이어 쓴 글이에요. 앞 항목의 업무·상태·위험과 새 글을 모두 엮어요. 앞 질문은 한 번만 남고, 민감하거나 권한 밖인 글은 답을 쓰는 AI에 가지 않아요."""
     from itertools import product
 
     from agents.compare import holds
 
     wrong, old, answers = [], OLD[job], ("inquiry", "complaint")
     # 못 끝낸 항목과 원장님이 못 본 보고는 똑같이 unfinished로 이어져요. 원장님이 본 질문은 답장 카드로 이어지고, 나머지는 끝난 항목이에요.
-    for kind, state, risk in product((*answers, "consultation"), ("finished", "unseen", "seen"), RISK):
+    for kind, state, risk in product(answers, ("finished", "unseen", "seen"), RISK):
         left = state == "unseen" or state == "seen" and job in answers and risk in ("outside", "urgent")
         body, whole, pieces = _follow(kind, job, [dict(_unseen(old, job=job, **RISK[risk]), unfinished=state == "unseen")] * left, NEW[new])
-        urgent, mine, writes, reports, meetings = whole.get("urgency") == "urgent", 0, [], [], 0
+        urgent, mine, writes, reports = whole.get("urgency") == "urgent", 0, [], []
         for work, span, fields in pieces:
             if fields.get("by_hand") == "urgent":  # 긴급은 글 전체를 맡은 항목만 보고해요(entry.flags)
                 fields = dict(fields, urgency="normal", risk_level="normal")
-            said, stop = "\n".join(body[a:b] for a, b in (*fields.get("wish_spans", ()), span)), holds.classification(fields)
+            said, stop = body[slice(*span)], holds.classification(fields)
             closed = bool(stop and stop.skip_worker or fields.get("by_hand"))
             mine += old in said
-            meetings += work == "consultation" and not closed
             if stop and stop.escalate:
                 reports.append(old in said)
             if not (closed or fields.get("intent") == "notice" or fields.get("child_info") or work in ("medication", "pickup")):
                 writes.append(said)
-        replaced = kind == job == NEW[new][0] == "consultation" and risk not in ("outside", "urgent")  # 새 희망이 옛 희망을 바꿨어요
-        alone = urgent and risk != "outside" and job not in (*answers, kind)  # 긴급 보고와 따로 담임에게도 남는 상담·투약·귀가예요
+        alone = urgent and risk != "outside" and job not in answers  # 긴급 보고와 따로 담임에게도 남는 상담·투약·귀가예요
         unreported = state == "unseen" and risk in ("outside", "urgent")
         checks = dict(
-            kept=mine == 1 + alone if left and not replaced else mine <= (urgent or new == "outside"),
+            kept=mine == 1 + alone if left else mine <= (urgent or new == "outside"),
             hidden=not any(risk not in ("normal", "uncertain") and old in said or new == "outside" and NEW[new][1] in said for said in writes),
             reported=len(reports) == (1 if urgent else unreported + (new == "outside")) and any(reports) >= unreported,
-            one_card=kind != "consultation" or meetings <= 1,
             level=state != "unseen" or supervisor.LEVEL[whole["risk_level"]] >= supervisor.LEVEL[RISK[risk].get("risk_level", "normal")])
         wrong += [(kind, state, risk, name) for name, good in checks.items() if not good]
     assert not wrong

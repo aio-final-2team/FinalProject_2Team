@@ -44,7 +44,7 @@ def mixed_items(kind, body, proposal):
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
         whole["urgency"] = "urgent"
-    masked, first = supervisor.safe_body(body), getattr(body, "latest_start", 0)
+    masked, first = supervisor.safe_body(body), getattr(body, "unread", 0) or getattr(body, "latest_start", 0)
     for p in parts:
         if not isinstance(p, dict) or p.get("work_type") not in get_args(RequestType):
             return whole, []
