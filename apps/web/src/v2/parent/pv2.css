@@ -188,7 +188,7 @@
 /* 사진은 원본 비율 그대로(자르지 않음). 한 장은 높이를 사진에 맞추고, 칸에 넣는 작은 사진은 칸 안에 통째로 보인다 */
 .pv2 img.photo.full{height:auto;max-height:none;background:none}
 .pv2 div.photo.full{aspect-ratio:4/3}
-.pv2 img.photo.whole{object-fit:contain;background:color-mix(in srgb,var(--ink) 7%,var(--surface))}
+.pv2 img.photo.whole{object-fit:contain;background:var(--now-soft)}
 .pv2 .story .ring img.photo{width:100%;height:100%;border-radius:50%;border:2.5px solid var(--bg);display:block}
 .pv2 .photo.sq{height:auto;aspect-ratio:1/1;width:100%}
 .pv2 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}

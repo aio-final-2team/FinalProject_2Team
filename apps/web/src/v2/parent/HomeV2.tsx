@@ -6,9 +6,8 @@ import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import { useNotifications } from "@/api/notifications";
-import { useAlbum, usePosts } from "@/api/feed";
-import { useSession } from "@/app/session";
-import { kstDate, kstDay } from "@/api/staff";
+import { useFamilyClassPhotos } from "@/api/classPhotos";
+import { kstDate } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -17,6 +16,7 @@ import { Ic } from "./ParentV2Layout";
 import { HomeSchedule, TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
+import { teacherPhotosOn } from "./teacherPhotos";
 
 export default function HomeV2() {
   const { me, today, kids, child, note, pick } = useChild();
@@ -24,13 +24,8 @@ export default function HomeV2() {
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
-  const lane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
-  const album = useAlbum(lane, child?.id);
-  /* 내가 올린 사진은 피드에만(12/24 QA): '선생님이 올렸어요' 줄에서 뺀다 */
-  const { user } = useSession();
-  const posts = usePosts(lane);
-  const mine = new Set((posts.data ?? []).filter((p) => p.author_id === user?.id).map((p) => p.id));
-  const photosToday = (album.data ?? []).filter((p) => kstDay(p.created_at) === kstDate(0) && !mine.has(p.post_id));
+  /* 선생님이 공개한 반 사진만(12/25 #757 리뷰). 반 피드 앨범은 보호자들이 올린 사진이라 여기 쓰지 않는다 */
+  const photosToday = teacherPhotosOn(useFamilyClassPhotos().data, child?.classroom_id, kstDate(0));
   const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;
@@ -102,7 +97,7 @@ export default function HomeV2() {
             {photosToday.length > 0 && (
               <>
                 <Link className="card" to="/parent/child" style={{ textDecoration: "none", color: "inherit" }}>
-                  <div className="between"><h3>선생님이 사진 {photosToday.length}장을 올렸어요</h3><span className="small">{hm(photosToday[0].created_at)}</span></div>
+                  <h3>선생님이 사진 {photosToday.length}장을 올렸어요</h3>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                     {photosToday.slice(0, 3).map((p) => <AuthPhoto key={p.id} photo={p} alt="오늘 사진" className="photo h84 whole" fit="contain" />)}
                   </div>
