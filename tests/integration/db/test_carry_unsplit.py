@@ -45,6 +45,16 @@ class Reader:
         return dict(base, child_info=private, intent="ask" if asks else "notice", items=items)
 
 
+class Literal(Reader):
+    """지시문을 글자 그대로 따르는 대역. '마지막 보호자 글'을 나누라고 하면 앞 글이 남아 있어도 마지막 글만 나눠요."""
+
+    def json(self, system, user):
+        data = json.loads(user)
+        if "마지막 보호자 글의 업무마다" in system:
+            data["open_text"] = data.get("open_text", data["body"]).rsplit("\n", 1)[-1]
+        return super().json(system, json.dumps(data, ensure_ascii=False))
+
+
 def _start(engine, body, kind="inquiry", **more):
     with engine.begin() as conn:
         return commands.intake(conn, users.get_user(seed.PARENT), type=kind, child_id=seed.CHILD, body=body,
@@ -100,7 +110,8 @@ def test_waiting_question_keeps_its_own_card(db_client, seeded_db, monkeypatch, 
 @pytest.mark.parametrize("answered", [False, True], ids=["no-answer", "half-answered"])
 @pytest.mark.parametrize("asked", [(PILL,), (SHOES, PILL)], ids=["pill", "question-pill"])
 @pytest.mark.parametrize("carded", [True, False], ids=["after-card", "before-card"])
-def test_sensitive_question_never_reaches_the_answer_ai(db_client, seeded_db, monkeypatch, answered, asked, carded):
+@pytest.mark.parametrize("reader", [Reader, Literal], ids=["splits-all", "literal"])
+def test_sensitive_question_never_reaches_the_answer_ai(db_client, seeded_db, monkeypatch, answered, asked, carded, reader):
     """투약을 물은 뒤 보통 질문을 이어 써도, 투약 질문은 민감한 질문으로 남아 답을 쓰고 검사하는 AI에 가지 않아요."""
     upload(f"[TEST] 도시락 안내 {QUOTE}")
     model(monkeypatch, _write)
@@ -111,9 +122,9 @@ def test_sensitive_question_never_reaches_the_answer_ai(db_client, seeded_db, mo
         rid = _start(seeded_db, " ".join(asked))
     seen = _spy(monkeypatch)
     if carded:
-        _run(seeded_db, rid)
+        _run(seeded_db, rid, reader())
     _post(db_client, rid, LUNCH)
-    _run(seeded_db, rid)
+    _run(seeded_db, rid, reader())
     assert [len(_held(seeded_db, rid, question)) for question in (*asked, LUNCH)] == [1] * (len(asked) + 1)
     assert any("도시락도" in text_ for text_ in seen) and not any("해열제 먹었" in text_ for text_ in seen)
 
