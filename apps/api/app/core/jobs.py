@@ -118,9 +118,11 @@ def dispatch(job, object_id, background_tasks):
 
 def run_consultation_note(note_id):
     from app.core.consultation_notes import run
+    from app.modules.consultations.notes import continuing
     from app.modules.orchestration import entry
 
-    if settings.data_backend == "mock" or not entry.run_source("consult_summary", note_id):
+    # 이어 녹음한 뒷부분은 A로 끝난 기록에도 여기서 붙여요.
+    if settings.data_backend == "mock" or continuing(note_id) or not entry.run_source("consult_summary", note_id):
         run(note_id)
 
 

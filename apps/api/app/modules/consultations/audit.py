@@ -55,7 +55,7 @@ def note_changed(conn, user, booking, old, note):
     before = old["status"] if old else None
     after = note["status"]
     detail = dict(note_id=str(note["id"]), booking_id=str(note["booking_id"]), feature="consultation_note")
-    if not old or note["id"] != old["id"]:
+    if not old or note["id"] != old["id"] or (note["audio_path"] and note["audio_path"] != old["audio_path"]):
         action = "consultation_note_uploaded"
     elif before in ("draft", "failed") and after == "confirmed":
         action = "consultation_note_confirmed"

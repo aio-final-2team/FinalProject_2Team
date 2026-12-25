@@ -164,6 +164,22 @@ def test_alerts_say_which_child_when_there_are_two(tour, client, kids):
         assert [n.split("\n")[0] for n in names] == ["상담 예약 확정", "상담 예약 확정"]
 
 
+def test_each_new_answer_is_its_own_alert_line(tour):
+    """같은 글에 답이 세 번 오면 알림도 세 줄이다(전에는 한 줄로 합쳐졌어요). 줄마다 어느 글인지 첫 줄이 보인다."""
+    page, _ = tour
+    rid = "11111111-2222-4333-8444-555555555557"
+    row = dict(kind="sent_or_booked", title="답변 도착", body="선생님이 답했어요", request_id=rid, subject_type=None, subject_id=None,
+               read_at=None, child_name=None, request_type="inquiry", request_title="[TEST] 내일 준비물이 뭐예요")
+    page.route("**/api/v1/notifications?*", lambda r: r.fulfill(json={"total": 3, "items": [
+        dict(row, id=i, deliver_after=f"2026-12-24T1{i}:00:00+09:00") for i in (3, 2, 1)]}))
+    page.goto("http://localhost/parent/notifications")
+    rows = page.get_by_role("button", name=re.compile("답변 도착"))
+    rows.first.wait_for()
+    texts = [rows.nth(i).inner_text() for i in range(rows.count())]
+    assert len(texts) == 3, texts
+    assert all("“[TEST] 내일 준비물이 뭐예요”" in t for t in texts), texts
+
+
 def test_home_header_shows_the_class_name(tour, client):
     """홈 머리에 아이의 반 이름이 나온다(로그인·내 정보 응답의 children[].classroom_name)."""
     page, _ = tour

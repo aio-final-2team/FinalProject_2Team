@@ -7804,7 +7804,7 @@ paths:
       - 상담 기록
       summary: 상담 음성 분석 접수 (FR-18)
       description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로
-        올려요
+        올려요. 초안이 있는 상담에 다시 올리면 앞 대본에 이어 붙여 요약을 다시 만들어요
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -9097,6 +9097,22 @@ components:
           - type: 'null'
           title: Requested Mode
           description: 상담 신청 때 보호자가 고른 방식. 고르지 않았거나 상담이 아니면 null
+        cancellations:
+          items:
+            $ref: '#/components/schemas/CancellationOut'
+          type: array
+          title: Cancellations
+          description: 이 상담의 취소·시간 바꾸기 기록(원래 시간·이유·누가). 상담이 아니면 빈 목록
+        parent_wish:
+          anyOf:
+          - $ref: '#/components/schemas/ParentWish'
+          - type: 'null'
+          description: 보호자가 '맞는 시간이 없어요'로 마지막에 적은 희망 글. 없으면 null
+        previous_request:
+          anyOf:
+          - $ref: '#/components/schemas/PreviousRequest'
+          - type: 'null'
+          description: 보호자가 끝난 요청을 이어서 새로 보냈을 때 그 앞 요청(같은 반일 때만). 없으면 null
         rule:
           anyOf:
           - $ref: '#/components/schemas/RuleView'
@@ -9388,6 +9404,18 @@ components:
           title: My Turn
           description: 보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true
           default: true
+        passed_over:
+          type: boolean
+          title: Passed Over
+          description: 보호자가 이어 써서 새 카드가 맡은 답장 카드인지. true면 이 카드로는 처리 완료를 못 해요
+          default: false
+        next_card_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Next Card Id
+          description: 물러난 카드의 남은 질문이나 새 글을 맡은 답장 카드. 아직 없거나 물러난 카드가 아니면 null
       type: object
       required:
       - id
@@ -9855,6 +9883,31 @@ components:
       - passed
       - issue_count
       title: CheckSummary
+    ChildCareNote:
+      properties:
+        id:
+          type: integer
+          title: Id
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+          description: 투약·알레르기·귀가·건강 중 하나. 분류가 없으면 null
+        content:
+          type: string
+          title: Content
+        confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Confirmed At
+      type: object
+      required:
+      - id
+      - content
+      title: ChildCareNote
     ChildConsent:
       properties:
         child_id:
@@ -9953,7 +10006,7 @@ components:
       properties:
         items:
           items:
-            $ref: '#/components/schemas/ChildOut'
+            $ref: '#/components/schemas/ClassChildOut'
           type: array
           title: Items
       type: object
@@ -10058,6 +10111,48 @@ components:
       - request
       - slots
       title: ChoicesResponse
+    ClassChildOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        display_name:
+          type: string
+          title: Display Name
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        birth_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Birth Date
+        profile_photo:
+          anyOf:
+          - $ref: '#/components/schemas/ProfilePhoto'
+          - type: 'null'
+          description: 없으면 null. 화면은 이름 글자를 보여 줘요
+        classroom_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Classroom Name
+          description: 아이가 속한 반 이름. 학부모 화면 머리에 써요
+        care_notes:
+          items:
+            $ref: '#/components/schemas/ChildCareNote'
+          type: array
+          title: Care Notes
+          description: 보호자가 확인한 돌봄 메모(새것부터). 그 반 담임·같은 원 원장이 보는 화면용이고 AI에는 보내지 않아요
+      type: object
+      required:
+      - id
+      - display_name
+      - classroom_id
+      title: ClassChildOut
     ClassPhoto:
       properties:
         id:
@@ -13532,6 +13627,24 @@ components:
           - type: string
           - type: 'null'
           title: Child Name
+        request_type:
+          anyOf:
+          - type: string
+            enum:
+            - inquiry
+            - consultation
+            - complaint
+            - medication
+            - pickup
+          - type: 'null'
+          title: Request Type
+          description: 요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요
+        request_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Title
+          description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요
       type: object
       required:
       - id
@@ -13725,6 +13838,20 @@ components:
       - chosen_at
       - hold_expires_at
       title: ParentChoice
+    ParentWish:
+      properties:
+        text:
+          type: string
+          title: Text
+        at:
+          type: string
+          format: date-time
+          title: At
+      type: object
+      required:
+      - text
+      - at
+      title: ParentWish
     Period:
       properties:
         start:
@@ -14042,6 +14169,60 @@ components:
       - photos
       - share_neighborhood
       title: PostView
+    PreviousRequest:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        type:
+          type: string
+          enum:
+          - inquiry
+          - consultation
+          - complaint
+          - medication
+          - pickup
+          title: Type
+        title:
+          type: string
+          title: Title
+        body:
+          type: string
+          title: Body
+        status:
+          type: string
+          enum:
+          - received
+          - classified
+          - needs_info
+          - assigned
+          - awaiting_review
+          - approved
+          - sent_or_booked
+          - completed
+          - on_hold
+          - escalated
+          - rejected
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        cancellations:
+          items:
+            $ref: '#/components/schemas/CancellationOut'
+          type: array
+          title: Cancellations
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - body
+      - status
+      - created_at
+      title: PreviousRequest
     Processing:
       properties:
         status:
