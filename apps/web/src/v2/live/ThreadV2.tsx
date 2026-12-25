@@ -1,4 +1,5 @@
 import { AGENT } from "@/domain/agentNames";
+import type { Cancellation } from "@/api/requests";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { useAiAnswered } from "@/api/requests";
@@ -28,6 +29,9 @@ type Detail = {
   evidence: Evidence[];
   director_instruction?: { text: string } | null;
   parent_choices?: { slot_id: number; period: { start: string; end: string }; room: string }[];
+  cancellations?: Cancellation[];
+  parent_wish?: { text: string; at: string } | null;
+  previous_request?: { id: string; type: string; body: string; created_at: string; cancellations: Cancellation[] } | null;
   /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다(고르지 않았으면 대면) */
   requested_mode?: "in_person" | "video" | null;
   timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string } | null; created_at: string }[]; // API EventView
@@ -52,6 +56,41 @@ const slotText = (start: string, end: string) => {
   const k = new Date(Date.parse(start) + 9 * 3600_000);
   return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 (${"일월화수목금토"[k.getUTCDay()]}) ${hm(start)}~${hm(end)}`;
 };
+
+const by = (c: Cancellation) => (c.cancelled_by === "parent" ? "보호자가" : "선생님이");
+
+/* 12/24 QA: 상담 카드만 봐도 앞뒤 사정을 알게 한다. 이어서 보낸 앞 신청 글과 그때 취소한 이유,
+   시간 바꾸기의 원래 시간·이유, '맞는 시간이 없어요'로 적은 글. 없으면 그리지 않는다 */
+function ConsultSoFar({ d }: { d: Detail }) {
+  const prev = d.previous_request;
+  const ended = prev?.cancellations.at(-1);
+  const moved = d.cancellations?.filter((c) => c.rescheduled).at(-1);
+  const wish = d.parent_wish;
+  if (!prev && !moved && !wish) return null;
+  return (
+    <section className="card" style={{ gap: 10, padding: "12px 14px" }} aria-label="지금까지 상담 이야기">
+      {prev && (
+        <div>
+          <p className="hl">앞서 신청한 {KIND[prev.type] ?? "요청"} · {slotText(prev.created_at, prev.created_at).replace(/ \d\d:\d\d~\d\d:\d\d$/, "")}</p>
+          <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>“{prev.body}”</p>
+          {ended && <p className="fn" style={{ overflowWrap: "anywhere" }}>{by(ended)} 취소했어요 · 원래 {slotText(ended.period.start, ended.period.end)} · 이유: {ended.reason}</p>}
+        </div>
+      )}
+      {moved && (
+        <div>
+          <p className="hl">{by(moved)} 시간을 바꾸기로 했어요</p>
+          <p className="fn" style={{ overflowWrap: "anywhere" }}>원래 {slotText(moved.period.start, moved.period.end)} · 이유: {moved.reason}</p>
+        </div>
+      )}
+      {wish && (
+        <div>
+          <p className="hl">보호자가 맞는 시간이 없다고 했어요 · {hm(wish.at)}</p>
+          <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>“{wish.text}”</p>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function ThreadV2() {
   const { cardId = "" } = useParams();
@@ -322,6 +361,7 @@ export default function ThreadV2() {
             </Fragment>
           );
         })}
+        <ConsultSoFar d={d} />
         <AiNote who={who}>
           {directed && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>원장님 지시</b><br />{directed}</span>}
           <p className="ask">{ask}</p>
@@ -373,7 +413,7 @@ export default function ThreadV2() {
         ) : held ? (
           <p className="why" style={{ fontWeight: 700 }}>원장님 지시를 기다리고 있어요</p>
         ) : handed ? (
-          <p className="why" style={{ fontWeight: 700 }}>{handed} 선생님이 답하는 글이에요</p>
+          <p className="why" style={{ fontWeight: 700 }}>{handed.replace(/ ?선생님$/, "")} 선생님이 답하는 글이에요</p>
         ) : judge ? (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <button type="button" className="btn" style={{ height: 52, fontSize: 17 }} disabled={busy} onClick={() => quick("reclassify", { risk_level: "normal", reason: "담임 판단" })}>일반으로</button>

@@ -1128,6 +1128,7 @@ HTTP/1.1 200 OK
 | `request` | 응답 | object | 항상 | null 가능 | 3.2 요약 + body·risk_level·risk_category·repeat_count·classroom_id | 요청 없는 카드면 null |
 | `messages[]` | 응답 | object[] | 항상 | 빈 목록 가능 | id·sender_type·sender_role·body·created_at(3.2와 같음) | 요청의 전체 대화. 요청 없는 카드면 빈 목록 |
 | `evidence[]`·`warnings[]`·`parent_choices[]`·`rule`·`director_instruction` | 응답 | 목록·object | 항상 | rule·director_instruction은 null 가능 | 3.7 참고 | 근거·경고·선택 시간·규칙·원장 지시 |
+| `cancellations[]`·`parent_wish`·`previous_request` | 응답 | 목록·object | 항상 | 빈 목록·null 가능 | 상담 카드가 앞뒤 사정을 알게 하는 칸. `cancellations[]`는 이 상담의 취소·시간 바꾸기 기록(요청 상세의 `consultation.cancellations`와 같은 모양: 원래 시간·이유·누가·다시 잡기 여부), `parent_wish {text, at}`은 보호자가 '맞는 시간이 없어요'로 마지막에 적은 글, `previous_request {id, type, title, body, status, created_at, cancellations[]}`는 끝난 요청을 이어서 새로 보냈을 때의 앞 요청(같은 반일 때만) | 취소·바꾸기 기록·희망 글·앞 요청 |
 | `timeline[]` | 응답 | object[] | 항상 | 빈 목록 가능 | id·action·request_id·card_id·agent_name·actor_type·actor_id·from_status·to_status·detail·created_at | 같은 요청의 이력 또는 해당 카드의 이력을 저장 순서대로 |
 | `stage`·`token`·`card`·`done` | SSE data | object | 이벤트별 | request_status는 null 가능 | {stage, at}·{text}·{id, status, version}·{request_status} | token·card는 교직원만 받음 |
 

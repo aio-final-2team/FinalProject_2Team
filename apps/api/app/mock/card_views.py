@@ -110,6 +110,23 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
                 "size": size, "counts": {key: counts[key] for key in FILTERS}, "type_counts": type_counts}
 
 
+def consult_context(req):
+    """DB판 card_views.consult_context와 같은 칸이에요."""
+    from app.mock.consultation_cancellation import history
+    if req is None:
+        return {"cancellations": [], "parent_wish": None, "previous_request": None}
+    consult = req.type == "consultation"
+    wish = next((e for e in reversed(store.events_of(req.id)) if "preferred_times" in e.detail), None) if consult else None
+    prev = store.state().requests.get(req.previous_request_id) if req.previous_request_id else None
+    prev = prev if prev and prev.classroom_id == req.classroom_id else None
+    return {
+        "cancellations": history(req.id) if consult else [],
+        "parent_wish": {"text": wish.detail["preferred_times"], "at": wish.created_at} if wish else None,
+        "previous_request": {k: getattr(prev, k) for k in ("id", "type", "title", "body", "status", "created_at")}
+        | {"cancellations": history(prev.id)} if prev else None,
+    }
+
+
 def detail(user, card_id):
     with store._lock:
         card = cards.in_scope(user, card_id)
@@ -147,6 +164,7 @@ def detail(user, card_id):
                                     "chosen_at": s.chosen_at, "hold_expires_at": s.chosen_at + timedelta(hours=24)}
                                    for s in store.state().slots.values() if s.card_id == card.id and s.status == "chosen_by_parent"],
                 "requested_mode": req.consult_mode if req else None,
+                **consult_context(req),
                 "rule": {k: getattr(rule, k) for k in ("id", "reason_code", "rule_text", "status")} if rule else None,
                 "director_instruction": {"text": instruction.reason_text, "by": person(instruction.decided_by),
                                          "at": instruction.created_at} if instruction else None,

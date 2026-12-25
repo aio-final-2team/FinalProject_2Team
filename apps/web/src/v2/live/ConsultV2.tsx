@@ -217,6 +217,7 @@ export function ConsultV2() {
   const [room, setRoom] = useState<Join | null>(null);
   const [left, setLeft] = useState(false);
   const [cancel, setCancel] = useState<"cancel" | "reschedule" | null>(null);
+  const [preset, setPreset] = useState(false); /* 앞 상담이 길어져서 다시 잡을 때만 이유를 미리 채운다 */
   const all = useConsults();
   const preferred = usePreferred();
   const back = { back: "상담", to: "/teacher/consults" };
@@ -270,10 +271,10 @@ export function ConsultV2() {
           <section className="card" style={{ gap: 8 }}>
             <p className="hl">앞 상담이 {hk(until)}까지 이어져 이 상담과 겹쳐요</p>
             <p className="fn">보호자에게 대체 시간 안내가 갔어요. 시간을 다시 잡아 주세요.</p>
-            <button type="button" className="btn pri" onClick={() => setCancel("reschedule")}>시간 다시 잡기</button>
+            <button type="button" className="btn pri" onClick={() => { setPreset(true); setCancel("reschedule"); }}>시간 다시 잡기</button>
           </section>
         )}
-        {cancel && <CancelCard b={b} requestId={requestId} mode={cancel} onClose={() => setCancel(null)} />}
+        {cancel && <CancelCard b={b} requestId={requestId} mode={cancel} overran={preset} onClose={() => setCancel(null)} />}
         {phase === "after" ? (
           <>
             <RecordFlow bookingId={b.id} />
@@ -293,7 +294,14 @@ export function ConsultV2() {
             {phase === "during" && !video && <DelayCard b={b} requestId={requestId} />}
             {/* 서버는 상담 시작 전까지만 방식을 바꿀 수 있다(consultation_video.check) */}
             {phase === "before" && <ModeSwitch b={b} requestId={requestId} />}
-            {phase === "before" && !cancel && <button type="button" className="txtbtn" onClick={() => setCancel("cancel")} style={{ alignSelf: "center", color: "var(--ink2)", fontSize: 14, fontWeight: 600, textDecoration: "underline", minHeight: 44 }}>상담 취소</button>}
+            {/* 12/24 QA: 선생님도 취소 말고 '시간 다시 잡기'를 고를 수 있다. 예약을 풀고 보호자에게 새 후보가 간다 */}
+            {phase === "before" && !cancel && (
+              <div className="row" style={{ justifyContent: "center", gap: 18 }}>
+                {(["reschedule", "cancel"] as const).map((k) => (
+                  <button key={k} type="button" className="txtbtn" onClick={() => { setPreset(false); setCancel(k); }} style={{ color: "var(--ink2)", fontSize: 14, fontWeight: 600, textDecoration: "underline", minHeight: 44 }}>{k === "cancel" ? "상담 취소" : "시간 다시 잡기"}</button>
+                ))}
+              </div>
+            )}
           </>
         )}
         <Cancels items={d.consultation?.cancellations} />
@@ -321,10 +329,10 @@ function Cancels({ items }: { items?: Cancellation[] }) {
 
 /* 상담 취소·다시 잡기(12/22 성주): 이유는 꼭 쓰고 보호자에게 함께 전해진다(민원 방지). 다시 잡기는 예약을 풀고 시간 고르기로 되돌린다.
    서버 API는 [제안] 상태 → useConsultCancel 참고 */
-function CancelCard({ b, requestId, mode, onClose }: { b: Booking; requestId: string; mode: "cancel" | "reschedule"; onClose: () => void }) {
+function CancelCard({ b, requestId, mode, overran, onClose }: { b: Booking; requestId: string; mode: "cancel" | "reschedule"; overran?: boolean; onClose: () => void }) {
   const m = useConsultCancel(requestId);
   const re = mode === "reschedule";
-  const [reason, setReason] = useState(re ? "앞 상담이 길어져서 시간을 다시 잡으려고 해요." : "");
+  const [reason, setReason] = useState(re && overran ? "앞 상담이 길어져서 시간을 다시 잡으려고 해요." : "");
   const ok = reason.trim().length >= 5;
   const err = m.error instanceof ApiError ? m.error : null;
   return (
