@@ -1,3 +1,4 @@
+import { useSheetDrag } from "./useSheetDrag";
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -106,26 +107,28 @@ const evDate = (e: Evidence) => e.effective_from ?? e.effective_date ?? null;
 export function EvidenceChips({ items }: { items: Evidence[] }) {
   const [open, setOpen] = useState<Evidence | null>(null);
   useSheetBack(!!open, () => setOpen(null));
+  const sc = useSheetDrag(() => setOpen(null));
   if (!items.length) return null;
   return (
     <>
-      <div className="chips">
+      <div className="chips" style={{ minWidth: 0, maxWidth: "100%" }}>
         {items.map((e, i) => (
-          <button key={i} type="button" className="chip" onClick={() => setOpen(e)} style={{ cursor: "pointer" }}>
-            {evTitle(e).length > 16 ? `${evTitle(e).slice(0, 16)}…` : evTitle(e)}{e.location ? ` · ${e.location}` : ""}
+          <button key={i} type="button" className="chip" onClick={() => setOpen(e)} style={{ cursor: "pointer", maxWidth: "100%" }}>
+            {/* 위치가 길면 칩이 말풍선 밖으로 나갔다. 줄이고, 전체는 눌러서 본다 */}
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{evTitle(e).length > 16 ? `${evTitle(e).slice(0, 16)}…` : evTitle(e)}{e.location ? ` · ${e.location}` : ""}</span>
           </button>
         ))}
       </div>
       {open && (
         <>
-          <div className="scrim" onClick={() => setOpen(null)} style={{ position: "fixed", zIndex: 40 }} />
+          <div className="scrim" onClick={() => void sc.close()} style={{ position: "fixed", zIndex: 40 }} />
           <div className="sheet" role="dialog" aria-label="근거 자료" style={{ position: "fixed", zIndex: 41 }}>
-            <span className="grab" />
+            {sc.grab}
             <p className="cap">근거 자료</p>
             <p className="hl">{evTitle(open)}</p>
             <p className="cap num">{[open.location, evDate(open) && `${evDate(open)} 시행`].filter(Boolean).join(" · ")}</p>
             {open.quote && <blockquote style={{ margin: 0, whiteSpace: "pre-line", padding: "12px 14px", borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{open.quote}</blockquote>}
-            <button type="button" className="btn gray" onClick={() => setOpen(null)}>닫기</button>
+            <button type="button" className="btn gray" onClick={() => void sc.close()}>닫기</button>
           </div>
         </>
       )}
@@ -140,7 +143,7 @@ export function LenNote({ value, max }: { value: string; max: number }) {
   const n = lenOf(value);
   if (n < max * 0.8) return null;
   return n > max
-    ? <p className="cap num" role="alert" style={{ color: "#B42318", fontWeight: 700, textAlign: "right" }}>{max}자까지 저장할 수 있어요. {n - max}자 줄여 주세요.</p>
+    ? <p className="cap num" role="alert" style={{ color: "var(--danger)", fontWeight: 700, textAlign: "right" }}>{max}자까지 저장할 수 있어요. {n - max}자 줄여 주세요.</p>
     : <p className="cap num" style={{ textAlign: "right" }}>{n} / {max}자</p>;
 }
 

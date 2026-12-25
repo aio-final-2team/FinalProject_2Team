@@ -1,3 +1,4 @@
+import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -60,18 +61,22 @@ export const dayText = (iso: string) => {
 };
 
 /** 화면 맨 아래 시트(v2 .scrim + .sheet) */
-export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ label, onClose, dirty, children }: { label: string; onClose: () => void; dirty?: boolean; children: ReactNode }) {
+  const sc = useSheetDrag(onClose, dirty);
   useSheetBack(true, onClose); /* 휴대폰 뒤로 가기는 이 시트만 닫는다 */
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
+  /* 12/24 QA: 창이 올라오는 동안(.44s) 누르면 단추 대신 뒤 배경이 눌려 창이 닫혔다. 다 올라온 뒤부터 누름을 받는다 */
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setReady(true), 460); return () => window.clearTimeout(t); }, []);
   return createPortal(
     <>
-      <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} style={{ maxHeight: "88%", overflow: "auto" }}>
-        <span className="grab" />
+      <div className="scrim" onClick={ready ? () => void sc.close() : undefined} />
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} style={{ maxHeight: "88%", overflow: "auto" }} onClickCapture={ready ? undefined : (e) => { e.preventDefault(); e.stopPropagation(); }}>
+        {sc.grab}
         {children}
       </div>
     </>,
@@ -109,7 +114,7 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
     }
   };
   return (
-    <Sheet label={s.title} onClose={onClose}>
+    <Sheet label={s.title} onClose={onClose} dirty={!!free.trim()}>
       <div>
         <p className="hl" style={{ fontSize: 19 }}>{s.title}</p>
         <p className="fn" style={{ marginTop: 4 }}>{s.sub}</p>
@@ -145,8 +150,8 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
           </div>
         </>
       )}
-      {err && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{err}</p>}
-      <button type="button" className={`b1${ready ? "" : " off"}`} style={ready && s.danger ? { background: "#B42318" } : undefined} disabled={!ready || busy} onClick={go}>
+      {err && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{err}</p>}
+      <button type="button" className={`b1${ready ? "" : " off"}`} style={ready && s.danger ? { background: "var(--danger-fill)" } : undefined} disabled={!ready || busy} onClick={go}>
         {busy ? "처리하는 중" : s.ok}
       </button>
       <button type="button" className="txtbtn" style={{ color: "var(--ink2)", fontSize: 15 }} onClick={onClose}>닫기</button>

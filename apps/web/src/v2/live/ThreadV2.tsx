@@ -22,7 +22,7 @@ import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type She
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string } | null; my_turn?: boolean };
-  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; parent_confirmed_at?: string | null } | null;
+  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
@@ -43,6 +43,15 @@ const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? 
 const sentDone0 = (st: string) => ["approved", "sent", "sent_or_booked", "done", "completed"].includes(st);
 const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };
 const WHO: Record<string, string> = { reply_draft: AGENT.reply, needs_info: AGENT.reply, daily_note: AGENT.note, consult_slots: AGENT.schedule };
+/* 12/24 QA: 어제 글인데 "08:40"만 나왔다. 오늘이 아니면 날짜를 붙인다 */
+const kstDay = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+const when = (iso?: string) => {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return "";
+  const day = kstDay(t);
+  if (day === kstDay(Date.now())) return hm(iso);
+  return `${day === kstDay(Date.now() - 86400_000) ? "어제" : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} ${hm(iso)}`;
+};
 const hm = (iso?: string) => {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isNaN(t) ? "" : new Date(t + 9 * 3600_000).toISOString().slice(11, 16);
@@ -106,6 +115,8 @@ export default function ThreadV2() {
   if (d.card.kind === "daily_note") return <Navigate to="/teacher/notes/check" replace />;
   if (d.card.kind === "rule_proposal") return <Navigate to={`/teacher/old/inbox/${cardId}`} replace />;
   const child = d.request?.child_name ?? "";
+  /* 서버는 저장한 번호순으로 준다. 보낸 시각과 어긋나면 답장이 보호자 글 위에 떠서 시각순으로 놓는다 */
+  const msgs = [...d.messages].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
   const originalDraft = d.card.draft.text ?? "";
   const draft = edit ?? originalDraft;
   const changed = edit !== null && edit !== originalDraft;
@@ -220,7 +231,7 @@ export default function ThreadV2() {
   const wrap = !consultType && !handed && d.request?.type === "complaint" && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
   const urgent = risk === "urgent";
   const escalated = d.request?.status === "escalated";
-  const afterRead = !!readAt && d.messages.some((m) => m.sender_role === "parent" && m.created_at > readAt);
+  const afterRead = !!readAt && msgs.some((m) => m.sender_role === "parent" && m.created_at > readAt);
   const who0 = (closed && consultType && !reply) || choices.length || waitingParent ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
   const n = d.evidence.length;
   /* 12/22 성주: 맨 앞에 선생님께 지금 바라는 것 한 문장(굵게) → 왜(확인할 이유) → 어디서 하나 → 맨 아래 작게 AI가 한 일과 근거 */
@@ -241,7 +252,7 @@ export default function ThreadV2() {
     : flagged ? "보내기 전에 확인할 것이 있어요"
     : review ? reasonText(review).replace(/[.。]\s*$/, "")
     : "초안을 확인하고 보내 주세요";
-  const ask = judge ? "일반인지 긴급인지 정해 주세요" : onHold ? "보류한 글이에요" : wrap ? (readAt ? `보호자가 ${hm(readAt)}에 답을 읽었어요` : "보호자가 아직 답을 읽지 않았어요") : ask0;
+  const ask = judge ? "일반인지 긴급인지 정해 주세요" : onHold ? "보류한 글이에요" : wrap ? (readAt ? `보호자가 ${when(readAt)}에 답을 읽었어요` : "보호자가 아직 답을 읽지 않았어요") : ask0;
   const why0 = toCheck ? reasonText(toCheck) : closed || reported || held || handed || waitingParent || choices.length ? ""
     : !originalDraft ? warnText || (flags.no_evidence && d.card.check_result ? "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : "") : flagged ? warnText : "";
   /* 긴급인지 못 정한 까닭은 서버가 준 것(위험 이유·검사 지적·경고)을 모두 보인다 */
@@ -274,8 +285,10 @@ export default function ThreadV2() {
       { label: escalated || urgent ? "원장님께 보고됨" : "원장님께 보고", disabled: escalated || urgent, onClick: () => quick("decisions", { decision: "escalate" }, "원장님께 보고했어요") },
       { label: "거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet(consultType ? "consult_dismiss" as const : "dismiss" as const) },
     ];
-  const did = judge || wrap || held ? "" : originalDraft ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
-  const first = d.messages[0]?.created_at;
+  /* 보내면 서버가 초안 칸을 보낸 글로 바꾼다. 그래서 끝난 글에서 자료가 없으면 선생님이 직접 쓴 글인지 알 수 없어 초안이라고 하지 않는다 */
+  const did = judge || wrap || held || (closed && !n) ? "" : originalDraft ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
+  /* 받은 때는 접수 시각이다. 글 목록의 첫 글로 보면 답장이 먼저 올 때 보낸 시각이 받은 시각으로 나온다 */
+  const first = d.request?.created_at ?? msgs.find((m) => m.sender_role === "parent")?.created_at ?? msgs[0]?.created_at;
   /* 12/22 학부모 상세처럼 맨 위 4단계 + 시각. 시각은 처리 기록(timeline)에서 */
   const consult = choices.length > 0 || d.request?.type === "consultation";
   const STEPS = told ? ["접수", "AI 안내", "보냄"] : consult ? ["접수", "시간 후보", "보호자 선택", dropped ? "취소됨" : "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
@@ -285,7 +298,7 @@ export default function ThreadV2() {
   const last = (is: (t: Step) => boolean) => d.timeline.filter(is).at(-1)?.created_at;
   const at = (k: string) => last((t) => t.action === k);
   const step = told ? STEPS.length : nowStep;
-  const toldAt = told ? d.messages.filter((m) => m.sender_type === "agent").at(-1)?.created_at : undefined;
+  const toldAt = told ? msgs.filter((m) => m.sender_type === "agent").at(-1)?.created_at : undefined;
   const stepAt = told ? [first, toldAt, toldAt] : consult ? [first, at("info_requested"), last(chose), dropped ? last((t) => ["cancelled", "dismissed", "rejected"].includes(t.action)) : at("booked")]
     : [first, at("drafted"), at("approved"), at("sent")];
   return (
@@ -294,7 +307,7 @@ export default function ThreadV2() {
         <div className="f1">
           <Link to={back.to} className="back"><Back />{back.label}</Link>
           <h1>{child && <>{child}<span className="dot">·</span></>}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
-          {first && <p className="sub num">{hm(first)}에 받은 글</p>}
+          {first && <p className="sub num">{when(first)}에 받은 글</p>}
         </div>
         <MoreMenu items={menu} />
       </header>
@@ -304,21 +317,21 @@ export default function ThreadV2() {
         <ol className="stepbar" aria-label="진행 단계" style={{ gridTemplateColumns: `repeat(${STEPS.length},1fr)` }}>
           {STEPS.map((n, i) => (
             <li key={n} className={i < step ? "d" : i === step ? "n" : ""}>
-              <i />{n}{i < step && stepAt[i] && <time>{hm(stepAt[i])}</time>}
+              <i />{n}{i < step && stepAt[i] && <time>{when(stepAt[i])}</time>}
             </li>
           ))}
         </ol>
-        {d.messages.map((m, k) => {
+        {msgs.map((m, k) => {
           const parent = m.sender_role === "parent";
           const agent = m.sender_type === "agent";
           const side = (x?: typeof m) => (x ? (x.sender_role === "parent" ? "p" : x.sender_type === "agent" ? "a" : "t") : "");
-          const last = side(d.messages[k + 1]) !== side(m);
-          const firstOf = side(d.messages[k - 1]) !== side(m);
+          const last = side(msgs[k + 1]) !== side(m);
+          const firstOf = side(msgs[k - 1]) !== side(m);
           return (
             <Fragment key={m.id}>
               {firstOf && <Who side={side(m) as "p" | "t" | "a"} child={child} />}
               <div className={`bub ${parent ? "in" : agent ? "auto" : "me"}`} style={{ whiteSpace: "pre-wrap", ...(last ? {} : { marginBottom: -6 }) }}>{m.body}</div>
-              {last && <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{hm(m.created_at)}</p>}
+              {last && <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{when(m.created_at)}</p>}
             </Fragment>
           );
         })}
@@ -355,13 +368,13 @@ export default function ThreadV2() {
           <details style={{ marginTop: 2 }}>
             <summary className="fn" style={{ listStyle: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 2, minHeight: 32, fontWeight: 600 }}>처리 과정 {d.timeline.length}단계<span className="chev" style={{ display: "inline-flex" }}><Chev /></span></summary>
             <div className="card flush list" style={{ marginTop: 6 }}>
-              {d.timeline.map((t, i) => <div key={t.id ?? i} className="li" style={{ minHeight: 40 }}><span className="cap num" style={{ width: 44 }}>{hm(t.created_at)}</span><p className="m" style={{ color: "var(--ink)" }}>{stepText(t)}</p></div>)}
+              {d.timeline.map((t, i) => <div key={t.id ?? i} className="li" style={{ minHeight: 40 }}><span className="cap num" style={{ minWidth: 44, flex: "none" }}>{when(t.created_at)}</span><p className="m" style={{ color: "var(--ink)" }}>{stepText(t)}</p></div>)}
             </div>
           </details>
         )}
       </main>
       <div className="bbar" ref={barRef}>
-        {sendError && <p role="alert" className="why" style={{ color: "#B42318", fontWeight: 700, marginBottom: 6 }}>{sendError}</p>}
+        {sendError && <p role="alert" className="why" style={{ color: "var(--danger)", fontWeight: 700, marginBottom: 6 }}>{sendError}</p>}
         {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : wrap ? (
           readAt
             ? <button type="button" className="b1" disabled={busy} onClick={() => quick("decisions", { decision: "complete" }, "처리 완료했어요")}>{busy ? "처리하는 중" : "처리 완료"}</button>
