@@ -28,7 +28,8 @@ def test_expiry_does_not_reopen_superseded_reply(db_client, seeded_db, design_a,
     held = decide(db_client, old, "hold", reason_text="[TEST] 확인 중", hold_until=str(until))
     assert held.status_code == 200, held.text
     follow_up(db_client, rid)
-    previous, current = cards_of(seeded_db, rid)
+    previous, *replies = cards_of(seeded_db, rid)  # 보류한 질문과 새 글이 저마다 새 카드로 와요
+    assert len(replies) == 2
     assert previous["id"] == old and previous["status"] == "on_hold"
     assert decide(db_client, old, "resume", version=2).status_code == 409
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
@@ -39,8 +40,9 @@ def test_expiry_does_not_reopen_superseded_reply(db_client, seeded_db, design_a,
     detail = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()
     assert detail["request"]["status"] == "awaiting_review" and detail["request"]["hold_until"] is None
     assert len(detail["messages"]) == 2
-    approved = decide(db_client, current["id"])
-    assert approved.status_code == 200, approved.text
+    for reply in replies:
+        approved = decide(db_client, reply["id"], "edit_approve", edited_content={"text": "[TEST] 확인했어요."})
+        assert approved.status_code == 200, approved.text
     assert approved.json()["request"]["status"] == "sent_or_booked"
     inbox = db_client.get(f"{BASE}/cards?size=100", headers=auth(seed.TEACHER))
     assert str(old) not in {row["id"] for row in inbox.json()["items"]}
@@ -50,6 +52,6 @@ def test_expiry_does_not_reopen_superseded_reply(db_client, seeded_db, design_a,
             WHERE c.id=:id
         """), dict(id=old)).one() == ("rejected", None, 3, "rejected")
         assert conn.scalars(text("SELECT decision FROM approvals WHERE card_id=:id"), dict(id=old)).all() == ["hold"]
-        for table, condition in (("events", "action='resumed'"), ("notifications", "kind='hold_resumed'")):
-            assert conn.scalars(text(f"SELECT card_id FROM {table} WHERE request_id=:rid AND {condition}"),
-                                dict(rid=rid)).all() == [current["id"]]
+        for table, condition in (("events", "action='resumed' AND to_status IS NOT NULL"), ("notifications", "kind='hold_resumed'")):
+            resumed, = conn.scalars(text(f"SELECT card_id FROM {table} WHERE request_id=:rid AND {condition}"), dict(rid=rid))
+            assert resumed in [reply["id"] for reply in replies]

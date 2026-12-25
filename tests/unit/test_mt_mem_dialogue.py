@@ -128,7 +128,7 @@ def test_unanswered_or_changed_kind_keeps_every_piece():
 
 
 def test_model_is_told_which_words_are_still_unanswered(monkeypatch):
-    """대화를 이어 붙여 보내면서 어디까지 답했는지 알려 주지 않아, 이미 답한 질문도 할 일로 꼽던 것."""
+    """대화를 이어 붙여 보내면서 어디까지 나눴는지 알려 주지 않아, 이미 답한 질문도 할 일로 꼽던 것."""
     from contextlib import nullcontext
 
     from app.modules.orchestration import entry
@@ -136,10 +136,10 @@ def test_model_is_told_which_words_are_still_unanswered(monkeypatch):
     sent = []
     monkeypatch.setattr(entry.audit, "incident_run", lambda *_: nullcontext())
     monkeypatch.setattr(entry.supervisor, "request_model", lambda _: SimpleNamespace(json=lambda s, u: sent.append((s, json.loads(u)))))
-    for reopened in (3, None):
+    for body in (follow_up("감사해요. 010-1234-5678이에요."), Dialogue([dict(id=1, body=ASKED)])):
         run_ = object.__new__(entry._Run)
         run_.event, run_.plan = SimpleNamespace(request_type="inquiry"), {}
-        run_.body = follow_up("감사해요. 010-1234-5678이에요.", reopened=reopened)
+        run_.body = body
         run_.json("[TEST]", json.dumps({"body": str(run_.body)}))
     (told, data), (plain, alone) = sent
     assert "open_text만" in told and data["open_text"].startswith("감사해요.") and "1234" not in data["open_text"]

@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date, datetime, time
 
 from agents.compare import holds
-from agents.graphs.answer import child_about_question, child_info, related_questions
+from agents.graphs.answer import by_hand, child_about_question, child_info, related_questions
 from agents.graphs.missed_reads import MissedRead
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
 from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
@@ -135,11 +135,12 @@ def _compatible(first, second):
     return True
 
 
-def consultation_items(initial, body, today, latest, proposals, *, merge):
+def consultation_items(initial, body, today, latest, proposals, *, merge, carried=()):
     """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다.
 
+    희망 조건은 새 글에서만 읽는다. 앞 판에서 못 끝내 이어 받은 상담(carried)만 그 글 그대로 읽는다.
     항목별 희망 조건과, 시간을 다시 읽을 때 글 전체 대신 보낼 희망 시간 구절을 함께 돌려준다."""
-    fragments = {item: body[max(item.evidence_span[0], latest):item.evidence_span[1]]
+    fragments = {item: body[item.evidence_span[0] if item.evidence_span in carried else max(item.evidence_span[0], latest):item.evidence_span[1]]
                  for item, fields in initial.items()
                  if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span
                  and not holds.classification(fields) and fields.get("intent") == "ask"}
@@ -154,7 +155,9 @@ def consultation_items(initial, body, today, latest, proposals, *, merge):
             continue
         current = quotes[item] if quotes else _preference(fragments[item], today)
         text = _slot_quote(proposals[item.seq - 1] if item.seq <= len(proposals) else None, item, fragments[item])
-        if merge and previous and _compatible(preferences[previous], current):
+        # 사이에 다른 글이 끼면 합치지 않는다. 이미 끝난 투약·귀가 글이나 교사의 답까지 상담 희망으로 읽게 된다.
+        near = previous and not body[previous.evidence_span[1]:item.evidence_span[0]].strip()
+        if merge and near and _compatible(preferences[previous], current):
             item = replace(previous, evidence_span=(previous.evidence_span[0], item.evidence_span[1]))
             fields = grouped.pop(previous)
             current = preferences.pop(previous) | current
@@ -196,8 +199,13 @@ def run_worker(ports, incident, assignments, inputs, model):
         if needed := context.get("handoff"):
             yield box.call("report_to_supervisor", dict(needed=needed, reason="보호자가 요청한 별도 업무"))
             continue
-        if context.get("by_hand"):  # 담임이 직접 답할 질문이다. 자료를 찾지 않고 빈 카드만 남긴다
-            yield box.call("draft_answer", {})
+        if reason := context.get("by_hand"):  # 담임이 직접 답할 질문이다. 자료를 찾지 않고 빈 카드만 남긴다
+            token = by_hand.set(reason)
+            try:
+                empty = box.call("draft_answer", {})
+            finally:
+                by_hand.reset(token)
+            yield empty
             continue
         reads = box.reply_reads(body) if job in RECLASSIFY_TYPES and model is None else []
         related = inputs.get("related", {}).get(item, ())
