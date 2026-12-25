@@ -2,13 +2,14 @@
 
 import json
 import os
+from itertools import accumulate
 from pathlib import Path
 
 import agents.llm
 from agents.ask import About, Door
 from agents.llm import ModelError
 from agents.guardrails.sensitive import mask_sensitive
-from app.core.request_rules import RISK_TYPES, child_harm, classify, scope_kind
+from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES, child_harm, classify, scope_kind
 
 TOPICS = {"safety", "meal", "teacher", "belongings", "fee", "pickup_bus", "peer_conflict",
           "health_hygiene", "photo_record", "communication", "other"}
@@ -90,6 +91,13 @@ def covered(text, parts):
     return bool(parts) and "".join("".join(str(p.get("quote")) for p in parts).split()) == "".join(text.split())
 
 
+def unquoted(text, spans, parts):
+    """여러 보호자 글 가운데 AI가 하나도 인용하지 않은 글이 있는지 본다."""
+    quotes = [q for p in parts if isinstance(q := p.get("quote"), str) and q.strip()]
+    return len(spans) > 1 and not covered("".join(text[a:b] for a, b in spans), parts) and any(
+        text[a:b].strip() and not any(q in text[a:b] for q in quotes) for a, b in spans)
+
+
 def one_question(fields, text, parts):
     """인용 하나가 글을 다 덮으면 하나만 물은 것이다. 아니면 코드가 답하지 못한 질문이 남았을 수 있다."""
     if "child_info" in fields and len(parts) == 1 and covered(text, parts):
@@ -111,15 +119,17 @@ def classify_items(kind, body, model):
 
 
 def with_carried(kind, body, whole, pieces):
-    """새 글로 물러난 회신 중 아직 답이 나가지 않은 질문은 옛 위치 그대로 할 일로 남긴다.
-    감독 AI는 마지막 보호자 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다. 긴급은 글 전체 한 항목 그대로다."""
+    """앞 판에서 나눴지만 아직 답이 나가지 않은 질문은 옛 위치 그대로 할 일로 남긴다(분류는 _inherited).
+    감독 AI는 아직 나누지 않은 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다. 긴급은 글 전체 한 항목 그대로다."""
     carried = getattr(body, "carried", ())
     if not carried or whole.get("urgency") == "urgent":
         return pieces
-    fresh = body.fresh
-    kept = [(job, (max(start, fresh), end), _moved(fields, max(0, fresh - start))) for job, (start, end), fields in pieces if end > fresh]
-    if not kept and body[fresh:].strip():
-        kept = [(kind, (fresh, len(body)), dict(whole))]
+    first = body.latest_start
+    kept = [(job, (max(start, first), end), _moved(fields, max(0, first - start))) for job, (start, end), fields in pieces if end > first]
+    if any(job == kind for job, *_ in carried):  # 고른 종류의 카드는 이어 받은 질문이 맡는다. 새 글에 그 종류가 없다는 카드는 더 만들지 않는다
+        kept = [piece for piece in kept if piece[2].get("by_hand") != "mismatch"]
+    if not kept and body[first:].strip():
+        kept = [(kind, (first, len(body)), dict(whole))]
     whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
     old = [(job, span, _inherited(job, body[slice(*span)], flags, whole)) for job, span, flags in carried]
     return sorted([*old, *kept], key=lambda piece: piece[1][0])
@@ -163,15 +173,17 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     masked = safe_body(body)
     proposal = classify_request(kind, masked, Planner()) if model else {}
     whole = checked(kind, body, proposal)
-    pieces, answered = [], getattr(body, "answered", 0)
+    pieces, latest = [], getattr(body, "latest_start", 0)
     mixed = ("inquiry", "consultation")
     allowed = mixed if kind in mixed else (kind,)
     items = proposal.get("items")
     parts = [p for p in items if isinstance(p, dict)] if isinstance(items, list) else []
     private = any(isinstance(v := p.get("child_info"), str) and v in CHILD_INFO for p in (proposal, *parts))
+    # 나눌 글이 여럿인데 AI가 건너뛴 글이 있으면, 그 글에 민감한 질문이 있는지 모른다. 뒤 글의 분류로 답하지 않고 전체를 코드가 맡는다.
+    unread = bool(proposal) and unquoted(masked, parent_spans(body, latest), parts)
     if model and kind == "inquiry":
         # 글을 항목으로 못 나누면 전체가 한 항목이다. 한 곳이라도 민감하면 전체를 코드가 맡는다.
-        asked = masked if covered(masked, parts) else masked[answered or getattr(body, "latest_start", 0):]  # 이어진 대화는 마지막 글만 나눈다
+        asked = masked if covered(masked, parts) else masked[latest:]  # 이어진 대화는 아직 나누지 않은 글만 나눈다
         found = [f["child_info"] for p in parts if "child_info" in (
             f := validate_proposal(p["work_type"] if p.get("work_type") in mixed else kind, "", p))]
         stated = proposal.get("child_info", "missing")
@@ -181,12 +193,15 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             if found or stated is not None and not covered(asked, parts):
                 whole["child_info"] = found[0] if found else "other"
         one_question(whole, asked, parts)
-    if isinstance(items, list) and kind in RISK_TYPES:
+        if unread:
+            whole["child_info"] = found[0] if found else "other"
+            whole.pop("one_question", None)
+    if isinstance(items, list) and kind in RISK_TYPES and not unread:
         if any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in items):
             whole["urgency"] = "urgent"
-        # AI가 아직 답하지 않은 글만 인용했으면 거기서부터 맞춰 본다.
+        # AI가 아직 나누지 않은 글만 인용했으면 거기서부터 맞춰 본다.
         first = next((q for p in parts if isinstance(q := p.get("quote"), str) and q.strip()), None)
-        end = answered if first and masked.find(first, answered) >= 0 else 0
+        end = latest if first and masked.find(first, latest) >= 0 else 0
         # 민감한 질문이 섞였으면 이음말이 인용에서 빠졌다고 나눈 결과를 버리지 않는다. 나머지 질문의 답까지 비게 된다.
         for part in items:
             if not isinstance(part, dict) or part.get("work_type") not in allowed:
@@ -204,7 +219,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             pieces.append((job, (start, end), checked(job, body[start:end], part)))
             one_question(pieces[-1][2], masked[start:end], [part])
         else:
-            if len(pieces) > (0 if answered else 1) and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
+            if len(pieces) > (0 if latest else 1) and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
                 for _, _, fields in pieces:
                     if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
                         fields["risk_level"] = "uncertain"
@@ -213,11 +228,10 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
                 pieces = unanswered(kind, body, pieces)
                 whole["intent"] = "ask" if any(f["intent"] == "ask" for _, _, f in pieces) else "notice"
                 return whole, pieces
-    from app.core.request_rules import RECLASSIFY_TYPES
-
-    start = body.latest_start if isinstance(body, Dialogue) and not proposal and kind in RECLASSIFY_TYPES else 0
-    if answered and proposal:  # 인사뿐이라 할 일이 없거나 인용이 글과 어긋나도, 이미 답한 앞 질문은 다시 할 일로 만들지 않는다
-        start = answered
+    # 인사뿐이라 할 일이 없거나 인용이 글과 어긋나도, 이미 나눈 앞 글은 다시 할 일로 만들지 않는다.
+    start = latest if kind in RECLASSIFY_TYPES else getattr(body, "answered", 0) if proposal else 0
+    if start and not proposal and whole["out_of_scope_kind"]:  # AI가 없을 때도 권한 밖인지는 새 글만 본다. 앞 글은 이미 보고했다
+        whole["out_of_scope_kind"] = checked(kind, body[start:], {})["out_of_scope_kind"]
     if kind == "inquiry" and not proposal and not model and body.count("?", start) > 1:
         edges = [start, *(i + 1 for i, ch in enumerate(body[start:], start) if ch == "?"), len(body)]
         return whole, [(kind, (a, b), checked(kind, body[a:b], {}))
@@ -227,36 +241,45 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
 
 class Dialogue(str):
     """위험 분류는 대화 전체로 하되 질문 범위는 실제 메시지 경계에서 시작한다.
-    reopened는 답을 다 받은 뒤 보호자가 이어 쓴 첫 글의 번호다. 그 앞의 질문은 이미 답했으므로 다시 할 일로 만들지 않는다."""
+    reopened는 답을 다 받은 뒤 보호자가 이어 쓴 첫 글의 번호다. 그 앞의 질문은 이미 답했으므로 다시 할 일로 만들지 않는다.
+    divided는 감독 AI가 이미 나눈 마지막 글의 번호(없으면 0)다. latest_start는 그 뒤로 아직 나누지 않은 첫 보호자 글의 시작이고,
+    번호를 모르면 마지막 글의 시작이다."""
 
-    def __new__(cls, messages, reopened=None, carried=()):
+    def __new__(cls, messages, reopened=None, carried=(), divided=None):
         body = super().__new__(cls, "\n".join(m["body"] for m in messages))
-        body.latest_start = len(body) - len(messages[-1]["body"])
+        starts = [0, *accumulate(len(m["body"]) + 1 for m in messages)]
+        parents = [(m, start) for m, start in zip(messages, starts) if m.get("sender_role", "parent") == "parent"]
+        body.parent_spans = [(start, start + len(m["body"])) for m, start in parents]
         body.answered = sum(len(m["body"]) + 1 for m in messages if m["id"] < reopened) if reopened else 0
-        # carried: 새 글로 물러났지만 아직 답이 나가지 않은 질문의 (종류, 위치). fresh: 마지막 답 뒤로 보호자가 새로 쓴 글의 시작.
+        left = [start for m, start in parents if divided is not None and m["id"] > divided]
+        body.latest_start = max(body.answered, left[0] if left else len(body) - len(messages[-1]["body"]))
+        # carried: 앞 판에서 나눴지만 아직 답이 나가지 않은 질문의 (종류, 위치, 분류).
         # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다. 나머지를 알려 드리기로 한 질문만 남는다.
         body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {})
                         for row in carried if row["evidence_end"] <= len(body)
                         and (row["promised"] or row["evidence_end"] > body.answered)]
-        replied = max((i for i, m in enumerate(messages) if m.get("sender_role") != "parent"), default=-1)
-        body.fresh = sum(len(m["body"]) + 1 for m in messages[:replied + 1])
         return body
 
 
-# 이어 붙인 대화만 보면 AI는 어디까지 답이 끝났는지 알 수 없어, 이미 답한 질문을 다시 할 일로 꼽는다.
+def parent_spans(body, start=0):
+    """start 뒤로 남은 보호자 글의 위치. 항목이 두 글에 걸치면 후속 요청을 만들 때 원문을 옮기지 못한다."""
+    return [(max(a, start), b) for a, b in getattr(body, "parent_spans", [(0, len(body))]) if b > start]
+
+
+# 이어 붙인 대화만 보면 AI는 어디까지 나눴는지 알 수 없어, 이미 답했거나 카드가 있는 질문을 다시 할 일로 꼽는다.
 OPEN_TEXT_RULE = """
-body는 답을 받은 뒤 이어진 대화다. open_text만 아직 답하지 않은 보호자 글이고, 그 앞은 이미 답이 끝났다.
+body는 이어진 대화다. open_text만 아직 나누지 않은 보호자 글이고, 그 앞은 이미 답했거나 따로 맡은 글이다.
 items, handoff, care_sources, child_info, intent는 open_text만 보고 정하며 quote도 open_text에서만 옮긴다.
 앞의 대화는 open_text의 뜻을 이해할 때만 쓴다. 위험 등급은 body 전체로 본다.
 고맙다는 인사나 알았다는 말뿐이면 intent는 notice다."""
 
 
 def open_text(body):
-    """아직 답하지 않은 글. 모델 입력은 끝에서부터 잘라 보내므로 같은 길이 안에서만 준다."""
+    """아직 나누지 않은 글. 모델 입력은 끝에서부터 잘라 보내므로 같은 길이 안에서만 준다."""
     from app.core.memory_context import dialogue_window
 
     masked = safe_body(body)
-    return masked[max(body.answered, dialogue_window(masked)[0]):]
+    return masked[max(body.latest_start, dialogue_window(masked)[0]):]
 
 
 def unanswered(kind, body, pieces):
@@ -444,4 +467,4 @@ def scoped_proposal(proposal, target):
 # A 전용 입구만 감싸요. legacy의 classify_request·validate_proposal은 그대로예요.
 from app.core.memory_context import bounded_classifier as _bounded_classifier  # noqa: E402
 
-classify_items = _bounded_classifier(classify_items)
+_split_items = _bounded_classifier(_split_items)

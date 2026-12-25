@@ -1,14 +1,18 @@
 """[TEST] 두 질문 중 하나만 답한 뒤 이어 물어도, 답 안 한 질문과 거기 붙은 원장 지시가 새 판에 남아요."""
 
+from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
 
+from agents.llm import ModelError
 from app.core import users
 from app.mock import seed
 from app.modules.cards import commands as cards
 from app.modules.documents import reply_service as reply
+from app.modules.orchestration import entry
 from app.modules.requests import commands
 from app.modules.requests.events import record
 from tests.integration.db.test_a_decisions import decide
@@ -115,7 +119,7 @@ def test_unanswered_question_and_instruction_survive_follow_up(db_client, seeded
 
 
 def test_instruction_stays_when_follow_up_comes_before_any_answer(db_client, seeded_db, monkeypatch):
-    """답이 나가기 전에 이어 물으면 새 카드 하나가 대화 전체를 맡고, 원장님 지시도 그 카드로 이어져요."""
+    """답이 나가기 전에 이어 물어도 질문마다 카드가 있고, 원장님 지시는 그 질문의 새 카드에만 보여요."""
     model(monkeypatch, _write)
     with seeded_db.begin() as conn:
         req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
@@ -128,7 +132,8 @@ def test_instruction_stays_when_follow_up_comes_before_any_answer(db_client, see
                           json=dict(version=1, instruction=INSTRUCTION)).status_code == 200
     assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": SHOES}).status_code == 201
     run_all(seeded_db, rid, Planner(SHOES))
-    card, = _open_cards(seeded_db, rid)  # 옛 카드는 닫히고 새 카드 하나(전과 같아요)
+    card, shoes = _open_cards(seeded_db, rid)
+    assert _span(card) == _span(first) and _detail(db_client, shoes["id"])["director_instruction"] is None
     detail = _detail(db_client, card["id"])
     assert detail["director_instruction"]["text"] == INSTRUCTION
     assert [e["location"] for e in detail["evidence"]] == ["원장님 지시"]
@@ -270,15 +275,16 @@ def test_unanswered_question_survives_two_messages_in_a_row(db_client, seeded_db
     rid, care = _half_answered(db_client, seeded_db)
     _say(db_client, seeded_db, rid, Planner(SHOES))
     _say(db_client, seeded_db, rid, Planner("[TEST] 도시락도 싸나요?"))
-    carried, fresh = _open_cards(seeded_db, rid)
+    carried, shoes, fresh = _open_cards(seeded_db, rid)
     assert _span(carried) == _span(care)
     assert _detail(db_client, carried["id"])["director_instruction"]["text"] == INSTRUCTION
-    # 새 카드는 답이 나간 뒤에 온 두 글만 맡아요. 이미 답한 방학 질문은 섞이지 않아요.
+    # 답이 나간 뒤에 온 두 글은 저마다 카드가 있어요. 이미 답한 방학 질문은 섞이지 않아요.
     with seeded_db.connect() as conn:
-        said = commands.messages(conn, ORG, rid)
-    assert "\n".join(m["body"] for m in said)[slice(*_span(fresh))] == f"{SHOES}\n[TEST] 도시락도 싸나요?"
+        said = "\n".join(m["body"] for m in commands.messages(conn, ORG, rid))
+    assert [said[slice(*_span(card))] for card in (shoes, fresh)] == [SHOES, "[TEST] 도시락도 싸나요?"]
 
-    _send(db_client, fresh, "[TEST] 실내화랑 도시락 챙겨 주세요.")
+    _send(db_client, shoes, "[TEST] 실내화 챙겨 주세요.")
+    _send(db_client, fresh, "[TEST] 도시락도 챙겨 주세요.")
     _say(db_client, seeded_db, rid, Planner("[TEST] 버스는 몇 시예요?"))
     carried, bus = _open_cards(seeded_db, rid)
     assert _span(carried) == _span(care) and bus["evidence_start"] > fresh["evidence_end"]
@@ -431,7 +437,21 @@ def test_question_marked_normal_can_be_answered_after_follow_up(db_client, seede
     _send(db_client, carried, "[TEST] 9시에 출발해요.")
 
 
-OTHERS = " 같은 반 친구 엄마 번호도 알려 주세요"
+OTHERS = " 같은 반 친구 엄마 전화번호도 알려 주세요"
+
+
+def _instructed(client, engine):
+    """방학은 답이 나갔고, 권한 밖 질문은 원장님 지시를 받은 채 아직 답하지 않은 글이에요."""
+    rid = _asked(engine, VACATION + OTHERS, Told((VACATION, OTHERS.strip()), out_of_scope_kind="others_privacy"))
+    with engine.connect() as conn:
+        report = conn.execute(text("SELECT id,version FROM cards WHERE request_id=:rid AND kind='director_report'"),
+                              dict(rid=rid)).mappings().one()
+    told = client.post(f"{BASE}/cards/{report['id']}/instructions", headers=auth(seed.DIRECTOR),
+                       json=dict(version=report["version"], instruction=INSTRUCTION))
+    assert told.status_code == 200, told.text
+    vacation, others = _open_cards(engine, rid)
+    assert _send(client, vacation, "[TEST] 12/26부터 방학이에요.") == "awaiting_review"
+    return rid, others
 
 
 @FOLLOW_UPS
@@ -439,15 +459,7 @@ def test_instructed_question_is_not_reported_again(db_client, seeded_db, monkeyp
     """원장님이 지시한 권한 밖 질문은 다시 보고하지 않아요. AI 초안 없이, 지시가 보이는 직접 쓰는 카드로 이어져요."""
     upload(f"[TEST] 방학 중 돌봄 안내 {QUOTE}")
     model(monkeypatch, _write)
-    rid = _asked(seeded_db, VACATION + OTHERS, Told((VACATION, OTHERS.strip()), out_of_scope_kind="others_privacy"))
-    with seeded_db.connect() as conn:
-        report = conn.execute(text("SELECT id,version FROM cards WHERE request_id=:rid AND kind='director_report'"),
-                              dict(rid=rid)).mappings().one()
-    told = db_client.post(f"{BASE}/cards/{report['id']}/instructions", headers=auth(seed.DIRECTOR),
-                          json=dict(version=report["version"], instruction=INSTRUCTION))
-    assert told.status_code == 200, told.text
-    vacation, others = _open_cards(seeded_db, rid)
-    assert _send(db_client, vacation, "[TEST] 12/26부터 방학이에요.") == "awaiting_review"
+    rid, others = _instructed(db_client, seeded_db)
     seen = _spy(monkeypatch)
     for step in (planner, Planner("[TEST] 도시락도 싸나요?")):  # 한 번 더 이어 써도 같아요
         assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
@@ -460,7 +472,29 @@ def test_instructed_question_is_not_reported_again(db_client, seeded_db, monkeyp
         assert detail["director_instruction"]["text"] == INSTRUCTION
         assert not detail["card"]["draft"].get("text")
         assert "원장님이 확인한 질문" in detail["card"]["check_result"]["issues"][0]["problem"]
-    assert seen and not any("친구 엄마 번호" in text_ for text_ in seen)
+    assert seen and not any("친구 엄마 전화번호" in text_ for text_ in seen)
+    _send(db_client, carried, "[TEST] 번호는 알려 드리기 어려워요.")
+
+
+@pytest.mark.parametrize("off", [False, True], ids=["failed", "turned-off"])
+def test_instructed_question_stays_when_the_reading_ai_stops(db_client, seeded_db, monkeypatch, off):
+    """접수를 나누는 AI가 멈추거나 꺼져 있어도, 원장님이 지시한 질문은 다시 보고하지 않고 직접 쓰는 카드로 남아요."""
+    upload(f"[TEST] 방학 중 돌봄 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    rid, others = _instructed(db_client, seeded_db)
+    seen = _spy(monkeypatch)
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": SHOES}).status_code == 201
+    if off:
+        monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
+        with seeded_db.connect() as conn:
+            key = next(row["id"] for row in dispatches(conn, rid) if row["seq"] is None and row["status"] == "open")
+        entry.run_dispatch(key)
+    else:
+        run_all(seeded_db, rid, SimpleNamespace(json=Mock(side_effect=ModelError("[TEST] 멈춤"))))
+    carried = _open_cards(seeded_db, rid)[0]
+    assert _span(carried) == _span(others) and _reports(seeded_db, rid) == 1
+    assert _detail(db_client, carried["id"])["director_instruction"]["text"] == INSTRUCTION
+    assert not any("친구 엄마 전화번호" in text_ for text_ in seen)
     _send(db_client, carried, "[TEST] 번호는 알려 드리기 어려워요.")
 
 

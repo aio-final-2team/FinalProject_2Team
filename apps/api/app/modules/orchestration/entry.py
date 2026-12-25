@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from agents.compare import holds
+from agents.graphs.answer import by_hand
 from agents.graphs.dispatch import _save, dispatch
 from agents.graphs.role_tools import SourceClassifier, stopped
 from agents.graphs.role_worker import consultation_items, run_worker
@@ -146,8 +147,14 @@ def _request(conn, event, *, lock=False):
     """), dict(id=rid, org=org))
     reopened = reopened_at and next((m["id"] for m in messages
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
-    # 새 글로 물러난 회신 중 아직 보내지 않은 질문. 그 뒤에 다른 질문의 답이 이미 나갔으면 감독 AI가 대화를 보고
-    # 다 답한 것으로 볼 수 있어 코드가 이어 준다. 원문은 덧붙기만 하므로 옛 판의 위치가 새 대화에서도 같다.
+    # 감독 AI가 이미 나눈 마지막 판. 새 글이 와서 건너뛰거나 빈 결과로 끝난 판은 검토 기록이 없어 아직 나누지 않은 글이다.
+    # 카드로 가르지 않는다. 투약·귀가만 오늘 케어에 올린 판은 카드가 없어도 나눈 판이고, 다시 나누면 같은 요청이 또 생긴다.
+    divided = conn.scalar(text("""
+        SELECT max(d.input_version) FROM agent_dispatch d JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id)
+        WHERE d.org_id=:org AND d.incident_id=:id AND d.seq IS NOT NULL AND d.input_version<:latest
+    """), dict(org=org, id=rid, latest=latest)) or 0
+    # 새 글로 물러났거나 보류해 둔 회신 중 아직 보내지 않은 질문. 감독 AI는 아직 나누지 않은 글만 나누므로 코드가 이어 준다.
+    # 원문은 덧붙기만 하므로 옛 판의 위치가 새 대화에서도 같다. 답을 바라지 않는 알림(notice)은 잇지 않는다.
     # 나머지를 알려 드리기로 하고 보낸 문의(promised)는 그 질문에 온전한 답이 나갈 때까지 이어 준다.
     carried = conn.execute(text("""
         SELECT * FROM (
@@ -157,17 +164,15 @@ def _request(conn, event, *, lock=False):
                        AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags' ORDER BY e.id DESC LIMIT 1) AS flags,EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id
                      AND a.decision IN ('approve','edit_approve','reject','dismiss')) AS decided,
                    c.status='done' AND c.draft->'partial'='true' AS promise_sent,
-                   :inquiry AND bool_or(c.status='done' AND c.draft->'partial'='true') OVER asked AS promised,
-                   min(d.input_version) OVER asked AS first_version
+                   :inquiry AND bool_or(c.status='done' AND c.draft->'partial'='true') OVER asked AS promised
             FROM agent_dispatch d JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='reply_draft'
             JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
             WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.seq IS NOT NULL
               AND d.work_type IN ('inquiry','complaint') AND d.evidence_start IS NOT NULL
             WINDOW asked AS (PARTITION BY d.work_type,d.evidence_start,d.evidence_end)
             ORDER BY d.work_type,d.evidence_start,d.evidence_end,d.input_version DESC) last
-        WHERE (status='rejected' AND NOT decided OR promise_sent AND promised) AND EXISTS (
-            SELECT FROM request_messages m WHERE m.org_id=:org AND m.request_id=:id AND m.id>last.first_version
-              AND m.id<:latest AND m.sender_id IS DISTINCT FROM :parent)
+        WHERE (status IN ('rejected','on_hold') AND NOT decided OR promise_sent AND promised)
+          AND flags->>'intent' IS DISTINCT FROM 'notice'
           AND NOT EXISTS (  -- 뒤 판의 답장 카드가 그 원문까지 맡았으면 그 카드만 본다. 초안을 쓰다 멈춘 판은 카드가 없다
             SELECT FROM agent_dispatch x JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(x.org_id,x.id)
               AND y.kind='reply_draft' AND y.card_id IS NOT NULL
@@ -175,8 +180,8 @@ def _request(conn, event, *, lock=False):
               AND x.input_version>last.input_version AND x.input_version<:latest
               AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end)
         ORDER BY evidence_start
-    """), dict(org=org, id=rid, latest=latest, parent=req["requester_id"], inquiry=req["type"] == "inquiry")).mappings().all()
-    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened, carried)
+    """), dict(org=org, id=rid, latest=latest, inquiry=req["type"] == "inquiry")).mappings().all()
+    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened, carried, divided)
 
 
 def _incident(conn, row):
@@ -356,7 +361,7 @@ class _Run:
     def draft(self, event, item, sources):
         from app.modules.requests import runner
 
-        if reason := BY_HAND.get(self.plan.get(item.seq, {}).get("by_hand")):
+        if reason := BY_HAND.get(by_hand.get()):
             return _manual(item, reason)
         self.reply_deadline = min(self.save_by, monotonic() + runner.AI_TIMEOUT_SECONDS)
         if monotonic() >= self.reply_deadline:
@@ -405,7 +410,7 @@ class _Run:
             if self.event.request_type in supervisor.RISK_TYPES and not self.plan:
                 system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
             system += """
-items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
+items에 보호자 글(open_text가 있으면 open_text)의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
 work_type은 보호자가 고른 유형이 아니라 글 내용으로 정한다. 뜻이 분명하지 않으면 고른 유형을 쓴다.
 pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다. medication은 원에서 약을 먹여 달라는 부탁이다.
 약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. 면담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은
@@ -414,7 +419,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
-            if getattr(self.body, "answered", 0):
+            if getattr(self.body, "latest_start", 0):
                 system += supervisor.OPEN_TEXT_RULE
                 user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
                                        untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
@@ -694,9 +699,11 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                         fields, pieces = supervisor.classify_items(event.request_type, self.body, None)
                         supervisor.record_classification(conn, commands, event, fields)
                         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
+                        # 이어 받은 질문의 분류만 남긴다. 새 글은 AI가 보지 못해 분류한 기록이 없는 글로 둔다.
+                        self.plan = {i: fields for i, (_, span, fields) in enumerate(pieces, 1) if span[1] <= getattr(self.body, "latest_start", 0)}
                     else:
                         items = () if event.request_type else (WorkItem(1, event.source_kind),)
-                    for key in store.register_items(conn, org, self.root, items):
+                    for key in self.register(conn, org, self.root, items):
                         self.claim(conn, org, key, None)
                 else:
                     self.claims[root["id"]] = self.root
