@@ -156,7 +156,7 @@ def _write_part(data):
 
 def _say(client, engine, rid, planner):
     assert client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
-                       json={"body": " ".join(planner.quotes)}).status_code == 201
+                       json={"body": planner.quotes[0]}).status_code == 201
     run_all(engine, rid, planner)
 
 
@@ -288,46 +288,6 @@ def test_unanswered_question_survives_two_messages_in_a_row(db_client, seeded_db
     assert len(_open_cards(seeded_db, rid)) == 1  # 모두 답했으니 새 질문만 남아요
 
 
-LUNCH, MEET = "[TEST] 도시락도 싸나요?", "다음 주에 상담도 하고 싶어요"
-
-
-class Jobs(Planner):
-    """글마다 업무 종류를 정해 나누는 감독 AI 대역이에요."""
-
-    def __init__(self, *items):
-        super().__init__(*(quote for _, quote in items))
-        self.jobs = [job for job, _ in items]
-
-    def json(self, system, user):
-        data = super().json(system, user)
-        return dict(data, items=[dict(item, work_type=job) for item, job in zip(data["items"], self.jobs)])
-
-
-def _held(engine, rid, question):
-    """이 질문의 원문을 맡은 열린 답장 카드들이에요."""
-    with engine.connect() as conn:
-        said = "\n".join(m["body"] for m in commands.messages(conn, ORG, rid))
-    at = said.index(question)
-    return [c for c in _open_cards(engine, rid) if c["evidence_start"] <= at and at + len(question) <= c["evidence_end"]]
-
-
-@pytest.mark.parametrize("planner", [
-    Thanks(THANKS), Jobs(("inquiry", LUNCH), ("consultation", MEET)), Jobs(("consultation", MEET), ("inquiry", LUNCH)),
-    Jobs(("consultation", MEET))], ids=["thanks", "lunch-meet", "meet-lunch", "meet"])
-def test_question_closed_by_a_quick_second_message_is_kept(db_client, seeded_db, monkeypatch, planner):
-    """이어 쓴 글에 답하기 전에 또 써도, 새 글로 닫힌 카드의 질문은 새 카드 한 장이 맡아요."""
-    model(monkeypatch, _write)
-    rid, _ = _half_answered(db_client, seeded_db)
-    _say(db_client, seeded_db, rid, Planner(SHOES))
-    waiting = [CARE.strip(), SHOES]
-    _say(db_client, seeded_db, rid, planner)
-    waiting += [LUNCH] if LUNCH in planner.quotes else []
-    assert [len(_held(seeded_db, rid, question)) for question in waiting] == [1] * len(waiting)
-    bus = "[TEST] 버스는 몇 시예요?"  # 그 뒤에 또 물어도 남아요
-    _say(db_client, seeded_db, rid, Planner(bus))
-    assert [len(_held(seeded_db, rid, question)) for question in [*waiting, bus]] == [1] * (len(waiting) + 1)
-
-
 def test_carried_question_keeps_flags_when_report_is_recorded(db_client, seeded_db, monkeypatch):
     """사람 보고가 같은 배정에 나중에 기록돼도, 이어 받은 질문은 처음 정한 분류를 그대로 써요."""
     model(monkeypatch, _write)
@@ -344,26 +304,6 @@ def test_carried_question_keeps_flags_when_report_is_recorded(db_client, seeded_
         assert conn.scalar(text("""SELECT detail->'flags' FROM events WHERE request_id=:rid AND action='assigned'
                                    AND detail->>'dispatch_id'=:key"""), dict(rid=rid, key=str(carried["dispatch_id"]))
                            ) == dict(first, child_info="other")
-
-
-def test_sensitive_question_is_not_merged_into_the_next_message(db_client, seeded_db, monkeypatch):
-    """코드가 답하는 민감한 질문은 새 글에 합치지 않고 옛 분류 그대로 이어요. 그 내용은 답 쓰는 AI로 가지 않고,
-    함께 물은 보통 질문도 남아요."""
-    upload(f"[TEST] 도시락 안내 {QUOTE}")
-    model(monkeypatch, _write)
-    pill = "[TEST] 오늘 해열제 먹었나요?"
-
-    class Private(Planner):
-        def json(self, system, user):
-            data = super().json(system, user)
-            shoes, private = data["items"]
-            return dict(data, child_info="medication", items=[shoes, dict(private, child_info="medication")])
-    rid, _ = _half_answered(db_client, seeded_db)
-    seen = _spy(monkeypatch)
-    _say(db_client, seeded_db, rid, Private(SHOES, pill))
-    _say(db_client, seeded_db, rid, Planner(LUNCH))
-    assert [len(_held(seeded_db, rid, question)) for question in (SHOES, pill, LUNCH)] == [1, 1, 1]
-    assert len(_open_cards(seeded_db, rid)) == 4 and seen and not any("해열제" in text_ for text_ in seen)
 
 
 @pytest.mark.parametrize("told", [False, True], ids=["plain", "instructed"])

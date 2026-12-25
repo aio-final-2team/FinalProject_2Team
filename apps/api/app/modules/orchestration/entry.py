@@ -145,8 +145,8 @@ def _request(conn, event, *, lock=False):
     """), dict(id=rid, org=org))
     reopened = reopened_at and next((m["id"] for m in messages
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
-    # 새 글로 물러난 회신 중 아직 보내지 않은 질문. 새 판의 할 일이 그 원문을 맡지 않으면 코드가 이어 준다
-    # (supervisor.with_carried). 직원 답이 아직 하나도 없으면 전처럼 새 판이 대화 전체를 맡는다. 원문은 덧붙기만 하므로 옛 판의 위치가 새 대화에서도 같다.
+    # 새 글로 물러난 회신 중 아직 보내지 않은 질문. 그 뒤에 다른 질문의 답이 이미 나갔으면 감독 AI가 대화를 보고
+    # 다 답한 것으로 볼 수 있어 코드가 이어 준다. 원문은 덧붙기만 하므로 옛 판의 위치가 새 대화에서도 같다.
     # 나머지를 알려 드리기로 하고 보낸 문의(promised)는 그 질문에 온전한 답이 나갈 때까지 이어 준다.
     carried = conn.execute(text("""
         SELECT * FROM (
@@ -156,7 +156,8 @@ def _request(conn, event, *, lock=False):
                        AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags' ORDER BY e.id DESC LIMIT 1) AS flags,EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id
                      AND a.decision IN ('approve','edit_approve','reject','dismiss')) AS decided,
                    c.status='done' AND c.draft->'partial'='true' AS promise_sent,
-                   :inquiry AND bool_or(c.status='done' AND c.draft->'partial'='true') OVER asked AS promised
+                   :inquiry AND bool_or(c.status='done' AND c.draft->'partial'='true') OVER asked AS promised,
+                   min(d.input_version) OVER asked AS first_version
             FROM agent_dispatch d JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='reply_draft'
             JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
             WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.seq IS NOT NULL
@@ -164,12 +165,10 @@ def _request(conn, event, *, lock=False):
             WINDOW asked AS (PARTITION BY d.work_type,d.evidence_start,d.evidence_end)
             ORDER BY d.work_type,d.evidence_start,d.evidence_end,d.input_version DESC) last
         WHERE (status='rejected' AND NOT decided OR promise_sent AND promised) AND EXISTS (
-            SELECT FROM request_messages m WHERE m.org_id=:org AND m.request_id=:id AND m.id<:latest
-              AND m.sender_id IS DISTINCT FROM :parent)
-          AND NOT EXISTS (  -- 뒤 판의 답장 카드가 그 원문까지 맡았으면 그 카드만 본다
-            SELECT FROM agent_dispatch x JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(x.org_id,x.id)
-              AND y.kind='reply_draft' AND y.card_id IS NOT NULL
-            WHERE x.org_id=:org AND x.incident_id=:id AND x.seq IS NOT NULL
+            SELECT FROM request_messages m WHERE m.org_id=:org AND m.request_id=:id AND m.id>last.first_version
+              AND m.id<:latest AND m.sender_id IS DISTINCT FROM :parent)
+          AND NOT EXISTS (  -- 뒤 판의 카드가 그 원문까지 맡았으면 그 카드만 본다
+            SELECT FROM agent_dispatch x WHERE x.org_id=:org AND x.incident_id=:id AND x.seq IS NOT NULL
               AND x.input_version>last.input_version AND x.input_version<:latest
               AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end)
         ORDER BY evidence_start

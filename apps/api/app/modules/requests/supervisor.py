@@ -8,7 +8,7 @@ import agents.llm
 from agents.ask import About, Door
 from agents.llm import ModelError
 from agents.guardrails.sensitive import mask_sensitive
-from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES, child_harm, classify, scope_kind
+from app.core.request_rules import RISK_TYPES, child_harm, classify, scope_kind
 
 TOPICS = {"safety", "meal", "teacher", "belongings", "fee", "pickup_bus", "peer_conflict",
           "health_hygiene", "photo_record", "communication", "other"}
@@ -112,8 +112,7 @@ def classify_items(kind, body, model):
 
 def with_carried(kind, body, whole, pieces):
     """새 글로 물러난 회신 중 아직 답이 나가지 않은 질문은 옛 위치 그대로 할 일로 남긴다.
-    감독 AI는 마지막 보호자 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다. 긴급은 글 전체 한 항목 그대로다.
-    마지막 답 뒤의 질문은 새 답장 항목이 그 원문을 맡지 않을 때만 따로 잇는다. 맡으면 전처럼 카드 한 장이 답한다."""
+    감독 AI는 마지막 보호자 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다. 긴급은 글 전체 한 항목 그대로다."""
     carried = getattr(body, "carried", ())
     if not carried or whole.get("urgency") == "urgent":
         return pieces
@@ -121,20 +120,6 @@ def with_carried(kind, body, whole, pieces):
     kept = [(job, (max(start, fresh), end), dict(fields)) for job, (start, end), fields in pieces if end > fresh]
     if not kept and body[fresh:].strip():
         kept = [(kind, (fresh, len(body)), dict(whole))]
-
-    def answers(span):
-        return any(job in RECLASSIFY_TYPES and start <= span[0] and span[1] <= end and fields.get("intent") != "notice"
-                   and not fields.get("by_hand") for job, (start, end), fields in kept)
-
-    # 민감한 질문은 새 글과 합치지 않는다. 새 글의 분류로 답하면 그 내용이 답 쓰는 AI로 간다.
-    waiting = [(span, flags) for _, span, flags in carried if span[0] >= fresh]
-    if all(answers(span) and not flags.get("child_info") for span, flags in waiting):
-        carried = [row for row in carried if row[1][0] < fresh]
-        if not carried:
-            return pieces
-    else:
-        fresh = max(end for (_, end), _ in waiting)
-        kept = [(job, (max(start, fresh), end), fields) for job, (start, end), fields in kept if body[max(start, fresh):end].strip()]
     whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
     # 옛 판에서 정한 분류(민감한 질문인지·위험 등)를 그대로 이어 받는다.
     old = [(job, span, {**validate_proposal(job, body[slice(*span)], {}), **flags}) for job, span, flags in carried]
@@ -209,6 +194,8 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
                 pieces = unanswered(kind, body, pieces)
                 whole["intent"] = "ask" if any(f["intent"] == "ask" for _, _, f in pieces) else "notice"
                 return whole, pieces
+    from app.core.request_rules import RECLASSIFY_TYPES
+
     start = body.latest_start if isinstance(body, Dialogue) and not proposal and kind in RECLASSIFY_TYPES else 0
     if answered and proposal:  # 인사뿐이라 할 일이 없거나 인용이 글과 어긋나도, 이미 답한 앞 질문은 다시 할 일로 만들지 않는다
         start = answered
@@ -232,7 +219,7 @@ class Dialogue(str):
         body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {})
                         for row in carried if row["evidence_end"] <= len(body)
                         and (row["promised"] or row["evidence_end"] > body.answered)]
-        replied = max((i for i, m in enumerate(messages[:-1]) if m.get("sender_role") != "parent"), default=-1)
+        replied = max((i for i, m in enumerate(messages) if m.get("sender_role") != "parent"), default=-1)
         body.fresh = sum(len(m["body"]) + 1 for m in messages[:replied + 1])
         return body
 
