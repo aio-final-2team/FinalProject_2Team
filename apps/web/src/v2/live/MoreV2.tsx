@@ -1,3 +1,4 @@
+import { LoadFail } from "./OnState";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
@@ -213,7 +214,7 @@ export function CalendarV2() {
             <button type="button" className="ib44" aria-label="다음 달" onClick={() => move(1)}><Chev /></button>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: 4, textAlign: "center" }}>
-            {["일", "월", "화", "수", "목", "금", "토"].map((w, i) => <span key={w} className="cap" style={{ paddingBottom: 4, color: i === 0 ? "#D14343" : undefined }}>{w}</span>)}
+            {["일", "월", "화", "수", "목", "금", "토"].map((w, i) => <span key={w} className="cap" style={{ paddingBottom: 4, color: i === 0 ? "var(--danger)" : undefined }}>{w}</span>)}
             {cells.map((d, i) => {
               if (!d) return <span key={`e${i}`} />;
               const has = on(d).length > 0, warn = items.some((e) => e.conflict && e.date === d), isSel = d === sel, isToday = d === today;
@@ -221,7 +222,7 @@ export function CalendarV2() {
                 <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${dayLong(d)}${has ? `, 일정 ${on(d).length}개` : ""}${warn ? ", 날짜 다름" : ""}`} aria-pressed={isSel}
                   style={{ height: 44, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
                   <span className="num" style={{ width: 30, height: 30, borderRadius: 15, display: "grid", placeItems: "center", fontSize: 15, fontWeight: isSel || isToday ? 700 : 500,
-                    background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 ? "#D14343" : "var(--ink)" }}>{Number(d.slice(8))}</span>
+                    background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 ? "var(--danger)" : "var(--ink)" }}>{Number(d.slice(8))}</span>
                   <span style={{ width: 5, height: 5, borderRadius: 3, background: warn ? "var(--lav)" : has ? "var(--blue-fill)" : "transparent" }} />
                 </button>
               );
@@ -247,11 +248,11 @@ export function CalendarV2() {
               ))}
             </div></section>
           ) : (
-            !q.isLoading && <p className="cap">일정이 없어요</p>
+            !q.isLoading && !q.isError && <p className="cap">일정이 없어요</p>
           )}
         </Group>
         {!q.isLoading && !q.isError && items.length === 0 && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
-        {q.isError && <p className="cap">일정을 불러오지 못했어요</p>}
+        {q.isError && <LoadFail title="일정을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
       </main>
     </>
   );
@@ -289,7 +290,7 @@ export function ConsentsV2() {
             </div>
           ))}
         </div></section>
-        {q.isError && <p className="cap">동의 현황을 불러오지 못했어요</p>}
+        {q.isError && <LoadFail title="동의 현황을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
       </main>
     </>
   );
@@ -309,7 +310,7 @@ export function MemoryV2() {
     <>
       <Head title="내 AI 기억" sub="아이 이름은 가려서 저장돼요" />
       <main className="main">
-        {q.isError && <p className="cap">기억을 불러오지 못했어요</p>}
+        {q.isError && <LoadFail title="기억을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {q.isSuccess && items.length === 0 && <p className="cap">아직 기억한 내용이 없어요</p>}
         {kinds.map((k) => (
           <Group key={k} title={`${k} ${items.filter((i) => (KIND_LABEL[i.kind] ?? "기억") === k).length}`}>
@@ -346,7 +347,7 @@ export function JoinV2() {
     <>
       <Head title="보호자 연결 요청" sub="아이 보호자가 맞는지 확인하고 연결해요." />
       <main className="main">
-        {q.isError && <p className="cap">요청을 불러오지 못했어요</p>}
+        {q.isError && <LoadFail title="요청을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {q.isSuccess && !list.length && <p className="cap">확인할 요청이 없어요.</p>}
         {list.map((r) => (
           <section key={r.id} className="card">
@@ -393,7 +394,7 @@ export function BusyV2() {
           {e <= s && <p className="cap" style={{ color: "var(--red, #D93A3A)" }}>끝나는 시간이 시작 시간보다 늦어야 해요</p>}
           <button type="button" className={`b1${bad || add.isPending ? " off" : ""}`} disabled={bad || add.isPending} onClick={() => add.mutate({ date: d, start: s, end: e, kind: k }, { onSuccess: () => say("바쁜 시간을 등록했어요"), onError: () => say("등록하지 못했어요") })}>등록</button>
         </section>
-        {q.isError && <p className="cap">바쁜 시간을 불러오지 못했어요</p>}
+        {q.isError && <LoadFail title="바쁜 시간을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {days.map((day) => (
           <Group key={day} title={dayLong(day)}>
             <section className="card flush"><div className="list">
@@ -436,7 +437,7 @@ export function NotificationsV2() {
     <>
       <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />
       <main className="main">
-        {q.isError && <p className="cap">알림을 불러오지 못했어요</p>}
+        {q.isError && <LoadFail title="알림을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {items.length > 0 && (
           <section className="card flush"><div className="list">
             {items.map((i) => (
@@ -488,8 +489,7 @@ export function NotifySettingsV2() {
 
 /* ── 알림 설정 · 내 정보 (기존 AccountPage 중 선생님에게 필요한 것) ── */
 export function MeV2() {
-  const { user, signOut } = useSession();
-  const nav = useNavigate();
+  const { user } = useSession();
   const quiet = useNotificationSettings().data;
   return (
     <>
@@ -502,7 +502,6 @@ export function MeV2() {
           <Row t="알림 받는 시간" m={quiet?.quiet_start && quiet.quiet_end ? `${quiet.quiet_start} ~ ${quiet.quiet_end} · 아이 안전 알림은 바로 와요` : "정한 시간이 없어요"} to="/teacher/notify-settings" />
           <Row t="계정 관리" m="소속 · 카카오 연결 · 탈퇴" to="/account" />
         </div></section>
-        <button type="button" className="btn gray" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
       </main>
     </>
   );
@@ -534,7 +533,7 @@ export function NoticesV2() {
         {held.length > 0 && (
           <Group title="게시 보류">
             <section className="card flush"><div className="list">
-              {held.map((d) => <Row key={d.id} t={d.title} m={<span style={{ color: "#D14343", fontWeight: 700 }}>다른 자료와 날짜가 달라요</span>} to={`/teacher/class/${d.id}?from=notices`} />)}
+              {held.map((d) => <Row key={d.id} t={d.title} m={<span style={{ color: "var(--danger)", fontWeight: 700 }}>다른 자료와 날짜가 달라요</span>} to={`/teacher/class/${d.id}?from=notices`} />)}
             </div></section>
           </Group>
         )}
@@ -554,7 +553,7 @@ export function NoticesV2() {
         })}
         {docs.isSuccess && list.length > 0 && shown.length === 0 && <p className="cap">{DOC_TYPE_LABEL[kind]} 자료가 없어요</p>}
         {docs.isSuccess && list.length === 0 && <p className="cap">올린 자료가 없어요</p>}
-        {docs.isError && <p className="cap">자료를 불러오지 못했어요</p>}
+        {docs.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void docs.refetch()} />}
       </main>
       {up && <DocUploadSheet classroomId={user?.classroom_ids[0]} onClose={() => setUp(false)} onDone={(m) => { setUp(false); toast(m); }} />}
       {toastEl}

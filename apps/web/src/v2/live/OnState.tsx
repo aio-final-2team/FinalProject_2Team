@@ -22,6 +22,11 @@ export function OnState({ mood = "empty", title, sub, children, status }: { mood
   );
 }
 
+/** 불러오지 못한 화면은 어디서나 같은 모습: 눈 감은 온 + 한 문장 + 다시 불러오기(12/24 두 화면 통일) */
+export function LoadFail({ title, onRetry }: { title: string; onRetry: () => void }) {
+  return <OnState mood="error" title={title}><button type="button" className="btn" style={{ marginTop: 4 }} onClick={onRetry}>다시 불러오기</button></OnState>;
+}
+
 /** 대화 속 AI 말(12/22 성주 B안 · AI도 대화 참여자). 왼쪽 온 얼굴 + "OO AI · 선생님께" + 말풍선 안에 한 일·근거·확인할 것·할 일(고르기 포함) */
 export function AiNote({ who, children }: { who: string; warn?: boolean; children: ReactNode }) {
   return (

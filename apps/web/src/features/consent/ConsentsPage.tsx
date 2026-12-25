@@ -14,7 +14,7 @@ export function ConsentsPage() {
   const day = (iso: string) => new Date(iso).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
   return (
     <div className={`mx-auto min-h-dvh bg-g px-4 pb-10 ${role === "parent" ? "max-w-[480px]" : "max-w-[680px]"}`}>
-      <ScreenTop audience={role === "parent" ? "parent" : "staff"} back={role === "parent" ? { to: "/parent/all/me", label: "내 정보" } : { to: HOME[role], label: "홈" }} title="개인정보·동의 내역" sub={user?.display_name} />
+      <ScreenTop audience={role === "parent" ? "parent" : "staff"} back={role === "parent" ? { to: "/parent/all/me", label: "내 정보" } : role === "teacher" ? { to: "/teacher/all", label: "전체" } : { to: HOME[role], label: "홈" }} title="개인정보·동의 내역" sub={user?.display_name} />
       <QueryState queries={[q]} skeleton={3} errorTitle="동의 내역을 불러오지 못했습니다">
         <ul className="mt-4 overflow-hidden rounded-lg bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-sep">
           {(q.data?.items ?? []).map((it) => {

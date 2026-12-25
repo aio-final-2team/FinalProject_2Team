@@ -86,7 +86,7 @@ export function AgentSummary() {
   const busy = rows.filter((r) => r.wait || r.ready || r.working);
   const scan = useScan(busy.length);
   return (
-    <section className="card flush" aria-label="AI 현황" style={{ paddingBottom: 6 }}>
+    <section className="card flush" aria-label="AI 현황">
       <div className="row" style={{ gap: 8, padding: "12px 16px 4px", alignItems: "center" }}>
         <img src="/v2/on.svg" alt="" className={`onlive${fetching || waitAll ? " on" : ""}`} style={{ width: 24, height: 24, flex: "none" }} />
         <h2 className="f1" style={{ fontFamily: "var(--disp)", fontSize: 16 }}>유치온</h2>
@@ -95,7 +95,7 @@ export function AgentSummary() {
       {busy.length > 0 && (
         <div className="list">
           {busy.map((r, k) => (
-            <Link key={r.who} to={r.to} className={`li arow${grew.has(r.who) ? " sweep" : ""}${k === scan ? " scan" : ""}`} style={{ padding: "0 16px", minHeight: 44, gap: 10 }}>
+            <Link key={r.who} to={r.to} className={`li arow${grew.has(r.who) ? " sweep" : ""}${k === scan ? " scan" : ""}`} style={{ minHeight: 44, gap: 10 }}>
               <b className="cap" style={{ flex: "none", width: 48, fontSize: 13, fontWeight: 700, color: "var(--ink2)", whiteSpace: "nowrap" }}>{r.place}</b>
               <p className="m f1" style={{ minWidth: 0, margin: "8px 0", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", lineHeight: 1.4, ...(r.wait ? { color: "var(--blue-ink)", fontWeight: 600 } : {}) }}>
                 {r.line}{r.working && !r.ready && <span className="dots" aria-hidden="true"><i /><i /><i /></span>}

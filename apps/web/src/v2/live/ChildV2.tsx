@@ -81,7 +81,7 @@ export default function ChildV2() {
           <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
             <p style={{ fontWeight: 700, fontSize: 14 }}>{`${careWhen(c)} ${CARE_TYPE[c.type]}`}</p>
             <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{careWhat(c)}</p>
-            <button type="button" className="btn" style={{ background: "#fff", color: "var(--blue-ink)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
+            <button type="button" className="btn" style={{ background: "#fff", color: "var(--on-white)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
           </section>
         ))}
 
@@ -96,7 +96,7 @@ export default function ChildV2() {
                     <p className="cap num">{hm(r.created_at)}</p>
                     {askDel === r.id ? (
                       <>
-                        <button type="button" className="cap" style={{ color: "#B42318", fontWeight: 700 }} disabled={del.isPending} onClick={() => del.mutate(r.id)}>{del.isPending ? "지우는 중" : "지우기 확인"}</button>
+                        <button type="button" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }} disabled={del.isPending} onClick={() => del.mutate(r.id)}>{del.isPending ? "지우는 중" : "지우기 확인"}</button>
                         <button type="button" className="cap" onClick={() => setAskDel(null)}>취소</button>
                       </>
                     ) : (
@@ -104,7 +104,7 @@ export default function ChildV2() {
                     )}
                   </div>
                   {askDel === r.id && <p className="cap">이미 만든 알림장 초안은 그대로예요. 초안을 다시 만들면 빠져요.</p>}
-                  {askDel === r.id && del.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+                  {askDel === r.id && del.isError && <p className="cap" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
                 </div>
               ))}
             </div>

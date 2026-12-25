@@ -1,3 +1,4 @@
+import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AGENT } from "@/domain/agentNames";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -110,6 +111,8 @@ export default function PhotosV2() {
   const { today } = thisWeek();
   /* 12/23 성주: 알림장은 그날 찍은 사진으로(서버 그대로). 지난 날 사진은 나중에 가정에 보내려고 고른다. 기본은 오늘 */
   const [sp, setSp] = useSearchParams();
+  /* 알림장에서 왔으면 쓰던 알림장으로 돌아간다(고른 활동은 알림장이 되살린다) */
+  const [backTo] = useState(() => (sp.get("return") === "notes" ? { to: "/teacher/notes", label: "오늘 알림장" } : { to: "/teacher/all", label: "전체" }));
   const sel = photoDate(sp.get("date"), today);
   const isToday = sel === today;
   const selLabel = isToday ? "오늘" : dayLong(sel).replace(/ [월화수목금토일]요일$/, "");
@@ -238,10 +241,11 @@ export default function PhotosV2() {
   const dimIf = (ok: boolean) => (ok ? undefined : { opacity: 0.45 });
 
   useSheetBack(!!sheet, closeSheet);
+  const sc = useSheetDrag(closeSheet, sheet === "feed" && !!text.trim());
   return (
     <>
       <header className="hd">
-        <div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>사진</h1>{sent > 0 && <p className="sub num">가정에 보냄 {sent}장</p>}</div>
+        <div className="f1"><Link to={backTo.to} className="back"><Back />{backTo.label}</Link><h1>사진</h1>{sent > 0 && <p className="sub num">가정에 보냄 {sent}장</p>}</div>
         {items.length > 0 && <button type="button" className="btn gray sm" style={{ marginTop: 28, flex: "none" }} onClick={() => setPickOpen(true)}>+ 올리기</button>}
       </header>
       <main className="main">
@@ -298,7 +302,7 @@ export default function PhotosV2() {
                       );
                     })}
                   </div>
-                  {emptyErr && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{emptyErr}</p>}
+                  {emptyErr && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{emptyErr}</p>}
                 </div>
               )}
             </div>
@@ -342,16 +346,16 @@ export default function PhotosV2() {
       {past && <PhotoViewer photos={past.photos} start={past.i} onClose={() => setPast(null)} name={name} date={past.date} remove={async (id) => { await removePhoto(id); setPast((v) => (v ? { ...v, photos: v.photos.filter((x) => x.id !== id) } : v)); }} />}
       {sheet && (
         <>
-          <div className="scrim" onClick={closeSheet} />
+          <div className="scrim" onClick={() => void sc.close()} />
           <div className="sheet" role="dialog" aria-label={home ? "가정에 보내기" : "반 피드에 올리기"} style={{ maxHeight: "92%", overflow: "auto" }}>
-            <span className="grab" />
+            {sc.grab}
             <div className="row" style={{ gap: 6, alignItems: "center", flex: "none" }}>
               {stage === "confirm" && <button type="button" aria-label="사진 고르기로 돌아가기" onClick={() => { setSendError(""); setStage("pick"); }} style={{ width: 36, height: 36, flex: "none", display: "grid", placeItems: "center", marginLeft: -8 }}><Back /></button>}
               <div className="f1">
                 <p className="hl dp" style={{ fontSize: 19 }}>{home ? "가정에 보내기" : "반 피드에 올리기"}</p>
                 <p className="cap num">{stage === "pick" ? "1 / 2 · 사진 고르기" : `2 / 2 · 확인하고 ${home ? "보내기" : "올리기"}`}</p>
               </div>
-              <button type="button" aria-label="닫기" onClick={closeSheet} style={{ fontSize: 24, lineHeight: 1, width: 36, flex: "none" }}>×</button>
+              <button type="button" aria-label="닫기" onClick={() => void sc.close()} style={{ fontSize: 24, lineHeight: 1, width: 36, flex: "none" }}>×</button>
             </div>
 
             {stage === "pick" ? (
@@ -392,7 +396,7 @@ export default function PhotosV2() {
                     {dayLine && text === dayLine && <p className="cap">알림장 '오늘 하루'에서 가져왔어요.</p>}
                   </>
                 )}
-                {sendError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{sendError}</p>}
+                {sendError && <p className="cap" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>{sendError}</p>}
                 {home
                   ? <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!sendIds.length && !publish.isPending) }} disabled={!sendIds.length || publish.isPending} onClick={doSend}>{publish.isPending ? "보내는 중" : `${sendIds.length}장 · ${homes}가정에 보내기`}</button>
                   : <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!chosen.length && !!text.trim() && !post.isPending) }} disabled={!chosen.length || !text.trim() || post.isPending} onClick={doPost}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${chosen.length}장 올리기`}</button>}

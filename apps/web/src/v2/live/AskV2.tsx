@@ -1,3 +1,4 @@
+import { useSheetDrag } from "./useSheetDrag";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -429,11 +430,12 @@ function TaskSheet({ task, onClose, onDone }: { task: Task; onClose: () => void;
       previous?.focus();
     };
   }, []);
+  const sc = useSheetDrag(onClose);
   return (
     <div className="ask">
-      <div className="scrim ask-fade" onClick={onClose} />
+      <div className="scrim ask-fade" onClick={() => void sc.close()} />
       <div ref={dialog} className="sheet ask-up" role="dialog" aria-modal="true" aria-label={TITLE[task]} tabIndex={-1} style={{ bottom: "var(--ask-keyboard-offset, 0px)", maxHeight: "calc(86% - var(--ask-keyboard-offset, 0px))", overflow: "auto", zIndex: 40 }}>
-        <span className="grab" />
+        {sc.grab}
         <div className="sh"><h2>{TITLE[task]}</h2><button type="button" onClick={onClose} style={{ fontSize: 14, color: "var(--ink2)", minHeight: 44, padding: "0 4px" }}>닫기</button></div>
         {task === "notes" && <NotesPane onDone={(log, end) => { onDone(log); if (end) onClose(); }} />}
         {(task === "left" || task === "consult") && <CardsPane consult={task === "consult"} onDone={(log) => { onDone(log); onClose(); }} />}

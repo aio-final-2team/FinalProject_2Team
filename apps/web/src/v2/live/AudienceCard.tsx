@@ -55,9 +55,9 @@ export default function AudienceCard({ id, autoSuggest = false, onClose }: { id:
         <p className="t" style={{ fontWeight: 700 }}>이 안내는 누구에게 해당하나요?</p>
         <p className="cap">한 안내문 안에 반마다 다른 말이 섞여 있으면, 문장마다 대상을 확인해 두면 AI가 짐작하지 않아요. 확인한 것만 답에 쓰여요.</p>
       </div>
-      {a.reconfirm_needed && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>새 판이라 이전 확인이 이어지지 않아요. 다시 확인해 주세요.</p>}
-      {suggest.isError && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>AI 제안을 받지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
-      {save.isError && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>저장하지 못했어요. 다시 눌러 주세요.</p>}
+      {a.reconfirm_needed && <p role="alert" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }}>새 판이라 이전 확인이 이어지지 않아요. 다시 확인해 주세요.</p>}
+      {suggest.isError && <p role="alert" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }}>AI 제안을 받지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+      {save.isError && <p role="alert" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }}>저장하지 못했어요. 다시 눌러 주세요.</p>}
       {!lines.length && <p className="m">{suggest.isPending ? "AI가 대상을 살피는 중이에요" : "대상이 한정된 문장이 아직 없어요. AI에게 살펴 달라고 할 수 있어요."}</p>}
       {lines.map((l) => (
         <div key={`${l.i}|${l.text}`} style={{ display: "grid", gap: 6, paddingTop: 10, borderTop: "1px solid var(--line)" }}>

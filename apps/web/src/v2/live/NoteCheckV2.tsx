@@ -1,3 +1,4 @@
+import { LoadFail } from "./OnState";
 import { AGENT } from "@/domain/agentNames";
 import { useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
@@ -6,7 +7,6 @@ import { api } from "@/api/client";
 import { loadInputId, notesQueryOptions, replaceNote, type NotePage } from "@/api/notes";
 import { Chev } from "./Icons";
 import { EditField, Face, lenOf, thisWeek, useClassId, useKids } from "./media";
-import { Empty } from "./InboxV2";
 import { NoteSteps, NotesHeader, SendPreview, useTodayNotes, type TodayNote } from "./NotesFlowV2";
 import { COMMON_KEYS } from "./SentNotesV2";
 
@@ -171,7 +171,7 @@ export default function NoteCheckV2() {
             <button type="button" className="btn" onClick={() => void keepRecord(unsaved)}>다시 남기기</button>
           </section>
         )}
-        {q.isError && <Empty title="알림장을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
+        {q.isError && <LoadFail title="알림장을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {left.length > 0 && (
           <>
             <h2 className="gt">먼저 확인할 아이 <span className="s-now num">{left.length}명</span></h2>

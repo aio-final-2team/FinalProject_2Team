@@ -1,3 +1,4 @@
+import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { createPortal } from "react-dom";
@@ -90,16 +91,17 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
   };
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
+  const sc = useSheetDrag(onClose, !!text.trim() || shots.length > 0);
   return createPortal(
     <>
-      <div className="scrim" onClick={onClose} />
+      <div className="scrim" onClick={() => void sc.close()} />
       <div className="sheet" role="dialog" aria-label={tab === "photo" ? "사진 올리기" : "기록 남기기"}style={{ maxHeight: shots.length ? "94%" : "88%", overflow: "auto" }}>
-        <span className="grab" />
+        {sc.grab}
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <p className="hl dp" style={{ fontSize: 20 }}>{tab === "photo" ? "사진 올리기" : "기록 남기기"}</p>
           </div>
-          <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
+          <button type="button" aria-label="닫기" onClick={() => void sc.close()} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="사진 고르기" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; choose(f); }} />
         <div className="pills" role="tablist" style={{ display: "flex", gap: 8 }}>
@@ -129,7 +131,7 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
         <textarea id="observation-record" className="srch" style={{ flex: "none", minHeight: 96, padding: 12, resize: "vertical", color: "var(--ink)", fontSize: 15 }} value={text} onChange={(e) => { setText(e.target.value); setSaved(0); }} placeholder="예: 블록 탑이 무너지자 다시 쌓자고 했어요." aria-label="관찰 기록" />
         <LenNote value={text} max={500} />
         <p className="cap" role="status" style={saved ? { color: "var(--blue-ink)", fontWeight: 700 } : undefined}>{saved ? `${saved}명 저장했어요` : drafted ? "이미 만든 오늘 알림장에는 추가되지 않아요." : "보거나 들은 행동을 중심으로 적어 주세요."}</p>
-        {missed.length > 0 && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{partialLine(total, missed.map(nameOf))}</p>}
+        {missed.length > 0 && <p className="cap" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>{partialLine(total, missed.map(nameOf))}</p>}
         <button type="button" className="b1" style={{ flex: "none" }} disabled={!pick.length || !text.trim() || lenOf(text) > 500 || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "저장하는 중" : !pick.length ? "아이를 먼저 골라 주세요" : missed.length ? `못 한 ${pick.length}명 다시 저장` : pick.length > 1 ? `${pick.length}명 기록 저장` : "기록 저장"}</button>
           </>
         ) : (
@@ -161,8 +163,8 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
                   ))}
                 </div>
                 <p className="cap">올리면 얼굴 확인으로 넘어가요. 보내기 전엔 가정에 보이지 않아요.</p>
-                {upload.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>사진을 올리지 못했어요. 다시 시도해 주세요.</p>}
-                {!!bad.length && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{up ? `${up}장은 올렸어요. ` : ""}이 사진은 올리지 못했어요: {bad.map((x) => `${x.name}${x.problem ? ` (${x.problem})` : ""}`).join(", ")}</p>}
+                {upload.isError && <p className="cap" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>사진을 올리지 못했어요. 다시 시도해 주세요.</p>}
+                {!!bad.length && <p className="cap" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>{up ? `${up}장은 올렸어요. ` : ""}이 사진은 올리지 못했어요: {bad.map((x) => `${x.name}${x.problem ? ` (${x.problem})` : ""}`).join(", ")}</p>}
                 <button type="button" className="b1" style={{ flex: "none", position: "sticky", bottom: 0 }} disabled={!onList.length || upload.isPending} onClick={send}>{upload.isPending ? "올리는 중이에요" : `${onList.length}장 올리기`}</button>
               </>
             )}

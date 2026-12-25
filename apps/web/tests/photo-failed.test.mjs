@@ -25,6 +25,7 @@ test('실패 안내 문장은 서버 알림 본문과 맞아요', async () => {
 
 test('v2 사진 실패 알림과 다른 알림의 이동 경로를 확인해요', async () => {
   const { notificationPath } = await fixture(`export {notificationPath} from '@/v2/live/MoreV2';`, {
+    '@/v2/live/OnState': `export const LoadFail=()=>null;`,
     '@/app/session': `export const useSession=()=>({});`,
     '@/api/client': `export const api=()=>{};`,
     '@/api/documents': `export const DOC_TYPE_LABEL={}; export const useDocuments=()=>({});`,

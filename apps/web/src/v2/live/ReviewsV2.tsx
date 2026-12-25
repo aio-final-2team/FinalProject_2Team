@@ -1,3 +1,4 @@
+import { LoadFail } from "./OnState";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -33,7 +34,7 @@ export default function ReviewsV2() {
     });
   }
 
-  if (list.isError) return <Empty title="확인할 일을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />;
+  if (list.isError) return <LoadFail title="확인할 일을 불러오지 못했어요" onRetry={() => void list.refetch()} />;
   const next = consult && <Link to={`/teacher/inbox/${consult}`} className="btn sm pri" style={{ alignSelf: "flex-start", marginBottom: 8 }}>상담 이어서 보기</Link>;
   if (list.isSuccess && !rows.length) return <><Empty title="AI가 확인을 기다리는 일이 없어요" sub={done} />{next}</>;
   return (

@@ -113,7 +113,7 @@ export default function FacesV2() {
                 <button type="button" disabled={saving} className="btn gray f1" onClick={() => setOther(true)}>다른 아이</button>
               </div>
             )}
-            {saveError && <p className="why" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>{saveError}</p>}
+            {saveError && <p className="why" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>{saveError}</p>}
             <button type="button" className="b1" disabled={!selected || saving} onClick={() => selected && assign(selected === "not-class" ? null : selected)}>
               {saving ? "확정하는 중이에요" : selected === "not-class" ? "반 아이가 아닌 것으로 확정하기" : selected ? "이 아이로 확정하기" : "아이를 골라 주세요"}
             </button>

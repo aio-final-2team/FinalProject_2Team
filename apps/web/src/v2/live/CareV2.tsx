@@ -1,3 +1,5 @@
+import { LoadFail } from "./OnState";
+import { useSheetDrag } from "./useSheetDrag";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "@/api/client";
@@ -28,10 +30,11 @@ export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = o
 /* 12/24 QA: 제목(title)은 보호자가 처음 보낸 글의 첫 줄 40자라 뒷부분이 잘리고, 나중에 고친 양·시각이 반영되지 않는다.
    서버가 준 칸(보호자가 고치면 바뀐다)을 그대로 보이고, 칸이 다 비었을 때만 제목을 쓴다 */
 export const careWhat = (c: CareItem) => {
-  const parts = c.type === "medication" ? [c.medication_name, c.medication_dose] : [c.pickup_name, c.pickup_relation];
-  const said = parts.map((v) => v?.trim()).filter(Boolean);
-  if (!said.length) return c.title;
-  return [...said, ...(c.type === "medication" && !c.medication_dose?.trim() ? ["양 비어 있음"] : [])].join(" · ");
+  const v = (x?: string | null) => x?.trim() || "";
+  if (c.type === "pickup") return [v(c.pickup_name), v(c.pickup_relation)].filter(Boolean).join(" · ") || c.title;
+  /* 약 이름이나 양 한쪽만 비면 빈 쪽을 알린다. '5ml'만 보이면 무슨 약인지 모른 채 지나칠 수 있다. 둘 다 비면 보호자 글(제목)을 보인다 */
+  if (!v(c.medication_name) && !v(c.medication_dose)) return c.title;
+  return `${v(c.medication_name) || "약 이름 비어 있음"} · ${v(c.medication_dose) || "양 비어 있음"}`;
 };
 type CareField = "medication_name" | "medication_dose" | "medication_time" | "pickup_name" | "pickup_relation" | "pickup_time";
 const FIELDS: Record<CareItem["type"], [CareField, string][]> = {
@@ -93,7 +96,7 @@ export default function CareV2() {
       <span className="num s-now" style={{ width: 64, flex: "none", fontSize: careTimeOf(c) && clockMinutes(careTimeOf(c)) !== null ? 15 : 13, lineHeight: 1.3, wordBreak: "keep-all", color: careTimeOf(c) ? undefined : "var(--ink3)" }}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</span>
       <Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={32} />
       <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {CARE_TYPE[c.type]}</p><p className="m" style={{ overflowWrap: "anywhere" }}>{careWhat(c)}</p>{!!c.changed_fields?.length && <p className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</p>}</div>
-      {c.next_action === "confirm" ? <span className="chip blue" style={{ flex: "none" }}>확인 전</span> : <span className="cap" style={{ flex: "none" }}>확인함</span>}
+      {c.next_action === "confirm" ? <span className="chip blue" style={{ flex: "none" }}>확인 전</span> : c.next_action === "complete" && <span className="cap" style={{ flex: "none" }}>{c.type === "medication" ? "투약 전" : "인계 전"}</span>}
       <span className="chev"><Chev /></span>
     </button>
   );
@@ -107,9 +110,9 @@ export default function CareV2() {
   const c = sheet;
   return (
     <>
-      <header className="hd"><div className="f1"><Link to="/teacher/home" className="back"><Back />뒤로</Link><h1>오늘 케어</h1><p className="sub">투약 · 하원</p></div></header>
+      <header className="hd"><div className="f1"><Link to="/teacher/home" className="back"><Back />홈</Link><h1>오늘 케어</h1><p className="sub">투약 · 하원</p></div></header>
       <main className="main">
-        {q.isError && <Empty title="오늘 케어를 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
+        {q.isError && <LoadFail title="오늘 케어를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {group("지금 챙길 일", due)}
         {group("다음 예정", next)}
         {!q.isLoading && !q.isError && open.length === 0 && <Empty title="남은 돌봄 일정이 없어요" sub="보호자가 투약·하원을 부탁하면 여기에 보여요." />}
@@ -135,15 +138,17 @@ export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: bool
   useSheetBack(true, onClose);
   const photoOf = useKidPhotos();
   const [reject, setReject] = useState(false);
+  const [why, setWhy] = useState("");
+  const sc = useSheetDrag(onClose, reject && !!why.trim());
   /* 보호자가 쓴 글 전체는 상세에만 있다(목록의 title은 40자) */
   const detail = useRequest(c.id);
   const said = (detail.data?.messages ?? []).filter((m) => m.sender_role === "parent" || (m.sender_type === "user" && !m.sender_role)).map((m) => m.body);
   const changed = new Set(c.changed_fields ?? []);
   return (
     <>
-          <div className="scrim" onClick={onClose} />
+          <div className="scrim" onClick={() => void sc.close()} />
           <div className="sheet" role="dialog" aria-label={`${c.child_name} ${CARE_TYPE[c.type]}`} style={{ maxHeight: "88%", overflow: "auto" }}>
-            <span className="grab" />
+            {sc.grab}
             <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{`${CARE_TYPE[c.type]} · ${careWhen(c)}`}</span>
             <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px" }}>{c.child_name}</p></div></div>
             <CareFacts c={c} changed={changed} />
@@ -158,7 +163,7 @@ export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: bool
             {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>등록되지 않은 분이 데리러 와요. 원에 먼저 확인해 주세요.</span></p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
             {reject ? (
-              <RejectBox kind={c.type} busy={busy} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />
+              <RejectBox why={why} setWhy={setWhy} kind={c.type} busy={busy} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />
             ) : c.next_action === "confirm" ? (
               <>
                 <p className="cap">내용을 확인했으면 눌러 주세요. 보호자에게 확인 알림이 가요.</p>
@@ -189,8 +194,7 @@ function CareFacts({ c, changed }: { c: CareItem; changed: Set<string> }) {
   );
 }
 
-function RejectBox({ kind, busy, onCancel, onDone }: { kind: "medication" | "pickup"; busy: boolean; onCancel: () => void; onDone: (why: string) => void }) {
-  const [why, setWhy] = useState("");
+function RejectBox({ kind, busy, why, setWhy, onCancel, onDone }: { kind: "medication" | "pickup"; busy: boolean; why: string; setWhy: (v: string) => void; onCancel: () => void; onDone: (why: string) => void }) {
   return (
     <>
       <p className="cap" style={{ fontWeight: 600 }}>반려 사유 · 보호자에게 그대로 전해져요</p>
