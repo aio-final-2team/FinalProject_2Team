@@ -42,10 +42,15 @@ def transcribe(path, *, stub):
 def summarize(transcript, *, stub, day, names=(), who=None, model=None):
     if stub:
         scripts = json.loads((FIXTURES / "scripts.json").read_text())
-        for script in scripts:
-            expected = "\n".join(f"{role}: {line}" for role, line in script["lines"])
-            if transcript == mask_sensitive(expected):
-                return script["summary_stub"]
+        known = {mask_sensitive("\n".join(f"{role}: {line}" for role, line in s["lines"])): s["summary_stub"] for s in scripts}
+        if transcript in known:
+            return known[transcript]
+        # 이어 녹음한 상담은 등록된 두 대본을 이은 글이에요.
+        for front, first in known.items():
+            last = known.get(transcript.removeprefix(front + "\n"))
+            if last:
+                return {**{key: first[key] + last[key] for key in ("parent_concerns", "agreed_actions", "sensitive_mentions")},
+                        "summary": first["summary"] + "\n" + last["summary"], "follow_up_date": last["follow_up_date"] or first["follow_up_date"]}
         raise ValueError("등록되지 않은 시험 대본이에요.")
     from agents.situation import lines, pick
     context = pick("consultation", who)

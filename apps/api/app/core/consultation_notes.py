@@ -20,6 +20,8 @@ from app.modules.consultations import audit
 
 JOB_TIMEOUT = timedelta(minutes=5)
 NO_SUMMARY = "받아쓰기는 마쳤는데 요약을 만들지 못했어요. 받아쓴 글을 보고 직접 적거나, 녹음을 다시 올려 주세요."
+MORE_FAILED = "이어 녹음한 뒷부분을 정리하지 못했어요. 앞부분 기록은 그대로 있어요. 뒷부분은 직접 적어 주세요."
+MORE_NO_SUMMARY = "이어 녹음한 뒷부분은 받아쓰기만 됐어요. 받아쓴 글을 보고 요약에 더해 주세요."
 
 
 class SummaryFailed(Exception):
@@ -29,6 +31,47 @@ class SummaryFailed(Exception):
         super().__init__("요약 실패")
         self.saved = dict(status="failed", ai_original={"transcript": transcript, "content": None}, content=None,
                           failure_reason=NO_SUMMARY)
+
+
+def _front(note):
+    """AI가 만든 앞부분이에요. 서버 안에만 두는 표시 둘은 빼요. adding은 뒷부분을 정리하는 단계(pending·processing)이고,
+    heard는 마지막에 이어 올린 음성이 대본에 이미 들어갔는지예요. 첫 녹음뿐인 기록에는 heard가 없어요."""
+    return {key: value for key, value in (note.get("ai_original") or {}).items() if key not in ("adding", "heard")}
+
+
+def _heard(note):
+    return (note.get("ai_original") or {}).get("heard")
+
+
+def _adding(note):
+    """뒷부분을 정리하는 단계예요. 5분을 넘기면 멈춘 것으로 보고 앞부분 초안을 다시 열어요."""
+    step = (note["ai_original"] or {}).get("adding")
+    return step if step and note["updated_at"] >= datetime.now(KST)-JOB_TIMEOUT else None
+
+
+def _out(note):
+    shown = dict(note, ai_original=_front(note) or None)
+    if step := _adding(note):
+        shown["status"] = step
+    elif "adding" in (note["ai_original"] or {}):
+        shown["failure_reason"] = MORE_FAILED
+    return ConsultationNoteOut.model_validate(shown).model_dump()
+
+
+def _require_open(note):
+    """확정한 기록과 담임이 고친 초안은 AI가 덮지 않게 이어 녹음을 받지 않아요."""
+    if note["status"] == "confirmed":
+        problem = "이미 확정한 상담 기록이라 더 녹음할 수 없어요."
+    elif note["status"] == "draft" and note["content"] != note["ai_original"]["content"]:
+        problem = "선생님이 고친 기록이 있어서 녹음을 이어 붙일 수 없어요."
+    else:
+        return
+    raise ApiError(409, "INVALID_TRANSITION", problem=problem)
+
+
+def _same_audio(name, data):
+    path = media.path(name) if name else None
+    return bool(path and path.is_file() and path.stat().st_size == len(data) and path.read_bytes() == data)
 
 
 def inspect(data):
@@ -85,6 +128,8 @@ def set_recording(user, booking_id, recording):
         booking, note, now = box["booking"], box["note"], datetime.now(KST)
         if recording:
             _require_recordable(user, box)
+            if note:
+                _require_open(note)
         if booking["status"] != "confirmed" or (recording and not opens_at(booking) <= now <= closes_at(booking)):
             raise ApiError(409, "INVALID_TRANSITION")
         since = recording_since(booking, now, note and note["created_at"])
@@ -99,19 +144,31 @@ def upload(user, booking_id, data, _previous_flag=None):
     try:
         with _repo().edit(user, booking_id, for_upload=True) as box:
             _require_recordable(user, box)
-            old = box["note"]
-            if old and old["status"] != "failed" and not (
-                old["status"] in ("pending", "processing") and old["updated_at"] < datetime.now(KST)-JOB_TIMEOUT
-            ):
-                raise ApiError(409, "INVALID_TRANSITION")
+            old, now, more = box["note"], datetime.now(KST), False
+            if old:
+                same = _same_audio(old["audio_path"], data)
+                if same and old["status"] == "draft" and _heard(old) is not False:  # 대본에 못 들어간 음성은 다시 해요.
+                    raise ApiError(409, "INVALID_TRANSITION", uploaded=True, problem="이미 올린 녹음이에요.")
+                _require_open(old)
+                if _adding(old) or (old["status"] in ("pending", "processing") and old["updated_at"] >= now-JOB_TIMEOUT):
+                    raise ApiError(409, "INVALID_TRANSITION", uploaded=same,
+                                   problem="앞에 올린 녹음을 정리하고 있어요. 끝난 뒤에 올려 주세요.")
+                # 첫 녹음을 같은 음성으로 다시 해 보면 바꿔요. 이어 올린 음성을 다시 해 보면 앞 대본은 그대로 둬요.
+                more = bool(_front(old).get("transcript")) and (not same or _heard(old) is not None)
             metadata = inspect(data)
             saved = media.save(data, metadata, file_id=f"consultations/{uuid4()}", mock=_repo().is_mock)
-            now = datetime.now(KST)
-            box["note"] = {"id": uuid4(), "org_id": user.org_id, "booking_id": booking_id,
-                           "created_by": user.id, "status": "pending", "audio_path": saved,
-                           "ai_original": None, "content": None, "failure_reason": None,
-                           "created_at": now, "updated_at": now, "confirmed_at": None, "confirmed_by": None}
-            result = ConsultationNoteOut.model_validate(box["note"]).model_dump()
+            if more:
+                # 앞 대본·요약은 그대로 두고 새 음성만 받아써요. 끝나면 앞뒤를 이어 요약을 다시 만들어요.
+                box["note"] = dict(old, audio_path=saved, updated_at=now, ai_original=dict(
+                    _front(old), adding="pending", heard=same and _heard(old)))
+                if box["booking"]["recording_started_at"]:
+                    box["recording_started_at"] = None
+            else:
+                box["note"] = {"id": uuid4(), "org_id": user.org_id, "booking_id": booking_id,
+                               "created_by": user.id, "status": "pending", "audio_path": saved,
+                               "ai_original": None, "content": None, "failure_reason": None,
+                               "created_at": now, "updated_at": now, "confirmed_at": None, "confirmed_by": None}
+            result = _out(box["note"])
             previous = old["audio_path"] if old else None
     except Exception:
         if saved:
@@ -126,7 +183,7 @@ def detail(user, booking_id):
     with _repo().edit(user, booking_id) as box:
         if box["note"] is None:
             raise ApiError(404, "NOT_FOUND")
-        return ConsultationNoteOut.model_validate(box["note"]).model_dump()
+        return _out(box["note"])
 
 
 def update(user, booking_id, body):
@@ -142,13 +199,16 @@ def update(user, booking_id, body):
                 # 요약만 실패한 기록은 담임이 받아쓴 글을 보고 직접 적어요.
                 note["status"] == "failed" and (note["ai_original"] or {}).get("transcript")):
             raise ApiError(409, "INVALID_TRANSITION")
+        elif _adding(note):
+            raise ApiError(409, "INVALID_TRANSITION", problem="이어 녹음한 뒷부분을 정리하고 있어요. 끝난 뒤에 고쳐 주세요.")
         else:
-            note.update(status="draft", content=content, failure_reason=None)
+            note.update(status="draft", content=content, failure_reason=None,
+                        ai_original={key: value for key, value in note["ai_original"].items() if key != "adding"})
             if body.confirm:
                 cleanup = note["audio_path"]
                 note.update(status="confirmed", confirmed_at=datetime.now(KST), confirmed_by=user.id)
             note["updated_at"] = datetime.now(KST)
-        result = ConsultationNoteOut.model_validate(note).model_dump()
+        result = _out(note)
     if cleanup:
         # 확정을 먼저 커밋해요. 삭제 실패 뒤에도 같은 확정 요청으로 다시 지울 수 있어요.
         media.remove(cleanup)
@@ -164,10 +224,16 @@ def analyze(note, *, check_injection=False):
     # 녹음은 상담 다음 날에도 올릴 수 있어요. '내일' 같은 말은 올린 날이 아니라 예약된 상담 날로 읽어요.
     uploaded = note["created_at"].astimezone(KST).date()
     day = min(uploaded, who.get("event_day") or uploaded)
-    with audit.model_run(note, "transcribe"):
-        transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
-    if not transcript.strip():
-        raise ValueError("빈 받아쓰기예요.")
+    front = _front(note).get("transcript")
+    if _heard(note):
+        transcript = front  # 받아쓰기까지 된 음성이라 쌓인 대본으로 요약만 다시 만들어요.
+    else:
+        with audit.model_run(note, "transcribe"):
+            transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
+        if not transcript.strip():
+            raise ValueError("빈 받아쓰기예요.")
+        if front:
+            transcript = f"{front}\n{transcript}"
     # 지시로 보이는 문장은 모델에 보내는 글에서만 가려요. 담임에게는 받아쓴 글을 그대로 보여요.
     readable = hide_suspicious(transcript) if check_injection else transcript
     try:
@@ -198,6 +264,15 @@ def _summary(note, transcript, *, stub, day, who):
                 raise
 
 
+def _failed(note, reason, **saved):
+    """이어 녹음한 뒷부분에서 실패하면 앞부분 대본과 요약은 그대로 둬요."""
+    front, content = _front(note), note.get("content")
+    if front:
+        saved["heard"] = "transcript" in saved or _heard(note)
+    return dict(status="draft" if content else "failed", ai_original={**front, **saved} or None, content=content,
+                failure_reason=reason)
+
+
 def run(note_id):
     repo = _repo()
     note = repo.claim(UUID(str(note_id)))
@@ -206,19 +281,21 @@ def run(note_id):
     # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
     problem = consent_problem(repo.guardian_of(note), complete)
     if problem:
-        repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=problem)
+        repo.finish(note, **_failed(note, problem))
         return
     try:
-        repo.finish(note["id"], status="draft", **analyze(note, check_injection=True), failure_reason=None)
+        repo.finish(note, status="draft", **analyze(note, check_injection=True), failure_reason=None)
     except SummaryFailed as error:
-        repo.finish(note["id"], **error.saved)
+        repo.finish(note, **_failed(note, MORE_NO_SUMMARY if note.get("content") else NO_SUMMARY,
+                                    transcript=error.saved["ai_original"]["transcript"],
+                                    content=_front(note).get("content")))
     except Exception as error:
         # 모델·파일 오류 본문에는 대화나 키가 들어갈 수 있어 종류만 남겨요.
         reason = f"음성 분석 실패: {type(error).__name__}. 음성을 다시 올려 주세요."
         if (settings.consultation_analyzer == "stub" and isinstance(error, ValueError)
                 and error.args == (analysis.STUB_AUDIO_ERROR,)):
             reason = analysis.STUB_AUDIO_ERROR
-        repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=reason)
+        repo.finish(note, **_failed(note, MORE_FAILED if _front(note) else reason))
 
 
 def expire_unconfirmed():
@@ -229,5 +306,7 @@ def expire_unconfirmed():
 
 
 def queue_failed(note_id):
-    _repo().finish(UUID(str(note_id)), status="failed", ai_original=None, content=None,
-                   failure_reason="분석 작업을 전달하지 못했어요. 음성을 다시 올려 주세요.", pending=True)
+    repo = _repo()
+    if note := repo.claim(UUID(str(note_id))):
+        repo.finish(note, **_failed(note, MORE_FAILED if _front(note) else
+                                    "분석 작업을 전달하지 못했어요. 음성을 다시 올려 주세요."))
