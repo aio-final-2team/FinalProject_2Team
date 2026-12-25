@@ -49,6 +49,9 @@ class Reader:
                  for quote in sorted((q for q in self.known if q in body), key=body.index)]
         private = next((item["child_info"] for item in items if item["child_info"]), None)
         asks = any(item["intent"] == "ask" for item in items)
+        base["risk_level"] = next((item["risk_level"] for item in items if item["risk_level"] != "normal"), "normal")
+        if len(items) == 1:
+            base["out_of_scope_kind"] = items[0]["out_of_scope_kind"]
         return dict(base, child_info=private, intent="ask" if asks else "notice", items=items)
 
 
@@ -409,7 +412,7 @@ def test_held_meeting_card_closes_when_the_parent_writes_again(db_client, seeded
 @pytest.mark.parametrize("kind", ["inquiry", "consultation"])
 @pytest.mark.parametrize("care,when", [(DOSE, "12월 29일에 가능해요."), (RIDE, "화요일에 가능해요.")], ids=["dose", "ride"])
 def test_meeting_does_not_swallow_finished_care_between(db_client, seeded_db, monkeypatch, kind, care, when):
-    """상담 부탁과 새 희망 날짜 사이에 이미 오늘 케어에 올린 투약·귀가가 있으면 합치지 않아요. 약 이야기가 상담 희망을 읽는 AI로 가지 않아요."""
+    """상담 부탁과 새 희망 날짜 사이에 이미 오늘 케어에 올린 투약·귀가가 있으면, 상담 글 두 조각만 모아 희망을 읽어요."""
     from app.modules.consultations import slots
 
     model(monkeypatch, _write)
@@ -421,17 +424,19 @@ def test_meeting_does_not_swallow_finished_care_between(db_client, seeded_db, mo
     rid = _start(seeded_db, f"{SHOES} {ask} {care}", kind)
     _pushed_out(monkeypatch, db_client, seeded_db, rid, "consultation", when)
     _run(seeded_db, rid, Reader(ask, when))
-    with seeded_db.connect() as conn:
-        spans = conn.execute(text("""SELECT d.evidence_start,d.evidence_end FROM agent_dispatch d WHERE d.incident_id=:rid
-            AND d.work_type='consultation' AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)
-            AND d.seq IS NOT NULL ORDER BY 1"""), dict(rid=rid)).all()
+    with seeded_db.begin() as conn:
+        (item, a, b), = conn.execute(text("""SELECT d.id,d.evidence_start,d.evidence_end FROM agent_dispatch d WHERE d.incident_id=:rid
+            AND d.work_type='consultation' AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)"""),
+                                     dict(rid=rid)).all()
         said = "\n".join(m["body"] for m in commands.messages(conn, ORG, rid))
         slots_sent = conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:rid AND kind='consult_slots' AND status<>'rejected'"),
                                  dict(rid=rid))
+        if kind == "inquiry":
+            made = commands.create_followup(conn, ORG, item, seed.TEACHER)
+            assert [m["body"] for m in commands.messages(conn, ORG, made)] == [f"{ask}\n{when}"]
     assert slots_sent == (kind == "consultation")  # 보호자에게 가는 시간 고르기 카드는 한 장이에요
-    assert _requests(seeded_db, JOBS[care]) == [care]
-    assert [said[a:b].strip() for a, b in spans][-1] == when and not any(care in said[a:b] for a, b in spans)
-    assert when in read and not any(care in body and when in body for body in read)
+    assert _requests(seeded_db, JOBS[care]) == [care] and said[a:b] == when
+    assert f"{ask}\n{when}" in read and not any(care in body and when in body for body in read)
 
 
 def test_urgent_message_makes_one_report_and_keeps_the_held_card_closed(db_client, seeded_db, monkeypatch):
@@ -453,3 +458,95 @@ def test_urgent_message_makes_one_report_and_keeps_the_held_card_closed(db_clien
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT status FROM cards WHERE id=:id"), dict(id=old["id"])) == "rejected"
         assert conn.scalar(text("SELECT urgency FROM requests WHERE id=:rid"), dict(rid=rid)) == "urgent"
+
+
+def _live(engine, rid, kind="director_report"):
+    """아직 닫히지 않은 카드가 맡은 원문들이에요."""
+    with engine.connect() as conn:
+        said = "\n".join(m["body"] for m in commands.messages(conn, ORG, rid))
+        rows = conn.execute(text("""SELECT d.evidence_start,d.evidence_end FROM cards c JOIN agent_reviews r ON r.card_id=c.id
+            JOIN agent_dispatch d ON d.id=r.dispatch_id WHERE c.request_id=:rid AND c.kind=:kind
+            AND c.status IN ('pending','in_review','unassigned') ORDER BY c.id"""), dict(rid=rid, kind=kind)).all()
+    return [said[a:b] for a, b in rows]
+
+
+@pytest.mark.parametrize("new", [LUNCH, THANKS], ids=["question", "thanks"])
+def test_report_the_director_never_saw_comes_back(db_client, seeded_db, monkeypatch, new):
+    """원장님이 정하기 전에 새 글에 밀려 닫힌 보고는 새 판에서 다시 올라와요. 한 번 더 써도 한 장이고, AI가 답을 쓰지 않아요."""
+    upload(f"[TEST] 도시락 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, OTHERS)
+    _run(seeded_db, rid)
+    seen = _spy(monkeypatch)
+    for body in (new, SHOES):
+        _post(db_client, rid, body)
+        _run(seeded_db, rid)
+        assert _live(seeded_db, rid) == [OTHERS]
+    assert len(_held(seeded_db, rid, SHOES)) == 1 and len(_open_cards(seeded_db, rid)) == 1 + (new == LUNCH)
+    assert not any("친구 엄마" in text_ for text_ in seen)
+
+
+def test_other_teacher_meeting_stays_with_the_director(db_client, seeded_db, monkeypatch):
+    """옆 반 선생님 상담 보고는 한 장으로 남아요. 이어 쓴 희망 시간은 담임이 보고, 원장님이 정하기 전에 시간 고르기 카드가 가지 않아요."""
+    model(monkeypatch, _write)
+    other = "[TEST] 옆 반 선생님과 상담하고 싶어요."
+    monkeypatch.setitem(JOBS, other, "consultation")
+    monkeypatch.setitem(MARKS, other, dict(out_of_scope_kind="other_teacher"))
+    rid = _start(seeded_db, other, "consultation")
+    _run(seeded_db, rid, Reader(other))
+    _post(db_client, rid, WHEN)
+    _run(seeded_db, rid, Reader(other))
+    assert _live(seeded_db, rid) == [other] and _live(seeded_db, rid, "reply_draft") == [WHEN]
+    with seeded_db.connect() as conn:
+        assert not conn.scalar(text("SELECT count(*) FROM consultation_slots s JOIN cards c ON c.id=s.card_id WHERE c.request_id=:rid"), dict(rid=rid))
+
+
+@pytest.mark.parametrize("first,when,hour", [
+    (f"다음 주 오후에 상담하고 싶어요. {RIDE}", "화요일 가능해요.", 12), ("다음 주 오후에 상담하고 싶어요.", f"{RIDE} 화요일 가능해요.", 12),
+    (f"다음 주 월요일에 상담하고 싶어요. {RIDE}", "다음 주 화요일로 바꿀게요.", 0), (f"1월 5일에 상담하고 싶어요. {RIDE}", "오후 2시에 가능해요.", 14),
+], ids=["week-then-day", "starts-with-pickup", "changed-day", "day-then-hour"])
+def test_one_time_card_follows_both_messages(db_client, seeded_db, monkeypatch, first, when, hour):
+    """희망을 두 글로 나눠 쓰거나 날을 바꿔도 시간 고르기 카드는 한 장이고 1월 5일(화)을 골라요. 한 번 더 써도 옛 상담이 되살아나지 않아요."""
+    class Day(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 28, 10, tzinfo=KST)
+    model(monkeypatch, _write)
+    monkeypatch.setattr(entry, "datetime", Day)
+    wishes = [body.replace(RIDE, "").strip() for body in (first, when)]
+    for wish in wishes:
+        monkeypatch.setitem(JOBS, wish, "consultation")
+    rid = _start(seeded_db, first if RIDE in first else f"{first} {DOSE}", "consultation")
+    _pushed_out(monkeypatch, db_client, seeded_db, rid, "consultation", when)
+    _run(seeded_db, rid, Reader(*wishes))
+    with seeded_db.connect() as conn:
+        (start,), = conn.execute(text("""SELECT min(lower(s.period)) FROM cards c LEFT JOIN consultation_slots s ON s.card_id=c.id
+            WHERE c.request_id=:rid AND c.kind='consult_slots' AND c.status<>'rejected' GROUP BY c.id"""), dict(rid=rid)).all()
+    start = start.astimezone(KST)
+    assert start.date().isoformat() == "2027-01-05" and start.hour >= hour
+    _post(db_client, rid, THANKS)
+    _run(seeded_db, rid, Reader(*wishes))
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("""SELECT count(*) FROM agent_dispatch WHERE incident_id=:rid AND work_type='consultation'
+            AND input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)"""), dict(rid=rid)) == 1
+
+
+def _holds(engine, rid):
+    with engine.connect() as conn:
+        return conn.scalars(text("""SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:rid AND h.released_at IS NULL ORDER BY h.code"""), dict(rid=rid)).all()
+
+
+def test_reclassifying_one_card_opens_its_siblings(db_client, seeded_db, monkeypatch):
+    """판단이 필요하고 근거도 없는 질문이 둘이면, 한 장에서 위험을 정할 때 두 카드가 다 풀려요. 근거 보류는 고친 답을 보낼 때 풀려요."""
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, f"{UNSURE} {SHOES}")
+    _run(seeded_db, rid)
+    cards = _open_cards(seeded_db, rid)
+    assert len(cards) == 2 and _holds(seeded_db, rid) == ["H3", "H3", "H6", "H6"]
+    done = db_client.post(f"{BASE}/cards/{cards[0]['id']}/reclassify", headers=auth(seed.TEACHER),
+                          json=dict(version=cards[0]["version"], risk_level="normal", reason="[TEST] 확인했어요"))
+    assert done.status_code == 200, done.text
+    assert _holds(seeded_db, rid) == ["H3", "H3"]
+    states = [_send(db_client, card, "[TEST] 네, 살펴볼게요.") for card in _open_cards(seeded_db, rid)]
+    assert states == ["awaiting_review", "sent_or_booked"] and not _holds(seeded_db, rid)

@@ -55,15 +55,22 @@ def test_followup_after_report_allows_reply(db_client, seeded_db, design_a, evid
     cards = cards_of(seeded_db, rid)
     old = {c["id"] for c in previous}
     assert all(c["status"] == "rejected" for c in cards if c["id"] in old)
-    replies = [c for c in cards if c["id"] not in old]
+    reports = [c for c in cards if c["id"] not in old and c["kind"] == "director_report"]
+    assert len(reports) == (initial != QUESTION)  # 원장님이 정하기 전에 닫힌 보고는 새 글과 함께 다시 올라와요
+    replies = [c for c in cards if c["id"] not in old and c not in reports]
+    for report in reports:  # 원장님 결정을 기다리는 동안은 같은 접수의 답장이 모두 기다려요
+        told = db_client.post(f"{BASE}/cards/{report['id']}/instructions", headers=auth(seed.DIRECTOR), json=dict(version=1, instruction="[TEST] 전화 주세요"))
+        assert told.status_code == 200, told.text
     assert [(c["kind"], c["status"]) for c in replies] == [("reply_draft", "pending")] * count
     notices = parent_notices(seeded_db, rid)
     assert all(c["check_result"]["passed"] for c in replies)
     for card in replies:
         approved = decide(db_client, card["id"])
         assert approved.status_code == 200, (approved.text, notices, old)
-    assert approved.json()["request"]["status"] == "sent_or_booked"
-    assert len(notices) == 1 and notices[0] in [(seed.TEACHER, c["id"]) for c in replies]
+    assert approved.json()["request"]["status"] == ("awaiting_review" if reports else "sent_or_booked")
+    told = [n for n in notices if n[0] == seed.TEACHER]
+    assert len(told) == 1 and told[0] in [(seed.TEACHER, c["id"]) for c in replies]
+    assert sorted(set(notices) - set(told)) == [(seed.DIRECTOR, c["id"]) for c in reports]
 
 
 def test_followup_frees_held_selection(db_client, seeded_db, monkeypatch):

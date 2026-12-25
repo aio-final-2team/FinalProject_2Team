@@ -140,14 +140,19 @@ def wish_start(span, latest):
     return span[0] if span[1] <= latest else max(span[0], latest)
 
 
-def consultation_items(initial, body, today, latest, proposals, *, merge):
+def consultation_items(initial, body, today, latest, proposals, *, merge, only_one=False):
     """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다.
 
+    앞 판에서 못 끝낸 상담과 새 글의 희망은 사이에 다른 글이 있어도 한 배정에 모은다. 원문 구간은 합치지 않고
+    앞 조각의 위치만 wish_spans에 남겨, 사이에 있던 투약·귀가나 교사의 답이 상담 희망으로 읽히지 않게 한다.
+    상담 요청(only_one)에서는 보호자에게 가는 시간 고르기 카드가 하나여야 해서, 맞지 않는 희망은 뒤의 것만 남긴다.
+    권한 밖(H7) 상담은 원장이 볼 일이라 모으지도 버리지도 않는다.
     항목별 희망 조건과, 시간을 다시 읽을 때 글 전체 대신 보낼 희망 시간 구절을 함께 돌려준다."""
     fragments = {item: body[wish_start(item.evidence_span, latest):item.evidence_span[1]]
                  for item, fields in initial.items()
                  if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span
-                 and not holds.classification(fields) and fields.get("intent") == "ask"}
+                 and (not (stop := holds.classification(fields)) or only_one and stop.code == "H6" and not stop.skip_worker)
+                 and fields.get("intent") == "ask"}
     if not fragments:
         return initial, {}, {}
     quotes = _slot_quotes(proposals, fragments, today)
@@ -159,14 +164,22 @@ def consultation_items(initial, body, today, latest, proposals, *, merge):
             continue
         current = quotes[item] if quotes else _preference(fragments[item], today)
         text = _slot_quote(proposals[item.seq - 1] if item.seq <= len(proposals) else None, item, fragments[item])
-        # 사이에 다른 글이 끼면 합치지 않는다. 이미 끝난 투약·귀가 글이나 교사의 답까지 상담 희망으로 읽게 된다.
-        near = previous and not body[previous.evidence_span[1]:item.evidence_span[0]].strip()
-        if merge and near and _compatible(preferences[previous], current):
-            item = replace(previous, evidence_span=(previous.evidence_span[0], item.evidence_span[1]))
-            fields = grouped.pop(previous)
-            current = preferences.pop(previous) | current
-            before = wanted.pop(previous)
+        old = previous or next((i for i in reversed(preferences) if only_one or i.evidence_span[1] <= latest <= item.evidence_span[0]), None)
+        if merge and old and (only_one or _compatible(preferences[old], current)):
+            earlier = grouped.pop(old)
+            fields = {k: v for k, v in earlier.items() if k not in ("by_hand", "wish_spans")} | fields  # 앞 조각에만 있는 표시도 잇는다
+            if earlier.get("risk_level") == "uncertain":
+                fields["risk_level"] = "uncertain"
+        if merge and old and _compatible(preferences[old], current):
+            if old is previous and not body[old.evidence_span[1]:item.evidence_span[0]].strip():
+                item, fields = replace(old, evidence_span=(old.evidence_span[0], item.evidence_span[1])), earlier
+            else:
+                fields = dict(fields, wish_spans=[*earlier.get("wish_spans", ()), list(old.evidence_span)])
+            current = preferences.pop(old) | current
+            before = wanted.pop(old)
             text = None if before is None or text is None else " ".join(filter(None, (before, text)))
+        elif merge and old and only_one:
+            preferences.pop(old), wanted.pop(old)
         grouped[item], preferences[item], wanted[item] = fields, current, text
         previous = item
     return grouped, preferences, {item: text for item, text in wanted.items() if text}

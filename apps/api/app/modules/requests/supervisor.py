@@ -150,22 +150,22 @@ def with_carried(kind, body, whole, pieces):
     carried = getattr(body, "carried", ())
     if not carried:
         return pieces
+    new = dict(whole)  # 접수의 위험만 올린다. 새 글의 항목이 whole과 같은 객체여도 제 분류(권한 밖 등)를 지킨다
+    pieces = [(job, span, new if fields is whole else fields) for job, span, fields in pieces]
     _raise_risk(whole, [flags for *_, flags, unfinished in carried if unfinished and flags.get("by_hand") != "urgent"])
+    # 긴급이면 권한 밖 글은 글 전체를 맡은 긴급 보고에서 본다. 보고를 두 장 만들지 않는다
+    carried = [old for old in carried if whole.get("urgency") != "urgent" or not old[2].get("out_of_scope_kind")]
     if whole.get("urgency") == "urgent":
         others = [(job, span, fields) for job, span, fields in pieces if job != kind and not fields["out_of_scope_kind"]]
         others += [(job, span, _inherited(job, body[slice(*span)], flags, whole, unfinished))
                    for job, span, flags, unfinished in carried if job not in (kind, *RECLASSIFY_TYPES)]
         return [(kind, (0, len(body)), whole), *((job, span, dict(f, by_hand="urgent", intent="ask")) for job, span, f in others)]
     first = body.latest_start
-    if whole.get("risk_level") == "uncertain":  # 판단 필요는 접수 전체의 보내기를 막는다. 카드마다 까닭이 보이게 새 항목에도 남긴다
-        pieces = [(job, span, fields if fields["out_of_scope_kind"] else dict(fields, risk_level="uncertain")) for job, span, fields in pieces]
     kept = [(job, (max(start, first), end), _moved(fields, max(0, first - start))) for job, (start, end), fields in pieces if end > first]
     if any(job == kind for job, *_ in carried):  # 고른 종류의 카드는 이어 받은 질문이 맡는다. 새 글에 그 종류가 없다는 카드는 더 만들지 않는다
         kept = [piece for piece in kept if piece[2].get("by_hand") != "mismatch"]
-    if kind == "consultation" and any(job == kind for job, *_ in kept):  # 사이에 다른 글이 있어 합치지 못하면 새 희망으로만 시간을 정한다. 카드가 두 장 가지 않게 한다
-        carried = [old for old in carried if old[0] != kind or not body[old[1][1]:first].strip()]
     if not kept and body[first:].strip():
-        kept = [(kind, (first, len(body)), dict(whole))]
+        kept = [(kind, (first, len(body)), new)]
     if any(job in (kind, *RECLASSIFY_TYPES) for job, *_ in carried):
         whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
     old = [(job, span, _inherited(job, body[slice(*span)], flags, whole, unfinished)) for job, span, flags, unfinished in carried]
@@ -194,8 +194,9 @@ def _inherited(job, text, flags, whole, unfinished=False):
         fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
     fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand") if k in flags})
     if unfinished:
-        fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "formal") if k in flags})
-        fields["risk_level"] = max(fields["risk_level"], flags.get("risk_level") or "normal", key=LEVEL.get)
+        fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "wish_spans", "formal") if k in flags})
+        own = flags.get("risk_level") or "normal"
+        fields["risk_level"] = own if flags.get("out_of_scope_kind") else max(fields["risk_level"], own, key=LEVEL.get)
         return fields
     if flags.get("out_of_scope_kind") or "urgent" in (flags.get("risk_level"), flags.get("urgency")):
         fields.setdefault("by_hand", "director")  # 원장에게만 보고하는 질문이다. 답장 카드는 원장이 확인한 뒤 연 것이다
@@ -324,6 +325,7 @@ class Dialogue(str):
         body.answered = sum(len(m["body"]) + 1 for m in messages if m["id"] < reopened) if reopened else 0
         left = [start for m, start in parents if divided is not None and m["id"] > divided]
         body.latest_start = max(body.answered, left[0] if left else len(body) - len(messages[-1]["body"]))
+        body.settled = body.latest_start if divided else body.answered  # 여기까지는 답했거나 이미 나눴다
         # carried: 앞 판에서 나눴지만 아직 답이 나가지 않은 질문의 (종류, 위치, 분류, 카드도 보고도 없이 끝났는지).
         # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다. 나머지를 알려 드리기로 한 질문만 남는다.
         body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {},
@@ -355,9 +357,9 @@ def open_text(body):
 
 
 def unanswered(kind, body, pieces):
-    """답을 다 받은 뒤 이어 쓴 글이면 앞의 질문 조각을 뺀다. 남는 것이 없거나 고른 종류가 사라지면 그대로 둔다."""
-    answered = getattr(body, "answered", 0)
-    left = [(job, (max(start, answered), end), fields) for job, (start, end), fields in pieces if end > answered]
+    """답을 다 받았거나 앞 판에서 이미 나눈 글의 조각을 뺀다. 남는 것이 없거나 고른 종류가 사라지면 그대로 둔다."""
+    settled = getattr(body, "settled", 0)
+    left = [(job, (max(start, settled), end), fields) for job, (start, end), fields in pieces if end > settled]
     return left if any(job == kind for job, *_ in left) else pieces
 
 
