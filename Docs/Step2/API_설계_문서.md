@@ -2029,7 +2029,7 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ④ 요청 본문 | POST `{document_id, title(1~100자), date, end_date(없으면 null), closed(기본 false)}`. closed=true는 휴원·방학처럼 원이 쉬는 날이다. |
 | ⑤ 검증·권한 | 자기 기관만. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료(대상 반이 없는 자료는 모두)를 본다. 학부모에게 staff 자료는 제외한다. 목록에서 범위 밖은 조용히 뺀다. POST·DELETE는 담임·원장만(학부모 403 FORBIDDEN_ROLE)이고, 그 자료를 볼 수 없으면 404 NOT_FOUND다. |
 | ⑥ 정상 응답 | GET 200 `{items:[…], closed_days:[date]}`. POST 201 items[] 한 항목. DELETE 204. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 날짜 생략·잘못된 날짜·from>to·end_date<date·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. |
 | ⑧ 실행 규칙 | 학부모에겐 확인한 일정만 준다. 교직원에겐 그 위에 status=active·ingest_status=succeeded인 schedule·notice에서 extract_facts로 찾은 후보(confirmed=false)를 더한다. 확인한 일정과 같은 날·같은 이름 후보, 날짜가 엇갈리던 같은 이름 후보는 뺀다(사람이 정했으므로). 같은 자료·날짜·이름으로 다시 POST하면 끝날·쉬는 날만 고친다. 자료를 새 판으로 바꾸면 새 판에 같은 날짜(끝날 포함)·이름 줄이 있는 확인한 일정만 새 판으로 옮기고, 나머지는 목록과 쉬는 날에서 빠져 다시 확인한다(반 자료로 바뀌면 쉬는 날은 옮기지 않는다). AI·임베딩은 부르지 않는다. |
 
 | 방향 | 칸 | 형식·의미 |

@@ -35,6 +35,9 @@ class CalendarOut(BaseModel):
     closed_days: list[Date]  # 조회 구간(앞 366일) 안의 원 쉬는 날: 주말·HOLIDAYS·확인한 쉬는 날(schedule.school_day 하나로 정해요)
 
 
+CLOSED_MAX_DAYS = 60  # 쉬는 날 한 건의 길이(시작·끝 포함). 연도를 잘못 적은 기간이 상담 후보·다음 등원일을 지우지 않게 해요
+
+
 class EventIn(BaseModel):
     document_id: UUID  # 이 일정이 나온 통신문·자료예요. 학부모가 일정을 누르면 이 자료를 열어요
     title: Annotated[str, Field(min_length=1, max_length=100)]
@@ -46,5 +49,7 @@ class EventIn(BaseModel):
     def ordered(self):
         if self.end_date is not None and self.end_date < self.date:
             raise ValueError("끝나는 날이 시작일보다 빨라요")
+        if self.closed and self.end_date is not None and (self.end_date - self.date).days >= CLOSED_MAX_DAYS:
+            raise ValueError(f"쉬는 날은 {CLOSED_MAX_DAYS}일까지 한 번에 적어요")
         self.title = self.title.strip()
         return self

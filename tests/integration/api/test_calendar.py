@@ -225,10 +225,14 @@ def test_confirm_event_validation_roles_and_scope(client, parent, teacher, direc
     other_class = add(calendar_backend, targets=[seed.CLASS_SUN])
     body = {"document_id": doc, "title": "행사", "date": "2026-12-18"}
     err(client.post(BASE + "/calendar/events", headers=parent, json=body), 403, "FORBIDDEN_ROLE")
-    for bad in ({"end_date": "2026-12-17"}, {"title": "  "}, {"title": "가" * 101}, {"date": "2026-02-30"}):
+    for bad in ({"end_date": "2026-12-17"}, {"title": "  "}, {"title": "가" * 101}, {"date": "2026-02-30"},
+                {"closed": True, "end_date": "2027-02-16"}, {"closed": True, "end_date": "9999-12-31"}):
         err(client.post(BASE + "/calendar/events", headers=teacher, json=body | bad), 422, "VALIDATION_FAILED")
     err(client.post(BASE + "/calendar/events", headers=teacher, json=body | {"document_id": other_class}), 404, "NOT_FOUND")
     err(client.post(BASE + "/calendar/events", headers=teacher, json=body | {"document_id": str(uuid4())}), 404, "NOT_FOUND")
+    longest = client.post(BASE + "/calendar/events", headers=teacher, json=body | {"closed": True, "end_date": "2027-02-15"})
+    assert longest.status_code == 201, longest.text  # 시작·끝 포함 60일까지는 받아요
+    assert client.delete(f"{BASE}/calendar/events/{longest.json()['event_id']}", headers=teacher).status_code == 204
     first = confirm(client, teacher, doc)
     again = confirm(client, director, doc, closed=True)  # 같은 자료·날짜·이름은 고쳐 써요
     assert again["event_id"] == first["event_id"] and again["closed"] is True
