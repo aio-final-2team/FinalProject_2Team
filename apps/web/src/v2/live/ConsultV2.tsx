@@ -110,10 +110,13 @@ export function ConsultsV2() {
   const [showPast, setShowPast] = useState(false);
   const live = q.items.filter((i) => !["rejected", "cancelled"].includes(i.req.status));
   const booked = live.filter((i) => i.booking);
-  const open = booked.filter((i) => span(i.booking!).e + 30 * MIN > now).sort((a, b) => a.booking!.period.start.localeCompare(b.booking!.period.start));
-  const past = booked.filter((i) => span(i.booking!).e + 30 * MIN <= now).sort((a, b) => b.booking!.period.start.localeCompare(a.booking!.period.start));
-  const hero = open.find((i) => day(i.booking!.period.start) === "오늘");
-  const upcoming = open.filter((i) => i !== hero);
+  const open = booked.filter((i) => span(i.booking!).e + 30 * MIN > now).sort((a, b) => span(a.booking!).s - span(b.booking!).s);
+  const past = booked.filter((i) => span(i.booking!).e + 30 * MIN <= now).sort((a, b) => span(b.booking!).s - span(a.booking!).s);
+  /* 12/24 QA: 끝난 상담이 30분 동안 맨 위 카드와 '예정'에 남아 다음 상담을 가렸다. 아직 안 끝난 것 가운데 가장 가까운 상담을 위에 두고, 끝난 것은 '방금 끝난 상담'으로 나눈다 */
+  const ended = (i: Item) => span(i.booking!).e <= now;
+  const hero = open.find((i) => !ended(i) && day(i.booking!.period.start) === "오늘");
+  const justEnded = open.filter(ended);
+  const upcoming = open.filter((i) => i !== hero && !ended(i));
   const planning = live.filter((i) => !i.booking && !i.loading && i.req.status !== "completed");
   /* 지난 2주 상담은 기록 상태를 보고 할 일로 올린다 */
   const recent = past.filter((i) => span(i.booking!).e > now - 14 * DAY);
@@ -164,6 +167,15 @@ export function ConsultsV2() {
           </section>
         )}
 
+        {justEnded.length > 0 && (
+          <section>
+            <p className="gt" style={{ marginBottom: 8 }}>방금 끝난 상담</p>
+            <div className="card flush"><div className="list">
+              {justEnded.map((i) => { const b = i.booking!; return <Row key={i.req.id} to={`/teacher/consults/${i.req.id}`} icon={Ico.doc} top={`${who(i.req.child_name)}${hm(b.expected_end_at ?? b.period.end)}에 끝남 · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
+            </div></div>
+          </section>
+        )}
+
         {upcoming.length > 0 && (
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>예정</p>
@@ -200,7 +212,7 @@ function Hero({ i, now }: { i: Item; now: number }) {
     <Link to={`/teacher/consults/${i.req.id}`} className="cs-press" style={{ display: "flex", flexDirection: "column", gap: 6, padding: 16, borderRadius: 18, background: "var(--blue-fill)", color: "#fff", boxShadow: "0 8px 20px rgba(47,91,234,.26)" }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span className="num" style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.92 }}>오늘 {hm(b.period.start)} ~ {hmShort(b.expected_end_at ?? b.period.end)}</span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, height: 24, padding: "0 9px", borderRadius: 999, background: "rgba(255,255,255,.18)", fontSize: 12.5, fontWeight: 700 }}>{video && Ico.video}{MODE[modeOf(b)]}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, height: 24, padding: "0 9px", borderRadius: 999, background: "rgba(11,31,58,.24)", fontSize: 12.5, fontWeight: 700 }}>{video && Ico.video}{MODE[modeOf(b)]}</span>
       </span>
       <span className="dp" style={{ fontWeight: 700, fontSize: 19, lineHeight: "26px" }}>{i.req.title || "상담"}</span>
       <span style={{ fontSize: 13.5, opacity: 0.92, display: "flex", alignItems: "center", gap: 8 }}>{during && <span className="cs-live" aria-hidden="true" />}{i.req.child_name ? `${i.req.child_name} 보호자 · ` : ""}{line}</span>
