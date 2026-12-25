@@ -264,7 +264,8 @@ export default function ThreadV2() {
   const escalated = d.request?.status === "escalated";
   const afterRead = !!readAt && d.messages.some((m) => m.sender_role === "parent" && m.created_at > readAt);
   const who0 = (closed && consultType && !reply) || choices.length || waitingParent ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
-  const n = d.evidence.length;
+  /* 원장님 지시는 선생님만 보는 근거라 AI가 보고 쓴 자료 수에서 뺀다 */
+  const n = d.evidence.filter((e) => e.location !== "원장님 지시").length;
   /* 12/22 성주: 맨 앞에 선생님께 지금 바라는 것 한 문장(굵게) → 왜(확인할 이유) → 어디서 하나 → 맨 아래 작게 AI가 한 일과 근거 */
   const flagged = reasons.length > 0;
   const who = judge ? "유치온 AI" : wrap || onHold ? AGENT.reply : who0;
@@ -388,7 +389,7 @@ export default function ThreadV2() {
             </div>
           )}
           {hint && <span className={memo ? "l2 src" : "l2 hint"}>{hint}</span>}
-          {(did || (reply && n > 0)) && <span className="l2 src">{did}{n > 0 && <EvidenceChips items={d.evidence} />}</span>}
+          {(did || (reply && d.evidence.length > 0)) && <span className="l2 src">{did}{d.evidence.length > 0 && <EvidenceChips items={d.evidence} />}</span>}
         </AiNote>
         {consult && sentDone && d.request?.id && (
           <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>

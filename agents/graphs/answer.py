@@ -21,7 +21,6 @@ NO_ANSWER = "자료에서 확인되지 않아 선생님 확인이 필요해요."
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 WRITE_FORMAT = "\nJSON 하나로 답한다: {\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}], \"facts\": [{\"text\": str, \"evidence\": [{\"chunk_id\": int, \"quote\": str}]}], \"no_evidence\": bool, \"conflict\": bool, \"partial\": bool, \"unanswered\": [str], \"teacher_note\": str}"
 WRITE_FORMAT += '\n보낸 알림장 인용은 {"chunk_id": null, "source": "daily_note", "note_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 기억은 사실 근거가 아니다.'
-WRITE_FORMAT += '\n원장님 지시 인용은 {"chunk_id": null, "source": "staff_instruction", "approval_id": "입력의 ID", "quote": "원문 구절"}로 적는다. 원장님이 이 질문에 정해 준 답이라 사실 근거로 쓴다.'
 WRITE_FORMAT += '\n담임 관찰 기록 인용은 {"chunk_id": null, "source": "daily_record", "record_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. quote는 원문 그대로, text는 담임 메모 말투 대신 보호자에게 보낼 말로 쓴다.'
 WRITE_FORMAT += '\n사진 속 활동 인용은 {"chunk_id": null, "source": "photo_activity", "photo_id": "입력의 UUID", "quote": "원문 구절"}로 적는다. 이 글은 반 전체가 한 활동이다. "반에서 블록 놀이를 했어요"처럼 쓰고, 이 아이가 한 행동이나 기분은 쓰지 않는다.'
 # 답보다 먼저 적는 대상 판단. 검사 AI에게만 넘기고 초안·카드에는 싣지 않는다. 아이의 반이 있는 문의에서만 쓴다.
@@ -45,8 +44,7 @@ child_info = ContextVar("child_info", default=None)
 HANDLED = "투약·귀가 요청의 처리 상태는 서버가 기록을 보고 답에 따로 적는다."
 # 문서 조각이 아닌 아이 개인 근거. card_evidence 대신 카드 초안에 남기고 이 칸들로 원 후보와 대조해요.
 PERSONAL = {"daily_note": ("note_id", "note_date"), "daily_record": ("record_id", "record_date"),
-            "care_request": ("request_id", "request_date"), "photo_activity": ("photo_id", "activity_date"),
-            "staff_instruction": ("approval_id", "instruction_date")}
+            "care_request": ("request_id", "request_date"), "photo_activity": ("photo_id", "activity_date")}
 WRITE_FORMAT += "\n입력의 asked_on은 이 질문을 받은 날이다. 질문과 자료에 나오는 오늘·내일·이번 주는 asked_on 기준 날짜로 바꿔 읽는다. 마감이 지났는지는 상황 카드의 오늘로 본다."
 
 
@@ -467,7 +465,6 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
               + "\n" + _situation_rules(who) + _audience_rule(candidates) + CHECK_FORMAT)
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."
     prompt += "\nsource=daily_record는 담임이 그 아이에 대해 남긴 관찰 기록이다. record_id와 record_date·quote를 대조하고 기록에 없는 일을 초안이 덧붙였는지 본다."
-    prompt += "\nsource=staff_instruction은 원장님이 이 질문에 남긴 지시다. approval_id·quote를 대조하고 지시에 없는 사실을 초안이 덧붙였는지 본다."
     prompt += "\nsource=photo_activity는 담임이 확인한 사진에 연결된 반 전체 활동 글이다. photo_id와 activity_date·quote를 대조한다. 반 활동을 이 아이의 행동·감정으로 바꾸거나 활동 글에 없는 식사·낮잠·건강 내용을 덧붙였으면 출처 문제로 돌려보낸다."
     if draft.get("partial"):
         prompt += ("\n부분 답변에서는 unanswered에 든 질문 항목이 고정 담임 확인 문구와 함께 남아 있으면 그 항목의 미답 자체는 누락 오류로 돌려보내지 않는다. "

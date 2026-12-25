@@ -31,15 +31,15 @@ def masked_question(req):
 def remember_answer(user, card, req, content):
     if (req["type"] != "inquiry" or card["draft"].get("no_evidence") or card["draft"].get("conflict") or card["draft"].get("note_evidence")
             or card["draft"].get("record_evidence") or card["draft"].get("care_evidence")
-            or card["draft"].get("photo_evidence") or card["draft"].get("instruction_evidence") or not embedding.enabled()):
+            or card["draft"].get("photo_evidence") or not embedding.enabled()):
         return
     if (card.get("check_result") or {}).get("note"):
         return  # 서버가 한 아이의 투약·귀가 기록을 보고 쓴 줄이 들어 있다
     with transaction() as connection:
-        # 민감한 아이 정보를 함께 물은 글의 답은 다른 가정 질문의 참고 답으로 남기지 않아요.
+        # 민감한 아이 정보를 함께 물었거나 원장님 지시를 보고 쓴 글의 답은 다른 가정 질문의 참고 답으로 남기지 않아요.
         if connection.scalar(text("""
-            SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:rid AND action='assigned'
-                           AND detail->'flags'->>'child_info' IS NOT NULL)
+            SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:rid AND (action='instructed'
+                           OR action='assigned' AND detail->'flags'->>'child_info' IS NOT NULL))
         """), {"org": user.org_id, "rid": req["id"]}):
             return
         sources = list(connection.scalars(text("""

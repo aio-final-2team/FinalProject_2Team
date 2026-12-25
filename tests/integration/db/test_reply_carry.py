@@ -8,6 +8,7 @@ from sqlalchemy import text
 from app.core import users
 from app.mock import seed
 from app.modules.cards import commands as cards
+from app.modules.documents import reply_service as reply
 from app.modules.requests import commands
 from app.modules.requests.events import record
 from tests.integration.db.test_a_decisions import decide
@@ -25,12 +26,12 @@ INSTRUCTION = "[TEST] 방학 중 돌봄은 12/28~12/31 9~16시, 12/26까지 행�
 class Planner:
     """감독 AI 대역. 실제 모델처럼 마지막 보호자 글의 업무만 나눠요."""
 
-    def __init__(self, *quotes):
-        self.quotes = quotes
+    def __init__(self, *quotes, kind="inquiry"):
+        self.quotes, self.kind = quotes, kind
 
     def json(self, system, user):
         return dict(risk_level="normal", topic_key="other", urgency="normal", intent="ask", child_info=None,
-                    out_of_scope_kind=None, items=[dict(work_type="inquiry", quote=q, risk_level="normal", intent="ask",
+                    out_of_scope_kind=None, items=[dict(work_type=self.kind, quote=q, risk_level="normal", intent="ask",
                                                         child_info=None, out_of_scope_kind=None) for q in self.quotes])
 
 
@@ -49,22 +50,30 @@ def _detail(client, cid):
 
 
 def _write(data):
-    """작성 AI 대역. 원장님 지시가 근거로 오면 그걸 인용해 답하고, 없으면 근거 없음으로 비워요."""
-    told = [c for c in data["chunks"] if c.get("source") == "staff_instruction"]
-    if not told:
-        return dict(text="", evidence=[], no_evidence=True)
-    entry = {k: told[0][k] for k in ("source", "approval_id", "instruction_date")}
-    return dict(text="[TEST] 방학 중 돌봄은 12/28~12/31 9~16시예요.", no_evidence=False,
-                evidence=[dict(entry, quote=told[0]["quote"])])
+    """작성 AI 대역. 자료에서 답을 찾지 못해 근거 없음으로 비워요."""
+    return dict(text="", evidence=[], no_evidence=True)
 
 
-def test_unanswered_question_and_instruction_survive_follow_up(db_client, seeded_db, monkeypatch):
+def _spy(monkeypatch):
+    """답 쓰기·답 검사 AI가 받은 글을 모아요."""
+    seen, answer = [], reply._Model.json
+
+    def respond(self, system, user):
+        seen.append(system + user)
+        return answer(self, system, user)
+    monkeypatch.setattr(reply._Model, "json", respond)
+    return seen
+
+
+@pytest.mark.parametrize("kind", ["inquiry", "complaint"])
+def test_unanswered_question_and_instruction_survive_follow_up(db_client, seeded_db, monkeypatch, kind):
+    upload(f"[TEST] 방학 중 돌봄 안내 {QUOTE}")
     model(monkeypatch, _write)
     with seeded_db.begin() as conn:
-        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
+        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type=kind, child_id=seed.CHILD,
                                  body=VACATION + CARE, client_request_id=str(uuid4()), trace_id="[TEST]", design="a")
     rid = req["id"]
-    run_all(seeded_db, rid, Planner(VACATION, CARE.strip()))
+    run_all(seeded_db, rid, Planner(VACATION, CARE.strip(), kind=kind))
     vacation, care = _open_cards(seeded_db, rid)
     sent = decide(db_client, vacation["id"], "edit_approve", vacation["version"],
                   edited_content={"text": "[TEST] 12/26부터 방학이에요. 돌봄은 확인해서 따로 알려 드릴게요."})
@@ -77,7 +86,8 @@ def test_unanswered_question_and_instruction_survive_follow_up(db_client, seeded
 
     asked = db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": SHOES})
     assert asked.status_code == 201, asked.text
-    run_all(seeded_db, rid, Planner(SHOES))
+    seen = _spy(monkeypatch)
+    run_all(seeded_db, rid, Planner(SHOES, kind=kind))
 
     # 돌봄 질문은 새 판에서도 할 일로 남고, 원장 지시가 그 카드에 그대로 보여요.
     carried, shoes = _open_cards(seeded_db, rid)
@@ -89,9 +99,10 @@ def test_unanswered_question_and_instruction_survive_follow_up(db_client, seeded
     assert flags[0] == flags[1]  # 옛 판의 분류(민감한 질문인지 등)를 그대로 이어 받아요
     detail = _detail(db_client, carried["id"])
     assert detail["director_instruction"]["text"] == INSTRUCTION
-    # 이어 받은 돌봄 초안은 원장님 지시를 근거로 써요(근거 칸에 '원장님 지시'로 보여요).
-    assert "12/28" in detail["card"]["draft"]["text"] and "no_evidence" not in detail["warnings"]
-    assert [e["location"] for e in detail["evidence"]] == ["원장님 지시"]
+    # 지시는 카드의 근거 칸에 '원장님 지시'로 보이기만 하고, 답을 쓰고 검사하는 AI에는 가지 않아요.
+    assert any("돌봄 되는지도요" in text_ for text_ in seen) and not any("행정실" in text_ for text_ in seen)
+    assert [(e["location"], e["quote"]) for e in detail["evidence"]] == [("원장님 지시", INSTRUCTION)]
+    assert "no_evidence" in detail["warnings"]
     assert _detail(db_client, shoes["id"])["director_instruction"] is None
 
     # 실내화 답을 보내도 돌봄 질문은 같이 닫히지 않아요.
