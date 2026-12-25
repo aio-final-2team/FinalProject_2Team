@@ -1,6 +1,6 @@
 /* 학부모 v2 화면이 같이 쓰는 데이터. 새 API 없이 지금 팀 API만 묶는다(12/22). */
 import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { api } from "@/api/client";
 import { useMyRequests, useRequest, type RequestDetail, type RequestSummary } from "@/api/requests";
 import { kstDate, kstDay } from "@/api/staff";
@@ -36,15 +36,21 @@ export async function findNote(qc: QueryClient, id: string, from: string): Promi
 
 /** 다자녀: 고른 아이 → 오늘 알림장이 온 아이 → 첫째. 고른 아이는 화면을 옮겨도 남는다 */
 const PICK = "yuchion.p2.child";
+/* 고른 아이는 한 곳에 두고 같이 본다(12/25). 화면 조각마다 따로 기억하면 홈에서 아이를 바꿔도 하원·투약 칸은 앞 아이 것으로 남는다 */
+let pickedMem: string | null = null; /* 저장소를 못 쓰는 브라우저 */
+const pickSubs = new Set<() => void>();
+const readPick = () => { try { return sessionStorage.getItem(PICK); } catch { return pickedMem; } };
+const savePick = (id: string) => { pickedMem = id; try { sessionStorage.setItem(PICK, id); } catch { /* 무시 */ } pickSubs.forEach((f) => f()); };
+const subPick = (f: () => void) => { pickSubs.add(f); return () => { pickSubs.delete(f); }; };
+
 export function useChild() {
   const me = useMe();
   const today = useNotesOn(kstDate(0));
-  const [picked, setPicked] = useState<string | null>(() => { try { return sessionStorage.getItem(PICK); } catch { return null; } });
+  const picked = useSyncExternalStore(subPick, readPick);
   const kids = me.data?.children ?? [];
   const child = kids.find((k) => k.id === picked) ?? kids.find((k) => today.data?.some((n) => n.child_id === k.id)) ?? kids[0];
   const note = today.data?.find((n) => n.child_id === child?.id);
-  const pick = (id: string) => { setPicked(id); try { sessionStorage.setItem(PICK, id); } catch { /* 무시 */ } };
-  return { me, today, kids, child, note, pick };
+  return { me, today, kids, child, note, pick: savePick };
 }
 
 /** 버스는 운행 중일 때만 쓴다. 기능이 꺼진 빌드에서는 묻지 않는다 */

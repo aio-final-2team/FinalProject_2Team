@@ -1139,3 +1139,22 @@ html.pv2-on{overscroll-behavior-y:contain}
 .pv2 .card.rlist>a.rrow:first-child:active{box-shadow:0 -4px 0 var(--press)}
 .pv2 .card.rlist>a.rrow:last-child:active{box-shadow:0 4px 0 var(--press)}
 .pv2 .card.rlist>a.rrow:only-child:active{box-shadow:0 -4px 0 var(--press),0 4px 0 var(--press)}
+
+/* 아이 고르기(12/25): 홈 파란 머리와 다른 화면이 같은 부품. 여럿이면 옆으로 밀고, 긴 이름은 줄인다. 누르는 높이 44 */
+.pv2 .kidpick{position:relative;overflow-x:auto;scrollbar-width:none;max-width:100%;flex-wrap:nowrap;padding:5px 2px;margin:-5px -2px}
+.pv2 .kidpick.hero-kids{margin-top:7px}
+.pv2 .kidpick::-webkit-scrollbar{display:none}
+.pv2 .kidpick button{position:relative;flex:none;max-width:200px}
+.pv2 .kidpick button::after{content:"";position:absolute;inset:-5px 0}
+.pv2 .kidpick button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 홈 머리는 두 화면 모두 파랑·흰 버튼이라 글자색도 같게(어두운 화면의 --now-ink는 흰 바탕에서 안 읽힌다) */
+.pv2 .kidpick.hero-kids button.on{color:#2449c9}
+
+/* 형제가 있을 때 목록 줄 맨 앞의 아이 이름(12/25): 길면 이름만 줄이고 상태와 날짜는 그대로 둔다 */
+.pv2 .rkid{display:inline-flex;gap:4px;flex:0 1 auto;min-width:0;max-width:9em;font-size:13px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.pv2 .rkid>span{overflow:hidden;text-overflow:ellipsis}
+.pv2 .rkid~.rstat,.pv2 .rkid~.stc{flex:none}
+.pv2 .rmeta.wrap{flex-wrap:wrap;row-gap:0}
+/* 이름이 붙으면 날짜는 아랫줄로. 줄이 점으로 시작하지 않게 */
+.pv2 .rmeta.wrap .rkid~.rwhen:last-child{flex-basis:100%}
+.pv2 .rmeta.wrap .rkid~.rwhen .rdot{display:none}

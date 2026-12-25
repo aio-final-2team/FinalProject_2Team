@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useChild } from "@/v2/parent/data";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
@@ -44,8 +44,9 @@ const fetchAllMyRequests = async () => {
 
 export function ParentBusPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/v1/me") });
-  const [selectedId, setSelectedId] = useState<string>();
-  const selected = me.data?.children.find((child) => child.id === selectedId) ?? me.data?.children[0];
+  /* 고른 아이는 홈·앨범과 같이 쓴다(12/25) */
+  const { child: picked, pick: setSelectedId } = useChild();
+  const selected = me.data?.children.find((child) => child.id === picked?.id) ?? me.data?.children[0];
   const bus = useQuery({
     queryKey: ["parent-bus", selected?.id],
     queryFn: () => api<BusState>(`/api/v1/children/${selected!.id}/bus`),

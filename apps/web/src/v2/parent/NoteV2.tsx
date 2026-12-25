@@ -11,6 +11,7 @@ import { itemLabel, nameI, noMd, type DailyNote, type NoteItem } from "@/domain/
 import { BackTop, useBackTo } from "./ParentV2Layout";
 import { hm, md, useChild, useMealPhoto, useNotesOn } from "./data";
 import { BState } from "./BState";
+import { KidPick } from "./KidPick";
 
 const ORDER = ["day", "child", "medication", "pickup", "inquiry", "meal", "supplies"];
 /* 목록에 없는 줄 종류는 맨 위가 아니라 맨 아래로(indexOf가 -1이면 맨 위로 올라간다) */
@@ -34,6 +35,7 @@ export default function NoteV2() {
     <>
       <BackTop {...back} title={`${date ? md(date) : ""} 알림장`} sub={note ? `${child?.display_name ?? ""} · 선생님 · ${hm(note.sent_at)}` : undefined} />
       <main className="body">
+        <KidPick disabled={check.isPending} onPick={() => check.reset()} />
         {notes.isPending ? <div className="skel" style={{ height: 240 }} /> : notes.isError ? (
           <BState face="sorry"><h3>알림장을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => notes.refetch()}>다시 불러오기</button></BState>
         ) : !note ? (
@@ -41,7 +43,7 @@ export default function NoteV2() {
         ) : (
           <>
             {/* #681 9번: 알림장 사진을 모두 보이고, 누르면 크게 본다(넘겨 보기·Esc 닫기) */}
-            {!!note.photos?.length && <NotePhotos photos={note.photos} />}
+            {!!note.photos?.length && <NotePhotos key={note.id} photos={note.photos} />}
             <article className="card" style={{ gap: 12 }}>
               {items.map((i, k) => (
                 <div key={k} className="nsec">

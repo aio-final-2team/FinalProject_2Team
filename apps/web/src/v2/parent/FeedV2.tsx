@@ -19,6 +19,7 @@ import { PostActions } from "./PostActions";
 import { Ic } from "./ParentV2Layout";
 import { useChild, when } from "./data";
 import { BState } from "./BState";
+import { KidPick } from "./KidPick";
 
 type FeedTab = "class" | "meetup" | "org" | "neighborhood";
 /* 12/22 성주: 놓친 이야기는 뺌, 반 모임은 글 목록 위 접기 대신 따로 칸. 반 모임·동네는 팀 화면처럼 선택 기능이 켜졌을 때만 */
@@ -36,6 +37,9 @@ export default function FeedV2() {
   const [params, setParams] = useSearchParams();
   const tab = (FEED_TABS.find((t) => t.key === params.get("tab"))?.key ?? "class") as FeedTab;
   const classLane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
+  const [seenRooms, setSeenRooms] = useState<string[]>([]);
+  const rooms = classLane && !seenRooms.includes(classLane.id) ? [...seenRooms, classLane.id] : seenRooms;
+  if (tab === "meetup" && rooms !== seenRooms) setSeenRooms(rooms);
   const orgLane = user ? { kind: "org" as const, id: user.org_id } : undefined;
   const posts = usePosts(tab === "class" ? classLane : tab === "org" ? orgLane : undefined);
   /* 12/24 #740 새 글이 1분 넘게 안 뜨던 것: 피드를 보는 동안 30초마다, 창으로 돌아올 때 다시 읽는다(읽기만, AI 호출 없음) */
@@ -61,12 +65,13 @@ export default function FeedV2() {
   const q = tab === "neighborhood" ? hood : posts;
   /* 보고 있는 동안 새로 온 글만 위에서 들어온다. 칸을 처음 열 때 있던 글은 그대로 */
   const seen = useRef<{ tab: string; ids: Set<string> } | null>(null);
-  const isNew = (id: string) => seen.current?.tab === tab && !seen.current.ids.has(id);
+  const seenKey = `${tab}|${tab === "class" ? classLane?.id : ""}`;
+  const isNew = (id: string) => seen.current?.tab === seenKey && !seen.current.ids.has(id);
   useEffect(() => {
     if (!rows.length) return;
-    const t = window.setTimeout(() => { seen.current = { tab, ids: new Set(rows.map((r) => r.id)) }; }, 600);
+    const t = window.setTimeout(() => { seen.current = { tab: seenKey, ids: new Set(rows.map((r) => r.id)) }; }, 600);
     return () => window.clearTimeout(t);
-  }, [tab, rows]);
+  }, [seenKey, rows]);
 
   return (
     <>
@@ -80,12 +85,15 @@ export default function FeedV2() {
         </div>
       </header>
       <main className="body">
+        {/* 우리 반 소식·모임은 고른 아이의 반 것이다. 형제가 같은 반이면 바꿔도 같아서 두지 않는다 */}
+        {(tab === "class" || tab === "meetup") && new Set(kids.map((k) => k.classroom_id)).size > 1 && <KidPick />}
         <div className="chips" role="tablist" aria-label="소식 고르기">
           {FEED_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`chip${tab === t.key ? " on" : ""}`} onClick={() => setParams({ tab: t.key }, { replace: true })}>{t.label}</button>)}
         </div>
 
         {tab === "meetup" ? (
-          classLane ? <div className="teamfit"><ClassCommunity key={classLane.id} classroomId={classLane.id} viewerId={user?.id} only="meetups" /></div> : null
+          /* 형제 반을 오가도 쓰던 모임 글이 지워지지 않게, 연 반은 가려만 둔다 */
+          rooms.map((id) => <div key={id} className="teamfit" hidden={id !== classLane?.id}><ClassCommunity classroomId={id} viewerId={user?.id} only="meetups" /></div>)
         ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError ? (
           <BState face="sorry"><h3>소식을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></BState>
         ) : !rows.length ? (

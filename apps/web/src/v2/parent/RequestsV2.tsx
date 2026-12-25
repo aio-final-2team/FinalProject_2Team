@@ -8,7 +8,7 @@ import { Ic, Top, useBackTo } from "./ParentV2Layout";
 import { useBookedConsults, useTodayRequests, when } from "./data";
 import { term } from "@/domain/wording";
 import { noMd } from "@/domain/notes";
-import { ConsultLine, ReqLine, statusKind, typeIcon } from "./Todo";
+import { ConsultLine, KidName, ReqLine, statusKind, typeIcon } from "./Todo";
 import { BState } from "./BState";
 import { useWide } from "./motion";
 
@@ -104,7 +104,7 @@ export function RequestsV2() {
                   {(more.mine ? mine : mine.slice(0, MINE_N)).map((r) => (
                     <Link key={r.id} className={`rrow${sel === r.id ? " picked" : ""}`} to={href(r)} onClick={(e) => pick(e, r)} aria-current={sel === r.id ? "true" : undefined}>
                       <span className="ric act" aria-hidden="true">{typeIcon(r.type)}</span>
-                      <span className="rmain"><span className="rwhen">{term(r.next_action!)} · {when(r.updated_at)}</span><b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b></span>
+                      <span className="rmain"><span className="rmeta wrap"><KidName r={r} /><span className="rwhen">{term(r.next_action!)}</span><span className="rwhen"><span className="rdot">· </span>{when(r.updated_at)}</span></span><b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b></span>
                       <span className="rgo">대화 열기</span>
                     </Link>
                   ))}

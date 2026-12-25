@@ -16,10 +16,11 @@ import { Ic } from "./ParentV2Layout";
 import { HomeSchedule, TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
+import { KidPick } from "./KidPick";
 import { teacherPhotosOn } from "./teacherPhotos";
 
 export default function HomeV2() {
-  const { me, today, kids, child, note, pick } = useChild();
+  const { me, today, child, note } = useChild();
   const { reqs, consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
@@ -44,11 +45,7 @@ export default function HomeV2() {
           </div>
           <h1>{child ? `${nameI(child.display_name)}의 오늘` : "오늘"}</h1>
           <p>{[room, dateLabel(kstDate(0))].filter(Boolean).join(" · ")}</p>
-          {kids.length > 1 && (
-            <div className="hero-kids" role="group" aria-label="아이 고르기">
-              {kids.map((k) => <button key={k.id} type="button" className={child?.id === k.id ? "on" : ""} aria-pressed={child?.id === k.id} onClick={() => pick(k.id)}>{k.display_name}</button>)}
-            </div>
-          )}
+          <KidPick hero />
         </div>
       </header>
 

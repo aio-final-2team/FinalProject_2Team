@@ -45,6 +45,15 @@ export function StatusChip({ r, label }: { r: RequestSummary; label?: string }) 
 const TYPE_IC: Record<string, keyof typeof Ic> = { inquiry: "tInquiry", consultation: "tConsult", complaint: "tComplaint", medication: "tMed", pickup: "tPickup" };
 export const typeIcon = (type: string) => Ic[TYPE_IC[type] ?? "tInquiry"];
 
+/* 긴 이름은 글자 수로 줄인다. 폭으로만 줄이면 말줄임표와 점 사이가 벌어진다 */
+const shortName = (n: string) => ([...n].length > 6 ? `${[...n].slice(0, 5).join("")}…` : n);
+
+/** 누구의 요청인지(12/25). 아이가 둘 이상일 때만, 서버가 준 이름 그대로. 이름이 없으면 쓰지 않는다 */
+export function KidName({ r }: { r: RequestSummary }) {
+  const { kids } = useChild();
+  return kids.length > 1 && r.child_name ? <span className="rkid"><span title={r.child_name}>{shortName(r.child_name)}</span> ·</span> : null;
+}
+
 /** 상담 한 줄: 확정된 상담 옆의 날짜는 처리한 때가 아니라 상담 시각이다(12/25). 시각을 모르면 날짜를 쓰지 않는다 */
 export function ConsultLine({ start, over, showWhen, ...p }: Parameters<typeof ReqLine>[0] & { start: string | null; over: boolean }) {
   const at = start ?? consultStart(p.r);
@@ -61,13 +70,13 @@ export function ReqLine({ r, to, showWhen = true, note, label, sel, onPick }: { 
       <span className="rmain">
         {me ? (
           <>
-            <span className="rmeta"><StatusChip r={r} /></span>
+            <span className="rmeta"><KidName r={r} /><StatusChip r={r} /></span>
             <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
             {showWhen && <span className="rwhen">{when(r.updated_at)}</span>}
           </>
         ) : (
           <>
-            <span className="rmeta"><StatusChip r={r} label={label} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}{note && <span className="rwhen">· {note}</span>}</span>
+            <span className="rmeta"><KidName r={r} /><StatusChip r={r} label={label} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}{note && <span className="rwhen">· {note}</span>}</span>
             <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
           </>
         )}
@@ -101,7 +110,8 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
     return active.length ? active : list;
   };
   const groups = new Map<string, RequestSummary[]>();
-  for (const r of acts) { const k = `${r.type}|${r.next_action}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
+  /* 형제가 있으면 아이별로 묶는다: 한 줄에 두 아이 일이 섞이지 않게 */
+  for (const r of acts) { const k = `${r.type}|${r.next_action}|${many ? r.child_id ?? r.child_name ?? "" : ""}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
   /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
   if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return (
@@ -136,7 +146,7 @@ function TodoRow({ rs }: { rs: RequestSummary[] }) {
     <Link className="rrow" to={to}>
       <span className="ric act" aria-hidden="true">{typeIcon(r.type)}</span>
       <span className="rmain">
-        <span className="rmeta"><StatusChip r={r} /></span>
+        <span className="rmeta"><KidName r={r} /><StatusChip r={r} /></span>
         <b>{many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
       </span>
       {many && <span className="cnt" aria-hidden="true">{rs.length}</span>}

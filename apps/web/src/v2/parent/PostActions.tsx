@@ -2,15 +2,22 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { useSession } from "@/app/session";
 import { when } from "./data";
 
 type Engagement = { like_count: number; liked_by_me: boolean; comment_count: number };
 type Comment = { id: string; body: string; author_label: string; created_at: string; can_delete: boolean };
 
+const drafts = new Map<string, string>();
+
 export function PostActions({ postId, like, liked, comment }: { postId: string; like: number; liked: boolean; comment: number }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
+  /* 형제 반을 오가도 쓰던 댓글이 남게 글마다 적어 둔다(다른 계정에는 보이지 않게 계정별로) */
+  const { user } = useSession();
+  const slot = `${user?.id}|${postId}`;
+  const [open, setOpen] = useState(() => drafts.has(slot));
+  const [text, setDraft] = useState(() => drafts.get(slot) ?? "");
+  const setText = (t: string) => { if (t) drafts.set(slot, t); else drafts.delete(slot); setDraft(t); };
   const key = ["feed", "comments", postId];
   const url = `/api/v1/posts/${encodeURIComponent(postId)}`;
   const apply = (e: Partial<Engagement>) => qc.setQueriesData<{ id: string }[]>({ queryKey: ["feed", "posts"] }, (ps) => ps?.map((p) => (p.id === postId ? { ...p, ...e } : p)));
