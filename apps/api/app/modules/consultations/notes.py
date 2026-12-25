@@ -102,29 +102,39 @@ def edit(user, booking_id, *, for_upload=False):
                 enqueue(connection, user.org_id, booking_id, note_id=note["id"])
 
 
+def continuing(note_id):
+    """이어 녹음한 뒷부분을 정리할 차례인 기록인지 읽어요."""
+    with transaction() as connection:
+        return connection.scalar(text("SELECT ai_original ? 'adding' FROM consultation_notes WHERE id=:id"), {"id": note_id})
+
+
 def claim(note_id):
     with transaction() as connection:
-        if store.started_design(connection, "consult_summary", note_id) == "a":
+        # 이어 녹음한 뒷부분은 앞부분 초안을 둔 채로 처리한다. 감독은 앞부분에서 이미 끝난 업무라 다시 부르지 않는다.
+        row = connection.execute(text("""
+            UPDATE consultation_notes SET ai_original=jsonb_set(ai_original,'{adding}','"processing"'),updated_at=now()
+            WHERE id=:id AND ai_original->>'adding'='pending' RETURNING *
+        """), {"id": note_id}).mappings().one_or_none()
+        if row is None and store.started_design(connection, "consult_summary", note_id) == "a":
             return None  # 재전달도 감독 선점 경로만 쓴다.
-        row = connection.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() "
-                                      "WHERE id=:id AND status='pending' RETURNING *"),
-                                 {"id": note_id}).mappings().one_or_none()
+        row = row or connection.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() "
+                                             "WHERE id=:id AND status='pending' RETURNING *"),
+                                        {"id": note_id}).mappings().one_or_none()
         if not row:
             return None
         context = audit.legacy_context(connection, row)
         return dict(row, **context) if context else dict(row, child_id=audit.legacy_child(connection, row))
 
 
-def finish(note_id, *, pending=False, **changes):
+def finish(note, **changes):
+    """음성 경로는 올릴 때마다 새로 생겨요. 맡은 음성이 바뀌었으면 늦게 끝난 옛 작업이라 저장하지 않아요."""
     with transaction() as connection:
-        if pending and store.started_design(connection, "consult_summary", note_id) == "a":
-            return
         connection.execute(text("""
             UPDATE consultation_notes SET status=:status,ai_original=CAST(:ai_original AS jsonb),
               drafted_at=CASE WHEN :status='draft' THEN now() END,
               content=CAST(:content AS jsonb),failure_reason=:failure_reason,updated_at=now()
-            WHERE id=:id AND status=:previous
-        """), {"id": note_id, "previous": "pending" if pending else "processing",
+            WHERE id=:id AND audio_path=:audio_path AND (status='processing' OR ai_original->>'adding'='processing')
+        """), {"id": note["id"], "audio_path": note["audio_path"],
                **{k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in changes.items()}})
 
 

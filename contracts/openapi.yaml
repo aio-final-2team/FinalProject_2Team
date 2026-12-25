@@ -7804,7 +7804,7 @@ paths:
       - 상담 기록
       summary: 상담 음성 분석 접수 (FR-18)
       description: mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로
-        올려요
+        올려요. 초안이 있는 상담에 다시 올리면 앞 대본에 이어 붙여 요약을 다시 만들어요
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -9097,6 +9097,22 @@ components:
           - type: 'null'
           title: Requested Mode
           description: 상담 신청 때 보호자가 고른 방식. 고르지 않았거나 상담이 아니면 null
+        cancellations:
+          items:
+            $ref: '#/components/schemas/CancellationOut'
+          type: array
+          title: Cancellations
+          description: 이 상담의 취소·시간 바꾸기 기록(원래 시간·이유·누가). 상담이 아니면 빈 목록
+        parent_wish:
+          anyOf:
+          - $ref: '#/components/schemas/ParentWish'
+          - type: 'null'
+          description: 보호자가 '맞는 시간이 없어요'로 마지막에 적은 희망 글. 없으면 null
+        previous_request:
+          anyOf:
+          - $ref: '#/components/schemas/PreviousRequest'
+          - type: 'null'
+          description: 보호자가 끝난 요청을 이어서 새로 보냈을 때 그 앞 요청(같은 반일 때만). 없으면 null
         rule:
           anyOf:
           - $ref: '#/components/schemas/RuleView'
@@ -13815,6 +13831,20 @@ components:
       - chosen_at
       - hold_expires_at
       title: ParentChoice
+    ParentWish:
+      properties:
+        text:
+          type: string
+          title: Text
+        at:
+          type: string
+          format: date-time
+          title: At
+      type: object
+      required:
+      - text
+      - at
+      title: ParentWish
     Period:
       properties:
         start:
@@ -14132,6 +14162,60 @@ components:
       - photos
       - share_neighborhood
       title: PostView
+    PreviousRequest:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        type:
+          type: string
+          enum:
+          - inquiry
+          - consultation
+          - complaint
+          - medication
+          - pickup
+          title: Type
+        title:
+          type: string
+          title: Title
+        body:
+          type: string
+          title: Body
+        status:
+          type: string
+          enum:
+          - received
+          - classified
+          - needs_info
+          - assigned
+          - awaiting_review
+          - approved
+          - sent_or_booked
+          - completed
+          - on_hold
+          - escalated
+          - rejected
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        cancellations:
+          items:
+            $ref: '#/components/schemas/CancellationOut'
+          type: array
+          title: Cancellations
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - body
+      - status
+      - created_at
+      title: PreviousRequest
     Processing:
       properties:
         status:

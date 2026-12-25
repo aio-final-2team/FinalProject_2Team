@@ -67,16 +67,23 @@ def edit(user, booking_id, *, for_upload=False):
 def claim(note_id):
     with store._lock:
         note = next((n for n in store.state().consultation_notes.values() if n["id"] == note_id), None)
-        if note is None or note["status"] != "pending":
+        if note is None:
             return None
-        note.update(status="processing", updated_at=datetime.now(KST))
+        if (note["ai_original"] or {}).get("adding") == "pending":
+            note["ai_original"]["adding"] = "processing"
+        elif note["status"] == "pending":
+            note["status"] = "processing"
+        else:
+            return None
+        note["updated_at"] = datetime.now(KST)
         return deepcopy(note)
 
 
-def finish(note_id, *, pending=False, **changes):
+def finish(claimed, **changes):
     with store._lock:
-        note = next((n for n in store.state().consultation_notes.values() if n["id"] == note_id), None)
-        if note and note["status"] == ("pending" if pending else "processing"):
+        note = next((n for n in store.state().consultation_notes.values()
+                     if (n["id"], n["audio_path"]) == (claimed["id"], claimed["audio_path"])), None)
+        if note and "processing" in (note["status"], (note["ai_original"] or {}).get("adding")):
             note.update(deepcopy(changes), updated_at=datetime.now(KST))
 
 

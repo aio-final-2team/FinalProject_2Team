@@ -9,7 +9,7 @@ from pydantic import Field
 from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
-from app.api.schemas.requests import (ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
+from app.api.schemas.requests import (CancellationOut, ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
                                       RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE)
 from app.api.schemas.actions import CardKind, NoteLine
 
@@ -246,6 +246,21 @@ class EventView(BaseModel):
     created_at: datetime
 
 
+class ParentWish(BaseModel):
+    text: str
+    at: datetime
+
+
+class PreviousRequest(BaseModel):
+    id: UUID
+    type: RequestType
+    title: str
+    body: str
+    status: RequestStatus
+    created_at: datetime
+    cancellations: list[CancellationOut] = Field(default_factory=list)
+
+
 class CardDetail(BaseModel):
     card: CardView
     request: StaffRequest | None
@@ -254,6 +269,12 @@ class CardDetail(BaseModel):
     warnings: list[str]
     parent_choices: list[ParentChoice]
     requested_mode: ConsultMode | None = Field(default=None, description="상담 신청 때 보호자가 고른 방식. 고르지 않았거나 상담이 아니면 null")
+    cancellations: list[CancellationOut] = Field(
+        default_factory=list, description="이 상담의 취소·시간 바꾸기 기록(원래 시간·이유·누가). 상담이 아니면 빈 목록")
+    parent_wish: ParentWish | None = Field(
+        default=None, description="보호자가 '맞는 시간이 없어요'로 마지막에 적은 희망 글. 없으면 null")
+    previous_request: PreviousRequest | None = Field(
+        default=None, description="보호자가 끝난 요청을 이어서 새로 보냈을 때 그 앞 요청(같은 반일 때만). 없으면 null")
     rule: RuleView | None
     director_instruction: InstructionView | None = Field(
         description="같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.",

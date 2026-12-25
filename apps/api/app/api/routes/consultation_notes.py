@@ -18,7 +18,8 @@ router = APIRouter(tags=["상담 기록"])
 
 @router.post("/consultations/{booking_id}/recordings", status_code=202, response_model=ConsultationNoteOut,
              responses=errors(401, 403, 404, 409, 422), summary="상담 음성 분석 접수 (FR-18)",
-             description="mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로 올려요")
+             description="mp3·m4a·wav·webm 음성 1개. 화상 상담 중 녹음한 것은 화면이 webm(크롬·안드로이드)이나 m4a(사파리)로 올려요. "
+                         "초안이 있는 상담에 다시 올리면 앞 대본에 이어 붙여 요약을 다시 만들어요")
 async def recording(booking_id: UUID, background_tasks: BackgroundTasks,
                     file: list[UploadFile] = File(..., min_length=1, max_length=1),
                     user: CurrentUser = Depends(current_user)):
