@@ -167,8 +167,10 @@ def _request(conn, event, *, lock=False):
         WHERE (status='rejected' AND NOT decided OR promise_sent AND promised) AND EXISTS (
             SELECT FROM request_messages m WHERE m.org_id=:org AND m.request_id=:id AND m.id>last.first_version
               AND m.id<:latest AND m.sender_id IS DISTINCT FROM :parent)
-          AND NOT EXISTS (  -- 뒤 판의 카드가 그 원문까지 맡았으면 그 카드만 본다
-            SELECT FROM agent_dispatch x WHERE x.org_id=:org AND x.incident_id=:id AND x.seq IS NOT NULL
+          AND NOT EXISTS (  -- 뒤 판의 답장 카드가 그 원문까지 맡았으면 그 카드만 본다. 초안을 쓰다 멈춘 판은 카드가 없다
+            SELECT FROM agent_dispatch x JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(x.org_id,x.id)
+              AND y.kind='reply_draft' AND y.card_id IS NOT NULL
+            WHERE x.org_id=:org AND x.incident_id=:id AND x.seq IS NOT NULL AND x.work_type=last.work_type
               AND x.input_version>last.input_version AND x.input_version<:latest
               AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end)
         ORDER BY evidence_start

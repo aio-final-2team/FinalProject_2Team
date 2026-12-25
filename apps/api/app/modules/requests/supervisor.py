@@ -117,13 +117,22 @@ def with_carried(kind, body, whole, pieces):
     if not carried or whole.get("urgency") == "urgent":
         return pieces
     fresh = body.fresh
-    kept = [(job, (max(start, fresh), end), dict(fields)) for job, (start, end), fields in pieces if end > fresh]
+    kept = [(job, (max(start, fresh), end), _moved(fields, max(0, fresh - start))) for job, (start, end), fields in pieces if end > fresh]
     if not kept and body[fresh:].strip():
         kept = [(kind, (fresh, len(body)), dict(whole))]
     whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
     # 옛 판에서 정한 분류(민감한 질문인지·위험 등)를 그대로 이어 받는다.
-    old = [(job, span, {**validate_proposal(job, body[slice(*span)], {}), **flags}) for job, span, flags in carried]
+    # AI가 민감하지 않다고 답한 기록이 없는 문의는 민감한 것으로 보고 AI에 보내지 않는다.
+    old = [(job, span, {**validate_proposal(job, body[slice(*span)], {}),
+                        **({"child_info": "other"} if job == "inquiry" else {}), **flags}) for job, span, flags in carried]
     return sorted([*old, *kept], key=lambda piece: piece[1][0])
+
+
+def _moved(fields, cut):
+    """항목의 앞을 잘라 낸 만큼 투약·귀가 값의 위치도 옮긴다."""
+    if "care_spans" not in fields:
+        return dict(fields)
+    return dict(fields, care_spans=[(a - cut, b - cut) for a, b in fields["care_spans"] if a >= cut])
 
 
 def _split_items(kind, body, model):

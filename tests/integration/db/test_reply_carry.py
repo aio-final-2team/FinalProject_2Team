@@ -306,6 +306,50 @@ def test_carried_question_keeps_flags_when_report_is_recorded(db_client, seeded_
                            ) == dict(first, child_info="other")
 
 
+@pytest.mark.parametrize("start", ["promised", "half"])
+@pytest.mark.parametrize("last", [Planner("[TEST] 도시락도 싸나요?"), Thanks(THANKS)], ids=["question", "thanks"])
+def test_open_question_survives_a_message_sent_while_drafting(db_client, seeded_db, monkeypatch, request, start, last):
+    """이어 쓴 글의 초안을 쓰는 사이 또 써서 그 판이 카드 없이 끝나도, 앞의 약속·답 안 한 질문은 새 카드로 이어져요."""
+    if start == "promised":
+        rid, old = request.getfixturevalue("promised")
+    else:
+        upload(f"[TEST] 방학 중 돌봄 안내 {QUOTE}")
+        model(monkeypatch, _write)
+        rid, old = _half_answered(db_client, seeded_db)
+    write, sent = reply._Model.json, []
+
+    def write_late(self, system, user):
+        if not sent:
+            sent.append(db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
+                                       json={"body": last.quotes[0]}).status_code)
+        return write(self, system, user)
+    monkeypatch.setattr(reply._Model, "json", write_late)
+    _say(db_client, seeded_db, rid, Planner(SHOES))
+    assert sent == [201] and not _open_cards(seeded_db, rid)
+    run_all(seeded_db, rid, last)
+    assert _span(_open_cards(seeded_db, rid)[0]) == _span(old)
+
+
+@pytest.mark.parametrize("missing", ["{flags}", "{flags,child_info}"], ids=["no-record", "old-record"])
+def test_carried_question_without_a_record_is_kept_from_ai(db_client, seeded_db, monkeypatch, missing):
+    """AI가 민감하지 않다고 답한 기록이 없는 질문은 이어 받을 때도 민감한 것으로 보고, 답 쓰는 AI에 보내지 않아요."""
+    upload(f"[TEST] 방학 중 돌봄 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    rid, care = _half_answered(db_client, seeded_db)
+    with seeded_db.begin() as conn:
+        conn.execute(text("""UPDATE events SET detail=detail #- CAST(:missing AS text[]) WHERE request_id=:rid
+                             AND action='assigned' AND detail->>'dispatch_id'=:key"""),
+                     dict(missing=missing, rid=rid, key=str(care["dispatch_id"])))
+    seen = _spy(monkeypatch)
+    _say(db_client, seeded_db, rid, Planner(SHOES))
+    carried, _ = _open_cards(seeded_db, rid)
+    assert _span(carried) == _span(care) and seen and not any("돌봄 되는지도요" in text_ for text_ in seen)
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("""SELECT detail->'flags'->>'child_info' FROM events WHERE request_id=:rid
+                                   AND action='assigned' AND detail->>'dispatch_id'=:key"""),
+                           dict(rid=rid, key=str(carried["dispatch_id"]))) == "other"
+
+
 @pytest.mark.parametrize("told", [False, True], ids=["plain", "instructed"])
 def test_answer_after_instruction_is_not_saved_for_other_families(db_client, seeded_db, monkeypatch, told):
     """원장님 지시를 보고 쓴 답은 다른 가정 질문의 참고 답으로 저장하지 않아요. 지시가 없으면 전처럼 저장해요."""
