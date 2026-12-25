@@ -273,6 +273,39 @@ def test_urgent_fee_item_does_not_become_director_reply_in_mixed_items():
     assert not any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in pieces)
 
 
+def test_unseen_carried_urgent_clears_fee_route_in_both_split_paths():
+    from types import SimpleNamespace
+
+    old, fresh = "[TEST] 아이가 계속 토해요.", "[TEST] 환불해 주세요."
+    messages = [dict(id=1, sender_role="parent", body=old), dict(id=2, sender_role="parent", body=fresh)]
+    carried = [
+        dict(work_type="inquiry", evidence_start=0, evidence_end=len(old), promised=False, unfinished=True,
+             flags={"urgency": "urgent", "risk_level": "urgent"}),
+        dict(work_type="consultation", evidence_start=0, evidence_end=len(old), promised=False, unfinished=True,
+             flags={"fee_report": True}),
+    ]
+    body = supervisor.Dialogue(messages, carried=carried, divided=1)
+    proposal = {"topic_key": "fee", "out_of_scope_kind": "payment", "urgency": "normal", "items": [
+        {"work_type": "inquiry", "quote": fresh, "topic_key": "other", "urgency": "normal",
+         "out_of_scope_kind": None},
+    ]}
+
+    whole, pieces = requests.mixed_items("inquiry", body, proposal)
+    pieces = supervisor.with_carried("inquiry", body, whole, pieces)
+    cases = [
+        (whole, pieces),
+        supervisor.classify_items("inquiry", body, SimpleNamespace(json=lambda *_: proposal)),
+    ]
+    for whole, pieces in cases:
+        assert whole["urgency"] == "urgent"
+        assert not whole.get("by_hand") == "fee" and not whole.get("fee_report")
+        assert not any(fields.get("by_hand") == "fee" or fields.get("fee_report")
+                       for _, _, fields in pieces)
+        assert pieces[0][1] == (0, len(body))
+        consultation = next(fields for job, _, fields in pieces if job == "consultation")
+        assert consultation["by_hand"] == "urgent" and "fee_report" not in consultation
+
+
 def test_care_values_stay_in_place_when_an_answered_question_is_cut_off():
     """약속한 질문을 이으며 이미 답한 앞 글을 잘라 내도, 투약 값의 위치는 남은 글에서 같은 말을 가리킨다."""
     asked, medicine = "[TEST] 실내화 챙기나요?", "해열제 5ml 먹여 주세요."

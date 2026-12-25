@@ -193,10 +193,16 @@ def with_carried(kind, body, whole, pieces):
         return pieces
     _raise_risk(whole, [flags for *_, flags, unfinished in carried if unfinished and flags.get("by_hand") != "urgent"])
     if whole.get("urgency") == "urgent":
+        for fields in (whole, *(fields for _, _, fields in pieces)):
+            if fields.get("by_hand") == "fee":
+                fields.pop("by_hand")
+            fields.pop("fee_report", None)
         others = [(job, span, fields) for job, span, fields in pieces if job != kind and not fields["out_of_scope_kind"]]
         others += [(job, span, _inherited(job, body[slice(*span)], flags, whole, unfinished))
                    for job, span, flags, unfinished in carried if job not in (kind, *RECLASSIFY_TYPES)]
-        return [(kind, (0, len(body)), whole), *((job, span, dict(f, by_hand="urgent", intent="ask")) for job, span, f in others)]
+        return [(kind, (0, len(body)), whole), *((job, span, dict(
+            {key: value for key, value in fields.items() if key != "fee_report"},
+            by_hand="urgent", intent="ask")) for job, span, fields in others)]
     first = body.latest_start
     if whole.get("risk_level") == "uncertain":  # 판단 필요는 접수 전체의 보내기를 막는다. 카드마다 까닭이 보이게 새 항목에도 남긴다
         pieces = [(job, span, fields if fields["out_of_scope_kind"] else dict(fields, risk_level="uncertain")) for job, span, fields in pieces]
