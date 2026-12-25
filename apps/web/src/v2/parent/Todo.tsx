@@ -12,7 +12,7 @@ import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
 import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
-import { useChild, useTodayRequests, when } from "./data";
+import { consultStart, useChild, useTodayRequests, when } from "./data";
 import { BState } from "./BState";
 
 export type StatusKind = "me" | "wait" | "done" | "off";
@@ -45,8 +45,15 @@ export function StatusChip({ r, label }: { r: RequestSummary; label?: string }) 
 const TYPE_IC: Record<string, keyof typeof Ic> = { inquiry: "tInquiry", consultation: "tConsult", complaint: "tComplaint", medication: "tMed", pickup: "tPickup" };
 export const typeIcon = (type: string) => Ic[TYPE_IC[type] ?? "tInquiry"];
 
+/** 상담 한 줄: 확정된 상담 옆의 날짜는 처리한 때가 아니라 상담 시각이다(12/25). 시각을 모르면 날짜를 쓰지 않는다 */
+export function ConsultLine({ start, over, showWhen, ...p }: Parameters<typeof ReqLine>[0] & { start: string | null; over: boolean }) {
+  const at = start ?? consultStart(p.r);
+  const fixed = p.r.status === "sent_or_booked" || p.r.status === "completed";
+  return <ReqLine {...p} showWhen={!fixed && showWhen} note={fixed && at ? when(at) : undefined} label={over ? "지난 상담" : undefined} />;
+}
+
 /** 요청 한 줄: 종류 아이콘 · 상태 칩 · 시각 · 제목(두 줄까지) */
-export function ReqLine({ r, to, showWhen = true, note, sel, onPick }: { r: RequestSummary; to?: string; showWhen?: boolean; note?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
+export function ReqLine({ r, to, showWhen = true, note, label, sel, onPick }: { r: RequestSummary; to?: string; showWhen?: boolean; note?: string; label?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
   const me = statusKind(r) === "me";
   return (
     <Link className={`rrow${sel ? " picked" : ""}`} to={to ?? `/parent/requests/${r.id}`} onClick={onPick} aria-current={sel ? "true" : undefined}>
@@ -60,7 +67,7 @@ export function ReqLine({ r, to, showWhen = true, note, sel, onPick }: { r: Requ
           </>
         ) : (
           <>
-            <span className="rmeta"><StatusChip r={r} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}{note && <span className="rwhen">· {note}</span>}</span>
+            <span className="rmeta"><StatusChip r={r} label={label} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}{note && <span className="rwhen">· {note}</span>}</span>
             <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
           </>
         )}

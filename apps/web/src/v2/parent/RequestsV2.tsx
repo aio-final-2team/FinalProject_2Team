@@ -5,10 +5,10 @@ import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/req
 import { useNotifications, useReadNotification } from "@/api/notifications";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
 import { Ic, Top, useBackTo } from "./ParentV2Layout";
-import { useTodayRequests, when } from "./data";
+import { useBookedConsults, useTodayRequests, when } from "./data";
 import { term } from "@/domain/wording";
 import { noMd } from "@/domain/notes";
-import { ReqLine, statusKind, typeIcon } from "./Todo";
+import { ConsultLine, ReqLine, statusKind, typeIcon } from "./Todo";
 import { BState } from "./BState";
 import { useWide } from "./motion";
 
@@ -36,7 +36,7 @@ export function RequestsV2() {
   const wide = useWide();
   const [search, setSearch] = useSearchParams();
   const all = mixed.filter((r) => !CARE.has(r.type));
-  const [more, setMore] = useState({ fresh: false, mine: false, wait: false, past: false });
+  const [more, setMore] = useState({ fresh: false, mine: false, booked: false, wait: false, past: false });
   const [type, setType] = useState<string>("all");
   const kinds = TYPES.filter((t) => all.some((r) => r.type === t));
   const items = type === "all" ? all : all.filter((r) => r.type === type);
@@ -50,12 +50,20 @@ export function RequestsV2() {
   const isFresh = (r: RequestSummary) => statusKind(r) === "wait" && answered(r) && (unread.has(r.id) || r.id === held);
   const fresh = items.filter(isFresh);
   const mine = items.filter((r) => statusKind(r) === "me");
-  const wait = items.filter((r) => statusKind(r) === "wait" && !answered(r));
-  const past = items.filter((r) => statusKind(r) === "done" || statusKind(r) === "off" || (statusKind(r) === "wait" && answered(r) && !isFresh(r)));
+  /* 12/25: 확정된 상담은 선생님이 보는 중이 아니라 약속이라 따로, 끝난 상담은 지난 기록으로 */
+  const consults = useBookedConsults(all);
+  const booked = consults.coming.filter((r) => items.includes(r));
+  const isBooked = (r: RequestSummary) => booked.includes(r);
+  const line = (r: RequestSummary) => {
+    const p = { r, to: href(r), sel: sel === r.id, onPick: (e: React.MouseEvent) => pick(e, r) };
+    return r.type === "consultation" ? <ConsultLine key={r.id} {...p} showWhen start={consults.start(r.id)} over={consults.isOver(r.id)} /> : <ReqLine key={r.id} {...p} />;
+  };
+  const wait = items.filter((r) => statusKind(r) === "wait" && !answered(r) && !isBooked(r) && !consults.isOver(r.id));
+  const past = items.filter((r) => statusKind(r) === "done" || statusKind(r) === "off" || consults.isOver(r.id) || (statusKind(r) === "wait" && answered(r) && !isFresh(r)));
   const open = (k: keyof typeof more) => setMore((m) => ({ ...m, [k]: true }));
   const MINE_N = 3, WAIT_N = 5;
   const picked = search.get("id");
-  const first = notis.isPending ? undefined : fresh[0] ?? mine[0] ?? wait[0] ?? past[0]; /* 알림을 받기 전에 고르면 열린 대화가 바뀐다 */
+  const first = notis.isPending || consults.loading ? undefined : fresh[0] ?? mine[0] ?? booked[0] ?? wait[0] ?? past[0]; /* 알림·상담 시각을 받기 전에 고르면 열린 대화가 바뀐다 */
   const sel = wide ? (picked && all.some((r) => r.id === picked) ? picked : held && items.some((r) => r.id === held) ? held : first?.id ?? null) : null;
   const selFresh = !!sel && all.some((r) => r.id === sel && isFresh(r));
   useEffect(() => { setHeld(selFresh ? sel : null); }, [sel, selFresh]);
@@ -104,17 +112,26 @@ export function RequestsV2() {
                 </div>
               </section>
             )}
+            {booked.length > 0 && (
+              <section className="grp" aria-labelledby="rq-booked">
+                <h2 className="sec" id="rq-booked">예정된 상담 <span className="n">{booked.length}</span></h2>
+                <div className="card rlist">
+                  {(more.booked ? booked : booked.slice(0, MINE_N)).map(line)}
+                  {!more.booked && booked.length > MINE_N && <button type="button" className="rmore" onClick={() => open("booked")}>{booked.length - MINE_N}건 더 보기</button>}
+                </div>
+              </section>
+            )}
             {wait.length > 0 && (
               <section className="grp" aria-labelledby="rq-wait">
                 <h2 className="sec" id="rq-wait">선생님이 보고 있어요 <span className="n">{wait.length}</span><span className="hint">따로 하실 일은 없어요</span></h2>
                 <div className="card rlist">
-                  {(more.wait ? wait : wait.slice(0, WAIT_N)).map((r) => <ReqLine key={r.id} r={r} to={href(r)} sel={sel === r.id} onPick={(e) => pick(e, r)} />)}
+                  {(more.wait ? wait : wait.slice(0, WAIT_N)).map(line)}
                   {!more.wait && wait.length > WAIT_N && <button type="button" className="rmore" onClick={() => open("wait")}>{wait.length - WAIT_N}건 더 보기</button>}
                 </div>
               </section>
             )}
             {past.length > 0 && (more.past ? (
-              <section className="grp" aria-labelledby="rq-past"><h2 className="sec" id="rq-past">지난 기록</h2><div className="card rlist">{past.map((r) => <ReqLine key={r.id} r={r} to={href(r)} sel={sel === r.id} onPick={(e) => pick(e, r)} />)}</div></section>
+              <section className="grp" aria-labelledby="rq-past"><h2 className="sec" id="rq-past">지난 기록</h2><div className="card rlist">{past.map(line)}</div></section>
             ) : (
               <button type="button" className="fold" onClick={() => open("past")}><span>지난 기록 {past.length}건</span>{Ic.chev}</button>
             ))}
@@ -127,7 +144,7 @@ export function RequestsV2() {
   );
   if (!wide) return list;
   /* 위·아래 화살표로 옆 요청으로 옮긴다(글 쓰는 중에는 그대로) */
-  const order = [...(more.fresh ? fresh : fresh.slice(0, MINE_N)), ...(more.mine ? mine : mine.slice(0, MINE_N)), ...(more.wait ? wait : wait.slice(0, WAIT_N)), ...(more.past ? past : [])];
+  const order = [...(more.fresh ? fresh : fresh.slice(0, MINE_N)), ...(more.mine ? mine : mine.slice(0, MINE_N)), ...(more.booked ? booked : booked.slice(0, MINE_N)), ...(more.wait ? wait : wait.slice(0, WAIT_N)), ...(more.past ? past : [])];
   return (
     <SplitFrame order={order.map((r) => r.id)} sel={sel} onSel={(id) => setSearch({ id }, { replace: true })} list={list}>
       <section className="rsplit-pane" aria-label="요청 대화">

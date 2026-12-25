@@ -1,8 +1,8 @@
 /* 학부모 v2 화면이 같이 쓰는 데이터. 새 API 없이 지금 팀 API만 묶는다(12/22). */
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/api/client";
-import { useMyRequests, useRequest, type RequestSummary } from "@/api/requests";
+import { useMyRequests, useRequest, type RequestDetail, type RequestSummary } from "@/api/requests";
 import { kstDate, kstDay } from "@/api/staff";
 import type { DailyNote, Child } from "@/domain/notes";
 import type { BusState } from "@/features/parent/ParentFeaturePages";
@@ -85,6 +85,23 @@ export function useTodayBooking(id?: string, grace = false) {
   const b = d.data?.consultation?.booking;
   if (!b || kstDay(b.period.start) !== kstDate(0) || (grace ? homeCardUntil(b) : new Date(b.period.end).getTime()) < Date.now()) return null;
   return { booking: b, left: Math.round((new Date(b.period.start).getTime() - Date.now()) / 60000), ended: grace && endOf(b) < Date.now(), requestId: id!, title: d.data?.request.title ?? null };
+}
+
+/** 확정된 상담의 시각(12/25). 목록의 updated_at은 처리한 때라 상담 날짜로 쓰지 않는다.
+    서버 목록이 consult_start를 주면 그것을 쓰고, 없거나 이미 시작한 상담만 상세를 읽는다(끝났는지는 상세의 끝 시각으로 안다). */
+export const consultStart = (r: RequestSummary) => (r as RequestSummary & { consult_start?: string | null }).consult_start ?? null;
+export function useBookedConsults(items: RequestSummary[]) {
+  const sent = items.filter((r) => r.type === "consultation" && r.status === "sent_or_booked" && !r.next_action);
+  const det = useQueries({ queries: sent.map((r) => { const at = consultStart(r); return { queryKey: ["request", r.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${r.id}`), staleTime: 30_000, enabled: !at || Date.parse(at) <= Date.now() }; }) });
+  const m = new Map(sent.map((r, i) => { const b = det[i]?.data?.consultation?.booking; return [r.id, { start: b?.period.start ?? consultStart(r), over: !!b && homeCardUntil(b) < Date.now() }] as const; }));
+  const start = (id: string) => m.get(id)?.start ?? null;
+  return {
+    start,
+    /** 확정됐고 아직 끝나지 않은 상담, 가까운 순. 시각을 못 읽었으면 맨 뒤 */
+    coming: sent.filter((r) => !m.get(r.id)?.over).sort((a, b) => (start(a.id) ?? "9").localeCompare(start(b.id) ?? "9")),
+    isOver: (id: string) => !!m.get(id)?.over,
+    loading: det.some((d) => d.isLoading),
+  };
 }
 
 export const noteItem = (note: DailyNote | undefined, key: string) => note?.content.items.find((i) => i.key === key)?.value?.trim() || "";

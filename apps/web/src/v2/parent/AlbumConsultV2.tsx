@@ -1,9 +1,6 @@
 /* 학부모 v2 · 앨범(P8)과 상담(P7). 캔버스 형태 그대로. 사진은 원본 비율이 다 보이게(12/22 성주). */
 import { useState } from "react";
 import { Link } from "react-router";
-import { useQueries } from "@tanstack/react-query";
-import { api } from "@/api/client";
-import type { RequestDetail } from "@/api/requests";
 import { useAlbum, type Photo } from "@/api/feed";
 import { kstDate, kstDay } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -12,10 +9,10 @@ import { nameI, noMd } from "@/domain/notes";
 import { GrowthVideoCard } from "@/features/feed/GrowthVideoCard";
 import { useSession } from "@/app/session";
 import { BackTop, Ic } from "./ParentV2Layout";
-import { hm, md, useChild, useTodayBooking, useTodayRequests, when } from "./data";
-import { homeCardUntil, untilLine } from "./consultTime";
+import { hm, md, useChild, useBookedConsults, useTodayBooking, useTodayRequests } from "./data";
+import { untilLine } from "./consultTime";
 import PhotoZoom from "./PhotoZoom";
-import { ReqLine } from "./Todo";
+import { ConsultLine } from "./Todo";
 import { BState } from "./BState";
 
 type Tab = "mine" | "class" | "video";
@@ -95,17 +92,12 @@ export function ConsultV2() {
   const list = items.filter((r) => r.type === "consultation" && r.id !== today?.requestId);
   const done = (r: (typeof list)[number]) => r.status === "completed" || r.status === "rejected" || r.status === "cancelled";
   const todo = list.filter((r) => !done(r) && !!r.next_action);
-  const sent = list.filter((r) => !done(r) && !r.next_action && r.status === "sent_or_booked");
-  /* 12/24 #740: 목록에는 잡힌 시각이 없어 확정된 것만 상세를 읽는다. 가까운 시각이 먼저, 시각이 지난 상담은 지난 상담으로 */
-  const det = useQueries({ queries: sent.map((r) => ({ queryKey: ["request", r.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${r.id}`), staleTime: 30_000 })) });
-  const slot = new Map(sent.map((r, i) => [r.id, det[i]?.data?.consultation?.booking]));
-  const over = (id: string) => { const b = slot.get(id); return !!b && homeCardUntil(b) < Date.now(); };
-  const start = (id: string) => slot.get(id)?.period.start ?? "9";
-  const booked = sent.filter((r) => !over(r.id)).sort((a, b) => start(a.id).localeCompare(start(b.id)));
+  /* 12/24 #740: 가까운 시각이 먼저, 시각이 지난 상담은 지난 상담으로 */
+  const { coming: booked, isOver, start } = useBookedConsults(list);
   const waiting = list.filter((r) => !done(r) && !r.next_action && r.status !== "sent_or_booked");
-  const past = list.filter((r) => done(r) || over(r.id));
+  const past = list.filter((r) => done(r) || isOver(r.id));
   /* 12/22 점검: 다른 화면과 같은 상태 칩 한 줄 */
-  const rows = (rs: typeof list, to: (r: (typeof list)[number]) => string, showWhen = false) => <div className="card rlist">{rs.map((r) => <ReqLine key={r.id} r={r} to={to(r)} showWhen={showWhen} note={!showWhen && slot.get(r.id) ? when(slot.get(r.id)!.period.start) : undefined} />)}</div>;
+  const rows = (rs: typeof list, to: (r: (typeof list)[number]) => string, showWhen = false) => <div className="card rlist">{rs.map((r) => <ConsultLine key={r.id} r={r} to={to(r)} showWhen={showWhen} start={start(r.id)} over={isOver(r.id)} />)}</div>;
   const toReq = (r: (typeof list)[number]) => `/parent/requests/${r.id}`;
   return (
     <>
