@@ -79,9 +79,22 @@ def mixed_items(kind, body, proposal):
                                     for v in values.values() if (i := quote.find(v)) >= 0]
         items.append((job, (begin, end), fields))
         begin = end
+    supervisor.drop_old_fee(kind, whole,
+                            [fields for _, (start, end), fields in items if end > first], body)
+    whole, items = supervisor.route_fees(kind, whole, items)
     jobs = {job for job, _, _ in items}
+    if whole.get("by_hand") == "fee" and not any(fields.get("by_hand") == "fee" for _, _, fields in items):
+        # 전체에만 payment가 있으면 문의·민원은 통째로 원장에게 보내되 케어·상담은 보존한다.
+        preserved = [(job, span, fields) for job, span, fields in items
+                     if job in ("medication", "pickup", "consultation")]
+        return whole, [(kind, (first, len(body)), whole), *preserved]
+    if whole.get("fee_report"):
+        items = [(job, span, {**fields, "fee_report": True} if job == "consultation" else fields)
+                 for job, span, fields in items]
     if jobs <= {kind}:
-        return whole, []
+        fee_item = (whole.get("by_hand") == "fee" or whole.get("fee_report")
+                    or any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in items))
+        return (whole, items or [(kind, (first, len(body)), whole)]) if fee_item else (whole, [])
     if urgent:
         # 원장은 글 전체를 첫 항목으로 한 번만 보고받는다. 한 항목에서만 드러난 위험도 그 보고에 올린다.
         # 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
@@ -99,11 +112,16 @@ def mixed_items(kind, body, proposal):
             return whole, []
         whole["intent"] = "ask"
         # 문의와 민원은 둘 다 답장 한 장으로 답한다. 고른 종류의 카드에서 답을 쓰고 글의 종류는 확인 항목으로만 남긴다.
-        answers = [span for job, span, _ in items if job in RECLASSIFY_TYPES] if kind in RECLASSIFY_TYPES else []
+        answer_items = [(job, span, fields) for job, span, fields in items
+                        if kind in RECLASSIFY_TYPES and job in RECLASSIFY_TYPES]
+        answers = [span for _, span, _ in answer_items]
+        fee_answer = bool(answers) and any(fields.get("by_hand") == "fee" for _, _, fields in answer_items)
         items = [(job, span, dict(f, by_hand="answered") if answers and job in RECLASSIFY_TYPES else f)
                  for job, span, f in items]
         span = (answers[0][0], answers[-1][1]) if answers else (first, len(body))
         own = whole if answers or kind in CARE_REQUEST_TYPES else dict(whole, by_hand="mismatch")
+        if fee_answer:
+            own = {**own, "by_hand": "fee", "out_of_scope_kind": None, "intent": "ask"}
         return whole, [*items, (kind, span, own)]
     primary = [f for job, _, f in items if job == kind]
     whole["intent"] = "ask" if any(f["intent"] == "ask" for f in primary) else "notice"

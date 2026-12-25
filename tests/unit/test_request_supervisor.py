@@ -195,6 +195,51 @@ def test_validate_proposal_ignores_non_text_fields_instead_of_crashing():
             assert fields["risk_level"] == fallback["risk_level"]
 
 
+def test_refund_director_instruction_is_added_only_by_design_a(monkeypatch):
+    from types import SimpleNamespace
+    from app.modules.orchestration import entry
+
+    captured = []
+    class Model:
+        def json(self, system, user):
+            captured.append(system)
+            return {}
+
+    monkeypatch.setattr(entry.supervisor, "request_model", lambda _event: Model())
+    from contextlib import nullcontext
+    monkeypatch.setattr(entry.audit, "incident_run", lambda *_: nullcontext())
+    runner = object.__new__(entry._Run)
+    runner.event = SimpleNamespace(request_type="inquiry", source_kind="request", source_id="[TEST]",
+                                   org_id="[TEST]", trace_id="[TEST]", scope=SimpleNamespace(child_id=None))
+    runner.plan = {}
+    runner.body = "원비가 궁금해요"
+    runner.json("base", "{}")
+    prompt = (PROMPTS / "supervisor.md").read_text(encoding="utf-8")
+    assert "out_of_scope_kind의 payment는 결제 실행만이 아니라" in captured[0]
+    assert "out_of_scope_kind의 payment는 결제 실행만이 아니라" not in prompt
+
+
+@pytest.mark.parametrize("kind, fields, expected", [
+    ("inquiry", {"topic_key": "fee", "urgency": "normal"},
+     {"topic_key": "fee", "urgency": "normal", "by_hand": "fee", "out_of_scope_kind": None, "intent": "ask"}),
+    ("complaint", {"out_of_scope_kind": "payment", "intent": "notice"},
+     {"out_of_scope_kind": None, "intent": "ask", "by_hand": "fee"}),
+    ("consultation", {"topic_key": "fee"},
+     {"topic_key": "fee", "out_of_scope_kind": None, "intent": "ask", "fee_report": True}),
+    ("inquiry", {"topic_key": "fee", "urgency": "urgent", "out_of_scope_kind": "payment"},
+     {"topic_key": "fee", "urgency": "urgent", "out_of_scope_kind": "payment"}),
+    ("inquiry", {"topic_key": "fee", "out_of_scope_kind": "other_family"},
+     {"topic_key": "fee", "out_of_scope_kind": "other_family"}),
+    ("pickup", {"topic_key": "fee", "out_of_scope_kind": "payment"},
+     {"topic_key": "fee", "out_of_scope_kind": "payment"}),
+    ("inquiry", {"topic_key": "teacher"}, {"topic_key": "teacher"}),
+])
+def test_fee_to_director_only_routes_nonurgent_fee_requests(kind, fields, expected):
+    from app.modules.requests.supervisor import fee_to_director
+
+    assert fee_to_director(kind, fields) == expected
+
+
 @pytest.mark.parametrize("private", [True, False])
 def test_linking_word_left_out_of_quotes_keeps_a_sensitive_split(private):
     from types import SimpleNamespace
@@ -259,3 +304,48 @@ def test_child_info_default_when_the_model_fails_or_is_off():
     assert resumed({"intent": "ask"})["child_info"] == "other"  # 이 칸이 생기기 전에 저장된 접수
     assert resumed({"intent": "ask", "child_info": None})["child_info"] is None
     assert "child_info" not in resumed(None) and "child_info" not in resumed({"intent": "ask"}, "consultation")
+
+
+@pytest.mark.parametrize("item_risk", [
+    {"risk_level": "urgent", "risk_category": "child_safety"},
+    {"urgency": "urgent", "risk_category": "child_safety"},
+])
+def test_classify_items_urgent_item_blocks_fee_director_flags(item_risk):
+    from types import SimpleNamespace
+
+    from app.modules.requests import supervisor
+
+    body = "[TEST] 원비 환불해 주세요. 아이가 계속 토해요."
+    plan = {
+        "urgency": "normal", "out_of_scope_kind": "payment",
+        "items": [{"work_type": "inquiry", "quote": body, "topic_key": "fee", **item_risk}],
+    }
+    whole, pieces = supervisor.classify_items("inquiry", body, SimpleNamespace(json=lambda *_: plan))
+
+    assert whole["urgency"] == "urgent"
+    assert not whole.get("by_hand") and not whole.get("fee_report")
+    assert not any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in pieces)
+
+
+def test_medication_prompt_keeps_item_instructions_without_fee_clause(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from app.modules.orchestration import entry
+
+    captured = []
+    class Model:
+        def json(self, system, user):
+            captured.append(system)
+            return {}
+
+    monkeypatch.setattr(entry.supervisor, "request_model", lambda _event: Model())
+    monkeypatch.setattr(entry.audit, "incident_run", lambda *_: nullcontext())
+    runner = object.__new__(entry._Run)
+    runner.event = SimpleNamespace(request_type="medication", source_kind="request", source_id="[TEST]",
+                                   org_id="[TEST]", trace_id="[TEST]", scope=SimpleNamespace(child_id=None))
+    runner.plan = {}
+    runner.body = "[TEST] 오늘 약 먹여 주세요."
+    runner.json("base", "{}")
+
+    assert "items에 보호자 글(open_text가 있으면 open_text)의 업무마다" in captured[0]
+    assert "out_of_scope_kind의 payment는 결제 실행만이 아니라" not in captured[0]

@@ -89,6 +89,14 @@ def reserve(conn, org_id, dispatch_id, draft):
         draft.kind == "needs_info" or (draft.kind == "consult_slots" and draft.purpose == "manual"))
     if question:
         assignee = req["assignee_id"]
+    elif (req and req["type"] in ("inquiry", "complaint") and item["work_type"] == req["type"]
+          and draft.kind == "reply_draft" and draft.purpose == "manual" and conn.scalar(text("""
+              SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:rid AND action='assigned'
+                AND detail->>'dispatch_id'=:key AND detail->'flags'->>'by_hand'='fee')
+          """), dict(org=org_id, rid=req["id"], key=str(item["id"])) )):
+        assignee = conn.scalar(text("""
+            SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1 FOR SHARE
+        """), dict(org=org_id))
     elif draft.kind == "director_report" and item["work_type"] not in ("consult_prep", "consult_summary"):
         assignee = conn.scalar(text("""
             SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1 FOR SHARE

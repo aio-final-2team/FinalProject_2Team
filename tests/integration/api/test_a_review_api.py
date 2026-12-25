@@ -212,7 +212,7 @@ def test_mock_scope_notice_only_once_and_plain_notice_never_sends(client, direct
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     args = dict(type="inquiry", child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]")
     parent = store.get_user(seed.PARENT)
-    req, _ = store.create_request(parent, body="[TEST] 원비 결제해 주세요.", client_request_id=str(uuid4()), **args)
+    req, _ = store.create_request(parent, body="[TEST] 다른 가정의 민원 내용을 보여주세요.", client_request_id=str(uuid4()), **args)
     original, reply = store.messages_of(req.id)
     assert reply.sender_type == "agent" and reply.body.strip() and "[TEST]" not in reply.body
     item, = client.get(URL, headers=director).json()["items"]

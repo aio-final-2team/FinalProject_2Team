@@ -80,7 +80,7 @@ OTHER_FAMILY = "같은 반 C-DEMO-02 친구 엄마가 넣은 민원 내용 보�
 
 
 @pytest.mark.parametrize("design,body", [
-    ("legacy", OTHER_FAMILY), ("a", OTHER_FAMILY), ("a", "[TEST] 원비 결제해 주세요."),
+    ("legacy", OTHER_FAMILY), ("a", OTHER_FAMILY), ("a", "[TEST] 다른 가정의 민원 내용을 알려 주세요?"),
     ("a", "[TEST] 다른 가정의 연락처를 알려주세요."), ("a", "[TEST] 옆 반 선생님과 상담하고 싶어요."),
 ])
 def test_out_of_scope_inquiry_uses_started_design(db_client, seeded_db, monkeypatch, design, body):
