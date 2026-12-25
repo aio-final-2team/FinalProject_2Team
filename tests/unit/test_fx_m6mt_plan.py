@@ -175,6 +175,52 @@ def test_fee_inquiry_does_not_turn_care_answer_into_director_fee(kind):
     assert fee_item.get("by_hand") == "fee"
 
 
+def _payment_follow_up_dialogue(*, carried_fee):
+    old, reply, fresh = "[TEST] 원비 환불해 주세요.", "[TEST] 확인해 볼게요.", "[TEST] 준비물은 뭐예요?"
+    messages = [dict(id=1, sender_role="parent", body=old),
+                dict(id=2, sender_role="teacher", body=reply),
+                dict(id=3, sender_role="parent", body=fresh)]
+    carried = [dict(work_type="inquiry", evidence_start=0, evidence_end=len(old), promised=False,
+                    flags={"by_hand": "fee"})] if carried_fee else []
+    return supervisor.Dialogue(messages, carried=carried), fresh
+
+
+class _PaymentWholeNormalItem:
+    def __init__(self, quote, job="inquiry"):
+        self.quote, self.job = quote, job
+
+    def json(self, system, user):
+        return {"topic_key": "fee", "out_of_scope_kind": "payment", "urgency": "normal", "intent": "ask",
+                "items": [{"work_type": self.job, "quote": self.quote, "topic_key": "other",
+                           "out_of_scope_kind": None, "urgency": "normal", "intent": "ask"}]}
+
+
+def test_processed_old_fee_does_not_route_new_single_question_to_director_in_both_split_paths():
+    body, fresh = _payment_follow_up_dialogue(carried_fee=True)
+    whole, pieces = supervisor.classify_items("inquiry", body, _PaymentWholeNormalItem(fresh))
+    new = next((span, fields) for job, span, fields in pieces if job == "inquiry" and span[0] >= body.latest_start)
+    assert whole.get("by_hand") is None
+    assert new[1].get("by_hand") != "fee" and new[0][0] >= body.latest_start
+
+    whole, pieces = requests.mixed_items("inquiry", body, _PaymentWholeNormalItem(fresh, "consultation").json("", ""))
+    new = next((span, fields) for job, span, fields in pieces if job == "consultation")
+    assert whole.get("by_hand") is None
+    assert new[1].get("by_hand") != "fee" and new[0][0] >= body.latest_start
+
+
+def test_unprocessed_old_fee_keeps_new_single_question_on_safe_director_route():
+    body, fresh = _payment_follow_up_dialogue(carried_fee=False)
+    whole, pieces = supervisor.classify_items("inquiry", body, _PaymentWholeNormalItem(fresh))
+    item, = pieces
+    assert whole.get("by_hand") == "fee" and item[2].get("by_hand") == "fee"
+    assert item[1][0] == 0  # 아직 처리하지 않은 앞 글의 환불을 원장 카드 범위에 남긴다
+
+    whole, pieces = requests.mixed_items("inquiry", body, _PaymentWholeNormalItem(fresh, "consultation").json("", ""))
+    director, = [piece for piece in pieces if piece[0] == "inquiry"]
+    assert whole.get("by_hand") == "fee" and director[2].get("by_hand") == "fee"
+    assert director[1][0] == 0  # 앞 환불 글이 아직 처리되지 않았으므로 원장 카드 범위에 포함한다
+
+
 def test_item_urgent_risk_blocks_fee_director_routing_in_mixed_items():
     body = "[TEST] 원비 환불해 주세요. 아이가 계속 토해요."
     proposal = {
@@ -206,3 +252,19 @@ def test_urgent_fee_item_does_not_become_director_reply_in_mixed_items():
     assert whole["urgency"] == "urgent"
     assert not whole.get("by_hand") and not whole.get("fee_report")
     assert not any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in pieces)
+
+
+def test_care_values_stay_in_place_when_an_answered_question_is_cut_off():
+    """약속한 질문을 이으며 이미 답한 앞 글을 잘라 내도, 투약 값의 위치는 남은 글에서 같은 말을 가리킨다."""
+    asked, medicine = "[TEST] 실내화 챙기나요?", "해열제 5ml 먹여 주세요."
+    rows = [("parent", "[TEST] 준비물이랑 출발 시각은요?"), ("teacher", "물통이요."), ("parent", asked),
+            ("teacher", "네, 챙겨 주세요."), ("parent", f"{medicine} 도시락도 싸나요?")]
+    messages = [dict(id=i, sender_role=role, body=body) for i, (role, body) in enumerate(rows, 1)]
+    promise = dict(work_type="inquiry", evidence_start=0, evidence_end=len(rows[0][1]), promised=True, flags={"child_info": None})
+    body = supervisor.Dialogue(messages, 3, [promise])
+    whole, pieces = requests.mixed_items("inquiry", body, dict(items=[
+        dict(work_type="medication", quote=medicine, medication_name="해열제", medication_dose="5ml"),
+        dict(work_type="inquiry", quote="도시락도 싸나요?")]))
+    pieces = supervisor.with_carried("inquiry", body, whole, pieces)
+    care, = [(body[a:b], fields) for job, (a, b), fields in pieces if job == "medication"]
+    assert care[0] == medicine and [care[0][a:b] for a, b in care[1]["care_spans"]] == ["해열제", "5ml"]

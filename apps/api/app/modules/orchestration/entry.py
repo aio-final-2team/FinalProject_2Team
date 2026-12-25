@@ -41,16 +41,18 @@ INTERVAL = timedelta(minutes=5)
 SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
 # LangSmith에서 한 건의 모델 호출을 묶어 보여 줄 이름이다. 상담 준비와 행사 점검은 모델을 부르지 않아 뺀다.
 TRACE_NAMES = dict(request="요청 처리", consult_summary="상담 요약")
-# AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items가 by_hand에 적는다.
-BY_HAND = {
-    "urgent": "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요.",
-    "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
-    "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
-}
 FEE_REPLY_REASON = "원비·환불 글이라 원장님이 직접 답해 주세요."
 FEE_REPORT_REASON = "원비·환불 문의가 함께 있어 원장님 확인이 필요해요."
 FEE_DIRECT_NOTICE = "원비·환불 문의는 원장님이 직접 답해 드릴게요."
 FEE_REPORTED_NOTICE = "원비·환불 문의는 원장님께 전해 드렸어요."
+# AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items와 with_carried가 by_hand에 적는다.
+BY_HAND = {
+    "urgent": "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요.",
+    "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
+    "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
+    "director": "원장님이 확인한 질문이에요. 지시가 있으면 보고 직접 답해 주세요.",
+    "fee": FEE_REPLY_REASON,
+}
 REVIEW_NAMES = {"inquiry": "문의를", "complaint": "민원을", "consultation": "상담 요청을"}
 NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
 
@@ -149,7 +151,37 @@ def _request(conn, event, *, lock=False):
     """), dict(id=rid, org=org))
     reopened = reopened_at and next((m["id"] for m in messages
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
-    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened)
+    # 새 글로 물러난 회신 중 아직 보내지 않은 질문. 그 뒤에 다른 질문의 답이 이미 나갔으면 감독 AI가 대화를 보고
+    # 다 답한 것으로 볼 수 있어 코드가 이어 준다. 원문은 덧붙기만 하므로 옛 판의 위치가 새 대화에서도 같다.
+    # 나머지를 알려 드리기로 하고 보낸 문의(promised)는 그 질문에 온전한 답이 나갈 때까지 이어 준다.
+    carried = conn.execute(text("""
+        SELECT * FROM (
+            SELECT DISTINCT ON (d.work_type,d.evidence_start,d.evidence_end) d.work_type,d.evidence_start,
+                   d.evidence_end,d.input_version,c.status,(SELECT e.detail->'flags' FROM events e
+                     WHERE e.org_id=d.org_id AND e.request_id=:id AND e.action='assigned'
+                       AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags' ORDER BY e.id DESC LIMIT 1) AS flags,EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id
+                     AND a.decision IN ('approve','edit_approve','reject','dismiss')) AS decided,
+                   c.status='done' AND c.draft->'partial'='true' AS promise_sent,
+                   :inquiry AND bool_or(c.status='done' AND c.draft->'partial'='true') OVER asked AS promised,
+                   min(d.input_version) OVER asked AS first_version
+            FROM agent_dispatch d JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='reply_draft'
+            JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
+            WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.seq IS NOT NULL
+              AND d.work_type IN ('inquiry','complaint') AND d.evidence_start IS NOT NULL
+            WINDOW asked AS (PARTITION BY d.work_type,d.evidence_start,d.evidence_end)
+            ORDER BY d.work_type,d.evidence_start,d.evidence_end,d.input_version DESC) last
+        WHERE (status='rejected' AND NOT decided OR promise_sent AND promised) AND EXISTS (
+            SELECT FROM request_messages m WHERE m.org_id=:org AND m.request_id=:id AND m.id>last.first_version
+              AND m.id<:latest AND m.sender_id IS DISTINCT FROM :parent)
+          AND NOT EXISTS (  -- 뒤 판의 답장 카드가 그 원문까지 맡았으면 그 카드만 본다. 초안을 쓰다 멈춘 판은 카드가 없다
+            SELECT FROM agent_dispatch x JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(x.org_id,x.id)
+              AND y.kind='reply_draft' AND y.card_id IS NOT NULL
+            WHERE x.org_id=:org AND x.incident_id=:id AND x.seq IS NOT NULL AND x.work_type=last.work_type
+              AND x.input_version>last.input_version AND x.input_version<:latest
+              AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end)
+        ORDER BY evidence_start
+    """), dict(org=org, id=rid, latest=latest, parent=req["requester_id"], inquiry=req["type"] == "inquiry")).mappings().all()
+    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened, carried)
 
 
 def _incident(conn, row):
@@ -367,6 +399,8 @@ class _Run:
     def draft(self, event, item, sources):
         from app.modules.requests import runner
 
+        if reason := BY_HAND.get(self.plan.get(item.seq, {}).get("by_hand")):
+            return _manual(item, reason)
         self.reply_deadline = min(self.save_by, monotonic() + runner.AI_TIMEOUT_SECONDS)
         if monotonic() >= self.reply_deadline:
             self.timeouts.add(item)
@@ -596,6 +630,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
                                                        planner, asked, who)
                 whole, pieces = mixed_items(kind, self.body, proposal)
+                if pieces:
+                    pieces = supervisor.with_carried(kind, self.body, whole, pieces)
                 if whole["urgency"] == "urgent":
                     proposal = dict(proposal, urgency="urgent")
                 # 옛 대화까지 인용해 거절한 복합 계획을 단일 유형 분류에서 다시 열지 않는다.

@@ -32,12 +32,55 @@ class ConsultationFeeProposal:
 
 
 class SelectedInquiryFeeComplaintProposal:
+    def __init__(self, body="[TEST] 원비 환불해 주세요."):
+        self.body = body
+
     def json(self, system, user):
-        body = "[TEST] 원비 환불해 주세요."
-        item = {"work_type": "complaint", "quote": body, "topic_key": "fee",
+        item = {"work_type": "complaint", "quote": self.body, "topic_key": "fee",
                 "out_of_scope_kind": "payment", "intent": "ask", "urgency": "normal"}
         return {"topic_key": "other", "out_of_scope_kind": None, "intent": "ask", "urgency": "normal",
                 "items": [item]}
+
+
+class FollowupProposal:
+    def __init__(self, quote, *, work_type="inquiry", intent="ask", payment=True):
+        self.quote, self.work_type, self.intent, self.payment = quote, work_type, intent, payment
+
+    def json(self, system, user):
+        fee_item = self.work_type == "complaint" and "환불" in self.quote
+        return {"topic_key": "fee" if self.payment else "other",
+                "out_of_scope_kind": "payment" if self.payment else None,
+                "intent": self.intent, "urgency": "normal",
+                "items": [{"work_type": self.work_type, "quote": self.quote,
+                           "topic_key": "fee" if fee_item else "other",
+                           "out_of_scope_kind": "payment" if fee_item else None,
+                           "intent": self.intent, "urgency": "normal"}]}
+
+
+def append_parent_message(db_client, rid, body):
+    result = db_client.post(f"/api/v1/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": body})
+    assert result.status_code == 201, result.text
+
+
+def active_cards(seeded_db, rid):
+    return [card for card in cards_of(seeded_db, rid) if card["status"] in ("pending", "in_review", "unassigned")]
+
+
+def fee_notice_count(seeded_db, rid):
+    with seeded_db.connect() as conn:
+        return conn.scalar(text("SELECT count(*) FROM events WHERE request_id=:rid "
+                                "AND detail->>'scope_notice_kind'='fee'"), dict(rid=rid))
+
+
+def observe_worker(monkeypatch):
+    calls, worker = [], entry.run_worker
+
+    def capture(ports, event, items, *args, **kwargs):
+        calls.extend((item.work_type, part) for item, part, _ in items)
+        return worker(ports, event, items, *args, **kwargs)
+
+    monkeypatch.setattr(entry, "run_worker", capture)
+    return calls
 
 
 def run_fee_consultation(seeded_db, monkeypatch, *, fail_report=False):
@@ -92,7 +135,7 @@ def test_selected_inquiry_with_fee_complaint_creates_one_director_reply(seeded_d
     rid, _ = queued("[TEST] 원비 환불해 주세요.", kind="inquiry")
     monkeypatch.setattr(entry, "run_worker", lambda *_: (_ for _ in ()).throw(AssertionError("answer AI ran")))
 
-    run_all(seeded_db, rid, SelectedInquiryFeeComplaintProposal())
+    run_all(seeded_db, rid, SelectedInquiryFeeComplaintProposal("[TEST] 환불도 해 주세요."))
 
     cards = cards_of(seeded_db, rid)
     assert [(card["kind"], card["assignee_id"], card["draft"].get("text", "")) for card in cards] == [
@@ -101,6 +144,74 @@ def test_selected_inquiry_with_fee_complaint_creates_one_director_reply(seeded_d
         notices = conn.scalar(text("SELECT count(*) FROM events WHERE request_id=:rid "
                                    "AND detail->>'scope_notice_kind'='fee'"), dict(rid=rid))
         assert notices == 1
+
+
+def test_fee_followup_before_reply_keeps_fee_and_answers_only_new_question(db_client, seeded_db, monkeypatch):
+    switch(monkeypatch, "a")
+    rid, _ = queued("[TEST] 원비 환불해 주세요.", kind="inquiry")
+    run_all(seeded_db, rid, RefundProposal())
+    append_parent_message(db_client, rid, "[TEST] 준비물은 뭐예요?")
+    answer_calls = observe_worker(monkeypatch)
+
+    run_all(seeded_db, rid, FollowupProposal("[TEST] 준비물은 뭐예요?"))
+
+    current = active_cards(seeded_db, rid)
+    assert sorted((card["kind"], card["assignee_id"]) for card in current) == [
+        ("reply_draft", seed.DIRECTOR), ("reply_draft", seed.TEACHER)]
+    assert fee_notice_count(seeded_db, rid) == 1
+    called = "\n".join(part for _, part in answer_calls)
+    assert "준비물은 뭐예요?" in called and "원비 환불해 주세요" not in called
+
+
+def test_fee_followup_thanks_keeps_director_card(db_client, seeded_db, monkeypatch):
+    switch(monkeypatch, "a")
+    rid, _ = queued("[TEST] 원비 환불해 주세요.", kind="inquiry")
+    run_all(seeded_db, rid, RefundProposal())
+    append_parent_message(db_client, rid, "[TEST] 감사합니다.")
+
+    run_all(seeded_db, rid, FollowupProposal("[TEST] 감사합니다.", intent="notice"))
+
+    current = active_cards(seeded_db, rid)
+    assert len(current) == 1 and current[0]["kind"] == "reply_draft"
+    assert current[0]["assignee_id"] == seed.DIRECTOR
+    assert fee_notice_count(seeded_db, rid) == 1
+
+
+def test_new_refund_after_answered_question_routes_only_refund_to_director(db_client, seeded_db, monkeypatch):
+    switch(monkeypatch, "a")
+    rid, _ = queued("[TEST] 준비물은 뭐예요?", kind="inquiry")
+    run_all(seeded_db, rid, FollowupProposal("[TEST] 준비물은 뭐예요?", payment=False))
+    first, = active_cards(seeded_db, rid)
+    sent = db_client.post(f"/api/v1/cards/{first['id']}/decisions", headers=auth(seed.TEACHER),
+                          json={"version": first["version"], "decision": "edit_approve",
+                                "edited_content": {"text": "[TEST] 물통을 챙겨 주세요."}})
+    assert sent.status_code == 200, sent.text
+    append_parent_message(db_client, rid, "[TEST] 환불도 해 주세요.")
+
+    run_all(seeded_db, rid, SelectedInquiryFeeComplaintProposal())
+
+    current = active_cards(seeded_db, rid)
+    assert len(current) == 1 and current[0]["kind"] == "reply_draft"
+    assert current[0]["assignee_id"] == seed.DIRECTOR
+
+
+def test_new_question_after_director_answer_does_not_reopen_fee_card(db_client, seeded_db, monkeypatch):
+    switch(monkeypatch, "a")
+    rid, _ = queued("[TEST] 원비 환불해 주세요.", kind="inquiry")
+    run_all(seeded_db, rid, RefundProposal())
+    fee_card, = active_cards(seeded_db, rid)
+    sent = db_client.post(f"/api/v1/cards/{fee_card['id']}/decisions", headers=auth(seed.DIRECTOR),
+                          json={"version": fee_card["version"], "decision": "edit_approve",
+                                "edited_content": {"text": "[TEST] 확인한 뒤 연락드리겠습니다."}})
+    assert sent.status_code == 200, sent.text
+    append_parent_message(db_client, rid, "[TEST] 준비물은요?")
+
+    run_all(seeded_db, rid, FollowupProposal("[TEST] 준비물은요?"))
+
+    current = active_cards(seeded_db, rid)
+    assert len(current) == 1 and current[0]["kind"] == "reply_draft"
+    assert current[0]["assignee_id"] == seed.TEACHER
+    assert fee_notice_count(seeded_db, rid) == 1
 
 
 def test_teacher_reason_refund_still_goes_to_director(seeded_db, monkeypatch):

@@ -180,18 +180,18 @@ def test_staff_finds_notice_only_requests(db_client, seeded_db, monkeypatch, not
 
 
 def test_notice_with_other_question_waits_for_staff(db_client, seeded_db, design_a, evidence):
-    rid, tasks = queued(f"[TEST] 원비 결제해 주세요? {QUESTION.rstrip('.')}?")
+    rid, tasks = queued(f"[TEST] 다른 가정의 민원 내용을 알려 주세요? {QUESTION.rstrip('.')}?")
     anyio.run(tasks)
     assert len(response(seeded_db, rid)) == 1 and answered(db_client, rid) is None
 
 
 def test_staff_answer_after_notice_is_staff(db_client, seeded_db, monkeypatch):
     switch(monkeypatch, "a")
-    rid, tasks = queued("[TEST] 원비 결제해 주세요.")
+    rid, tasks = queued("[TEST] 다른 가정의 민원 내용을 알려 주세요.")
     anyio.run(tasks)
     report, = cards_of(seeded_db, rid)
     done = db_client.post(f"{BASE}/cards/{report['id']}/instructions", headers=auth(seed.DIRECTOR),
-                          json=dict(version=report["version"], instruction="[TEST] 납부 방법을 알려 주세요"))
+                          json=dict(version=report["version"], instruction="[TEST] 확인 뒤 안내해 주세요"))
     assert done.status_code == 200, done.text
     assert answered(db_client, rid) is None  # 담임이 답할 카드가 생겼다.
     reply, = [c for c in cards_of(seeded_db, rid) if c["kind"] == "reply_draft"]

@@ -74,20 +74,22 @@ def mixed_items(kind, body, proposal):
                                     for v in values.values() if (i := quote.find(v)) >= 0]
         items.append((job, (begin, end), fields))
         begin = end
+    supervisor.drop_old_fee(kind, whole,
+                            [fields for _, (start, end), fields in items if end > first], body)
     whole, items = supervisor.route_fees(kind, whole, items)
     jobs = {job for job, _, _ in items}
     if whole.get("by_hand") == "fee" and not any(fields.get("by_hand") == "fee" for _, _, fields in items):
         # 전체에만 payment가 있으면 문의·민원은 통째로 원장에게 보내되 케어·상담은 보존한다.
         preserved = [(job, span, fields) for job, span, fields in items
                      if job in ("medication", "pickup", "consultation")]
-        return whole, [(kind, (first, len(body)), whole), *preserved]
+        return whole, [(kind, (getattr(body, "answered", 0), len(body)), whole), *preserved]
     if whole.get("fee_report"):
         items = [(job, span, {**fields, "fee_report": True} if job == "consultation" else fields)
                  for job, span, fields in items]
     if jobs <= {kind}:
         fee_item = (whole.get("by_hand") == "fee" or whole.get("fee_report")
                     or any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in items))
-        return (whole, items or [(kind, (first, len(body)), whole)]) if fee_item else (whole, [])
+        return (whole, items or [(kind, (getattr(body, "answered", 0), len(body)), whole)]) if fee_item else (whole, [])
     if urgent:
         # 원장은 글 전체를 첫 항목으로 한 번만 보고받는다. 한 항목에서만 드러난 위험도 그 보고에 올린다.
         # 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
