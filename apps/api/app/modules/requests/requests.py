@@ -29,7 +29,9 @@ def _lock(connection, request_id):
 
 
 def mixed_items(kind, body, proposal):
-    """한 보호자 글에 섞인 업무를 순서대로 나눈다. 대상과 권한은 접수에서 가져온다.
+    """아직 나누지 않은 보호자 글에 섞인 업무를 순서대로 나눈다. 대상과 권한은 접수에서 가져온다.
+
+    글이 여럿이면 항목마다 한 글 안에 둔다. 두 글에 걸치면 투약·귀가나 상담을 후속 요청으로 옮기지 못한다(followup_body).
 
     인사말·이음말이 인용에서 빠져도 이웃한 업무에 붙여 원문을 잃지 않는다. 긴급은 글 전체를 한 항목으로 먼저 보고하고
     함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다. 고른 종류의 업무가 글에 없어도 접수 종류는 바꾸지 않고,
@@ -42,22 +44,25 @@ def mixed_items(kind, body, proposal):
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
         whole["urgency"] = "urgent"
-    masked, first, starts = supervisor.safe_body(body), getattr(body, "answered", 0) or getattr(body, "latest_start", 0), []
-    end = first
+    masked, first = supervisor.safe_body(body), getattr(body, "latest_start", 0)
     for p in parts:
         if not isinstance(p, dict) or p.get("work_type") not in get_args(RequestType):
             return whole, []
         quote = p.get("quote")
-        start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
-        if start < 0:
+        if not isinstance(quote, str) or not quote.strip():
             return whole, []
-        starts.append(start)
-        end = start + len(quote)
+    # AI가 건너뛴 글이 있거나 어느 글의 인용인지 모르면 나눈 것으로 보지 않는다.
+    found = supervisor.placed(masked, supervisor.parent_spans(body, first), [p["quote"] for p in parts])
+    if not found:
+        return whole, []
     items, begin = [], first
-    for i, (p, start) in enumerate(zip(parts, starts, strict=True)):
+    for i, (p, (start, span)) in enumerate(zip(parts, found, strict=True)):
         job, quote = p["work_type"], p["quote"]
-        end = start + len(quote) if i + 1 < len(parts) else len(masked.rstrip())
+        shared = i + 1 < len(parts) and found[i + 1][1] == span
+        begin, end = max(begin, span[0]), start + len(quote) if shared else len(masked[:span[1]].rstrip())
         begin += len(masked[begin:end]) - len(masked[begin:end].lstrip())
+        if shared and supervisor.keeps_rest(job, supervisor.validate_proposal(job, "", p), parts[i + 1]):
+            end = len(masked[:found[i + 1][0]].rstrip())
         fields = supervisor.validate_proposal(job, body[begin:end], p)
         supervisor.one_question(fields, masked[begin:end], [p])
         if "urgent" in (fields["urgency"], p.get("risk_level"), p.get("urgency")):
@@ -82,14 +87,14 @@ def mixed_items(kind, body, proposal):
         # 전체에만 payment가 있으면 문의·민원은 통째로 원장에게 보내되 케어·상담은 보존한다.
         preserved = [(job, span, fields) for job, span, fields in items
                      if job in ("medication", "pickup", "consultation")]
-        return whole, [(kind, (getattr(body, "answered", 0), len(body)), whole), *preserved]
+        return whole, [(kind, (first, len(body)), whole), *preserved]
     if whole.get("fee_report"):
         items = [(job, span, {**fields, "fee_report": True} if job == "consultation" else fields)
                  for job, span, fields in items]
     if jobs <= {kind}:
         fee_item = (whole.get("by_hand") == "fee" or whole.get("fee_report")
                     or any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in items))
-        return (whole, items or [(kind, (getattr(body, "answered", 0), len(body)), whole)]) if fee_item else (whole, [])
+        return (whole, items or [(kind, (first, len(body)), whole)]) if fee_item else (whole, [])
     if urgent:
         # 원장은 글 전체를 첫 항목으로 한 번만 보고받는다. 한 항목에서만 드러난 위험도 그 보고에 올린다.
         # 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
@@ -160,7 +165,7 @@ def _expire_due(connection, org_id, request_ids):
 
 
 def _expire_superseded_reply(connection, req, card):
-    """보류 기한은 지키되, 새 보호자 글로 대체된 회신과 검토는 다시 열지 않는다."""
+    """보류 기한은 지키되, 새 글의 카드가 그 질문을 맡았거나 맡을 회신과 검토는 다시 열지 않는다."""
     from app.modules.cards.cards import touch
     from app.modules.orchestration import store
 
@@ -171,11 +176,21 @@ def _expire_superseded_reply(connection, req, card):
         WHERE org_id=:org_id AND request_id=:id AND sender_id=:requester_id AND sender_type='user'
     """), req).one()
     # 카드 결정과 같이, 후속 접수에 연결한 원 배정은 후속 접수의 첫 글에 해당한다.
+    # 새 글을 아직 나누지 않았으면 닫아 둔다. 닫힌 질문은 새 판이 이어 받는다(entry._request).
     if first == latest or not connection.scalar(text("""
-        SELECT EXISTS (
-            SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
-            WHERE r.org_id=:org_id AND r.card_id=:id AND :hold_until<=CURRENT_DATE
-              AND (d.followup_request_id=:request_id OR r.input_version<:latest))
+        SELECT :hold_until<=CURRENT_DATE AND EXISTS (SELECT FROM agent_reviews WHERE org_id=:org_id AND card_id=:id) AND (
+            NOT EXISTS (SELECT FROM agent_reviews WHERE org_id=:org_id AND incident_id=:request_id AND input_version=:latest)
+            OR EXISTS (
+                SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+                JOIN agent_dispatch x ON (x.org_id,x.incident_id,x.work_type)=(d.org_id,:request_id,d.work_type) AND x.seq IS NOT NULL
+                  AND (d.followup_request_id=:request_id OR x.input_version>d.input_version
+                       AND x.evidence_start<=d.evidence_start AND x.evidence_end>=d.evidence_end)
+                JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(x.org_id,x.id) AND y.card_id<>r.card_id
+                WHERE r.org_id=:org_id AND r.card_id=:id)
+            OR EXISTS (  -- 상담은 새 판이 이어 받지 않고 새 글로 다시 정한다. 새 글이 있으면 옛 카드는 닫는다
+                SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+                WHERE r.org_id=:org_id AND r.card_id=:id AND d.work_type NOT IN ('inquiry','complaint')
+                  AND (d.followup_request_id=:request_id OR r.input_version<:latest)))
     """), dict(card, latest=latest)):
         return False
     touch(connection, dict(card, hold_until=None), "rejected")

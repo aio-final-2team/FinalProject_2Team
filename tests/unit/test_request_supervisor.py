@@ -255,7 +255,7 @@ def test_linking_word_left_out_of_quotes_keeps_a_sensitive_split(private):
     if not private:
         assert len(pieces) == 1 and "child_info" not in whole
         return
-    assert [body[slice(*span)] for _, span, _ in pieces] == [first, f" 그리고 {second} 감사합니다"]
+    assert [body[slice(*span)] for _, span, _ in pieces] == [f"{first} 그리고", f" {second} 감사합니다"]
     assert [fields.get("child_info") for _, _, fields in pieces] == ["medication", None]
 
 
@@ -347,5 +347,5 @@ def test_medication_prompt_keeps_item_instructions_without_fee_clause(monkeypatc
     runner.body = "[TEST] 오늘 약 먹여 주세요."
     runner.json("base", "{}")
 
-    assert "items에 마지막 보호자 글의 업무마다" in captured[0]
+    assert "items에 보호자 글(open_text가 있으면 open_text)의 업무마다" in captured[0]
     assert "out_of_scope_kind의 payment는 결제 실행만이 아니라" not in captured[0]

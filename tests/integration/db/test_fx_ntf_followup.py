@@ -28,14 +28,14 @@ def set_active(engine, user, active):
         conn.execute(text("UPDATE users SET is_active=:active WHERE id=:id"), dict(id=user, active=active))
 
 
-@pytest.mark.parametrize("body", ["식단? 원비 결제해 주세요?", "원비 결제해 주세요? 식단?"],
+@pytest.mark.parametrize("body", ["식단? 다른 가정의 민원 내용을 알려 주세요?", "다른 가정의 민원 내용을 알려 주세요? 식단?"],
                          ids=["reply_first", "report_first"])
 def test_director_can_instruct_from_notice(db_client, seeded_db, reported, body):
     set_active(seeded_db, seed.TEACHER, False)
     post(db_client, reported, body)
     active = [c for c in cards_of(seeded_db, reported) if c["status"] != "rejected"]
     assert sorted((c["kind"], c["status"]) for c in active) == [
-        ("director_report", "pending"), ("reply_draft", "unassigned")]
+        ("director_report", "pending"), ("reply_draft", "unassigned"), ("reply_draft", "unassigned")]  # 보고했던 첫 질문도 남아요
     (recipient, cid), = parent_notices(seeded_db, reported)
     assert recipient == seed.DIRECTOR
     linked = next(c for c in active if c["id"] == cid)
@@ -49,20 +49,20 @@ def test_unassigned_reply_survives_last_item_without_card(seeded_db, reported):
     set_active(seeded_db, seed.TEACHER, False)
     with seeded_db.begin() as conn:
         commands.append_message(conn, seed.ORG, reported, seed.PARENT, "식단? 확인했습니다.")
-        dialogue = "\n".join(m["body"] for m in commands.messages(conn, seed.ORG, reported))
-    items = [dict(work_type="inquiry", quote=dialogue.removesuffix(" 확인했습니다."), intent="ask"),
+    items = [dict(work_type="inquiry", quote="식단?", intent="ask"),
              dict(work_type="inquiry", quote="확인했습니다.", intent="notice")]
-    first, last = run(seeded_db, reported, SimpleNamespace(json=lambda *_: dict(items=items)))
-    assert first.cards and not last.cards
-    reply, = [c for c in cards_of(seeded_db, reported) if c["status"] == "unassigned"]
-    assert parent_notices(seeded_db, reported) == [(seed.DIRECTOR, reply["id"])]
+    carried, first, last = run(seeded_db, reported, SimpleNamespace(json=lambda *_: dict(items=items)))
+    assert carried.cards and first.cards and not last.cards
+    replies = [c["id"] for c in cards_of(seeded_db, reported) if c["status"] == "unassigned"]
+    (recipient, cid), = parent_notices(seeded_db, reported)
+    assert len(replies) == 2 and recipient == seed.DIRECTOR and cid in replies
 
 
 def test_manual_report_retry_does_not_replay_message(db_client, seeded_db, reported):
     post(db_client, reported, QUESTION)
-    reply, = [c for c in cards_of(seeded_db, reported) if c["status"] == "pending"]
-    cid = reply["id"]
-    assert parent_notices(seeded_db, reported) == [(seed.TEACHER, cid)]
+    replies = [c["id"] for c in cards_of(seeded_db, reported) if c["status"] == "pending"]
+    (recipient, cid), = parent_notices(seeded_db, reported)
+    assert len(replies) == 2 and recipient == seed.TEACHER and cid in replies
     changed = db_client.post(f"{BASE}/cards/{cid}/reassign", headers=auth(seed.DIRECTOR),
                              json=dict(assignee_id=str(seed.TEACHER_OTHER), reason="[TEST] 인계"))
     assert changed.status_code == 200, changed.text
@@ -92,24 +92,29 @@ def test_question_during_notice_classification(seeded_db, evidence, request, aft
             commands.append_message(conn, seed.ORG, rid, seed.PARENT, notice)
         else:
             rid = start(conn, body=notice)
-    save = dispatch._save
+    save, sent = dispatch._save, []
 
     def ask_before_save(*args):
+        if sent:
+            return save(*args)
+        sent.append(True)
         if absent:
             set_active(seeded_db, seed.TEACHER, False)
         with seeded_db.begin() as conn:
             req = commands.get_request(conn, seed.ORG, rid)
-            assert (req["intent"], req["status"]) == ("notice", "awaiting_review")
+            # 원장에게 보고한 질문이 남아 있으면 "확인했습니다"만 와도 답할 글이에요.
+            assert (req["intent"], req["status"]) == (("ask", "classified") if after_report else ("notice", "awaiting_review"))
             commands.append_message(conn, seed.ORG, rid, seed.PARENT, QUESTION)
         save(*args)
 
     with patch.object(dispatch, "_save", ask_before_save):
         run(seeded_db, rid, SimpleNamespace(json=lambda *_: {"intent": "notice"}))
     run(seeded_db, rid)
-    reply, = [c for c in cards_of(seeded_db, rid) if c["status"] != "rejected"]
-    assert reply["kind"] == "reply_draft" and reply["status"] == ("unassigned" if absent else "pending")
-    expected = seed.DIRECTOR if absent else seed.TEACHER
-    assert parent_notices(seeded_db, rid) == [(expected, reply["id"])]
+    replies = [c for c in cards_of(seeded_db, rid) if c["status"] != "rejected"]
+    assert [(c["kind"], c["status"]) for c in replies] == [
+        ("reply_draft", "unassigned" if absent else "pending")] * (2 if after_report else 1)
+    (recipient, cid), = parent_notices(seeded_db, rid)
+    assert recipient == (seed.DIRECTOR if absent else seed.TEACHER) and cid in [c["id"] for c in replies]
 
 
 @pytest.mark.parametrize("absent", [False, True])

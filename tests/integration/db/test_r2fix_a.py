@@ -106,9 +106,10 @@ def test_previous_reply_leaves_inbox(db_client, seeded_db, design_a, evidence):
     rid, tasks = queued(QUESTION)
     anyio.run(tasks)
     follow_up(db_client, rid)
-    old, new = cards_of(seeded_db, rid)
+    old, carried, new = cards_of(seeded_db, rid)  # 앞 질문과 새 글이 저마다 새 카드로 와요
     assert decide(db_client, old["id"]).status_code == 409
     assert decide(db_client, new["id"]).status_code == 200
+    assert decide(db_client, carried["id"], "edit_approve", edited_content={"text": "[TEST] 물통을 준비해 주세요."}).status_code == 200
     inbox = db_client.get(f"{BASE}/cards?size=100", headers=auth(seed.TEACHER))
     assert str(old["id"]) not in {row["id"] for row in inbox.json()["items"]}
     with seeded_db.connect() as conn:

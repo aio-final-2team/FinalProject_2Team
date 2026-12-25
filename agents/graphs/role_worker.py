@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date, datetime, time
 
 from agents.compare import holds
-from agents.graphs.answer import child_about_question, child_info, related_questions
+from agents.graphs.answer import by_hand, child_about_question, child_info, related_questions
 from agents.graphs.missed_reads import MissedRead
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
 from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
@@ -135,11 +135,16 @@ def _compatible(first, second):
     return True
 
 
+def wish_start(span, latest):
+    """희망 조건은 새 글에서만 읽는다. 앞 판에서 못 끝낸 상담 항목은 그 글 그대로 읽는다."""
+    return span[0] if span[1] <= latest else max(span[0], latest)
+
+
 def consultation_items(initial, body, today, latest, proposals, *, merge):
     """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다.
 
     항목별 희망 조건과, 시간을 다시 읽을 때 글 전체 대신 보낼 희망 시간 구절을 함께 돌려준다."""
-    fragments = {item: body[max(item.evidence_span[0], latest):item.evidence_span[1]]
+    fragments = {item: body[wish_start(item.evidence_span, latest):item.evidence_span[1]]
                  for item, fields in initial.items()
                  if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span
                  and not holds.classification(fields) and fields.get("intent") == "ask"}
@@ -196,8 +201,13 @@ def run_worker(ports, incident, assignments, inputs, model):
         if needed := context.get("handoff"):
             yield box.call("report_to_supervisor", dict(needed=needed, reason="보호자가 요청한 별도 업무"))
             continue
-        if context.get("by_hand"):  # 담임이 직접 답할 질문이다. 자료를 찾지 않고 빈 카드만 남긴다
-            yield box.call("draft_answer", {})
+        if reason := context.get("by_hand"):  # 담임이 직접 답할 질문이다. 자료를 찾지 않고 빈 카드만 남긴다
+            token = by_hand.set(reason)
+            try:
+                empty = box.call("draft_answer", {})
+            finally:
+                by_hand.reset(token)
+            yield empty
             continue
         reads = box.reply_reads(body) if job in RECLASSIFY_TYPES and model is None else []
         related = inputs.get("related", {}).get(item, ())

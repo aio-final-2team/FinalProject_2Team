@@ -135,7 +135,7 @@ def test_selected_inquiry_with_fee_complaint_creates_one_director_reply(seeded_d
     rid, _ = queued("[TEST] 원비 환불해 주세요.", kind="inquiry")
     monkeypatch.setattr(entry, "run_worker", lambda *_: (_ for _ in ()).throw(AssertionError("answer AI ran")))
 
-    run_all(seeded_db, rid, SelectedInquiryFeeComplaintProposal("[TEST] 환불도 해 주세요."))
+    run_all(seeded_db, rid, SelectedInquiryFeeComplaintProposal())
 
     cards = cards_of(seeded_db, rid)
     assert [(card["kind"], card["assignee_id"], card["draft"].get("text", "")) for card in cards] == [
@@ -157,7 +157,7 @@ def test_fee_followup_before_reply_keeps_fee_and_answers_only_new_question(db_cl
 
     current = active_cards(seeded_db, rid)
     assert sorted((card["kind"], card["assignee_id"]) for card in current) == [
-        ("reply_draft", seed.DIRECTOR), ("reply_draft", seed.TEACHER)]
+        ("reply_draft", seed.TEACHER), ("reply_draft", seed.DIRECTOR)]
     assert fee_notice_count(seeded_db, rid) == 1
     called = "\n".join(part for _, part in answer_calls)
     assert "준비물은 뭐예요?" in called and "원비 환불해 주세요" not in called
@@ -188,7 +188,7 @@ def test_new_refund_after_answered_question_routes_only_refund_to_director(db_cl
     assert sent.status_code == 200, sent.text
     append_parent_message(db_client, rid, "[TEST] 환불도 해 주세요.")
 
-    run_all(seeded_db, rid, SelectedInquiryFeeComplaintProposal())
+    run_all(seeded_db, rid, SelectedInquiryFeeComplaintProposal("[TEST] 환불도 해 주세요."))
 
     current = active_cards(seeded_db, rid)
     assert len(current) == 1 and current[0]["kind"] == "reply_draft"

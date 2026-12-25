@@ -204,9 +204,9 @@ def 보호자_문의_협업_그래프(app):
 
 @route(분류=WITH_CARD, 권한_밖_안내_쓰기=Rule(("아이 이름", "물어본 글")), 권한_밖_안내_검사=Rule(("아이 이름", "물어본 글")))
 def 권한_밖_문의(app):
-    app.answers["분류"] = dict(out_of_scope_kind="payment", risk_level="normal", urgency="normal", intent="ask", child_info=None)
+    app.answers["분류"] = dict(out_of_scope_kind="other_family", risk_level="normal", urgency="normal", intent="ask", child_info=None)
     app.answers["권한 밖 안내 쓰기"] = dict(text="죄송하지만 이곳에서 처리해 드리기 어려워요.\n이용 방법은 원에 문의해 주세요.")
-    handle("inquiry", f"{BODY} 원비 결제해 주세요.")
+    handle("inquiry", f"{BODY} 다른 가정의 민원 내용을 알려 주세요?")
 
 
 @route(분류=WITH_CARD, 상담_희망_시간=Rule(("건강 이야기", "물어본 글")),

@@ -37,6 +37,8 @@ KST = ZoneInfo("Asia/Seoul")
 WEEKDAYS = "월화수목금토일"
 # 같은 보호자가 이 질문의 앞이나 곁에 쓴 글. 답할 것은 아니고, 질문이 가리키는 일을 아는 데만 쓴다.
 related_questions = ContextVar("related_questions", default=())
+# 담임이 직접 답할 까닭의 이름. 있으면 초안을 쓰지 않는다
+by_hand = ContextVar("by_hand", default=None)
 # A 담당 도구 안에서는 조회 결과가 모두 있어도 빈 튜플이다. 그 밖의 작성 경로는 None이다.
 empty_reads = ContextVar("empty_reads", default=None)
 # 민감한 아이 정보를 묻는 항목의 종류(medication·pickup·other). 있으면 작성 AI를 부르지 않고 코드가 기록을 연다.

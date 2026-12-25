@@ -9,6 +9,8 @@ from sqlalchemy import text
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.orchestration import entry
+from app.modules.requests.commands import get_request
+from app.modules.requests.events import record
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_sources import upload
 from tests.integration.db.test_cards import BASE, auth
@@ -25,9 +27,17 @@ def parent_notices(engine, rid):
         """), dict(rid=rid)).all()
 
 
+def read_as_plain(engine, rid, card_id):
+    """접수 AI가 보통 질문으로 분류한 기록을 남겨요. 기록이 없으면 이어 쓸 때 민감한 질문으로 보고 초안을 쓰지 않아요."""
+    with engine.begin() as conn:
+        key = conn.scalar(text("SELECT dispatch_id FROM agent_reviews WHERE card_id=:id"), dict(id=card_id))
+        record(conn, get_request(conn, seed.ORG, rid), "assigned", dispatch_id=str(key),
+               flags=dict(risk_level="normal", urgency="normal", intent="ask", out_of_scope_kind=None, child_info=None))
+
+
 @pytest.mark.parametrize("initial,latest,count", [
-    pytest.param(QUESTION, QUESTION, 1, id="teacher_escalate"),
-    pytest.param("[TEST] 원비 결제해 주세요?", "식단? 준비물?", 2, id="payment"),
+    pytest.param(QUESTION, QUESTION, 2, id="teacher_escalate"),  # 보고했던 질문도 자기 카드로 남아요
+    pytest.param("[TEST] 다른 가정의 민원 내용을 알려 주세요?", "식단? 준비물?", 2, id="other_family"),
 ])
 def test_followup_after_report_allows_reply(db_client, seeded_db, design_a, evidence, initial, latest, count):
     upload("[TEST] 식단은 비빔밥, 준비물은 물통")
@@ -35,6 +45,7 @@ def test_followup_after_report_allows_reply(db_client, seeded_db, design_a, evid
     anyio.run(tasks)
     if initial == QUESTION:
         reply, = cards_of(seeded_db, rid)
+        read_as_plain(seeded_db, rid, reply["id"])
         raised = decide(db_client, reply["id"], "escalate")
         assert raised.status_code == 200, raised.text
     previous = cards_of(seeded_db, rid)

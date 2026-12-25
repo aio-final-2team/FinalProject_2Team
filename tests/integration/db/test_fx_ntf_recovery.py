@@ -28,10 +28,10 @@ def sweep_twice():
 
 
 @pytest.mark.parametrize("body, count, assign_first", [
-    pytest.param(QUESTION, 1, False, id="single"),
-    pytest.param("식단? 준비물?", 2, False, id="two_replies"),
-    pytest.param(QUESTION, 1, True, id="assigned_before_sweep"),
-])
+    pytest.param(QUESTION, 2, False, id="single"),
+    pytest.param("식단? 준비물?", 3, False, id="two_replies"),
+    pytest.param(QUESTION, 2, True, id="assigned_before_sweep"),
+])  # 보고했던 첫 질문도 새 글의 질문들 옆에 자기 카드로 남아요
 def test_followup_after_both_return(db_client, seeded_db, reported, monkeypatch, body, count, assign_first):
     sweep_twice()
     set_active(seeded_db, seed.DIRECTOR, False)
@@ -85,15 +85,17 @@ def test_only_latest_card_after_absence(db_client, seeded_db, design_a, evidence
     set_active(seeded_db, seed.DIRECTOR, True)
     sweep_twice()
     cards = cards_of(seeded_db, rid)
-    assert [c["status"] for c in cards] == ["rejected", "rejected", "unassigned"]
-    assert parent_notices(seeded_db, rid) == [(seed.DIRECTOR, cards[-1]["id"])]
+    # 두 번째 글까지 카드 셋(1+2)은 닫히고, 마지막 판에 세 질문이 저마다 카드로 남아요. 알림은 하나예요.
+    assert [c["status"] for c in cards] == ["rejected"] * 3 + ["unassigned"] * 3
+    (recipient, cid), = parent_notices(seeded_db, rid)
+    assert recipient == seed.DIRECTOR and cid in [c["id"] for c in cards[3:]]
 
 
 def test_return_with_report_keeps_director_link(db_client, seeded_db, reported):
     sweep_twice()
     set_active(seeded_db, seed.DIRECTOR, False)
     set_active(seeded_db, seed.TEACHER, False)
-    post(db_client, reported, "식단? 원비 결제해 주세요?")
+    post(db_client, reported, "식단? 다른 가정의 민원 내용을 알려 주세요?")
     assert not parent_notices(seeded_db, reported)
     set_active(seeded_db, seed.DIRECTOR, True)
     sweep_twice()
