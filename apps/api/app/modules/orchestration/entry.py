@@ -47,6 +47,10 @@ BY_HAND = {
     "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
     "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
 }
+FEE_REPLY_REASON = "원비·환불 글이라 원장님이 직접 답해 주세요."
+FEE_REPORT_REASON = "원비·환불 문의가 함께 있어 원장님 확인이 필요해요."
+FEE_DIRECT_NOTICE = "원비·환불 문의는 원장님이 직접 답해 드릴게요."
+FEE_REPORTED_NOTICE = "원비·환불 문의는 원장님께 전해 드렸어요."
 REVIEW_NAMES = {"inquiry": "문의를", "complaint": "민원을", "consultation": "상담 요청을"}
 NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
 
@@ -218,7 +222,39 @@ def _notify_followup(conn, req, key, reviews, *, retry=False):
             enqueue(conn, dict(event, card_id=card_id), req, director, "parent_message")
 
 
-def _scope_notice(conn, req, result, notices):
+def _assigned_flags(conn, req, dispatch_id):
+    return conn.scalar(text("""
+        SELECT detail->'flags' FROM events WHERE org_id=:org AND request_id=:rid AND action='assigned'
+          AND detail->>'dispatch_id'=:key ORDER BY id DESC LIMIT 1
+    """), dict(org=req["org_id"], rid=req["id"], key=str(dispatch_id))) or {}
+
+
+def _active_director_id(conn, org):
+    return conn.scalar(text("""
+        SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
+    """), dict(org=org))
+
+
+def _scope_notice(conn, req, result, notices, dispatch_id=None):
+    flags = _assigned_flags(conn, req, dispatch_id) if dispatch_id is not None else {}
+    if (dispatch_id is not None and req["type"] not in CARE_REQUEST_TYPES
+            and (flags.get("by_hand") == "fee" or flags.get("fee_report") is True)):
+        if conn.scalar(text("""
+            SELECT 1 FROM events WHERE org_id=:org AND request_id=:rid AND action='checked'
+              AND detail->>'scope_notice_kind'='fee' LIMIT 1
+        """), dict(org=req["org_id"], rid=req["id"])):
+            return "fee"
+        director = _active_director_id(conn, req["org_id"])
+        if director:
+            direct_reply = conn.scalar(text("""
+                SELECT 1 FROM agent_reviews WHERE org_id=:org AND dispatch_id=:key
+                  AND kind='reply_draft' AND purpose='manual' AND card_id IS NOT NULL LIMIT 1
+            """), dict(org=req["org_id"], key=dispatch_id))
+            body = FEE_DIRECT_NOTICE if direct_reply else FEE_REPORTED_NOTICE
+            mid = commands.append_scope_notice(conn, req["org_id"], req["id"], body)
+            record(conn, req, "checked", actor_type="agent", agent_name="supervisor",
+                   scope_notice_kind="fee", message_id=mid)
+            return "fee"
     for hold in result.holds:
         if hold.code != "H7":
             continue
@@ -241,9 +277,15 @@ def _scope_notice(conn, req, result, notices):
 
 def _advance(conn, req, claim, result, notices=None):
     org, key = req["org_id"], claim.dispatch_id
+    fee_report = _assigned_flags(conn, req, key).get("fee_report") is True
+    director = _active_director_id(conn, org) if fee_report else None
+    if director:
+        cards.save_review(conn, org, key, CardDraft("director_report", "human", {"summary": FEE_REPORT_REASON}))
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold"):
+        if director:
+            _scope_notice(conn, req, result, notices, key)
         return
-    notice = _scope_notice(conn, req, result, notices)
+    notice = _scope_notice(conn, req, result, notices, key)
     if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation":
         # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
         draft = CardDraft("consult_slots", "manual", {})
@@ -369,8 +411,10 @@ class _Run:
 
     def json(self, system, user):
         if self.event.request_type:
-            if self.event.request_type in supervisor.RISK_TYPES and not self.plan:
-                system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
+            if self.event.request_type in supervisor.RISK_TYPES:
+                system += "\nout_of_scope_kind의 payment는 결제 실행만이 아니라 원비·특성화비·환불처럼 원에 내거나 돌려받는 돈에 관한 질문·부탁·불만 모두다. 환불을 요구하는 까닭이 선생님이어도, 우리 아이 일이어도 payment다. 위험 등급은 그대로 판단한다. 다른 이야기와 섞였으면 돈 이야기만 따로 나누고 그 항목에 payment를 적는다."
+                if not self.plan:
+                    system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
             system += """
 items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
 work_type은 보호자가 고른 유형이 아니라 글 내용으로 정한다. 뜻이 분명하지 않으면 고른 유형을 쓴다.
@@ -469,7 +513,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
                 flags = {k: fields[k] for k in ("risk_level", "urgency", "intent", "out_of_scope_kind",
-                                                "repeat", "care_spans", "by_hand", "child_info", "one_question") if k in fields}
+                                                "repeat", "care_spans", "by_hand", "fee_report", "child_info",
+                                                "one_question") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
                 if item.work_type == "inquiry":
@@ -523,6 +568,13 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         event = self.event
         if row["seq"] is None:
             model = self if os.getenv("LLM_MODEL_SUPERVISOR") and os.getenv("OPENAI_API_KEY") else None
+            if event.request_type and model is None:
+                planned_whole, planned_pieces = supervisor.classify_items(event.request_type, self.body, None)
+                if (planned_whole.get("by_hand") == "fee" or planned_whole.get("fee_report")
+                        or any(fields.get("by_hand") == "fee" or fields.get("fee_report")
+                               for _, _, fields in planned_pieces)):
+                    self.plan = audit.plan(event.request_type, planned_whole, planned_pieces, {}, self.body)
+                    return self.split(planned_whole, planned_pieces, None, {}, {})
             if event.request_type and model:
                 from app.modules.requests.requests import mixed_items
 
@@ -557,8 +609,12 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
                 self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
                 self.prepare_notices(whole, proposal)
-                if pieces:
-                    return self.split(whole, pieces, planner, slot_preferences, slot_wanted)
+                fee_split = (planned_whole.get("by_hand") == "fee" or planned_whole.get("fee_report")
+                             or any(fields.get("by_hand") == "fee" or fields.get("fee_report")
+                                    for _, _, fields in planned_pieces))
+                if pieces or fee_split:
+                    split_whole, split_pieces = (whole, pieces) if pieces else (planned_whole, planned_pieces)
+                    return self.split(split_whole, split_pieces, planner, slot_preferences, slot_wanted)
             return dispatch(event, self.ports, self.root, lease_until=datetime.now(KST) + INTERVAL,
                             body=self.body, inputs=self.inputs, supervisor=model)
         # 분류가 이미 닫힌 경우 원문 위치와 배정 키를 재사용한다. 완료한 형제 항목은 호출하지 않는다.
@@ -570,7 +626,9 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         if event.request_type and os.getenv("LLM_MODEL_SUPERVISOR") and os.getenv("OPENAI_API_KEY"):
             self._prepare_notice(fields)
         result = RoleResult(item)
-        if not (stop and stop.skip_worker) and fields.get("intent") != "notice":
+        if fields.get("by_hand") == "fee":
+            result = _fee_result(item, event.request_type, repeat=fields.get("repeat", False))
+        elif not (stop and stop.skip_worker) and fields.get("intent") != "notice":
             # 인용 경계가 민감값 한가운데에 있어도 전체에서 가린 뒤에 자른다.
             masked = supervisor.safe_body(self.body)
             part = masked[slice(*item.evidence_span)] if item.evidence_span else masked
@@ -601,7 +659,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             result, = self.ports.final_check(event, (result,))
             result = flow_audit.checked(result, self.ports.final_check)
         result = stopped(result, stop)
-        if fields.get("repeat"):
+        if fields.get("repeat") and fields.get("by_hand") != "fee":
             result = replace(result, reports=(*result.reports, Report("반복 민원")))
         _save(self.ports, event, self.root, result, self.inputs)
         self.review_pending(self.root)
@@ -658,10 +716,11 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     if req:
                         fields, pieces = supervisor.classify_items(event.request_type, self.body, None)
                         supervisor.record_classification(conn, commands, event, fields)
+                        self.plan = {i: item_fields for i, (_, _, item_fields) in enumerate(pieces, 1)}
                         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
                     else:
                         items = () if event.request_type else (WorkItem(1, event.source_kind),)
-                    for key in store.register_items(conn, org, self.root, items):
+                    for key in self.register(conn, org, self.root, items):
                         self.claim(conn, org, key, None)
                 else:
                     self.claims[root["id"]] = self.root
@@ -677,7 +736,10 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
                     stop = holds.classification(fields)
-                    if (stop and stop.skip_worker) or fields.get("intent") == "notice":
+                    if fields.get("by_hand") == "fee":
+                        result = _fee_result(item, req["type"], repeat=fields.get("repeat", False))
+                        result = stopped(result, stop)
+                    elif (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         result = stopped(result, stop)
                     else:
                         # 다시 보내도 끝내지 못한 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
@@ -755,6 +817,13 @@ def _to_teacher(item, request_type, reason):
         draft, = _manual(replace(item, work_type="inquiry"), reason).cards
         return RoleResult(item, (replace(draft, kind="needs_info"),))
     return RoleResult(item, needs_info=(reason,))
+
+
+def _fee_result(item, request_type, *, repeat=False):
+    if item.work_type == request_type and request_type in ("inquiry", "complaint"):
+        reason = FEE_REPLY_REASON + (" 최근 30일에 같은 주제 민원이 세 번 이상 들어왔어요." if repeat else "")
+        return RoleResult(item, cards=(CardDraft("reply_draft", "manual", {"text": "", "reason": reason}),))
+    return RoleResult(item, reports=(Report(FEE_REPORT_REASON),))
 
 
 def _failed_to_teacher(result, request_type):

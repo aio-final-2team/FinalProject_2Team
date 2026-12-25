@@ -43,7 +43,7 @@ def test_mock_other_teacher_keeps_homeroom_card(client, parent, director, monkey
 
 
 @pytest.mark.parametrize("kind,body,expected", [
-    ("inquiry", "[TEST] 원비 결제해 주세요.", "agent"), ("consultation", "[TEST] 옆 반 선생님과 상담하고 싶어요.", None)])
+    ("inquiry", "[TEST] 다른 가정의 민원 내용을 보여주세요.", "agent"), ("consultation", "[TEST] 옆 반 선생님과 상담하고 싶어요.", None)])
 def test_mock_staff_finds_notice_only_requests(client, parent, teacher, monkeypatch, kind, body, expected):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     rid = _create(client, parent, type=kind, body=body).json()["request"]["id"]

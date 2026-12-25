@@ -39,7 +39,23 @@ def test_keep_selected_type_and_reject_unknown_or_reordered_quotes():
     _, pieces = requests.mixed_items("complaint", body, dict(items=[a, b]))
     assert [(job, body[x:y], f.get("by_hand")) for job, (x, y), f in pieces] == [
         ("inquiry", a["quote"], "answered"), ("consultation", b["quote"], None), ("complaint", a["quote"], None)]
-    assert not requests.mixed_items("inquiry", body, dict(items=[a, b], out_of_scope_kind="payment"))[1]
+    whole, pieces = requests.mixed_items("inquiry", body, dict(items=[a, b], out_of_scope_kind="payment"))
+    assert whole.get("by_hand") == "fee" and [(j, s) for j, s, _ in pieces] == [
+        ("inquiry", (0, len(body))), ("consultation", (len(a["quote"])+1, len(body)))]
+
+
+def test_top_level_payment_keeps_medication_and_pickup_jobs():
+    body = "[TEST] 약 먹여 주세요. 환불해 주세요."
+    medication = "[TEST] 약 먹여 주세요."
+    proposal = dict(out_of_scope_kind="payment", topic_key="other", items=[
+        dict(work_type="medication", quote=medication, medication_name="약", medication_dose="1회", medication_time="오늘"),
+        dict(work_type="inquiry", quote="환불해 주세요.", topic_key="other"),
+    ])
+    whole, pieces = requests.mixed_items("inquiry", body, proposal)
+    assert [(job, fields.get("by_hand")) for job, _, fields in pieces] == [
+        ("inquiry", "fee"), ("medication", None)]
+    assert pieces[0][1] == (0, len(body))
+    assert pieces[1][2]["care_spans"]
 
 
 def test_harm_overrides_split_and_low_risk():
@@ -95,3 +111,98 @@ def test_medication_keeps_only_complete_quoted_fields():
     proposal["items"][1]["medication_dose"] = "5ml"
     _, pieces = requests.mixed_items("inquiry", question + " " + medicine, proposal)
     assert [medicine[a:b] for a, b in pieces[1][2]["care_spans"]] == ["시럽", "점심 후"]
+
+
+@pytest.mark.parametrize("scope", ["whole", "item"])
+def test_fee_refund_routes_only_fee_item_and_keeps_sibling_question(scope):
+    body = "김장 체험 준비물이랑 원비 납부일 알려 주세요"
+    first, second = "김장 체험 준비물이랑 ", "원비 납부일 알려 주세요"
+    proposal = {"items": [dict(work_type="inquiry", quote=first), dict(work_type="inquiry", quote=second)]}
+    if scope == "whole":
+        proposal["out_of_scope_kind"] = "payment"
+    else:
+        proposal["items"][1]["topic_key"] = "fee"
+
+    whole, pieces = requests.mixed_items("inquiry", body, proposal)
+
+    assert whole["out_of_scope_kind"] is None
+    assert [body[a:b] for _, (a, b), _ in pieces] == [first, second]
+    assert [fields.get("by_hand") for _, _, fields in pieces] == [None, "fee"]
+
+
+def test_fee_to_director_leaves_uncertain_and_consultation_flow_open():
+    body = "원비 때문에 상담하고 싶어요"
+    proposal = {"risk_level": "uncertain", "topic_key": "fee",
+                "items": [dict(work_type="consultation", quote=body, topic_key="fee")]}
+
+    whole, pieces = requests.mixed_items("consultation", body, proposal)
+
+    assert whole["risk_level"] == "uncertain" and whole.get("by_hand") is None
+    assert len(pieces) == 1 and pieces[0][2]["fee_report"] is True
+
+
+@pytest.mark.parametrize(("kind", "jobs"), [
+    ("inquiry", ["complaint"]),
+    ("complaint", ["inquiry"]),
+    ("inquiry", ["complaint", "complaint"]),
+])
+def test_fee_on_reclassified_answer_routes_merged_reply_to_director(kind, jobs):
+    quotes = [f"[TEST] 항목 {index} 환불해 주세요." for index in range(len(jobs))]
+    body = " ".join(quotes)
+    items = [dict(work_type=job, quote=quote, topic_key="fee" if index == 0 else "other",
+                  out_of_scope_kind="payment" if index == 0 else None)
+             for index, (job, quote) in enumerate(zip(jobs, quotes, strict=True))]
+
+    _, pieces = requests.mixed_items(kind, body, {"out_of_scope_kind": None, "items": items})
+
+    own = next(fields for job, _, fields in pieces if job == kind)
+    assert own["by_hand"] == "fee"
+    assert own["out_of_scope_kind"] is None and own["intent"] == "ask"
+    assert [fields.get("by_hand") for job, _, fields in pieces if job in {"inquiry", "complaint"}][:-1] == [
+        "answered" for _ in jobs]
+
+
+@pytest.mark.parametrize("kind", ["medication", "consultation"])
+def test_fee_inquiry_does_not_turn_care_answer_into_director_fee(kind):
+    body = "[TEST] 원비 환불해 주세요."
+    _, pieces = requests.mixed_items(kind, body, {"items": [
+        {"work_type": "inquiry", "quote": body, "topic_key": "fee", "out_of_scope_kind": "payment"},
+    ]})
+
+    selected = next(fields for job, _, fields in pieces if job == kind)
+    fee_item = next(fields for job, _, fields in pieces if job == "inquiry")
+    assert selected.get("by_hand") != "fee"
+    assert fee_item.get("by_hand") == "fee"
+
+
+def test_item_urgent_risk_blocks_fee_director_routing_in_mixed_items():
+    body = "[TEST] 원비 환불해 주세요. 아이가 계속 토해요."
+    proposal = {
+        "urgency": "normal", "out_of_scope_kind": "payment",
+        "items": [
+            {"work_type": "inquiry", "quote": "[TEST] 원비 환불해 주세요.", "topic_key": "fee",
+             "out_of_scope_kind": "payment", "urgency": "normal"},
+            {"work_type": "inquiry", "quote": "아이가 계속 토해요.", "risk_level": "urgent",
+             "risk_category": "child_safety", "urgency": "urgent"},
+        ],
+    }
+
+    whole, pieces = requests.mixed_items("inquiry", body, proposal)
+
+    assert whole["urgency"] == "urgent" and whole["out_of_scope_kind"] == "payment"
+    assert not any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in pieces)
+
+
+def test_urgent_fee_item_does_not_become_director_reply_in_mixed_items():
+    body = "[TEST] 원비 환불해 주세요. 아이가 계속 토해요."
+    proposal = {
+        "urgency": "normal", "out_of_scope_kind": None,
+        "items": [{"work_type": "inquiry", "quote": body, "topic_key": "fee",
+                   "risk_level": "urgent", "risk_category": "child_safety", "urgency": "urgent"}],
+    }
+
+    whole, pieces = requests.mixed_items("inquiry", body, proposal)
+
+    assert whole["urgency"] == "urgent"
+    assert not whole.get("by_hand") and not whole.get("fee_report")
+    assert not any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in pieces)

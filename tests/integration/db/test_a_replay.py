@@ -65,7 +65,7 @@ def models(case, meter, patch):
         return answered({"mixed": dict(items=[dict(work_type="inquiry", quote=QUESTION),
                                      dict(work_type="consultation", quote=CONSULT)]),
                 "H6": dict(risk_level="urgent", risk_category="child_safety"),
-                "H7": dict(out_of_scope_kind="payment"), "uncertain": dict(risk_level="uncertain")}.get("mixed" if case == "H2" else case, {}))
+                "H7": dict(out_of_scope_kind="other_family"), "uncertain": dict(risk_level="uncertain")}.get("mixed" if case == "H2" else case, {}))
 
     def answer(self, system, user):
         meter.calls.append(self.role)

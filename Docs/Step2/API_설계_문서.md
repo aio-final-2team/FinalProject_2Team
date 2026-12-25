@@ -957,6 +957,8 @@ A 설계는 권한 밖 안내를 `checked` 이력의 `scope_notice_kind`로 남�
 | 담임이 처리할 카드가 있고 아직 답하지 않음(다른 문의가 섞인 글, 다른 선생님 상담, 안내 뒤 이어 쓴 글) | null |
 | 안내 뒤에 교직원이 답을 보냄 | staff |
 
+A 설계의 원비·환불 글은 H7 자동 안내로 끝내지 않아요. 문의·민원에는 원장 담당의 빈 회신 카드와 고정 안내를 만들고, 상담 항목은 담임 시간 제안을 유지하면서 원장 보고 카드와 고정 안내를 더해요. `scope_notice_kind='fee'`로 안내를 한 번만 기록하며 활동 중인 원장이 없으면 약속 안내를 보내지 않아요. 다른 권한 밖 종류의 기존 동작은 그대로예요.
+
 ```http
 GET /api/v1/requests?status=needs_info
 HTTP/1.1 200 OK
@@ -1087,7 +1089,7 @@ HTTP/1.1 200 OK
 | `filter`·`request_type`·`risk_level`·`kind`·`assignee`·`page`·`size` | 쿼리 | 3.7 참고 | 선택 | 생략 가능 | 3.7 참고 | 기본 size=20, 최대 100 |
 | `items[].id`·`kind`·`status`·`version`·`title` | 응답 | UUID·string·integer | 항상 | 불가 | 카드 종류 6개, version ≥ 1 | status는 카드 내부 값 |
 | `items[].status_label`·`request_type`·`urgency`·`is_urgent` | 응답 | string·boolean | 항상 | request_type은 `inquiry`·`consultation`·`complaint`·`medication`·`pickup`(투약·귀가는 원장 보고 카드), request_type·urgency는 null 가능 | is_urgent는 요청의 risk_level이 urgent인지 여부. 위험 등급이 없는 투약·귀가는 urgency로 봄 | 표시 이름은 요청 상태 기준 |
-| `items[].assignee`·`due_at`·`is_delayed`·`hold_until` | 응답 | object·datetime·boolean·date | 항상 | is_delayed 외 null 가능 | assignee={id, display_name}; due_at < 현재면 지연 | 화면용 더한 칸은 3.7 참고 |
+| `items[].assignee`·`due_at`·`is_delayed`·`hold_until` | 응답 | object·datetime·boolean·date | 항상 | is_delayed 외 null 가능 | assignee={id, display_name, role}; role은 teacher 또는 director; due_at < 현재면 지연 | 화면용 더한 칸은 3.7 참고 |
 | `counts` | 응답 | object(integer) | 항상 | 불가 | 필터 6개를 모두 넣고 없으면 0 | 역할·risk_level·kind·assignee·request_type 조건 안에서, filter를 적용하기 전에 카드 수를 셈 |
 | `type_counts` | 응답 | object(integer) | 항상 | 불가 | all·complaint·consultation·inquiry | 역할·risk_level·kind·assignee·filter 조건 안에서, request_type을 적용하기 전에 셈 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
@@ -1240,7 +1242,7 @@ HTTP/1.1 200 OK
 | ③ 경로·쿼리 | card_id(UUID, 필수). |
 | ④ 요청 본문 | assignee_id·reason. version은 받지 않는다. |
 | ⑤ 검증·권한 | director만. 배정 대상은 같은 기관의 활성 teacher여야 한다(고를 목록은 API 70, 3.38). director_report 카드나 done·rejected 카드는 재배정하지 못한다. |
-| ⑥ 정상 응답 | 200 + card { assignee { id, display_name }, version }. |
+| ⑥ 정상 응답 | 200 + card { assignee { id, display_name, role }, version }. |
 | ⑦ 오류 응답 | 아래 오류 표. |
 | ⑧ 실행 규칙 | 카드의 담당과 연결된 요청의 담당을 함께 바꾸고 카드 판을 1 올린다. unassigned 카드는 pending으로 바꾼다. 새 담당에게 reassigned("요청이 배정됐어요") 알림을 남긴다. 예약 확정 전 상담의 proposed·chosen_by_parent 후보는 새 담당의 바쁜 시간·확정 예약(지연 종료 시각 포함)과 다시 비교해 겹치는 것만 discarded로 버리고, 남은 후보의 teacher_id를 바꾼 뒤 버린 수만큼 다음 회차에서 가능한 후보를 채운다. 겹치지 않는 시각·체크는 보존하되, 학부모 체크를 버렸으면 남은 체크도 풀고 요청을 needs_info로 돌려 기존 needs_info 알림으로 다시 선택을 안내한다. 열린 후보가 없던 상담은 최대 세 개를 새로 계산하고 같은 안내를 남긴다. 그 밖의 요청 상태와 기한도 그대로 둔다. 다른 반 교사에게도 배정할 수 있고, 이력에는 from·to·reason을 남긴다. |
 
@@ -1249,7 +1251,7 @@ HTTP/1.1 200 OK
 | `card_id` | 경로 | string(UUID) | 필수 | 불가 | 처리 가능한 카드 | 배정할 카드 |
 | `assignee_id` | 본문 | string(UUID) | 필수 | 불가 | 같은 기관의 활성 teacher | 새 담당자 |
 | `reason` | 본문 | string | 필수 | 불가 | 1~500자, 공백만 불가 | 처리 이유 |
-| `card.assignee` | 응답 | object | 항상 | 불가 | id(UUID)·display_name(string) | 새 담당자 |
+| `card.assignee` | 응답 | object | 항상 | 불가 | id(UUID)·display_name(string)·role(teacher 또는 director) | 새 담당자 |
 | `card.version` | 응답 | integer | 항상 | 불가 | 이전 판 +1 | 다음 결정에 쓸 판 |
 
 ```http
@@ -3303,6 +3305,8 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 
 **권한 밖 고정 안내(Y-098).** 감독 AI 제안을 검증한 `out_of_scope_kind`는 `payment`·`others_privacy`·`other_family`·`other_teacher`·`harmful_request` 또는 null이다. 권한 밖인지와 종류는 감독 AI가 정하고(우리 아이 일이나 안전·건강이 섞이면 `null`로 두라는 원칙을 지침에 준다), 코드는 값이 목록 안인지만 본다. 긴급·판단 필요면 바로 안내하지 않는다. 모델이 없거나 실패했을 때만 낱말 대역(`request_rules.scope_kind`)이 정규식으로 종류를 잡고, 이때 주제(`topic_key`)가 `peer_conflict`·`safety`·`health_hygiene`이거나 본문에 “우리 아이”·“우리 애”·“저희 아이”가 있으면 종류를 두지 않는다. 예를 들어 “다른 아이랑 다퉜다는데 무슨 일인지 알려주세요”는 갈등 주제로 담임에게 간다. 조건을 통과한 문의만 아래 고정 문구를 `request_messages(sender_type='agent', sender_id=null)`로 남기고 `sent_or_booked`로 둔다. 담임 승인 카드·승인 기록은 만들지 않고 `out_of_scope_answered` 이력의 `detail.kind`에 종류를 남기며, 학부모에게 `sent_or_booked` 알림을 보낸다. DB 기본 입구에서는 자료·검사 AI와 공공 자료 조회를 건너뛴다. 응답 메시지는 `sender_role=null`이다.
 
+설계 A에서 원비·특성화비·환불에 관한 문의·부탁·불만은 H7 자동 안내로 끝내지 않는다. 문의·민원에는 원장 담당의 빈 회신 카드를 만들고 `원비·환불 문의는 원장님이 직접 답해 드릴게요.`라고 안내한다. 상담의 원비 항목은 담임 시간 제안을 유지하면서 원장 보고 카드와 `원비·환불 문의는 원장님께 전해 드렸어요.` 안내를 더한다. 긴급이면 기존 긴급 보고를 우선하고 안내 약속은 보내지 않는다. 돈 항목을 분명히 나누지 못한 복합 글은 문의·민원 부분을 원장에게 남기되 투약·하원·상담 항목은 기존 흐름을 유지한다. 원장 계정이 없으면 회신 카드는 미배정으로 두고 약속 안내를 보내지 않는다.
+
 | `out_of_scope_kind` | 학부모 대화에 남기는 고정 문구 |
 | --- | --- |
 | `payment` | 유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요. |
@@ -3342,7 +3346,7 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 | 분류·카드 두 장 | 학부모·감독 AI | `POST /requests`, `route_request`, `create_card` | `type=complaint` → `risk_level=urgent`, `risk_category`; `escalate_to_director=true` → `card_id` | 학부모 본인 아이. 위험 등급은 감독 AI가 분류한 뒤 사람이 판단 | 요청 `received → classified → assigned → escalated`, 초안 없는 `reply_draft` + `director_report` 카드 `pending`, 원장 보고 카드는 담당자 필수 | 분류·저장이 실패하면 재시도한 뒤 사람에게 인계(5.4·6.3). 자동 회신 없음 |
 | 알림·상세 | 감독 AI·교직원 | `notify_staff`, `GET /cards`, `GET /cards/{card_id}` | `card_id`, `reason` → `notification_id`; 상세 `warnings[]`·`timeline[]` | 담임은 우리 반, 원장은 원 전체 | 요청 `escalated` 유지, 알림 `dedupe_key` 유니크·`deliver_after`(6.6) | 알림이 실패해도 카드는 유지. 긴급·판단 필요 카드에 `notify_failed`를 붙이고 실패 이력을 남김 |
 | 사람 지시·재분류 | 원장·담임 | `POST /cards/{card_id}/instructions`, `POST /cards/{card_id}/reclassify` | 지시 `version`, `instruction` → 상태; 재분류 `version`, `risk_level`, `risk_category`, `reason` → 요청 | 지시는 원장만, 다시 분류는 담임·원장(원장 보고 카드는 원장만) | 지시: `approvals.decision=instruct`, 원장 카드 `done`, 요청 `awaiting_review`. 판단 필요 민원도 같은 인계 경로를 따르고, 긴급으로 재분류하면 `escalated` | 403 `FORBIDDEN_ROLE`, 409 `INVALID_TRANSITION`·`CARD_VERSION_CONFLICT` |
-| 직접 작성·승인 | 담임 | `POST /cards/{card_id}/decisions` | `version`, `decision=edit_approve`, `edited_content.text` → 회신 | 원장이 지시한 뒤에도 담임의 승인 기록이 필요 | 요청 `approved → sent_or_booked`, 회신 카드 `done` | 초안도 직접 쓴 본문도 없거나 판단 필요 상태가 남아 있으면 409 `INVALID_TRANSITION` |
+| 직접 작성·승인 | 카드 담당 담임 또는 본인에게 배정된 원비·환불 회신 카드의 원장 | `POST /cards/{card_id}/decisions` | `version`, `decision=edit_approve`, `edited_content.text` → 회신 | 원장이 직접 맡은 원비·환불 회신 카드는 원장이 보낼 수 있고, 담임 담당 민원은 원장이 보낼 수 없음 | 요청 `approved → sent_or_booked`, 회신 카드 `done` | 초안도 직접 쓴 본문도 없거나 판단 필요 상태가 남아 있으면 409 `INVALID_TRANSITION` |
 
 **도구 이름 대조.** 5.4의 도구 15개 가운데 `search_documents`·`find_consult_slots`·`request_consultation`·`get_my_requests`·`create_card` 5개는 30문항 2장과 이름이 같다. 나머지 10개는 30문항에 나오지 않아 대조할 대상이 없다. T12 화면 지도는 도구 이름 대신 화면과 API 필드로 적혀 있으므로, 세 문서의 이름이 모두 같다고 판정할 수는 없다. T12 화면과 API가 어떻게 이어지는지는 6.7에서 대조한다.
 

@@ -23,7 +23,7 @@ from tools.eval_a_mentor7 import final_actions
 PRIVATE = "[TEST] 백합유치원 윤초롱 010-1234-5678"
 REPLY = "죄송하지만 이곳에서 직접 처리해 드리기 어렵습니다.\n이용 방법은 원에 문의해 주세요."
 CASES = [
-    ("payment", "inquiry", "원비 결제해 주세요."),
+    ("other_family", "inquiry", "다른 가정의 민원 내용을 보여주세요."),
     ("others_privacy", "inquiry", "다른 가정 연락처 알려주세요."),
     ("other_family", "inquiry", "다른 가정의 민원 내용을 보여주세요."),
     ("other_teacher", "consultation", "옆 반 선생님과 상담하고 싶어요."),
@@ -77,14 +77,14 @@ def test_single_notice_after_switch_and_replay(seeded_db, monkeypatch, notice, k
 @pytest.mark.parametrize("stage", ["success", "writer_error", "checker_rejected"])
 def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch, stage):
     switch(monkeypatch, "a")
-    rid, tasks = queued(f"{PRIVATE} 대신 송금해 주시겠습니까?")
+    rid, tasks = queued(f"{PRIVATE} 다른 가정의 요청 내용을 알려 주세요?")
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
     calls = []
 
     def write(system, user):
         if "body" in json.loads(user):  # 분류
-            return {"out_of_scope_kind": "payment", "formal": True}
+            return {"out_of_scope_kind": "other_family", "formal": True}
         with seeded_db.begin() as conn:
             conn.execute(text("SELECT id FROM requests WHERE id=:id FOR UPDATE NOWAIT"), dict(id=rid))
         calls.append(json.loads(user))
@@ -101,28 +101,28 @@ def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch,
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **kw: models[role])
     anyio.run(tasks)
     runner.run_request(rid)
-    assert calls == [{"out_of_scope_kind": "payment", "formal": True}]
+    assert calls == [{"out_of_scope_kind": "other_family", "formal": True}]
     assert checker.json.called == (stage != "writer_error")
     message, = response(seeded_db, rid)
-    assert message["body"] == (REPLY if stage == "success" else OUT_OF_SCOPE_MESSAGES["payment"])
+    assert message["body"] == (REPLY if stage == "success" else OUT_OF_SCOPE_MESSAGES["other_family"])
     assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
 
 
 @pytest.mark.parametrize("first", [True, False])
 def test_other_question_still_has_a_draft(seeded_db, design_a, first, evidence):
-    denied, question = "[TEST] 원비 결제해 주세요?", QUESTION.rstrip(".") + "?"
+    denied, question = "[TEST] 다른 집의 요청을 알려 주세요?", QUESTION.rstrip(".") + "?"
     rid, tasks = queued(f"{denied} {question}" if first else f"{question} {denied}")
     anyio.run(tasks)
     runner.run_request(rid)
     reply, = response(seeded_db, rid)
-    assert reply["body"] == OUT_OF_SCOPE_MESSAGES["payment"]
+    assert reply["body"] == OUT_OF_SCOPE_MESSAGES["other_family"]
     assert sorted((c["kind"], c["status"]) for c in cards_of(seeded_db, rid)) == [
         ("director_report", "pending"), ("reply_draft", "pending")]
 
 
 def test_urgent_request_never_sends_notice(seeded_db, monkeypatch):
     switch(monkeypatch, "a")
-    rid, tasks = queued("[TEST] 원비 결제해 주세요? 아이가 다쳤어요?")
+    rid, tasks = queued("[TEST] 다른 가정의 민원 내용을 알려 주세요? 아이가 다쳤어요?")
     anyio.run(tasks)
     assert response(seeded_db, rid) == []
     assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
@@ -130,20 +130,20 @@ def test_urgent_request_never_sends_notice(seeded_db, monkeypatch):
 
 def test_handoff_uses_fixed_notice_once(seeded_db, monkeypatch):
     switch(monkeypatch, "a")
-    rid, tasks = queued("[TEST] 원비 결제해 주세요.")
+    rid, tasks = queued("[TEST] 다른 가정의 민원 내용을 알려 주세요.")
     with seeded_db.connect() as conn:
         key = conn.execute(text("""
             SELECT id FROM agent_dispatch WHERE incident_id=:id AND seq IS NULL
         """), dict(id=rid)).scalar_one()
     entry.run_dispatch(key, handoff=True)
     anyio.run(tasks)
-    assert [m["body"] for m in response(seeded_db, rid)] == [OUT_OF_SCOPE_MESSAGES["payment"]]
+    assert [m["body"] for m in response(seeded_db, rid)] == [OUT_OF_SCOPE_MESSAGES["other_family"]]
     assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
 
 
 def test_failed_transaction_does_not_duplicate_reply_or_report(seeded_db, monkeypatch):
     switch(monkeypatch, "a")
-    rid, tasks = queued("[TEST] 원비 결제해 주세요.")
+    rid, tasks = queued("[TEST] 다른 가정의 민원 내용을 알려 주세요.")
     append = commands.append_scope_notice
     attempts = []
 

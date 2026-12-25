@@ -80,6 +80,7 @@ def decide(user, card_id, body, background_tasks=None):
                                and req.status != "escalated")
         # T04 3.2: 민원 회신의 승인·완료는 교사가 한다. 원장은 지시·재배정(API 설계 4.2).
         if (user.role == "director" and req and req.type == "complaint" and card.kind == "reply_draft"
+                and card.assignee_id != user.id
                 and decision in ("approve", "edit_approve", "complete")):
             raise ApiError(403, "FORBIDDEN_ROLE")
         valid = req is not None and req.status not in ("completed", "rejected")
@@ -339,7 +340,8 @@ def reassign(user, card_id, body):
                     round_no += 1
             if reset or not slots:
                 store.set_request_status(req, "needs_info", action="info_requested", card=card)
-        return {"card": {"assignee": {"id": target.id, "display_name": target.display_name}, "version": card.version}}
+        return {"card": {"assignee": {"id": target.id, "display_name": target.display_name, "role": target.role},
+                         "version": card.version}}
 
 
 def rule_decision(user, rule_id, body):

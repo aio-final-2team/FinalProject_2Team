@@ -85,6 +85,29 @@ def validate_proposal(request_type, body, proposal):
     return result
 
 
+def fee_to_director(kind, fields):
+    """A에서 원비·환불 요청은 긴급이 아닐 때 원장 직접 답장으로 돌린다."""
+    if (kind not in ("inquiry", "consultation", "complaint")
+            or fields.get("urgency") == "urgent" or fields.get("risk_level") == "urgent"
+            or fields.get("by_hand") == "urgent"
+            or fields.get("out_of_scope_kind") not in (None, "payment")
+            or not (fields.get("topic_key") == "fee" or fields.get("out_of_scope_kind") == "payment")):
+        return fields
+    if kind == "consultation":
+        return {**fields, "out_of_scope_kind": None, "intent": "ask", "fee_report": True}
+    return {**fields, "by_hand": "fee", "out_of_scope_kind": None, "intent": "ask"}
+
+
+def route_fees(kind, whole, items):
+    """긴급이 없는 분류에만 원비·환불 담당 규칙을 적용한다."""
+    fields = (whole, *(item_fields for _, _, item_fields in items))
+    if any(value.get("urgency") == "urgent" or value.get("risk_level") == "urgent" for value in fields):
+        return whole, items
+    return fee_to_director(kind, whole), [
+        (job, span, fee_to_director(job, item_fields)) for job, span, item_fields in items
+    ]
+
+
 def covered(text, parts):
     """AI가 나눈 항목들의 인용이 글을 빠짐없이 덮는지 본다."""
     return bool(parts) and "".join("".join(str(p.get("quote")) for p in parts).split()) == "".join(text.split())
@@ -168,10 +191,10 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
                     if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
                         fields["risk_level"] = "uncertain"
                 if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in pieces):
-                    return whole, [(kind, (0, len(body)), whole)]
+                    return route_fees(kind, whole, [(kind, (0, len(body)), whole)])
                 pieces = unanswered(kind, body, pieces)
                 whole["intent"] = "ask" if any(f["intent"] == "ask" for _, _, f in pieces) else "notice"
-                return whole, pieces
+                return route_fees(kind, whole, pieces)
     from app.core.request_rules import RECLASSIFY_TYPES
 
     start = body.latest_start if isinstance(body, Dialogue) and not proposal and kind in RECLASSIFY_TYPES else 0
@@ -179,9 +202,9 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
         start = answered
     if kind == "inquiry" and not proposal and not model and body.count("?", start) > 1:
         edges = [start, *(i + 1 for i, ch in enumerate(body[start:], start) if ch == "?"), len(body)]
-        return whole, [(kind, (a, b), checked(kind, body[a:b], {}))
-                       for a, b in zip(edges, edges[1:]) if body[a:b].strip()]
-    return whole, [(kind, (start, len(body)), whole)]
+        return route_fees(kind, whole, [(kind, (a, b), checked(kind, body[a:b], {}))
+                                        for a, b in zip(edges, edges[1:]) if body[a:b].strip()])
+    return route_fees(kind, whole, [(kind, (start, len(body)), whole)])
 
 
 class Dialogue(str):

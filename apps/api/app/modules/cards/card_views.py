@@ -99,7 +99,8 @@ def _visible(connection, user):
                         ELSE i.inbox_filter END AS inbox_filter, -- 돌봄 접수는 보고 뒤에도 상태가 그대로라 뷰가 진행 중으로 본다
                r.classroom_id AS request_classroom,n.classroom_id AS note_classroom,
                r.child_id,ch.display_name AS child_name,u.display_name AS requester_name,
-               room.id AS display_classroom,room.name AS classroom_name,person.display_name AS assignee_name
+               room.id AS display_classroom,room.name AS classroom_name,person.display_name AS assignee_name,
+               person.role AS assignee_role
         FROM cards c JOIN staff_inbox i ON i.card_id=c.id
         LEFT JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
         LEFT JOIN children ch ON (ch.id,ch.org_id)=(r.child_id,r.org_id)
@@ -168,7 +169,8 @@ def _item(connection, card, req, batches, choices):
         "check": {"passed": check["passed"], "issue_count": len(check.get("issues", []))} if check else None,
         "parent_choice_count": choices.get(str(card["id"])),
         "classroom": {"id": card["display_classroom"], "name": card["classroom_name"]} if card["display_classroom"] else None,
-        "assignee": {"id": card["assignee_id"], "display_name": card["assignee_name"]} if card["assignee_name"] is not None else None,
+        "assignee": {"id": card["assignee_id"], "display_name": card["assignee_name"], "role": card["assignee_role"]}
+        if card["assignee_name"] is not None else None,
         "is_delayed": bool(card["due_at"] and card["due_at"] < datetime.now(KST)),
         "note_batch": note_batch,
     }
@@ -333,7 +335,7 @@ def detail(user, card_id):
             ).mappings()
         ]
         note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
-        assignee = connection.execute(text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org"),
+        assignee = connection.execute(text("SELECT id,display_name,role FROM users WHERE id=:id AND org_id=:org"),
                                       {"id": card["assignee_id"], "org": user.org_id}).mappings().one_or_none()
         return {
             "card": {k: card[k] for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}

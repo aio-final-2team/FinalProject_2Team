@@ -22,7 +22,7 @@ import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type She
  * 12/21: 상담 시간 후보(parent_choices)가 있으면 답장 대신 시간을 골라 확정한다(POST /cards/{id}/bookings, 팀 받은함과 같은 동작).
  */
 type Detail = {
-  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string } | null; my_turn?: boolean };
+  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean };
   request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; parent_confirmed_at?: string | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
@@ -228,7 +228,9 @@ export default function ThreadV2() {
   /* 원장님께 올린 글은 지시가 와야 답장도 상담 확정도 된다(그 전엔 서버가 막는다) */
   const held = !closed && !reported && d.request?.status === "escalated";
   /* 원장님이 담당을 다른 선생님께 넘긴 글은 그 선생님만 처리한다(서버 규칙, my_turn). 반 글이라 보이기만 한다 */
-  const handed = !closed && !reported && !held && d.card.my_turn === false ? d.card.assignee?.display_name ?? "다른 선생님" : "";
+  const directorOwns = !closed && !reported && !held && d.card.assignee?.role === "director";
+  const handed = !closed && !reported && !held && d.card.my_turn === false
+    ? d.card.assignee?.display_name ?? "다른 선생님" : "";
   /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 버튼은 '확인을 기다리는 일'에만 있다 */
   const open = !closed && !reported && !held && !handed && choosing;
   /* 상담 시간은 지금 담당 선생님만, 보류가 풀린 뒤에만 확정할 수 있다(서버 규칙) */
@@ -269,6 +271,7 @@ export default function ThreadV2() {
     : told ? "AI가 정해진 안내를 보냈어요"
     : reported ? "원장님이 확인하는 글이에요"
     : held ? "원장님 지시를 기다리고 있어요"
+    : directorOwns ? "원장님이 직접 답하는 글이에요"
     : handed ? `지금 담당은 ${handed.replace(/ ?선생님$/, "")} 선생님이에요`
     : stopped ? (stopped === "on_hold" ? "보류해 둔 글이에요" : "담당 선생님을 정하고 있는 글이에요")
     : waitingParent ? "보호자가 시간을 고르는 중이에요"
@@ -281,7 +284,7 @@ export default function ThreadV2() {
     : review ? reasonText(review).replace(/[.。]\s*$/, "")
     : "초안을 확인하고 보내 주세요";
   const ask = judge ? "일반인지 긴급인지 정해 주세요" : onHold ? "보류한 글이에요" : wrap ? (readAt ? `보호자가 ${hm(readAt)}에 답을 읽었어요` : "보호자가 아직 답을 읽지 않았어요") : ask0;
-  const why0 = toCheck ? reasonText(toCheck) : closed || reported || held || handed || waitingParent || choices.length ? ""
+  const why0 = toCheck ? reasonText(toCheck) : closed || reported || held || directorOwns || handed || waitingParent || choices.length ? ""
     : !originalDraft ? warnText || (flags.no_evidence && d.card.check_result ? "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : "") : flagged ? warnText : "";
   /* 긴급인지 못 정한 까닭은 서버가 준 것(위험 이유·검사 지적·경고)을 모두 보인다 */
   const why = judge ? (warnText || "글만으로는 긴급인지 알기 어려워요.")
@@ -292,6 +295,7 @@ export default function ThreadV2() {
     : told ? "선생님이 답할 일은 없어요. 원장님께도 알려 두었어요."
     : reported ? "원장님이 확인한 뒤 이어서 처리돼요."
     : held ? "지시가 오면 여기에서 이어서 할 수 있어요."
+    : directorOwns ? "답장은 원장님이 보내요."
     : handed ? "원장님이 담당을 바꿨어요. 답장은 지금 담당 선생님이 보내요."
     : stopped ? (stopped === "on_hold" ? "보류를 풀면 답장을 보낼 수 있어요." : "원장님이 담당을 정하면 그 선생님이 답장을 보낼 수 있어요.")
     : waitingParent ? "보호자가 시간을 고르면 여기에서 확정할 수 있어요."
@@ -412,6 +416,8 @@ export default function ThreadV2() {
           <p className="why" style={{ fontWeight: 700 }}>{told ? "답할 일이 없는 글이에요" : "원장님 확인을 기다리고 있어요"}</p>
         ) : held ? (
           <p className="why" style={{ fontWeight: 700 }}>원장님 지시를 기다리고 있어요</p>
+        ) : directorOwns ? (
+          <p className="why" style={{ fontWeight: 700 }}>원장님이 답하는 글이에요</p>
         ) : handed ? (
           <p className="why" style={{ fontWeight: 700 }}>{handed.replace(/ ?선생님$/, "")} 선생님이 답하는 글이에요</p>
         ) : judge ? (

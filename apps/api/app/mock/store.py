@@ -459,7 +459,7 @@ def _mock_proposal(req: Request) -> dict:
 
 
 def _classify(req: Request, correction: list[Message] | None = None) -> dict:
-    from app.modules.requests.supervisor import Dialogue, validate_proposal
+    from app.modules.requests.supervisor import Dialogue, fee_to_director, validate_proposal
 
     source = replace(req, body=Dialogue([vars(m) for m in correction])) if correction else req
     proposal = _mock_proposal(source)
@@ -491,6 +491,8 @@ def _classify(req: Request, correction: list[Message] | None = None) -> dict:
             _state.agent_reviews[key]["evidence_span"] = span
     else:
         fields = validate_proposal(req.type, source.body, proposal)
+        if req.started_design == "a":
+            fields = fee_to_director(req.type, fields)
     for key in ("topic_key", "urgency", "risk_level", "risk_category", "intent"):
         setattr(req, key, fields.get(key))
     return fields
@@ -528,6 +530,28 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
                        trace_id=trace_id)
     if req.started_design == "a":
         from agents.compare.holds import classification
+        if fields.get("by_hand") == "fee":
+            director = director_of(req.org_id)
+            card = _new_card(req, "reply_draft", director,
+                             {"text": "", "reason": "원비·환불 글이라 원장님이 직접 답해 주세요."})
+            add_event(req, "drafted", card=card, actor_type="agent", agent_name="supervisor", trace_id=trace_id)
+            if director:
+                _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
+                                               sender_id=None, body="원비·환불 문의는 원장님이 직접 답해 드릴게요."))
+                add_event(req, "checked", actor_type="agent", agent_name="supervisor", trace_id=trace_id,
+                          scope_notice_kind="fee", message_id=_state.messages[-1].id)
+            set_request_status(req, "awaiting_review", action="checked", card=card, actor_type="agent",
+                               agent_name="supervisor", trace_id=trace_id)
+            return card
+        if fields.get("fee_report") and director_of(req.org_id):
+            director = director_of(req.org_id)
+            report = _new_card(req, "director_report", director,
+                               {"summary": "원비·환불 문의가 함께 있어 원장님 확인이 필요해요."})
+            add_event(req, "escalated", card=report, actor_type="agent", agent_name="supervisor", reason="fee_report")
+            _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
+                                           sender_id=None, body="원비·환불 문의는 원장님께 전해 드렸어요."))
+            add_event(req, "checked", actor_type="agent", agent_name="supervisor", trace_id=trace_id,
+                      scope_notice_kind="fee", message_id=_state.messages[-1].id)
         stop = classification(fields)
         notice = fields["out_of_scope_kind"] if stop and stop.code == "H7" else None
         if notice:
