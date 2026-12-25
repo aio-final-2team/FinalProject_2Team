@@ -483,17 +483,20 @@ def test_instructed_question_stays_when_the_reading_ai_stops(db_client, seeded_d
     model(monkeypatch, _write)
     rid, others = _instructed(db_client, seeded_db)
     seen = _spy(monkeypatch)
-    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": SHOES}).status_code == 201
-    if off:
-        monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
-        with seeded_db.connect() as conn:
-            key = next(row["id"] for row in dispatches(conn, rid) if row["seq"] is None and row["status"] == "open")
-        entry.run_dispatch(key)
-    else:
-        run_all(seeded_db, rid, SimpleNamespace(json=Mock(side_effect=ModelError("[TEST] 멈춤"))))
-    carried = _open_cards(seeded_db, rid)[0]
-    assert _span(carried) == _span(others) and _reports(seeded_db, rid) == 1
-    assert _detail(db_client, carried["id"])["director_instruction"]["text"] == INSTRUCTION
+    for body in (SHOES, "[TEST] 도시락도 싸나요?"):  # 한 번 더 이어 써도 같아요
+        assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": body}).status_code == 201
+        if off:
+            monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
+            with seeded_db.connect() as conn:
+                key = next(row["id"] for row in dispatches(conn, rid) if row["seq"] is None and row["status"] == "open")
+            entry.run_dispatch(key)
+        else:
+            run_all(seeded_db, rid, SimpleNamespace(json=Mock(side_effect=ModelError("[TEST] 멈춤"))))
+        carried = _open_cards(seeded_db, rid)[0]
+        detail = _detail(db_client, carried["id"])
+        assert _span(carried) == _span(others) and _reports(seeded_db, rid) == 1
+        assert detail["director_instruction"]["text"] == INSTRUCTION
+        assert "원장님이 확인한 질문" in detail["card"]["check_result"]["issues"][0]["problem"]
     assert not any("친구 엄마 전화번호" in text_ for text_ in seen)
     _send(db_client, carried, "[TEST] 번호는 알려 드리기 어려워요.")
 

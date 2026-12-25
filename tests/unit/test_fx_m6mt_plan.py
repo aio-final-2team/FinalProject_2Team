@@ -1,5 +1,7 @@
 """[TEST] 업무의 근거는 보호자가 보낸 글의 실제 위치여야 한다."""
 
+from datetime import date
+
 import pytest
 
 from app.modules.requests import requests, supervisor
@@ -111,3 +113,71 @@ def test_care_values_stay_in_place_when_an_answered_question_is_cut_off():
     pieces = supervisor.with_carried("inquiry", body, whole, pieces)
     care, = [(body[a:b], fields) for job, (a, b), fields in pieces if job == "medication"]
     assert care[0] == medicine and [care[0][a:b] for a, b in care[1]["care_spans"]] == ["해열제", "5ml"]
+
+
+PILL, FEVER, LUNCH, PLEASE = "[TEST] 오늘 해열제 먹었나요?", "어제 39도였어요.", "도시락도 싸나요?", "확인 부탁드려요."
+
+
+def _split(kind, texts, *items):
+    from types import SimpleNamespace
+
+    body = supervisor.Dialogue([dict(id=i, body=text) for i, text in enumerate(texts, 1)], None, (), 0)
+    items = [dict(work_type=job, quote=quote, child_info=private) for job, quote, private in items]
+    plan = dict(child_info=None, intent="ask", items=items)
+    if len({item["work_type"] for item in items}) > 1:
+        whole, pieces = requests.mixed_items(kind, body, plan)
+        if pieces:
+            return body, whole, pieces
+        plan["items"] = []
+    return body, *supervisor.classify_items(kind, body, SimpleNamespace(json=lambda *_: plan))
+
+
+@pytest.mark.parametrize("texts,items", [
+    ((f"{LUNCH} {PILL}", LUNCH), [("inquiry", LUNCH, None)]),
+    ((f"{PILL} {PLEASE}", f"{LUNCH} {PLEASE}"), [("inquiry", LUNCH, None), ("inquiry", PLEASE, None)]),
+    ((f"{PILL} {PLEASE}", f"{PLEASE} 4시에 이모가 가요."), [("inquiry", PLEASE, None), ("pickup", "4시에 이모가 가요.", None)]),
+], ids=["same-question", "same-ending", "with-pickup"])
+def test_same_words_in_two_messages_do_not_count_for_both(texts, items):
+    """같은 말이 두 글에 있을 때 인용 하나로 두 글을 읽은 것으로 세지 않아요. 건너뛴 글이 있을 수 있으니 전체를 민감하게 봐요."""
+    body, _, pieces = _split("inquiry", texts, *items)
+    assert [(span, fields.get("child_info")) for _, span, fields in pieces] == [((0, len(body)), "other")]
+
+
+def test_same_question_quoted_from_each_message_is_split():
+    _, whole, pieces = _split("inquiry", (LUNCH, LUNCH), ("inquiry", LUNCH, None), ("inquiry", LUNCH, None))
+    assert len(pieces) == 2 and "child_info" not in whole
+
+
+@pytest.mark.parametrize("last", ["inquiry", "consultation"])
+def test_left_out_words_stay_in_their_own_message(last):
+    """민감한 질문 뒤에 빠진 말은 그 질문에 남아요. 뒤에 온 글의 보통 질문에 붙어 AI로 가지 않아요."""
+    for texts in ((f"{PILL} {FEVER}", LUNCH), (f"{PILL} {FEVER} {LUNCH}",)):
+        body, _, pieces = _split("inquiry", texts, ("inquiry", PILL, "medication"), (last, LUNCH, None))
+        assert [body[a:b].strip() for _, (a, b), _ in pieces] == [f"{PILL} {FEVER}", LUNCH]
+        assert [fields.get("child_info") for *_, fields in pieces] == ["medication", None]
+
+
+def test_followup_body_joins_only_what_the_parent_wrote():
+    from app.modules.requests.commands import followup_body
+
+    talk = [("parent", "실내화는요? 상담도 하고 싶어요."), ("teacher", "네, 볼게요."), ("parent", "화요일 2시요.")]
+    size = len("\n".join(text for _, text in talk))
+    dialogue = [dict(sender_role=role, body=text) for role, text in talk]
+    assert followup_body(dialogue, dict(evidence_start=7, evidence_end=size)) == "상담도 하고 싶어요.\n화요일 2시요."
+
+
+def test_meeting_time_is_read_next_to_a_carried_question():
+    """이어 받은 질문이 앞에 있어도, 새 글의 상담 항목은 AI가 뽑은 희망 시간을 그대로 읽어요."""
+    from types import SimpleNamespace
+
+    from app.modules.orchestration.entry import _Run
+
+    asked, wish = "[TEST] 실내화는요?", "12월 9일 이야기인데 화요일에 상담하고 싶어요."
+    carried = dict(work_type="inquiry", evidence_start=0, evidence_end=len(asked), promised=False, flags={"child_info": None})
+    body = supervisor.Dialogue([dict(id=1, body=asked), dict(id=2, body=wish)], None, [carried], 1)
+    plan = dict(items=[dict(work_type="consultation", quote=wish, intent="ask", slot_quote="화요일")])
+    whole, pieces = requests.mixed_items("inquiry", body, plan)
+    pieces = supervisor.with_carried("inquiry", body, whole, pieces)
+    run = SimpleNamespace(body=body, event=SimpleNamespace(scope=SimpleNamespace(today=date(2026, 12, 25))))
+    _, preferences, wanted = _Run.group_consultations(run, pieces, plan)
+    assert list(wanted.values()) == ["화요일"] and all("date_from" not in found for found in preferences.values())

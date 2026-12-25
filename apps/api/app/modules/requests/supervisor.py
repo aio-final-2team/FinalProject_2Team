@@ -9,6 +9,7 @@ import agents.llm
 from agents.ask import About, Door
 from agents.llm import ModelError
 from agents.guardrails.sensitive import mask_sensitive
+from app.core.constants import CARE_REQUEST_TYPES
 from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES, child_harm, classify, scope_kind
 
 TOPICS = {"safety", "meal", "teacher", "belongings", "fee", "pickup_bus", "peer_conflict",
@@ -91,11 +92,35 @@ def covered(text, parts):
     return bool(parts) and "".join("".join(str(p.get("quote")) for p in parts).split()) == "".join(text.split())
 
 
+def placed(text, spans, quotes):
+    """인용을 원문 순서대로 보호자 글에 하나씩 맞춘 (시작, 글 위치). 맞지 않거나, 인용이 없는 글이 남거나, 어느 글의 인용인지
+    두 가지로 읽히면 빈 목록이다. 같은 말이 두 글에 있으면 인용 하나로 두 글을 읽은 것처럼 보이기 때문이다."""
+    left, end = [], 0
+    for quote in quotes:
+        own = next(((at, span) for span in spans if (at := text.find(quote, max(end, span[0]), span[1])) >= 0), None)
+        if own is None:
+            return []
+        left.append(own)
+        end = own[0] + len(quote)
+    end = len(text)
+    for quote, (_, first) in zip(reversed(quotes), reversed(left)):  # 뒤에서부터 맞춰도 같은 글이어야 한다
+        end, span = next((at, span) for span in reversed(spans) if (at := text.rfind(quote, span[0], min(end, span[1]))) >= 0)
+        if span != first:
+            return []
+    return left if {span for _, span in left} == {span for span in spans if text[slice(*span)].strip()} else []
+
+
 def unquoted(text, spans, parts):
-    """여러 보호자 글 가운데 AI가 하나도 인용하지 않은 글이 있는지 본다."""
+    """여러 보호자 글 가운데 AI가 읽고 나눴는지 알 수 없는 글이 있는지 본다."""
     quotes = [q for p in parts if isinstance(q := p.get("quote"), str) and q.strip()]
-    return len(spans) > 1 and not covered("".join(text[a:b] for a, b in spans), parts) and any(
-        text[a:b].strip() and not any(q in text[a:b] for q in quotes) for a, b in spans)
+    spans = [span for span in spans if text[slice(*span)].strip()]
+    return len(spans) > 1 and not covered("".join(text[a:b] for a, b in spans), parts) and not placed(text, spans, quotes)
+
+
+def keeps_rest(job, fields, part):
+    """두 항목 사이에 인용에서 빠진 말은 뒤 항목에 붙인다. 앞 항목만 민감하면 앞에 붙여 답 쓰는 AI로 넘어가지 않게 한다."""
+    return (job == "medication" or "child_info" in fields) and part.get("work_type") not in CARE_REQUEST_TYPES and (
+        "child_info" not in validate_proposal(part["work_type"], "", part))
 
 
 def one_question(fields, text, parts):
@@ -120,9 +145,13 @@ def classify_items(kind, body, model):
 
 def with_carried(kind, body, whole, pieces):
     """앞 판에서 나눴지만 아직 답이 나가지 않은 질문은 옛 위치 그대로 할 일로 남긴다(분류는 _inherited).
-    감독 AI는 아직 나누지 않은 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다. 긴급은 글 전체 한 항목 그대로다."""
+    감독 AI는 아직 나누지 않은 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다.
+    긴급이면 질문은 글 전체를 맡은 한 항목이 보고하고, 못 끝낸 상담·투약·귀가만 담임이 볼 항목으로 남긴다."""
     carried = getattr(body, "carried", ())
-    if not carried or whole.get("urgency") == "urgent":
+    if whole.get("urgency") == "urgent":
+        return [*pieces, *((job, span, dict(_inherited(job, body[slice(*span)], flags, whole, unfinished), by_hand="urgent"))
+                           for job, span, flags, unfinished in carried if job not in (kind, *RECLASSIFY_TYPES))]
+    if not carried:
         return pieces
     first = body.latest_start
     kept = [(job, (max(start, first), end), _moved(fields, max(0, first - start))) for job, (start, end), fields in pieces if end > first]
@@ -130,19 +159,25 @@ def with_carried(kind, body, whole, pieces):
         kept = [piece for piece in kept if piece[2].get("by_hand") != "mismatch"]
     if not kept and body[first:].strip():
         kept = [(kind, (first, len(body)), dict(whole))]
-    whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
-    old = [(job, span, _inherited(job, body[slice(*span)], flags, whole)) for job, span, flags in carried]
+    if any(job in (kind, *RECLASSIFY_TYPES) for job, *_ in carried):
+        whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
+    old = [(job, span, _inherited(job, body[slice(*span)], flags, whole, unfinished)) for job, span, flags, unfinished in carried]
     return sorted([*old, *kept], key=lambda piece: piece[1][0])
 
 
-def _inherited(job, text, flags, whole):
+def _inherited(job, text, flags, whole, unfinished=False):
     """이어 받는 질문의 분류. 민감한 질문인지·하나만 물었는지·직접 쓸 카드인지는 옛 판을 따르고, 위험은 이번 판의 판정을 따른다.
-    옛 위험·권한 밖 표시는 답장 카드가 있으면 이미 선생님이나 원장님이 푼 것이라 되살리지 않는다."""
+    옛 위험·권한 밖 표시는 답장 카드가 있으면 이미 선생님이나 원장님이 푼 것이라 되살리지 않는다.
+    unfinished는 새 글에 밀려 카드도 보고도 없이 끝난 항목이다. 아무도 보지 못했으므로 옛 위험·권한 밖 표시까지 그대로 잇는다."""
     fields = dict(topic_key=classify(job, text)["topic_key"], urgency="normal", risk_level=whole.get("risk_level") or "normal",
                   risk_category=whole.get("risk_category"), out_of_scope_kind=None, intent="ask")
     if job == "inquiry":
         fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
     fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand") if k in flags})
+    if unfinished:
+        fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "formal") if k in flags})
+        fields["risk_level"] = max(fields["risk_level"], flags.get("risk_level") or "normal", key=LEVEL.get)
+        return fields
     if flags.get("out_of_scope_kind") or "urgent" in (flags.get("risk_level"), flags.get("urgency")):
         fields.setdefault("by_hand", "director")  # 원장에게만 보고하는 질문이다. 답장 카드는 원장이 확인한 뒤 연 것이다
     return fields
@@ -201,7 +236,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             whole["urgency"] = "urgent"
         # AI가 아직 나누지 않은 글만 인용했으면 거기서부터 맞춰 본다.
         first = next((q for p in parts if isinstance(q := p.get("quote"), str) and q.strip()), None)
-        end = latest if first and masked.find(first, latest) >= 0 else 0
+        end, before = latest if first and masked.find(first, latest) >= 0 else 0, None
         # 민감한 질문이 섞였으면 이음말이 인용에서 빠졌다고 나눈 결과를 버리지 않는다. 나머지 질문의 답까지 비게 된다.
         for part in items:
             if not isinstance(part, dict) or part.get("work_type") not in allowed:
@@ -210,14 +245,22 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
             if start < 0 or masked[end:start].strip() and not private:
                 break
-            if masked[end:start].strip():
-                start = end  # 인용에서 빠진 이음말은 뒤 항목에 붙인다
+            if masked[end:start].strip():  # 인용에서 빠진 이음말은 같은 글 안의 항목에 붙인다
+                stop = next((b for a, b in parent_spans(body) if a < end <= b), end)
+                if pieces and (stop <= start or keeps_rest(pieces[-1][0], pieces[-1][2], part)):
+                    job, (begin, _), _ = pieces[-1]
+                    stop = len(masked[:min(stop, start)].rstrip())
+                    pieces[-1] = (job, (begin, stop), checked(job, body[begin:stop], before))
+                    start = max(stop, next(a for a, b in parent_spans(body) if a <= start < b))
+                else:
+                    start = end
             end = masked.index(quote, start) + len(quote)
             if private and part is items[-1]:
                 end = len(masked)
             job = part["work_type"]
             pieces.append((job, (start, end), checked(job, body[start:end], part)))
             one_question(pieces[-1][2], masked[start:end], [part])
+            before = part
         else:
             if len(pieces) > (0 if latest else 1) and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
                 for _, _, fields in pieces:
@@ -253,9 +296,10 @@ class Dialogue(str):
         body.answered = sum(len(m["body"]) + 1 for m in messages if m["id"] < reopened) if reopened else 0
         left = [start for m, start in parents if divided is not None and m["id"] > divided]
         body.latest_start = max(body.answered, left[0] if left else len(body) - len(messages[-1]["body"]))
-        # carried: 앞 판에서 나눴지만 아직 답이 나가지 않은 질문의 (종류, 위치, 분류).
+        # carried: 앞 판에서 나눴지만 아직 답이 나가지 않은 질문의 (종류, 위치, 분류, 카드도 보고도 없이 끝났는지).
         # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다. 나머지를 알려 드리기로 한 질문만 남는다.
-        body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {})
+        body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {},
+                         bool(row.get("unfinished")))
                         for row in carried if row["evidence_end"] <= len(body)
                         and (row["promised"] or row["evidence_end"] > body.answered)]
         return body

@@ -2,6 +2,8 @@
 
 import json
 from datetime import datetime, timedelta
+from threading import Lock
+from time import monotonic, sleep
 from uuid import uuid4
 
 import pytest
@@ -11,19 +13,23 @@ from app.core import users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.documents import reply_service as reply
+from app.modules.orchestration import entry
 from app.modules.requests import commands
 from app.modules.requests.requests import sweep_expired_requests
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_intake import dispatches
 from tests.integration.db.test_a_reply import QUOTE, model, run_all, upload
 from tests.integration.db.test_cards import BASE, auth
-from tests.integration.db.test_reply_carry import (CARE, ORG, SHOES, THANKS, VACATION, _half_answered, _open_cards, _send, _span,
-                                                   _spy, _write)
+from tests.integration.db.test_reply_carry import (CARE, INSTRUCTION, ORG, SHOES, THANKS, VACATION, _detail, _half_answered, _instructed,
+                                                   _open_cards, _reports, _send, _span, _spy, _write)
 
 LUNCH, MEET, PILL = "[TEST] 도시락도 싸나요?", "다음 주에 상담도 하고 싶어요", "[TEST] 오늘 해열제 먹었나요?"
 DOSE, RIDE = "[TEST] 오늘 2시에 해열제 5ml 먹여 주세요.", "4시에 이모가 데리러 가요."
-JOBS = {MEET: "consultation", DOSE: "medication", RIDE: "pickup"}
-MARKS = {THANKS: dict(intent="notice"), PILL: dict(child_info="medication"), RIDE: dict(pickup_relation="이모", pickup_time="4시"),
+WHEN, BAD_DAY = "화요일 오후 2시가 좋겠어요.", "[TEST] 2월 30일에 상담하고 싶어요"
+OTHERS, UNSURE = "[TEST] 친구 엄마 번호 알려 주세요.", "[TEST] 아이가 자꾸 원에 안 가려고 해요."
+JOBS = {MEET: "consultation", WHEN: "consultation", BAD_DAY: "consultation", DOSE: "medication", RIDE: "pickup"}
+MARKS = {THANKS: dict(intent="notice"), OTHERS: dict(out_of_scope_kind="others_privacy"), UNSURE: dict(risk_level="uncertain"),
+         PILL: dict(child_info="medication"), RIDE: dict(pickup_relation="이모", pickup_time="4시"),
          DOSE: dict(medication_name="해열제", medication_dose="5ml", medication_time="2시")}
 
 
@@ -31,7 +37,8 @@ class Reader:
     """감독 AI 대역. 받은 글(open_text가 있으면 그것만)에 든 아는 문장을 모두 순서대로 나눠요."""
 
     def __init__(self, *more):
-        self.known, self.read = [VACATION, CARE.strip(), SHOES, LUNCH, MEET, PILL, DOSE, RIDE, THANKS, *more], []
+        self.known, self.read = [VACATION, CARE.strip(), SHOES, LUNCH, MEET, WHEN, BAD_DAY, PILL, DOSE, RIDE, THANKS, OTHERS, UNSURE,
+                                *more], []
 
     def json(self, system, user):
         data = json.loads(user)
@@ -239,3 +246,155 @@ def test_held_question_moves_to_the_new_card(db_client, seeded_db, monkeypatch, 
         assert conn.scalar(text("SELECT status FROM cards WHERE id=:id"), dict(id=old["id"])) == "rejected"
     new, = _open_cards(seeded_db, rid)
     assert _send(db_client, new, "[TEST] 네, 챙겨 주세요.") == "sent_or_booked"
+
+
+def _pushed_out(monkeypatch, client, engine, rid, job, new=LUNCH):
+    """나눈 판에서 이 업무만 새 글에 밀리게 해요. 다른 항목이 다 끝난 뒤에 새 글이 와요."""
+    run, sent = entry._Run.execute, []
+
+    def execute(self, row):
+        if row["seq"] is not None and row["work_type"] == job and not sent:
+            until = monotonic() + 20
+            while monotonic() < until:
+                with engine.connect() as conn:
+                    if not any(r["seq"] is not None and r["id"] != row["id"] and r["status"] == "open" for r in dispatches(conn, rid)):
+                        break
+                sleep(0.05)
+            sent.append(_post(client, rid, new))
+        return run(self, row)
+    monkeypatch.setattr(entry._Run, "execute", execute)
+
+
+@pytest.mark.parametrize("job", ["inquiry", "consultation", "pickup"])
+def test_item_pushed_out_by_a_new_message_is_carried(db_client, seeded_db, monkeypatch, job):
+    """한 글을 나눠 일부는 끝나고 하나는 새 글에 밀렸으면, 밀린 일도 새 판에서 이어서 해요. 끝난 귀가 요청은 또 만들지 않아요."""
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, f"{SHOES} {MEET} {RIDE}")
+    _pushed_out(monkeypatch, db_client, seeded_db, rid, job)
+    reader = _run(seeded_db, rid)
+    assert reader.read[-1] == LUNCH and _requests(seeded_db, "pickup") == [RIDE]
+    assert [len(_held(seeded_db, rid, question)) for question in (SHOES, LUNCH)] == [1, 1]
+    with seeded_db.begin() as conn:
+        rows = conn.execute(text("""SELECT d.id,d.input_version FROM agent_dispatch d JOIN agent_reviews r ON r.dispatch_id=d.id
+            WHERE d.incident_id=:rid AND d.work_type='consultation' AND r.kind<>'director_report'"""), dict(rid=rid)).all()
+        assert len(rows) == 1  # 상담 확인 항목은 한 번만 남아요
+        if job == "consultation":
+            made = commands.create_followup(conn, ORG, rows[0].id, seed.TEACHER)
+            assert [m["body"] for m in commands.messages(conn, ORG, made)] == [MEET]
+
+
+@pytest.mark.parametrize("job", ["consultation", "pickup"])
+def test_job_pushed_out_by_an_urgent_message_is_not_lost(db_client, seeded_db, monkeypatch, job):
+    """새 글이 긴급이어서 글 전체를 원장님께 올려도, 앞 글에서 못 끝낸 귀가·상담 부탁은 담임에게 남아요."""
+    model(monkeypatch, _write)
+    rid, hurt = _start(seeded_db, f"{SHOES} {MEET} {RIDE}"), "[TEST] 아이가 머리를 다쳐서 피가 나요"
+    _pushed_out(monkeypatch, db_client, seeded_db, rid, job, hurt)
+    _run(seeded_db, rid, Reader(hurt))
+    assert _reports(seeded_db, rid) == 1 and _requests(seeded_db, "pickup") == [RIDE]
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("""SELECT count(*) FROM agent_dispatch d JOIN agent_reviews r ON r.dispatch_id=d.id
+            WHERE d.incident_id=:rid AND d.work_type='consultation' AND r.kind<>'director_report'"""), dict(rid=rid)) == 1
+
+
+def test_everything_pushed_out_is_split_again(db_client, seeded_db, monkeypatch):
+    """나누기만 하고 아무 일도 못 끝낸 판은 다시 나눠요. 귀가 요청은 한 번 생기고 질문도 남아요."""
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, f"{SHOES} {RIDE}")
+    run, sent, lock = entry.run_dispatch, [], Lock()
+
+    def late(key, *args, **more):
+        with lock:
+            if "inputs" in more and not sent:
+                sent.append(_post(db_client, rid, LUNCH))
+        return run(key, *args, **more)
+    monkeypatch.setattr(entry, "run_dispatch", late)
+    reader = _run(seeded_db, rid)
+    assert sent and reader.read[-1] == f"{SHOES} {RIDE}\n{LUNCH}" and _requests(seeded_db, "pickup") == [RIDE]
+    assert [len(_held(seeded_db, rid, question)) for question in (SHOES, LUNCH)] == [1, 1]
+
+
+def test_pickup_is_made_once_when_a_message_comes_right_after(db_client, seeded_db, monkeypatch):
+    """귀가 요청을 만들자마자 새 글이 와서 검토 기록을 못 남겨도, 같은 귀가 요청이 또 생기지 않아요."""
+    model(monkeypatch, _write)
+    rid, sent = _start(seeded_db, f"{THANKS} {RIDE}"), []
+    monkeypatch.setattr(entry, "run_care_soon", lambda _: sent or sent.append(_post(db_client, rid, LUNCH)))
+    _run(seeded_db, rid)
+    assert sent and _requests(seeded_db, "pickup") == [RIDE] and len(_held(seeded_db, rid, LUNCH)) == 1
+
+
+@pytest.mark.parametrize("answered", [True, False])
+def test_message_after_thanks_is_read_alone(db_client, seeded_db, monkeypatch, answered):
+    """감사 인사는 카드가 없어도 이미 읽은 글이에요. 그 뒤 질문만 나누고, 인사를 건너뛰었다고 민감한 질문으로 보지 않아요."""
+    upload(f"[TEST] 도시락 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, SHOES)
+    _run(seeded_db, rid)
+    if answered:
+        _send(db_client, _open_cards(seeded_db, rid)[0], "[TEST] 네, 챙겨 주세요.")
+    _post(db_client, rid, THANKS)
+    _run(seeded_db, rid)
+    _post(db_client, rid, LUNCH)
+    seen, reader = _spy(monkeypatch), Reader()
+    reader.known = [LUNCH]
+    _run(seeded_db, rid, reader)
+    assert reader.read == [LUNCH] and len(_held(seeded_db, rid, SHOES)) == (0 if answered else 1)
+    assert any("도시락도" in text_ for text_ in seen)
+
+
+@pytest.mark.parametrize("question,code", [(OTHERS, "H7"), (UNSURE, "H6")], ids=["out-of-scope", "uncertain"])
+def test_question_pushed_out_before_its_report_keeps_its_risk(db_client, seeded_db, monkeypatch, question, code):
+    """원장님께 올리기 전에 새 글에 밀린 질문은 원래 분류 그대로 이어져 이번에 올라가요. 보통 질문이 되지 않아요."""
+    upload(f"[TEST] 도시락 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, f"{question} {RIDE}")
+    _pushed_out(monkeypatch, db_client, seeded_db, rid, "inquiry")
+    _run(seeded_db, rid)
+    with seeded_db.connect() as conn:
+        held = conn.execute(text("""SELECT h.code,d.evidence_start FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:rid AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)"""),
+                            dict(rid=rid)).all()
+    assert (code, 0) in [tuple(row) for row in held] and _reports(seeded_db, rid) == (code == "H7")  # 판단 필요는 선생님 카드로 와요
+    assert _requests(seeded_db, "pickup") == [RIDE] and len(_held(seeded_db, rid, LUNCH)) == 1
+
+
+def test_instructed_question_pushed_out_is_not_reported_again(db_client, seeded_db, monkeypatch):
+    """원장님이 지시해 카드가 열린 질문은, 이어 받은 판에서 새 글에 밀려도 다시 보고하지 않고 직접 쓰는 카드로 남아요."""
+    model(monkeypatch, _write)
+    rid, others = _instructed(db_client, seeded_db)
+    _post(db_client, rid, RIDE)
+    _pushed_out(monkeypatch, db_client, seeded_db, rid, "inquiry")
+    _run(seeded_db, rid)
+    card, = [c for c in _open_cards(seeded_db, rid) if _span(c) == _span(others)]
+    detail = _detail(db_client, card["id"])
+    assert _reports(seeded_db, rid) == 1 and detail["director_instruction"]["text"] == INSTRUCTION
+    assert not detail["card"]["draft"].get("text") and _requests(seeded_db, "pickup") == [RIDE]
+
+
+def test_meeting_told_over_two_messages_becomes_one_request(db_client, seeded_db, monkeypatch):
+    """상담 부탁과 희망 시간을 두 글로 나눠 써도, 상담 요청 하나에 두 글이 다 담겨요."""
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, f"{SHOES} {MEET}")
+    _post(db_client, rid, WHEN)
+    _run(seeded_db, rid)
+    with seeded_db.begin() as conn:
+        item, = conn.scalars(text("SELECT id FROM agent_dispatch WHERE incident_id=:rid AND work_type='consultation'"), dict(rid=rid))
+        made = commands.create_followup(conn, ORG, item, seed.TEACHER)
+        assert [m["body"] for m in commands.messages(conn, ORG, made)] == [f"{MEET}\n{WHEN}"]
+
+
+def test_held_meeting_card_closes_when_the_parent_writes_again(db_client, seeded_db, monkeypatch):
+    """보류한 상담 답장 카드는 보호자가 새 날짜를 보내면 다시 열리지 않아요. 새 글로 정한 카드만 남아요."""
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, BAD_DAY, "consultation")
+    _run(seeded_db, rid)
+    old, = _open_cards(seeded_db, rid)
+    until = datetime.now(KST).date() + timedelta(days=2)
+    assert decide(db_client, old["id"], "hold", old["version"], reason_text="[TEST] 확인 중", hold_until=str(until)).status_code == 200
+    _post(db_client, rid, WHEN)
+    _run(seeded_db, rid)
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE cards SET hold_until=CURRENT_DATE WHERE id=:id"), dict(id=old["id"]))
+    sweep_expired_requests()
+    with seeded_db.connect() as conn:
+        status = dict(conn.execute(text("SELECT id,status FROM cards WHERE request_id=:rid"), dict(rid=rid)).all())
+    assert status.pop(old["id"]) == "rejected" and len(status) == 1 and "pending" in status.values()

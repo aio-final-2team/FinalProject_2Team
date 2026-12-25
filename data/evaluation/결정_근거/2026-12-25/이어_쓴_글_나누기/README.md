@@ -42,4 +42,4 @@
 - `measure_split.py`: 재는 데 쓴 시험이에요. `tests/integration/db/`에 두고 모델 열쇠를 넣어 `OUT=결과.jsonl RUNS=3`으로 돌려요. 한 번에 모델을 4~19번 불러요.
 
 ## 코드로 확인한 것
-AI가 하는 일이 매번 같지 않아서, 앞 질문이 남는지와 민감한 글이 새지 않는지는 정해진 답을 내는 대역으로도 확인해요. `tests/integration/db/test_carry_unsplit.py`예요.
+AI가 하는 일이 매번 같지 않아서, 앞 질문이 남는지와 민감한 글이 새지 않는지는 정해진 답을 내는 대역으로도 확인해요. `tests/integration/db/test_carry_unsplit.py`예요. 같은 말이 두 글에 있거나 인용에서 말이 빠진 때는 `tests/unit/test_fx_m6mt_plan.py`에서 봐요.

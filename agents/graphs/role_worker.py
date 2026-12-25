@@ -135,11 +135,16 @@ def _compatible(first, second):
     return True
 
 
+def wish_start(span, latest):
+    """희망 조건은 새 글에서만 읽는다. 앞 판에서 못 끝낸 상담 항목은 그 글 그대로 읽는다."""
+    return span[0] if span[1] <= latest else max(span[0], latest)
+
+
 def consultation_items(initial, body, today, latest, proposals, *, merge):
     """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다.
 
     항목별 희망 조건과, 시간을 다시 읽을 때 글 전체 대신 보낼 희망 시간 구절을 함께 돌려준다."""
-    fragments = {item: body[max(item.evidence_span[0], latest):item.evidence_span[1]]
+    fragments = {item: body[wish_start(item.evidence_span, latest):item.evidence_span[1]]
                  for item, fields in initial.items()
                  if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span
                  and not holds.classification(fields) and fields.get("intent") == "ask"}

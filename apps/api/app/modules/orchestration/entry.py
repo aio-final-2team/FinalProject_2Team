@@ -24,6 +24,7 @@ from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.core.memory_context import dialogue_window
 from app.core.request_id import active_trace_id
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
 from app.modules.notifications.notifications import followup_event as _followup_event
@@ -133,6 +134,18 @@ def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_rev
     return dispatch(event, owners, claim, lease_until=lease_until, parallel=False, inputs=inputs)
 
 
+# 앞 판들에서 나눈 항목. 검토 기록이나 따로 만든 투약·귀가 요청이 있거나 답을 바라지 않는 알림이면 끝난 항목(done)이다.
+_ITEMS = """
+    SELECT d.*,f.flags,f.flags->>'intent'='notice' IS TRUE
+           OR EXISTS (SELECT FROM agent_reviews r WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id))
+           OR EXISTS (SELECT FROM events e WHERE e.org_id=d.org_id AND e.request_id=:id
+                        AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'care_split_request_id') AS done
+    FROM agent_dispatch d LEFT JOIN LATERAL (
+        SELECT e.detail->'flags' AS flags FROM events e WHERE e.org_id=d.org_id AND e.request_id=:id AND e.action='assigned'
+          AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags' ORDER BY e.id DESC LIMIT 1) f ON true
+    WHERE d.org_id=:org AND d.incident_id=:id AND d.seq IS NOT NULL AND d.input_version<:latest"""
+
+
 def _request(conn, event, *, lock=False):
     org, rid = event.org_id, event.source_id
     req = commands.get_request(conn, org, rid, lock=lock)
@@ -147,40 +160,37 @@ def _request(conn, event, *, lock=False):
     """), dict(id=rid, org=org))
     reopened = reopened_at and next((m["id"] for m in messages
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
-    # 감독 AI가 이미 나눈 마지막 판. 새 글이 와서 건너뛰거나 빈 결과로 끝난 판은 검토 기록이 없어 아직 나누지 않은 글이다.
-    # 카드로 가르지 않는다. 투약·귀가만 오늘 케어에 올린 판은 카드가 없어도 나눈 판이고, 다시 나누면 같은 요청이 또 생긴다.
-    divided = conn.scalar(text("""
-        SELECT max(d.input_version) FROM agent_dispatch d JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id)
-        WHERE d.org_id=:org AND d.incident_id=:id AND d.seq IS NOT NULL AND d.input_version<:latest
-    """), dict(org=org, id=rid, latest=latest)) or 0
+    # 감독 AI가 이미 나눈 마지막 판. 항목이 하나라도 끝났으면 나눈 판이다. 시작 전에 새 글이 와서 건너뛰거나
+    # 항목이 모두 새 글에 밀린 판은 아직 나누지 않은 글로 보고 다시 나눈다.
+    params = dict(org=org, id=rid, latest=latest, type=req["type"])
+    divided = conn.scalar(text(f"WITH items AS ({_ITEMS}) SELECT max(input_version) FROM items WHERE done"), params) or 0
     # 새 글로 물러났거나 보류해 둔 회신 중 아직 보내지 않은 질문. 감독 AI는 아직 나누지 않은 글만 나누므로 코드가 이어 준다.
     # 원문은 덧붙기만 하므로 옛 판의 위치가 새 대화에서도 같다. 답을 바라지 않는 알림(notice)은 잇지 않는다.
     # 나머지를 알려 드리기로 하고 보낸 문의(promised)는 그 질문에 온전한 답이 나갈 때까지 이어 준다.
-    carried = conn.execute(text("""
-        SELECT * FROM (
+    # 나눈 판에서 새 글에 밀려 끝나지 못한 항목(unfinished)은 업무와 상관없이 잇는다. 다시 나누지 않으므로 여기서 놓치면 사라진다.
+    carried = conn.execute(text(f"""
+        WITH items AS ({_ITEMS}) SELECT * FROM (
             SELECT DISTINCT ON (d.work_type,d.evidence_start,d.evidence_end) d.work_type,d.evidence_start,
-                   d.evidence_end,d.input_version,c.status,(SELECT e.detail->'flags' FROM events e
-                     WHERE e.org_id=d.org_id AND e.request_id=:id AND e.action='assigned'
-                       AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags' ORDER BY e.id DESC LIMIT 1) AS flags,EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id
+                   d.evidence_end,d.input_version,d.flags,c.status,NOT d.done AS unfinished,
+                   EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id
                      AND a.decision IN ('approve','edit_approve','reject','dismiss')) AS decided,
                    c.status='done' AND c.draft->'partial'='true' AS promise_sent,
-                   :inquiry AND bool_or(c.status='done' AND c.draft->'partial'='true') OVER asked AS promised
-            FROM agent_dispatch d JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='reply_draft'
-            JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
-            WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.seq IS NOT NULL
-              AND d.work_type IN ('inquiry','complaint') AND d.evidence_start IS NOT NULL
+                   :type='inquiry' AND bool_or(c.status='done' AND c.draft->'partial'='true') OVER asked AS promised
+            FROM items d LEFT JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='reply_draft'
+            LEFT JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
+            WHERE d.evidence_start IS NOT NULL AND (d.work_type IN ('inquiry','complaint') AND c.id IS NOT NULL
+              OR NOT d.done AND d.input_version<=:divided AND NOT (d.work_type=:type AND d.work_type IN ('medication','pickup')))
             WINDOW asked AS (PARTITION BY d.work_type,d.evidence_start,d.evidence_end)
             ORDER BY d.work_type,d.evidence_start,d.evidence_end,d.input_version DESC) last
-        WHERE (status IN ('rejected','on_hold') AND NOT decided OR promise_sent AND promised)
+        WHERE (unfinished OR status IN ('rejected','on_hold') AND NOT decided OR promise_sent AND promised)
           AND flags->>'intent' IS DISTINCT FROM 'notice'
           AND NOT EXISTS (  -- 뒤 판의 답장 카드가 그 원문까지 맡았으면 그 카드만 본다. 초안을 쓰다 멈춘 판은 카드가 없다
-            SELECT FROM agent_dispatch x JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(x.org_id,x.id)
-              AND y.kind='reply_draft' AND y.card_id IS NOT NULL
-            WHERE x.org_id=:org AND x.incident_id=:id AND x.seq IS NOT NULL AND x.work_type=last.work_type
-              AND x.input_version>last.input_version AND x.input_version<:latest
-              AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end)
+            SELECT FROM items x WHERE x.work_type=last.work_type AND x.input_version>last.input_version
+              AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end
+              AND (unfinished AND x.done OR EXISTS (SELECT FROM agent_reviews y WHERE (y.org_id,y.dispatch_id)=(x.org_id,x.id)
+                AND y.kind='reply_draft' AND y.card_id IS NOT NULL)))
         ORDER BY evidence_start
-    """), dict(org=org, id=rid, latest=latest, inquiry=req["type"] == "inquiry")).mappings().all()
+    """), dict(params, divided=divided)).mappings().all()
     return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened, carried, divided)
 
 
@@ -430,9 +440,11 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
         body = self.body
         initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
+        # 이어 받은 항목은 AI의 items에 없다. 그만큼 밀어 새 글의 항목과 자리를 맞춘다.
+        old = [None for _, (_, end), _ in pieces if end <= getattr(body, "latest_start", 0)]
         grouped, preferences, wanted = consultation_items(
             initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
-            proposal.get("items", ()), merge=True)
+            [*old, *(proposal.get("items") or ())], merge=True)
         items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
         return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
                 *({new: found[old] for new, old in zip(items, grouped, strict=True) if old in found}
@@ -591,6 +603,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                         isinstance(p, dict) and p.get("work_type") != kind for p in proposal["items"]):
                     proposal = dict(proposal, items=[])
                 model = SimpleNamespace(json=lambda *_: proposal)
+                if not pieces and any(job not in RECLASSIFY_TYPES for job, *_ in getattr(self.body, "carried", ())):
+                    whole, pieces = supervisor.classify_items(kind, self.body, model)  # 이어 받은 상담·투약·귀가는 항목별 경로만 처리한다
                 slot_preferences, slot_wanted = {}, {}
                 if pieces:
                     pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal)
@@ -599,6 +613,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                 self.prepare_notices(whole, proposal)
                 if pieces:
                     return self.split(whole, pieces, planner, slot_preferences, slot_wanted)
+            elif event.request_type:
+                self.plan = self.inherited(supervisor.classify_items(event.request_type, self.body, None)[1])
             return dispatch(event, self.ports, self.root, lease_until=datetime.now(KST) + INTERVAL,
                             body=self.body, inputs=self.inputs, supervisor=model)
         # 분류가 이미 닫힌 경우 원문 위치와 배정 키를 재사용한다. 완료한 형제 항목은 호출하지 않는다.
@@ -686,6 +702,10 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             fields["urgency"] = "urgent"
         return fields, part
 
+    def inherited(self, pieces):
+        """이어 받은 질문의 분류만 남긴다. 새 글은 AI가 보지 못해 분류한 기록이 없는 글로 둔다."""
+        return {i: fields for i, (_, (_, end), fields) in enumerate(pieces, 1) if end <= getattr(self.body, "latest_start", 0)}
+
     def handoff(self, reason):
         from app.modules.requests.runner import HANDOFF_FACTS
 
@@ -699,8 +719,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                         fields, pieces = supervisor.classify_items(event.request_type, self.body, None)
                         supervisor.record_classification(conn, commands, event, fields)
                         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
-                        # 이어 받은 질문의 분류만 남긴다. 새 글은 AI가 보지 못해 분류한 기록이 없는 글로 둔다.
-                        self.plan = {i: fields for i, (_, span, fields) in enumerate(pieces, 1) if span[1] <= getattr(self.body, "latest_start", 0)}
+                        self.plan = self.inherited(pieces)
                     else:
                         items = () if event.request_type else (WorkItem(1, event.source_kind),)
                     for key in self.register(conn, org, self.root, items):

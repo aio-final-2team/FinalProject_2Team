@@ -44,20 +44,16 @@ def mixed_items(kind, body, proposal):
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
         whole["urgency"] = "urgent"
-    masked, first, found = supervisor.safe_body(body), getattr(body, "latest_start", 0), []
-    spans, end = [span for span in supervisor.parent_spans(body, first) if masked[slice(*span)].strip()], first
+    masked, first = supervisor.safe_body(body), getattr(body, "latest_start", 0)
     for p in parts:
         if not isinstance(p, dict) or p.get("work_type") not in get_args(RequestType):
             return whole, []
         quote = p.get("quote")
         if not isinstance(quote, str) or not quote.strip():
             return whole, []
-        own = next(((start, span) for span in spans if (start := masked.find(quote, max(end, span[0]), span[1])) >= 0), None)
-        if own is None:
-            return whole, []
-        found.append(own)
-        end = own[0] + len(quote)
-    if {span for _, span in found} != set(spans):  # AI가 건너뛴 글이 있으면 나눈 것으로 보지 않는다
+    # AI가 건너뛴 글이 있거나 어느 글의 인용인지 모르면 나눈 것으로 보지 않는다.
+    found = supervisor.placed(masked, supervisor.parent_spans(body, first), [p["quote"] for p in parts])
+    if not found:
         return whole, []
     items, begin = [], first
     for i, (p, (start, span)) in enumerate(zip(parts, found, strict=True)):
@@ -65,6 +61,8 @@ def mixed_items(kind, body, proposal):
         shared = i + 1 < len(parts) and found[i + 1][1] == span
         begin, end = max(begin, span[0]), start + len(quote) if shared else len(masked[:span[1]].rstrip())
         begin += len(masked[begin:end]) - len(masked[begin:end].lstrip())
+        if shared and supervisor.keeps_rest(job, supervisor.validate_proposal(job, "", p), parts[i + 1]):
+            end = len(masked[:found[i + 1][0]].rstrip())
         fields = supervisor.validate_proposal(job, body[begin:end], p)
         supervisor.one_question(fields, masked[begin:end], [p])
         if "urgent" in (fields["urgency"], p.get("risk_level"), p.get("urgency")):
@@ -170,7 +168,11 @@ def _expire_superseded_reply(connection, req, card):
                   AND (d.followup_request_id=:request_id OR x.input_version>d.input_version
                        AND x.evidence_start<=d.evidence_start AND x.evidence_end>=d.evidence_end)
                 JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(x.org_id,x.id) AND y.card_id<>r.card_id
-                WHERE r.org_id=:org_id AND r.card_id=:id))
+                WHERE r.org_id=:org_id AND r.card_id=:id)
+            OR EXISTS (  -- 상담은 새 판이 이어 받지 않고 새 글로 다시 정한다. 새 글이 있으면 옛 카드는 닫는다
+                SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+                WHERE r.org_id=:org_id AND r.card_id=:id AND d.work_type NOT IN ('inquiry','complaint')
+                  AND (d.followup_request_id=:request_id OR r.input_version<:latest)))
     """), dict(card, latest=latest)):
         return False
     touch(connection, dict(card, hold_until=None), "rejected")
