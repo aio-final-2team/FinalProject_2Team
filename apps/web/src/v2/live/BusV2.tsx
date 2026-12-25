@@ -8,7 +8,7 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { Back, Chev } from "./Icons";
-import { OnLine, OnState } from "./OnState";
+import { OnLine, OnState, LoadFail } from "./OnState";
 import { Sheet } from "./ThreadActions";
 
 type Stop = { id: string; name: string; stop_order: number };
@@ -27,6 +27,33 @@ export const readRun = (): Saved | null => { try { const r = JSON.parse(localSto
 const saveRun = (r: Saved | null) => { if (r) localStorage.setItem(KEY, JSON.stringify(r)); else localStorage.removeItem(KEY); };
 const useRoutes = () => useQuery({ queryKey: ["v2-bus-routes"], queryFn: () => api<{ items: Route[] }>("/api/v1/bus/routes"), refetchInterval: 30_000 });
 
+/* 서버(core/bus.py ordered)와 같은 순서: 하원은 정류장을 거꾸로 돈다 */
+const inOrder = (stops: Stop[], dir: Dir) => stops.slice().sort((a, b) => (dir === "outbound" ? b.stop_order - a.stop_order : a.stop_order - b.stop_order));
+const BusIcon = () => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="13" rx="3" /><path d="M4 11h16M7.5 17v2.2M16.5 17v2.2" /><path d="M7.8 14h.01M16.2 14h.01" /></svg>;
+
+/** 정류장 줄(12/25 성주가 정한 모양, 학부모 화면과 같은 형태). 지난 곳은 파란 점, 갈 곳은 연한 점, 버스는 도착한 곳과 다음 곳 사이.
+    운행 전(run 없음)에는 정류장만 보인다. 예정 시각은 선생님 API에 없어 적지 않는다 */
+function StopLine({ path, run }: { path: Stop[]; run?: Run }) {
+  const next = run ? path.findIndex((s) => !run.stop_arrivals[s.id]) : -1;
+  const at = !run || next === 0 ? -1 : next < 0 ? path.length - 1 : next - 1; /* 버스가 마지막으로 들른 곳 */
+  return (
+    <ol className="busline">
+      {path.map((s, k) => {
+        const came = run?.stop_arrivals[s.id];
+        return (
+          <li key={s.id} className={came ? (k < at ? "done go" : "done") : k === next ? "next" : ""}>
+            <i aria-hidden="true" />
+            <b>{s.name}</b>
+            {k === next && <em>다음 정류장</em>}
+            {came && <time className="num" dateTime={came}>{hm(came)} 도착</time>}
+            {k === at && <span className={`bus${next < 0 ? " end" : ""}`} role="img" aria-label="버스 위치"><BusIcon /></span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** 홈 맨 위 띠: 운행 중이면 끄는 걸 잊지 않게 */
 export function BusBand() {
   const routes = useRoutes();
@@ -35,7 +62,7 @@ export function BusBand() {
   if (!run) return null;
   return (
     <Link to="/teacher/bus" className="busband" aria-label={`통학버스 ${DIR[run.direction]} 운행 중, 운행 화면 열기`}>
-      <span className="pulse" aria-hidden="true" />
+      <span className="busdot" aria-hidden="true"><BusIcon /></span>
       <span className="f1"><b>통학버스 운행 중</b> · {DIR[run.direction]} {run.route_name}</span>
       <Chev />
     </Link>
@@ -85,7 +112,7 @@ export function BusV2() {
               <OnState mood="done" title="운행을 마쳤어요" sub={ended.auto ? "다른 기기에서 끝냈거나 10분 동안 위치가 오지 않아 운행이 끝났어요. 위치 기록은 지워졌어요." : "위치 기록은 지웠고, 시작·끝·정류장 도착 시각만 남아요."} />
             )}
             {err403 ? <OnState mood="error" title="운행할 수 있는 권한이 없어요" sub="원에서 운행을 맡은 교직원만 시작할 수 있어요." />
-            : routes.isError ? <OnState mood="error" title="노선을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />
+            : routes.isError ? <LoadFail title="노선을 불러오지 못했어요" onRetry={() => void routes.refetch()} />
             : routes.isLoading ? <div className="card" style={{ height: 140 }} />
             : !items.length ? <OnState title="등록된 노선이 없어요" sub="원에서 노선을 등록하면 여기에 보여요." />
             : (
@@ -97,7 +124,7 @@ export function BusV2() {
                     {items.map((r) => (
                       <button key={r.id} type="button" role="radio" aria-checked={chosen?.id === r.id} className={`li bopt${chosen?.id === r.id ? " on" : ""}`} onClick={() => setPick(r.id)}>
                         <span className="rd" aria-hidden="true" />
-                        <span className="f1"><b>{r.name}</b><span className="fn">{r.running ? `다른 선생님이 ${DIR[r.running.direction]} 운행 중이에요 · ${hm(r.running.started_at)} 출발` : `정류장 ${r.stops.length}곳 · ${r.stops[0]?.name ?? ""}${r.stops.length > 1 ? ` → ${r.stops.at(-1)!.name}` : ""}`}</span></span>
+                        <span className="f1"><b>{r.name}</b><span className="fn">{r.running ? `다른 선생님이 ${DIR[r.running.direction]} 운행 중이에요 · ${hm(r.running.started_at)} 출발` : `정류장 ${r.stops.length}곳 · ${[...new Set([inOrder(r.stops, dir)[0]?.name, inOrder(r.stops, dir).at(-1)?.name])].filter(Boolean).join(" → ")}`}</span></span>
                       </button>
                     ))}
                   </div>
@@ -108,7 +135,13 @@ export function BusV2() {
                     <button key={d} type="button" role="radio" aria-checked={dir === d} className={dir === d ? "on" : ""} onClick={() => setDir(d)}>{DIR[d]}</button>
                   ))}
                 </div>
-                {err && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{err}</p>}
+                {chosen && chosen.stops.length > 0 && (
+                  <>
+                    <p className="ihead">정류장</p>
+                    <section className="card buscard"><StopLine path={inOrder(chosen.stops, chosen.running?.direction ?? dir)} run={chosen.running ?? undefined} /></section>
+                  </>
+                )}
+                {err && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{err}</p>}
               </>
             )}
           </main>
@@ -124,7 +157,7 @@ export function BusV2() {
 }
 
 function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]; onUpdate: (r: Saved) => void; onEnd: (r: Saved, auto: boolean) => void }) {
-  const path = (routes.find((r) => r.id === run.route_id)?.stops ?? []).slice().sort((a, b) => a.stop_order - b.stop_order);
+  const path = inOrder(routes.find((r) => r.id === run.route_id)?.stops ?? [], run.direction);
   const [sentAt, setSentAt] = useState(0);
   const [geo, setGeo] = useState<"wait" | "ok" | "denied" | "none">("wait");
   const [now, setNow] = useState(Date.now());
@@ -163,37 +196,23 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
       else setErr("운행을 끝내지 못했어요. 다시 눌러 주세요. 자동으로 끝나지 않아요.");
     } finally { setBusy(false); }
   };
-  const nextIdx = path.findIndex((s) => !run.stop_arrivals[s.id]);
+  const next = path.find((s) => !run.stop_arrivals[s.id]);
   const status = geo === "denied" ? "위치 권한이 꺼져 있어요"
     : geo === "none" ? "이 기기는 위치를 보낼 수 없어요"
     : sentAt ? `${ago(sentAt, now)} 위치 보냄` : "위치를 찾는 중";
   return (
     <>
       <main className="main">
-        <section className="busnow" aria-live="polite">
-          <p className="k"><span className="pulse" aria-hidden="true" />운행 중<span className="dot">·</span>{DIR[run.direction]}</p>
-          <p className="w">{run.route_name}</p>
-          <p className="d num">{hm(run.started_at)} 출발 · {status}</p>
-        </section>
-        {geo === "denied" && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>설정에서 이 앱의 위치 권한을 켜 주세요. 위치가 오지 않으면 보호자에게 도착 예정이 보이지 않고, 10분 뒤 운행이 끝나요.</p>}
+        {geo === "denied" && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>설정에서 이 앱의 위치 권한을 켜 주세요. 위치가 오지 않으면 보호자에게 도착 예정이 보이지 않고, 10분 뒤 운행이 끝나요.</p>}
         <OnLine motion="scan">화면을 켜 둔 채로 두세요. 다른 화면으로 가면 위치를 보내지 않아요.</OnLine>
-        {path.length > 0 && (
-          <>
-            <p className="ihead">정류장</p>
-            <ol className="card flush busstops">
-              {path.map((s, k) => {
-                const at = run.stop_arrivals[s.id];
-                return (
-                  <li key={s.id} className={at ? "done" : k === nextIdx ? "next" : ""}>
-                    <i aria-hidden="true" />
-                    <span className="f1">{s.name}</span>
-                    <span className="fn num">{at ? `${hm(at)} 도착` : k === nextIdx ? "다음 정류장" : ""}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </>
-        )}
+        <section className="card buscard">
+          <div aria-live="polite">
+            <p className="s">{DIR[run.direction]} · {run.route_name} 운행 중</p>
+            <p className="big">{next ? `다음은 ${next.name}` : path.length ? "모든 정류장에 도착했어요" : run.route_name}</p>
+            <p className="s num">{hm(run.started_at)} 출발 · {status}</p>
+          </div>
+          {path.length > 0 && <StopLine path={path} run={run} />}
+        </section>
       </main>
       <div className="bbar">
         <button type="button" className="b1" style={{ background: "var(--navy)" }} onClick={() => setAsk(true)}>운행 끝내기</button>
@@ -202,7 +221,7 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
         <Sheet label="운행 끝내기" onClose={() => setAsk(false)}>
           <p className="hl" style={{ fontSize: 19 }}>운행을 끝낼까요?</p>
           <p className="fn">위치 기록은 지워지고 시작·끝·정류장 도착 시각만 남아요. 보호자 화면에서도 운행이 사라져요.</p>
-          {err && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{err}</p>}
+          {err && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{err}</p>}
           <button type="button" className="b1" style={{ background: "var(--navy)", marginTop: 8 }} disabled={busy} onClick={end}>{busy ? "끝내는 중" : "운행 끝내기"}</button>
           <button type="button" className="txtbtn" style={{ minHeight: 44 }} onClick={() => setAsk(false)}>닫기</button>
         </Sheet>
