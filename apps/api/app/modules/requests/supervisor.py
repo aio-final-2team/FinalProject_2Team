@@ -118,8 +118,8 @@ def unquoted(text, spans, parts):
 
 
 def keeps_rest(job, fields, part):
-    """두 항목 사이에 인용에서 빠진 말은 뒤 항목에 붙인다. 앞 항목만 민감하면 앞에 붙여 답 쓰는 AI로 넘어가지 않게 한다."""
-    return (job == "medication" or "child_info" in fields) and part.get("work_type") not in CARE_REQUEST_TYPES and (
+    """두 항목 사이에 인용에서 빠진 말은 뒤 항목에 붙인다. 앞 항목만 민감하거나 투약·귀가면 앞에 붙여 답 쓰는 AI로 넘어가지 않게 한다."""
+    return (job in CARE_REQUEST_TYPES or "child_info" in fields) and part.get("work_type") not in CARE_REQUEST_TYPES and (
         "child_info" not in validate_proposal(part["work_type"], "", part))
 
 
@@ -148,21 +148,40 @@ def with_carried(kind, body, whole, pieces):
     감독 AI는 아직 나누지 않은 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다.
     긴급이면 질문은 글 전체를 맡은 한 항목이 보고하고, 못 끝낸 상담·투약·귀가만 담임이 볼 항목으로 남긴다."""
     carried = getattr(body, "carried", ())
-    if whole.get("urgency") == "urgent":
-        return [*pieces, *((job, span, dict(_inherited(job, body[slice(*span)], flags, whole, unfinished), by_hand="urgent"))
-                           for job, span, flags, unfinished in carried if job not in (kind, *RECLASSIFY_TYPES))]
     if not carried:
         return pieces
+    _raise_risk(whole, [flags for *_, flags, unfinished in carried if unfinished and flags.get("by_hand") != "urgent"])
+    if whole.get("urgency") == "urgent":
+        others = [(job, span, fields) for job, span, fields in pieces if job != kind and not fields["out_of_scope_kind"]]
+        others += [(job, span, _inherited(job, body[slice(*span)], flags, whole, unfinished))
+                   for job, span, flags, unfinished in carried if job not in (kind, *RECLASSIFY_TYPES)]
+        return [(kind, (0, len(body)), whole), *((job, span, dict(f, by_hand="urgent", intent="ask")) for job, span, f in others)]
     first = body.latest_start
+    if whole.get("risk_level") == "uncertain":  # 판단 필요는 접수 전체의 보내기를 막는다. 카드마다 까닭이 보이게 새 항목에도 남긴다
+        pieces = [(job, span, fields if fields["out_of_scope_kind"] else dict(fields, risk_level="uncertain")) for job, span, fields in pieces]
     kept = [(job, (max(start, first), end), _moved(fields, max(0, first - start))) for job, (start, end), fields in pieces if end > first]
     if any(job == kind for job, *_ in carried):  # 고른 종류의 카드는 이어 받은 질문이 맡는다. 새 글에 그 종류가 없다는 카드는 더 만들지 않는다
         kept = [piece for piece in kept if piece[2].get("by_hand") != "mismatch"]
+    if kind == "consultation" and any(job == kind for job, *_ in kept):  # 사이에 다른 글이 있어 합치지 못하면 새 희망으로만 시간을 정한다. 카드가 두 장 가지 않게 한다
+        carried = [old for old in carried if old[0] != kind or not body[old[1][1]:first].strip()]
     if not kept and body[first:].strip():
         kept = [(kind, (first, len(body)), dict(whole))]
     if any(job in (kind, *RECLASSIFY_TYPES) for job, *_ in carried):
         whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
     old = [(job, span, _inherited(job, body[slice(*span)], flags, whole, unfinished)) for job, span, flags, unfinished in carried]
     return sorted([*old, *kept], key=lambda piece: piece[1][0])
+
+
+def _raise_risk(whole, unseen):
+    """아무도 보지 못한 앞 항목의 위험을 접수 전체에도 올린다. 보내기 막기와 받은함 표시는 접수의 위험만 본다.
+    위험 종류는 항목에 남지 않아, 앞 판에서 접수에 저장한 값을 그대로 둔다(save_fields)."""
+    if "risk_level" in whole:
+        level = max((whole["risk_level"], *(flags.get("risk_level") or "normal" for flags in unseen)), key=LEVEL.get)
+        if level != whole["risk_level"]:
+            whole["risk_level"] = level
+            whole.pop("risk_category", None)
+    if "urgent" in (whole.get("risk_level"), *(flags.get("urgency") for flags in unseen)):
+        whole.update(urgency="urgent", intent="ask")
 
 
 def _inherited(job, text, flags, whole, unfinished=False):
@@ -190,6 +209,14 @@ def _moved(fields, cut):
     return dict(fields, care_spans=[(a - cut, b - cut) for a, b in fields["care_spans"] if a >= cut])
 
 
+def _parent_only(body):
+    """원문 위치는 그대로 두고 교사의 답을 비운 글. 보호자 글의 인용이 교사의 답에 맞지 않게 한다."""
+    masked, text, end = safe_body(body), "", 0
+    for start, stop in parent_spans(body):
+        text, end = text + "\n" * (start - end) + masked[start:stop], stop
+    return text + "\n" * (len(masked) - end)
+
+
 def _split_items(kind, body, model):
     """원문을 빠짐없이 순서대로 인용한 계획만 쓰고 주 요청 유형을 보존한다."""
     class Planner:
@@ -205,7 +232,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             fields["urgency"] = "urgent"
         return fields
 
-    masked = safe_body(body)
+    masked, mine = safe_body(body), _parent_only(body)
     proposal = classify_request(kind, masked, Planner()) if model else {}
     whole = checked(kind, body, proposal)
     pieces, latest = [], getattr(body, "latest_start", 0)
@@ -236,25 +263,26 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             whole["urgency"] = "urgent"
         # AI가 아직 나누지 않은 글만 인용했으면 거기서부터 맞춰 본다.
         first = next((q for p in parts if isinstance(q := p.get("quote"), str) and q.strip()), None)
-        end, before = latest if first and masked.find(first, latest) >= 0 else 0, None
+        end, before = latest if first and mine.find(first, latest) >= 0 else 0, None
         # 민감한 질문이 섞였으면 이음말이 인용에서 빠졌다고 나눈 결과를 버리지 않는다. 나머지 질문의 답까지 비게 된다.
         for part in items:
             if not isinstance(part, dict) or part.get("work_type") not in allowed:
                 break
             quote = part.get("quote")
-            start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
-            if start < 0 or masked[end:start].strip() and not private:
+            start = mine.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
+            if start < 0 or mine[end:start].strip() and not private:
                 break
-            if masked[end:start].strip():  # 인용에서 빠진 이음말은 같은 글 안의 항목에 붙인다
+            if mine[end:start].strip():  # 인용에서 빠진 이음말은 같은 글 안의 항목에 붙인다
                 stop = next((b for a, b in parent_spans(body) if a < end <= b), end)
                 if pieces and (stop <= start or keeps_rest(pieces[-1][0], pieces[-1][2], part)):
                     job, (begin, _), _ = pieces[-1]
                     stop = len(masked[:min(stop, start)].rstrip())
                     pieces[-1] = (job, (begin, stop), checked(job, body[begin:stop], before))
-                    start = max(stop, next(a for a, b in parent_spans(body) if a <= start < b))
+                    one_question(pieces[-1][2], masked[begin:stop], [before])
+                    start = max(stop, next((a for a, b in parent_spans(body) if a <= start < b), start))
                 else:
                     start = end
-            end = masked.index(quote, start) + len(quote)
+            end = mine.index(quote, start) + len(quote)
             if private and part is items[-1]:
                 end = len(masked)
             job = part["work_type"]
@@ -262,7 +290,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
             one_question(pieces[-1][2], masked[start:end], [part])
             before = part
         else:
-            if len(pieces) > (0 if latest else 1) and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
+            if len(pieces) > (0 if latest else 1) and not mine[end:].strip() and any(job == kind for job, *_ in pieces):
                 for _, _, fields in pieces:
                     if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
                         fields["risk_level"] = "uncertain"
