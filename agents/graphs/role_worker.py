@@ -159,7 +159,9 @@ def consultation_items(initial, body, today, latest, proposals, *, merge):
             continue
         current = quotes[item] if quotes else _preference(fragments[item], today)
         text = _slot_quote(proposals[item.seq - 1] if item.seq <= len(proposals) else None, item, fragments[item])
-        if merge and previous and _compatible(preferences[previous], current):
+        # 사이에 다른 글이 끼면 합치지 않는다. 이미 끝난 투약·귀가 글이나 교사의 답까지 상담 희망으로 읽게 된다.
+        near = previous and not body[previous.evidence_span[1]:item.evidence_span[0]].strip()
+        if merge and near and _compatible(preferences[previous], current):
             item = replace(previous, evidence_span=(previous.evidence_span[0], item.evidence_span[1]))
             fields = grouped.pop(previous)
             current = preferences.pop(previous) | current

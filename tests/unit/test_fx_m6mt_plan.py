@@ -355,3 +355,54 @@ def test_meeting_time_is_read_next_to_a_carried_question():
     run = SimpleNamespace(body=body, event=SimpleNamespace(scope=SimpleNamespace(today=date(2026, 12, 25))))
     _, preferences, wanted = _Run.group_consultations(run, pieces, plan)
     assert list(wanted.values()) == ["화요일"] and all("date_from" not in found for found in preferences.values())
+
+
+def _talk(*rows, latest, carried=()):
+    """divided가 latest보다 앞인 대화. latest번 글부터 아직 나누지 않았어요."""
+    messages = [dict(id=i, sender_role=role, body=text) for i, (role, text) in enumerate(rows, 1)]
+    return supervisor.Dialogue(messages, None, carried, latest - 1)
+
+
+@pytest.mark.parametrize("answer", ["방학은 1월 2일입니다. 도시락 챙겨 주세요.", "도시락 챙겨 주세요."])
+@pytest.mark.parametrize("latest", [2, 4], ids=["two-unsplit", "old-quoted-too"])
+def test_quote_is_never_matched_inside_the_teachers_answer(answer, latest):
+    """선생님 답에 보호자와 같은 말이 있어도, 보호자 글에서만 인용을 찾아요. 선생님 글이 질문에 섞이지 않아요."""
+    from types import SimpleNamespace
+
+    bag = "도시락 챙겨 주세요."
+    body = _talk(("parent", "[TEST] 방학은요?"), ("parent", f"{PILL} {FEVER}"), ("teacher", answer), ("parent", bag), latest=latest)
+    items = [dict(work_type="inquiry", intent="ask", quote=q, child_info=c) for q, c in ((PILL, "medication"), (bag, None))]
+    _, pieces = supervisor.classify_items("inquiry", body, SimpleNamespace(json=lambda *_: dict(items=items)))
+    got = [(body[a:b].strip(), fields.get("child_info")) for _, (a, b), fields in pieces]
+    assert got[-1] == (bag, None) and pieces[-1][1][1] == len(body)
+    assert not any("방학은 1월" in said for said, _ in got) and any(FEVER in said and info for said, info in got)
+
+
+def test_only_question_stays_only_when_the_next_message_starts_with_a_joint():
+    """뒤 글의 이음말이 인용에서 빠져도, 앞 글이 하나만 물은 질문이라는 표시는 남아요."""
+    _, _, pieces = _split("inquiry", (PILL, f"그리고 {LUNCH}"), ("inquiry", PILL, "medication"), ("inquiry", LUNCH, None))
+    assert [fields.get("one_question") for *_, fields in pieces] == [True, None]
+
+
+def test_words_after_a_pickup_do_not_move_to_the_next_question():
+    ride, late = "4시에 이모가 가요.", "제가 병원에 있어서요."
+    body, _, pieces = _split("inquiry", (f"{ride} {late} {LUNCH}",), ("pickup", ride, None), ("inquiry", LUNCH, None))
+    assert [body[a:b] for _, (a, b), _ in pieces] == [f"{ride} {late}", LUNCH]
+
+
+def _unseen(text, start=0, job="inquiry", **flags):
+    return dict(work_type=job, evidence_start=start, evidence_end=start + len(text), promised=False, unfinished=True,
+                flags=dict(dict(child_info=None, risk_level="normal", urgency="normal", intent="ask"), **flags))
+
+
+def test_urgent_question_nobody_saw_makes_the_whole_request_urgent():
+    """보고 전에 밀린 긴급 질문이 있으면, 새 글이 보통이어도 글 전체 한 건으로 보고하고 새 질문에 AI 초안을 쓰지 않아요."""
+    bad, meet = "[TEST] 선생님이 소리를 질렀대요.", "다음 주에 상담도 하고 싶어요."
+    body = _talk(("parent", bad), ("parent", f"{LUNCH} {meet}"), latest=2,
+                 carried=[_unseen(bad, risk_level="urgent", urgency="urgent")])
+    whole, pieces = requests.mixed_items("inquiry", body, dict(risk_level="normal", items=[
+        dict(work_type="inquiry", quote=LUNCH, child_info=None), dict(work_type="consultation", quote=meet)]))
+    pieces = supervisor.with_carried("inquiry", body, whole, pieces)
+    assert (whole["risk_level"], whole["urgency"], "risk_category" in whole) == ("urgent", "urgent", False)
+    assert [(job, span, f.get("by_hand")) for job, span, f in pieces] == [
+        ("inquiry", (0, len(body)), None), ("consultation", (body.index(meet), len(body)), "urgent")]

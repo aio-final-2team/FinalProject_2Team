@@ -353,8 +353,14 @@ def test_question_pushed_out_before_its_report_keeps_its_risk(db_client, seeded_
         held = conn.execute(text("""SELECT h.code,d.evidence_start FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
             WHERE d.incident_id=:rid AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)"""),
                             dict(rid=rid)).all()
+        risk = conn.scalar(text("SELECT risk_level FROM requests WHERE id=:rid"), dict(rid=rid))
+    assert risk == ("uncertain" if code == "H6" else "normal")
     assert (code, 0) in [tuple(row) for row in held] and _reports(seeded_db, rid) == (code == "H7")  # 판단 필요는 선생님 카드로 와요
     assert _requests(seeded_db, "pickup") == [RIDE] and len(_held(seeded_db, rid, LUNCH)) == 1
+    if code == "H6":  # 재분류하기 전에는 어느 카드도 보낼 수 없어요
+        for card in _open_cards(seeded_db, rid):
+            sent = decide(db_client, card["id"], "edit_approve", card["version"], edited_content={"text": "[TEST] 네."})
+            assert sent.status_code == 409
 
 
 def test_instructed_question_pushed_out_is_not_reported_again(db_client, seeded_db, monkeypatch):
@@ -398,3 +404,52 @@ def test_held_meeting_card_closes_when_the_parent_writes_again(db_client, seeded
     with seeded_db.connect() as conn:
         status = dict(conn.execute(text("SELECT id,status FROM cards WHERE request_id=:rid"), dict(rid=rid)).all())
     assert status.pop(old["id"]) == "rejected" and len(status) == 1 and "pending" in status.values()
+
+
+@pytest.mark.parametrize("kind", ["inquiry", "consultation"])
+@pytest.mark.parametrize("care,when", [(DOSE, "12월 29일에 가능해요."), (RIDE, "화요일에 가능해요.")], ids=["dose", "ride"])
+def test_meeting_does_not_swallow_finished_care_between(db_client, seeded_db, monkeypatch, kind, care, when):
+    """상담 부탁과 새 희망 날짜 사이에 이미 오늘 케어에 올린 투약·귀가가 있으면 합치지 않아요. 약 이야기가 상담 희망을 읽는 AI로 가지 않아요."""
+    from app.modules.consultations import slots
+
+    model(monkeypatch, _write)
+    ask = "상담하고 싶어요."
+    monkeypatch.setitem(JOBS, ask, "consultation")
+    monkeypatch.setitem(JOBS, when, "consultation")
+    read, fallback = [], slots.fallback_preference
+    monkeypatch.setattr(slots, "fallback_preference", lambda body, now: read.append(body) or fallback(body, now))
+    rid = _start(seeded_db, f"{SHOES} {ask} {care}", kind)
+    _pushed_out(monkeypatch, db_client, seeded_db, rid, "consultation", when)
+    _run(seeded_db, rid, Reader(ask, when))
+    with seeded_db.connect() as conn:
+        spans = conn.execute(text("""SELECT d.evidence_start,d.evidence_end FROM agent_dispatch d WHERE d.incident_id=:rid
+            AND d.work_type='consultation' AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)
+            AND d.seq IS NOT NULL ORDER BY 1"""), dict(rid=rid)).all()
+        said = "\n".join(m["body"] for m in commands.messages(conn, ORG, rid))
+        slots_sent = conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:rid AND kind='consult_slots' AND status<>'rejected'"),
+                                 dict(rid=rid))
+    assert slots_sent == (kind == "consultation")  # 보호자에게 가는 시간 고르기 카드는 한 장이에요
+    assert _requests(seeded_db, JOBS[care]) == [care]
+    assert [said[a:b].strip() for a, b in spans][-1] == when and not any(care in said[a:b] for a, b in spans)
+    assert when in read and not any(care in body and when in body for body in read)
+
+
+def test_urgent_message_makes_one_report_and_keeps_the_held_card_closed(db_client, seeded_db, monkeypatch):
+    """긴급 글에 질문이 둘 있어도 원장님 보고는 글 전체로 한 장이고, 밀린 귀가는 담임에게 남아요. 보류한 옛 카드는 다시 열리지 않아요."""
+    model(monkeypatch, _write)
+    hurt = "[TEST] 아이가 머리를 다쳐서 피가 나요!"
+    rid = _start(seeded_db, SHOES)
+    _run(seeded_db, rid)
+    old, = _open_cards(seeded_db, rid)
+    until = datetime.now(KST).date() + timedelta(days=2)
+    assert decide(db_client, old["id"], "hold", old["version"], reason_text="[TEST] 확인 중", hold_until=str(until)).status_code == 200
+    _post(db_client, rid, f"{THANKS} {RIDE}")
+    _pushed_out(monkeypatch, db_client, seeded_db, rid, "pickup", f"{hurt} {LUNCH}")
+    _run(seeded_db, rid, Reader(hurt))
+    assert _reports(seeded_db, rid) == 1 and _requests(seeded_db, "pickup") == [RIDE]
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE cards SET hold_until=CURRENT_DATE WHERE id=:id"), dict(id=old["id"]))
+    sweep_expired_requests()
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT status FROM cards WHERE id=:id"), dict(id=old["id"])) == "rejected"
+        assert conn.scalar(text("SELECT urgency FROM requests WHERE id=:rid"), dict(rid=rid)) == "urgent"
