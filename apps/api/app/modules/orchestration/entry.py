@@ -41,11 +41,12 @@ INTERVAL = timedelta(minutes=5)
 SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
 # LangSmith에서 한 건의 모델 호출을 묶어 보여 줄 이름이다. 상담 준비와 행사 점검은 모델을 부르지 않아 뺀다.
 TRACE_NAMES = dict(request="요청 처리", consult_summary="상담 요약")
-# AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items가 by_hand에 적는다.
+# AI를 부르지 않고 담임에게 맡기는 까닭이다. mixed_items와 with_carried가 by_hand에 적는다.
 BY_HAND = {
     "urgent": "긴급으로 보고한 글에 함께 적힌 요청이에요. 긴급한 일을 먼저 확인한 뒤 이어서 처리해 주세요.",
     "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
     "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
+    "director": "원장님이 확인한 질문이에요. 지시가 있으면 보고 직접 답해 주세요.",
 }
 REVIEW_NAMES = {"inquiry": "문의를", "complaint": "민원을", "consultation": "상담 요청을"}
 NOTICE = "보호자가 알려 주신 내용이에요. 답장 없이 확인만 하면 돼요."
@@ -355,6 +356,8 @@ class _Run:
     def draft(self, event, item, sources):
         from app.modules.requests import runner
 
+        if reason := BY_HAND.get(self.plan.get(item.seq, {}).get("by_hand")):
+            return _manual(item, reason)
         self.reply_deadline = min(self.save_by, monotonic() + runner.AI_TIMEOUT_SECONDS)
         if monotonic() >= self.reply_deadline:
             self.timeouts.add(item)

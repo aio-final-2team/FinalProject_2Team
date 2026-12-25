@@ -378,3 +378,102 @@ def test_answer_after_instruction_is_not_saved_for_other_families(db_client, see
     _send(db_client, card, "[TEST] 물통이랑 여벌 옷을 챙겨 주세요.")
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM saved_answers")) == (0 if told else 1)
+
+
+class Told(Planner):
+    """항목마다 감독 AI의 판정을 따로 적어요."""
+
+    def __init__(self, quotes, whole=None, **marks):
+        super().__init__(*quotes)
+        self.whole, self.marks = whole or {}, marks
+
+    def json(self, system, user):
+        data = super().json(system, user)
+        last = data["items"].pop()
+        return dict(data, items=[*data["items"], dict(last, **self.marks)], **self.whole)
+
+
+def _asked(engine, body, planner):
+    with engine.begin() as conn:
+        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD, body=body,
+                                 client_request_id=str(uuid4()), trace_id="[TEST]", design="a")
+    run_all(engine, req["id"], planner)
+    return req["id"]
+
+
+def _reports(engine, rid):
+    with engine.connect() as conn:
+        return conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:rid AND kind='director_report'"), dict(rid=rid))
+
+
+FOLLOW_UPS = pytest.mark.parametrize("planner", [Planner(SHOES), Mixed(THANKS, "다음 주에 상담도 하고 싶어요")],
+                                     ids=["single", "mixed"])
+
+
+@FOLLOW_UPS
+def test_question_marked_normal_can_be_answered_after_follow_up(db_client, seeded_db, monkeypatch, planner):
+    """선생님이 '일반으로' 바꾼 질문은 이어 쓴 뒤에도 일반이에요. 옛 '판단 필요'가 되살아나 보내기를 막지 않아요."""
+    upload(f"{EVENT} {QUOTE}")
+    model(monkeypatch, _write_part)
+    unsure = dict(risk_level="uncertain")
+    rid = _asked(seeded_db, TRIP, Told((TRIP,), unsure, **unsure))
+    old, = _open_cards(seeded_db, rid)
+    changed = db_client.post(f"{BASE}/cards/{old['id']}/reclassify", headers=auth(seed.TEACHER),
+                             json=dict(version=old["version"], risk_level="normal", reason="[TEST] 일반 문의"))
+    assert changed.status_code == 200, changed.text
+    old, = _open_cards(seeded_db, rid)
+    assert decide(db_client, old["id"], "approve", old["version"]).status_code == 200  # 나머지는 알려 드리기로 하고 보내요
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
+                          json={"body": " ".join(planner.quotes)}).status_code == 201
+    run_all(seeded_db, rid, planner)
+    carried = _open_cards(seeded_db, rid)[0]
+    assert _span(carried) == _span(old)
+    _send(db_client, carried, "[TEST] 9시에 출발해요.")
+
+
+OTHERS = " 같은 반 친구 엄마 번호도 알려 주세요"
+
+
+@FOLLOW_UPS
+def test_instructed_question_is_not_reported_again(db_client, seeded_db, monkeypatch, planner):
+    """원장님이 지시한 권한 밖 질문은 다시 보고하지 않아요. AI 초안 없이, 지시가 보이는 직접 쓰는 카드로 이어져요."""
+    upload(f"[TEST] 방학 중 돌봄 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    rid = _asked(seeded_db, VACATION + OTHERS, Told((VACATION, OTHERS.strip()), out_of_scope_kind="others_privacy"))
+    with seeded_db.connect() as conn:
+        report = conn.execute(text("SELECT id,version FROM cards WHERE request_id=:rid AND kind='director_report'"),
+                              dict(rid=rid)).mappings().one()
+    told = db_client.post(f"{BASE}/cards/{report['id']}/instructions", headers=auth(seed.DIRECTOR),
+                          json=dict(version=report["version"], instruction=INSTRUCTION))
+    assert told.status_code == 200, told.text
+    vacation, others = _open_cards(seeded_db, rid)
+    assert _send(db_client, vacation, "[TEST] 12/26부터 방학이에요.") == "awaiting_review"
+    seen = _spy(monkeypatch)
+    for step in (planner, Planner("[TEST] 도시락도 싸나요?")):  # 한 번 더 이어 써도 같아요
+        assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
+                              json={"body": " ".join(step.quotes)}).status_code == 201
+        run_all(seeded_db, rid, step)
+        carried = _open_cards(seeded_db, rid)[0]
+        detail = _detail(db_client, carried["id"])
+        assert _span(carried) == _span(others) and _reports(seeded_db, rid) == 1
+        assert detail["request"]["status"] == "awaiting_review"
+        assert detail["director_instruction"]["text"] == INSTRUCTION
+        assert not detail["card"]["draft"].get("text")
+        assert "원장님이 확인한 질문" in detail["card"]["check_result"]["issues"][0]["problem"]
+    assert seen and not any("친구 엄마 번호" in text_ for text_ in seen)
+    _send(db_client, carried, "[TEST] 번호는 알려 드리기 어려워요.")
+
+
+def test_carried_question_without_a_record_is_not_raised_by_words(db_client, seeded_db, monkeypatch):
+    """분류 기록이 없는 옛 질문을 낱말만 보고 긴급으로 올리지 않아요. 위험은 대화 전체를 본 이번 판의 판정을 따라요."""
+    model(monkeypatch, _write)
+    leak = " 사진 유출 방지 규정도 알려 주세요"
+    rid = _asked(seeded_db, VACATION + leak, Told((VACATION, leak.strip()), urgency="normal"))
+    vacation, rule = _open_cards(seeded_db, rid)
+    assert _send(db_client, vacation, "[TEST] 12/26부터 방학이에요.") == "awaiting_review"
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE events SET detail=detail-'flags' WHERE request_id=:rid AND action='assigned'"), dict(rid=rid))
+    _say(db_client, seeded_db, rid, Planner(SHOES))
+    carried, shoes = _open_cards(seeded_db, rid)
+    assert _span(carried) == _span(rule) and not _reports(seeded_db, rid)
+    assert _detail(db_client, carried["id"])["request"]["risk_level"] == "normal"

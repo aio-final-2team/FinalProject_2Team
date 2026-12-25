@@ -121,11 +121,21 @@ def with_carried(kind, body, whole, pieces):
     if not kept and body[fresh:].strip():
         kept = [(kind, (fresh, len(body)), dict(whole))]
     whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
-    # 옛 판에서 정한 분류(민감한 질문인지·위험 등)를 그대로 이어 받는다.
-    # AI가 민감하지 않다고 답한 기록이 없는 문의는 민감한 것으로 보고 AI에 보내지 않는다.
-    old = [(job, span, {**validate_proposal(job, body[slice(*span)], {}),
-                        **({"child_info": "other"} if job == "inquiry" else {}), **flags}) for job, span, flags in carried]
+    old = [(job, span, _inherited(job, body[slice(*span)], flags, whole)) for job, span, flags in carried]
     return sorted([*old, *kept], key=lambda piece: piece[1][0])
+
+
+def _inherited(job, text, flags, whole):
+    """이어 받는 질문의 분류. 민감한 질문인지·하나만 물었는지·직접 쓸 카드인지는 옛 판을 따르고, 위험은 이번 판의 판정을 따른다.
+    옛 위험·권한 밖 표시는 답장 카드가 있으면 이미 선생님이나 원장님이 푼 것이라 되살리지 않는다."""
+    fields = dict(topic_key=classify(job, text)["topic_key"], urgency="normal", risk_level=whole.get("risk_level") or "normal",
+                  risk_category=whole.get("risk_category"), out_of_scope_kind=None, intent="ask")
+    if job == "inquiry":
+        fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
+    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand") if k in flags})
+    if flags.get("out_of_scope_kind") or "urgent" in (flags.get("risk_level"), flags.get("urgency")):
+        fields.setdefault("by_hand", "director")  # 원장에게만 보고하는 질문이다. 답장 카드는 원장이 확인한 뒤 연 것이다
+    return fields
 
 
 def _moved(fields, cut):
