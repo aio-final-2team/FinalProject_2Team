@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { UploadSheet } from "@/features/teacher/UploadSheet";
 import { useCareRequests } from "@/api/care";
+import { useCards } from "@/api/cards";
 import { useOverview } from "@/api/overview";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
@@ -18,6 +19,8 @@ export function OverviewPage() {
   const [up, setUp] = useState(false);
   const care = useCareRequests(undefined, true);
   const o = q.data;
+  /* 12/24 QA: 원장님 첫 화면에서 긴급 보고가 안 보였다. 받은함과 같은 목록에서 세어 맨 위에 둔다 */
+  const reports = (useCards("review").data?.items ?? []).filter((c) => c.escalated).length;
   const careOpen = (care.data ?? []).filter((c) => c.status !== "completed").length;
 
   const tiles: { label: string; n: number; to: string; alert?: boolean }[] = o
@@ -25,7 +28,7 @@ export function OverviewPage() {
         { label: "미배정", n: o.unassigned, to: "/director/inbox?filter=unassigned" },
         { label: "대기 중", n: o.waiting, to: "/director/inbox?filter=review" },
         { label: "처리 기한 지남", n: o.delayed, to: "/director/inbox?filter=review&delayed=1", alert: o.delayed > 0 },
-        { label: "오늘 닫은 카드", n: o.done_today, to: "/director/inbox?filter=done" },
+        { label: "오늘 끝낸 글", n: o.done_today, to: "/director/inbox?filter=done" },
       ]
     : [];
 
@@ -35,6 +38,13 @@ export function OverviewPage() {
       <QueryState queries={[q]} skeleton={3} errorTitle="현황을 불러오지 못했어요">
         {o && (
           <>
+            {reports > 0 && (
+              <Link to="/director/inbox?filter=review" className="mt-4 flex items-center gap-3 rounded-lg bg-ink p-3 text-card active:scale-[.99]">
+                <Icon name="urgent" className="size-5 shrink-0" />
+                <b className="min-w-0 flex-1 text-headline">먼저 볼 원장 보고 {reports}건</b>
+                <Icon name="chevR" className="size-4 shrink-0" />
+              </Link>
+            )}
             <ul className="mt-4 grid grid-cols-2 gap-2">
               {tiles.map((t) => (
                 <li key={t.label}>
@@ -45,6 +55,7 @@ export function OverviewPage() {
                 </li>
               ))}
             </ul>
+            <p className="mt-2 px-1 text-footnote text-ink2">대기 중에는 확인 필요, 판단 필요, 보류한 글이 모두 들어 있어요. 받은함의 완료에는 지난 글도 함께 보여요.</p>
 
             <section className="mt-3 rounded-lg bg-card p-3 shadow-card">
               <div className="flex items-center gap-3">
