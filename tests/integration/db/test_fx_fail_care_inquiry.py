@@ -28,7 +28,7 @@ def intake(conn, *, kind="pickup", day=DAY, parent=seed.PARENT, child=seed.CHILD
     req, _ = commands.intake(conn, users.get_user(parent), type=kind, child_id=child, body="[TEST] " + body,
                              design=design, client_request_id=str(uuid4()), trace_id="[TEST]")
     if day != TODAY:
-        conn.execute(text("UPDATE requests SET created_at=:at WHERE id=:id"),
+        conn.execute(text("UPDATE requests SET created_at=:at,care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((:at) AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"),
                      dict(at=datetime.combine(day, datetime.min.time(), KST), id=req["id"]))
     return req["id"]
 

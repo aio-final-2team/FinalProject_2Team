@@ -11,6 +11,7 @@ from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.care import request_intent
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
@@ -28,7 +29,9 @@ def _lock(connection, request_id):
 
 
 def mixed_items(kind, body, proposal):
-    """한 보호자 글에 섞인 업무를 순서대로 나눈다. 대상과 권한은 접수에서 가져온다.
+    """아직 나누지 않은 보호자 글에 섞인 업무를 순서대로 나눈다. 대상과 권한은 접수에서 가져온다.
+
+    글이 여럿이면 항목마다 한 글 안에 둔다. 두 글에 걸치면 투약·귀가나 상담을 후속 요청으로 옮기지 못한다(followup_body).
 
     인사말·이음말이 인용에서 빠져도 이웃한 업무에 붙여 원문을 잃지 않는다. 긴급은 글 전체를 한 항목으로 먼저 보고하고
     함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다. 고른 종류의 업무가 글에 없어도 접수 종류는 바꾸지 않고,
@@ -41,22 +44,25 @@ def mixed_items(kind, body, proposal):
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
         whole["urgency"] = "urgent"
-    masked, first, starts = supervisor.safe_body(body), getattr(body, "answered", 0) or getattr(body, "latest_start", 0), []
-    end = first
+    masked, first = supervisor.safe_body(body), getattr(body, "unread", 0) or getattr(body, "latest_start", 0)
     for p in parts:
         if not isinstance(p, dict) or p.get("work_type") not in get_args(RequestType):
             return whole, []
         quote = p.get("quote")
-        start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
-        if start < 0:
+        if not isinstance(quote, str) or not quote.strip():
             return whole, []
-        starts.append(start)
-        end = start + len(quote)
+    # AI가 건너뛴 글이 있거나 어느 글의 인용인지 모르면 나눈 것으로 보지 않는다.
+    found = supervisor.placed(masked, supervisor.parent_spans(body, first), [p["quote"] for p in parts])
+    if not found:
+        return whole, []
     items, begin = [], first
-    for i, (p, start) in enumerate(zip(parts, starts, strict=True)):
+    for i, (p, (start, span)) in enumerate(zip(parts, found, strict=True)):
         job, quote = p["work_type"], p["quote"]
-        end = start + len(quote) if i + 1 < len(parts) else len(masked.rstrip())
+        shared = i + 1 < len(parts) and found[i + 1][1] == span
+        begin, end = max(begin, span[0]), start + len(quote) if shared else len(masked[:span[1]].rstrip())
         begin += len(masked[begin:end]) - len(masked[begin:end].lstrip())
+        if shared and supervisor.keeps_rest(job, supervisor.validate_proposal(job, "", p), parts[i + 1]):
+            end = len(masked[:found[i + 1][0]].rstrip())
         fields = supervisor.validate_proposal(job, body[begin:end], p)
         supervisor.one_question(fields, masked[begin:end], [p])
         if "urgent" in (fields["urgency"], p.get("risk_level"), p.get("urgency")):
@@ -141,7 +147,7 @@ def _expire_due(connection, org_id, request_ids):
 
 
 def _expire_superseded_reply(connection, req, card):
-    """보류 기한은 지키되, 새 보호자 글로 대체된 회신과 검토는 다시 열지 않는다."""
+    """보류 기한은 지키되, 새 글의 카드가 그 질문을 맡았거나 맡을 회신과 검토는 다시 열지 않는다."""
     from app.modules.cards.cards import touch
     from app.modules.orchestration import store
 
@@ -152,11 +158,21 @@ def _expire_superseded_reply(connection, req, card):
         WHERE org_id=:org_id AND request_id=:id AND sender_id=:requester_id AND sender_type='user'
     """), req).one()
     # 카드 결정과 같이, 후속 접수에 연결한 원 배정은 후속 접수의 첫 글에 해당한다.
+    # 새 글을 아직 나누지 않았으면 닫아 둔다. 닫힌 질문은 새 판이 이어 받는다(entry._request).
     if first == latest or not connection.scalar(text("""
-        SELECT EXISTS (
-            SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
-            WHERE r.org_id=:org_id AND r.card_id=:id AND :hold_until<=CURRENT_DATE
-              AND (d.followup_request_id=:request_id OR r.input_version<:latest))
+        SELECT :hold_until<=CURRENT_DATE AND EXISTS (SELECT FROM agent_reviews WHERE org_id=:org_id AND card_id=:id) AND (
+            NOT EXISTS (SELECT FROM agent_reviews WHERE org_id=:org_id AND incident_id=:request_id AND input_version=:latest)
+            OR EXISTS (
+                SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+                JOIN agent_dispatch x ON (x.org_id,x.incident_id,x.work_type)=(d.org_id,:request_id,d.work_type) AND x.seq IS NOT NULL
+                  AND (d.followup_request_id=:request_id OR x.input_version>d.input_version
+                       AND x.evidence_start<=d.evidence_start AND x.evidence_end>=d.evidence_end)
+                JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(x.org_id,x.id) AND y.card_id<>r.card_id
+                WHERE r.org_id=:org_id AND r.card_id=:id)
+            OR EXISTS (  -- 상담은 새 판이 이어 받지 않고 새 글로 다시 정한다. 새 글이 있으면 옛 카드는 닫는다
+                SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+                WHERE r.org_id=:org_id AND r.card_id=:id AND d.work_type NOT IN ('inquiry','complaint')
+                  AND (d.followup_request_id=:request_id OR r.input_version<:latest)))
     """), dict(card, latest=latest)):
         return False
     touch(connection, dict(card, hold_until=None), "rejected")
@@ -419,6 +435,17 @@ def _consult_questions(connection, org_id, requests):
     """), {"org": org_id, "ids": ids}))
 
 
+def _consult_starts(connection, org_id, requests):
+    """확정된 상담의 시작 시각이에요. '다음 주 상담'은 보낸 날이 아니라 이 시각으로 찾아요."""
+    ids = [req["id"] for req in requests if req["type"] == "consultation"]
+    if not ids:
+        return {}
+    return dict(connection.execute(text("""
+        SELECT request_id,lower(period) FROM consultation_bookings
+        WHERE org_id=:org AND request_id=ANY(:ids) AND status='confirmed'
+    """), {"org": org_id, "ids": ids}).all())
+
+
 def _child_names(connection, org_id, requests):
     return dict(connection.execute(text("SELECT id,display_name FROM children WHERE org_id=:org AND id=ANY(:ids)"),
                                    {"org": org_id, "ids": [r["child_id"] for r in requests if r["child_id"]]}).all())
@@ -513,6 +540,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         holds = _hold_untils(connection, shown)
         questions = _consult_questions(connection, user.org_id, shown)
         names = _child_names(connection, user.org_id, shown)
+        starts = _consult_starts(connection, user.org_id, shown)
         for req in shown:
             action = None
             question = req["id"] in questions
@@ -520,13 +548,14 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                 action = "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
-            items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id")},
-                          "child_name": names.get(req["child_id"]),
+            items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id", "created_at")},
+                          "child_name": names.get(req["child_id"]), "consult_start": starts.get(req["id"]),
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
                                                        if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
                                                        consult_cancelled=req["id"] in cancelled, consult_question=question),
-                          "next_action": action,
+                          "next_action": action, "care_date": (req.get("care_date") or req["created_at"].astimezone(KST).date())
+                          if req["type"] in CARE_REQUEST_TYPES else None,
                           "hold_until": holds.get(req["id"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 

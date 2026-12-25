@@ -3,9 +3,10 @@
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.care import care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.log_policy import visible_events
 from app.modules.daily_notes import audit
@@ -21,7 +22,9 @@ def history(connection, req):
 
 
 def view(connection, req):
-    return care_view(history(connection, req), req["type"], req["care_detail"])
+    # 시드처럼 열을 거치지 않고 넣은 행은 만든 날(한국 시각)이 할 날이에요
+    day = req.get("care_date") or (req["created_at"].astimezone(KST).date() if req.get("created_at") else None)
+    return {**care_view(history(connection, req), req["type"], req["care_detail"]), "care_date": day}
 
 
 def _guardians(connection, org_id, child_id):
@@ -63,21 +66,24 @@ def decision(user, request_id, body):
             previous = req["assignee_id"]
             commands.assign(connection, user.org_id, request_id, user.id)
             req["assignee_id"] = user.id
-            action = {"confirm": "checked", "complete": "completed", "reject": "dismissed"}[body.decision]
+            action = {"confirm": "checked", "complete": "completed", "reject": "dismissed", "undo": "checked"}[body.decision]
             event = set_status(connection, req, target, action=action,
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
                        **audit.completion(req, current, body),
-                       **({"reason_text": body.reason_text.strip()} if body.decision == "reject" else {}),
+                       **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
                        **({"result_line": result_line(req["type"], body.result_line)}
                           if body.decision == "complete" else {}))
+            if body.decision == "undo":  # 다시 열린 일이에요
+                connection.execute(text("UPDATE requests SET closed_at=NULL WHERE id=:id AND org_id=:org"),
+                                   {"id": req["id"], "org": req["org_id"]})
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 record(connection, req, "checked", actor_type="user", actor_id=user.id,
                        unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
                        pickup_snapshot=snapshot)
-            if body.decision in ("reject", "complete"):
+            if body.decision in ("reject", "complete", "undo"):
                 from app.modules.daily_notes.notes import care_changed
-                care_changed(connection, req, target)
+                care_changed(connection, req, "undone" if body.decision == "undo" else target)
             _tell_teacher(connection, req, previous, user, event)
         return {"request": {"id": req["id"], "status": req["status"]}, "care": view(connection, req)}
 
@@ -157,7 +163,7 @@ def listing(user, classroom_id, status, page, size, sort):
                            "status_label": staff_label(r["status"], r["type"],
                                                        cancelled_by_parent=current["cancelled_by_parent"]),
                            **{k: v for k, v in current.items()
-                              if k in ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time", "completed_at")},
+                              if k in LIST_KEYS},
                            "intent": request_intent(r["type"], r["intent"]),
                            "next_action": "confirm" if r["status"] == "received" else "complete" if r["status"] == "assigned" else None}
                           for r in rows[(page-1)*size:page*size] for current in (view(connection, r),)],

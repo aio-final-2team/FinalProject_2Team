@@ -53,9 +53,9 @@ export function AgentSummary() {
   const month = monthRange(today);
   const [notes, cards, photos, cal, judge] = useQueries({
     queries: [
-      { refetchInterval: 30_000, queryKey: ["v2-sum-notes", cls, today], queryFn: () => api<{ items: { status: string }[] }>(`/api/v1/daily-notes?date=${today}&classroom_id=${cls}&size=100`).then((r) => r.items.filter((n) => n.status === "needs_check").length) },
+      { enabled: !!cls, refetchInterval: 30_000, queryKey: ["v2-sum-notes", cls, today], queryFn: () => api<{ items: { status: string }[] }>(`/api/v1/daily-notes?date=${today}&classroom_id=${cls}&size=100`).then((r) => r.items.filter((n) => n.status === "needs_check").length) },
       { refetchInterval: 30_000, queryKey: ["v2-sum-cards"], queryFn: () => api<{ items: { is_urgent?: boolean }[] }>("/api/v1/cards?filter=needs_review&kind=reply_draft&size=100").then((r) => r.items.filter((c) => !c.is_urgent).length) }, // 긴급은 홈 카드로 따로 세지 않음. 답장 초안(reply_draft)만 센다: 상담 시간·규칙 제안·원장 보고 카드는 답장이 아니다
-      { refetchInterval: 30_000, queryKey: ["v2-sum-photos", cls, today], queryFn: () => api<{ items: { status: string }[]; review: { decision: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`).then((r) => ({ faces: r.review.filter((x) => x.decision === "ambiguous").length, working: r.items.some((p) => p.status === "processing") })) },
+      { enabled: !!cls, refetchInterval: 30_000, queryKey: ["v2-sum-photos", cls, today], queryFn: () => api<{ items: { status: string }[]; review: { decision: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`).then((r) => ({ faces: r.review.filter((x) => x.decision === "ambiguous").length, working: r.items.some((p) => p.status === "processing") })) },
       { refetchInterval: 30_000, queryKey: ["v2-sum-cal", month.from], queryFn: () => api<{ items: { conflict?: boolean; title: string }[] }>(`/api/v1/calendar?from=${month.from}&to=${month.to}`).then((r) => new Set(r.items.filter((e) => e.conflict).map((e) => e.title)).size) },
       /* 12/23: 긴급인지 정할 글(서버 filter=uncertain)은 슈퍼바이저가 선생님께 묻는 일 → 유치온 AI 줄 */
       { refetchInterval: 30_000, queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<{ total: number; items: { kind: string; request_type: string | null }[] }>("/api/v1/cards?filter=uncertain&size=50") },

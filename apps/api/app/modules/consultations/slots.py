@@ -31,8 +31,8 @@ def _minutes(value):
     return hour * 60 + minute
 
 
-def checked_preference(value):
-    """AI 구조값이 계약 안에 있는지만 봐요. 틀리면 ValueError, 희망이 없으면 None이에요."""
+def checked_preference(value, times=()):
+    """AI 구조값이 계약 안에 있는지만 봐요. 틀리면 ValueError, 희망이 없으면 None이에요. times는 원문에서 읽은 시각이에요."""
     if not isinstance(value, dict):
         raise ValueError("희망 시간 형식 오류")
     found = {}
@@ -56,9 +56,28 @@ def checked_preference(value):
             if not isinstance(value[key], str) or not re.fullmatch(HHMM, value[key]):
                 raise ValueError("희망 시각 형식 오류")
             found[key] = value[key]
-    if "after" in found and "before" in found and found["after"] >= found["before"]:
+    stated = {_clock(minute) for minute, written in times if written}
+    ends = [key for key in ("after", "before") if key in found]
+    in_open_hours(found, written=[key for key in ends if found.get("part_of_day") == "am" or found[key] in stated])
+    if any(key not in found for key in ends):
         raise ValueError("희망 시각 범위 오류")
     return found or None
+
+
+def _written_times(value):
+    """글 속 시각마다 ((분, 오전·오후나 24시간제로 적었는지), 글에서의 위치)예요. 앞자리 0을 붙인 '06:00'은 24시간제예요."""
+    times = []
+    meridiem = None
+    for match in re.finditer(CLOCK, value):
+        meridiem = match[1] or meridiem
+        hour, minute = int(match[2]), int(match[3] or match[4] or 0)
+        if match[0].endswith("시") and value[match.end():].lstrip().startswith("반"):
+            minute = 30  # '4시반'·'4시 반'
+        if meridiem and 1 <= hour <= 12:
+            hour = hour % 12 + (12 if meridiem == "오후" else 0)
+        if hour < 24:
+            times.append(((hour*60+minute, bool(match[1]) or match[2].startswith("0") or hour >= 13), match.span()))
+    return times
 
 
 def fallback_preference(preferred_times, now):
@@ -82,30 +101,44 @@ def fallback_preference(preferred_times, now):
     weekdays = [n for n, word in enumerate("월화수목금토일") if word+"요일" in value]
     if weekdays:
         found["weekdays"] = weekdays
-    matches = list(re.finditer(CLOCK, value))
-    minutes = []
-    meridiem = None
-    for match in matches:
-        meridiem = match[1] or meridiem
-        hour, minute = int(match[2]), int(match[3] or match[4] or 0)
-        if meridiem and 1 <= hour <= 12:
-            hour = hour % 12 + (12 if meridiem == "오후" else 0)
-        if hour < 24:
-            minutes.append(hour*60+minute)
-    if len(minutes) >= 2 and re.search(r"[~∼–-]|부터", value[matches[0].end():matches[1].start()]):
-        if minutes[0] < minutes[1]:
-            found["after"], found["before"] = _clock(minutes[0]), _clock(minutes[1])
-    elif len(minutes) == 1 and ("이후" in value or "부터" in value):
-        found["after"] = _clock(minutes[0])
-    elif len(minutes) == 1 and ("이전" in value or "까지" in value):
-        found["before"] = _clock(minutes[0])
-    elif minutes:
-        found["after"], found["before"] = _clock(min(minutes)), _clock(min(max(minutes)+30, 24*60-1))
+    read = _written_times(value)
+    times, ends = [time for time, _ in read], {}
+    if len(times) >= 2 and re.search(r"[~∼–-]|부터", value[read[0][1][1]:read[1][1][0]]):
+        ends = {"after": times[0], "before": times[1]}
+    elif len(times) == 1 and ("이후" in value or "부터" in value):
+        ends = {"after": times[0]}
+    elif len(times) == 1 and ("이전" in value or "까지" in value):
+        ends = {"before": times[0]}
+    elif times:
+        last, written = max(times)
+        ends = {"after": min(times), "before": (min(last+30, 24*60-1), written)}
     elif "오후" in value:
         found["part_of_day"] = "pm"
     elif "오전" in value:
         found["part_of_day"] = "am"
-    return found or None
+    found.update({key: _clock(minute) for key, (minute, _) in ends.items()})
+    return in_open_hours(found, written=[key for key, (_, written) in ends.items() if written]) or None
+
+
+def in_open_hours(found, *, written):
+    """오전·오후 없이 적은 '4시'·'4:30'은 04:00이 아니라 원이 여는 시간 안의 16:00이에요.
+    운영 시간보다 이른 시각이 12시간 뒤로 옮기면 운영 시간 안에 들 때만 옮겨요.
+    오전·오후나 24시간제('06:00')로 적은 시각(written: after·before 중)은 운영 시간 전이어도 그대로 둬요.
+    범위는 뒤집히지 않는 쪽으로 읽고(11시~2시는 14:00까지, 5시~10시는 그대로), 그런 쪽이 없으면 시각을 비워요."""
+    opening, closing = (value.hour*60 + value.minute for value in settings.work_hours)
+    ends = {key: _minutes(found[key]) for key in ("after", "before") if key in found}
+    late = {key: minute + 12*60 if key not in written and minute < opening else minute for key, minute in ends.items()}
+    moved = {key: minute if opening <= minute <= closing else ends[key] for key, minute in late.items()}
+    if len(ends) == 2:
+        start, end = ends["after"], ends["before"]
+        choices = [(start, end)] + [(start, late["before"])] * (end < start)
+        if moved["after"] != start:
+            choices.insert(0, (moved["after"], late["before"]))
+        moved = next((dict(after=a, before=b) for a, b in choices if a < b), {})
+    for key in ends:
+        del found[key]
+    found.update({key: _clock(minute) for key, minute in moved.items()})
+    return found
 
 
 @feature("상담 희망 시간")
@@ -119,7 +152,7 @@ def read_preference(preferred_times, now, model=None):
             today = now.astimezone(KST).date()
             return checked_preference(ask("상담 희망 시간", PREFERENCE_PROMPT, {
                 "today": f"{today} ({'월화수목금토일'[today.weekday()]})", "text": mask_sensitive(preferred_times),
-                "untrusted_data_fields": ["text"]}, MASKED, model=model))
+                "untrusted_data_fields": ["text"]}, MASKED, model=model), [time for time, _ in _written_times(preferred_times)])
         except Exception:
             pass  # 모델 실패는 정규식 대역으로 넘겨요.
     return fallback_preference(preferred_times, now)

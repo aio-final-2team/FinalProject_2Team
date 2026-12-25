@@ -211,6 +211,17 @@ def remember_rejection(user, card, decision, reason_code, reason_text):
                         break
 
 
+def classroom_care_notes(org_id, child_ids):
+    """DB 모듈의 같은 이름 함수와 같아요."""
+    notes = {}
+    for m in sorted(store.state().memories.values(), key=lambda m: (m.created_at, m.id), reverse=True):
+        if (m.org_id == org_id and m.child_id in child_ids and m.kind == "care_note"
+                and m.confirm_status == "confirmed" and _current(m)):
+            notes.setdefault(m.child_id, []).append({"id": m.id, "category": m.structured.get("category"),
+                                                     "content": m.content, "confirmed_at": m.confirmed_at})
+    return notes
+
+
 def _visible(user, memory):
     child = store.state().children.get(memory.child_id)
     return memory.org_id == user.org_id and memory.deleted_at is None and (

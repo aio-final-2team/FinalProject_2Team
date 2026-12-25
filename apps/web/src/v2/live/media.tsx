@@ -8,6 +8,7 @@ import type { MealPhoto } from "@/api/mealPhotos";
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useSession } from "@/app/session";
 import { useSheetBack } from "@/components/useSheetBack";
+import { OnState } from "./OnState";
 
 /**
  * v2 화면이 쓰는 사진·식단 연결부. 팀 서버 API 그대로 부른다:
@@ -46,12 +47,17 @@ export function Face({ name, photo, size = 36 }: { name: string; photo?: Profile
 }
 
 export type Kid = { id: string; display_name: string; profile_photo?: ProfilePhoto };
-/** 담임 반 id(세션). 목데이터도 시드 별빛반 id를 쓴다 */
-export const useClassId = () => useSession().user?.classroom_ids?.[0] ?? "00000000-0000-4000-8000-000000000101";
+/** 담임 반 id(세션). 맡은 반이 없는 선생님(보조 교사)은 "" — 반 자료를 부르지 않고 NoClass를 보여 준다.
+    12/24 QA: 예전엔 없는 반 번호로 불러 화면마다 다른 오류("불러오지 못했어요"·"담임 반만 볼 수 있어요")가 떴다 */
+export const useClassId = () => useSession().user?.classroom_ids?.[0] ?? "";
+/** 맡은 반이 없는 선생님에게 반 화면 대신 한 가지로 알린다 */
+export function NoClass() {
+  return <OnState title="맡은 반이 없어요" sub="원장님이 반을 정하면 우리 반 아이·알림장·사진·케어가 여기에 보여요." />;
+}
 /** 우리 반 아이 목록(API: 반 아이들) */
 export function useKids(enabled = true) {
   const cls = useClassId();
-  return useQuery({ enabled, queryKey: ["v2-kids", cls], queryFn: () => api<{ items: Kid[] }>(`/api/v1/classrooms/${cls}/children`).then((r) => r.items), staleTime: 5 * 60_000 });
+  return useQuery({ enabled: enabled && !!cls, queryKey: ["v2-kids", cls], queryFn: () => api<{ items: Kid[] }>(`/api/v1/classrooms/${cls}/children`).then((r) => r.items), staleTime: 5 * 60_000 });
 }
 /** 이름 → 사진(캔버스 글에 이름만 있을 때) */
 export function useKidPhotos() {

@@ -108,6 +108,7 @@ class Request:
     intent: str | None = None  # 감독 AI의 알림/부탁 분류(0022). 투약·귀가는 접수 때 'ask'
     started_design: str = field(default_factory=lambda: config.settings.agent_design)
     consult_mode: str | None = None  # 상담 신청 때 보호자가 고른 방식(0050)
+    care_date: date | None = None  # 투약·귀가를 할 날(0067)
 
 
 @dataclass
@@ -324,17 +325,28 @@ def director_of(org_id: UUID) -> UUID | None:
     return next((u.id for u in _state.users.values() if u.org_id == org_id and u.role == "director"), None)
 
 
+def request_visible(user, req) -> bool:
+    """지금 이 요청을 볼 수 있는지만 봐요(DB의 scope.request_visible과 같은 판정)."""
+    if user.role == "parent":
+        return req.requester_id == user.id
+    return user.role != "teacher" or req.classroom_id in classroom_ids_of(user.id) or any(
+        c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
+
+
+def child_visible(user, child) -> bool:
+    """지금 이 아이를 볼 수 있는지만 봐요(DB의 scope.child_visible과 같은 판정)."""
+    if user.role == "parent":
+        return user.id in child.guardian_ids
+    return user.role != "teacher" or child.classroom_id in classroom_ids_of(user.id)
+
+
 def request_in_scope(user, request_id: UUID) -> Request:
     """범위 밖이면 있는지도 알리지 않고 404(API 설계 문서 4.2)."""
     req = _state.requests.get(request_id)
     if req is None or req.org_id != user.org_id:
-        deny(user, req=req if req and req.org_id == user.org_id else None)
-    if user.role == "parent" and req.requester_id != user.id:
-        deny(user, req=req if req and req.org_id == user.org_id else None)
-    if user.role == "teacher":
-        reassigned = any(c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
-        if req.classroom_id not in classroom_ids_of(user.id) and not reassigned:
-            deny(user, req=req if req and req.org_id == user.org_id else None)
+        deny(user)
+    if not request_visible(user, req):
+        deny(user, req=req)
     expire(req.id)
     return req
 
@@ -384,7 +396,7 @@ def set_request_status(req: Request, to: str, **event_kw) -> None:
 def create_request(user, *, client_request_id: str, type: str, body: str, child_id: UUID,
                    previous_request_id: UUID | None, trace_id: str | None,
                    pickup_guardian_id: UUID | None = None, source_note_id: UUID | None = None,
-                   consult_mode: str | None = None, **care_fields) -> tuple[Request, bool]:
+                   consult_mode: str | None = None, care_date: date | None = None, **care_fields) -> tuple[Request, bool]:
     """(요청, 새로 만들었는지). 같은 client_request_id면 처음 요청을 돌려준다(6.4)."""
     with _lock:
         for r in _state.requests.values():
@@ -414,6 +426,12 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
                       title=body.split("\n")[0][:40], previous_request_id=previous_request_id, care_detail=detail,
                       consult_mode=consult_mode)
         req.source_note_id = source_note_id
+        if type in CARE_REQUEST_TYPES:
+            today = now().astimezone(KST).date()
+            if care_date is not None and not 0 <= (care_date - today).days <= 31:
+                raise ApiError(422, "VALIDATION_FAILED", field="care_date")
+            detail["care_date_source"] = "screen" if care_date is not None else None
+            req.care_date = care_date or today
         if type == "medication":
             req.missing_fields = [key for key in MEDICATION_FIELDS if not (detail.get(key) or "").strip()]
         _state.requests[req.id] = req
@@ -422,7 +440,7 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
         if type in CARE_REQUEST_TYPES:
             req.assignee_id, req.intent = homeroom_teacher(req.classroom_id), "ask"
         event = add_event(req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
-                  **({"fields": list(detail)} if type in CARE_REQUEST_TYPES else {}))
+                  **({"fields": [k for k in detail if k != "care_date_source"]} if type in CARE_REQUEST_TYPES else {}))
         from app.mock.notes import request_received
         request_received(req, event)
         _run_mock_ai(req, trace_id)

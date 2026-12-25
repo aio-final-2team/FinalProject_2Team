@@ -297,6 +297,38 @@ def test_past_day_photos_go_home_with_that_day(live, client, teacher):
     private(page)
 
 
+
+@pytest.mark.parametrize("names", [("a.png", "broken.jpg", "b.png"), ("image.jpg",) * 3], ids=["names", "same-name"])
+def test_broken_photo_is_left_out_and_the_rest_are_uploaded(live, names):
+    """묶음에 깨진 사진이 하나 섞이면 서버가 그 파일 이름을 알려 준다. 그 사진만 빼고 다시 보내고 이름을 보여 준다.
+    폰에서 바로 찍은 사진처럼 이름이 모두 같아도 멀쩡한 사진은 빠지지 않는다"""
+    page, open_page, _ = live
+    posts = []
+
+    def photos(route):
+        if route.request.method != "POST":
+            return route.fulfill(json=dict(items=[], children=[], blurry=[], review=[], unclassified=[]))
+        body = route.request.post_data_buffer
+        parts = re.findall(rb'name="files"; filename="([^"]*)"\r\n(?:[^\r]+\r\n)*\r\n(\[TEST\])?', body)
+        posts.append(len(parts))
+        broken = next((name.decode() for name, bad in parts if bad), None)
+        if broken:
+            return route.fulfill(status=422, json={"error": {"code": "VALIDATION_FAILED", "message": "사진을 읽지 못했어요.",
+                                                              "details": {"filename": broken, "problem": "사진을 읽지 못했어요."}}})
+        return route.fulfill(status=201, json={"items": []})
+
+    page.route(re.compile(r"/api/v1/classrooms/[^/]+/class-photos(\?.*)?$"), photos)
+    open_page("teacher", "/teacher/photos")
+    page.get_by_role("button", name="사진 올리기").click()
+    png = seed.feed_png()
+    page.get_by_label("사진 고르기").set_input_files([
+        dict(name=names[0], mimeType="image/png", buffer=png), dict(name=names[1], mimeType="image/jpeg", buffer=b"[TEST]"),
+        dict(name=names[2], mimeType="image/png", buffer=png)])
+    page.get_by_role("button", name="3장 올리기").click()
+    page.get_by_text(f"2장은 올렸어요. 이 사진은 올리지 못했어요: {names[1]} (사진을 읽지 못했어요.)", exact=True).wait_for()
+    assert posts == [3, 2]
+    private(page)
+
 # ── 오늘 케어 시각 ──
 
 def test_care_time_is_shown_as_written_or_asked_to_check(live):
@@ -314,3 +346,23 @@ def test_care_time_is_shown_as_written_or_asked_to_check(live):
     private(page)
     page.goto("http://localhost/teacher/home")
     page.get_by_text("시간 확인", exact=False).first.wait_for()
+
+
+# ── 맡은 반이 없는 선생님 ──
+
+def test_teacher_without_a_class_sees_one_message_not_errors(live, client):
+    """보조 선생님(teacher03)은 없는 반 번호로 불러 화면마다 오류가 나던 대신 '맡은 반이 없어요' 하나를 본다"""
+    import json
+    page, _, _ = live
+    asked = []
+    page.on("request", lambda r: asked.append(urlsplit(r.url).path) if "/classrooms/" in r.url else None)
+    data = client.post("/api/v1/auth/login", json={"login_id": "teacher03", "password": seed.DEMO_PASSWORD}).json()
+    assert data["user"]["classroom_ids"] == []
+    page.add_init_script(f"sessionStorage.setItem('yuchion.user', JSON.stringify({json.dumps(data['user'])}));"
+                         f"sessionStorage.setItem('yuchion.token', {json.dumps(data['access_token'])});")
+    for path in ("/teacher/home", "/teacher/care", "/teacher/photos", "/teacher/class-consents"):
+        page.goto("http://localhost" + path)
+        page.get_by_text("맡은 반이 없어요", exact=True).first.wait_for()
+        assert "불러오지 못했어요" not in page.locator("body").inner_text()
+    assert asked == []
+    private(page)

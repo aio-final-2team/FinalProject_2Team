@@ -148,7 +148,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="home" replace /> },
       /* 12/18 리뉴얼: 틀(StaffLayout)은 그대로, 안 페이지는 캔버스 v2 화면(가짜 내용, 데이터 연결 전) */
       { path: "home", element: <V2Screen name="V2T01Busy" /> },
-      { path: "child", element: <V2Frame><ChildV2 /></V2Frame> }, /* 12/21 v2 아이 한 명 */
+      { path: "child", element: <V2Frame needsClass><ChildV2 /></V2Frame> }, /* 12/21 v2 아이 한 명 */
       /* 리뉴얼 전 화면(비교용, 메뉴에는 안 보임) */
       { path: "old/home", element: <TeacherHome /> },
       { path: "old/notes", element: <NotebookPage /> },
@@ -159,16 +159,16 @@ export const router = createBrowserRouter([
       { path: "records", element: <Navigate to="/teacher/home?record=1" replace /> }, /* 12/21 기록은 시트 하나로(RecordSheet). 팀 화면은 old/records */
       { path: "notifications", element: <V2Frame><NotificationsV2 /></V2Frame> },
       { path: "old/notifications", element: <TeacherNotifications /> },
-      { path: "notes", element: <V2Frame><NotesFlowV2 /></V2Frame> },
+      { path: "notes", element: <V2Frame needsClass><NotesFlowV2 /></V2Frame> },
       { path: "notes/activity", element: <Navigate to="/teacher/notes" replace /> },
-      { path: "notes/check", element: <V2Frame><NoteCheckV2 /></V2Frame> },
+      { path: "notes/check", element: <V2Frame needsClass><NoteCheckV2 /></V2Frame> },
       { path: "notes/send", element: <Navigate to="/teacher/notes/check" replace /> },
-      { path: "notes/sent", element: <V2Frame><SentV2 /></V2Frame> },
-      { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
-      { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
-      { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
-      { path: "notes/revisions/:reviewId", element: <V2Frame><RevisionV2 /></V2Frame> }, /* 12/23 알림장 정정 후보 */
-      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
+      { path: "notes/sent", element: <V2Frame needsClass><SentV2 /></V2Frame> },
+      { path: "notes/history", element: <V2Frame needsClass><SentList /></V2Frame> },
+      { path: "notes/history/:childId", element: <V2Frame needsClass><SentOne /></V2Frame> },
+      { path: "notes/past", element: <V2Frame needsClass><PastList /></V2Frame> },
+      { path: "notes/revisions/:reviewId", element: <V2Frame needsClass><RevisionV2 /></V2Frame> }, /* 12/23 알림장 정정 후보 */
+      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame needsClass><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "reviews", element: <Navigate to="/teacher/checks" replace /> }, /* 12/22 검토함은 홈 → 확인을 기다리는 일(팀 화면은 old/reviews) */
       { path: "checks", element: <V2Frame><ChecksV2 /></V2Frame> },
@@ -180,7 +180,7 @@ export const router = createBrowserRouter([
       { path: "old/class", element: <ClassPage /> },
       { path: "class/:id", element: <V2Frame><DocumentV2 /></V2Frame> }, /* 12/22 v2 가정통신문 원문(팀 화면은 old/class/:id) */
       { path: "old/class/:id", element: <DocumentPage /> },
-      { path: "care", element: <V2Frame><CareV2 /></V2Frame> },
+      { path: "care", element: <V2Frame needsClass><CareV2 /></V2Frame> },
       { path: "old/care", element: <CarePage /> },
       { path: "feed", element: <V2Frame><FeedV2 /></V2Frame> }, /* 12/21 v2 반 피드 → 12/23 원 소식(선생님은 반 피드를 열 수 없음) */
       { path: "memory", element: <V2Frame><MemoryV2 /></V2Frame> },
@@ -194,9 +194,9 @@ export const router = createBrowserRouter([
       { path: "notify-settings", element: <V2Frame><NotifySettingsV2 /></V2Frame> },
       { path: "me", element: <V2Frame><MeV2 /></V2Frame> },
       { path: "old/notify-settings", element: <NotifySettingsPage /> },
-      { path: "class-consents", element: <V2Frame><ConsentsV2 /></V2Frame> },
+      { path: "class-consents", element: <V2Frame needsClass><ConsentsV2 /></V2Frame> },
       { path: "bus", element: <V2Frame><BusV2 /></V2Frame> }, /* 12/23 통학버스 운행(선생님이 시작·끝내기) */
-      { path: "class-faces", element: <V2Frame><FaceStatusV2 /></V2Frame> }, /* 12/22 얼굴 등록 현황(#570 API) */
+      { path: "class-faces", element: <V2Frame needsClass><FaceStatusV2 /></V2Frame> }, /* 12/22 얼굴 등록 현황(#570 API) */
       { path: "consults", element: <V2Frame><ConsultsV2 /></V2Frame> }, /* 12/22 상담 목록·상세 */
       { path: "consults/:requestId", element: <V2Frame><ConsultV2 /></V2Frame> },
       { path: "old/class-consents", element: <ClassConsentsPage role="teacher" /> },
@@ -205,7 +205,7 @@ export const router = createBrowserRouter([
       { path: "invites", element: <InvitesPage /> },
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
       { path: "inbox", element: <InboxSplit /> }, /* 12/23 PC는 목록+상세 나눠 보기 */
-      { path: "photos/faces", element: <V2Frame><FacesV2 /></V2Frame> },
+      { path: "photos/faces", element: <V2Frame needsClass><FacesV2 /></V2Frame> },
       { path: "inbox/ai/:requestId", element: <V2Frame><AiAnsweredV2 /></V2Frame> }, /* 12/22 AI가 바로 답한 문의(v2) */
       { path: "inbox/:cardId", element: <InboxSplit /> },
       /* 12/22 태웅님 #569 점검: 새 받은함에 없는 판단 필요·보류·거절은 옛 받은함에서 */

@@ -105,7 +105,8 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   const careTitle = many && child ? `오늘 ${nameI(child.display_name)} 하원·투약` : "오늘 하원·투약";
   const acts = all.filter((r) => r.type !== "medication" && r.type !== "pickup");
   const careOf = (type: "pickup" | "medication") => {
-    const list = items.filter((r) => r.type === type && !ENDED.has(r.status) && (r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
+    /* 12/24 오늘 할 일만(care_date). care_date가 없는 옛 응답은 지금처럼 센다 */
+    const list = items.filter((r) => r.type === type && !ENDED.has(r.status) && (r.care_date ? r.care_date === kstDate(0) : r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
     const active = list.filter((r) => r.status !== "completed");
     return active.length ? active : list;
   };

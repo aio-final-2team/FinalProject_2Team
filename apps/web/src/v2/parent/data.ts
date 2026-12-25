@@ -16,7 +16,7 @@ type Me = { user: { display_name: string }; children: Child[] };
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/v1/me") });
 
 /** 그날 받은 알림장(보낸 것만 온다) */
-const notesOn = (date: string) => ({
+export const notesOn = (date: string) => ({
   queryKey: ["parent-notes", date],
   queryFn: () => api<{ items: DailyNote[] }>(`/api/v1/daily-notes?date=${date}&size=20`).then((r) => r.items.filter((n) => n.sent_at)),
 });

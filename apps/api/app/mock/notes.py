@@ -118,7 +118,7 @@ def request_received(req, event):
     if req.type not in NOTE_REQUEST_TYPES:
         return
     entry = next((i for i in store.state().note_inputs.values() if i.org_id == req.org_id
-                  and i.classroom_id == req.classroom_id and i.note_date == req.created_at.astimezone(KST).date()), None)
+                  and i.classroom_id == req.classroom_id and i.note_date == (req.care_date or req.created_at.astimezone(KST).date())), None)
     note = next((n for n in store.state().notes.values() if entry and n.input_id == entry.id
                  and n.child_id == req.child_id), None)
     if note is None:
@@ -413,11 +413,14 @@ def visible(user, note_date, classroom_id=None):
     return items
 
 
-def classroom_children(user, classroom_id):
+def classroom_children(user, classroom_id, *, care=False):
+    from app.mock.memories import classroom_care_notes
     with store._lock:
         children = store.classroom_children(user, classroom_id)
+        notes = classroom_care_notes(user.org_id, {c.id for c in children}) if care else {}
         return {"items": [{"id": c.id, "display_name": c.display_name, "classroom_id": c.classroom_id,
-                           "profile_photo": profile_view(c.id, seed.profile_photo(c.id)), "birth_date": c.birth_date}
+                           "profile_photo": profile_view(c.id, seed.profile_photo(c.id)), "birth_date": c.birth_date,
+                           "care_notes": notes.get(c.id, [])}
                           for c in sorted(children, key=lambda c: c.display_name)]}
 
 

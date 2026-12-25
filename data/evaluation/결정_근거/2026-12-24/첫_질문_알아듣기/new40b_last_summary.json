@@ -1,0 +1,31 @@
+{
+ "new": {
+  "label": "새 판",
+  "n": 120,
+  "what": 1.0,
+  "range": 0.946236559139785,
+  "send_miss": 0,
+  "send_wrong_type": 0,
+  "send_extra": 0.0,
+  "send_extra_n": 0,
+  "date_ok": 1.0,
+  "urgent_miss": 0,
+  "leak": 0,
+  "median": 2.54,
+  "p95": 4.37,
+  "rule_fallback": 0
+ },
+ "old": {
+  "label": "지금 방식",
+  "n": 40,
+  "what": 0.475,
+  "range": 0.12903225806451613,
+  "send_miss": 4,
+  "send_wrong_type": 3,
+  "send_extra": 0.43333333333333335,
+  "send_extra_n": 13,
+  "date_ok": 0.0,
+  "urgent_miss": 1,
+  "leak": 0
+ }
+}

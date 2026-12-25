@@ -53,6 +53,7 @@ class PostView(Engagement):
     lane: Literal["class", "org"]
     classroom_id: UUID | None
     author_id: UUID
+    author_label: str | None = Field(None, description="우리 반 글의 글쓴이(예: 하늘이 보호자). 그 반 아이 이름만 써요. 원 소식은 null")
     body: str
     status: Literal["published", "hidden"]
     created_at: datetime

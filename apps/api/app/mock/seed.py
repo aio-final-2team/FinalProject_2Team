@@ -271,3 +271,10 @@ BUS_STOPS = [{"id": demo_id(f"e1{i}"), "stop_order": i + 1, "name": name + "(가
              for i, name in enumerate(("가상 정문", "가상 공원", "가상 회관", "가상 놀이터", "가상 광장", "가상 원"))]
 BUS_ASSIGNMENTS = {(CHILD, direction): BUS_STOPS[3]["id"] for direction in ("inbound", "outbound")}
 BUS_ASSIGNMENTS.update({(CHILD_OTHER, d): BUS_STOPS[4]["id"] for d in ("inbound", "outbound")})
+# 바다와 같은 보호자의 다른 반 아이도 같은 원 버스를 타요(반이 달라도 원 버스 하나).
+BUS_ASSIGNMENTS.update({(demo_id("503"), d): BUS_STOPS[2]["id"] for d in ("inbound", "outbound")})
+# 평일 등원·하원 시간표예요. 시각은 같은 노선의 지난 운행 기록(db/seeds/history.py seed_bus의 08:20·16:50)을 따랐고,
+# 함께 타는 선생님도 그 기록과 같은 보조 교사예요.
+BUS_SCHEDULES = [{"id": demo_id(f"e2{i}"), "route_id": BUS_ROUTE, "direction": direction, "weekdays": [1, 2, 3, 4, 5],
+                  "depart_at": clock, "teacher_id": TEACHER_AIDE}
+                 for i, (direction, clock) in enumerate((("inbound", "08:20"), ("outbound", "16:50")))]

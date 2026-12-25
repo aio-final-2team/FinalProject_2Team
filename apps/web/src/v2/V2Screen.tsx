@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect } from "react";
+import { NoClass, useClassId } from "./live/media";
 import meta from "./screens/meta.json";
 import "./v2.css";
 
@@ -21,11 +22,12 @@ function useV2On() {
 }
 
 /** 캔버스에 없는 화면(오늘 케어·보낸 알림장 등)을 같은 v2 틀에 넣을 때 */
-export function V2Frame({ children, cls = "scr" }: { children: React.ReactNode; cls?: string }) {
+export function V2Frame({ children, cls = "scr", needsClass = false }: { children: React.ReactNode; cls?: string; needsClass?: boolean }) {
   useV2On();
+  const noClass = needsClass && !useClassId(); /* 반 화면인데 맡은 반이 없으면 반 자료를 부르지 않는다 */
   return (
     <div className="v2 v2-in">
-      <div className={cls}>{children}</div>
+      <div className={cls}>{noClass ? <main className="main"><NoClass /></main> : children}</div>
     </div>
   );
 }

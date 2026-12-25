@@ -45,6 +45,7 @@ PURE_IMPORTS = {
     ("daily_notes/note_toolbox.py", "app.modules.documents.tools._check_keys"): "도구의 인자 키 집합 검사",
     ("daily_notes/ports.py", "agents.graphs.answer.note_chunk"): "전달받은 알림장 본문을 인용 조각으로 변환",
     ("daily_notes/ports.py", "agents.graphs.answer.record_chunk"): "전달받은 관찰 원문을 가리고 인용 조각으로 변환",
+    ("daily_notes/ports.py", "agents.graphs.answer.activity_chunk"): "전달받은 사진 활동 글을 가리고 인용 조각으로 변환",
     ("daily_notes/ports.py", "app.modules.documents.tools.DAYS_BEFORE"): "개인 근거 조회 기간 상수",
     ("daily_notes/ports.py", "app.modules.documents.answer.CARE_TITLES"): "돌봄 종류별 제목 상수",
     ("daily_notes/review.py", "app.modules.documents.tools.MAX_QUERY"): "검색어 길이 상수",

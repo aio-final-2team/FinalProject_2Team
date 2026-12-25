@@ -7,6 +7,7 @@ from alembic import command
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.schedule import KST
 from app.mock import seed
 from tests.integration.db.test_migrations import schema_dump
 
@@ -20,8 +21,8 @@ def test_note_replies_0019_round_trip_defaults_foreign_key_and_retention(seeded_
     with seeded_db.begin() as connection:
         assert connection.execute(text("SELECT * FROM requests ORDER BY id")).mappings().all() == [
             {**{k: v for k, v in r.items() if k != "risk_confidence"}, "source_note_id": None, "intent": None, "risk_reason": None,
-             "consult_mode": None}
-            for r in requests_before]  # 0040이 risk_confidence를 risk_reason으로 바꿔요
+             "consult_mode": None, "care_date": r["created_at"].astimezone(KST).date() if r["type"] in ("medication", "pickup") else None}
+            for r in requests_before]  # 0040이 risk_confidence를 risk_reason으로 바꾸고, 0067이 옛 투약·귀가의 할 날을 만든 날로 채워요
         entry = connection.scalar(text("""INSERT INTO daily_note_inputs(org_id,classroom_id,author_id,note_date)
             VALUES (:org,:class,:user,CURRENT_DATE) RETURNING id"""),
             {"org": seed.ORG, "class": seed.CLASS_STAR, "user": seed.TEACHER})

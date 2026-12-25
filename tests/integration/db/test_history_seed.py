@@ -260,4 +260,4 @@ def test_consultations_meetups_and_bus_runs(lived):
     runs = rows("SELECT * FROM bus_runs WHERE org_id=:org")
     assert len(runs) == 10 and {run["status"] for run in runs} == {"ended"}
     assert all(set(run["stop_arrivals"]) == {str(stop["id"]) for stop in seed.BUS_STOPS} for run in runs)
-    assert len(rows("SELECT 1 FROM bus_run_alerts WHERE org_id=:org")) == 20
+    assert len(rows("SELECT 1 FROM bus_run_alerts WHERE org_id=:org")) == 10 * len({c for c, _ in seed.BUS_ASSIGNMENTS})

@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "@/api/client";
-import { DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
+import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { useSheetBack } from "@/components/useSheetBack";
 import AudienceCard from "./AudienceCard";
 
 /**
  * 자료 올리기(v2 생김새). 동작·문구는 팀 UploadSheet(features/teacher, API 27)와 같다:
- * 글 파일(.md·.txt, 2MB)을 올리고, 다른 자료와 날짜가 다르면 서버가 conflict_pending으로 게시를 보류한다.
+ * 자료 파일(글·PDF·워드·한글 hwpx, 2MB)을 올리고, 다른 자료와 날짜가 다르면 서버가 conflict_pending으로 게시를 보류한다.
  */
 const TYPES = ["notice", "schedule", "menu", "policy"] as const;
 const conflictValue = (v: string) => v.split("~").map((p) => (/^\d{4}-\d{2}-\d{2}$/.test(p) ? dateLabel(p) : p)).join(" ~ ");
@@ -42,7 +42,8 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
   const pick = (f: File | undefined) => {
     if (!f) return;
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
-    if (!/\.(md|markdown|txt)$/i.test(f.name)) return setErr("글 파일(.md, .txt)만 올릴 수 있어요");
+    if (/\.hwp$/i.test(f.name)) return setErr("한글에서 hwpx나 PDF로 저장해 올려 주세요");
+    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx)·글(md, txt) 파일만 올릴 수 있어요");
     setErr(""); setHeld(null); setFile(f);
   };
   const submit = () => file && up.mutate(
@@ -50,7 +51,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
     {
       onSuccess: (d) => {
         if (d.status === "conflict_pending") { setHeld(d); setFile(null); return; }
-        if (d.ingest_status === "failed") { setErr("자료를 읽지 못했어요. 글 파일(.md, .txt)이 맞는지 확인해 주세요"); return; }
+        if (d.ingest_status === "failed") { setErr(d.error?.message || "자료를 읽지 못했어요. 파일이 열리는지 확인해 주세요"); return; }
         setUploaded(d); /* 올린 뒤 바로 문장별 대상을 확인할 수 있게 한다 */
       },
       onError: (e) => setErr(e instanceof ApiError && (e.status === 413 || e.status === 422) ? "자료를 올리지 못했어요. 파일 크기와 날짜를 확인해 주세요" : "올리지 못했어요. 연결을 확인하고 다시 눌러 주세요"),
@@ -89,9 +90,9 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
           </div>
         )}
         <p className="cap">{classroomId ? "우리 반 자료로 올라가요" : "원 전체 자료로 올라가요"}</p>
-        <input ref={input} type="file" accept={DOC_FILE_TYPES} className="sr-only" aria-label="글 파일 고르기" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        <input ref={input} type="file" accept={DOC_FILE_TYPES} className="sr-only" aria-label="자료 파일 고르기" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" onClick={() => input.current?.click()} style={{ flex: "none", height: 56, borderRadius: 14, border: "2px dashed var(--btn2)", background: "var(--card)", color: "var(--blue-ink)", fontWeight: 700, fontSize: 15 }}>
-          {file ? file.name : "+ 글 파일 고르기 (.md, .txt)"}
+          {file ? file.name : "+ 자료 파일 고르기 (PDF, 워드, 한글 hwpx, 글)"}
         </button>
         <Choice label="종류" items={TYPES.map((t) => [t, DOC_TYPE_LABEL[t]] as [typeof t, string])} value={type} onPick={setType} />
         <Choice label="누가 볼 수 있나요" items={Object.entries(VISIBILITY_LABEL) as [string, string][]} value={vis} onPick={setVis} />

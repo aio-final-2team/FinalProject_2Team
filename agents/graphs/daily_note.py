@@ -40,9 +40,14 @@ REQUEST_KEY = {"medication": "medication", "pickup": "pickup", "inquiry": "inqui
 # 돌봄 요청 종류·투약 칸은 app.core.constants와 같은 값이다(에이전트는 앱 코드를 가져오지 않는다. 같은지는 단위 시험이 본다)
 CARE_REQUEST_TYPES = ("medication", "pickup")
 MEDICATION_FIELDS = ("medication_name", "medication_dose", "medication_time")
-CARE_WORDS = {"medication": ("투약", "약"), "pickup": ("귀가", "하원", "인계")}
+CARE_WORDS = {"medication": ("투약", "약", "먹여", "시럽"), "pickup": ("귀가", "하원", "인계")}
 KOREAN_PARTICLES = ("으로부터", "에게서", "한테서", "으로", "에서", "에게", "한테", "까지", "부터",
-                    "처럼", "보다", "하고", "은", "는", "이", "가", "을", "를", "도", "만", "에", "의", "로", "랑", "과", "와")
+                    "처럼", "보다", "하고", "은", "는", "이", "가", "을", "를", "도", "만", "에", "의", "로", "랑", "과", "와", "께서", "께")
+# 돌봄 구절에서 관찰로 세지 않는 말. '안'·'못'은 약을 못 먹인 일일 수 있어 넣지 않는다.
+CARE_FILLERS = frozenset("오늘 내일 어제 오전 오후 아침 점심 저녁 낮 식전 식후 전 뒤 후 때 쯤 잘 좀 조금 다 모두 꼭 ml cc mg "
+                         "하고 함 해요 줌 옴".split())
+CARE_ACTIONS = ("먹", "투약", "복용", "부탁", "주세", "주셨", "데리", "데려", "오세", "오셔", "오신",
+                "오셨", "와서", "가세", "가요", "하세", "했", "완료", "줬", "왔", "갔", "바랍")
 NO_SUPPLIES = {"", "없음"}
 
 # 코드가 만드는 확인의 문제 한 줄(PROBLEM)과 할 일 한 줄(ACTION). 검사 AI 확인은 AI가 자기 말로 쓴다.
@@ -312,6 +317,7 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         return result(child, common, care, found, trace, "needs_check" if found else "done")
 
     issues: list[dict] = []
+    checker_saw_other = False
     for attempt in range(MAX_RETURNS + 1):
         try:
             own = twice(lambda: write(writer, payload, child, issues, found_data)) + care
@@ -341,18 +347,22 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         missing_memo = memo_left_out(memo, own, found)
         care_memo = missing_memo and has_care_line(own)
         memo_has_other_code = memo_beyond_care(memo, child.get("requests") or [])
+        checker_saw_other = checker_saw_other or memo_has_other
         if care_memo and not memo_has_other and not memo_has_other_code:
             missing_memo = False
         found = unique(found)
         # 검사 AI가 까닭이 있는 확인(가정사·다친 일 등)을 남겼는데 한 번 다시 써도 아이 줄이 비면 일부러 비운 것으로 보고 그만 쓴다.
         # 선생님이 모르고 지나치지 않게, 메모가 알림장에 안 들어갔다는 것은 꼭 함께 알린다.
         held = missing_memo and attempt >= 1 and any(f["item_key"] == "child" and f["kind"] in MODEL_KINDS - RETURN_KINDS for f in found)
+        if care_memo and memo_has_other_code and not checker_saw_other and attempt >= 1 and not held:
+            missing_memo = False
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
             issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
                       "memo_has_other": memo_has_other, "memo_has_other_code": memo_has_other_code,
+                      "memo_code_only": care_memo and memo_has_other_code and not checker_saw_other,
                       "repeats_child": len(repeated),
                       "checks": [{"kind": f["kind"], "item_key": f["item_key"],
                                   "request_id": f.get("request_id")} for f in found]})
@@ -524,45 +534,51 @@ def has_care_line(own: list[dict]) -> bool:
 
 
 def memo_beyond_care(memo: str, requests: list[dict]) -> bool:
-    """구분자로 나눈 메모 구절 중 요청 문장·돌봄 입력과 겹치지 않는 유의미한 구절이 있는지 본다."""
-    care_tokens = set()
+    """메모 구절에 투약·귀가 요청으로 설명되지 않는 낱말이 남는지 본다. 애매하면 남은 것으로 본다."""
+    anchors, explained = set(), set()
     for req in requests:
-        req_type = req.get("type")
-        if req_type not in CARE_REQUEST_TYPES:
+        if req.get("type") not in CARE_REQUEST_TYPES:
             continue
         care = req.get("care") or {}
-        values = [req.get("text"), *CARE_WORDS[req_type]]
-        fields = MEDICATION_FIELDS if req_type == "medication" else (
-            "pickup_name", "pickup_relation", "pickup_time", "result_line")
-        values.extend(care.get(field) for field in fields)
-        for value in values:
-            if isinstance(value, str):
-                care_tokens.update(_memo_tokens(value))
+        medication = req["type"] == "medication"
+        who = ("medication_name",) if medication else ("pickup_name", "pickup_relation")
+        fields = MEDICATION_FIELDS if medication else (*who, "pickup_time", "result_line")
+        anchors.update(CARE_WORDS[req["type"]])
+        for field in who:
+            anchors.update(_memo_tokens(care.get(field)))
+        explained.update(_memo_tokens(req.get("text")))
+        for field in fields:
+            explained.update(_memo_tokens(care.get(field)))
 
-    for phrase in re.split(r"[\r\n.,;，、；/／!?！？。]+", memo or ""):
+    # 2.5ml처럼 숫자 사이에 있는 점에서는 나누지 않는다.
+    for phrase in re.split(r"[\r\n,;，、；/／!?！？。]+|(?<!\d)\.|\.(?!\d)", memo or ""):
         tokens = _memo_tokens(phrase)
-        # 분리할 수 없는 한 구절은 돌봄 토큰이 하나라도 겹치면 돌봄 구절로 본다.
-        if tokens and not tokens.intersection(care_tokens):
+        left = tokens - explained
+        if any(_is_anchor(token, anchors) for token in tokens):
+            left = {token for token in left if not token.startswith(CARE_ACTIONS) and not _is_anchor(token, anchors)}
+        if left:
             return True
     return False
 
 
-def _memo_tokens(value: str) -> set[str]:
-    compact = re.sub(r"\s+", "", value)
-    if (re.fullmatch(r"\d+(?::\d+)?", compact)
-            or re.fullmatch(r"(?:(?:오전|오후))?\d{1,2}(?::\d{2})?(?:시(?:\d{1,2}분?)?)?", compact)
-            or re.fullmatch(r"(?:오전|오후|새벽|아침|점심|저녁|밤|낮)(?:전|후|경|쯤|때)?", compact)):
-        return set()
+def _is_anchor(token: str, anchors: set[str]) -> bool:
+    """'하원해요'는 '하원'으로 보되, '약속'을 '약'으로 보지 않는다."""
+    return token in anchors or any(len(anchor) > 1 and token.startswith(anchor) for anchor in anchors)
+
+
+def _memo_tokens(value) -> set[str]:
+    """때·정도 낱말과 숫자로 시작하는 말은 빼고 한 글자 낱말도 남긴다."""
     tokens = set()
-    for token in re.findall(r"[0-9A-Za-z가-힣]+", value.lower()):
-        for particle in KOREAN_PARTICLES:
-            prefix = token[:-len(particle)] if token.endswith(particle) else token
-            if token.endswith(particle) and (len(prefix) >= 2 or prefix in CARE_WORDS["medication"]):
-                token = prefix
-                break
-        if len(token) >= 2 or token in CARE_WORDS["medication"]:
-            if not token.isdigit():
-                tokens.add(token)
+    source = value.lower() if isinstance(value, str) else ""
+    for token in re.findall(r"\d+(?:[.:]\d+)*[a-z가-힣]*|[a-z가-힣]+", source):
+        if token[0].isdigit() or token in CARE_FILLERS:
+            continue
+        particle = next((p for p in KOREAN_PARTICLES if token.endswith(p) and len(token) > len(p)), "")
+        stem = token.removesuffix(particle)
+        if len(stem) >= 2 or stem in CARE_WORDS["medication"]:
+            token = stem
+        if token not in CARE_FILLERS:
+            tokens.add(token)
     return tokens
 
 

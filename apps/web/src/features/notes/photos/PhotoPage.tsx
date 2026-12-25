@@ -102,7 +102,7 @@ export function PhotoPage() {
     }
     setMsg("");
     setTab("upload"); /* 아이 확인 탭에서 올려도 올리기 탭에서 정리되는 모습을 본다 */
-    upload.mutate(files, { onError: (e) => setMsg(uploadError(e)) });
+    upload.mutate(files, { onSuccess: ({ sent, failed }) => { if (failed.length) setMsg(`${sent ? `${sent}장은 올렸어요. ` : ""}이 사진은 올리지 못했어요: ${failed.map((x) => `${x.name}${x.problem ? ` (${x.problem})` : ""}`).join(", ")}`); }, onError: (e) => setMsg(uploadError(e)) });
   };
   const send = () => {
     if (busy.current || !chosen.length || !publishChecked) return;

@@ -53,6 +53,7 @@ SITES = {
     "품질 채점": Site("QUALITY", "answer_score", retry=False),
     "오늘 마무리": Site("SUPERVISOR", "day_close"),
     "안내문 대상 제안": Site("DOCUMENT", "audience_proposal", contacts=False),
+    "묻고 전하기 계획": Site("SUPERVISOR", "parent_ask", timeout=8.0, retry=False),
 }
 
 

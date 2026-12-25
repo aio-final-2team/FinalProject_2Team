@@ -5,6 +5,7 @@ import { ApiError } from "@/api/client";
 import { MAX_PHOTOS, PHOTO_TYPES, useCreatePost, type Lane } from "@/api/feed";
 import { PhotoFileError } from "@/lib/photoFile";
 import { useToast } from "@/components/Toast";
+import { dropDraft, useDraft } from "@/lib/draft";
 import { useSheetBack } from "@/components/useSheetBack";
 import { Ic } from "./ParentV2Layout";
 import { useDragDismiss, useSheetClose } from "./motion";
@@ -14,7 +15,8 @@ export type Kid = { id: string; display_name: string };
 export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKids = [], onClose }: { lane?: Lane; laneLabel: string; kids: Kid[]; initialFiles?: File[]; initialKids?: string[]; onClose: () => void }) {
   const create = useCreatePost(lane);
   const toast = useToast();
-  const [body, setBody] = useState("");
+  const draft = `compose.${lane ? `${lane.kind}.${lane.id}` : "default"}`;
+  const [body, setBody] = useDraft(draft);
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [picked, setPicked] = useState<string[]>(initialKids);
   const [err, setErr] = useState("");
@@ -52,7 +54,7 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
     create.mutate(
       { body: body.trim(), files, tags: files.map(() => picked) },
       {
-        onSuccess: () => { toast({ kind: "ok", title: "올렸어요", sub: laneLabel }); close(); },
+        onSuccess: () => { dropDraft(draft); toast({ kind: "ok", title: "올렸어요", sub: laneLabel }); close(); },
         onError: (e) => {
           if (e instanceof PhotoFileError) { setErr(e.message); return; }
           if (e instanceof ApiError && e.status === 403) setErr("여기에는 글을 올릴 수 없어요. 내 반이나 내 원에서만 올릴 수 있어요.");
@@ -103,7 +105,7 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
             <p>쓰던 글을 지우고 닫을까요?</p>
             <div className="row">
               <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={() => setAskDrop(false)}>계속 쓰기</button>
-              <button type="button" className="btn danger" style={{ flex: 1 }} onClick={close}>지우고 닫기</button>
+              <button type="button" className="btn danger" style={{ flex: 1 }} onClick={() => { dropDraft(draft); close(); }}>지우고 닫기</button>
             </div>
           </div>
         ) : (

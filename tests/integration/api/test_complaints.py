@@ -61,7 +61,7 @@ def test_third_complaint_counts_other_guardians_closed_cases_and_only_same_class
         store.state().requests[UUID(old)].created_at = outside
     else:
         with transaction() as connection:
-            connection.execute(text("UPDATE requests SET created_at=:at WHERE id=:id"), {"id": old, "at": outside})
+            connection.execute(text("UPDATE requests SET created_at=:at,care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((:at) AT TIME ZONE 'Asia/Seoul')::date END WHERE id=:id"), {"id": old, "at": outside})
     create(client, parent_other, child=seed.CHILD_OTHER)  # 다른 반
     create(client, parent, kind="inquiry")
     create(client, parent, body="[TEST] 연락이 늦어요")  # 다른 주제

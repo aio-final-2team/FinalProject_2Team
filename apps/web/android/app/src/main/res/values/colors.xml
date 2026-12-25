@@ -2,4 +2,6 @@
 <resources>
     <!-- 폰 알림 작은 아이콘 색(브랜드 블루) -->
     <color name="notification_accent">#2F5BEA</color>
+    <!-- 켤 때 웹 화면이 뜨기 전 바탕(웹 index.html theme-color와 같음). 어두운 화면은 values-night -->
+    <color name="app_bg">#F2F4F8</color>
 </resources>

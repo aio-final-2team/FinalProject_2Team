@@ -26,16 +26,6 @@ class StopOut(PositionIn):
     stop_order: int
 
 
-class RouteOut(BaseModel):
-    id: UUID
-    name: str
-    stops: list[StopOut]
-
-
-class RoutesOut(BaseModel):
-    items: list[RouteOut]
-
-
 class RunOut(BaseModel):
     id: UUID
     route_id: UUID
@@ -46,8 +36,31 @@ class RunOut(BaseModel):
     stop_arrivals: dict[UUID, datetime]
 
 
+class RunningOut(RunOut):
+    mine: bool
+
+
+class RouteOut(BaseModel):
+    id: UUID
+    name: str
+    stops: list[StopOut]
+    running: RunningOut | None = None
+
+
+class RoutesOut(BaseModel):
+    items: list[RouteOut]
+
+
 class BusInactive(BaseModel):
     running: Literal[False]
+
+
+class BusLineStop(BaseModel):
+    """운행 순서대로 놓은 정류장 하나. 좌표·정류장 ID·누가 타는지는 주지 않아요."""
+    name: str
+    arrived_at: datetime | None
+    estimated_arrival_at: datetime | None = Field(description="도착했으면 도착 시각, 아니면 예정 시각. 우리 정류장 값은 바깥 estimated_arrival_at과 같아요.")
+    mine: bool = Field(description="우리 아이가 타고 내리는 정류장")
 
 
 class BusActive(BaseModel):
@@ -56,3 +69,7 @@ class BusActive(BaseModel):
     estimated_arrival_at: datetime | None
     last_position_at: datetime | None
     status: Literal["awaiting_position", "running", "arrived", "stale"]
+    direction: Literal["inbound", "outbound"]
+    stops: list[BusLineStop]
+    progress: float | None = Field(description="정류장 번호(0부터)로 센 버스 자리. 1.4 = 둘째와 셋째 정류장 사이 40%. "
+                                   "뒤로 가지 않고, 다음 정류장에 도착 표시가 나기 전에는 그 정류장을 넘지 않아요. 위치를 아직 못 받았으면 null")

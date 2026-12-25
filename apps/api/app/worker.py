@@ -219,7 +219,11 @@ def expire_requests():
 
 @celery_app.task(name="yuchion.bus_auto_end")
 def bus_auto_end():
+    """시간표대로 출발 → 모의 운행 자리 넣기 → 10분 넘게 위치가 없는 운행 끝내기 순서예요. 돌려준 값은 끝낸 운행 수예요."""
     if enabled():
-        from app.modules.bus.bus import auto_end
+        from app.core.jobs import isolated_step
+        from app.modules.bus.bus import auto_end, simulate, start_due
+        isolated_step("bus_schedules", start_due)
+        isolated_step("bus_simulation", simulate)
         return auto_end()
     return 0

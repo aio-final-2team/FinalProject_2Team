@@ -93,7 +93,8 @@ function lines(items: Notification[]): Line[] {
       continue;
     }
     const last = out[out.length - 1];
-    if (last && !last.times && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "")) { if (!n.read_at) last.unread = true; continue; }
+    /* 요청에 매인 알림은 대화의 한 걸음이라 합치지 않는다(같은 글에 답이 세 번 오면 세 줄) */
+    if (last && !last.times && !n.request_id && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "") && last.n.child_name === n.child_name) { if (!n.read_at) last.unread = true; continue; }
     out.push({ n, unread: !n.read_at });
   }
   return out;
@@ -105,7 +106,7 @@ export function AlertsV2() {
   const read = useReadNotification();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const { pick } = useChild();
+  const { pick, kids } = useChild();
   const items = list.data?.items ?? [];
   const day = (n: Notification) => kstDay(n.deliver_after);
   const groups: { d: string; items: Notification[] }[] = [];
@@ -137,7 +138,9 @@ export function AlertsV2() {
     nav(to);
   };
   usePushOpen(list, (n) => go({ n, unread: !n.read_at }));
-  const title = (n: Notification) => n.kind === "note_sent" ? "알림장이 왔어요" : n.kind === "bus_arriving" ? "버스 도착 알림" : n.title;
+  const base = (n: Notification) => n.kind === "note_sent" ? "알림장이 왔어요" : n.kind === "bus_arriving" ? "버스 도착 알림" : n.title;
+  /* 아이가 둘 이상이면 어느 아이 소식인지 앞에 붙인다 */
+  const title = (n: Notification) => kids.length > 1 && n.child_name ? `${n.child_name} · ${base(n)}` : base(n);
   return (
     <>
       <BackTop to="/parent/home" label="홈" title="알림" />
@@ -155,7 +158,7 @@ export function AlertsV2() {
                     <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
                     <span className="rmain">
                       <b>{title(l.n)}</b>
-                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
+                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.request_title && `“${l.n.request_title}”`, l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
                     </span>
                     {l.unread ? <span className="unread" aria-label="읽지 않음" /> : <span />}
                   </Row>

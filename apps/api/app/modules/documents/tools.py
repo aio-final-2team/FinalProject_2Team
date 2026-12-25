@@ -32,6 +32,8 @@ STAFF_TASKS = {
     "consult": "받은함 글 가운데 상담 요청과 상담 기록만",
     "care": "보호자가 이 앱으로 보낸 투약(약 먹일 아이)과 귀가(누가 몇 시에 데리러 오는지) 요청 가운데 아직 안 끝난 것. "
             "받은함과 알림장에는 안 나온다",
+    "allergy": "이 선생님 반 아이 가운데 보호자가 확인한 알레르기 메모가 있는 아이. 식단표의 알레르기 번호나 대체식은 안 나온다",
+    "attendance": "오늘 몇 명 오는지, 누가 왔거나 결석했는지. 앱에 기록이 없다고 알려 준다",
 }
 
 
@@ -86,6 +88,11 @@ class StaffToolbox:
     def tasks(self):
         """AI가 업무 카드만 골랐을 때 열 카드예요. 자료도 찾았으면 비워서 자료로 답하게 해요."""
         return [] if self.searched else [task for task in STAFF_TASKS if task in self.opened]
+
+    @property
+    def records(self):
+        """개인 기록은 자료와 같이 찾았어도 코드가 답하도록 골라 둬요."""
+        return [task for task in STAFF_TASKS if task in self.opened and task in {"care", "allergy", "attendance"}]
 
     def specs(self):
         cards = "; ".join(f"{task}={shows}" for task, shows in STAFF_TASKS.items())

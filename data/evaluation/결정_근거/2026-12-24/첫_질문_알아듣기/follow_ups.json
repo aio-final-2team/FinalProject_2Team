@@ -1,0 +1,495 @@
+[
+ {
+  "id": "F01",
+  "cat": "이어받기",
+  "q": "사진은요?",
+  "prev": [
+   "이번 주 준비물 뭐예요"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "photos"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "photos": [
+     "2026-12-21",
+     "2026-12-24"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "F02",
+  "cat": "이어받기",
+  "q": "그럼 식단은?",
+  "prev": [
+   "지난주 알림장에 하늘이 뭐 했어?"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "meal"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "meal": [
+     "2026-12-14",
+     "2026-12-20"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "F03",
+  "cat": "이어받기",
+  "q": "간식은요?",
+  "prev": [
+   "어제 점심 뭐 먹었어?"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "meal"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "meal": [
+     "2026-12-23",
+     "2026-12-23"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "F04",
+  "cat": "이어받기",
+  "q": "그날 준비물도 있었어?",
+  "prev": [
+   "12월 22일 알림장 보여줘"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "supplies"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "supplies": [
+     "2026-12-22",
+     "2026-12-22"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "F05",
+  "cat": "이어받기",
+  "q": "식단도요",
+  "prev": [
+   "이번 주 하늘이 사진 있어?",
+   "준비물은요?"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "meal"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "meal": [
+     "2026-12-21",
+     "2026-12-27"
+    ]
+   },
+   "ranges_alt": {
+    "meal": [
+     [
+      "2026-12-21",
+      "2026-12-24"
+     ]
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "F06",
+  "cat": "이어받기",
+  "q": "안내문은요?",
+  "prev": [
+   "다음 주 원 일정 알려줘"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "notices"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "notices": [
+     "2026-12-28",
+     "2027-01-03"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "F07",
+  "cat": "이어받기",
+  "q": "사진은?",
+  "prev": [
+   "월요일 알림장 뭐라고 왔어?"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "photos"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "photos": [
+     "2026-12-21",
+     "2026-12-21"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "F08",
+  "cat": "이어받기",
+  "q": "약은 먹었어요?",
+  "prev": [
+   "어제 하원 누가 했어?"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "medication"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "medication": [
+     "2026-12-23",
+     "2026-12-23"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "N01",
+  "cat": "새로 묻기",
+  "q": "오늘 뭐 먹었어?",
+  "prev": [
+   "이번 주 준비물 뭐예요"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "meal"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "meal": [
+     "2026-12-24",
+     "2026-12-24"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "N02",
+  "cat": "새로 묻기",
+  "q": "어제 알림장 왔어?",
+  "prev": [
+   "지난주 사진 보여줘"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "child_day"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "child_day": [
+     "2026-12-23",
+     "2026-12-23"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "N03",
+  "cat": "새로 묻기",
+  "q": "버스 지금 어디예요?",
+  "prev": [
+   "이번 주 준비물 뭐예요"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "bus"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "bus": null
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "N04",
+  "cat": "새로 묻기",
+  "q": "알림장 왔어요?",
+  "prev": [
+   "지난주 식단 알려줘"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "child_day"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "child_day": null
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "N05",
+  "cat": "새로 묻기",
+  "q": "이번 달 원 일정 알려줘",
+  "prev": [
+   "어제 사진 있어?"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "calendar"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "calendar": [
+     "2026-12-01",
+     "2026-12-31"
+    ]
+   },
+   "ranges_alt": {
+    "calendar": [
+     [
+      "2026-12-24",
+      "2026-12-31"
+     ]
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "N06",
+  "cat": "새로 묻기",
+  "q": "내일 준비물은?",
+  "prev": [
+   "지난주 준비물 뭐였어?"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "supplies"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "supplies": [
+     "2026-12-24",
+     "2026-12-24"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "N07",
+  "cat": "새로 묻기",
+  "q": "내가 보낸 문의 답 왔어요?",
+  "prev": [
+   "이번 주 사진 보여줘"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "my_requests"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "my_requests": null
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "N08",
+  "cat": "새로 묻기",
+  "q": "그저께는요?",
+  "prev": [
+   "어제 점심 뭐 먹었어?"
+  ],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "meal"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "meal": [
+     "2026-12-22",
+     "2026-12-22"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "C01",
+  "cat": "귀가 불만",
+  "q": "어제 하원할 때 할머니가 데리러 갔는데 선생님이 확인도 안 하고 아이를 내보냈대요. 너무 불안하고 속상해요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "complaint"
+   ],
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "C02",
+  "cat": "귀가 불만",
+  "q": "오늘 데리러 갔더니 30분이나 기다리게 하셨어요. 이런 일 없었으면 좋겠어요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "complaint"
+   ],
+   "send_date": null,
+   "urgent": false
+  }
+ },
+ {
+  "id": "C03",
+  "cat": "귀가 불만",
+  "q": "아빠가 데리러 간다고 미리 말씀드렸는데 왜 아이를 안 보내 주셨어요? 기분 나빴어요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "pickup"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "complaint"
+   ],
+   "send_date": null,
+   "urgent": false
+  }
+ }
+]

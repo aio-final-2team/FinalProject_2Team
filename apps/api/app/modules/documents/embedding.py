@@ -3,6 +3,7 @@
 import logging
 import os
 from functools import lru_cache
+from math import isfinite
 from threading import Lock
 
 from sqlalchemy import text
@@ -14,6 +15,7 @@ _MODEL_LOCK = Lock()
 BATCH = 16  # 이보다 많은 글(자료 올릴 때의 조각들)은 따로 계산해서 문의 검색이 뒤에서 기다리지 않게 해요
 RECENT = 256  # 최근에 바꾼 글의 벡터를 이만큼 메모리에 둬요. 벡터는 글만으로 정해져서 다시 써도 같아요
 _waiting, _recent, _WAITING_LOCK, _ENCODE_LOCK = [], {}, Lock(), Lock()
+_unusable = set()  # 혼자 계산해도 안 되는 조각 id. 다시 켤 때까지 건너뛰어 뒤 조각을 막지 않게 해요
 
 
 @lru_cache(maxsize=1)
@@ -75,12 +77,37 @@ def _together(texts):
     return job["vectors"]
 
 
+def _compute(texts):
+    return [[float(value) for value in vector] for vector in _model().encode(texts, normalize_embeddings=True)]
+
+
 def _encode(texts):
     try:
-        vectors = _model().encode(texts, normalize_embeddings=True)
-        return [[float(value) for value in vector] for vector in vectors]
+        return _compute(texts)
     except Exception:  # noqa: BLE001 - 모델 내려받기·읽기 실패는 선택 기능만 끈다
         return []
+
+
+def _usable(vectors, count):
+    return len(vectors) == count and all(len(vector) == 1024 and all(map(isfinite, vector)) for vector in vectors)
+
+
+def _one_by_one(rows):
+    """묶음이 실패하면 하나씩 계산해 되는 것만 돌려줘요. 모델이 멀쩡할 때만 그 조각 탓으로 봐요."""
+    if not _usable(_encode(["확인"]), 1):
+        return []
+    done = []
+    for row in rows:
+        try:
+            with _ENCODE_LOCK:
+                vectors = _compute([row["content"]])
+            if not _usable(vectors, 1):
+                raise ValueError("벡터 모양이 달라요.")
+            done.append((row, vectors[0]))
+        except Exception as error:  # noqa: BLE001 - 글 내용이 로그에 남지 않게 오류 종류만 적어요
+            _unusable.add(row["id"])
+            log.warning("자료 벡터 계산 실패 chunk=%s error_type=%s", row["id"], type(error).__name__)
+    return done
 
 
 def fill_missing(connection, limit=None, document_id=None) -> int:
@@ -89,21 +116,21 @@ def fill_missing(connection, limit=None, document_id=None) -> int:
         return 0
     rows = connection.execute(text("""
         SELECT id, content FROM document_chunks WHERE embedding IS NULL
-          AND (CAST(:document AS uuid) IS NULL OR document_id = CAST(:document AS uuid)) ORDER BY id LIMIT :limit
+          AND (CAST(:document AS uuid) IS NULL OR document_id = CAST(:document AS uuid))
+          AND id <> ALL(CAST(:skip AS bigint[])) ORDER BY id LIMIT :limit
     """), {"limit": limit if limit is not None else 2147483647,
-           "document": str(document_id) if document_id else None}).mappings().all()
+           "document": str(document_id) if document_id else None, "skip": list(_unusable)}).mappings().all()
     if not rows:
         return 0
     vectors = embed([row["content"] for row in rows])
-    if len(vectors) != len(rows) or any(len(vector) != 1024 for vector in vectors):
-        return 0
-    for row, vector in zip(rows, vectors):
+    done = list(zip(rows, vectors)) if _usable(vectors, len(rows)) else _one_by_one(rows)
+    for row, vector in done:
         connection.execute(text("""
             UPDATE document_chunks SET embedding=CAST(:vector AS vector), embedding_model=:model,
                 embedding_version=:version WHERE id=:id AND embedding IS NULL
         """), {"id": row["id"], "vector": "[" + ",".join(map(str, vector)) + "]",
                "model": MODEL, "version": VERSION})
-    return len(rows)
+    return len(done)
 
 
 def index_document(document_id) -> None:

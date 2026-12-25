@@ -1,4 +1,4 @@
-"""[TEST] 새 앱 안 알림: 반 사진 도착(받을 수 있는 집에만·아이마다 하루 한 줄)과 원장이 대신 처리한 투약·귀가(담당 교사에게 바로)."""
+"""[TEST] 새 앱 안 알림: 반 사진 도착(받을 수 있는 집에만·아이마다 연달아 보낸 사진은 한 줄)과 원장이 대신 처리한 투약·귀가(담당 교사에게 바로)."""
 
 from datetime import timedelta
 
@@ -71,3 +71,20 @@ def test_director_handling_tells_the_teacher_right_away_but_teacher_own_decision
     deliver_pending(night)
     assert notices("care_handled")[0]["status"] == "sent"
     assert {n["status"] for n in notices("care_requested")} == {"pending"}
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+def test_photo_notice_comes_again_for_a_later_batch_the_same_day(photo_env, monkeypatch):
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([10, 10, 100, 100], .99, VECTORS[0])])
+    photos = [created(photo_env) for _ in range(3)]
+    for photo in photos:
+        assert assign(photo_env, photo, seed.CHILD).status_code == 200
+    assert publish(photo_env, [photos[0]["id"]]).status_code == 200
+    assert publish(photo_env, [photos[1]["id"]]).status_code == 200  # 연달아 보낸 사진은 한 줄로 묶어요
+    assert len(notices("class_photo_published")) == 1
+    with transaction() as connection:  # 첫 알림이 한 시간 전에 갔다고 봐요
+        connection.execute(text("UPDATE notifications SET created_at=created_at-interval '1 hour' "
+                                "WHERE kind='class_photo_published'"))
+    assert publish(photo_env, [photos[2]["id"]]).status_code == 200
+    rows = notices("class_photo_published")
+    assert [(n["recipient_id"], n["subject_id"]) for n in rows] == [(seed.PARENT, seed.CHILD)] * 2

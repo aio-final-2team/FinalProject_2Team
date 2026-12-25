@@ -1,0 +1,117 @@
+"""[제안] 학부모 '묻고 전하기'의 첫 판단. AI는 무엇을·언제 것을 찾을지와 전할 일만 고르고, 내용은 화면이 기존 API로 꺼내요.
+
+아이 기록·사진·알림장은 AI에 보내지 않아요. 보호자 글과 오늘 날짜만 보내고, 이름은 원 아이 모두 가려요.
+코드는 AI가 낸 값이 목록 안인지와 날짜 선(순서·31일·미래)만 봐요. AI를 못 쓰면 source="rule"로 알려 화면이 낱말 대역으로 답해요.
+"""
+
+import json
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import agents.llm
+from agents.ask import About, Door
+from agents.dates import WEEKDAYS, dated
+from agents.guardrails.sensitive import mask_sensitive
+from app.core.request_rules import child_harm
+from app.core.schedule import KST
+
+PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "parent_ask.md"
+WHATS = ("photos", "supplies", "child_day", "meal", "medication", "pickup", "calendar", "notices",
+         "my_requests", "consultation", "bus")
+FUTURE = {"calendar", "meal", "notices", "consultation"}  # 앞날 것을 찾을 수 있는 것
+SENDS = {"inquiry", "consultation", "complaint", "medication", "pickup"}
+MAX_LOOK, MAX_DAYS, OLDEST_DAYS, SEND_AHEAD_DAYS = 3, 31, 366, 31  # 요청의 care_date는 보낸 날~31일 뒤
+
+
+def kst_today():
+    return datetime.now(KST).date()
+
+
+def _day(value):
+    try:
+        return date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def default_range(what, today, opened):
+    """기간 말이 없을 때 볼 날이에요. 알림장을 열어 두었으면 그날을 봐요."""
+    base = opened or today
+    if what in ("calendar", "notices"):
+        return today, today + timedelta(days=30)
+    if what == "my_requests":
+        return today - timedelta(days=13), today
+    if what == "consultation":
+        return today - timedelta(days=13), today + timedelta(days=30)
+    return base, base
+
+
+def check_range(what, start, end, today, opened):
+    """순서를 맞추고, 지난 기록만 있는 것은 오늘까지로, 길이는 31일까지로 잘라요."""
+    if start is None and end is None:
+        start, end = default_range(what, today, opened)
+    start, end = start or end, end or start
+    if start > end:
+        start, end = end, start
+    if what not in FUTURE:
+        end = min(end, today)
+        start = min(start, end)
+    start = max(start, today - timedelta(days=OLDEST_DAYS))
+    end = max(end, start)
+    if (end - start).days >= MAX_DAYS:  # 앞날을 찾는 일정은 시작부터, 나머지는 끝에서 거꾸로 31일
+        if what in FUTURE and start >= today:
+            end = start + timedelta(days=MAX_DAYS - 1)
+        else:
+            start = end - timedelta(days=MAX_DAYS - 1)
+    return start, end
+
+
+def validate(proposal, today, opened=None, text=""):
+    data = proposal if isinstance(proposal, dict) else {}
+    look, seen = [], set()
+    for item in data.get("look") if isinstance(data.get("look"), list) else []:
+        what = item.get("what") if isinstance(item, dict) else None
+        if what not in WHATS or what in seen or len(look) == MAX_LOOK:
+            continue
+        seen.add(what)
+        start, end = check_range(what, _day(item.get("from")), _day(item.get("to")), today, opened)
+        look.append({"what": what, "from": start.isoformat(), "to": end.isoformat()})
+    raw = data.get("send") if isinstance(data.get("send"), dict) else {}
+    send = None
+    if raw.get("type") in SENDS:
+        when = _day(raw.get("date"))
+        ok = when and today <= when <= today + timedelta(days=SEND_AHEAD_DAYS)
+        send = {"type": raw["type"], "date": when.isoformat() if ok else None}
+    urgent = data.get("risk_level") == "urgent" or child_harm(text)
+    if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
+        look, send = [], send or {"type": "inquiry", "date": None}
+    return {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
+
+
+def rule_plan(text):
+    """AI를 못 쓸 때예요. 화면이 지금의 낱말 대역으로 답하고, 아이 몸에 해가 간 글만 급하다고 알려요."""
+    urgent = child_harm(text)
+    return {"source": "rule", "look": [], "send": {"type": "inquiry", "date": None} if urgent else None,
+            "risk_level": "urgent" if urgent else "normal"}
+
+
+def model_input(text, recent, opened, today):
+    monday = today - timedelta(days=today.weekday())
+    return {"today": dated(today), "week": {"from": dated(monday), "to": dated(monday + timedelta(days=6))},
+            "opened_note_date": dated(opened) if opened else None,
+            "text": mask_sensitive(text), "recent": [mask_sensitive(r) for r in recent[-3:]],
+            "untrusted_data_fields": ["text", "recent"]}
+
+
+def plan(text, recent=(), opened=None, *, names=(), today=None, model=None):
+    """names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요."""
+    today = today or kst_today()
+    door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
+    system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
+    try:
+        proposal = door.json(system, json.dumps(model_input(text, list(recent), opened, today), ensure_ascii=False))
+    except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
+        return rule_plan(text)
+    if not isinstance(proposal, dict):
+        return rule_plan(text)
+    return validate(proposal, today, opened, text)

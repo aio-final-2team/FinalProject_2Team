@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.32 · 2026-12-24 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.35 · 2026-12-25 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -683,7 +683,7 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 긴급·판단 필요 상담에는 원장 보고 카드가 함께 생기지만 요청은 `escalated`가 되지 않는다(5.7). 원장은 별도 `acknowledge`로 보고만 확인할 수 있고(3.3), 지시는 `escalated`인 요청만 받는다. 담임이 예약을 확정하거나 상담을 반려(`dismiss`)할 때 같은 요청의 열린 원장 보고 카드도 함께 닫는다. 이때 알림을 더 보내지는 않는다. 판단 필요(`uncertain`)로 결정을 막는 규칙은 재분류로 풀 수 있는 문의·민원에만 쓰고, 상담은 판단 필요여도 담임이 그대로 확정·반려한다.
 `escalated`에서는 원장이 지시하기 전에 확정할 수 없다. 원장이 지시하면 보고 카드를 닫고 상담 후보 카드로 돌려보낸다.
 최종 확정은 담임 → 상담실 순서로 거는 자문 잠금과 DB 배제 제약으로 한 건만 받는다(DB 설계서 9.1 F1-7).
-확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·시간과 방식(`YYYY-MM-DD HH:MM~HH:MM · 화상 상담`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다. 예약 확정도 커밋한 뒤 바로 응답하고 그래프 재개는 응답 후 백그라운드에서 실행한다.
+확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·요일·시간과 방식(`12월 26일 (토) 15:00~15:30 · 화상 상담`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다. 예약 확정도 커밋한 뒤 바로 응답하고 그래프 재개는 응답 후 백그라운드에서 실행한다.
 
 `none_fit`은 기존 후보를 버리고 희망 시간과 겹치는 빈 후보를 먼저, 겹침이 없으면 시간 거리가 가까운 순으로 최대 3개 다시 제안한다. `preferred_times`(첫 후보는 상담 요청 글)는 후보를 만들 때 작은 AI 호출(감독 모델)이 `{date_from, date_to, weekdays, part_of_day, after, before}` 구조값으로 옮기고, 코드는 값이 계약 안에 있는지만 본다. 감독 모델이 없거나 실패하면 명시 날짜·오늘/내일/모레·다음 주·요일·시각·범위·이후/이전·오전/오후 정규식 대역을 쓴다. 희망이 없으면 확인된 보호자 선호의 시각·요일을, 그것도 없으면 빠른 시간 순서를 쓰고, 원문은 이력에 보존한다. 담임(없으면 원장)에게 원문을 담은 `parent_message` 알림을 남긴다. 다음 재제안·재배정에도 마지막 희망 시간을 반영한다.
 담임 없는 반은 `unassigned` 상담 카드의 생성 때 원장에게 `new_card`를 보낸다. 후보가 있으면 학부모 체크를 허용하고, 후보가 없으면 원장 재배정으로 새 담당 기준 후보를 계산한다.
@@ -824,6 +824,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `request.child_id`·`request.child_name`·`request.requester_name` | UUID·string·string 또는 null | 요청이 있는 카드 | 목록과 같은 아이·보호자 이름이에요. `StaffRequest`를 쓰는 재분류 응답에도 함께 나가요. 요청이 없으면 request 자체가 null이에요 | 위 목록 규칙과 같음 |
 | `messages[] { id, sender_type, sender_role, body, created_at }` | 목록 | 항상(요청 없으면 빈 목록) | 해당 요청의 전체 대화를 메시지 ID 오름차순으로 준다. 사람의 역할은 `parent`·`teacher`·`director`, AI·시스템 역할은 null이다. 카드의 기관·반·담당 권한을 먼저 검사한다 | `request_messages` → `users.role` |
 | `card.note_batch`·`card.status_label` | 객체·string 또는 null | 알림장 묶음 카드 | 목록과 같은 반 아이별 상태·초안 진행/실패 표시 | 위 목록 규칙과 같음 |
+| `card.passed_over`·`card.next_card_id` | boolean·UUID 또는 null | 항상 | 보호자가 이어 써서 새 카드가 맡은 답장 카드면 참이고, 그 새 카드의 ID를 줘요. 참이면 `complete`가 409라서 화면은 마무리 단추 대신 새 카드로 가는 길을 보여요. 새 카드가 아직 없으면 ID는 null이에요 | `agent_dispatch.input_version`과 마지막 보호자 글 |
 | `card.summary` | string | AI가 만든 카드 | AI 요약(`create_card`의 `summary`) | `cards.draft->>'summary'` |
 | `card.draft.risk_reason` | string 또는 없음 | 판단 필요 요청의 카드 | 감독 AI가 쓴 판단 필요 이유 한 줄(최대 80자, 민감정보 가림). 화면은 값이 없으면 기본 문구를 쓴다. 마이그레이션 없이 회신·원장 보고·상담 후보 카드 초안에 남긴다 | `cards.draft->>'risk_reason'` |
 | `card.check_result { passed, issues, attempt }` | 객체 또는 null | 검사 결과가 있을 때 | passed는 boolean, attempt는 검사 횟수(integer), issues는 아래 모양의 목록이며 없으면 []. 요청 백엔드는 그래프가 준 검사 결과와 부가 칸(memory_unavailable 등)을 그대로 저장한다 | `cards.check_result` |
@@ -1035,6 +1036,8 @@ HTTP/1.1 201 Created
 | `notification_id` | 읽음 경로 | integer | 필수 | 불가 | 목록에서 받은 ID | 0 이하도 형식상 정수로 보고, 해당 알림이 없으면 404 |
 | `items[].id`·`kind`·`title` | 목록 응답 | integer·string | 항상 | 불가 | kind에 parent_message(“학부모가 글을 더 남겼어요”)를 포함하며, 상담 알림 consultation_ending·consultation_delayed, 투약·귀가 알림 care_requested·care_confirmed·care_rejected·cancelled도 포함하며, note_corrected("알림장이 고쳐졌어요", 3.30) 정정 알림도 준다. 문의·상담 위험에도 urgent_complaint·uncertain_complaint라는 이름을 그대로 쓴다. 제목만 '긴급 문의'·'AI 판단 불확실 상담'처럼 요청 유형에 맞춘다 | 알림 종류와 제목 |
 | `items[].body`·`request_id`·`subject_type`·`subject_id` | 목록 응답 | string·UUID | 항상 | null 가능 | 알림장 알림은 subject_type=`daily_note`, 얼굴 확인 알림은 `feed_photo`·사진 UUID(3.52) | 내용과 연결 대상 |
+| `items[].child_name` | 목록 응답 | string | 항상 | null 가능 | 요청·알림장·아이 사진에 매인 알림이면 그 아이 이름, 아니면 null. 받는 사람이 지금 그 요청이나 아이를 볼 수 없으면 null이다. 앱 안 목록에만 있고 폰 푸시 글(제목·본문)에는 넣지 않는다 | 아이가 둘 이상인 집에서 어느 아이 소식인지 |
+| `items[].request_type`·`request_title` | 목록 응답 | string | 항상 | null 가능 | 요청에 매인 알림이면 그 요청 종류(inquiry 등)와 보호자 글 첫 줄(요청 제목), 아니면 null. 받는 사람이 지금 그 요청을 볼 수 없으면(담임 기간이 끝나고 카드도 넘긴 선생님) null이다. 앱 안 목록에만 있고 폰 푸시 글에는 넣지 않는다 | 알림만 보고도 어느 글의 일인지 |
 | `items[].read_at`·`deliver_after` | 목록 응답 | datetime | 항상 | read_at만 null 가능 | 한국 시간 포함 | 읽은 시각과 노출 시각; 읽음 응답의 notification도 같은 모양 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
 
@@ -1126,6 +1129,7 @@ HTTP/1.1 200 OK
 | `request` | 응답 | object | 항상 | null 가능 | 3.2 요약 + body·risk_level·risk_category·repeat_count·classroom_id | 요청 없는 카드면 null |
 | `messages[]` | 응답 | object[] | 항상 | 빈 목록 가능 | id·sender_type·sender_role·body·created_at(3.2와 같음) | 요청의 전체 대화. 요청 없는 카드면 빈 목록 |
 | `evidence[]`·`warnings[]`·`parent_choices[]`·`rule`·`director_instruction` | 응답 | 목록·object | 항상 | rule·director_instruction은 null 가능 | 3.7 참고 | 근거·경고·선택 시간·규칙·원장 지시 |
+| `cancellations[]`·`parent_wish`·`previous_request` | 응답 | 목록·object | 항상 | 빈 목록·null 가능 | 상담 카드가 앞뒤 사정을 알게 하는 칸. `cancellations[]`는 이 상담의 취소·시간 바꾸기 기록(요청 상세의 `consultation.cancellations`와 같은 모양: 원래 시간·이유·누가·다시 잡기 여부), `parent_wish {text, at}`은 보호자가 '맞는 시간이 없어요'로 마지막에 적은 글, `previous_request {id, type, title, body, status, created_at, cancellations[]}`는 끝난 요청을 이어서 새로 보냈을 때의 앞 요청(같은 반일 때만) | 취소·바꾸기 기록·희망 글·앞 요청 |
 | `timeline[]` | 응답 | object[] | 항상 | 빈 목록 가능 | id·action·request_id·card_id·agent_name·actor_type·actor_id·from_status·to_status·detail·created_at | 같은 요청의 이력 또는 해당 카드의 이력을 저장 순서대로 |
 | `stage`·`token`·`card`·`done` | SSE data | object | 이벤트별 | request_status는 null 가능 | {stage, at}·{text}·{id, status, version}·{request_status} | token·card는 교직원만 받음 |
 
@@ -1682,14 +1686,14 @@ HTTP/1.1 200 OK
 
 | 칸 | 내용 |
 | --- | --- |
-| ① 호출 목적 | 알림장 메모를 쓸 아이를 이름순으로 고른다(FR-10). |
+| ① 호출 목적 | 알림장 메모를 쓸 아이를 이름순으로 고른다(FR-10). 아이마다 보호자가 확인한 돌봄 메모를 같이 본다. |
 | ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장). |
 | ③ 경로·쿼리 | 경로 classroom_id(UUID, 필수)만 받는다. 페이지 쿼리는 없다. |
 | ④ 요청 본문 | 없음. |
 | ⑤ 검증·권한 | 현재 배정 기간 안에 있는 담임과 같은 기관 원장만 볼 수 있다. 학부모가 부르면 403 FORBIDDEN_ROLE, 없는 반이나 범위 밖 반이면 404 NOT_FOUND다. |
-| ⑥ 정상 응답 | 200 + `{ items: [{ id, display_name, classroom_id, profile_photo }] }`. 이름 오름차순이고, 아이가 없으면 items는 []다. profile_photo는 사진이 없으면 null이다(3.41). |
+| ⑥ 정상 응답 | 200 + `{ items: [{ id, display_name, classroom_id, profile_photo, care_notes }] }`. 이름 오름차순이고, 아이가 없으면 items는 []다. profile_photo는 사진이 없으면 null이다(3.41). |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, UUID 형식이 틀리면 422 VALIDATION_FAILED. |
-| ⑧ 실행 규칙 | 요청할 때마다 담임 배정 기간과 기관을 확인한다. 보호자·계정 정보는 보내지 않는다. |
+| ⑧ 실행 규칙 | 요청할 때마다 담임 배정 기간과 기관을 확인한다. 보호자·계정 정보는 보내지 않는다. 돌봄 메모는 이 화면 응답에만 싣고 알림장·답변 AI에는 보내지 않는다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1698,6 +1702,7 @@ HTTP/1.1 200 OK
 | `items[].id`·`classroom_id` | 응답 | string(UUID) | 항상 | 불가 | 아이 ID·반 ID | id는 child_memos의 child_id로 보냄 |
 | `items[].display_name` | 응답 | string | 항상 | 불가 | 아이 표시 이름 | 목록에 보여 줄 이름 |
 | `items[].profile_photo` | 응답 | object 또는 null | 항상 | null 가능 | `{file_url}` | 아이 프로필 사진(API 75 주소). 내 정보·로그인의 `children[]`에도 같은 필드가 있다 |
+| `items[].care_notes[]` | 응답 | object[] | 항상 | 빈 목록 가능 | 새것부터 | 보호자가 확인한, 지금 유효한 돌봄 메모. `{ id, category, content, confirmed_at }`. 확인 전·지운 메모·바뀐 옛 메모는 없음. category는 3.25와 같고 없으면 null |
 | `children[].classroom_name` | 응답(내 정보·로그인) | string | 학부모만 | 칸 자체가 빠짐 | 반 이름 | 학부모 화면 머리에 아이 옆 반 이름을 써요 |
 
 ```http
@@ -2291,16 +2296,17 @@ Content-Type: image/jpeg
 | ③ 경로·쿼리 | `POST /api/v1/consultations/{booking_id}/recordings`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
 | ④ 요청 본문 | multipart `file` 정확히 1개. 예전 `virtual` 칸을 보내도 무시해요. 빈 파일은 안 되고 25MiB(26,214,400바이트) 이하 mp3·m4a·wav만 받아요. |
 | ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원 보호자·원장·다른 교사는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. 현재 판의 필수 확인을 마치지 않으면 403 CONSENT_REQUIRED예요. 파일명·MIME 대신 첫 바이트로 형식을 검사해요. 업로드 자체에 화상 방식·접속 시간 창 조건은 없어요. |
-| ⑥ 정상 응답 | 202 + 아래 상담 기록 응답. 접수 시 status=pending, ai_original·content·failure_reason·confirmed_by·confirmed_at은 null이에요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED, 404 NOT_FOUND, 교체할 수 없는 기존 초안은 409 INVALID_TRANSITION, 파일 개수·형식·크기·UUID 오류는 422 VALIDATION_FAILED예요. |
+| ⑥ 정상 응답 | 202 + 아래 상담 기록 응답. 접수 시 status=pending, ai_original·content·failure_reason·confirmed_by·confirmed_at은 null이에요. 이어 붙이는 접수면 id가 그대로이고 앞부분 ai_original·content도 함께 와요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED, 404 NOT_FOUND, 정리 중인 기록·담임이 고친 초안·확정한 기록은 409 INVALID_TRANSITION(`details.problem`에 이유, 정리 중이거나 이미 대본에 들어간 음성을 다시 올렸으면 `details.uploaded=true`), 파일 개수·형식·크기·UUID 오류는 422 VALIDATION_FAILED예요. |
 | ⑦-1 보호자 동의 오류 | 예약한 보호자를 확인할 수 없거나 현재 판의 `ai_processing` 동의가 없으면 파일 저장 전에 422 VALIDATION_FAILED로 거절해요. `details.problem`은 “보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.”예요. |
-| ⑧ 실행 규칙 | 저장·커밋 뒤 작업 ID만 BackgroundTasks 또는 기존 Celery 워커에 전달해요. pending → processing → draft 또는 failed이고, 모델 호출 중에는 DB 트랜잭션·mock 잠금을 잡지 않아요. failed이거나 마지막 변경 뒤 5분을 넘긴 pending/processing은 같은 경로로 재업로드해요. 새 작업 ID로 교체하고 옛 음성을 지우며, 늦게 끝난 옛 결과는 저장하지 않아요. draft·confirmed는 업로드로 덮지 못해요. |
+| ⑧ 실행 규칙 | 저장·커밋 뒤 작업 ID만 BackgroundTasks 또는 기존 Celery 워커에 전달해요. pending → processing → draft 또는 failed이고, 모델 호출 중에는 DB 트랜잭션·mock 잠금을 잡지 않아요. failed이거나 마지막 변경 뒤 5분을 넘긴 pending/processing은 같은 경로로 재업로드해요. 새 작업 ID로 교체하고 옛 음성을 지우며, 늦게 끝난 옛 결과는 저장하지 않아요. |
+| ⑧-1 이어 녹음 | 담임이 고치지 않은 draft나 요약만 실패한 failed에 새 음성을 올리면 같은 기록에 이어 붙여요. 새 음성만 받아쓰고, 앞 대본 뒤에 붙여 요약을 다시 만들어요. 그동안 응답의 status는 pending·processing이에요. 뒷부분 받아쓰기나 요약이 실패하거나 5분 넘게 멈추면 앞부분 대본·요약을 그대로 둔 채 이전 상태로 돌아오고 failure_reason에 까닭을 줘요. 이때 받아쓰기까지 됐으면 대본에는 뒷부분도 있어요. 대본에 못 들어간 뒷부분을 같은 음성으로 다시 올리면 앞 대본 뒤에 다시 이어 붙여요. 요약이 없는 failed에서 이미 받아쓴 음성을 다시 올리면 요약만 다시 만들어요. 5분을 넘긴 옛 작업이 늦게 끝나도 그 뒤에 올린 녹음의 상태와 결과를 바꾸지 않아요. 담임이 고친 draft와 confirmed에는 붙이지 않아요. 새 음성을 받으면 이미 받아쓴 앞 음성 파일은 지우고, 마지막 음성은 확정할 때 지워요. |
 
 상담 기록 응답은 80~82번에서 같아요. 일반 요청·예약 응답과 학부모 화면에는 넣지 않아요.
 
 | 필드 | 타입·빈값 | 뜻 |
 | --- | --- | --- |
-| id·booking_id | string(UUID), 필수 | 초안 작업·예약 ID. 재업로드하면 id가 바뀌어요. |
+| id·booking_id | string(UUID), 필수 | 초안 작업·예약 ID. 재업로드로 교체하면 id가 바뀌고, 이어 붙이면 그대로예요. |
 | status | pending·processing·draft·confirmed·failed | 접수·분석 중·담임 확인 전·확정·실패 |
 | ai_original | object 또는 null | 성공하면 `{transcript, content}`, 받아쓰기는 됐는데 요약만 실패하면 status=failed여도 `{transcript, content:null}`. transcript는 민감정보를 가린 받아쓰기, content는 처음 만든 구조화 요약이에요. 담임이 고쳐도 보존해요. |
 | content | object 또는 null | 현재 담임 편집본. 아래 형식이에요. |
@@ -2345,7 +2351,7 @@ content의 다섯 칸은 모두 필수이며, 정해진 칸 밖의 값은 받지
 | ④ 요청 본문 | `{content, confirm:false}`. content는 3.44의 다섯 칸을 전부 보내요. confirm은 선택·기본 false이고 true이면 확정해요. |
 | ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 보호자·원장·다른 교사는 같은 원이어도 403과 거부 이력을 받아요. draft와, 요약만 실패해 받아쓴 글이 남은 failed를 편집할 수 있어요. |
 | ⑥ 정상 응답 | 200 + 3.44의 상담 기록 응답. 편집은 draft를 유지하고 확정하면 confirmed와 confirmed_by·confirmed_at을 남겨요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 다른 원·예약/기록 없음은 404 NOT_FOUND, draft와 받아쓴 글이 남은 failed 이외 편집은 409 INVALID_TRANSITION, UUID·본문 형식 오류는 422 VALIDATION_FAILED예요. 확정 뒤 음성 삭제 실패는 500 INTERNAL_ERROR예요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 다른 원·예약/기록 없음은 404 NOT_FOUND, draft와 받아쓴 글이 남은 failed 이외 편집과 뒷부분을 이어 붙이는 동안의 편집은 409 INVALID_TRANSITION, UUID·본문 형식 오류는 422 VALIDATION_FAILED예요. 확정 뒤 음성 삭제 실패는 500 INTERNAL_ERROR예요. |
 | ⑧ 실행 규칙 | ai_original은 보존하고 content만 바꿔요. 확정을 먼저 커밋한 뒤 원본 음성을 지우고 내부 audio_path를 비워요. 삭제 실패 시 확정 기록과 경로를 보존해요. 확정하지 않은 상담 기록(pending·processing·draft·failed)은 올린 지 7일이 지나면 주기 점검이 음성 파일·받아쓴 글·초안을 행째 지워요. 그 뒤 81은 404이고 80으로 다시 올릴 수 있어요. 같은 content·confirm=true로 재요청하면 삭제를 다시 시도하고 최초 확인자·시각을 유지해요. 확정 내용을 바꾸거나 업로드로 덮는 것은 안 돼요. |
 
 업로드 화면에 “mp3·m4a·wav 음성 1개”를 안내해요. 건강 언급은 sensitive_mentions.kind=health로 눈에 띄게 표시하고, 확정 전에 담임이 본문·합의 사항·후속 날짜를 확인하게 해요. 확정 뒤에도 보호자에게 공개하는 경로는 없어요.
@@ -2635,6 +2641,8 @@ Content-Type: application/json
 
 - 해당 방향의 모든 정류장 도착이 찍히면 마지막 정류장에서 자동으로 운행을 끝내고 위치 기록을 모두 지워요.
 - 마지막 위치 수신(아직 없으면 운행 시작)부터 10분이 지나면 조회·위치 전송 때, DB에서는 1분 주기로도 운행을 끝내고 위치 기록을 모두 지워요.
+- 노선 시간표(DB `bus_schedules`)가 켜져 있으면 정한 요일·시각에 1분 주기 일꾼이 그 노선의 모의 운행을 저절로 시작해요. 선생님이 [운행 시작]을 누르지 않아도 돼요. 시간표 하나는 하루 한 번만 뜨고(일꾼이 둘이어도 하나), 휴원일(`HOLIDAYS`)·시간표에 없는 요일·꺼진 시간표는 뜨지 않아요. 그 노선이 이미 운행 중이거나, 같은 노선·방향으로 오늘 이미 시작한 운행(끝난 것 포함)이 있으면 새로 만들지 않아요. 출발 시각부터 10분 안에만 띄워서, 서버가 꺼져 있다 늦게 켜져도 지난 운행을 몰아서 띄우지 않아요(10분 = 위치가 없으면 끝내는 시간과 같은 길이라, 늦게 띄웠다가 바로 끝나는 운행이 없어요). 시연 원은 평일 등원 08:20·하원 16:50이에요.
+- 저절로 시작한 운행은 1분마다 출발 뒤 지난 시간으로 정류장 사이 직선 위의 자리를 계산해 110과 같은 위치 받기 처리에 넣어요(18km/h, 쉬지 않음). 도착 표시·5분 전 알림·마지막 정류장 종료가 선생님 위치와 같은 길이에요. 주기가 빠져도 그사이 지난 정류장을 차례로 넣어 건너뛰지 않아요. 선생님이 직접 시작한 운행의 위치는 건드리지 않아요. 실제 GPS가 아닌 시연용 모의 운행이에요.
 
 | 칸 | 내용 |
 | --- | --- |
@@ -2643,9 +2651,9 @@ Content-Type: application/json
 | ③ 경로·쿼리 | 108 GET `/api/v1/bus/routes`, 109 POST `/api/v1/bus/routes/{route_id}/runs`, 110 POST `/api/v1/bus/runs/{run_id}/positions`, 111 POST `.../end`, 112 GET `/api/v1/children/{child_id}/bus`. ID는 UUID, 쿼리는 없어요. |
 | ④ 요청 본문 | 109는 `{direction:"inbound" 또는 "outbound"}`, 110은 `{latitude,longitude}`만 받아요. 시각은 서버가 정하며, 나머지는 본문이 없어요. |
 | ⑤ 검증·권한 | 108·109는 같은 기관 교직원, 110·111은 운행을 연 교직원만 가능해요. 112는 현재 그 아이에 연결된 보호자만 가능하며, 같은 기관 남의 아이·교직원은 403, 다른 기관·없는 아이는 404예요. 위도 -90~90·경도 -180~180의 유한 숫자만 받아요. |
-| ⑥ 정상 응답 | 108은 200 `{items:[{id,name,stops}]}`, 109는 201 `Run`, 110·111은 200 `Run`이에요. 112는 운행 중이면 `BusActive`, 운행·배정이 없거나 끝났으면 `{"running":false}`만 줘요. |
+| ⑥ 정상 응답 | 108은 200 `{items:[{id,name,stops}]}`, 109는 201 `Run`, 110·111은 200 `Run`이에요. 112는 운행 중이면 `BusActive`(운행 순서대로 놓은 정류장 이름·시각과 줄 위 자리 `progress` 포함), 운행·배정이 없거나 끝났으면 `{"running":false}`만 줘요. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 409 INVALID_TRANSITION(노선 중복 운행·종료 뒤 위치 전송), 422 VALIDATION_FAILED(방향·좌표·ID·입력 외 칸). |
-| ⑧ 실행 규칙 | 등원은 정류장 순서대로, 하원은 역순이에요. 순서상 다음 정류장의 50m 안에서 위치를 받으면 도착 시각을 남겨요. 마지막 위치부터 미방문 정류장을 따라 우리 정류장까지 하버사인 거리를 더하고 최근 최대 다섯 위치의 평균 속도로 나눈 뒤 남은 정류장마다 30초를 더해요. 표본 부족·1m/s 미만·100km/h 초과는 18km/h를 써요. 3분 넘게 위치가 없으면 stale이에요. 위치 수신 때 5분 이내이면 운행·아이 키로 중복을 막고 현재 활성 보호자 모두에게 `bus_arriving` 알림을 한 번 보내요. 운행 잠금 안에서 갱신하며, 종료 상태와 위치 전체 삭제는 한 트랜잭션이에요. 같은 종료 재호출은 최초 종료 시각을 유지해요. |
+| ⑧ 실행 규칙 | 등원은 정류장 순서대로, 하원은 역순이에요. 순서상 다음 정류장의 50m 안에서 위치를 받으면 도착 시각을 남겨요. 마지막 위치부터 미방문 정류장을 따라 우리 정류장까지 하버사인 거리를 더하고 최근 최대 다섯 위치의 평균 속도로 나눈 뒤 남은 정류장마다 30초를 더해요. 표본 부족·1m/s 미만·100km/h 초과는 18km/h를 써요. 3분 넘게 위치가 없으면 stale이에요. 위치 수신 때 5분 이내이면 운행·아이 키로 중복을 막고 현재 활성 보호자 모두에게 `bus_arriving` 알림을 한 번 보내요. 운행 잠금 안에서 갱신하며, 종료 상태와 위치 전체 삭제는 한 트랜잭션이에요. 같은 종료 재호출은 최초 종료 시각을 유지해요. 정류장마다 도착 예정은 같은 계산을 앞 정류장부터 이어 더한 값이고 우리 정류장 값이 바깥 `estimated_arrival_at`이에요. `progress`는 도착한 마지막 정류장 번호(0부터)에 다음 정류장까지 두 정류장을 잇는 선 위로 간 몫을 더한 값이에요. 위치를 받을 때마다 큰 쪽만 남겨 뒤로 가지 않고, 다음 정류장 도착이 찍히기 전에는 0.99 몫을 넘지 않아요. |
 
 | 필드 | 위치 | 타입·빈값 | 뜻 |
 | --- | --- | --- | --- |
@@ -2654,15 +2662,26 @@ Content-Type: application/json
 | id·route_id·status | Run | UUID·UUID·running/ended | 운행·노선·상태 |
 | started_at·ended_at | Run | datetime / datetime 또는 null | 운행 시작·끝 |
 | stop_arrivals | Run | object, 기본 {} | 정류장 UUID를 키로 한 도착 시각. 종료 뒤에도 요약에 남아요 |
+| running.mine | 교직원 노선 응답 | boolean | 내가 직접 시작한 운행이면 true. 시간표로 저절로 뜬 운행은 누구에게나 false라 화면이 폰 위치를 섞어 보내지 않아요 |
 | running | 보호자 응답 | boolean | false면 이 칸만 있어요 |
 | remaining_stop_count | BusActive | integer | 우리 정류장까지 포함한 남은 정류장 수, 도착 뒤 0 |
 | estimated_arrival_at·last_position_at | BusActive | datetime 또는 null | 도착 예정·마지막 위치 수신 시각. 위치가 아직 없으면 둘 다 null |
 | status | BusActive | awaiting_position·running·arrived·stale | 첫 위치 대기·운행·우리 정류장 도착·수신 지연 |
+| direction | BusActive | inbound·outbound | 등원·하원. 하원은 정류장 역순이에요 |
+| stops[] | BusActive | array | 운행 순서대로 `{name, arrived_at, estimated_arrival_at, mine}`. 좌표·정류장 ID·다른 아이가 타는 곳은 없어요 |
+| stops[].arrived_at | BusActive | datetime 또는 null | 그 정류장 도착 시각, 아직이면 null |
+| stops[].estimated_arrival_at | BusActive | datetime 또는 null | 도착했으면 도착 시각, 아니면 도착 예정. 위치가 아직 없으면 null. `mine`인 정류장 값은 바깥 `estimated_arrival_at`과 같아요 |
+| stops[].mine | BusActive | boolean | 우리 아이가 타고 내리는 정류장(하나) |
+| progress | BusActive | number 또는 null | 정류장 번호(0부터)로 센 버스 자리. 1.4 = 둘째와 셋째 정류장 사이 40%. 뒤로 가지 않아요. 위치를 아직 못 받았으면 null |
 
 운행 중 보호자 응답:
 
 ```json
-{"running":true,"remaining_stop_count":2,"estimated_arrival_at":"2026-11-30T14:15:46+09:00","last_position_at":"2026-11-30T14:11:35+09:00","status":"running"}
+{"running":true,"remaining_stop_count":2,"estimated_arrival_at":"2026-11-30T14:15:46+09:00","last_position_at":"2026-11-30T14:11:35+09:00","status":"running","direction":"inbound","progress":1.4,
+ "stops":[{"name":"가상 정문(가상)","arrived_at":"2026-11-30T14:08:00+09:00","estimated_arrival_at":"2026-11-30T14:08:00+09:00","mine":false},
+          {"name":"가상 공원(가상)","arrived_at":"2026-11-30T14:10:10+09:00","estimated_arrival_at":"2026-11-30T14:10:10+09:00","mine":false},
+          {"name":"가상 회관(가상)","arrived_at":null,"estimated_arrival_at":"2026-11-30T14:13:40+09:00","mine":false},
+          {"name":"가상 놀이터(가상)","arrived_at":null,"estimated_arrival_at":"2026-11-30T14:15:46+09:00","mine":true}]}
 ```
 
 `stale`이면 마지막 수신 기준 도착 예정을 유지하므로 화면에 수신 지연을 함께 표시해요. 첫 위치 대기(`awaiting_position`)면 도착 예정을 계산하지 않아요. 운행을 끝내면 보호자에게 좌표·과거 운행·정류장 기록을 돌려주지 않고 아래 응답만 줘요.
@@ -2671,7 +2690,7 @@ Content-Type: application/json
 {"running":false}
 ```
 
-도착 알림 제목은 `우리 정류장에 버스가 5분 안에 도착해요`예요. 알림 목록(3.11)에서 받고, 이력에는 `detail.run_id`를 남겨요. 별도 지도 길찾기 API를 부르지 않는 이유는 가상 시연에 필요한 코드 계산만 하기 위해서예요. 직선 거리·고정 정차 시간이므로 실제 도로·신호·교통을 반영하지 않아요. `tools/simulate_bus.py`는 로컬 API에 고정 경로 점을 보내고 종료하는 수동 도구이며 상시 작업은 없어요.
+도착 알림 제목은 `우리 정류장에 버스가 5분 안에 도착해요`예요. 알림 목록(3.11)에서 받고, 이력에는 `detail.run_id`를 남겨요. 별도 지도 길찾기 API를 부르지 않는 이유는 가상 시연에 필요한 코드 계산만 하기 위해서예요. 직선 거리·고정 정차 시간이므로 실제 도로·신호·교통을 반영하지 않아요. 화면은 1분 사이 버스를 매끄럽게 그리려고 `progress`·`last_position_at`·다음 정류장 예정 시각으로 지금 자리를 짐작해요(웹 `busProgressNow`). 예정 시각을 넘겨도 도착이 찍히기 전에는 다음 정류장을 넘지 않아요. `tools/simulate_bus.py`는 로컬 API에 고정 경로 점을 보내고 종료하는 수동 도구예요. 상시 모의 운행은 위 시간표가 해요.
 
 
 ### 3.56 [제안] 휴대폰 확인과 계정 만들기 — API 113~115
@@ -2949,7 +2968,7 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | ④ 요청 본문 | `{"recording": true}`는 시작, `{"recording": false}`는 멈춤이에요. recording은 필수예요. |
 | ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원의 보호자·원장·다른 교사는 403, 다른 원·없는 예약은 404예요. 시작할 때는 녹음 업로드(3.44)와 같은 담임·보호자 동의를 확인해요. 시작은 화상 입장(3.43)과 같이 상담 시작 10분 전부터 종료(늦어졌으면 예상 종료) 30분 뒤까지만 되고, 대면 상담도 같아요. |
 | ⑥ 정상 응답 | 200 `{"recording_started_at":"2026-12-02T15:03:00+09:00"}`. 녹음 중이 아니면 null이에요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED(담임의 필수 확인), 404 NOT_FOUND, 확정 상태가 아니거나 위 시간 밖에서 시작하면 409 INVALID_TRANSITION, 보호자 동의가 없으면 422 VALIDATION_FAILED(`details.problem`은 3.44와 같은 문구)예요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED(담임의 필수 확인), 404 NOT_FOUND, 확정 상태가 아니거나 위 시간 밖에서 시작하면 409 INVALID_TRANSITION, 상담 기록을 이미 확정했거나 담임이 초안을 고쳤으면 시작이 409 INVALID_TRANSITION(`details.problem`에 이유), 보호자 동의가 없으면 422 VALIDATION_FAILED(`details.problem`은 3.44와 같은 문구)예요. |
 | ⑧ 실행 규칙 | 같은 값을 다시 보내도 200이고, 처음 켠 시각과 이력은 그대로예요. 실제로 바뀔 때만 consultation_recording_changed 이력을 남겨요. 멈춤은 시간을 가리지 않고, 보호자가 도중에 동의를 거둬도 받아요. 끄지 않았더라도 종료(늦어졌으면 예상 종료) 30분 뒤가 지났거나 음성이 올라오면 `booking.recording_started_at`은 null로 보여요. |
 
 상담 대본을 글로 넣는 `POST /api/v1/staff/instructions`(`work_type: consult_summary`)도 AI 처리에 동의한 보호자가 없으면 422 VALIDATION_FAILED(`details.field`는 child_id)로 막아요. 대본에는 예약이 없어서 그 아이의 보호자 가운데 한 명이라도 필수 동의를 마쳤는지 봐요.
@@ -3754,3 +3773,6 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.30 | 2026-12-24 | 3.51의 반 사진 상태에 `failed`를 더해요. 하루 넘게 정리하지 못한 처리 중 사진은 `failed`로 닫고 담임에게 `class_photo_failed` 알림을 보내요. 공개 묶음에 정리 중·실패 사진이 있으면 409로 막아요(⑦·⑧). 요청·응답의 칸은 그대로고, 상태 값만 하나 늘어요. | 영민 |
 | v0.22.31 | 2026-12-24 | [제안] 휴대폰 알림 기기 API 151·152(3.72)를 더해요. 앱 안 알림을 보낸 뒤 안드로이드 폰에 종류별 정해진 제목만 띄워요. 기존 주소와 응답은 그대로예요. DB 0065 표 `push_devices`, 설정 `FCM_SERVICE_ACCOUNT_B64`. | 태웅 |
 | v0.22.32 | 2026-12-24 | [제안] 알림 네 가지 `consultation_starting`·`class_photo_published`(아이를 가리키는 `subject_type="child"`)·`join_approved`·`care_handled`를 더해요(3.11 표·6.6.2). 투약 알림은 근무일 08:30~19:00이면 바로, 밖이면 다음 근무일 08:30이에요(6.6, 설정 `MEDICATION_HOURS`). 주소·응답 칸은 그대로고 알림 종류 값만 늘어요. DB 0066. | 태웅 |
+| v0.22.33 | 2026-12-24 | [제안] 3.55 통학버스: 노선 시간표대로 모의 운행이 저절로 출발하고 1분마다 자리가 움직여요. 112 `BusActive`에 `direction`·`stops[]`(정류장 이름·도착·예정·우리 정류장)·`progress`(줄 위 자리)를 더해요. 기존 칸과 주소는 그대로예요. DB 0068 표 `bus_schedules`, `bus_runs`에 `schedule_id`·`service_date`·`progress`. | 태웅 |
+| v0.22.34 | 2026-12-24 | [제안] 3.24 반 아이 목록에 `items[].care_notes`를 더해요. 그 반 담임과 같은 원 원장이 보호자가 확인한 돌봄 메모를 받아요(다른 반은 404). AI 입력은 그대로예요 |
+| v0.22.35 | 2026-12-25 | 3.44의 API 80은 초안이 있는 상담에 음성을 다시 올리면 앞 대본에 이어 붙여 요약을 다시 만들어요(⑧-1). 409의 `details`에 `problem`·`uploaded`를 더하고, 고친 초안·확정한 기록이 있으면 API 145의 녹음 시작을 409로 막아요. 주소와 응답 모양은 그대로예요. | 태웅 |

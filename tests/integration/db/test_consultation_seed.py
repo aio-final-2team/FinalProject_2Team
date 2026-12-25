@@ -70,7 +70,7 @@ def test_demo_cli_seeds_consultations_with_linked_requests_cards_slots_and_notif
                 SELECT * FROM notifications WHERE request_id=:id AND kind='consultation_booked'
             """), values).mappings().one()
             assert notice["recipient_id"] == parent and notice["status"] == "sent" and notice["sent_at"]
-            assert start.strftime("%Y-%m-%d") in notice["body"] and "15:00~15:30" in notice["body"]
+            assert f"{start.month}월 {start.day}일" in notice["body"] and "15:00~15:30" in notice["body"]
         assert c.scalar(text("""
             SELECT count(*) FROM consultation_bookings b JOIN staff_busy_blocks s
               ON s.org_id=b.org_id AND s.user_id=b.teacher_id AND s.period && b.period

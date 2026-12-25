@@ -800,7 +800,7 @@ def test_staff_request_list_preserves_parent_bytes_and_validates_queries(client,
                           params={"answered_by": "agent", "classroom_id": str(seed.CLASS_SUN), "type": "pickup"})
     assert filtered.content == original.content
     assert set(original.json()["items"][0]) == {"id", "type", "title", "status", "updated_at", "status_label", "next_action", "hold_until",
-                                                   "child_id", "child_name"}
+                                                   "child_id", "child_name", "created_at", "consult_start", "care_date"}
     for query in ({"answered_by": "unknown"}, {"classroom_id": "bad"}, {"type": "unknown"}):
         for actor in (parent, teacher):
             err(client.get("/api/v1/requests", headers=actor, params=query), 422, "VALIDATION_FAILED")

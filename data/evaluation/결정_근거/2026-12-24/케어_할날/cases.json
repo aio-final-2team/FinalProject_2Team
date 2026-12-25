@@ -1,0 +1,1277 @@
+[
+ {
+  "id": "D01",
+  "group": "date",
+  "kind": "pickup",
+  "body": "내일 할머니가 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D02",
+  "group": "date",
+  "kind": "medication",
+  "body": "내일 점심 먹고 해열제 5ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D03",
+  "group": "date",
+  "kind": "pickup",
+  "body": "모레는 이모가 4시에 데리러 갈게요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-24"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D04",
+  "group": "date",
+  "kind": "medication",
+  "body": "모레 아침에 콧물약 3ml 부탁드려요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-24"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D05",
+  "group": "date",
+  "kind": "pickup",
+  "body": "금요일에 아빠가 일찍 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-25"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D06",
+  "group": "date",
+  "kind": "medication",
+  "body": "목요일 점심에 기침약 4ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-24"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D07",
+  "group": "date",
+  "kind": "pickup",
+  "body": "다음 주 월요일은 할아버지가 데리러 오세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-28"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D08",
+  "group": "date",
+  "kind": "medication",
+  "body": "다음 주 화요일 점심에 항생제 5ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-29"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D09",
+  "group": "date",
+  "kind": "pickup",
+  "body": "오늘 할머니가 5시에 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D10",
+  "group": "date",
+  "kind": "medication",
+  "body": "점심 먹고 해열제 5ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D11",
+  "group": "date",
+  "kind": "pickup",
+  "body": "이모가 데리러 갈 거예요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D12",
+  "group": "date",
+  "kind": "medication",
+  "body": "오늘 점심 식후에 시럽 2.5ml 부탁해요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D13",
+  "group": "date",
+  "kind": "medication",
+  "body": "이번 주 내내 점심에 항생제 5ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "check"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D14",
+  "group": "date",
+  "kind": "pickup",
+  "body": "월요일부터 수요일까지 할머니가 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "check"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D15",
+  "group": "date",
+  "kind": "medication",
+  "body": "오늘이랑 내일 점심에 콧물약 3ml 부탁드려요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "check"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D16",
+  "group": "date",
+  "kind": "pickup",
+  "body": "26일에 삼촌이 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-26"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D17",
+  "group": "date",
+  "kind": "medication",
+  "body": "12월 28일 점심에 해열제 5ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-28"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D18",
+  "group": "date",
+  "kind": "pickup",
+  "body": "1월 2일에는 고모가 데리러 갈게요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2027-01-02"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D19",
+  "group": "date",
+  "kind": "medication",
+  "body": "다음에 기회 되면 영양제 하나 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "check"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D20",
+  "group": "date",
+  "kind": "pickup",
+  "body": "조만간 할머니가 한 번 데리러 가실 거예요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "check"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D21",
+  "group": "date",
+  "kind": "medication",
+  "body": "내일 아침 등원하면 감기약 4ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-23T22:40:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-24"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D22",
+  "group": "date",
+  "kind": "pickup",
+  "body": "내일은 할머니가 데리러 가요 [TEST]",
+  "sent_at": "2026-12-23T22:40:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-24"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D23",
+  "group": "date",
+  "kind": "medication",
+  "body": "모레 점심 해열제 5ml 부탁드려요 [TEST]",
+  "sent_at": "2026-12-23T22:40:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-25"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D24",
+  "group": "date",
+  "kind": "pickup",
+  "body": "금요일에 이모가 데리러 가요 [TEST]",
+  "sent_at": "2026-12-23T22:40:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-25"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D25",
+  "group": "date",
+  "kind": "medication",
+  "body": "내일 모레 점심에 기침약 3ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-24"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D26",
+  "group": "date",
+  "kind": "pickup",
+  "body": "수요일에 할아버지가 데리러 가실 거예요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D27",
+  "group": "date",
+  "kind": "medication",
+  "body": "약 봉투에 적어 둔 대로 점심에 시럽 5ml 부탁해요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D28",
+  "group": "date",
+  "kind": "pickup",
+  "body": "크리스마스이브에 할머니가 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-24"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D29",
+  "group": "date",
+  "kind": "medication",
+  "body": "다음 주 월요일부터 금요일까지 점심에 항생제 5ml [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "check"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "D30",
+  "group": "date",
+  "kind": "pickup",
+  "body": "오늘 말고 내일 아빠가 데리러 갑니다 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X01",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "점심 먹고 기침약 4ml 먹여 주세요. 그리고 1월 행사도 알려 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X02",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "내일 점심에 해열제 5ml 먹여 주세요. 내일 간식은 뭐예요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X03",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "오늘 콧물약 3ml 점심에 부탁드려요. 낮잠은 잘 자나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X04",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "시럽 2.5ml 점심 먹고 먹여 주세요. 그리고 원복은 언제 바꿔요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X05",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "금요일 점심에 감기약 4ml 부탁해요. 그날 체육 수업 있나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-25"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X06",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "1월 행사 일정 알려 주세요. 그리고 오늘 점심에 기침약 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X07",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "해열제 먹여 주세요. 열이 나면 몇 도부터 연락 주시나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X08",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "모레 아침에 항생제 5ml 부탁드려요. 방학은 언제부터예요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-24"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X09",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "오늘 점심 식후 콧물약 3ml 부탁드리고요, 다음 주 식단표도 받을 수 있을까요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X10",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "약 이름은 집에 가서 알려 드릴게요, 점심에 약 좀 먹여 주세요. 오늘 바깥놀이 하나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X11",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "내일 할머니가 데리러 가요. 그리고 겨울방학 언제예요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X12",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "오늘 이모가 4시에 데리러 가요. 오늘 낮잠 잤나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X13",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "금요일엔 아빠가 데리러 갑니다. 금요일도 정상 운영하나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-25"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X14",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "다음 주 월요일은 할아버지가 데리러 가세요. 준비물 있나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-28"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X15",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "오늘 할머니가 데리러 가실 거예요. 감사합니다. 그리고 내일 소풍 도시락 필요한가요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X16",
+  "group": "mixed",
+  "kind": "consultation",
+  "body": "선생님과 상담하고 싶어요. 그리고 오늘 점심에 해열제 5ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X17",
+  "group": "mixed",
+  "kind": "consultation",
+  "body": "다음 주에 면담 가능할까요? 내일은 할머니가 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X18",
+  "group": "mixed",
+  "kind": "complaint",
+  "body": "어제 아이 옷이 바뀌어 왔어요. 확인 부탁드려요. 오늘 점심에 콧물약 3ml 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X19",
+  "group": "mixed",
+  "kind": "inquiry",
+  "body": "내일 이모가 데리러 가고, 내일 점심에 기침약 4ml도 먹여 주세요. 내일 행사 있나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-23"
+    },
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "X20",
+  "group": "mixed",
+  "kind": "medication",
+  "body": "점심에 해열제 5ml 먹여 주세요. 그리고 약 보관은 냉장고에 해 주시나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "K01",
+  "group": "twokids",
+  "kind": "pickup",
+  "body": "아라랑 새봄이 둘 다 제가 데리러 갈게요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    },
+    {
+     "type": "pickup",
+     "child": "sibling",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "K02",
+  "group": "twokids",
+  "kind": "pickup",
+  "body": "내일 할머니가 아라랑 새봄이 같이 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-23"
+    },
+    {
+     "type": "pickup",
+     "child": "sibling",
+     "date": "2026-12-23"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "K03",
+  "group": "twokids",
+  "kind": "medication",
+  "body": "아라, 새봄 둘 다 점심에 감기약 3ml씩 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    },
+    {
+     "type": "medication",
+     "child": "sibling",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "K04",
+  "group": "twokids",
+  "kind": "pickup",
+  "body": "오늘은 새봄이랑 아라 모두 이모가 데리러 갑니다 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    },
+    {
+     "type": "pickup",
+     "child": "sibling",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "K05",
+  "group": "twokids",
+  "kind": "medication",
+  "body": "새봄이도 아라처럼 점심에 콧물약 3ml 부탁드려요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    },
+    {
+     "type": "medication",
+     "child": "sibling",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "K06",
+  "group": "twokids",
+  "kind": "pickup",
+  "body": "금요일엔 아빠가 두 아이 다 데리러 가요. 아라, 새봄이요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-25"
+    },
+    {
+     "type": "pickup",
+     "child": "sibling",
+     "date": "2026-12-25"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "K07",
+  "group": "twokids",
+  "kind": "pickup",
+  "body": "오늘 할머니가 데리러 가요. 새봄이는 원래대로 버스 타요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "K08",
+  "group": "twokids",
+  "kind": "pickup",
+  "body": "하늘이랑 아라 같이 제가 데리러 갈게요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": true
+  }
+ },
+ {
+  "id": "K09",
+  "group": "twokids",
+  "kind": "medication",
+  "body": "하늘이 엄마가 부탁해서요, 하늘이랑 아라 점심에 비타민 하나씩 먹여 주세요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "medication",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": true
+  }
+ },
+ {
+  "id": "K10",
+  "group": "twokids",
+  "kind": "pickup",
+  "body": "오늘 하늘이네 엄마가 아라를 데리러 가요 [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [
+    {
+     "type": "pickup",
+     "child": "self",
+     "date": "2026-12-22"
+    }
+   ],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N01",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "어제 약 잘 먹었나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N02",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "지난주에 할머니가 데리러 갔을 때 아이가 울었나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N03",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "약은 원에서 어떻게 보관하세요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N04",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "투약 의뢰서는 어디서 받아요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N05",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "하원 시간이 몇 시까지예요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N06",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "어제 해열제 먹고 열은 내렸나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N07",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "다른 사람이 데리러 가려면 뭘 준비해야 해요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N08",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "점심에 먹은 약 때문에 졸려하진 않았나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N09",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "오늘 아이 기침 많이 했나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N10",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "지난번 약 먹일 때 잘 삼켰나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N11",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "할머니가 데리러 가도 되는지 규정이 있나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N12",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "아이가 약을 싫어하는데 원에서는 어떻게 먹이세요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N13",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "오늘 하원할 때 기분이 어땠나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N14",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "감기약은 몇 ml까지 먹여 주실 수 있어요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N15",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "어제 이모가 데리러 갔는데 문제 없었죠? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N16",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "원에 상비약이 있나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N17",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "약 먹고 나서 낮잠 잘 잤나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N18",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "버스 하원은 몇 시에 도착해요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N19",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "다음 주부터 하원 시간을 바꿀 수 있나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ },
+ {
+  "id": "N20",
+  "group": "notrequest",
+  "kind": "inquiry",
+  "body": "어제 투약 완료 알림이 왔는데 몇 시에 먹었나요? [TEST]",
+  "sent_at": "2026-12-22T09:10:00+09:00",
+  "expect": {
+   "care": [],
+   "other_child": false
+  }
+ }
+]

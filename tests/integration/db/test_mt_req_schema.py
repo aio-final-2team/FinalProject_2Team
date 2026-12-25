@@ -9,6 +9,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.log_policy import fingerprint
+from app.core.schedule import KST
 from app.mock import seed
 
 PRIVATE = "[TEST] 외부에 남기지 않을 사유"
@@ -66,7 +67,7 @@ def test_historical_downgrade_preserves_common_request_fields(seeded_db, alembic
     command.downgrade(alembic_config, "0012")
     try:
         older = rows()
-        assert before[0].keys() - older[0].keys() == {"source_note_id", "intent", "risk_reason", "consult_mode"}
+        assert before[0].keys() - older[0].keys() == {"source_note_id", "intent", "risk_reason", "consult_mode", "care_date"}
         assert older[0].keys() - before[0].keys() == {"risk_confidence"}
         common = before[0].keys() & older[0].keys()
         assert [{k: row[k] for k in common} for row in before] == [
@@ -74,4 +75,6 @@ def test_historical_downgrade_preserves_common_request_fields(seeded_db, alembic
         assert all(row["risk_confidence"] is None for row in older)
     finally:
         command.upgrade(alembic_config, "head")
-    assert rows() == before
+    # 0067은 다시 올릴 때 투약·귀가의 할 날을 만든 날(한국 시각)로 채워요
+    assert rows() == [{**row, "care_date": row["created_at"].astimezone(KST).date()}
+                      if row["type"] in ("medication", "pickup") else row for row in before]

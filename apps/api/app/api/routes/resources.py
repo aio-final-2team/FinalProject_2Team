@@ -42,7 +42,7 @@ def notification_read(notification_id: int, user: CurrentUser = Depends(note_use
 
 @router.get("/classrooms/{classroom_id}/children", response_model=ChildList, responses=errors(401, 403, 404, 422))
 def classroom_children(classroom_id: UUID, user: CurrentUser = Depends(note_roles("teacher", "director"))):
-    return backend.notes.classroom_children(user, classroom_id)
+    return backend.notes.classroom_children(user, classroom_id, care=True)
 
 
 @router.post("/classrooms/{classroom_id}/note-activities/suggest", response_model=ActivitySuggestions,

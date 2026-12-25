@@ -9,8 +9,8 @@ from pydantic import Field
 from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
-from app.api.schemas.requests import (ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
-                                      RequestView, PickupTime)
+from app.api.schemas.requests import (CancellationOut, ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
+                                      RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE)
 from app.api.schemas.actions import CardKind, NoteLine
 
 INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null"
@@ -25,8 +25,11 @@ class RequestItem(BaseModel):
     updated_at: datetime
     next_action: str | None
     hold_until: date | None = None
+    created_at: datetime | None = Field(default=None, description="보낸 때")
+    consult_start: datetime | None = Field(default=None, description="확정된 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔으면 null")
     child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
     child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
+    care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST). 다른 요청은 null")
 
 
 class RequestList(Page):
@@ -58,6 +61,13 @@ class CareRequestItem(RequestItem):
     missing_fields: list[str]
     result_line: str | None = None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
+    care_date: date = Field(description="투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요")
+    care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
+    pickup_name: str | None = None
+    pickup_relation: str | None = None
+    medication_name: str | None = None
+    medication_dose: str | None = None
+    changed_fields: list[str] = Field(default_factory=list, description="보호자가 접수 뒤 고친 칸 이름(바뀐 표시용). 고친 적 없으면 빈 목록")
 
 
 class CareRequestList(Page):
@@ -178,6 +188,10 @@ class CardView(CardState):
     check_attempts: int
     status_label: str | None = None
     note_batch: NoteBatchView | None = None
+    assignee: Person | None = Field(default=None, description="지금 담당. 원장이 담당을 바꾸면 바뀐 선생님이에요")
+    my_turn: bool = Field(default=True, description="보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true")
+    passed_over: bool = Field(default=False, description="보호자가 이어 써서 새 카드가 맡은 답장 카드인지. true면 이 카드로는 처리 완료를 못 해요")
+    next_card_id: UUID | None = Field(default=None, description="물러난 카드의 남은 질문이나 새 글을 맡은 답장 카드. 아직 없거나 물러난 카드가 아니면 null")
 
 
 class EvidenceView(SourceOut):
@@ -232,6 +246,21 @@ class EventView(BaseModel):
     created_at: datetime
 
 
+class ParentWish(BaseModel):
+    text: str
+    at: datetime
+
+
+class PreviousRequest(BaseModel):
+    id: UUID
+    type: RequestType
+    title: str
+    body: str
+    status: RequestStatus
+    created_at: datetime
+    cancellations: list[CancellationOut] = Field(default_factory=list)
+
+
 class CardDetail(BaseModel):
     card: CardView
     request: StaffRequest | None
@@ -240,6 +269,12 @@ class CardDetail(BaseModel):
     warnings: list[str]
     parent_choices: list[ParentChoice]
     requested_mode: ConsultMode | None = Field(default=None, description="상담 신청 때 보호자가 고른 방식. 고르지 않았거나 상담이 아니면 null")
+    cancellations: list[CancellationOut] = Field(
+        default_factory=list, description="이 상담의 취소·시간 바꾸기 기록(원래 시간·이유·누가). 상담이 아니면 빈 목록")
+    parent_wish: ParentWish | None = Field(
+        default=None, description="보호자가 '맞는 시간이 없어요'로 마지막에 적은 희망 글. 없으면 null")
+    previous_request: PreviousRequest | None = Field(
+        default=None, description="보호자가 끝난 요청을 이어서 새로 보냈을 때 그 앞 요청(같은 반일 때만). 없으면 null")
     rule: RuleView | None
     director_instruction: InstructionView | None = Field(
         description="같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.",
@@ -312,6 +347,9 @@ class NotificationView(BaseModel):
     subject_id: UUID | None
     read_at: datetime | None
     deliver_after: datetime
+    child_name: str | None = None
+    request_type: RequestType | None = Field(default=None, description="요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요")
+    request_title: str | None = Field(default=None, description="요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요")
 
 
 class NotificationList(Page):

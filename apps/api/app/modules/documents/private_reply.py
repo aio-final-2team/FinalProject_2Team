@@ -33,6 +33,16 @@ def care_chunks(conn, scope, sources, days=()):
             for chunk in notes.care(conn, scope.org_id, scope, day)]
 
 
+def ai_stopped(conn, req):
+    """접수 AI가 지금 글의 분류를 하나도 내지 못했나. 그러면 코드가 민감한 것으로 맡았을 뿐 AI가 민감하다고 본 게 아니다."""
+    found = conn.scalars(text("""SELECT e.detail->'classification_sources' FROM events e
+        JOIN agent_dispatch d ON d.org_id=e.org_id AND d.id=CAST(e.detail->>'dispatch_id' AS uuid)
+        WHERE e.org_id=:org AND e.request_id=:rid AND e.action='assigned' AND e.detail ? 'classification_sources'
+          AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE org_id=:org AND incident_id=:rid)"""),
+        dict(org=req["org_id"], rid=req["id"])).all()
+    return bool(found) and not any("ai" in sources.values() for sources in found)
+
+
 def reply(conn, scope, req, kind, one_question, sources):
     """투약·귀가는 상태 줄을 초안에 쓴다. 관찰 기록과 알림장은 담임에게만 보이고 초안은 비워 둔다.
 
@@ -55,11 +65,12 @@ def reply(conn, scope, req, kind, one_question, sources):
     result["evidence"] += [writing.personal_entry(row) for row in rows]
     if not care:
         when = "·".join(f"{day.month}월 {day.day}일" for day in days)
-        problem = ("아이의 민감한 정보일 수 있어 AI가 답을 쓰지 않았어요. " + (
+        stopped = ai_stopped(conn, req)
+        problem = (("AI가 잠시 멈춰서 초안을 못 썼어요. " if stopped else "아이의 민감한 정보일 수 있어 AI가 답을 쓰지 않았어요. ") + (
             f"{', '.join(titles)}에 기록이 있어요. 보고 답을 직접 써 주세요." if titles else
             f"{when} 관찰 기록과 알림장이 없어요. 확인한 내용을 직접 써 주세요."))
         result.update(no_evidence=not titles, check_result={
-            "passed": False, "issues": [{"field": "민감정보", "problem": problem}], "attempt": 0})
+            "passed": False, "issues": [{"field": "누락" if stopped else "민감정보", "problem": problem}], "attempt": 0})
     elif kind not in CARE_REQUEST_TYPES or not one_question:
         problem = "초안에는 투약·귀가 상태만 있어요. " + (f"{', '.join(titles)}도 보고 " if titles else "") + (
             "나머지 질문에 확인한 내용을 덧붙여 주세요." if kind not in CARE_REQUEST_TYPES else

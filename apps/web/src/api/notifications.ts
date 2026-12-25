@@ -12,6 +12,11 @@ export type Notification = {
   subject_id: string | null;
   read_at: string | null;
   deliver_after: string;
+  /** 어느 아이 소식인지(앱 안 목록에만 있고 폰 푸시 글에는 없다) */
+  child_name?: string | null;
+  /** 요청에 매인 알림이면 그 종류와 보호자 글 첫 줄(앱 안 목록에만 있다) */
+  request_type?: string | null;
+  request_title?: string | null;
 };
 
 export const useNotifications = () =>

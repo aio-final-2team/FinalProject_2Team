@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useRequest } from "@/api/requests";
-import { jitsiRoomUrl, useConsultCancel } from "@/api/consult";
+import { askMedia, jitsiRoomUrl, useConsultCancel } from "@/api/consult";
 import { useSheetBack } from "@/components/useSheetBack";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
 import guideUrl from "@/assets/brand/buddy-guide.svg";
@@ -28,17 +28,6 @@ function useNow(step = 30_000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), step); return () => clearInterval(h); }, [step]);
   return now;
-}
-
-/** 카메라·마이크를 한 번 열어 보고 바로 닫는다. 거부되면 false */
-async function askMedia(): Promise<boolean> {
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    s.getTracks().forEach((k) => k.stop());
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export function ConsultRoomV2() {
