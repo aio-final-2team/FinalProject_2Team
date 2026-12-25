@@ -22,7 +22,7 @@ import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type She
  * 12/21: 상담 시간 후보(parent_choices)가 있으면 답장 대신 시간을 골라 확정한다(POST /cards/{id}/bookings, 팀 받은함과 같은 동작).
  */
 type Detail = {
-  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string } | null; my_turn?: boolean };
+  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string } | null; my_turn?: boolean; passed_over?: boolean; next_card_id?: string | null };
   request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; parent_confirmed_at?: string | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
@@ -255,13 +255,17 @@ export default function ThreadV2() {
   const decidable = ["pending", "in_review"].includes(d.card.status) && ["awaiting_review", "needs_info"].includes(d.request?.status ?? "");
   const holdUntil = holdQ.data?.find((x) => x.id === cardId)?.hold_until ?? null;
   const readAt = d.request?.parent_confirmed_at ?? null;
-  /* 처리 완료(complete)는 보낸 민원 답장에만 된다(서버 규칙). 문의는 보내면 끝나 버튼을 내면 늘 409 */
-  const wrap = !consultType && !handed && d.request?.type === "complaint" && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
+  /* 처리 완료(complete)는 보낸 민원 답장과, AI가 일부만 답해 나머지를 알려 드리기로 하고 그대로 보낸 문의 답장(partial)에만 된다(서버 규칙 wrap_up_left) */
+  const promised = d.request?.type === "inquiry" && !!d.card.draft.partial;
+  /* 보호자가 이어 써서 물러난 글은 마무리가 안 된다(서버 규칙). 단추 대신 새 카드로 보낸다 */
+  const moved = !!d.card.passed_over && d.card.status === "done" && (d.request?.type === "complaint" || promised) && d.request?.status !== "completed";
+  const wrap = !moved && !consultType && !handed && (d.request?.type === "complaint" || promised) && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
   const urgent = risk === "urgent";
   const escalated = d.request?.status === "escalated";
   const afterRead = !!readAt && d.messages.some((m) => m.sender_role === "parent" && m.created_at > readAt);
   const who0 = (closed && consultType && !reply) || choices.length || waitingParent ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
-  const n = d.evidence.length;
+  /* 원장님 지시는 선생님만 보는 근거라 AI가 보고 쓴 자료 수에서 뺀다 */
+  const n = d.evidence.filter((e) => e.location !== "원장님 지시").length;
   /* 12/22 성주: 맨 앞에 선생님께 지금 바라는 것 한 문장(굵게) → 왜(확인할 이유) → 어디서 하나 → 맨 아래 작게 AI가 한 일과 근거 */
   const flagged = reasons.length > 0;
   const who = judge ? "유치온 AI" : wrap || onHold ? AGENT.reply : who0;
@@ -280,12 +284,13 @@ export default function ThreadV2() {
     : flagged ? "보내기 전에 확인할 것이 있어요"
     : review ? reasonText(review).replace(/[.。]\s*$/, "")
     : "초안을 확인하고 보내 주세요";
-  const ask = judge ? "일반인지 긴급인지 정해 주세요" : onHold ? "보류한 글이에요" : wrap ? (readAt ? `보호자가 ${hm(readAt)}에 답을 읽었어요` : "보호자가 아직 답을 읽지 않았어요") : ask0;
+  const ask = moved ? "보호자가 이어 써서 새 카드에서 이어 답해요" : judge ? "일반인지 긴급인지 정해 주세요" : onHold ? "보류한 글이에요" : wrap ? (readAt ? `보호자가 ${hm(readAt)}에 답을 읽었어요` : "보호자가 아직 답을 읽지 않았어요") : ask0;
   const why0 = toCheck ? reasonText(toCheck) : closed || reported || held || handed || waitingParent || choices.length ? ""
     : !originalDraft ? warnText || (flags.no_evidence && d.card.check_result ? "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : "") : flagged ? warnText : "";
   /* 긴급인지 못 정한 까닭은 서버가 준 것(위험 이유·검사 지적·경고)을 모두 보인다 */
   const why = judge ? (warnText || "글만으로는 긴급인지 알기 어려워요.")
     : onHold ? (holdUntil ? `${dayText(holdUntil)}에 다시 볼게요. 그날이 되면 선생님 차례로 다시 올라와요.` : "다시 볼 날이 되면 선생님 차례로 다시 올라와요.")
+    : wrap && promised ? "보호자에게 나머지는 확인한 뒤 알려 드리기로 했어요. 알려 드린 뒤 마무리해 주세요."
     : wrap ? (!readAt ? "지금 마무리하려면 이유를 한 줄 남겨 주세요." : afterRead ? "그 뒤로 보호자가 글을 남겼어요. 읽어 보고 마무리해 주세요." : "그 뒤로 새 글은 없어요. 더 할 일이 없으면 마무리해 주세요.")
     : why0;
   const hint = judge || onHold || wrap ? "" : closed ? ""
@@ -384,7 +389,7 @@ export default function ThreadV2() {
             </div>
           )}
           {hint && <span className={memo ? "l2 src" : "l2 hint"}>{hint}</span>}
-          {(did || (reply && n > 0)) && <span className="l2 src">{did}{n > 0 && <EvidenceChips items={d.evidence} />}</span>}
+          {(did || (reply && d.evidence.length > 0)) && <span className="l2 src">{did}{d.evidence.length > 0 && <EvidenceChips items={d.evidence} />}</span>}
         </AiNote>
         {consult && sentDone && d.request?.id && (
           <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>
@@ -402,7 +407,11 @@ export default function ThreadV2() {
       </main>
       <div className="bbar" ref={barRef}>
         {sendError && <p role="alert" className="why" style={{ color: "#B42318", fontWeight: 700, marginBottom: 6 }}>{sendError}</p>}
-        {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : wrap ? (
+        {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : moved ? (
+          d.card.next_card_id
+            ? <Link to={`/teacher/inbox/${d.card.next_card_id}`} className="b1">새 카드 보기</Link>
+            : <p className="why" style={{ fontWeight: 700 }}>새 글을 정리하고 있어요</p>
+        ) : wrap ? (
           readAt
             ? <button type="button" className="b1" disabled={busy} onClick={() => quick("decisions", { decision: "complete" }, "처리 완료했어요")}>{busy ? "처리하는 중" : "처리 완료"}</button>
             : <button type="button" className="btn" style={{ width: "100%", height: 52, fontSize: 17 }} onClick={() => setSheet("complete")}>이유 남기고 처리 완료</button>

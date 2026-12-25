@@ -105,7 +105,48 @@ def safe_body(body):
 
 
 def classify_items(kind, body, model):
-    """A 전용. 원문을 빠짐없이 순서대로 인용한 계획만 쓰고 주 요청 유형을 보존한다."""
+    """A 전용. 새 판의 할 일은 이어 받은 답 안 한 질문과, 새로 쓴 글을 나눈 항목이에요."""
+    whole, pieces = _split_items(kind, body, model)
+    return whole, with_carried(kind, body, whole, pieces)
+
+
+def with_carried(kind, body, whole, pieces):
+    """새 글로 물러난 회신 중 아직 답이 나가지 않은 질문은 옛 위치 그대로 할 일로 남긴다.
+    감독 AI는 마지막 보호자 글만 나누므로, 앞 질문이 사라지지 않게 코드가 이어 준다. 긴급은 글 전체 한 항목 그대로다."""
+    carried = getattr(body, "carried", ())
+    if not carried or whole.get("urgency") == "urgent":
+        return pieces
+    fresh = body.fresh
+    kept = [(job, (max(start, fresh), end), _moved(fields, max(0, fresh - start))) for job, (start, end), fields in pieces if end > fresh]
+    if not kept and body[fresh:].strip():
+        kept = [(kind, (fresh, len(body)), dict(whole))]
+    whole["intent"] = "ask"  # 새 글이 고맙다는 말뿐이어도 남은 질문이 있다
+    old = [(job, span, _inherited(job, body[slice(*span)], flags, whole)) for job, span, flags in carried]
+    return sorted([*old, *kept], key=lambda piece: piece[1][0])
+
+
+def _inherited(job, text, flags, whole):
+    """이어 받는 질문의 분류. 민감한 질문인지·하나만 물었는지·직접 쓸 카드인지는 옛 판을 따르고, 위험은 이번 판의 판정을 따른다.
+    옛 위험·권한 밖 표시는 답장 카드가 있으면 이미 선생님이나 원장님이 푼 것이라 되살리지 않는다."""
+    fields = dict(topic_key=classify(job, text)["topic_key"], urgency="normal", risk_level=whole.get("risk_level") or "normal",
+                  risk_category=whole.get("risk_category"), out_of_scope_kind=None, intent="ask")
+    if job == "inquiry":
+        fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
+    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand") if k in flags})
+    if flags.get("out_of_scope_kind") or "urgent" in (flags.get("risk_level"), flags.get("urgency")):
+        fields.setdefault("by_hand", "director")  # 원장에게만 보고하는 질문이다. 답장 카드는 원장이 확인한 뒤 연 것이다
+    return fields
+
+
+def _moved(fields, cut):
+    """항목의 앞을 잘라 낸 만큼 투약·귀가 값의 위치도 옮긴다."""
+    if "care_spans" not in fields:
+        return dict(fields)
+    return dict(fields, care_spans=[(a - cut, b - cut) for a, b in fields["care_spans"] if a >= cut])
+
+
+def _split_items(kind, body, model):
+    """원문을 빠짐없이 순서대로 인용한 계획만 쓰고 주 요청 유형을 보존한다."""
     class Planner:
         def json(self, system, user):
             return model.json(system + """
@@ -188,10 +229,17 @@ class Dialogue(str):
     """위험 분류는 대화 전체로 하되 질문 범위는 실제 메시지 경계에서 시작한다.
     reopened는 답을 다 받은 뒤 보호자가 이어 쓴 첫 글의 번호다. 그 앞의 질문은 이미 답했으므로 다시 할 일로 만들지 않는다."""
 
-    def __new__(cls, messages, reopened=None):
+    def __new__(cls, messages, reopened=None, carried=()):
         body = super().__new__(cls, "\n".join(m["body"] for m in messages))
         body.latest_start = len(body) - len(messages[-1]["body"])
         body.answered = sum(len(m["body"]) + 1 for m in messages if m["id"] < reopened) if reopened else 0
+        # carried: 새 글로 물러났지만 아직 답이 나가지 않은 질문의 (종류, 위치). fresh: 마지막 답 뒤로 보호자가 새로 쓴 글의 시작.
+        # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다. 나머지를 알려 드리기로 한 질문만 남는다.
+        body.carried = [(row["work_type"], (row["evidence_start"], row["evidence_end"]), row.get("flags") or {})
+                        for row in carried if row["evidence_end"] <= len(body)
+                        and (row["promised"] or row["evidence_end"] > body.answered)]
+        replied = max((i for i, m in enumerate(messages) if m.get("sender_role") != "parent"), default=-1)
+        body.fresh = sum(len(m["body"]) + 1 for m in messages[:replied + 1])
         return body
 
 

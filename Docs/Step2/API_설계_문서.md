@@ -824,6 +824,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `request.child_id`·`request.child_name`·`request.requester_name` | UUID·string·string 또는 null | 요청이 있는 카드 | 목록과 같은 아이·보호자 이름이에요. `StaffRequest`를 쓰는 재분류 응답에도 함께 나가요. 요청이 없으면 request 자체가 null이에요 | 위 목록 규칙과 같음 |
 | `messages[] { id, sender_type, sender_role, body, created_at }` | 목록 | 항상(요청 없으면 빈 목록) | 해당 요청의 전체 대화를 메시지 ID 오름차순으로 준다. 사람의 역할은 `parent`·`teacher`·`director`, AI·시스템 역할은 null이다. 카드의 기관·반·담당 권한을 먼저 검사한다 | `request_messages` → `users.role` |
 | `card.note_batch`·`card.status_label` | 객체·string 또는 null | 알림장 묶음 카드 | 목록과 같은 반 아이별 상태·초안 진행/실패 표시 | 위 목록 규칙과 같음 |
+| `card.passed_over`·`card.next_card_id` | boolean·UUID 또는 null | 항상 | 보호자가 이어 써서 새 카드가 맡은 답장 카드면 참이고, 그 새 카드의 ID를 줘요. 참이면 `complete`가 409라서 화면은 마무리 단추 대신 새 카드로 가는 길을 보여요. 새 카드가 아직 없으면 ID는 null이에요 | `agent_dispatch.input_version`과 마지막 보호자 글 |
 | `card.summary` | string | AI가 만든 카드 | AI 요약(`create_card`의 `summary`) | `cards.draft->>'summary'` |
 | `card.draft.risk_reason` | string 또는 없음 | 판단 필요 요청의 카드 | 감독 AI가 쓴 판단 필요 이유 한 줄(최대 80자, 민감정보 가림). 화면은 값이 없으면 기본 문구를 쓴다. 마이그레이션 없이 회신·원장 보고·상담 후보 카드 초안에 남긴다 | `cards.draft->>'risk_reason'` |
 | `card.check_result { passed, issues, attempt }` | 객체 또는 null | 검사 결과가 있을 때 | passed는 boolean, attempt는 검사 횟수(integer), issues는 아래 모양의 목록이며 없으면 []. 요청 백엔드는 그래프가 준 검사 결과와 부가 칸(memory_unavailable 등)을 그대로 저장한다 | `cards.check_result` |

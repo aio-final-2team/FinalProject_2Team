@@ -95,3 +95,19 @@ def test_medication_keeps_only_complete_quoted_fields():
     proposal["items"][1]["medication_dose"] = "5ml"
     _, pieces = requests.mixed_items("inquiry", question + " " + medicine, proposal)
     assert [medicine[a:b] for a, b in pieces[1][2]["care_spans"]] == ["시럽", "점심 후"]
+
+
+def test_care_values_stay_in_place_when_an_answered_question_is_cut_off():
+    """약속한 질문을 이으며 이미 답한 앞 글을 잘라 내도, 투약 값의 위치는 남은 글에서 같은 말을 가리킨다."""
+    asked, medicine = "[TEST] 실내화 챙기나요?", "해열제 5ml 먹여 주세요."
+    rows = [("parent", "[TEST] 준비물이랑 출발 시각은요?"), ("teacher", "물통이요."), ("parent", asked),
+            ("teacher", "네, 챙겨 주세요."), ("parent", f"{medicine} 도시락도 싸나요?")]
+    messages = [dict(id=i, sender_role=role, body=body) for i, (role, body) in enumerate(rows, 1)]
+    promise = dict(work_type="inquiry", evidence_start=0, evidence_end=len(rows[0][1]), promised=True, flags={"child_info": None})
+    body = supervisor.Dialogue(messages, 3, [promise])
+    whole, pieces = requests.mixed_items("inquiry", body, dict(items=[
+        dict(work_type="medication", quote=medicine, medication_name="해열제", medication_dose="5ml"),
+        dict(work_type="inquiry", quote="도시락도 싸나요?")]))
+    pieces = supervisor.with_carried("inquiry", body, whole, pieces)
+    care, = [(body[a:b], fields) for job, (a, b), fields in pieces if job == "medication"]
+    assert care[0] == medicine and [care[0][a:b] for a, b in care[1]["care_spans"]] == ["해열제", "5ml"]

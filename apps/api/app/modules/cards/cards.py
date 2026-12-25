@@ -14,7 +14,7 @@ from app.core.consultation_video import booking_mode
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
-from app.core.request_rules import RECLASSIFY_TYPES, my_turn
+from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports, reply_audit
 from app.modules.consultations import commands as schedule
@@ -49,8 +49,7 @@ def _lock_items(conn, card, req, decision):
         item = store.get_dispatch(conn, org, key, lock=True)
         if item["status"] == "open" or (req and ports.request_id(item) != req["id"]):
             raise ApiError(409, "INVALID_TRANSITION")
-        # 후속 접수는 첫 글이 원 배정의 입력이고, 그 뒤 글은 후속 접수 자체의 새 판이다.
-        if inputs and inputs[-1] != (inputs[0] if item["followup_request_id"] else item["input_version"]):
+        if commands.behind(item, inputs):
             raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=card["version"])
     # shortcut: 배정 주인이 미해제 사유 조회를 제공하면 이 읽기만 교체한다. escalated에도 보류가 남을 수 있다.
     holds = conn.execute(text("""
@@ -314,7 +313,7 @@ def decide(user, card_id, body, background_tasks=None):
                 valid
                 and card["kind"] == "reply_draft"
                 and card["status"] == "done"
-                and req["type"] == "complaint"
+                and wrap_up_left(req["type"], card["draft"])
                 and req["status"] == "sent_or_booked"
             )
         elif choice == "resume":
