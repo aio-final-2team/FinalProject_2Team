@@ -268,7 +268,9 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
   const when = edited ? null : date;
   /* 같은 아이·같은 날 이미 보낸 투약(돌려보냄·취소 빼고). 다른 약일 수 있어 알리기만 하고 막지 않는다 */
   const reqs = useMyRequests().data?.items ?? [];
-  const sameDay = kind === "medication" && when ? reqs.filter((r) => r.type === "medication" && r.child_id === childId && r.care_date === when && statusKind(r) !== "off") : [];
+  /* 화면이 날을 주지 않으면 서버는 보낸 날(오늘)에 둔다. 글을 고쳤으면 서버가 다시 읽으니 아직 모른다 */
+  const sendDay = edited ? null : date ?? kstDate(0);
+  const sameDay = kind === "medication" && sendDay && /^\d{4}-\d{2}-\d{2}$/.test(sendDay) ? reqs.filter((r) => r.type === "medication" && r.child_id === childId && r.care_date === sendDay && statusKind(r) !== "off") : [];
   /* 보호자가 한 말에 관계·시간이 있으면 케어 칸에 미리 채운다("할머니가 4시 반쯤 데리러 가요" → 관계 할머니, 시간 16:30). 고칠 수 있다.
      귀가 시간은 서버가 받는 16:30 꼴로, 투약 시간은 자유 글이라 쓴 말 그대로("오후 2시") 넣는다 */
   /* 글에 시간 말이 있는데 다 읽지 못했으면("3시에서 4시 사이") 칸을 비워 두고 몇 시인지 묻는다 */

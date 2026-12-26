@@ -509,6 +509,14 @@ def test_same_day_medication_already_sent_is_told_on_the_card(tour, planner):
             card.get_by_text(told).wait_for()
             card.get_by_role("button", name="선생님께 보내기").click()
             card.wait_for(state="detached")
+    # 날짜 말이 없는 글(가장 흔한 부탁)은 서버가 오늘에 둔다 — 오늘 보낸 투약과 겹치면 알린다
+    row = base
+    planner.plans["감기약"] = {"look": [], "send": {"type": "medication", "date": None}, "risk_level": "normal"}
+    with page.expect_response("**/api/v1/requests?size=50"):
+        page.goto("http://localhost/parent/buddy")
+        say(page, "[TEST] 감기약 먹여 주세요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.get_by_text(told).wait_for()
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
