@@ -12,8 +12,9 @@ from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.log_policy import visible_events
-from app.core.request_rules import my_turn
+from app.core.request_rules import my_turn, wrap_up_left
 from app.core.schedule import KST
+from app.modules.cards import commands
 from app.modules.consultations.cancellation import is_cancelled
 from app.modules.orchestration import store
 from app.modules.requests import ports
@@ -35,6 +36,29 @@ def requester_fields(connection, req):
         WHERE u.id=:user AND u.org_id=:org
     """), {"child": req["child_id"], "user": req["requester_id"], "org": req["org_id"]}).mappings().one()
     return {"child_id": req["child_id"], **names}
+
+
+def consult_context(connection, req):
+    """상담 카드가 앞뒤 사정을 알게 하는 칸: 취소·시간 바꾸기 기록, '맞는 시간 없음'으로 적은 글, 이어서 보낸 앞 요청."""
+    from app.modules.consultations.cancellation import history
+    empty = {"cancellations": [], "parent_wish": None, "previous_request": None}
+    if req is None:
+        return empty
+    wish = connection.execute(text("""
+        SELECT detail->>'preferred_times' AS text,created_at AS at FROM events
+        WHERE org_id=:org AND request_id=:id AND detail ? 'preferred_times' ORDER BY id DESC LIMIT 1
+    """), {"org": req["org_id"], "id": req["id"]}).mappings().one_or_none() if req["type"] == "consultation" else None
+    # 앞 요청은 같은 반일 때만 보여요. 반이 바뀐 뒤의 옛 요청은 지금 담임의 범위가 아니에요.
+    prev = connection.execute(text("""
+        SELECT id,type,title,body,status,created_at FROM requests
+        WHERE org_id=:org AND id=:prev AND classroom_id=:room
+    """), {"org": req["org_id"], "prev": req["previous_request_id"], "room": req["classroom_id"]}).mappings().one_or_none() \
+        if req.get("previous_request_id") else None
+    return {
+        "cancellations": history(connection, req["org_id"], req["id"]) if req["type"] == "consultation" else [],
+        "parent_wish": dict(wish) if wish else None,
+        "previous_request": dict(prev) | {"cancellations": history(connection, req["org_id"], prev["id"])} if prev else None,
+    }
 
 
 def staff_request(connection, req, card_kind=None):
@@ -151,13 +175,17 @@ def _item(connection, card, req, batches, choices):
     }
 
 
-def _bucket(user, card):
+def _bucket(connection, user, card, req):
     """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요.
-    원장에게 올라간 보고(다침 같은 긴급)는 옮기지 않아요. 담임도 바로 알아야 해서 전처럼 맨 앞 목록에 있어요."""
-    if (card["inbox_filter"] in ("needs_review", "uncertain") and card["kind"] != "director_report"
-            and not my_turn(user, card["assignee_id"])):
-        return "in_progress"
-    return card["inbox_filter"]
+    원장에게 올라간 보고(다침 같은 긴급)는 옮기지 않아요. 담임도 바로 알아야 해서 전처럼 맨 앞 목록에 있어요.
+    나머지를 알려 드리기로 하고 보낸 문의는 마무리할 때까지 '선생님 차례'에 남아요. 보호자가 이어 쓰면 새 카드가 맡아요."""
+    bucket = card["inbox_filter"]
+    if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
+            and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])
+            and not commands.passed_over(connection, card)):
+        bucket = "needs_review"
+    moved = card["kind"] != "director_report" and not my_turn(user, card["assignee_id"])
+    return "in_progress" if moved and bucket in ("needs_review", "uncertain") else bucket
 
 
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
@@ -171,7 +199,7 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
         requests = ports.get_requests(connection, user.org_id, {card["request_id"] for card in cards if card["request_id"]})
         batches = batch_views(connection, {c["subject_id"] for c in cards if c["subject_type"] == "daily_note_batch"}, user.org_id)
         choices = _choice_counts(connection, user.org_id, cards)
-        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), _bucket(user, card))
+        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), _bucket(connection, user, card, requests.get(card["request_id"])))
                       for card in cards]
         candidates = [(row, bucket) for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
         type_selected = (
@@ -268,6 +296,13 @@ def detail(user, card_id):
             JOIN users u ON (u.id,u.org_id)=(a.decided_by,a.org_id)
             WHERE c.request_id=:request AND c.org_id=:org AND a.decision='instruct'
               AND (:legacy OR EXISTS (SELECT FROM agent_reviews x JOIN agent_reviews y USING (org_id,dispatch_id)
+                              WHERE x.org_id=:org AND x.card_id=:card AND y.card_id=c.id)
+                   OR EXISTS (SELECT FROM agent_reviews x  -- 새 글 뒤에도 그 질문의 원문 위치를 덮는 카드에 남는 지시
+                              JOIN agent_dispatch dx ON (dx.org_id,dx.id)=(x.org_id,x.dispatch_id)
+                              JOIN agent_dispatch dy ON dy.org_id=dx.org_id AND dy.incident_id=dx.incident_id
+                                AND dy.work_type=dx.work_type AND dx.evidence_start<=dy.evidence_start
+                                AND dy.evidence_end<=dx.evidence_end
+                              JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(dy.org_id,dy.id)
                               WHERE x.org_id=:org AND x.card_id=:card AND y.card_id=c.id))
             ORDER BY a.id DESC LIMIT 1
         """),
@@ -279,6 +314,10 @@ def detail(user, card_id):
             if req
             else None
         )
+        if instruction and card["kind"] == "reply_draft":
+            # 지시에 아이 건강·가정 이야기가 들어갈 수 있어 AI에는 보내지 않고, 답을 고칠 선생님에게만 보여요.
+            evidence.append(dict(document_title="원장님 지시", location="원장님 지시", quote=instruction["text"], is_current=True,
+                                 effective_from=instruction["at"].astimezone(KST).date()))
         rule = (
             connection.execute(
                 text("SELECT id,reason_code,rule_text,status FROM memory_rules WHERE id=:id AND org_id=:org"),
@@ -312,10 +351,12 @@ def detail(user, card_id):
         note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
         assignee = connection.execute(text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org"),
                                       {"id": card["assignee_id"], "org": user.org_id}).mappings().one_or_none()
+        passed_over = bool(req) and card["kind"] == "reply_draft" and commands.passed_over(connection, card)
         return {
             "card": {k: card[k] for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
                "assignee": dict(assignee) if assignee else None, "my_turn": my_turn(user, card["assignee_id"]),
+               "passed_over": passed_over, "next_card_id": commands.next_card(connection, card) if passed_over else None,
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
             "messages": messages,
@@ -332,6 +373,7 @@ def detail(user, card_id):
                 for row in choices
             ],
             "requested_mode": req["consult_mode"] if req else None,
+            **consult_context(connection, req),
             "rule": dict(rule) if rule else None,
             "director_instruction": {
                 "text": instruction["text"],

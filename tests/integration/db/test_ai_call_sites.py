@@ -71,7 +71,7 @@ WRAPPERS = {
     (API + "modules/memories/records.py", "observed_model.Observed.json"),
     (API + "modules/orchestration/entry.py", "_Run.json"),
     (API + "modules/orchestration/staff_instructions.py", "_Planner.json"),
-    (API + "modules/requests/supervisor.py", "classify_items.Planner.json"),
+    (API + "modules/requests/supervisor.py", "_split_items.Planner.json"),
     (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
 }
 

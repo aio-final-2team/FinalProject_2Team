@@ -35,7 +35,7 @@ class SourceClassifier:
     def json(self, system, user):
         if self.kind == "medication":
             instruction = f"""
-마지막 보호자 글에서 보호자가 명시적으로 빠졌다고 밝힌 투약 칸만 care_gaps 객체에 넣는다.
+보호자 글(open_text가 있으면 open_text)에서 보호자가 명시적으로 빠졌다고 밝힌 투약 칸만 care_gaps 객체에 넣는다.
 키는 {', '.join(MEDICATION_FIELDS)}, 값은 누락을 밝힌 구절 그대로다. 단순히 언급이 없으면 넣지 않는다."""
         else:
             from agents.graphs.answer import day_label
@@ -50,7 +50,7 @@ class SourceClassifier:
 {law_spec()}"""
             if self.kind != "complaint":
                 instruction += f"""
-마지막 보호자 글에 선택 유형과 다른 업무가 명시되면 최상위 handoff에
+보호자 글(open_text가 있으면 open_text)에 선택 유형과 다른 업무가 명시되면 최상위 handoff에
 {{"needed":"consultation 또는 inquiry","quote":"그 업무를 요청한 항목 전체 원문"}}을 쓴다. 없으면 null이다.
 consultation은 직접 만나거나 통화할 시간을 잡아 달라는 요청이다. 신청 방법 문의나 과거 상담 언급은 제외한다.
 inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 질문이다. 인계할 문의도 care_sources에 포함한다.

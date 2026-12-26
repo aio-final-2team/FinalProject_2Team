@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
-import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type RequestDetail } from "@/api/requests";
+import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type RequestDetail, reqTitle } from "@/api/requests";
 import { toHHMM } from "@/v2/live/careClock";
 import { ApiError } from "@/api/client";
 import { ConsultSlots } from "./ConsultSlots";
@@ -91,6 +91,8 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const [log, setLog] = useState<Entry[]>([]);
   const add = (...e: Entry[]) => setLog((x) => [...x, ...e]);
   const [editing, setEditing] = useState<null | "pick" | CareKey>(null);
+  /* 고친 뒤에는 "바꿀 게 있나요?" 카드를 다시 띄우지 않고 끝난 상태를 보여 준다(12/24 QA F1). 또 고치려면 아래 한 줄로 */
+  const [fixed, setFixed] = useState(false);
   const [asking, setAsking] = useState<null | "cancel">(null);
 
   const d = q.data;
@@ -129,7 +131,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
       const value = editField.key === "pickup_time" ? toHHMM(v) : v;
       if (!value) return add({ who: "buddy", error: true, text: "몇 시인지 17:10처럼 적어 주세요." });
       patch.mutate({ version: care.version, [editField.key]: value }, {
-        onSuccess: () => { add({ who: "buddy", text: editField.q }, { who: "me", text: v }, { who: "buddy", text: "고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요." }); setEditing(null); setText(""); },
+        onSuccess: () => { add({ who: "buddy", text: editField.q }, { who: "me", text: v }, { who: "buddy", text: "고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요." }); setEditing(null); setText(""); setFixed(true); },
         onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요. 최신 내용을 보고 다시 고쳐 주세요." : "고치지 못했어요. 잠시 뒤 다시 보내 주세요." }),
       });
       return;
@@ -146,7 +148,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
 
   return (
     <div className={embedded ? "" : "mx-auto max-w-[680px] px-4 pb-[220px] lg:pb-44"}>
-      {!embedded && <ScreenTop audience="parent" back={back ?? { to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
+      {!embedded && <ScreenTop audience="parent" back={back ?? { to: "/parent/requests", label: "요청" }} title={reqTitle(r?.title) ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
       <QueryState queries={[q]} skeleton={3} errorTitle="이 요청을 불러오지 못했어요">
       {r && d && (
         <>
@@ -231,7 +233,10 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
             {log.map((x, i) => (x.who === "me" ? <Mine key={i}>{x.text}</Mine> : <BuddyLine key={i}><span className={x.error ? "text-danger" : undefined}>{x.text}</span></BuddyLine>))}
 
             {/* 투약·귀가 고치기·취소(12/03 1A): 칩으로 시작해 대화로 */}
-            {careEditable && !editing && !asking && !cancel.isPending && (
+            {careEditable && fixed && !editing && !asking && !cancel.isPending && (
+              <button type="button" data-quick data-tone="quiet" className="mx-auto block" onClick={() => { setFixed(false); }}>더 고칠 게 있어요</button>
+            )}
+            {careEditable && !fixed && !editing && !asking && !cancel.isPending && (
               <Decide q="바꿀 게 있나요?"><Quick items={[["edit", "고칠래요", "act"], ["cancel", "취소할래요", "danger"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} /></Decide>
             )}
             {careEditable && editing === "pick" && (

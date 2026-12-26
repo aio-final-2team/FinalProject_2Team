@@ -69,13 +69,17 @@ export function useConsultNote(bookingId?: string, enabled = true) {
   });
 }
 
+/** 같은 상담에 다시 올리면 서버가 앞 기록에 이어 붙인다. 이미 올라간 녹음이면(uploaded) 올린 것으로 보고 지금 기록을 준다 */
 export function useUploadRecording(bookingId?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (file: File) => {
       const fd = new FormData();
       fd.append("file", file);
-      return api<ConsultNote>(`/api/v1/consultations/${bookingId}/recordings`, { method: "POST", body: fd });
+      return api<ConsultNote>(`/api/v1/consultations/${bookingId}/recordings`, { method: "POST", body: fd }).catch((e) => {
+        if (e instanceof ApiError && (e.details as { uploaded?: boolean } | undefined)?.uploaded) return api<ConsultNote>(`/api/v1/consultations/${bookingId}/note`);
+        throw e;
+      });
     },
     onSuccess: (n) => qc.setQueryData(["consult-note", bookingId], n),
   });

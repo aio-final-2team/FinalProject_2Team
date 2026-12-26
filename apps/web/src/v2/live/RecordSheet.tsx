@@ -81,10 +81,10 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
     setBad([]);
     upload.mutate(fs, { onSuccess: ({ sent, failed }) => {
       setUp((n) => n + sent);
-      if (failed.length) { /* 못 올린 사진만 남겨 이름을 보여 준다. 나머지는 이미 올라갔다 */
-        const names = new Set(failed.map((x) => x.name));
-        shots.filter((x) => !(x.on && names.has(x.f.name))).forEach((x) => URL.revokeObjectURL(x.url));
-        setShots((a) => a.filter((x) => x.on && names.has(x.f.name)).map((x) => ({ ...x, on: false }))); setCur(0); setBad(failed); return;
+      if (failed.length) { /* 못 올린 사진만 남겨 보여 준다. 나머지는 이미 올라갔다 */
+        const left = new Set(failed.map((x) => x.file));
+        shots.filter((x) => !left.has(x.f)).forEach((x) => URL.revokeObjectURL(x.url));
+        setShots((a) => a.filter((x) => left.has(x.f)).map((x) => ({ ...x, on: false }))); setCur(0); setBad(failed); return;
       }
       shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); nav(`/teacher/photos${date && date !== today ? `?date=${date}` : ""}`, { replace: true }); onClose(); /* 12/23 올린 뒤엔 사진 화면(집)으로, 확인은 거기서 */ } });
   };

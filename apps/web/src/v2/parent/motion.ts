@@ -35,7 +35,8 @@ export function useSheetClose(onClose: () => void, ms = 240) {
 }
 
 /** 손잡이 끌어 닫기. 손가락과 1:1로 따라오고, 위로 당기면 고무줄처럼 버틴다 */
-export function useDragDismiss(close: () => void) {
+/** close가 false를 돌려주면(쓰던 글이 있어 묻는 창을 띄운 경우) 내리지 않고 제자리로 돌아온다 */
+export function useDragDismiss(close: () => void | boolean) {
   const panel = useRef<HTMLElement | null>(null);
   const st = useRef<{ y0: number; hist: { y: number; t: number }[]; id: number } | null>(null);
   const set = (dy: number, anim: boolean) => {
@@ -68,9 +69,9 @@ export function useDragDismiss(close: () => void) {
     const h = panel.current?.offsetHeight ?? 400;
     if (dy > 8 && (dy > h * 0.3 || v > 0.5)) {
       /* 지금 자리에서 이어서 끝까지 내려간다(처음부터 다시 움직이지 않게) */
+      if (close() === false) { set(0, true); return; }
       const el = panel.current;
       if (el) { el.style.transition = ""; el.style.transform = "translateY(100%)"; }
-      close();
     } else set(0, true);
   };
   return { panel, grab: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } };
