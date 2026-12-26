@@ -281,6 +281,63 @@ def test_edited_text_drops_prefilled_values_it_no_longer_says(tour, planner):
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
+@pytest.mark.parametrize("dose", ["2.5ml", "15ml"])
+def test_edited_dose_does_not_keep_the_old_number_inside_it(tour, planner, dose):
+    """글을 5ml→2.5ml로 고쳐도 '5ml'가 글자 일부로 남아 있어 예전 양이 선생님께 가던 것"""
+    page, _ = tour
+    planner.plans["[TEST]"] = {"look": [], "send": {"type": "medication", "date": None, "care": {"medication_name": "해열제", "medication_dose": "5ml"}}, "risk_level": "normal"}
+    posts = []
+    page.on("request", lambda r: posts.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 해열제 5ml 먹여 주세요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    assert card.get_by_label("양", exact=True).input_value() == "5ml"
+    card.get_by_label("선생님께 보낼 말").fill(f"[TEST] 해열제 {dose} 먹여 주세요")
+    assert card.get_by_label("양", exact=True).input_value() == ""
+    card.get_by_role("button", name="선생님께 보내기").click()
+    card.wait_for(state="detached")
+    assert posts[0]["medication_name"] == "해열제" and "medication_dose" not in posts[0], posts
+
+
+def test_picked_guardian_stays_visible_after_editing_the_text(tour, planner, client, parent):
+    """등록된 분을 누른 뒤 글을 고치면 이름 칸은 비는데 등록 보호자 번호만 숨어서 가던 것. 누른 이름은 칸에 남고, 이름을 바꾸면 번호도 빠진다"""
+    page, _ = tour
+    name = client.get(f"{BASE}/children/{seed.CHILD}/pickup-guardians", headers=parent).json()["items"][0]["display_name"]
+    planner.plans["[TEST]"] = {"look": [], "send": {"type": "pickup", "date": None, "care": {"pickup_name": name}}, "risk_level": "normal"}
+    posts = []
+    page.on("request", lambda r: posts.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
+    for typed in (None, "박민수"):
+        page.goto("http://localhost/parent/buddy")
+        say(page, f"[TEST] {name} 23:59에 데리러 가요")
+        card = page.get_by_role("region", name="보내기 전에 확인")
+        card.get_by_role("group", name="오는 분 고르기").get_by_role("button", name=name).click()
+        card.get_by_label("선생님께 보낼 말").fill("[TEST] 삼촌 박민수가 23:59에 데리러 가요")
+        box = card.get_by_label("오는 분", exact=True)
+        assert box.input_value() == name
+        if typed:
+            box.fill(typed)
+        card.get_by_role("button", name="선생님께 보내기").click()
+        card.wait_for(state="detached")
+    assert posts[0]["pickup_name"] == name and posts[0]["pickup_guardian_id"], posts
+    assert posts[1]["pickup_name"] == "박민수" and "pickup_guardian_id" not in posts[1], posts
+
+
+def test_changing_tomorrow_to_today_still_asks_about_a_past_time(tour, planner):
+    """'내일'을 '오늘'로 고치면 처음 읽은 날(내일)로 판단해 지난 시각을 되묻지 않던 것"""
+    page, _ = tour
+    from datetime import timedelta
+    from app.core.parent_ask import kst_today
+    planner.plans["데리러"] = {"look": [], "send": {"type": "pickup", "date": (kst_today() + timedelta(days=1)).isoformat()}, "risk_level": "normal"}
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 내일 할머니가 00:01에 데리러 가요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.get_by_label("선생님께 보낼 말").fill("[TEST] 오늘 할머니가 00:01에 데리러 가요")
+    card.get_by_role("button", name="선생님께 보내기").click()
+    card.get_by_text("벌써 지난 시각이에요").wait_for()
+    card.get_by_role("button", name="선생님께 보내기").click()
+    card.wait_for(state="detached")
+
+
 def test_past_pickup_time_is_asked_once_before_sending(tour, planner):
     """이미 지난 시각("10시에" 11:48)이 아무 말 없이 접수되던 것. 한 번 되묻고, 한 번 더 누르면 그대로 보낸다"""
     page, seen = tour
@@ -332,6 +389,23 @@ def test_returned_medication_stays_on_home_with_the_reason(tour, client, parent,
     tile.get_by_text("투약의뢰서가 있어야 발라 줄 수 있어요").wait_for()
     assert "오늘 투약 요청이 없어요" not in tile.inner_text()
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_returned_medication_does_not_hide_the_one_given_today(tour, client, parent, teacher):
+    """돌려보낸 투약이 있으면 같은 날 다시 부탁해 먹인 투약이 홈 투약 칸에서 사라지던 것. 나중에 부탁한 것부터 둘 다 보인다"""
+    for name, steps in (("돌려보낸 약", ["reject"]), ("먹인 약", ["confirm", "complete"])):
+        rid = client.post(f"{BASE}/requests", headers=parent, json={"client_request_id": f"test-buddy-{steps[0]}", "type": "medication", "child_id": str(seed.CHILD),
+                          "body": f"[TEST] {name}", "medication_name": name, "medication_dose": "5ml", "medication_time": "점심 뒤"}).json()["request"]["id"]
+        for step in steps:
+            version = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]["version"]
+            done = client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher,
+                               json={"decision": step, "version": version, **({"reason_text": "[TEST] 의뢰서가 필요해요"} if step == "reject" else {})})
+            assert done.status_code == 200, done.text
+    page, _ = tour
+    page.goto("http://localhost/parent")
+    lines = page.locator(".tile", has_text="투약").locator(".tile-line")
+    lines.get_by_text("[TEST] 의뢰서가 필요해요").wait_for()
+    assert [("먹인 약" in t, "돌려보낸 약" in t) for t in lines.all_inner_texts()] == [(True, False), (False, True)], lines.all_inner_texts()
 
 
 def test_continuing_a_finished_medication_lets_ai_decide_the_kind(tour, planner):

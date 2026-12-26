@@ -18,6 +18,7 @@ import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
 import { BUDDY, md, useChild, useNotesOn } from "./data";
 import { dayName, Found, type Plan, type What } from "./BuddyFound";
+import { quoted } from "./quoted";
 
 type Kind = RequestType | "reply";
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
@@ -262,7 +263,7 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
   const [typed, setTyped] = useState<CareInput>({});
   const care: CareInput = useMemo(() => {
     /* AI 계획이 글에서 글자 그대로 옮긴 약·양·오는 분(fill). 보내면 선생님이 받는 값과 같다. AI를 못 썼으면 아래 대역만 */
-    const c: CareInput = Object.fromEntries(Object.entries(fill ?? {}).filter(([, v]) => v && body.includes(String(v)))) as CareInput;
+    const c: CareInput = Object.fromEntries(Object.entries(fill ?? {}).filter(([, v]) => v && quoted(v, body))) as CareInput;
     if (first === "pickup") {
       /* 낱말 대역은 AI가 읽지 못했을 때만. "엄마 친구가"를 엄마로 채우면 등록된 분으로 넘어가서, 오는 분으로 바로 쓴 말("엄마가")이 하나일 때만 채운다 */
       const rel = fill ? [] : ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].filter((w) => new RegExp(`(^|\\s)${w}(가|이|께서)`).test(body));
@@ -273,7 +274,8 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
     if (first === "medication" && said && !c.medication_time) c.medication_time = said;
     return { ...c, ...typed };
   }, [body, fill, first, said, typed]);
-  const setCare = (f: (c: CareInput) => CareInput) => setTyped((t) => { const next = f(care); return { ...t, ...Object.fromEntries(Object.entries(next).filter(([k, v]) => care[k as keyof CareInput] !== v)) }; });
+  /* 누르거나 쓴 칸은 미리 채운 값과 같아도 보호자가 정한 값으로 남긴다. 오는 분의 이름과 등록 번호는 늘 같이 바뀐다(이름은 비고 번호만 숨어서 가지 않게) */
+  const setCare = (v: CareInput) => setTyped((t) => ({ ...t, ...v }));
   /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고 보낸다. 글에 '화상'이라고 썼으면 미리 골라 둔다 */
   const [mode, setMode] = useState<"in_person" | "video">(() => (firstBody.includes("화상") ? "video" : "in_person"));
   const pickMode = kind === "consultation" && SHOW_OPTIONAL_FEATURES;
@@ -299,9 +301,10 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
       const t = toHHMM(fields.pickup_time);
       if (!t) return setErr("귀가 시간은 16:30처럼 적어 주세요.");
       fields.pickup_time = t;
-      /* 오늘 일인데 벌써 지난 시각이면 한 번 되묻는다(11:48에 "10시에 데리러 갈게요"가 그대로 접수됐다). 한 번 더 누르면 그대로 보낸다 */
-      const past = (!date || date === kstDate(0)) && (clockMinutes(t) ?? 24 * 60) < kstMinutes();
-      if (past && pastOk !== t) { setPastOk(t); return setErr(`${t}은 벌써 지난 시각이에요. 맞으면 한 번 더 눌러 주세요. 아니면 시간을 고쳐 주세요.`); }
+      /* 오늘 일인데 벌써 지난 시각이면 한 번 되묻는다(11:48에 "10시에 데리러 갈게요"가 그대로 접수됐다). 한 번 더 누르면 그대로 보낸다.
+         글을 고쳤으면(when이 비면) 서버가 할 날을 다시 읽어 오늘일 수 있으니 같이 묻는다 */
+      const past = (!when || when === kstDate(0)) && (clockMinutes(t) ?? 24 * 60) < kstMinutes();
+      if (past && pastOk !== t) { setPastOk(t); return setErr(`${date && !when ? "오늘이면 " : ""}${t}은 벌써 지난 시각이에요. 맞으면 한 번 더 눌러 주세요. 아니면 시간을 고쳐 주세요.`); }
     }
     /* 칸만 채우고 보낼 말을 비워 두면 칸 내용으로 보낼 말을 만든다 */
     const text = body.trim() || (CARE[kind] ?? []).map((f) => fields[f.key]).filter(Boolean).join(" · ");
@@ -336,7 +339,7 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
           const quick = f.key === "pickup_name" ? guardians.map((g) => g.display_name) : QUICK[f.key] ?? [];
           return (
             <Fragment key={f.key}><dt>{f.label}</dt><dd>
-              <input value={care[f.key] ?? ""} onChange={(e) => setCare((c) => ({ ...c, [f.key]: e.target.value, ...(f.key === "pickup_name" ? { pickup_guardian_id: guardians.find((g) => g.display_name === e.target.value.trim())?.id } : {}) }))} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
+              <input value={care[f.key] ?? ""} onChange={(e) => setCare({ [f.key]: e.target.value, ...(f.key === "pickup_name" ? { pickup_guardian_id: guardians.find((g) => g.display_name === e.target.value.trim())?.id } : {}) })} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
               {f.key === "pickup_time" && (care.pickup_time?.trim() ? <TimeRead raw={care.pickup_time} /> : unread && <p className="small" style={{ margin: "4px 0 0" }}>몇 시인지 적어 주세요</p>)}
               {/* 글에서 읽은 이름·관계("엄마 친구가"의 엄마)로는 등록된 분으로 보지 않는다. 보호자가 이름을 누르거나 똑같이 적었을 때만 pickup_guardian_id를 보낸다 */}
               {f.key === "pickup_name" && guardians.length > 0 && !care.pickup_guardian_id && <p className="small" style={{ margin: "4px 0 0" }}>등록된 보호자가 오시면 이름을 눌러 주세요</p>}
@@ -344,7 +347,7 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
                 <span className="qchips" role="group" aria-label={`${f.label} 고르기`}>
                   {quick.map((v) => { const on = care[f.key] === v && (f.key !== "pickup_name" || !!care.pickup_guardian_id); return (
                     <button key={v} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on}
-                      onClick={() => setCare((c) => ({ ...c, [f.key]: on ? "" : v, ...(f.key === "pickup_name" ? { pickup_guardian_id: on ? undefined : guardians.find((g) => g.display_name === v)?.id } : {}) }))}>{v}</button>
+                      onClick={() => setCare({ [f.key]: on ? "" : v, ...(f.key === "pickup_name" ? { pickup_guardian_id: on ? undefined : guardians.find((g) => g.display_name === v)?.id } : {}) })}>{v}</button>
                   ); })}
                 </span>
               )}

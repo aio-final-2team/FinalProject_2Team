@@ -12,7 +12,7 @@ import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
 import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
-import { useChild, useTodayRequests, when } from "./data";
+import { isOpen, useChild, useTodayRequests, when } from "./data";
 import { BState } from "./BState";
 
 export type StatusKind = "me" | "wait" | "done" | "off";
@@ -93,8 +93,8 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
     /* 선생님이 돌려보낸 것(반려)은 끝난 것처럼 지우지 않고 까닭과 함께 남긴다. 보호자가 취소한 것만 뺀다 */
     const returned = (r: RequestSummary) => r.status === "rejected" && term(r.status_label) !== "취소함";
     const list = items.filter((r) => r.type === type && (!ENDED.has(r.status) || returned(r)) && (r.care_date ? r.care_date === kstDate(0) : r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
-    const active = list.filter((r) => r.status !== "completed");
-    return active.length ? active : list;
+    /* 끝난 것은 아직 할 일이 남았을 때만 뺀다. 돌려보낸 것만 있으면 오늘 먹인 투약·끝난 하원도 같이 보인다 */
+    return list.some(isOpen) ? list.filter((r) => r.status !== "completed") : list;
   };
   const groups = new Map<string, RequestSummary[]>();
   for (const r of acts) { const k = `${r.type}|${r.next_action}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
