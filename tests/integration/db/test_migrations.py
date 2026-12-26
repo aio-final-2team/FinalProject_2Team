@@ -23,9 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0069"
-# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 70, "triggers": 4, "foreign_keys": 159, "columns": 690}
+HEAD_REVISION = "0070"
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 71, "triggers": 4, "foreign_keys": 162, "columns": 699}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
 
@@ -1141,6 +1141,28 @@ def test_0069_already_sent_photos_keep_only_children_seen_in_faces(seeded_db, al
     assert saved == {ids["sent"]: [seed.CHILD], ids["ready"]: None, ids["faceless"]: None}
     command.downgrade(alembic_config, "0068")
     command.upgrade(alembic_config, "head")
+
+
+def test_0070_org_events_constraints_and_downgrade_drops_only_the_table(seeded_db, alembic_config):
+    """[TEST] 원 일정은 같은 원의 자료·사람으로만, 같은 자료·날짜·이름은 하나만 둬요. 되돌리면 이 표만 빠져요."""
+    insert = text("INSERT INTO org_events(org_id,document_id,title,date,end_date,confirmed_by) "
+                  "VALUES (:org,:doc,:title,:day,:end,:who)")
+    with seeded_db.begin() as c:
+        doc = c.scalar(text("SELECT min(id::text)::uuid FROM documents WHERE org_id=:org"), {"org": seed.ORG})
+        ok = {"org": seed.ORG, "doc": doc, "title": "[TEST] 행사", "day": "2026-12-18", "end": None, "who": seed.DIRECTOR}
+        c.execute(insert, ok)
+        for bad in ({}, {"title": " "}, {"day": "2026-12-19", "end": "2026-12-18"},
+                    {"day": "2026-12-19", "doc": uuid4()}, {"day": "2026-12-19", "who": uuid4()}):
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(insert, ok | bad)
+        documents = c.scalar(text("SELECT count(*) FROM documents"))
+    command.downgrade(alembic_config, "0069")
+    with seeded_db.connect() as c:
+        assert c.scalar(text("SELECT to_regclass('public.org_events')")) is None
+        assert c.scalar(text("SELECT count(*) FROM documents")) == documents
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
 
 
 def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config, monkeypatch):

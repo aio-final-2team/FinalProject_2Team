@@ -31,7 +31,7 @@ from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
 
 from . import conflicts, embedding
-from .calendar import sync_reminders
+from .calendar import carry_events, sync_reminders
 from .conflicts import find_conflicts
 from .parsing import NO_HEADING_LOCATION, Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
 
@@ -61,10 +61,14 @@ def _row(connection, org_id, document_id):
 
 
 def in_scope(user, document_id):
-    """교직원 자료 상세 범위: 원장은 같은 기관 전체, 담임은 원 전체 자료와 지금 담당 반 자료(API 3.x ⑤)."""
+    """자료 상세 범위: 원장은 같은 기관 전체, 담임은 원 전체 자료와 지금 담당 반 자료(API 3.x ⑤).
+    학부모는 원 일정 출처를 열 때만 와요: 사용 중인 보호자용 자료 중 원 전체·아이 반 자료만 봐요."""
+    from app.core.calendar import _classes, _sees
+
     with transaction() as connection:
         row = _row(connection, user.org_id, document_id)
         allowed = row is not None and (
+            (row["status"] == "active" and _sees(user, row, _classes(user))) if user.role == "parent" else
             user.role == "director" or not row["classroom_ids"]
             or any(scope._classroom(connection, user, c) for c in row["classroom_ids"]))
     return scope._checked(user, row, allowed, "document", document_id)
@@ -370,6 +374,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                     connection.execute(text(sql + " AND status='active' RETURNING id"), params).scalar_one()
                 else:
                     connection.execute(text(sql), params)
+                carry_events(connection, row["org_id"], supersedes, parsed)
             if status == "active" and refresh:
                 sync_reminders(connection, row["org_id"], [*others, parsed])
             version = connection.scalar(text("""

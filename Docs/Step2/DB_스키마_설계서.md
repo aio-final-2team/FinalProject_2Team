@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.54 · 2026-12-24 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.57 · 2026-12-24 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -2271,6 +2271,23 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 - 만료된 행은 회전할 때 100개씩 지워요. 탈퇴(계정·소속), 원 삭제(`purge_org`), QA 초기화(`DELETE_ORDER`의 `users` 앞)에서 함께 지워요.
 - 0064 downgrade는 표를 지워요. 이미 받은 토큰은 서명과 판 검사로만 이어져 그대로 쓸 수 있어요.
 
+## 확인한 원 일정 (0070)
+
+학부모 원 일정에는 선생님·원장이 자료를 보고 확인한 일정만 가고, 원이 쉬는 날(휴원·방학)도 이 표에서 정해요. 표 추가만이라 무중단으로 올릴 수 있어요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `id` | uuid | PK | 확인한 일정 |
+| `org_id` | uuid | NOT NULL, FK `organizations` ON DELETE CASCADE | 원 |
+| `document_id` | uuid | NOT NULL, FK `(documents.id, org_id)` ON DELETE CASCADE | 일정이 나온 통신문·자료. 학부모가 누르면 이 원문을 열어요 |
+| `title` | text | NOT NULL, 1~100자 | 일정 이름 |
+| `date`, `end_date` | date | `end_date`는 NULL 또는 `date` 이상 | 시작일·끝날(하루면 NULL) |
+| `closed` | boolean | NOT NULL DEFAULT false | 원이 쉬는 날(휴원·방학) |
+| `confirmed_by`, `confirmed_at` | uuid, timestamptz | NOT NULL, FK `(users.id, org_id)` | 확인한 선생님·원장과 시각 |
+
+- 같은 자료·날짜·이름은 한 줄이에요(UNIQUE). 다시 확인하면 끝날·쉬는 날만 고쳐요.
+- 원 삭제·QA 초기화(`DELETE_ORDER`의 `document_classrooms` 앞)에서 함께 지워요.
+
 ## 휴대폰 알림 기기 (0065)
 
 앱이 꺼져 있어도 앱 안 알림을 안드로이드 폰에 띄우려고, 폰이 받은 FCM 토큰을 `push_devices`에 두고 알림에 `pushed_at` 칸 하나를 더해요. 표·칸 추가만이라 무중단으로 올릴 수 있어요.
@@ -2348,6 +2365,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.54 | 2026-12-24 | [제안] 0066에서 알림 종류 넷(`consultation_starting`·`class_photo_published`·`join_approved`·`care_handled`)과 알림 대상 `child`를 더해요. 표·열 수는 그대로예요(표 69·FK 156·컬럼 677). head가 0066이 돼요 | 태웅 |
 | v0.55 | 2026-12-24 | [제안] 0068에서 버스 노선 시간표 `bus_schedules`(1표·8열·FK 2)와 `bus_runs`의 `schedule_id`·`service_date`·`progress`(3열·FK 1)를 더해요(표 70·FK 159·컬럼 689). head가 0068이 돼요 | 태웅 |
 | v0.56 | 2026-12-24 | [제안] 0069에서 `class_photos.sent_audience`(보낼 때 정한 받는 아이, 1열)를 더해요. 이미 보낸 사진은 얼굴로 나온 아이로 채워요(표 70·FK 159·컬럼 690). head가 0069가 돼요 | 태웅 |
+| v0.57 | 2026-12-24 | [제안] 0070에서 선생님·원장이 확인한 원 일정 표 `org_events`(1표·9열·FK 3)를 더해요. 학부모 원 일정과 원 쉬는 날(휴원·방학)은 이 표만 읽어요(표 71·FK 162·컬럼 699). head가 0070이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

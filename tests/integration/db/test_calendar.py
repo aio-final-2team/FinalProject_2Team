@@ -12,4 +12,4 @@ def test_calendar_empty_database_does_not_call_embedding(seeded_db, monkeypatch)
         raise AssertionError("[TEST] 일정 조회에서 임베딩을 호출했어요")
 
     monkeypatch.setattr(embedding, "embed", unexpected)
-    assert calendar.listing(users.get_user(seed.PARENT), date(2025, 1, 1), date(2025, 1, 1)) == {"items": []}
+    assert calendar.listing(users.get_user(seed.PARENT), date(2025, 1, 1), date(2025, 1, 1)) == {"items": [], "closed_days": []}
