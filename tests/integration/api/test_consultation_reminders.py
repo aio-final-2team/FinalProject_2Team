@@ -239,8 +239,8 @@ def test_extended_delay_replaces_old_alternatives_once(reminders, old_status):
     assert sweep(now+timedelta(minutes=3)) == 0
     rows = [n for n in notices(reminders) if n["request_id"] == target]
     assert len(rows) == 4
-    assert all("11/16 15:00~15:30" in n["body"] for n in rows[:2])
-    assert all("11/16 15:00~15:30" not in n["body"] for n in rows[2:])
+    assert all("11월 16일 (월) 15:00~15:30" in n["body"] for n in rows[:2])
+    assert all("11월 16일 (월) 15:00~15:30" not in n["body"] for n in rows[2:])
     assert all(n["status"] == ("held" if old_status == "pending" else "sent") for n in rows[:2])
     if reminders.engine:
         with reminders.engine.connect() as c:

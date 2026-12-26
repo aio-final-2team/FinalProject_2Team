@@ -97,7 +97,7 @@ def test_schedule_and_memo(instruction, seeded_db, db_client):
         rows = db_client.get(BASE + "/staff/reviews", headers=auth(actor)).json()["items"]
         return {r["kind"]: r["reason"] for r in rows if r["target"]["source_id"] == key}
     got = reviews(seed.TEACHER)
-    assert str(day) in got["consult_slots"] and "관찰" in got["director_report"]
+    assert f"{day.month}월 {day.day}일" in got["consult_slots"] and "관찰" in got["director_report"]  # 화면과 같은 날짜 꼴
     assert "director_report" not in reviews(seed.DIRECTOR)
     assert not reviews(seed.TEACHER_OTHER)
     with seeded_db.begin() as conn:

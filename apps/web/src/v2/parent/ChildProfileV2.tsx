@@ -1,10 +1,12 @@
 /* 학부모 v2 · 아이 앨범(프로필형). 12/22 성주: 아이 사진·성장 앨범은 인스타 프로필처럼 따로, 선생님에게 받은 내 아이 사진을 쉽게 올리기.
-   사진은 선생님이 얼굴을 확인한 내 아이 사진(useAlbum + child_id). 올리기는 우리 반에만(다른 아이 얼굴이 반 밖으로 나가지 않게).
+   사진은 선생님이 얼굴을 확인한 내 아이 사진(useAlbum + child_id)과, 선생님이 가정에 보낸 반 사진(/class-photos, 12/24 QA P2).
+   반 사진 응답에는 아이 ID가 없고 반 ID만 있어서 고른 아이의 반 것만 보인다(같은 반 형제는 함께 보임). 올리기는 우리 반에만(다른 아이 얼굴이 반 밖으로 나가지 않게).
    사진은 원본 비율이 다 보이게(contain). 새 API 없음: 받은 사진 파일을 그대로 글쓰기에 붙인다. */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "@/api/client";
+import { useFamilyClassPhotos } from "@/api/classPhotos";
 import { useConsents } from "@/api/consents";
 import { MAX_PHOTOS, useAlbum, type Photo } from "@/api/feed";
 import { kstDate, kstDay } from "@/api/staff";
@@ -28,7 +30,16 @@ export default function ChildProfileV2() {
   const qc = useQueryClient();
   const lane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
   const album = useAlbum(lane, child?.id);
-  const photos = useMemo(() => (album.data ?? []).filter((p) => !p.media_type || p.media_type.startsWith("image/")), [album.data]);
+  const sent = useFamilyClassPhotos();
+  const photos = useMemo(() => {
+    const mine = (album.data ?? []).filter((p) => !p.media_type || p.media_type.startsWith("image/"));
+    /* 선생님이 보낸 사진은 찍은 날 기준으로 같은 칸에 섞는다 */
+    const fromTeacher: Photo[] = (sent.data ?? [])
+      .filter((p) => (!p.classroom_id || p.classroom_id === child?.classroom_id) && (!p.media_type || p.media_type.startsWith("image/")))
+      .map((p) => ({ ...p, post_id: "", created_at: `${p.taken_on}T09:00:00+09:00` }));
+    const seen = new Set(mine.map((p) => p.id));
+    return [...mine, ...fromTeacher.filter((p) => !seen.has(p.id))].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+  }, [album.data, sent.data, child?.classroom_id]);
   const [tab, setTab] = useState<"photo" | "video">("photo");
   const [m, setM] = useState<string>("all");
   const [selecting, setSelecting] = useState(false);
@@ -70,7 +81,7 @@ export default function ChildProfileV2() {
     <>
       <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 2 }}>
         <div className="between">
-          <Link className="back" to="/parent/feed">{Ic.back}소식과 사진</Link>
+          <Link className="back" to="/parent/feed">{Ic.back}피드</Link>
           {tab === "photo" && photos.length > 0 && (
             <button type="button" className="textbtn" onClick={() => { setSelecting((v) => !v); setSel([]); }}>{selecting ? "취소" : "골라서 올리기"}</button>
           )}

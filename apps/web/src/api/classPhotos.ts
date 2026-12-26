@@ -5,13 +5,13 @@ import type { ActivityItem, ActivitySource } from "@/domain/notes";
 
 export type PhotoFace = { id: string; box: number[]; det?: number; decided_by?: string | null; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
 export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready" | "published" | "removed" | "failed"; file_url: string; faces: PhotoFace[] };
-export type FamilyClassPhoto = { id: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
+export type FamilyClassPhoto = { id: string; classroom_id?: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
 export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[]; no_children?: string[] };
 export type SuggestedActivity = Omit<ActivityItem, "sources"> & { sources: Exclude<ActivitySource, "teacher">[] };
 export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[]; skipped_photos: { photo_id: string; reason: string }[]; skipped_photo_count: number };
 
-/** 올린 장 수와 못 올린 사진(원래 파일 이름·까닭) */
-export type PhotoUpload = { sent: number; failed: { name: string; problem: string }[] };
+/** 올린 장 수와 못 올린 사진(고른 파일·원래 이름·까닭). 폰에서 바로 찍으면 이름이 모두 image.jpg일 수 있어 file로 가린다 */
+export type PhotoUpload = { sent: number; failed: { file: File; name: string; problem: string }[] };
 
 /** 담임이 별도로 공개한 반 사진. 서버가 보호자 권한으로 볼 수 있는 사진만 돌려준다. */
 export function useFamilyClassPhotos(enabled = true) {
@@ -26,25 +26,26 @@ export function useClassPhotos(cid: string, date: string) {
   const day = useQuery({ queryKey: key, enabled: !!cid, retry: false,
     queryFn: () => api<PhotoDay>(`${path}?taken_on=${date}`),
     refetchInterval: (q) => q.state.data?.items.some(p => p.status === "processing") ? 2500 : false });
-  /* 서버는 묶음 하나가 깨지면 전부 안 받고 그 파일 이름을 알려 준다(details.filename). 그 사진만 빼고 나머지를 다시 보낸다 */
+  /* 서버는 묶음 하나가 깨지면 전부 안 받고 그 파일 이름을 알려 준다(details.filename). 그 사진만 빼고 나머지를 다시 보낸다.
+     이름이 같은 사진이 섞여도 어느 것인지 알 수 있게 보낼 때만 앞에 번호를 붙인다 */
   const upload = useMutation({ mutationFn: async (files: File[]): Promise<PhotoUpload> => {
     const failed: PhotoUpload["failed"] = [];
-    let ready: [File, File][] = [];
-    for (const file of files) {
-      try { ready.push([file, (await fitPhotos([file]))[0]]); }
-      catch (e) { if (!(e instanceof PhotoFileError)) throw e; failed.push({ name: file.name, problem: "올릴 수 있는 크기로 줄이지 못했어요." }); }
+    let ready: { file: File; fit: File; as: string }[] = [];
+    for (const [i, file] of files.entries()) {
+      try { const [fit] = await fitPhotos([file]); ready.push({ file, fit, as: `${i + 1}_${fit.name}` }); }
+      catch (e) { if (!(e instanceof PhotoFileError)) throw e; failed.push({ file, name: file.name, problem: "올릴 수 있는 크기로 줄이지 못했어요." }); }
     }
     while (ready.length) {
       const body = new FormData();
-      ready.forEach(([, file]) => body.append("files", file));
+      ready.forEach((x) => body.append("files", x.fit, x.as));
       try {
         await api(`${path}?taken_on=${date}`, { method: "POST", body, signal: AbortSignal.timeout(UPLOAD_MS) });
         return { sent: ready.length, failed };
       } catch (e) {
         const d = (e instanceof ApiError && e.status === 422 ? e.details : undefined) as { filename?: unknown; problem?: unknown } | undefined;
-        const bad = ready.findIndex(([, file]) => file.name === d?.filename);
+        const bad = ready.findIndex((x) => x.as === d?.filename);
         if (bad < 0) throw e;
-        failed.push({ name: ready[bad][0].name, problem: typeof d?.problem === "string" ? d.problem : "" });
+        failed.push({ file: ready[bad].file, name: ready[bad].file.name, problem: typeof d?.problem === "string" ? d.problem : "" });
         ready = ready.filter((_, i) => i !== bad);
       }
     }

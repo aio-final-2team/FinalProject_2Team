@@ -210,7 +210,7 @@ def test_linking_word_left_out_of_quotes_keeps_a_sensitive_split(private):
     if not private:
         assert len(pieces) == 1 and "child_info" not in whole
         return
-    assert [body[slice(*span)] for _, span, _ in pieces] == [first, f" 그리고 {second} 감사합니다"]
+    assert [body[slice(*span)] for _, span, _ in pieces] == [f"{first} 그리고", f" {second} 감사합니다"]
     assert [fields.get("child_info") for _, _, fields in pieces] == ["medication", None]
 
 
