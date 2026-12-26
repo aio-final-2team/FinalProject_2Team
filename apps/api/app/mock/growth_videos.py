@@ -29,6 +29,10 @@ class Videos:
         return next((dict(r) for r in store.state().growth_videos.values()
                      if r["child_id"] == self.child["id"] and r["status"] in ("queued", "running")), None)
 
+    def latest(self):
+        rows = [r for r in store.state().growth_videos.values() if r["child_id"] == self.child["id"]]
+        return dict(max(rows, key=lambda r: (r["created_at"], str(r["id"])))) if rows else None
+
     def save(self, row):
         store.state().growth_videos[row["id"]] = dict(row)
 

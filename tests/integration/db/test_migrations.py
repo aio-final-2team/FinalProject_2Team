@@ -23,9 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0068"
-# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 70, "triggers": 4, "foreign_keys": 159, "columns": 689}
+HEAD_REVISION = "0069"
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 70, "triggers": 4, "foreign_keys": 159, "columns": 690}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
 
@@ -1117,6 +1117,30 @@ def test_0068_bus_schedules_constraints_and_downgrade_keeps_runs(seeded_db, alem
     with seeded_db.connect() as c:
         assert dict(catalog(c)) == HEAD_CATALOG
         assert c.scalar(text("SELECT schedule_id FROM bus_runs WHERE id=:id"), {"id": run}) is None
+
+
+def test_0069_already_sent_photos_keep_only_children_seen_in_faces(seeded_db, alembic_config):
+    """[TEST] 이미 보낸 사진은 그때 규칙(얼굴로 나온 아이만)으로 채워서, 머지해도 받는 집이 넓어지지 않아요(영민 #767)."""
+    command.downgrade(alembic_config, "0068")
+    ids = {}
+    with seeded_db.begin() as c:
+        for name, status, children in (("sent", "published", (seed.CHILD, None)), ("ready", "ready", (seed.CHILD, None)),
+                                       ("faceless", "published", ())):
+            ids[name] = c.scalar(text("""INSERT INTO class_photos(org_id,classroom_id,uploaded_by,taken_on,storage_path,
+                media_type,size_bytes,sha256,status) VALUES (:org,:room,:teacher,'2026-12-01',:path,'image/jpeg',1,:sha,:status)
+                RETURNING id"""), {"org": seed.ORG, "room": seed.CLASS_STAR, "teacher": seed.TEACHER,
+                                   "path": f"[TEST]-{name}.jpg", "sha": "0" * 64, "status": status})
+            for child in children:  # 하늘 + 아무도 정하지 않은 모르는 얼굴
+                c.execute(text("""INSERT INTO class_photo_faces(org_id,photo_id,box,det,decision,child_id)
+                    VALUES (:org,:photo,'[0,0,1,1]',1,:decision,:child)"""),
+                    {"org": seed.ORG, "photo": ids[name], "decision": "auto" if child else "unknown", "child": child})
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        saved = dict(c.execute(text("SELECT id,sent_audience FROM class_photos WHERE id=ANY(:ids)"),
+                               {"ids": list(ids.values())}).all())
+    assert saved == {ids["sent"]: [seed.CHILD], ids["ready"]: None, ids["faceless"]: None}
+    command.downgrade(alembic_config, "0068")
+    command.upgrade(alembic_config, "head")
 
 
 def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config, monkeypatch):

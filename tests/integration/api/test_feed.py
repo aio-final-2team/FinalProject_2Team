@@ -805,6 +805,16 @@ def test_growth_video_permissions_minimum_and_recent_twelve_in_time_order(client
     err(client.post(VIDEO_CREATE, headers=parent), 403, "FORBIDDEN")
 
 
+def test_growth_video_made_before_comes_back_for_the_child(client, parent, parent_other, video_queue, feed_backend):
+    """[TEST] 화면을 나갔다 와도(다른 기기·새 창) 이미 만든 영상을 다시 찾아요. 다른 집은 못 봐요."""
+    made_before = f"{BASE}/children/{seed.CHILD}/growth-videos"
+    assert client.get(made_before, headers=parent).json() == {"items": []}
+    post(client, parent, tags=[[seed.CHILD]] * 3)
+    made = client.post(VIDEO_CREATE, headers=parent).json()
+    assert [v["id"] for v in client.get(made_before, headers=parent).json()["items"]] == [made["id"]]
+    err(client.get(made_before, headers=parent_other), 403, "FORBIDDEN")
+
+
 def test_growth_video_concurrent_reuse_worker_dispatch_and_broker_failure(client, parent, video_queue,
                                                                        feed_backend, monkeypatch):
     from app import worker
