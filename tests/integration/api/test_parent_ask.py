@@ -69,13 +69,13 @@ def test_model_failure_and_missing_consent_fall_back_to_rule_without_hiding_it(c
 def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
     plan = parent_ask.validate({"look": [{"what": "medication"}], "send": {"type": "pickup", "date": "2026-12-25"}}, TODAY)
     assert plan["look"] == [{"what": "medication", "from": "2026-12-24", "to": "2026-12-24"}]
-    assert plan["send"] == {"type": "pickup", "date": "2026-12-25"}
+    assert plan["send"] == {"type": "pickup", "date": "2026-12-25", "care": {}}
     hurt = parent_ask.validate({"look": [{"what": "child_day"}], "send": None, "risk_level": "normal"}, TODAY, text="[TEST] 원에서 넘어져서 피가 났대요")
     assert hurt["send"] == {"type": "inquiry", "date": None} and hurt["risk_level"] == "urgent" and hurt["look"] == []
     odd = parent_ask.validate({"look": [{"what": "secrets"}, "x"], "send": {"type": "refund", "date": "2026-12-25"}, "risk_level": "bad"}, TODAY)
     assert odd == {"source": "ai", "look": [], "send": None, "risk_level": "normal"}
     far = parent_ask.validate({"send": {"type": "pickup", "date": "2027-06-01"}}, TODAY)
-    assert far["send"] == {"type": "pickup", "date": None}
+    assert far["send"] == {"type": "pickup", "date": None, "care": {}}
 
 
 @pytest.mark.parametrize("what,start,end,opened,want", [
@@ -90,3 +90,75 @@ def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
 def test_ranges(what, start, end, opened, want):
     plan = parent_ask.validate({"look": [{"what": what, "from": start, "to": end}]}, TODAY, opened)
     assert (plan["look"][0]["from"], plan["look"][0]["to"]) == want
+
+
+def test_care_fields_for_the_card_only_when_written_as_is(client, parent, outside):
+    """확인 카드에 약·양·오는 분을 미리 채워요. 같은 계획 호출 하나로, 글에 글자 그대로 있는 값만(지어낸 값·잘린 양은 버림)"""
+    text = "[TEST] 오늘 4시반에 삼촌이 데리러 가요 이름 박민수 처음 가는거에요"
+    outside.answer = {"look": [], "send": {"type": "pickup", "date": "2026-12-24", "care": {"pickup_name": "박민수", "pickup_relation": "외삼촌"}},
+                      "risk_level": "normal"}
+    res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": text}).json()
+    assert res["send"]["care"]["pickup_name"] == "박민수" and res["send"]["care"]["pickup_relation"] is None, res
+    outside.answer = {"look": [], "send": {"type": "medication", "date": None, "care": {"medication_name": "시럽 빨간거", "medication_dose": "5ml",
+                      "medication_time": "낮잠 전에요"}}, "risk_level": "normal"}
+    res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 감기약 좀 먹여주세요 시럽 빨간거 2.5ml 낮잠 전에요"}).json()
+    assert res["send"]["care"] == {"medication_name": "시럽 빨간거", "medication_dose": None, "medication_time": "낮잠 전에요",
+                                   "pickup_name": None, "pickup_relation": None}, res
+    assert len(outside.sent) == 2  # 칸을 읽으려고 AI를 더 부르지 않아요
+    outside.answer = {"look": [], "send": {"type": "inquiry", "care": {"medication_name": "시럽"}}, "risk_level": "normal"}
+    assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 시럽 얘기 좀 여쭤봐 주세요"}).json()["send"]["care"] is None
+
+
+def test_follow_up_carries_the_range_the_screen_just_showed(client, parent, outside):
+    """"지난주 사진" 다음 "준비물은 뭐였어요"를 오늘로 찾던 것. AI가 이어 간다고 하고 글에 때가 없을 때만 앞 답의 기간을 옮겨요"""
+    last_week = [{"from": "2026-12-14", "to": "2026-12-20"}]
+    outside.answer = {"look": [{"what": "supplies", "from": None, "to": None}], "same_time": True, "send": None, "risk_level": "normal"}
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 준비물은 뭐였어요", "recent": ["[TEST] 지난주 사진 보여주세요"], "previous_look": last_week}
+    got = client.post(URL, json=body, headers=parent).json()["look"][0]
+    assert (got["from"], got["to"]) == ("2026-12-14", "2026-12-20"), got
+    # 글이 때를 말했으면(AI가 날을 냄) 이어 간다고 해도 글의 때가 먼저, 옮긴 기간도 날짜 선(지난 기록은 오늘까지)을 다시 거쳐요
+    own = parent_ask.validate({"look": [{"what": "meal", "from": "2026-12-24", "to": "2026-12-24"}], "same_time": True}, TODAY, previous=[(date(2026, 12, 14), date(2026, 12, 20))])
+    ahead = parent_ask.validate({"look": [{"what": "photos"}], "same_time": True}, TODAY, previous=[(date(2026, 12, 21), date(2026, 12, 27))])
+    alone = parent_ask.validate({"look": [{"what": "pickup"}], "same_time": False}, TODAY, previous=[(date(2026, 12, 14), date(2026, 12, 20))])
+    assert [(p["look"][0]["from"], p["look"][0]["to"]) for p in (own, ahead, alone)] == [
+        ("2026-12-24", "2026-12-24"), ("2026-12-21", "2026-12-24"), ("2026-12-24", "2026-12-24")]
+    assert client.post(URL, json={**body, "previous_look": [{"from": "2026-12-14", "to": "2026-12-20", "text": "x"}]}, headers=parent).status_code == 422
+
+
+def _calls(*steps):
+    """steps[i]는 i번째 호출이 기다릴 초와 낼 것(dict 또는 예외)이에요."""
+    import threading
+    import time
+    lock, seen = threading.Lock(), []
+
+    def call():
+        with lock:
+            i = len(seen)
+            seen.append(i)
+        wait, out = steps[i]
+        time.sleep(wait)
+        if isinstance(out, Exception):
+            raise out
+        return out
+    return call, seen
+
+
+def test_slow_first_call_is_overtaken_by_the_second_and_only_two_go_out():
+    import time
+    call, seen = _calls((2.0, {"n": 1}), (0.05, {"n": 2}))
+    t = time.monotonic()
+    assert parent_ask.first_answer(call, hedge_after=0.2, deadline=1.0) == {"n": 2}
+    assert time.monotonic() - t < 0.6 and seen == [0, 1]
+    call, seen = _calls((0.05, {"n": 1}), (0.05, {"n": 2}))
+    assert parent_ask.first_answer(call, hedge_after=0.2, deadline=1.0) == {"n": 1} and seen == [0]  # 빠르면 하나만
+
+
+def test_fast_failure_is_tried_once_more_and_no_answer_stops_at_the_deadline():
+    import time
+    call, seen = _calls((0, TimeoutError("[TEST]")), (0.05, {"n": 2}))
+    assert parent_ask.first_answer(call, hedge_after=0.5, deadline=1.0) == {"n": 2}
+    call, seen = _calls((2.0, {"n": 1}), (2.0, {"n": 2}))
+    t = time.monotonic()
+    with pytest.raises(TimeoutError):
+        parent_ask.first_answer(call, hedge_after=0.1, deadline=0.4)
+    assert time.monotonic() - t < 0.7 and seen == [0, 1]
