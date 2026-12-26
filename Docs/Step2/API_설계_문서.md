@@ -208,7 +208,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 26 | POST | `/api/v1/daily-notes/send` | 담임(우리 반) | 반 알림장 한 번에 보내기 | 200 | FR-10 | 3.6 | DB 연결 | ○ | 성주: 화면 연결 |
 | 27 | POST | `/api/v1/documents` | 원장·담임 | 자료 올리기(적재 접수) | 202 | FR-13 | 3.22 | DB 연결 | — | — |
 | 28 | GET | `/api/v1/documents` | 교직원 | 자료 목록 | 200 | FR-13 | 3.23 | DB 연결 | — | — |
-| 29 | GET | `/api/v1/documents/{document_id}` | 교직원 | 자료 상세·적재 상태 | 200 | FR-13 | 3.23 | DB 연결 | — | — |
+| 29 | GET | `/api/v1/documents/{document_id}` | 교직원, 학부모(원 일정 출처: 보호자용 사용 중 자료 중 원 전체·아이 반 것) | 자료 상세·적재 상태 | 200 | FR-13 | 3.23 | DB 연결 | — | — |
 | 30 | GET | `/api/v1/classrooms/{classroom_id}/children` | 담임(우리 반)·원장(같은 기관) | 반 아이 목록(이름순) | 200 | FR-10 | 3.24 | DB 연결 | ○ | 성주: 화면 연결 |
 | 31 | GET | `/api/v1/memories` | 학부모·담임·원장(본인·자기 아이) | 내 AI 기억 보기 | 200 | FR-06 | 3.25 | DB 연결 | — | — |
 | 32 | DELETE | `/api/v1/memories/{memory_id}` | 학부모·담임·원장(본인·자기 아이) | 내 AI 기억 지우기 | 204 | FR-06 | 3.25 | DB 연결 | — | — |
@@ -263,6 +263,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 83 | GET | `/api/v1/feed/neighborhood` | 연결된 아이가 있는 보호자 | [제안] 같은 동네 다른 원의 공개 글 목록 | 200 | FR-28 | 3.47 | 제안 | — | 화면: 동네 칸 |
 | 84 | PATCH | `/api/v1/posts/{post_id}/neighborhood` | 원 칸 글을 쓴 보호자 본인 | [제안] 동네 공개 켜기·끄기 | 200 | FR-28 | 3.47 | 제안 | — | 화면: 내 글 공개 설정 |
 | 85 | POST | `/api/v1/children/{child_id}/growth-videos` | 그 아이 보호자 | [제안] 아이 앨범 성장 영상 접수·진행 중 작업 재사용 | 202 | FR-29 | 3.48 | 제안 | — | 화면: 영상 만들기 |
+| 154 | GET | `/api/v1/children/{child_id}/growth-videos` | 그 아이 보호자 | [제안] 이 아이의 가장 최근 성장 영상(없으면 빈 목록). 화면을 나갔다 와도 만든 영상을 다시 열어요 | 200 | FR-29 | 3.48 | 제안 | — | 화면: 성장 영상 탭 |
 | 86 | GET | `/api/v1/growth-videos/{video_id}` | 그 아이 보호자 | [제안] 성장 영상 상태 조회 | 200 | FR-29 | 3.48 | 제안 | — | 화면: 영상 진행·완료·다시 만들기 |
 | 87 | GET | `/api/v1/growth-videos/{video_id}/file` | 그 아이 보호자 | [제안] 완성된 성장 영상 파일 받기 | 200 | FR-29 | 3.48 | 제안 | — | 화면: 영상 보기·받기 |
 | 88 | PUT | `/api/v1/posts/{post_id}/like` | 글을 볼 수 있는 사람 | [제안] 좋아요 누르기(한 사람 한 번) | 200 | FR-22·FR-28 | 3.49 | 제안 | — | 화면: 좋아요 버튼 |
@@ -315,7 +316,8 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 135 | DELETE | `/api/v1/me` | 계정·소속 | [제안] 모든 소속 탈퇴 | 204 | Y-179·FR-01 | 3.64 | 제안 | — | 성주: 가입 화면 연결 |
 | 136 | POST | `/api/v1/classrooms/{classroom_id}/note-activities/suggest` | 현재 담임·원장 | 사진으로 활동 글 제안 | 200 | Y-183·FR-10·FR-15 | 3.65 | DB 연결 | — | 성주: 사진 선택·후보 확인 화면 연결 |
 | 137 | POST | `/api/v1/auth/refresh` | 본문 재발급 토큰 | [제안] 로그인 유지·토큰 재발급 | 200 | Y-204·FR-01 | 3.66 | 제안 | — | 성주: 401 재시도·앱 재시작 복원 |
-| 138 | PUT | `/api/v1/class-photos/{photo_id}/no-children` | 현재 그 반 담임 | [제안] 얼굴이 없는 사진에 아이가 없음을 확인·취소 | 204 | FR-15·FR-23 | 3.51 | 제안 | — | 화면 연결 전 |
+| 138 | PUT | `/api/v1/class-photos/{photo_id}/no-children` | 현재 그 반 담임 | [제안] 얼굴이 없는 사진에 아이가 없음을 확인·취소. 답은 하루 사진 조회의 `no_children`으로 돌아와요 | 204 | FR-15·FR-23 | 3.51 | 제안 | — | 화면: 사진 '아이가 있나요?' |
+| 153 | PUT | `/api/v1/class-photos/{photo_id}/children` | 현재 그 반 담임 | [제안] 반 아이를 찾지 못한 사진에 선생님이 고른 아이를 붙이거나 빈 목록으로 떼요. 붙인 아이 집에 보낼 수 있어요 | 204 | FR-15·FR-23 | 3.51 | 제안 | — | 화면: 사진 '있어요' → 아이 고르기 |
 | 139 | GET | `/api/v1/staff/reviews` | 담임(우리 반)·원장 | [제안] 확인할 검토 목록 | 200 | FR-09 | 3.67 | 제안 | — | 화면 연결됨 |
 | 140 | POST | `/api/v1/staff/reviews/{id}/decisions` | 담당 담임·원장 | [제안] 검토 확인·다시 점검·후속 요청 | 200 | FR-09 | 3.67 | 제안 | — | 화면 연결됨 |
 | 141 | GET | `/api/v1/children/{child_id}/face-enrollment` | 연결된 보호자·얼굴 동의 | [제안] 아이 얼굴 등록 상태 | 200 | FR-15·FR-23 | 3.68 | 제안 | — | 화면 연결됨 |
@@ -330,6 +332,8 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 150 | PUT | `/api/v1/documents/{document_id}/audience` | 같음 | [제안] 문장별 대상 확인·고치기·확인 풀기 | 200 | FR-04 | 3.71 | 제안 | — | 화면 연결됨 |
 | 151 | PUT | `/api/v1/push/devices` | JWT(학부모·담임·원장) | [제안] 이 기기로 휴대폰 알림 받기(FCM 토큰 등록·옮기기) | 204 | FR-12 | 3.72 | 제안 | — | 성주: 앱 시작·로그인 뒤 |
 | 152 | POST | `/api/v1/push/devices/remove` | JWT(자기 것) | [제안] 이 기기로 휴대폰 알림 그만 받기 | 204 | FR-12 | 3.72 | 제안 | — | 성주: 로그아웃 전 |
+| 153 | POST | `/api/v1/calendar/events` | 담임·원장(그 자료를 볼 수 있는 사람) | [제안] 자료를 보고 원 일정 확인하기(쉬는 날 표시) | 201 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
+| 154 | DELETE | `/api/v1/calendar/events/{event_id}` | 같음 | [제안] 확인한 원 일정 취소 | 204 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
 
 알림장 MVP의 ○는 `origin/taewoong-fb020-rehearsal:tools/rehearse_daily_note.py`의 실제 호출이다. `/me`·알림 읽음·다시 만들기는 그 리허설이 부르지 않아 ○를 붙이지 않는다. 팀 확인 남음은 코드 기본값(`LLM_MODEL_SUPERVISOR` 비움, `ANSWER_WRITER=stub`, `DAILY_NOTE_WRITER=app.modules.daily_notes.stub_writer:write`)과 WBS T43(할일), 2.1의 화면 미확인 범위를 뜻한다. 권한 밖 문의의 고정 안내는 DB·모의 두 모드에서 학부모 대화에 바로 남긴다(3.1·5.7). 이 표시가 API 미구현이나 팀 서버의 현재 스위치 값을 뜻하지는 않는다.
 
@@ -2017,35 +2021,39 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 
 알림장 수정·정정의 `note` 응답에도 같은 추가 칸을 제공한다. 확인은 알림장의 content·상태·정정 version·sent_at을 바꾸지 않는다. 저장은 0019의 `requests.source_note_id`(기관 짝 FK)·`daily_notes.supplies_checked_at` 두 칸을 쓴다.
 
-### 3.35 [제안] 원 일정 — `GET /api/v1/calendar`
+### 3.35 [제안] 원 일정 — `GET /api/v1/calendar`, `POST /api/v1/calendar/events`, `DELETE /api/v1/calendar/events/{event_id}`
+
+원 일정의 출처는 하나예요. **선생님·원장이 자료를 보고 확인한 일정**(표 `org_events`)만 학부모에게 가고, 원이 쉬는 날도 이 표와 HOLIDAYS·주말로 한 번에 정해요. 자료에서 코드가 찾은 날짜는 교직원에게 '확인 전 후보'로만 보여요.
 
 | 칸 | 내용 |
 | --- | --- |
-| ① 호출 목적 | 사용 중인 일정표·가정통신문에서 조회 기간과 하루라도 겹치는 날짜 사실을 읽는다(API 63). |
+| ① 호출 목적 | GET: 조회 기간과 하루라도 겹치는 원 일정과 원 쉬는 날을 읽는다(API 63). POST: 자료를 보고 일정을 확인한다(API 153). DELETE: 확인을 취소한다(API 154). |
 | ② 요청 헤더 | Authorization 필수, X-Request-ID 권장. |
-| ③ 경로·쿼리 | 경로 변수 없음. from·to 둘 다 필수이며 기존 날짜 쿼리처럼 YYYY-MM-DD로 보낸다. |
-| ④ 요청 본문 | 없음. |
-| ⑤ 검증·권한 | 자기 기관만 조회한다. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료를 본다. 대상 반이 없는 기관 전체 자료는 모두 볼 수 있다. 학부모에게 staff 자료는 제외한다. 목록에서 반·공개 범위 밖 자료는 조용히 제외하고 permission_denied 이력을 만들지 않는다. 다른 기관 자료는 읽지 않는다. |
-| ⑥ 정상 응답 | 200 `{items:[{date,end_date,title,document_id,document_title,location,sources:[{document_id,document_title,location}],conflict,conflict_dates}]}`. 없으면 items=[]. |
-| ⑦ 오류 응답 | 로그인 없음·무효는 401 UNAUTHENTICATED. 날짜 생략·잘못된 날짜·from>to는 422 VALIDATION_FAILED. 공통 오류 형식은 1.4와 같다. |
-| ⑧ 실행 규칙 | status=active·ingest_status=succeeded인 schedule·notice만 대상으로 기존 extract_facts를 재사용한다. 날짜 사실만 쓰며 AI·임베딩은 호출하지 않는다. 자료의 시행 전 일정도 조회할 수 있다. |
+| ③ 경로·쿼리 | GET은 from·to 둘 다 필수(YYYY-MM-DD). DELETE는 경로 event_id(UUID). |
+| ④ 요청 본문 | POST `{document_id, title(1~100자), date, end_date(없으면 null), closed(기본 false)}`. closed=true는 휴원·방학처럼 원이 쉬는 날이다. |
+| ⑤ 검증·권한 | 자기 기관만. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료(대상 반이 없는 자료는 모두)를 본다. 학부모에게 staff 자료는 제외한다. 목록에서 범위 밖은 조용히 뺀다. POST·DELETE는 담임·원장만(학부모 403 FORBIDDEN_ROLE)이고, 그 자료를 볼 수 없으면 404 NOT_FOUND다. |
+| ⑥ 정상 응답 | GET 200 `{items:[…], closed_days:[date]}`. POST 201 items[] 한 항목. DELETE 204. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. |
+| ⑧ 실행 규칙 | 학부모에겐 확인한 일정만 준다. 교직원에겐 그 위에 status=active·ingest_status=succeeded인 schedule·notice에서 extract_facts로 찾은 후보(confirmed=false)를 더한다. 확인한 일정과 같은 날·같은 이름 후보, 날짜가 엇갈리던 같은 이름 후보는 뺀다(사람이 정했으므로). 같은 자료·날짜·이름으로 다시 POST하면 끝날·쉬는 날만 고친다. 자료를 새 판으로 바꾸면 새 판에 같은 날짜(끝날 포함)·이름 줄이 있는 확인한 일정만 새 판으로 옮기고, 나머지는 목록과 쉬는 날에서 빠져 다시 확인한다(반 자료로 바뀌면 쉬는 날은 옮기지 않는다). AI·임베딩은 부르지 않는다. |
 
 | 방향 | 칸 | 형식·의미 |
 | --- | --- | --- |
 | 입력(query) | from, to | 필수 date. 양 끝을 포함하는 조회 구간. |
-| 출력 | items[].date | date. 단일 날짜 또는 기간의 시작일. |
-| 출력 | items[].end_date | date 또는 null. 기간의 종료일이며 단일 날짜는 null. |
-| 출력 | items[].title | string. extract_facts가 정규화한 일정 이름. |
-| 출력 | items[].document_id, document_title | UUID string·string. 일정의 원 자료 ID와 제목. |
-| 출력 | items[].location | string. extract_facts의 근거 위치 그대로. 위치가 없는 조각은 빈 문자열. |
-| 출력 | items[].sources[] | array. 같은 일정을 적은 자료 전부 `{document_id,document_title,location}`. 첫 항목이 위 document_id·document_title·location과 같다. |
-| 출력 | items[].conflict | boolean. 조회 구간 안에서 같은 이름의 일정이 자료마다 다른 날에 시작하면 true. |
-| 출력 | items[].conflict_dates | date array. conflict가 true일 때 그 이름의 시작일들(오름차순). 아니면 빈 배열. |
+| 출력 | items[].date, end_date | date, date 또는 null. 기간의 시작일·종료일(단일 날짜는 null). |
+| 출력 | items[].title | string. 확인한 이름 또는 extract_facts가 정규화한 이름. |
+| 출력 | items[].document_id, document_title | 일정이 나온 통신문·자료. 학부모 화면에서 누르면 이 자료(GET /documents/{id})를 연다. |
+| 출력 | items[].location | string. 후보의 근거 위치. 확인한 일정은 빈 문자열. |
+| 출력 | items[].sources[] | 같은 일정을 적은 자료 전부. 확인한 일정은 그 자료 하나. |
+| 출력 | items[].conflict, conflict_dates | 후보끼리 같은 이름이 2주 안 다른 날에 시작하면 true와 그 시작일들. 확인한 일정은 false·[]. |
+| 출력 | items[].confirmed | boolean. 선생님·원장이 확인했으면 true. 학부모에겐 true만 간다. |
+| 출력 | items[].event_id | UUID 또는 null. 확인한 일정 id(취소할 때 쓴다). 후보는 null. |
+| 출력 | items[].closed | boolean. 확인한 일정이 원 쉬는 날이면 true. |
+| 출력 | closed_days | date array. 조회 구간(앞 366일) 안의 원 쉬는 날: 주말·HOLIDAYS·확인한 쉬는 날. 상담 후보·알림장 다음 등원일·보류 '다시 볼 날' 후보·바쁜 시간 시드가 같은 판단(schedule.school_day)을 쓴다. |
 
-기간과 조회 구간이 하루라도 겹치면 원래 시작·종료일을 유지해 반환한다. 예를 들어 12/28 하루 조회에도 12/24~1/3 방학을 포함한다. date·title·document_title·location 오름차순이다. 시작일·종료일이 같고 이름이 띄어쓰기만 다른 일정은 한 항목으로 합치고, 기존 칸은 이 순서의 첫 자료로 채우며 모든 자료를 sources에 담는다. 자료마다 겨울방학이 12/24·12/26으로 다르면 어느 쪽이 맞는지 알 수 없으므로 각각 반환하고, 두 항목 모두 conflict=true·conflict_dates=[12/24, 12/26]으로 표시한다. 한 날짜를 선택하지 않는다. 새 DB 표·마이그레이션은 없다.
+기간과 조회 구간이 하루라도 겹치면 원래 시작·종료일을 유지한다. 날짜 오름차순이고 같은 날은 확인한 일정이 먼저다. 표 `org_events`(마이그레이션 0070)는 자료가 지워지면 같이 지워진다.
 
 ```json
-{"items":[{"date":"2026-12-24","end_date":"2027-01-03","title":"겨울방학","document_id":"00000000-0000-4000-8000-000000000b02","document_title":"[가상] 겨울방학 안내","location":"1쪽 겨울방학 기간","sources":[{"document_id":"00000000-0000-4000-8000-000000000b02","document_title":"[가상] 겨울방학 안내","location":"1쪽 겨울방학 기간"}],"conflict":true,"conflict_dates":["2026-12-24","2026-12-26"]}]}
+{"items":[{"date":"2026-12-24","end_date":"2027-01-03","title":"겨울방학","document_id":"00000000-0000-4000-8000-000000000b02","document_title":"[가상] 겨울방학 안내","location":"","sources":[{"document_id":"00000000-0000-4000-8000-000000000b02","document_title":"[가상] 겨울방학 안내","location":""}],"conflict":false,"conflict_dates":[],"confirmed":true,"event_id":"7d0c…","closed":true}],"closed_days":["2026-12-24","2026-12-25","2026-12-26"]}
 ```
 
 ### 3.36 [제안] 개인 알림 시간 — API 64·65
@@ -2508,6 +2516,8 @@ ClassPhoto에는 id·classroom_id·taken_on·status·media_type·size_bytes·blu
 
 상태는 processing → blurry 또는 ready → published이며, 하루 넘게 정리하지 못한 처리 중 사진은 processing → failed로 바뀐다. 지금 구조(legacy)는 올린 지 하루, A 구조는 정리를 시도했다가 처음 실패한 지 하루가 기준이다. A 구조에서 AI 처리 동의를 기다리는 사진은 바꾸지 않는다. 라플라시안 분산이 130 미만이면 blurry다. DB 모드에서 `TYPESAFE_API_KEY`가 있으면 라플라시안이 선명이라 본 반 사진 중 3.65의 사진 속 아이 확인 조건을 만족한 사진만 Jev로 한 번 더 본다. 국외 전송은 가입 때 받는 AI 처리 확인과 처리방침 4절(#517)에 적혀 있다. Jev의 흐림 확률이 0.5 이상이면 역시 blurry다. 키가 없거나 호출이 실패하면 라플라시안 판정을 유지한다. 선생님이 내린 사진은 removed이며 목록·파일에서 제외된다(API 147). 흐린 사진도 얼굴을 찾아 저장하며 교사가 선택해 공개할 수 있다. 96이 정리 중·실패 사진 하나를 만나면 묶음 전체가 바뀌지 않는다. 95에서 null을 보내면 태그와 그 얼굴의 확인 학습 자료를 해제한다. 확인 자료 변경은 이후 사진부터 반영하고 기존 사진을 일괄 재분류하지 않는다.
 
+받는 집은 96이 보낼 때 정해 둔다. 사진 속 얼굴을 모두 알아봤으면 나온 아이의 집, 하나라도 아무도 정하지 않은 얼굴이 있으면 그 반 모든 집이다(선생님이 '반 아이 아님'으로 정한 얼굴은 알아본 것으로 본다). 97·98·알림장 대표 사진은 보낸 사진을 볼 때 그 값만 읽어서, 이미 보낸 사진의 받는 집이 넓어지거나 나중에 들어온 아이의 집에 들어오기 전 사진이 보이지 않는다. 보낸 뒤 95로 그 사진의 얼굴을 고치면 그 사진만 다시 정한다. 숨길 아이·동의 철회·퇴소는 볼 때 바로 뺀다. 153으로 아이를 고르면 남은 모르는 얼굴은 선생님이 본 것으로 남겨 고른 아이 집에만 가고, 이전 '아이 없음' 답은 취소된다. 빈 목록으로 떼면 둘 다 '확인 안 됨'으로 돌아간다. 응답 모양은 그대로다.
+
 파일을 요청할 때 현재 보호자 관계와 공개 상태를 검사한다. 내 아이가 붙은 공개 사진은 다른 아이·애매·모름 얼굴이 함께 있어도 원본 그대로 준다. 가정에 보여 줄지는 그 집 아이의 조건만 본다. 같이 찍힌 다른 아이가 퇴소·탈퇴하거나 동의를 철회하거나 반을 옮겨도, 남은 아이 집의 목록·원본·알림장 대표 사진에는 얼굴을 가리지 않은 원본이 그대로 남는다. 퇴소·탈퇴·철회한 아이의 집에서는 전처럼 바로 빠진다. 사진을 외부 AI로 보내는 검사(3.65)는 사진 속 모든 아이의 동의를 계속 본다. 발송된 내 아이 알림장의 대표 사진도 publish와 별개로 원본을 볼 수 있고 얼굴 태그를 요구하지 않는다. 이 권한은 97의 공개 사진 목록을 늘리지 않는다. `OPTIONAL_FEATURES=false`일 때도 파일 API 98은 유지하지만, 보낸 알림장의 대표 사진만 기존 반 교직원·해당 아이 보호자 범위에서 허용한다. 대표 사진이 아닌 반 사진은 가정 공개 상태여도 404이고, 업로드·목록·얼굴·공개 API는 계속 닫힌다. removed 사진은 어느 권한으로도 받지 못한다. 다운로드할 때는 형식·바이트를 바꾸지 않으며 교직원도 같은 저장본을 받는다. 동의 변경은 다음 정리에 반영하고, 퇴소 작업은 그 아이의 얼굴 모음·태그·후보·연결 얼굴 특징값·모델 캐시를 지운다. 가상 데모 시드는 아이 21명의 프로필·옆모습 기준 얼굴 42개를 넣고 사람별 QA 원에서도 기관별로 나눈다.
 
 ```http
@@ -2651,7 +2661,7 @@ Content-Type: application/json
 | ③ 경로·쿼리 | 108 GET `/api/v1/bus/routes`, 109 POST `/api/v1/bus/routes/{route_id}/runs`, 110 POST `/api/v1/bus/runs/{run_id}/positions`, 111 POST `.../end`, 112 GET `/api/v1/children/{child_id}/bus`. ID는 UUID, 쿼리는 없어요. |
 | ④ 요청 본문 | 109는 `{direction:"inbound" 또는 "outbound"}`, 110은 `{latitude,longitude}`만 받아요. 시각은 서버가 정하며, 나머지는 본문이 없어요. |
 | ⑤ 검증·권한 | 108·109는 같은 기관 교직원, 110·111은 운행을 연 교직원만 가능해요. 112는 현재 그 아이에 연결된 보호자만 가능하며, 같은 기관 남의 아이·교직원은 403, 다른 기관·없는 아이는 404예요. 위도 -90~90·경도 -180~180의 유한 숫자만 받아요. |
-| ⑥ 정상 응답 | 108은 200 `{items:[{id,name,stops}]}`, 109는 201 `Run`, 110·111은 200 `Run`이에요. 112는 운행 중이면 `BusActive`(운행 순서대로 놓은 정류장 이름·시각과 줄 위 자리 `progress` 포함), 운행·배정이 없거나 끝났으면 `{"running":false}`만 줘요. |
+| ⑥ 정상 응답 | 108은 200 `{items:[{id,name,stops}]}`, 109는 201 `Run`, 110·111은 200 `Run`이에요. 112는 운행 중이면 `BusActive`(운행 순서대로 놓은 정류장 이름·시각과 줄 위 자리 `progress` 포함), 운행 중이 아니면 `{"running":false,"stops":[{name,mine}]}`로 정류장 이름과 우리 정류장만 줘요. 정류장은 시간표에서 가장 가까운 다음 운행의 노선·방향 순서이고(시간표가 없으면 등원 방향), 타는 노선이 없으면 빈 목록이에요. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 409 INVALID_TRANSITION(노선 중복 운행·종료 뒤 위치 전송), 422 VALIDATION_FAILED(방향·좌표·ID·입력 외 칸). |
 | ⑧ 실행 규칙 | 등원은 정류장 순서대로, 하원은 역순이에요. 순서상 다음 정류장의 50m 안에서 위치를 받으면 도착 시각을 남겨요. 마지막 위치부터 미방문 정류장을 따라 우리 정류장까지 하버사인 거리를 더하고 최근 최대 다섯 위치의 평균 속도로 나눈 뒤 남은 정류장마다 30초를 더해요. 표본 부족·1m/s 미만·100km/h 초과는 18km/h를 써요. 3분 넘게 위치가 없으면 stale이에요. 위치 수신 때 5분 이내이면 운행·아이 키로 중복을 막고 현재 활성 보호자 모두에게 `bus_arriving` 알림을 한 번 보내요. 운행 잠금 안에서 갱신하며, 종료 상태와 위치 전체 삭제는 한 트랜잭션이에요. 같은 종료 재호출은 최초 종료 시각을 유지해요. 정류장마다 도착 예정은 같은 계산을 앞 정류장부터 이어 더한 값이고 우리 정류장 값이 바깥 `estimated_arrival_at`이에요. `progress`는 도착한 마지막 정류장 번호(0부터)에 다음 정류장까지 두 정류장을 잇는 선 위로 간 몫을 더한 값이에요. 위치를 받을 때마다 큰 쪽만 남겨 뒤로 가지 않고, 다음 정류장 도착이 찍히기 전에는 0.99 몫을 넘지 않아요. |
 
@@ -2663,7 +2673,7 @@ Content-Type: application/json
 | started_at·ended_at | Run | datetime / datetime 또는 null | 운행 시작·끝 |
 | stop_arrivals | Run | object, 기본 {} | 정류장 UUID를 키로 한 도착 시각. 종료 뒤에도 요약에 남아요 |
 | running.mine | 교직원 노선 응답 | boolean | 내가 직접 시작한 운행이면 true. 시간표로 저절로 뜬 운행은 누구에게나 false라 화면이 폰 위치를 섞어 보내지 않아요 |
-| running | 보호자 응답 | boolean | false면 이 칸만 있어요 |
+| running | 보호자 응답 | boolean | false면 이 칸과 `stops[]`(`{name,mine}`)만 있어요 |
 | remaining_stop_count | BusActive | integer | 우리 정류장까지 포함한 남은 정류장 수, 도착 뒤 0 |
 | estimated_arrival_at·last_position_at | BusActive | datetime 또는 null | 도착 예정·마지막 위치 수신 시각. 위치가 아직 없으면 둘 다 null |
 | status | BusActive | awaiting_position·running·arrived·stale | 첫 위치 대기·운행·우리 정류장 도착·수신 지연 |

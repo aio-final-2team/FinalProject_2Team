@@ -27,6 +27,16 @@ class GrowthVideo(BaseModel):
     file_url: str | None = None
 
 
+class GrowthVideos(BaseModel):
+    items: list[GrowthVideo]
+
+
+@router.get("/children/{child_id}/growth-videos", response_model=GrowthVideos, responses=errors(401, 403, 404, 422))
+def made(child_id: UUID, user: CurrentUser = Depends(current_user)):
+    """이 아이의 가장 최근 영상이에요(없으면 빈 목록). 화면을 나갔다 와도 만든 영상을 다시 열어요."""
+    return {"items": growth_videos.latest(user, child_id)}
+
+
 @router.post("/children/{child_id}/growth-videos", status_code=202, response_model=GrowthVideo,
              responses=errors(401, 403, 404, 422))
 def create(child_id: UUID, background_tasks: BackgroundTasks, user: CurrentUser = Depends(current_user)):

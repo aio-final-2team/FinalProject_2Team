@@ -1,6 +1,6 @@
 /* 학부모 v2 · 우리 아이. 캔버스 P1(아침·버스) · P2(바쁜 오후·상담) · P3(조용한 저녁·알림장) 형태 그대로.
    12/22 성주: 홈은 아이에 대해 확인할 것 위주. 원 일정·원 소식은 전체로.
-   위에서부터: 지금 한 가지(상담 직전 > 버스 운행) → 확인할 일(요청 할 일 + 오늘 투약·귀가) → 오늘(알림장·사진) */
+   위에서부터: 통학버스(운행 중일 때만 카드) → 지금 한 가지(상담 직전) → 확인할 일(요청 할 일 + 오늘 투약·귀가) → 오늘(알림장·사진) */
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -11,12 +11,12 @@ import { useSession } from "@/app/session";
 import { kstDate, kstDay } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
-import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
 import { HomeSchedule, TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
+import { BusCard } from "./BusLine";
 
 export default function HomeV2() {
   const { me, today, kids, child, note, pick } = useChild();
@@ -58,6 +58,7 @@ export default function HomeV2() {
       </header>
 
       <main className="body home-grid">
+        {busOn && <BusCard key={child?.id} b={busOn} />}
         {loading ? <><div className="skel" /><div className="skel" style={{ height: 80 }} /></> : me.isError || today.isError ? (
           <BState face="sorry"><h3>오늘 소식을 불러오지 못했어요</h3><p className="muted">연결을 확인하고 다시 불러와 주세요.</p><button type="button" className="btn ghost" onClick={() => { me.refetch(); today.refetch(); }}>다시 불러오기</button></BState>
         ) : (
@@ -70,14 +71,6 @@ export default function HomeV2() {
                   <Link className="btn primary" to={`/parent/requests/${soon.requestId}`}>{Ic.video}상담 보기</Link>
                   {soon.booking.mode !== "video" && soon.booking.room && <p style={{ fontSize: 12.5 }}>{soon.booking.room}</p>}
                 </div>
-              </section>
-            ) : busOn && !SHOW_OPTIONAL_FEATURES ? (
-              <section className="now" aria-label="지금">
-                <p className="when" style={{ margin: 0 }}>지금 · {busOn.status === "arrived" ? "버스 도착" : "통학버스"}</p>
-                <h3>{busOn.status === "arrived" ? "버스가 우리 정류장에 왔어요" : busOn.status === "awaiting_position" ? "버스 위치를 받고 있어요" : "버스가 오고 있어요"}</h3>
-                {busOn.status !== "arrived" && busOn.status !== "awaiting_position" && <p>우리 정류장까지 {busOn.remaining_stop_count}곳 남았어요.{busOn.estimated_arrival_at ? ` ${hm(busOn.estimated_arrival_at)} 도착 예정이에요.` : ""}</p>}
-                {busOn.status === "stale" && <p>위치가 잠시 늦게 들어오고 있어요.</p>}
-                <Link className="btn light" to="/parent/bus" style={{ alignSelf: "flex-start" }}>{Ic.bus}버스 위치 보기</Link>
               </section>
             ) : null}
 
@@ -95,9 +88,6 @@ export default function HomeV2() {
             {/* 12/23 성주: 웹 홈은 오른쪽 칸 없이 홈 내용을 가로로 펼친다(분할은 요청 탭만) */}
             <TodayTodo className="home-todo" />
             <HomeSchedule />
-
-            {/* 통학버스는 운행 중일 때만(12/22 성주). 운행 전에는 칸을 띄우지 않는다 */}
-            {SHOW_OPTIONAL_FEATURES && busOn && <BusCard b={busOn} />}
 
             {photosToday.length > 0 && (
               <>
@@ -130,18 +120,6 @@ function TodayNote({ note }: { note: DailyNote }) {
         <p className="muted">{noMd(noteItem(note, "child") || noteItem(note, "day"))}</p>
         <p className="small">선생님 · {hm(note.sent_at)}</p>
       </div>
-    </Link>
-  );
-}
-
-/** 통학버스: 운행 중일 때만 띄운다 */
-function BusCard({ b }: { b: NonNullable<ReturnType<typeof useBus>["data"]> }) {
-  const st = !b.running ? "운행 전" : b.status === "arrived" ? "도착" : b.status === "stale" ? "위치 확인 중" : "운행 중";
-  return (
-    <Link className="card bus" to="/parent/bus" aria-label={`통학버스 ${st}`}>
-      <span className="tile-h"><span className="ric" aria-hidden="true">{Ic.bus}</span><b>통학버스</b><span className={`bus-st${b.running ? " on" : ""}`}>{st}</span></span>
-      <span className={`bus-bar${b.running ? " on" : ""}`} aria-hidden="true"><i /><span /><i /></span>
-      <span className="bus-foot"><span>{!b.running ? "운행이 시작되면 위치를 보여 드려요" : b.status === "arrived" ? "우리 정류장에 도착했어요" : b.status === "awaiting_position" ? "버스 위치를 확인하고 있어요" : `우리 정류장까지 ${b.remaining_stop_count}곳`}</span><b>우리 정류장{b.running && b.status !== "arrived" && b.estimated_arrival_at ? ` · ${hm(b.estimated_arrival_at)}쯤` : ""}</b></span>
     </Link>
   );
 }

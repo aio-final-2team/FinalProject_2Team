@@ -72,7 +72,9 @@ def test_only_child_without_own_photo_and_no_send_effect(db_client, seeded_db, t
                                          sources=["teacher"], cover_photo_id=str(pid))])
     assert created.status_code == 202, created.text
     data = listing(db_client, teacher).json()
-    assert data["total"] == 2 and all(n["photos"] for n in data["items"])
+    # 얼굴을 모두 알아본 사진은 나온 아이 알림장에만 표지로 붙어요(지혜님 12/24 단체 사진 범위, #767).
+    assert data["total"] == 2
+    assert {n["child_id"]: bool(n["photos"]) for n in data["items"]} == {str(FIRST): True, str(SECOND): False}
     assert data["missing_fields"] == {str(SECOND): ["photo"]}
     next_page = db_client.get(BASE + "/daily-notes", headers=teacher, params={
         "date": str(TODAY), "classroom_id": str(ROOM), "page": 3, "size": 1}).json()

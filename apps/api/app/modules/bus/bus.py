@@ -182,4 +182,10 @@ def child(user, child_id):
             "WHERE r.org_id=:org AND a.child_id=:id AND r.status='running' "
             "ORDER BY r.started_at DESC,r.id DESC LIMIT 1 FOR SHARE OF r"),
             {"org": user.org_id, "id": child_id}).mappings().one_or_none()
-        return rules.view(row, stops(c, row["route_id"]), positions(c, row["id"]), row["stop_id"]) if row else {"running": False}
+        if row:
+            return rules.view(row, stops(c, row["route_id"]), positions(c, row["id"]), row["stop_id"])
+        ride = rules.next_ride(c.execute(text("SELECT s.route_id,a.stop_id,a.direction,t.weekdays,t.depart_at "
+            "FROM bus_stop_children a JOIN bus_stops s ON s.id=a.stop_id "
+            "LEFT JOIN bus_schedules t ON t.route_id=s.route_id AND t.direction=a.direction AND t.enabled "
+            "WHERE a.child_id=:id AND s.org_id=:org ORDER BY s.route_id"), {"id": child_id, "org": user.org_id}).mappings().all())
+        return rules.waiting(stops(c, ride["route_id"]) if ride else [], ride)

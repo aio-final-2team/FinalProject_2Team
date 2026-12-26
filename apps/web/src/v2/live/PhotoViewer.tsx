@@ -8,7 +8,7 @@ import { useSheetBack } from "@/components/useSheetBack";
  * 이미지 크기에 꼭 맞춘 틀 위에 비율로 올려 얼굴 위치에 정확히 이름표를 단다. 애매한 얼굴은 파란 '누구?'로 얼굴 확인에 보낸다.
  * 피드 사진(PostView.photos)에는 얼굴 정보가 없어 이름표 없이 보여 준다.
  */
-export type ViewFace = { id: string; box: number[]; child_id: string | null; decision: string };
+export type ViewFace = { id: string; box: number[]; child_id: string | null; decision: string; decided_by?: string | null };
 export type ViewPhoto = { id: string; file_url: string; faces?: ViewFace[] };
 
 function FaceTaggedPhoto({ p, name, dateQuery }: { p: ViewPhoto; name: (id: string) => string; dateQuery: string }) {
@@ -18,10 +18,11 @@ function FaceTaggedPhoto({ p, name, dateQuery }: { p: ViewPhoto; name: (id: stri
   return (
     <div style={{ position: "relative", display: "inline-block", lineHeight: 0, maxWidth: "100%" }}>
       <img src={url.data} alt="" onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} style={{ display: "block", maxWidth: "100%", maxHeight: "62vh", width: "auto", height: "auto" }} />
-      {size && (p.faces ?? []).map((f) => {
+      {size && (p.faces ?? []).filter((f) => f.box[2] > f.box[0]).map((f) => { /* 상자 0 = 얼굴 없는 사진에 선생님이 고른 아이라 그릴 자리가 없다 */
         const [x1, y1, x2, y2] = f.box; const [w, h] = size;
-        const q = f.decision === "ambiguous" || !f.child_id;
-        const label = q ? "누구?" : name(f.child_id!);
+        /* 확인할 얼굴만 '누구?'로 얼굴 확인에 보낸다. 12/24 QA: '반 아이 아님'으로 정한 얼굴도 '누구?'로 남았다 */
+        const q = f.decision === "ambiguous";
+        const label = q ? "누구?" : f.child_id ? name(f.child_id) : f.decided_by ? "반 아이 아님" : "모르는 얼굴";
         const tag = <span style={{ position: "absolute", left: "50%", top: "calc(100% + 4px)", transform: "translateX(-50%)", whiteSpace: "nowrap", lineHeight: "18px", fontSize: 12, fontWeight: 700, padding: "1px 7px", borderRadius: 7, background: q ? "var(--blue-fill)" : "#fff", color: q ? "#fff" : "var(--ink)" }}>{label}</span>;
         const st: React.CSSProperties = { position: "absolute", left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%`, borderRadius: 10, border: q ? "2px dashed #fff" : "2px solid rgba(255,255,255,.95)", boxShadow: "0 0 0 1px rgba(0,0,0,.25)" };
         return q ? <Link key={f.id} to={`/teacher/photos/faces${dateQuery}`} replace aria-label="누구인지 고르기" style={st}>{tag}</Link> : <span key={f.id} style={st}>{tag}</span>;

@@ -3,7 +3,9 @@ import { setTheme, useTheme } from "@/app/theme";
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
+import { useDocument } from "@/api/documents";
+import { Markdown } from "@/components/Markdown";
 import { useSession } from "@/app/session";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { usePushOpen } from "@/app/usePushOpen";
@@ -34,18 +36,19 @@ export function AllV2() {
         { to: "/parent/child", ic: "photo", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
-        { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "가정통신문에서 나온 날짜" },
+        { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "선생님이 확인한 원 일정" },
         { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
         { to: "/parent/all/consents", ic: "shield", t: "보호자 동의 내역" },
+        ...(child ? [{ to: `/parent/children/${child.id}/face-enrollment`, ic: "person" as const, t: "아이 얼굴 등록", d: "등록 내역 · 다시 등록 · 지우기" }] : []),
         { to: "/parent/all/me", ic: "person", t: "내 정보", d: "계정 관리 · 로그아웃" },
       ] },
     ];
     const k = q.trim();
     return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows })).filter((x) => x.rows.length);
-  }, [q, name, booking, next]);
+  }, [q, name, booking, next, child]);
 
   return (
     <>
@@ -196,8 +199,30 @@ export function ScheduleV2() {
                 </div>
               </section>
             ))}
-            <p className="small" style={{ textAlign: "center", margin: "4px 0 0" }}>가정통신문에서 찾은 날짜예요</p>
+            <p className="small" style={{ textAlign: "center", margin: "4px 0 0" }}>선생님이 확인한 일정이에요. 누르면 통신문 원문이 열려요</p>
           </>
+        )}
+      </main>
+    </>
+  );
+}
+
+/** 원 일정의 출처 통신문 원문(12/24). 데이터는 GET /documents/{id}: 보호자가 볼 수 있는 사용 중 자료만 서버가 준다 */
+export function NoticeV2() {
+  const { id } = useParams();
+  const q = useDocument(id);
+  const d = q.data;
+  return (
+    <>
+      <BackTop to="/parent/schedule" label="원 일정" title={d?.title ?? "통신문"} />
+      <main className="body">
+        {q.isPending ? <div className="skel" /> : q.isError || !d ? (
+          <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
+        ) : (
+          <section className="card" style={{ display: "grid", gap: 12, padding: 16 }}>
+            <h2 className="sec" style={{ margin: 0 }}>{d.title}</h2>
+            {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={c.content} />)}
+          </section>
         )}
       </main>
     </>

@@ -199,7 +199,8 @@ function FaceRow({ childId, name }: { childId: string; name: string }) {
   const consents = useConsents();
   const allowed = !!consents.data?.items.some((i) => i.item === "child_face" && i.agreed_at);
   const q = useQuery({ queryKey: ["face-enrollment", childId], enabled: allowed, queryFn: () => api<{ status: "none" | "processing" | "ready" | "failed" }>(`/api/v1/children/${childId}/face-enrollment`) });
-  if (!allowed || !q.data) return null;
+  /* 12/24 등록 단추는 아직 등록 안 한 집에만. 등록한 집은 얼굴 등록 화면(더보기)에서 다시 등록·지우기 */
+  if (!allowed || !q.data || q.data.status === "ready") return null;
   const st = q.data.status;
   return (
     <Link className="morerow" to={`/parent/children/${childId}/face-enrollment`}>
