@@ -2,7 +2,7 @@
    공용 인계 12/22 '학부모 화면 설계 기준'을 따른다:
    - 아이와 날짜를 입력창 가까이 표시하고, 다자녀는 보내기 전에 아이를 확인한다.
    - 질문은 AI(POST /parent/ask)가 무엇을·언제 것을 찾을지만 정하고, 내용은 기존 API의 기록 그대로 보여 준다(BuddyFound). 기록에 없으면 없다고 말하고 '선생님께 묻기'로 잇는다.
-     AI를 못 쓰면(동의 없음·실패·8초 넘김) 아래 낱말 대역으로 내려가고, '이번 주·어제·12월 22일' 같은 날짜는 코드가 읽는다.
+     AI를 못 쓰면(동의 없음·실패·8초 넘김) 알림장은 아래 낱말 대역으로 찾고('이번 주·어제·12월 22일' 같은 날짜는 코드가 읽는다), 전할 일의 종류는 낱말로 정하지 않고 보호자가 고른다.
    - 선생님께 보낼 요청은 확인 카드로 보여 주고, 보호자가 누른 뒤 접수한다. 접수 응답이 온 뒤에만 '선생님께 전했어요'.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -71,15 +71,8 @@ function ruleRange(t: string, today: string): [string, string] | null {
   if (w) { const d = add(monday, DOW.indexOf(w[1])); return [d, d]; }
   return null;
 }
-/* 선생님께 전할 일이 분명할 때만 요청으로 정리한다. 그냥 묻는 말은 알림장에서 먼저 찾는다 */
-function intent(t: string): RequestType | null {
-  if (/약을? ?(보내|먹여|챙겨)|시럽|해열|연고|투약 ?(요청|부탁)/.test(t)) return "medication";
-  if (/데리러|픽업|하원 ?(때|시간)|다른 분이|일찍 (가|데려)/.test(t)) return "pickup";
-  if (/상담|면담/.test(t)) return "consultation";
-  if (/불편|속상|항의|민원|다쳤|다친/.test(t)) return "complaint";
-  if (/선생님(께|한테|에게)? ?(여쭤|물어|전해|말씀)/.test(t)) return "inquiry";
-  return null;
-}
+/* 처음 화면의 자주 묻는 말 가운데 종류가 정해진 것. 누르면 그 종류로 다음 한 마디를 받는다 */
+const CHIP_KIND: Record<string, RequestType> = { "선생님과 상담하고 싶어": "consultation", "약을 보내려고 해요": "medication", "하원 때 다른 분이 가요": "pickup" };
 const OFFER: Record<Kind, string> = {
   inquiry: "선생님께 이렇게 여쭤볼까요?",
   consultation: "상담 요청을 선생님께 보낼까요?",
@@ -89,7 +82,7 @@ const OFFER: Record<Kind, string> = {
   reply: "선생님께 이렇게 답장할까요?",
 };
 
-type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput } };
+type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; pick?: boolean } };
 
 export default function BuddyV2() {
   const [params] = useSearchParams();
@@ -145,15 +138,15 @@ export default function BuddyV2() {
     shown.current = [];
     const hit = LOOKUP.find((l) => l.re.test(q));
     const [from, to] = ruleRange(q, kstDate(0)) ?? [date, date];
-    const want = intent(q);
-    return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: want ? { type: want, date: null } : ai?.send ?? null, risk_level: ai?.risk_level ?? "normal" };
+    /* 전할 일은 서버가 급한 신호로 정한 것만. "약을 보내려면 어떻게 해요?"가 낱말로 투약 카드가 되던 것(12/24 QA) */
+    return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: ai?.send ?? null, risk_level: ai?.risk_level ?? "normal" };
   };
 
   const respond = (q: string) => {
     setTurns((x) => [...x, { id: id.current++, me: q }]);
     if (q === "선생님께 답장 쓸게요") { setKind("reply"); return later([{ them: ASK.reply }]); }
     if (kind) { const k = kind; setKind(null); return offer(k, q); }
-    if (/^(선생님과 )?상담하고 싶어$|^약을 보내려고 해요$|^하원 때 다른 분이 가요$/.test(q)) { const k = intent(q)!; setKind(k); return later([{ them: ASK[k] }]); }
+    if (CHIP_KIND[q]) { const k = CHIP_KIND[q]; setKind(k); return later([{ them: ASK[k] }]); }
     if (!child) return later([{ them: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
     setTyping(true);
     const now = talk.current;
@@ -164,6 +157,10 @@ export default function BuddyV2() {
       if (p.risk_level === "urgent" && send) {
         /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다 */
         out.push({ them: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: send });
+      } else if (p.source === "rule") {
+        /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 주고, 전할 일이면 보호자가 종류를 고르게 확인 카드의 종류 고르기를 펼쳐 둔다 */
+        p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} /> }));
+        out.push({ them: "글을 다 알아듣지 못했어요. 선생님께 전할 일이면 종류를 골라 보내 주세요." }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q, pick: !noteDate } });
       } else {
         /* 찾을 것이 여럿이면 모두 비었을 때 한 번만 확인 카드를 띄운다. 전할 일이 있으면 그 카드가 이미 있다 */
         let left = p.look.length;
@@ -196,7 +193,7 @@ export default function BuddyV2() {
         </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
-          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} prev={prev} note={note} childId={child?.id} childName={child?.display_name}
+          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} pick={t.draft.pick} prev={prev} note={note} childId={child?.id} childName={child?.display_name}
             onFix={(b) => { setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
             onSent={(rid, said) => { setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
         ) : (
@@ -250,7 +247,7 @@ function TimeRead({ raw }: { raw: string }) {
   return <p className="small" style={{ margin: "4px 0 0" }}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시{mi ? ` ${mi}분으로` : "로"} 보내요</p>;
 }
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, date, fill, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
+function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; pick?: boolean; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
@@ -282,7 +279,7 @@ function Draft({ kind: first, body: firstBody, date, fill, prev, note, childId, 
   /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고 보낸다. 글에 '화상'이라고 썼으면 미리 골라 둔다 */
   const [mode, setMode] = useState<"in_person" | "video">(() => (firstBody.includes("화상") ? "video" : "in_person"));
   const pickMode = kind === "consultation" && SHOW_OPTIONAL_FEATURES;
-  const [pickKind, setPickKind] = useState(false);
+  const [pickKind, setPickKind] = useState(!!pick);
   const [pastOk, setPastOk] = useState<string | null>(null);
   const guardians = usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? [];
   const [err, setErr] = useState("");

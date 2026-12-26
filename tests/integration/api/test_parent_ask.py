@@ -123,3 +123,42 @@ def test_follow_up_carries_the_range_the_screen_just_showed(client, parent, outs
     assert [(p["look"][0]["from"], p["look"][0]["to"]) for p in (own, ahead, alone)] == [
         ("2026-12-24", "2026-12-24"), ("2026-12-21", "2026-12-24"), ("2026-12-24", "2026-12-24")]
     assert client.post(URL, json={**body, "previous_look": [{"from": "2026-12-14", "to": "2026-12-20", "text": "x"}]}, headers=parent).status_code == 422
+
+
+def _calls(*steps):
+    """steps[i]는 i번째 호출이 기다릴 초와 낼 것(dict 또는 예외)이에요."""
+    import threading
+    import time
+    lock, seen = threading.Lock(), []
+
+    def call():
+        with lock:
+            i = len(seen)
+            seen.append(i)
+        wait, out = steps[i]
+        time.sleep(wait)
+        if isinstance(out, Exception):
+            raise out
+        return out
+    return call, seen
+
+
+def test_slow_first_call_is_overtaken_by_the_second_and_only_two_go_out():
+    import time
+    call, seen = _calls((2.0, {"n": 1}), (0.05, {"n": 2}))
+    t = time.monotonic()
+    assert parent_ask.first_answer(call, hedge_after=0.2, deadline=1.0) == {"n": 2}
+    assert time.monotonic() - t < 0.6 and seen == [0, 1]
+    call, seen = _calls((0.05, {"n": 1}), (0.05, {"n": 2}))
+    assert parent_ask.first_answer(call, hedge_after=0.2, deadline=1.0) == {"n": 1} and seen == [0]  # 빠르면 하나만
+
+
+def test_fast_failure_is_tried_once_more_and_no_answer_stops_at_the_deadline():
+    import time
+    call, seen = _calls((0, TimeoutError("[TEST]")), (0.05, {"n": 2}))
+    assert parent_ask.first_answer(call, hedge_after=0.5, deadline=1.0) == {"n": 2}
+    call, seen = _calls((2.0, {"n": 1}), (2.0, {"n": 2}))
+    t = time.monotonic()
+    with pytest.raises(TimeoutError):
+        parent_ask.first_answer(call, hedge_after=0.1, deadline=0.4)
+    assert time.monotonic() - t < 0.7 and seen == [0, 1]

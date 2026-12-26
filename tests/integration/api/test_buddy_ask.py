@@ -116,14 +116,29 @@ def test_medication_with_dose_opens_card_with_date(tour, planner):
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
-def test_model_down_falls_back_to_words_and_still_answers(tour, planner):
+def test_model_down_lets_the_parent_pick_the_kind_instead_of_guessing_from_words(tour, planner):
+    """AI가 답하지 못하면 낱말로 종류를 정하지 않아요. "약을 보내려면 어떻게"가 투약 카드로 열리던 것(12/24 QA)"""
     page, seen = tour
     posts = []
     page.on("request", lambda r: posts.append(r.url.split("localhost")[-1]) if r.method == "POST" else None)
     page.goto("http://localhost/parent/buddy")
-    say(page, "[TEST] 하원 때 할머니가 데리러 가요")
-    page.get_by_role("region", name="보내기 전에 확인").wait_for()
+    say(page, "[TEST] 감기약을 보내려면 어떻게 해야 해요?")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
     assert f"{BASE}/parent/ask" in posts
+    kinds = card.get_by_role("group", name="요청 종류")
+    assert kinds.is_visible() and "투약으로 보내요" not in card.inner_text()
+    kinds.get_by_role("button", name="귀가").click()
+    assert "귀가로 보내요" in card.inner_text() and card.get_by_role("textbox", name="오는 분").is_visible()
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_model_down_still_sends_a_hurt_child_to_the_teacher_first(tour, planner):
+    page, seen = tour
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 하늘이가 어제 원에서 다쳤어요")
+    page.get_by_text("선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요").wait_for()
+    assert "문의로 보내요" in page.get_by_role("region", name="보내기 전에 확인").inner_text()
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
