@@ -478,3 +478,69 @@ def test_follow_up_sends_the_range_just_shown(tour, planner):
     page.wait_for_function("() => !document.querySelector('[aria-label=\"입력 중\"]')")
     assert [a.get("previous_look") for a in asks] == [[], [{"from": "2026-12-14", "to": "2026-12-20"}]], asks
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_same_day_medication_already_sent_is_told_on_the_card(tour, planner):
+    """같은 날 투약을 두 번 부탁해도 카드가 아무 말이 없던 것. 한 줄로 알리고 보내기는 막지 않는다(다른 약일 수 있다)"""
+    from datetime import timedelta
+    from app.core.parent_ask import kst_today
+    page, seen = tour
+    today, tomorrow = kst_today().isoformat(), (kst_today() + timedelta(days=1)).isoformat()
+    planner.plans["해열제"] = {"look": [], "send": {"type": "medication", "date": today}, "risk_level": "normal"}
+    base = {"id": "00000000-0000-4000-8000-0000000000d1", "type": "medication", "title": "[TEST] 감기약", "status": "received", "status_label": "접수됨", "updated_at": f"{today}T00:00:00Z",
+            "next_action": None, "hold_until": None, "child_id": str(seed.CHILD), "care_date": today}
+    told, fix = "같은 날 투약 요청을 이미 보냈어요.", "보낸 요청에서 고쳐 주세요"
+    row = base
+    page.route("**/api/v1/requests?size=50", lambda r: r.fulfill(json={"items": [row], "total": 1, "page": 1, "size": 50}))
+    for change, shown in (({}, [True, True]), ({"status": "completed"}, [True, False]), ({"status": "rejected"}, [False, False]), ({"care_date": tomorrow}, [False, False]),
+                          ({"type": "pickup"}, [False, False]), ({"child_id": "6a2e8de4-0869-4bff-85e2-bd61d036d18c"}, [False, False])):
+        row = {**base, **change}
+        with page.expect_response("**/api/v1/requests?size=50"):
+            page.goto("http://localhost/parent/buddy")
+            say(page, "[TEST] 오늘 해열제 먹여 주세요")
+        card = page.get_by_role("region", name="보내기 전에 확인")
+        card.wait_for()
+        page.wait_for_timeout(300)
+        assert [t in card.inner_text() for t in (told, fix)] == shown, (change, card.inner_text())
+        if change == {}:
+            card.get_by_label("선생님께 보낼 말").fill("[TEST] 내일 해열제 먹여 주세요")
+            assert told not in card.inner_text()  # 고친 글의 날은 서버가 다시 읽어 아직 모른다
+            card.get_by_label("선생님께 보낼 말").fill("[TEST] 오늘 해열제 먹여 주세요")
+            card.get_by_text(told).wait_for()
+            card.get_by_role("button", name="선생님께 보내기").click()
+            card.wait_for(state="detached")
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
+def test_lost_connection_is_told_and_keeps_the_text(tour, planner):
+    """인터넷이 끊겼는데 "글을 다 알아듣지 못했어요"나 기록이 없다는 말이 나오던 것. 연결을 확인하라고 하고, 쓴 글은 입력창에 돌려준다"""
+    page, _ = tour
+    held = []
+    page.route("**/api/v1/parent/ask", lambda r: held.append(r))
+    page.goto("http://localhost/parent/buddy")
+    said = "[TEST] 오늘 간식 뭐 먹었어요?"
+    say(page, said)
+    page.wait_for_timeout(200)
+    held[0].abort("internetdisconnected")
+    page.get_by_text("인터넷 연결을 확인하고 다시 보내 주세요").wait_for()
+    assert page.get_by_label("유치온 친구에게 말하기").input_value() == said
+    main = page.locator("main").inner_text()
+    assert "알아듣지 못했어요" not in main and "없어요" not in main, main
+    assert not page.get_by_role("region", name="보내기 전에 확인").count()
+    # 서버가 답한 오류는 지금처럼 낱말로 찾고 종류를 고르게 한다
+    page.unroute("**/api/v1/parent/ask")
+    page.route("**/api/v1/parent/ask", lambda r: r.fulfill(status=500, json={"error": {"code": "INTERNAL"}}))
+    page.get_by_role("button", name="보내기", exact=True).click()
+    page.get_by_text("글을 다 알아듣지 못했어요").wait_for()
+
+
+def test_past_time_says_if_today_when_an_undated_text_is_edited(tour, planner):
+    """날짜가 없던 글을 '내일'로 고쳐도 "00:01은 벌써 지난 시각"이라고 단정하던 것. 고친 글의 날은 모르니 '오늘이면'을 붙인다"""
+    page, _ = tour
+    planner.plans["데리러"] = {"look": [], "send": {"type": "pickup", "date": None}, "risk_level": "normal"}
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 할머니가 00:01에 데리러 가요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.get_by_label("선생님께 보낼 말").fill("[TEST] 내일 할머니가 00:01에 데리러 가요")
+    card.get_by_role("button", name="선생님께 보내기").click()
+    card.get_by_text("오늘이면 00:01은 벌써 지난 시각이에요").wait_for()

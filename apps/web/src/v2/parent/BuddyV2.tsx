@@ -2,7 +2,8 @@
    공용 인계 12/22 '학부모 화면 설계 기준'을 따른다:
    - 아이와 날짜를 입력창 가까이 표시하고, 다자녀는 보내기 전에 아이를 확인한다.
    - 질문은 AI(POST /parent/ask)가 무엇을·언제 것을 찾을지만 정하고, 내용은 기존 API의 기록 그대로 보여 준다(BuddyFound). 기록에 없으면 없다고 말하고 '선생님께 묻기'로 잇는다.
-     AI를 못 쓰면(동의 없음·실패·8초 넘김) 알림장은 아래 낱말 대역으로 찾고('이번 주·어제·12월 22일' 같은 날짜는 코드가 읽는다), 전할 일의 종류는 낱말로 정하지 않고 보호자가 고른다.
+     서버의 답을 받지 못하면(인터넷 끊김·8초 넘김. 서버는 늦어도 7.2초에 답한다) 찾지 않고 연결을 확인해 달라고 한다.
+     AI를 못 쓰면(동의 없음·실패) 알림장은 아래 낱말 대역으로 찾고('이번 주·어제·12월 22일' 같은 날짜는 코드가 읽는다), 전할 일의 종류는 낱말로 정하지 않고 보호자가 고른다.
    - 선생님께 보낼 요청은 확인 카드로 보여 주고, 보호자가 누른 뒤 접수한다. 접수 응답이 온 뒤에만 '선생님께 전했어요'.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -10,15 +11,16 @@ import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
-import { TYPE_LABEL, useCreateRequest, usePickupGuardians, type CareInput, type RequestType } from "@/api/requests";
+import { TYPE_LABEL, useCreateRequest, useMyRequests, usePickupGuardians, type CareInput, type RequestType } from "@/api/requests";
 import { kstDate } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock";
 import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { BUDDY, md, useChild, useNotesOn } from "./data";
+import { BUDDY, isOpen, md, useChild, useNotesOn } from "./data";
 import { dayName, Found, type Plan, type What } from "./BuddyFound";
 import { quoted } from "./quoted";
+import { statusKind } from "./Todo";
 
 type Kind = RequestType | "reply";
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
@@ -126,14 +128,17 @@ export default function BuddyV2() {
   /* 찾아봤는데 하나도 없을 때만 확인 카드를 띄운다(찾은 답 아래에는 늘 작은 '선생님께 묻기'가 있다) */
   const empty = (q: string) => () => add([{ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾지 못했어요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } }]);
 
-  /** AI가 고른 계획. AI를 못 쓰면 낱말 대역으로 같은 모양을 만든다 */
-  const planFor = async (q: string): Promise<Plan> => {
+  /** AI가 고른 계획. AI를 못 쓰면 낱말 대역으로 같은 모양을 만든다. 서버의 답을 받지 못했으면 null */
+  const planFor = async (q: string): Promise<Plan | null> => {
     const recent = said.current.slice(-3);
     said.current = [...said.current, q].slice(-3);
     let ai: Plan | null = null;
     try {
       ai = await api<Plan>("/api/v1/parent/ask", { method: "POST", signal: AbortSignal.timeout(8000), body: JSON.stringify({ child_id: child!.id, text: q, recent, opened_note_date: noteDate, previous_look: shown.current }) });
-    } catch { /* 아래 대역으로 */ }
+    } catch (e) {
+      /* 서버가 답한 오류만 아래 대역으로 */
+      if (!(e instanceof ApiError)) { said.current = said.current.filter((s) => s !== q); return null; }
+    }
     if (ai?.source === "ai") { shown.current = ai.look.map(({ from, to }) => ({ from, to })); return ai; }
     shown.current = [];
     const hit = LOOKUP.find((l) => l.re.test(q));
@@ -152,6 +157,12 @@ export default function BuddyV2() {
     const now = talk.current;
     void planFor(q).then((p) => {
       if (talk.current !== now) return;
+      if (!p) {
+        /* 쓴 글은 입력창에 돌려주고(그사이 새로 쓴 글이 있으면 그 글을 둔다), 열려 있던 확인 카드도 그대로 둔다 */
+        setTyping(false);
+        setText((t) => t || q);
+        return setTurns((x) => [...x, { id: id.current++, them: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
+      }
       const out: Omit<Turn, "id">[] = [];
       const send = p.send ? { kind: p.send.type as Kind, body: q, date: p.send.date, fill: p.send.care ?? undefined } : null;
       if (p.risk_level === "urgent" && send) {
@@ -253,7 +264,11 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
   const [kind, setKind] = useState<Kind>(first);
   const [body, setBody] = useState(firstBody);
   /* 글을 고치면 처음 읽은 날을 쓰지 않는다. 서버가 고친 글에서 할 날을 다시 읽는다 */
-  const when = body.trim() === firstBody.trim() ? date : null;
+  const edited = body.trim() !== firstBody.trim();
+  const when = edited ? null : date;
+  /* 같은 아이·같은 날 이미 보낸 투약(돌려보냄·취소 빼고). 다른 약일 수 있어 알리기만 하고 막지 않는다 */
+  const reqs = useMyRequests().data?.items ?? [];
+  const sameDay = kind === "medication" && when ? reqs.filter((r) => r.type === "medication" && r.child_id === childId && r.care_date === when && statusKind(r) !== "off") : [];
   /* 보호자가 한 말에 관계·시간이 있으면 케어 칸에 미리 채운다("할머니가 4시 반쯤 데리러 가요" → 관계 할머니, 시간 16:30). 고칠 수 있다.
      귀가 시간은 서버가 받는 16:30 꼴로, 투약 시간은 자유 글이라 쓴 말 그대로("오후 2시") 넣는다 */
   /* 글에 시간 말이 있는데 다 읽지 못했으면("3시에서 4시 사이") 칸을 비워 두고 몇 시인지 묻는다 */
@@ -304,7 +319,7 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
       /* 오늘 일인데 벌써 지난 시각이면 한 번 되묻는다(11:48에 "10시에 데리러 갈게요"가 그대로 접수됐다). 한 번 더 누르면 그대로 보낸다.
          글을 고쳤으면(when이 비면) 서버가 할 날을 다시 읽어 오늘일 수 있으니 같이 묻는다 */
       const past = (!when || when === kstDate(0)) && (clockMinutes(t) ?? 24 * 60) < kstMinutes();
-      if (past && pastOk !== t) { setPastOk(t); return setErr(`${date && !when ? "오늘이면 " : ""}${t}은 벌써 지난 시각이에요. 맞으면 한 번 더 눌러 주세요. 아니면 시간을 고쳐 주세요.`); }
+      if (past && pastOk !== t) { setPastOk(t); return setErr(`${edited ? "오늘이면 " : ""}${t}은 벌써 지난 시각이에요. 맞으면 한 번 더 눌러 주세요. 아니면 시간을 고쳐 주세요.`); }
     }
     /* 칸만 채우고 보낼 말을 비워 두면 칸 내용으로 보낼 말을 만든다 */
     const text = body.trim() || (CARE[kind] ?? []).map((f) => fields[f.key]).filter(Boolean).join(" · ");
@@ -358,6 +373,8 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
         <dd><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} maxLength={2000} aria-label="선생님께 보낼 말" style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", resize: "vertical", padding: "2px 0" }} /></dd>
       </dl>
       <p className="small" style={{ margin: 0 }}>{kind === "medication" ? "선생님이 확인한 뒤 먹여요. 먹이면 완료 알림이 와요." : CARE[kind] ? "빈칸은 선생님이 다시 물어봐요." : "선생님이 확인하고 답해 드려요."}</p>
+      {/* 보내는 동안에는 방금 보낸 이 요청이 목록에 들어와도 "이미 보냈어요"라고 하지 않는다 */}
+      {!busy && sameDay.length > 0 && <p className="small" role="status" style={{ margin: 0 }}>같은 날 투약 요청을 이미 보냈어요.{sameDay.some(isOpen) && " 바꾸려면 보낸 요청에서 고쳐 주세요."}</p>}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row">
         <button type="button" className="btn ghost" style={{ flex: 1 }} disabled={busy} onClick={() => onFix(body)}>고치기</button>
