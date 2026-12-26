@@ -188,6 +188,21 @@ def test_parent_sees_only_confirmed_events_and_can_open_source(client, parent, t
     assert client.get(BASE + "/calendar", headers=parent, params=PERIOD).json()["items"] == []
 
 
+def test_confirming_one_month_keeps_next_month_conflict_to_decide(client, teacher, calendar_backend):
+    # 12월 훈련을 확인해도 1월에 날짜가 엇갈린 같은 이름 훈련은 아직 아무도 정하지 않았어요. 1월 것을 확인하면 그때 짝이 사라져요.
+    december = add(calendar_backend, "- 소방 대피 훈련: 2026-12-04", title="[TEST] 12월 월간 일정")
+    first = add(calendar_backend, "- 소방 대피 훈련: 2027-01-08", title="[TEST] 1월 월간 일정")
+    add(calendar_backend, "- 소방 대피 훈련: 2027-01-12", title="[TEST] 1월 훈련 안내", doc_type="notice")
+    january = lambda: [(r["date"], r["conflict"], r["confirmed"]) for r in client.get(
+        BASE + "/calendar", headers=teacher, params={"from": "2027-01-01", "to": "2027-01-31"}).json()["items"]]
+    both = [("2027-01-08", True, False), ("2027-01-12", True, False)]
+    assert january() == both
+    confirm(client, teacher, december, "소방 대피 훈련", "2026-12-04")
+    assert january() == both
+    confirm(client, teacher, first, "소방 대피 훈련", "2027-01-08")
+    assert january() == [("2027-01-08", False, True)]
+
+
 def test_director_event_from_prose_document_reaches_parents(client, parent, teacher, director, calendar_backend):
     # 원장님이 줄글로 올린 행사는 날짜 줄이 없어 후보로 안 뽑혀요. 원장님이 그 자료로 일정을 더하면 학부모 원 일정에 떠요.
     sled = add(calendar_backend, "1월 15일(금)에는 눈썰매장으로 체험을 가요. 방수 장갑을 챙겨 주세요.", doc_type="notice",

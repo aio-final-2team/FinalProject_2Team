@@ -39,7 +39,7 @@ export function useConfirmEvent() {
   });
 }
 /** 원 쉬는 날(주말·휴원일·확인한 휴원·방학). 서버가 한 판단으로 정한다 */
-export const useClosedDays = (from: string, to: string) => useQuery({ ...calendarQuery(from, to), select: (r: CalendarOut) => new Set(r.closed_days) });
+export const useClosedDays = (from: string, to: string, enabled = true) => useQuery({ ...calendarQuery(from, to), enabled, select: (r: CalendarOut) => new Set(r.closed_days) });
 
 /** 바쁜 시간(상담을 받을 수 없는 시간) 조회·등록·삭제 */
 export type BusyKind = "class" | "meeting" | "duty" | "off" | "other";

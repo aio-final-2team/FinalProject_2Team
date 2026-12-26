@@ -99,11 +99,11 @@ def items(user, documents, start, end, events=()):
                 found.append({"date": day, "end_date": until, "title": fact.label, "document_id": doc["id"],
                               "document_title": fact.document_title, "location": fact.location})
     found.sort(key=lambda r: (r["date"], r["title"], r["document_title"], r["location"]))
-    # 확인한 일정과 같은 날·같은 이름, 또는 날짜가 엇갈리던 같은 이름 후보는 이미 사람이 정했으니 빼요.
+    # 확인한 일정과 같은 날·같은 이름, 또는 그 날짜와 엇갈리던 같은 이름 후보는 이미 사람이 정했으니 빼요.
+    # 다른 달에 확인한 같은 이름 행사는 이번 엇갈림을 정한 것이 아니라서 후보를 남겨요.
     done = {(e["date"], _name(e)) for e in mine}
-    names = {name for _, name in done}
     candidates = [row | {"confirmed": False, "event_id": None, "closed": False} for row in merged(found)
-                  if (row["date"], _name(row)) not in done and not (row["conflict"] and _name(row) in names)]
+                  if not any((day, _name(row)) in done for day in (row["date"], *row["conflict_dates"]))]
     result = sorted(confirmed + candidates, key=lambda r: (r["date"], not r["confirmed"], r["title"]))
     return {"items": result, "closed_days": closed_days(events, start, end)}
 

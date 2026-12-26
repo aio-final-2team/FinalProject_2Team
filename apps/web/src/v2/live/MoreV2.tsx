@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
 import { Back, Check, Chev } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
@@ -270,7 +270,7 @@ export function CalendarV2() {
           )}
         </Group>
         <AddEvent date={sel} />
-        {confirm.isError && <p role="alert" className="cap">일정을 저장하지 못했어요. 다시 눌러 주세요.</p>}
+        <EventError error={confirm.error} />
         {!q.isLoading && !q.isError && items.length === 0 && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
         {q.isError && <p className="cap">일정을 불러오지 못했어요</p>}
       </main>
@@ -279,6 +279,9 @@ export function CalendarV2() {
 }
 
 /** 자료에 날짜 줄이 없어 후보로 안 뽑힌 행사(줄글 통신문)를, 고른 날에 자료를 골라 직접 확인해 더한다 */
+const EventError = ({ error }: { error: Error | null }) => error && (
+  <p role="alert" className="cap" style={{ color: "#B42318", fontWeight: 700 }}>{(error instanceof ApiError && error.message) || "일정을 저장하지 못했어요. 다시 눌러 주세요."}</p>
+);
 const FIELD = { height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" } as const;
 function AddEvent({ date }: { date: string }) {
   const docs = (useDocuments().data ?? []).filter((d) => d.status === "active" && d.ingest_status === "succeeded");
@@ -296,6 +299,7 @@ function AddEvent({ date }: { date: string }) {
         <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="예: 눈썰매 체험" value={title} onChange={(e) => setTitle(e.target.value)} />
         <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>
         <button type="button" className={`btn${ready ? "" : " gray"}`} disabled={!ready} onClick={add}>확인하고 더하기</button>
+        <EventError error={confirm.error} />
       </section>
     </Group>
   );
