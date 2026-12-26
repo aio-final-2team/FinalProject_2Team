@@ -14,6 +14,7 @@ from agents.compare.design_a.ports import DATE, event_check
 from agents.graphs.daily_note import NO_SUPPLIES, menu_row
 from app.core import users
 from app.core.errors import ApiError
+from app.core.memory_rules import mask_child_names
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST, working_day
 from app.modules.accounts.onboarding import _roster_classroom
@@ -313,7 +314,8 @@ def propose(conn, target, key, body):
     """), dict(org=org, kind=kind, key=str(key))).first()
     version = previous.input_version + (previous.teacher_id != teacher) if previous else 1
     notes = conn.execute(text("""
-        SELECT n.id,n.child_id,n.version FROM daily_notes n JOIN children c ON (c.id,c.org_id)=(n.child_id,n.org_id)
+        SELECT n.id,n.child_id,n.version,c.display_name FROM daily_notes n
+        JOIN children c ON (c.id,c.org_id)=(n.child_id,n.org_id)
         WHERE n.org_id=:org AND n.input_id=:key AND n.status='sent' AND c.classroom_id=:room AND c.withdrawn_at IS NULL
           AND (CAST(:child AS uuid) IS NULL OR n.child_id=:child) AND NOT EXISTS (
               SELECT FROM daily_note_revisions v JOIN agent_reviews r ON r.id=v.review_id
@@ -326,6 +328,19 @@ def propose(conn, target, key, body):
         return False
     if body.child_memos or body.supplies.strip():
         raise ApiError(422, "VALIDATION_FAILED")
+    names = documents.other_child_names(conn, dict(org_id=org, child_id=target.child_id))
+    own_name = notes[0].display_name if target.child_id else ""
+    matched = []
+
+    def collect(match):
+        if match[0] not in matched:
+            matched.append(match[0])
+        return "○○"
+
+    masked = mask_child_names(body.activities, names, protected=(own_name,) if own_name else (), replacement=collect)
+    if masked != body.activities:
+        quoted = ", ".join(f"'{name}'" for name in matched)
+        raise ApiError(422, "VALIDATION_FAILED", f"다른 아이 이름과 같은 말이 있어요: {quoted}. 다른 말로 바꿔 적어 주세요.")
     event = Incident(org, uuid5(key, kind), kind, key, version, None, replace(target, child_id=None), str(key))
     root = store.enqueue(conn, org, event)
     if previous and previous.teacher_id == teacher:

@@ -73,12 +73,12 @@ export default function RevisionV2() {
         </div>
       </header>
       <main className="main">
-        {!rev.isError && <section className="card" aria-label="AI가 한 일" style={{ gap: 6 }}>
+        {!rev.isError && <section className="card" aria-label="정정 후보 안내" style={{ gap: 6 }}>
           <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
             <img src="/v2/on.svg" alt="" style={{ width: 26, height: 26, flex: "none" }} />
             <div className="f1" style={{ minWidth: 0 }}>
               <p className="hl">{done || "보낸 뒤 더한 활동으로 고친 알림장이에요"}</p>
-              {!done && <p className="fn" style={{ marginTop: 2 }}>AI가 쓴 정정 후보예요. 정정해서 보내기를 눌러야 보호자에게 가요.</p>}
+              {!done && <p className="fn" style={{ marginTop: 2 }}>보낸 알림장 뒤에 더한 활동을 붙였어요. 정정해서 보내기를 눌러야 보호자에게 가요.</p>}
             </div>
           </div>
         </section>}
@@ -125,7 +125,7 @@ export function AddAfterSend({ date, onClose }: { date: string; onClose: () => v
           <p className="hl dp f1" style={{ fontSize: 19 }}>보낸 뒤 활동 더하기</p>
           <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, width: 36 }}>×</button>
         </div>
-        <p className="fn">더한 내용으로 AI가 아이별 정정 후보를 써요. 보낸 알림장은 선생님이 확인하기 전까지 그대로예요.</p>
+        <p className="fn">보낸 알림장 뒤에 더한 활동을 붙여 정정 후보를 만들어요. 보낸 알림장은 선생님이 확인하기 전까지 그대로예요.</p>
         {msg ? <p className="hl" role="status">{msg}</p> : (
           <>
             <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 2000))} rows={4} placeholder="예: 오후에 강당에서 공 굴리기 놀이를 했어요" style={{ width: "100%", borderRadius: 12, padding: 12, boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, resize: "none" }} />

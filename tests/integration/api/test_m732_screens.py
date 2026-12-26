@@ -214,6 +214,8 @@ def test_revision_sent_but_not_marked_says_it_was_sent(web, monkeypatch):
 
     page.route(re.compile(r"/api/v1/(daily-notes/|staff/reviews)"), hit)
     open_page("teacher", f"/teacher/notes/revisions/{rid}")
+    page.get_by_label("정정 후보 안내").wait_for()
+    page.get_by_text("보낸 알림장 뒤에 더한 활동을 붙였어요. 정정해서 보내기를 눌러야 보호자에게 가요.", exact=True).wait_for()
     page.get_by_role("button", name="정정해서 보내기").click()
     page.get_by_text("정정한 알림장은 보냈어요. 확인 표시만 남기지 못했어요", exact=False).wait_for()
     page.get_by_role("button", name="확인 남기기").click()

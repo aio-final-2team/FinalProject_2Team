@@ -131,6 +131,127 @@ def test_class_correction_is_private_and_idempotent(sent, seeded_db):
         assert "나뭇잎" in str(conn.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), dict(id=note)))
 
 
+def test_revision_keeps_sent_content_and_appends_activity(sent, seeded_db):
+    key, note = sent
+    user = users.get_user(seed.TEACHER)
+    with seeded_db.connect() as conn:
+        sent_content = conn.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), dict(id=note))
+    expected = {"items": [dict(line) for line in sent_content["items"]]}
+    day = next((line for line in expected["items"] if line["key"] == "day"), None)
+    if day:
+        day["value"] += "\n[TEST] 나중에 더한 활동"
+    else:
+        expected["items"].append(dict(key="day", label="오늘 하루", value="[TEST] 나중에 더한 활동",
+                                      source={"type": "teacher_input"}))
+    signal(user, "[TEST] 나중에 더한 활동", child=seed.CHILD)
+    row, = reviews_for(user, key)
+    proposal = notes.revision(user, row["id"])
+    assert proposal["content"] == expected
+
+
+def test_revision_adds_day_when_sent_content_has_no_day(sent, seeded_db):
+    key, note = sent
+    user = users.get_user(seed.TEACHER)
+    content = {"items": [
+        dict(key="meal", label="식사", value="[TEST] 점심", source={"type": "teacher_input"}),
+        dict(key="supplies", label="준비물", value="[TEST] 물통", source={"type": "teacher_input"}),
+    ]}
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
+                     dict(content=json.dumps(content), id=note))
+    signal(user, "[TEST] 하루 활동", child=seed.CHILD)
+    row, = reviews_for(user, key)
+    proposal = notes.revision(user, row["id"])
+    assert proposal["content"]["items"] == [
+        dict(key="day", label="오늘 하루", value="[TEST] 하루 활동", source={"type": "teacher_input"}),
+        *content["items"],
+    ]
+    notes.correct(user, note, NoteCorrectIn(version=proposal["version"], content=proposal["content"],
+                                            reason_text="[TEST] 정정"))
+    with seeded_db.connect() as conn:
+        saved = conn.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), dict(id=note))
+    assert [line["key"] for line in saved["items"]].count("supplies") == 1
+
+
+def test_repeated_revision_appends_after_prior_correction(sent, seeded_db):
+    key, note = sent
+    user = users.get_user(seed.TEACHER)
+    with seeded_db.connect() as conn:
+        sent_content = conn.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), dict(id=note))
+    signal(user, "[TEST] 첫 추가 활동", child=seed.CHILD)
+    first, = reviews_for(user, key)
+    first_proposal = notes.revision(user, first["id"])
+    notes.correct(user, note, NoteCorrectIn(version=first_proposal["version"], content=first_proposal["content"],
+                                            reason_text="[TEST] 첫 정정"))
+    signal(user, "[TEST] 두 번째 추가 활동", child=seed.CHILD)
+    second = next(row for row in reviews_for(user, key) if row["id"] != first["id"])
+    proposal = notes.revision(user, second["id"])
+    day = next(line["value"] for line in proposal["content"]["items"] if line["key"] == "day")
+    original = next(line["value"] for line in sent_content["items"] if line["key"] == "day")
+    assert day == f"{original}\n[TEST] 첫 추가 활동\n[TEST] 두 번째 추가 활동"
+
+
+def test_class_revision_rejects_child_name_before_creating_any_candidate(sent, seeded_db):
+    key, _ = sent
+    user = users.get_user(seed.TEACHER)
+    with seeded_db.connect() as conn:
+        name = conn.scalar(text("SELECT display_name FROM children WHERE id=:id"), dict(id=seed.CHILD))
+    with pytest.raises(ApiError) as exc:
+        signal(user, f"[TEST] {name}가 블록 놀이를 했어요.", child=None)
+    assert exc.value.status == 422
+    assert exc.value.message == f"다른 아이 이름과 같은 말이 있어요: '{name}'. 다른 말로 바꿔 적어 주세요."
+    with seeded_db.connect() as conn:
+        assert not conn.scalar(text("SELECT count(*) FROM daily_note_revisions WHERE org_id=:org AND note_id IN "
+                                    "(SELECT id FROM daily_notes WHERE input_id=:key)"), dict(org=seed.ORG, key=key))
+        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='daily_note_revision' "
+                                    "AND source_id=:key"), dict(key=str(key)))
+    assert signal(user, "[TEST] 블록 놀이를 했어요.", child=None) == key
+
+
+def test_single_child_revision_allows_own_name_and_rejects_another(sent, seeded_db):
+    key, _ = sent
+    user = users.get_user(seed.TEACHER)
+    with seeded_db.connect() as conn:
+        names = conn.scalars(text("SELECT display_name FROM children WHERE classroom_id=:room "
+                                  "AND withdrawn_at IS NULL ORDER BY id"), dict(room=ROOM)).all()
+    own, other = names[:2]
+    assert signal(user, f"[TEST] {own}가 블록 놀이를 했어요.", child=seed.CHILD) == key
+    before = len(reviews_for(user, key))
+    with pytest.raises(ApiError) as exc:
+        signal(user, f"[TEST] {other}가 블록 놀이를 했어요.", child=seed.CHILD)
+    assert exc.value.status == 422
+    assert len(reviews_for(user, key)) == before
+
+
+def test_class_revision_distinguishes_names_from_compound_words(sent, seeded_db):
+    key, _ = sent
+    user = users.get_user(seed.TEACHER)
+    with seeded_db.connect() as conn:
+        name = conn.scalar(text("SELECT display_name FROM children WHERE id=:id"), dict(id=seed.CHILD))
+    assert signal(user, f"[TEST] {name}빛이 예뻤어요.", child=None) == key
+    before = len(reviews_for(user, key))
+    with pytest.raises(ApiError) as exc:
+        signal(user, f"[TEST] {name}이가 블록 놀이를 했어요.", child=None)
+    assert exc.value.status == 422
+    assert len(reviews_for(user, key)) == before
+
+
+def test_class_revision_reports_names_in_text_order_once(sent, seeded_db):
+    key, _ = sent
+    user = users.get_user(seed.TEACHER)
+    with seeded_db.connect() as conn:
+        names = conn.scalars(text("SELECT display_name FROM children WHERE classroom_id=:room "
+                                  "AND withdrawn_at IS NULL ORDER BY id"), dict(room=ROOM)).all()
+    first, second, unused = names[:3]
+    with pytest.raises(ApiError) as exc:
+        signal(user, f"[TEST] {second}와 {first}가 {second} 노래를 불렀어요.", child=None)
+    assert exc.value.status == 422
+    assert exc.value.message == (f"다른 아이 이름과 같은 말이 있어요: '{second}', '{first}'. "
+                                 "다른 말로 바꿔 적어 주세요.")
+    assert unused not in exc.value.message
+    assert signal(user, "[TEST] 아이들이 블록 놀이를 했어요.", child=None) == key
+
+
 @pytest.mark.parametrize(("kind", "activity", "memo", "detail", "line", "request_id"), [
     ("medication", "옷 가게 놀이", "줄무늬 목도리를 길이별로 나눴어요.",
      dict(medication_name="콧물약", medication_dose="한 포", medication_time="점심 식후"),
@@ -139,7 +260,7 @@ def test_class_correction_is_private_and_idempotent(sent, seeded_db):
      dict(pickup_name="보호자", pickup_time="14:00"),
      "두 시에 보호자께 인계했어요.", "9094ab34-db70-51a7-9089-d795b45b25f1"),
 ], ids=["N07", "N08"])
-def test_revision_uses_current_evidence(sent, seeded_db, kind, activity, memo, detail, line, request_id):
+def test_revision_preserves_sent_content_after_new_evidence(sent, seeded_db, kind, activity, memo, detail, line, request_id):
     key, note = sent
     user = users.get_user(seed.TEACHER)
     with seeded_db.begin() as conn:
@@ -155,33 +276,53 @@ def test_revision_uses_current_evidence(sent, seeded_db, kind, activity, memo, d
             INSERT INTO events(org_id,request_id,actor_type,actor_id,action,detail)
             VALUES (:org,:id,'user',:teacher,'completed',CAST(:result AS jsonb))
         """), params)
+        sent_content = conn.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), dict(id=note))
+        sent_content["items"].extend([
+            dict(key=kind, label="투약" if kind == "medication" else "귀가", value=line,
+                 source={"type": "request", "request_id": request_id}),
+            dict(key="child", label="아이 메모", value="[TEST] 사진으로 확인한 아이 활동",
+                 source={"type": "photo", "photo_id": str(uuid4())}),
+        ])
+        conn.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
+                     dict(content=json.dumps(sent_content), id=note))
     assert signal(user, activity) == key
     row, = reviews_for(user, key)
     assert row["target"]["daily_note_id"] == note
     proposal = notes.revision(user, row["id"])
-    lines = {i["key"]: i for i in proposal["content"]["items"]}
-    assert lines["day"]["value"] == activity and lines["child"]["value"] == memo
-    assert lines[kind]["source"]["request_id"] == request_id
-    assert line in lines[kind]["value"] and "완료 표시 전" not in lines[kind]["value"]
-    if kind == "medication":
-        assert "콧물약 한 포" in lines[kind]["value"] and "12시 40분" in lines[kind]["value"]
-    else:
-        later = DAY + timedelta(days=7)
-        with seeded_db.begin() as conn:
-            record(conn, "손전등을 종이에 가까이 대며 그림자 크기를 비교했어요.", day=later)
-            conn.execute(text("""
-                INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,care_detail)
-                VALUES (:later,:org,:room,:child,:parent,:client,:kind,'[TEST]','[TEST]',CAST(:data AS jsonb))
-            """), dict(params, later="00000000-0000-4000-9150-00000006000c", client=str(uuid4()),
-                       data=json.dumps(dict(pickup_name="김솔", pickup_relation="외삼촌", pickup_time="16:30"))))
-        new = signal(user, "손전등 그림자", day=later)
-        with seeded_db.connect() as conn:
-            content = str(conn.scalar(text("SELECT content FROM daily_notes WHERE input_id=:id AND child_id=:child"),
-                                      dict(id=new, child=seed.CHILD)))
-        assert all(s in content for s in ("그림자", "크기", "외삼촌", "4시 30분", "요청", "00000000-0000-4000-9150-00000006000c"))
-        assert all(s not in content for s in ("미로", "클립", "인계했", request_id))
+    expected = {"items": [dict(item) for item in sent_content["items"]]}
+    day_line = next(item for item in expected["items"] if item["key"] == "day")
+    day_line["value"] += "\n" + activity
+    assert proposal["content"] == expected
+    assert memo not in str(proposal["content"])
+    assert any(item["source"].get("request_id") == request_id for item in proposal["content"]["items"])
+    assert any(item["source"].get("type") == "photo" for item in proposal["content"]["items"])
+    notes.correct(user, note, NoteCorrectIn(version=proposal["version"], content=proposal["content"],
+                                            reason_text="[TEST] 정정"))
+    with seeded_db.connect() as conn:
+        corrected = conn.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), dict(id=note))
+    assert corrected == expected
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT count(*) FROM agent_holds"))
+
+
+def test_later_day_note_uses_only_that_day_evidence(sent, seeded_db):
+    user = users.get_user(seed.TEACHER)
+    later = DAY + timedelta(days=7)
+    request_id = "00000000-0000-4000-9150-00000006000c"
+    with seeded_db.begin() as conn:
+        record(conn, "손전등을 종이에 가까이 대며 그림자 크기를 비교했어요.", day=later)
+        conn.execute(text("""
+            INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,care_detail)
+            VALUES (:id,:org,:room,:child,:parent,:client,'pickup','[TEST]','[TEST]',CAST(:data AS jsonb))
+        """), dict(id=request_id, org=seed.ORG, room=ROOM, child=seed.CHILD, parent=seed.PARENT,
+                   client=str(uuid4()), data=json.dumps(dict(pickup_name="김솔", pickup_relation="외삼촌",
+                                                             pickup_time="16:30"))))
+    new = signal(user, "손전등 그림자", day=later)
+    with seeded_db.connect() as conn:
+        content = str(conn.scalar(text("SELECT content FROM daily_notes WHERE input_id=:id AND child_id=:child"),
+                                  dict(id=new, child=seed.CHILD)))
+    assert all(s in content for s in ("그림자", "크기", "외삼촌", "4시 30분", "요청", request_id))
+    assert all(s not in content for s in ("미로", "클립", "인계했", "9094ab34-db70-51a7-9089-d795b45b25f1"))
 
 
 def test_confirmed_activities_only(sent, seeded_db, monkeypatch, db_client, teacher):
@@ -216,14 +357,14 @@ def test_confirmed_activities_only(sent, seeded_db, monkeypatch, db_client, teac
     assert signal(user, items=[item]) == key
     row, = reviews_for(user, key)
     assert row["target"]["daily_note_id"] == note
-    content = str(notes.revision(user, row["id"])["content"])
-    assert all(s in content for s in ("보드게임", "규칙", "그림책"))
-    assert all(s not in content for s in ("사진속친구", str(photo), "블록"))
+    content = notes.revision(user, row["id"])["content"]
+    assert "보드게임" in str(content) and "규칙" in str(content)
+    assert all(s not in str(content) for s in ("그림책", "사진속친구", str(photo), "블록"))
     assert originals(seeded_db, key) == original
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE daily_records SET deleted_at=now() WHERE child_id=:child"), dict(child=seed.CHILD))
     design(monkeypatch, "legacy")
-    assert "그림책" not in str(notes.revision(user, row["id"]))
+    assert notes.revision(user, row["id"])["content"] == content
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE children SET classroom_id=:room WHERE id=:child"),
                      dict(room=seed.CLASS_SUN, child=seed.CHILD))
@@ -250,8 +391,10 @@ def test_revision_lifetime_and_redelivery(sent, seeded_db, alembic_config):
     first, = reviews_for(user, key)
     signal(user, "종이", seed.demo_id("503"))
     signal(user, "한지")
-    assert {notes.revision(user, r["id"])["content"]["items"][0]["value"]
-            for r in reviews_for(user, key)} == {"한지", "종이"}
+    values = [next(line["value"] for line in notes.revision(user, r["id"])["content"]["items"]
+                   if line["key"] == "day") for r in reviews_for(user, key)]
+    assert any(value.endswith("\n한지") for value in values)
+    assert any(value.endswith("\n종이") for value in values)
     with pytest.raises(RuntimeError, match="정정 후보"):
         command.downgrade(alembic_config, "0038")
     assert notes.revision(user, first["id"])["daily_note_id"] == note
