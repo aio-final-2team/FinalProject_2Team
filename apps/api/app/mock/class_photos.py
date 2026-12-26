@@ -150,8 +150,12 @@ def set_children(user, photo_id, child_ids):
         for face in rows:
             if rules.picked_by_teacher(face):
                 state.class_photo_faces.pop(face["id"])
-        state.class_photo_faces.update((f["id"], f) for f in rules.teacher_tags(photo, child_ids, user.id, store.now()))
-        record(user, "class_photo_face_decided", photo_id=str(photo_id), child_ids=[str(c) for c in dict.fromkeys(child_ids)])
+        now = store.now()
+        for key in rules.faces_to_settle(rows, child_ids):
+            state.class_photo_faces[key].update(decided_by=user.id if child_ids else None, decided_at=now if child_ids else None)
+        state.class_photo_faces.update((f["id"], f) for f in rules.teacher_tags(photo, child_ids, user.id, now))
+        record(user, "class_photo_face_decided", photo_id=str(photo_id), no_children=False,
+               child_ids=[str(c) for c in dict.fromkeys(child_ids)])
 
 
 def photo_send_check(org_id, classroom_id):

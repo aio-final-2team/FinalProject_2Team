@@ -475,12 +475,17 @@ def set_children(user, photo_id, child_ids):
             rules.check_child(child_id, photo, children, consented)
         connection.execute(text("DELETE FROM class_photo_faces WHERE org_id=:org AND id=ANY(:ids)"),
                            {"org": user.org_id, "ids": [f["id"] for f in rows if rules.picked_by_teacher(f)]})
-        for face in rules.teacher_tags(photo, child_ids, user.id, datetime.now(UTC)):
+        now = datetime.now(UTC)
+        connection.execute(text("""UPDATE class_photo_faces SET decided_by=:user,decided_at=:at
+            WHERE org_id=:org AND id=ANY(:ids)"""), {"org": user.org_id, "ids": rules.faces_to_settle(rows, child_ids),
+                                                     "user": user.id if child_ids else None, "at": now if child_ids else None})
+        for face in rules.teacher_tags(photo, child_ids, user.id, now):
             connection.execute(text("""INSERT INTO class_photo_faces
                 (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id,decided_by,decided_at)
                 VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,NULL,:decision,'[]',:child_id,:decided_by,:decided_at)
             """), {**face, "box": json.dumps(face["box"])})
-        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id),
+        # 아이를 고르거나 떼면 예전 '아이 없음' 답은 끝나요. 떼도 그 답으로 돌아가지 않고 '확인 안 됨'이에요.
+        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), no_children=False,
                child_ids=[str(c) for c in dict.fromkeys(child_ids)])
 
 

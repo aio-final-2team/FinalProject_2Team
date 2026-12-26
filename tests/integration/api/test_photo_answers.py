@@ -161,3 +161,45 @@ def test_saved_homes_still_drop_a_family_that_revoked_face_consent(photo_env, mo
         revoke("child_face")
     assert album(client, seed.PARENT) == set()
     assert album(client, seed.PARENT_OTHER) == {photo["id"]}
+
+
+def test_undoing_a_picked_child_does_not_bring_back_the_old_no_children_answer(photo_env, monkeypatch):
+    """[TEST] '아이 없음' → 아이 지정 → 되돌리기면 다시 '확인 안 됨'이에요. 예전 답으로 사진을 AI에 보내지 않아요."""
+    from uuid import UUID
+    from app import backend
+
+    client = photo_env[1]
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [])
+    key = created(photo_env)["id"]
+
+    def can_send():
+        if photo_env[0] == "mock":
+            return backend.class_photos.photo_send_check(seed.ORG, seed.CLASS_STAR)(UUID(key), [])
+        from app.core.db import transaction
+        with transaction() as connection:
+            return backend.class_photos.photo_send_check(connection, seed.ORG, seed.CLASS_STAR, [key])(UUID(key), [])
+
+    assert answer_empty(client, key).status_code == 204 and can_send()
+    assert tag(client, key, [seed.CHILD]).status_code == 204
+    assert tag(client, key, []).status_code == 204
+    assert listing(photo_env)["no_children"] == [] and not can_send()
+    assert answer_empty(client, key).status_code == 204 and can_send()  # 다시 답하면 그 답을 써요
+
+
+def test_picked_child_on_a_photo_with_an_unknown_face_goes_only_to_that_home(photo_env, monkeypatch):
+    """[TEST] 모르는 얼굴만 있는 사진에서 '있어요'로 고르면 그 집에만 가요. 되돌리면 그 얼굴은 다시 아무도 정하지 않은 얼굴이에요."""
+    from agents.photos.faces import Face
+    from tests.integration.db.test_class_photos import VECTORS
+
+    client = photo_env[1]
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([200, 20, 310, 150], .99, VECTORS[300])])
+    key = created(photo_env)["id"]
+    unknown = lambda: next(f for p in listing(photo_env)["items"] if p["id"] == key for f in p["faces"] if f["det"])
+    assert tag(client, key, [seed.CHILD]).status_code == 204
+    assert unknown()["decided_by"] == str(seed.TEACHER)
+    assert tag(client, key, []).status_code == 204
+    assert unknown()["decided_by"] is None and unknown()["decided_at"] is None
+    assert tag(client, key, [seed.CHILD]).status_code == 204
+    assert publish(photo_env, [key]).status_code == 200
+    assert album(client, seed.PARENT) == {key}
+    assert album(client, seed.PARENT_OTHER) == set()
