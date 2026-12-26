@@ -509,14 +509,24 @@ def test_same_day_medication_already_sent_is_told_on_the_card(tour, planner):
             card.get_by_text(told).wait_for()
             card.get_by_role("button", name="선생님께 보내기").click()
             card.wait_for(state="detached")
-    # 날짜 말이 없는 글(가장 흔한 부탁)은 서버가 오늘에 둔다 — 오늘 보낸 투약과 겹치면 알린다
+    # 할 날을 모르면(날짜 말 없음 → null, 종류를 먼저 골라 읽지 않음) 같은 날이라고 단정하지 않고 오늘 투약이 있다는 사실만 알린다
     row = base
+    today_told = "오늘 투약 요청이 이미 있어요."
     planner.plans["감기약"] = {"look": [], "send": {"type": "medication", "date": None}, "risk_level": "normal"}
     with page.expect_response("**/api/v1/requests?size=50"):
         page.goto("http://localhost/parent/buddy")
         say(page, "[TEST] 감기약 먹여 주세요")
     card = page.get_by_role("region", name="보내기 전에 확인")
-    card.get_by_text(told).wait_for()
+    card.get_by_text(today_told).wait_for()
+    assert told not in card.inner_text() and fix not in card.inner_text()  # 다른 날 부탁일 수 있어 고치라고 하지 않는다
+    planner.plans["감기약"] = {"look": [], "send": {"type": "medication", "date": tomorrow}, "risk_level": "normal"}
+    with page.expect_response("**/api/v1/requests?size=50"):
+        page.goto("http://localhost/parent/buddy")
+        say(page, "[TEST] 내일 감기약 먹여 주세요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
+    page.wait_for_timeout(300)
+    assert told not in card.inner_text() and "오늘 투약" not in card.inner_text(), card.inner_text()  # 내일로 읽은 부탁은 오늘 투약과 비교하지 않는다
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 

@@ -268,9 +268,10 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
   const when = edited ? null : date;
   /* 같은 아이·같은 날 이미 보낸 투약(돌려보냄·취소 빼고). 다른 약일 수 있어 알리기만 하고 막지 않는다 */
   const reqs = useMyRequests().data?.items ?? [];
-  /* 화면이 날을 주지 않으면 서버는 보낸 날(오늘)에 둔다. 글을 고쳤으면 서버가 다시 읽으니 아직 모른다 */
-  const sendDay = edited ? null : date ?? kstDate(0);
-  const sameDay = kind === "medication" && sendDay && /^\d{4}-\d{2}-\d{2}$/.test(sendDay) ? reqs.filter((r) => r.type === "medication" && r.child_id === childId && r.care_date === sendDay && statusKind(r) !== "off") : [];
+  /* 할 날을 아는 것은 고치지 않은 글에서 AI가 하루로 읽었을 때뿐이다. 날이 없거나 하루로 못 정했거나(null), 종류를 먼저 골라 읽지 않았거나, 글을 고쳤으면
+     서버가 보낸 뒤 글에서 다시 읽으니 같은 날이라고 단정하지 않고 오늘 투약이 있다는 사실만 알린다(다른 날 부탁일 수 있어 고치라고 하지 않는다) */
+  const known = !edited && typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+  const sameDay = kind === "medication" ? reqs.filter((r) => r.type === "medication" && r.child_id === childId && r.care_date === (known ?? kstDate(0)) && statusKind(r) !== "off") : [];
   /* 보호자가 한 말에 관계·시간이 있으면 케어 칸에 미리 채운다("할머니가 4시 반쯤 데리러 가요" → 관계 할머니, 시간 16:30). 고칠 수 있다.
      귀가 시간은 서버가 받는 16:30 꼴로, 투약 시간은 자유 글이라 쓴 말 그대로("오후 2시") 넣는다 */
   /* 글에 시간 말이 있는데 다 읽지 못했으면("3시에서 4시 사이") 칸을 비워 두고 몇 시인지 묻는다 */
@@ -376,7 +377,7 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
       </dl>
       <p className="small" style={{ margin: 0 }}>{kind === "medication" ? "선생님이 확인한 뒤 먹여요. 먹이면 완료 알림이 와요." : CARE[kind] ? "빈칸은 선생님이 다시 물어봐요." : "선생님이 확인하고 답해 드려요."}</p>
       {/* 보내는 동안에는 방금 보낸 이 요청이 목록에 들어와도 "이미 보냈어요"라고 하지 않는다 */}
-      {!busy && sameDay.length > 0 && <p className="small" role="status" style={{ margin: 0 }}>같은 날 투약 요청을 이미 보냈어요.{sameDay.some(isOpen) && " 바꾸려면 보낸 요청에서 고쳐 주세요."}</p>}
+      {!busy && sameDay.length > 0 && <p className="small" role="status" style={{ margin: 0 }}>{known ? `같은 날 투약 요청을 이미 보냈어요.${sameDay.some(isOpen) ? " 바꾸려면 보낸 요청에서 고쳐 주세요." : ""}` : "오늘 투약 요청이 이미 있어요."}</p>}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row">
         <button type="button" className="btn ghost" style={{ flex: 1 }} disabled={busy} onClick={() => onFix(body)}>고치기</button>
