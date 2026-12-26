@@ -173,7 +173,7 @@ export default function PhotosV2() {
   const tagged = (p: P) => (p.faces ?? []).filter((f) => pickedTag(f) && f.child_id).map((f) => name(f.child_id!)).filter(Boolean);
   const unknownLeft = (p: P) => (p.faces ?? []).filter((f) => !pickedTag(f) && !f.decided_by);
   /* 답: kids = 선생님이 아이를 골랐음, empty = 아이 없음(얼굴 없으면 서버 no_children, 얼굴 있으면 다 '반 아이 아님'으로 정함) */
-  const answer = (p: P): "kids" | "empty" | undefined => tagged(p).length ? "kids" : p.faces?.length ? (unknownLeft(p).length ? undefined : "empty") : (empty[p.id] ?? (d?.no_children ?? []).includes(p.id)) ? "empty" : undefined;
+  const answer = (p: P): "kids" | "empty" | undefined => (p.faces ?? []).some((f) => pickedTag(f) && f.child_id) ? "kids" : p.faces?.length ? (unknownLeft(p).length ? undefined : "empty") : (empty[p.id] ?? (d?.no_children ?? []).includes(p.id)) ? "empty" : undefined;
   const markEmpty = async (p: P, confirmed: boolean) => {
     setEmptyErr("");
     if (p.faces?.length) { /* 모르는 얼굴만 있는 사진: 얼굴마다 '반 아이 아님'으로 정한다 */
@@ -324,7 +324,7 @@ export default function PhotosV2() {
                             </div>
                           ) : (
                             /* 되돌리기: 고른 아이는 떼고, 아이 없음은 얼굴 없는 사진이면 취소·얼굴 있는 사진이면 아이 고르기로 */
-                            <button type="button" className="btn sm" style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", color: "var(--ink2)" }} onClick={() => (a === "kids" ? saveTags(p.id, []) : p.faces?.length ? openTag(p.id) : markEmpty(p, false))}><span aria-hidden="true">↺ </span>{a === "kids" ? `${names3(tagged(p))} 있음` : "아이 없음"}<span className="sr-only">, 눌러서 되돌리기</span></button>
+                            <button type="button" className="btn sm" style={{ background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", color: "var(--ink2)" }} onClick={() => (a === "kids" ? saveTags(p.id, []) : p.faces?.length ? openTag(p.id) : markEmpty(p, false))}><span aria-hidden="true">↺ </span>{a === "kids" ? `${names3(tagged(p)) || "아이"} 있음` : "아이 없음"}<span className="sr-only">, 눌러서 되돌리기</span></button>
                           )}
                         </div>
                       );
