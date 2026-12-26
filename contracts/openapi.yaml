@@ -14056,6 +14056,13 @@ components:
             format: date
           - type: 'null'
           title: Opened Note Date
+        previous_look:
+          items:
+            $ref: '#/components/schemas/Shown'
+          type: array
+          maxItems: 3
+          title: Previous Look
+          description: 바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요
       additionalProperties: false
       type: object
       required:
@@ -15844,10 +15851,45 @@ components:
             format: date
           - type: 'null'
           title: Date
+        care:
+          anyOf:
+          - $ref: '#/components/schemas/SendCare'
+          - type: 'null'
+          description: 투약·귀가일 때만. 글에 없던 칸은 비워요
       type: object
       required:
       - type
       title: Send
+    SendCare:
+      properties:
+        medication_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Name
+        medication_dose:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Dose
+        medication_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Time
+        pickup_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Name
+        pickup_relation:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Relation
+      type: object
+      title: SendCare
+      description: 글에 글자 그대로 있던 투약·귀가 값. 확인 카드에 미리 채우고, 보내면 선생님이 받는 값이 돼요
     SendResponse:
       properties:
         sent_count:
@@ -15877,6 +15919,23 @@ components:
       - kind
       - sentence
       title: SensitiveMention
+    Shown:
+      properties:
+        from:
+          type: string
+          format: date
+          title: From
+        to:
+          type: string
+          format: date
+          title: To
+      additionalProperties: false
+      type: object
+      required:
+      - from
+      - to
+      title: Shown
+      description: 화면이 바로 앞 답에서 보여 준 기간. 날짜만 받아요
     SignupIn:
       properties:
         phone_token:

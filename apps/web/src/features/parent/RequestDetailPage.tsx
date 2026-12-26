@@ -2,6 +2,7 @@ import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
 import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type RequestDetail, reqTitle } from "@/api/requests";
+import { toHHMM } from "@/v2/live/careClock";
 import { ApiError } from "@/api/client";
 import { ConsultSlots } from "./ConsultSlots";
 import { PrimaryButton } from "@/components/Dock";
@@ -126,7 +127,10 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
     const v = text.trim();
     if (!v) return;
     if (editField && care) {
-      patch.mutate({ version: care.version, [editField.key]: v }, {
+      /* 서버는 오는 시간을 16:30 꼴로만 받는다. 확인 카드와 같은 읽기로 바꾸고, 다 못 읽으면 보내지 않고 알린다("5시 10분이요" → 17:10) */
+      const value = editField.key === "pickup_time" ? toHHMM(v) : v;
+      if (!value) return add({ who: "buddy", error: true, text: "몇 시인지 17:10처럼 적어 주세요." });
+      patch.mutate({ version: care.version, [editField.key]: value }, {
         onSuccess: () => { add({ who: "buddy", text: editField.q }, { who: "me", text: v }, { who: "buddy", text: "고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요." }); setEditing(null); setText(""); setFixed(true); },
         onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요. 최신 내용을 보고 다시 고쳐 주세요." : "고치지 못했어요. 잠시 뒤 다시 보내 주세요." }),
       });
