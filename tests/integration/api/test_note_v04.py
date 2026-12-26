@@ -131,7 +131,7 @@ def test_classroom_children_sorted_complete_and_director_allowed(client, teacher
     assert {child["id"] for child in children} == {
         str(child["id"]) for child in seed.CHILDREN if child["classroom_id"] == seed.CLASS_STAR}
     birth_dates = {str(c["id"]): c["birth_date"].isoformat() for c in seed.CHILDREN}
-    assert all(set(child) == {"id", "display_name", "classroom_id", "profile_photo", "birth_date"} for child in children)
+    assert all(set(child) == {"id", "display_name", "classroom_id", "profile_photo", "birth_date", "care_notes"} for child in children)
     assert all(child["birth_date"] == birth_dates[child["id"]] for child in children)
     assert all(child["classroom_id"] == str(seed.CLASS_STAR) for child in children)
     assert client.get(url, headers=director).json() == response.json()
@@ -139,7 +139,7 @@ def test_classroom_children_sorted_complete_and_director_allowed(client, teacher
     sun = [c for c in seed.CHILDREN if c["classroom_id"] == seed.CLASS_SUN]
     assert client.get(other_url, headers=teacher_other).json() == {"items": [
         {"id": str(c["id"]), "display_name": c["display_name"], "classroom_id": str(seed.CLASS_SUN),
-         "birth_date": birth_dates[str(c["id"])],
+         "birth_date": birth_dates[str(c["id"])], "care_notes": [],
          "profile_photo": {"file_url": f"{BASE}/children/{c['id']}/profile-photo"}}
         for c in sorted(sun, key=lambda c: c["display_name"])]}
 

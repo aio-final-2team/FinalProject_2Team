@@ -1036,3 +1036,21 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .thread [data-decide]:has([data-tone=danger]):not(:has([data-tone=act])) [data-tone=danger]{flex:1 1 100%;height:48px}
 .pv2 .thread [data-decide] input{border-radius:12px!important;flex:1 1 100%}
 .pv2 .thread [data-decide] :is([data-tone=main],[data-tone=act],[data-tone=danger],[data-tone=quiet]){display:inline-flex;align-items:center;justify-content:center}
+
+/* 12/24 긴 투약 글: 칸이 글 길이만큼 늘어나 홈이 옆으로 밀리던 것. 칸은 반씩 고정, 글은 두 줄까지 보이고 나머지는 상세에서 */
+.pv2 .tiles.care{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pv2 .tiles.care.stack{grid-template-columns:minmax(0,1fr)}
+.pv2 .card.tile,.pv2 .tile-lines,.pv2 .tile-line{min-width:0}
+.pv2 .tile-line b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.pv2 .tile-line span{overflow-wrap:anywhere}
+
+/* 12/24 사진 크게 보기(같이 쓰는 PhotoViewer)를 폰에서 밀어 넘기기: 가로 밀기를 브라우저가 가져가 손 뗌을 못 받던 것.
+   세로 스크롤·두 손가락 확대는 그대로 두고, 사진을 끌어 옮기는 기본 동작은 막는다 */
+.pv2 [role="dialog"][aria-label="사진 크게 보기"]{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.pv2 [role="dialog"][aria-label="사진 크게 보기"] img{pointer-events:none;-webkit-user-drag:none}
+
+/* 12/24 알림 줄에 아이 이름·날짜가 붙어 두 줄이 되면 아래 줄과 겹치던 것: 줄 높이를 글에 맞춘다 */
+.pv2 .rrow.nline2 .rmain{height:auto;min-height:0}
+.pv2 .rrow.nline2 .rmain>*{flex-shrink:0}
+.pv2 button.rrow.nline2{height:auto;grid-template-rows:auto}
+.pv2 div.rrow.nline2{display:grid;grid-template-columns:36px minmax(0,1fr) 10px;min-height:60px}

@@ -256,6 +256,9 @@ export const router = createBrowserRouter([
       { path: "all", element: <AllP2 /> },
       { path: "all/care-history", element: <CareHistoryP2 /> },
       { path: "all/me", element: <MeP2 /> },
+      /* 12/24 QA: 계정·동의를 옛 틀(/account·/consents)로 열면 아래 탭에 '내 정보' 시트 버튼이 또 나와서, 학부모는 새 틀 안에서 연다 */
+      { path: "all/account", element: <AccountPage /> },
+      { path: "all/consents", element: <ConsentsPage /> },
       { path: "schedule", element: <ScheduleP2 /> },
       { path: "notice/:id", element: <NoticeP2 /> }, /* 12/24 원 일정 출처 통신문 원문 */
       { path: "buddy", element: <BuddyP2 /> },

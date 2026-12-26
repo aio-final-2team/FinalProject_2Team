@@ -6,7 +6,8 @@ import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import { useNotifications } from "@/api/notifications";
-import { useAlbum } from "@/api/feed";
+import { useAlbum, usePosts } from "@/api/feed";
+import { useSession } from "@/app/session";
 import { kstDate, kstDay } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
@@ -23,8 +24,13 @@ export default function HomeV2() {
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
-  const album = useAlbum(child ? { kind: "class", id: child.classroom_id } : undefined, child?.id);
-  const photosToday = (album.data ?? []).filter((p) => kstDay(p.created_at) === kstDate(0));
+  const lane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
+  const album = useAlbum(lane, child?.id);
+  /* 내가 올린 사진은 피드에만(12/24 QA): '선생님이 올렸어요' 줄에서 뺀다 */
+  const { user } = useSession();
+  const posts = usePosts(lane);
+  const mine = new Set((posts.data ?? []).filter((p) => p.author_id === user?.id).map((p) => p.id));
+  const photosToday = (album.data ?? []).filter((p) => kstDay(p.created_at) === kstDate(0) && !mine.has(p.post_id));
   const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;

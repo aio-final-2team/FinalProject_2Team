@@ -32,7 +32,7 @@ export function AllV2() {
       { name, rows: [
         { to: "/parent/consultations", ic: "tConsult", t: "상담", d: booking ? `오늘 ${hm(booking.booking.period.start)} 예약 있음` : undefined },
         { to: "/parent/all/care-history", ic: "tMed", t: "투약·귀가 기록", d: "지난 요청과 처리 결과" },
-        ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "등하원 버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
+        ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "통학버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
         { to: "/parent/child", ic: "photo", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
@@ -41,7 +41,7 @@ export function AllV2() {
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
-        { to: "/consents", ic: "shield", t: "보호자 동의 내역" },
+        { to: "/parent/all/consents", ic: "shield", t: "보호자 동의 내역" },
         ...(child ? [{ to: `/parent/children/${child.id}/face-enrollment`, ic: "person" as const, t: "아이 얼굴 등록", d: "등록 내역 · 다시 등록 · 지우기" }] : []),
         { to: "/parent/all/me", ic: "person", t: "내 정보", d: "계정 관리 · 로그아웃" },
       ] },
@@ -90,7 +90,8 @@ function lines(items: Notification[]): Line[] {
       continue;
     }
     const last = out[out.length - 1];
-    if (last && !last.times && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "") && last.n.child_name === n.child_name) { if (!n.read_at) last.unread = true; continue; }
+    /* 요청에 매인 알림은 대화의 한 걸음이라 합치지 않는다(같은 글에 답이 세 번 오면 세 줄) */
+    if (last && !last.times && !n.request_id && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "") && last.n.child_name === n.child_name) { if (!n.read_at) last.unread = true; continue; }
     out.push({ n, unread: !n.read_at });
   }
   return out;
@@ -154,7 +155,7 @@ export function AlertsV2() {
                     <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
                     <span className="rmain">
                       <b>{title(l.n)}</b>
-                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
+                      <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.request_title && `“${l.n.request_title}”`, l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
                     </span>
                     {l.unread ? <span className="unread" aria-label="읽지 않음" /> : <span />}
                   </Row>
@@ -249,8 +250,8 @@ export function MeV2() {
         </section>
         <div className="card flush">
           <div className="list">
-            <Link className="li" to="/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
-            <Link className="li" to="/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+            <Link className="li" to="/parent/all/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
+            <Link className="li" to="/parent/all/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
             <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>
           </div>
         </div>

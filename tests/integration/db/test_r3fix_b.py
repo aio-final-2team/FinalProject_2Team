@@ -9,6 +9,8 @@ from sqlalchemy import text
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.orchestration import entry
+from app.modules.requests.commands import get_request
+from app.modules.requests.events import record
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_sources import upload
 from tests.integration.db.test_cards import BASE, auth
@@ -25,8 +27,16 @@ def parent_notices(engine, rid):
         """), dict(rid=rid)).all()
 
 
+def read_as_plain(engine, rid, card_id):
+    """접수 AI가 보통 질문으로 분류한 기록을 남겨요. 기록이 없으면 이어 쓸 때 민감한 질문으로 보고 초안을 쓰지 않아요."""
+    with engine.begin() as conn:
+        key = conn.scalar(text("SELECT dispatch_id FROM agent_reviews WHERE card_id=:id"), dict(id=card_id))
+        record(conn, get_request(conn, seed.ORG, rid), "assigned", dispatch_id=str(key),
+               flags=dict(risk_level="normal", urgency="normal", intent="ask", out_of_scope_kind=None, child_info=None))
+
+
 @pytest.mark.parametrize("initial,latest,count", [
-    pytest.param(QUESTION, QUESTION, 1, id="teacher_escalate"),
+    pytest.param(QUESTION, QUESTION, 2, id="teacher_escalate"),  # 보고했던 질문도 자기 카드로 남아요
     pytest.param("[TEST] 원비 결제해 주세요?", "식단? 준비물?", 2, id="payment"),
 ])
 def test_followup_after_report_allows_reply(db_client, seeded_db, design_a, evidence, initial, latest, count):
@@ -35,6 +45,7 @@ def test_followup_after_report_allows_reply(db_client, seeded_db, design_a, evid
     anyio.run(tasks)
     if initial == QUESTION:
         reply, = cards_of(seeded_db, rid)
+        read_as_plain(seeded_db, rid, reply["id"])
         raised = decide(db_client, reply["id"], "escalate")
         assert raised.status_code == 200, raised.text
     previous = cards_of(seeded_db, rid)
@@ -44,15 +55,22 @@ def test_followup_after_report_allows_reply(db_client, seeded_db, design_a, evid
     cards = cards_of(seeded_db, rid)
     old = {c["id"] for c in previous}
     assert all(c["status"] == "rejected" for c in cards if c["id"] in old)
-    replies = [c for c in cards if c["id"] not in old]
+    reports = [c for c in cards if c["id"] not in old and c["kind"] == "director_report"]
+    assert len(reports) == (initial != QUESTION)  # 원장님이 정하기 전에 닫힌 보고는 새 글과 함께 다시 올라와요
+    replies = [c for c in cards if c["id"] not in old and c not in reports]
+    for report in reports:  # 원장님 결정을 기다리는 동안은 같은 접수의 답장이 모두 기다려요
+        told = db_client.post(f"{BASE}/cards/{report['id']}/instructions", headers=auth(seed.DIRECTOR), json=dict(version=1, instruction="[TEST] 전화 주세요"))
+        assert told.status_code == 200, told.text
     assert [(c["kind"], c["status"]) for c in replies] == [("reply_draft", "pending")] * count
     notices = parent_notices(seeded_db, rid)
     assert all(c["check_result"]["passed"] for c in replies)
     for card in replies:
         approved = decide(db_client, card["id"])
         assert approved.status_code == 200, (approved.text, notices, old)
-    assert approved.json()["request"]["status"] == "sent_or_booked"
-    assert len(notices) == 1 and notices[0] in [(seed.TEACHER, c["id"]) for c in replies]
+    assert approved.json()["request"]["status"] == ("awaiting_review" if reports else "sent_or_booked")
+    told = [n for n in notices if n[0] == seed.TEACHER]
+    assert len(told) == 1 and told[0] in [(seed.TEACHER, c["id"]) for c in replies]
+    assert sorted(set(notices) - set(told)) == [(seed.DIRECTOR, c["id"]) for c in reports]
 
 
 def test_followup_frees_held_selection(db_client, seeded_db, monkeypatch):
