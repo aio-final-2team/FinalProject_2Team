@@ -163,6 +163,13 @@ def teacher_tags(photo, child_ids, user_id, now):
              "decided_by": user_id, "decided_at": now} for child in dict.fromkeys(child_ids)]
 
 
+def faces_to_settle(face_rows, child_ids):
+    """사진의 아이를 손으로 고르면 아무도 정하지 않은 모르는 얼굴도 선생님이 본 것으로 남겨요(고른 아이 집에만 가요).
+    고른 아이를 모두 떼면 답을 거둔 것이라, 선생님이 정한 모르는 얼굴을 다시 아무도 정하지 않은 얼굴로 돌려요."""
+    return [f["id"] for f in face_rows if f["child_id"] is None and not erased(f)
+            and (f["decided_by"] is None) == bool(child_ids)]
+
+
 def automatic_tags_trusted(roster, eligible, gallery_children):
     return roster == eligible and roster.issubset(gallery_children)
 
