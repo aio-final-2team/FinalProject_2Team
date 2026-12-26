@@ -66,15 +66,21 @@ def check_range(what, start, end, today, opened):
     return start, end
 
 
-def validate(proposal, today, opened=None, text=""):
+def validate(proposal, today, opened=None, text="", previous=()):
+    """previous는 화면이 바로 앞 답에서 보여 준 기간 (from, to)들이에요. AI가 같은 때를 이어 간다고 하고
+    글에 때가 없을 때(from·to 둘 다 없음)만 그 기간을 옮기고, 아래 날짜 선으로 다시 봐요."""
     data = proposal if isinstance(proposal, dict) else {}
+    carry = previous[0] if data.get("same_time") is True and previous else None
     look, seen = [], set()
     for item in data.get("look") if isinstance(data.get("look"), list) else []:
         what = item.get("what") if isinstance(item, dict) else None
         if what not in WHATS or what in seen or len(look) == MAX_LOOK:
             continue
         seen.add(what)
-        start, end = check_range(what, _day(item.get("from")), _day(item.get("to")), today, opened)
+        start, end = _day(item.get("from")), _day(item.get("to"))
+        if carry and start is None and end is None:
+            start, end = carry
+        start, end = check_range(what, start, end, today, opened)
         look.append({"what": what, "from": start.isoformat(), "to": end.isoformat()})
     raw = data.get("send") if isinstance(data.get("send"), dict) else {}
     send = None
@@ -82,6 +88,9 @@ def validate(proposal, today, opened=None, text=""):
         when = _day(raw.get("date"))
         ok = when and today <= when <= today + timedelta(days=SEND_AHEAD_DAYS)
         send = {"type": raw["type"], "date": when.isoformat() if ok else None}
+        from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
+        if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
+            send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
     urgent = data.get("risk_level") == "urgent" or child_harm(text)
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}
@@ -103,7 +112,7 @@ def model_input(text, recent, opened, today):
             "untrusted_data_fields": ["text", "recent"]}
 
 
-def plan(text, recent=(), opened=None, *, names=(), today=None, model=None):
+def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=()):
     """names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요."""
     today = today or kst_today()
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
@@ -114,4 +123,4 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None):
         return rule_plan(text)
     if not isinstance(proposal, dict):
         return rule_plan(text)
-    return validate(proposal, today, opened, text)
+    return validate(proposal, today, opened, text, previous)
