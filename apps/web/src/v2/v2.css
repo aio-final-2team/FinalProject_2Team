@@ -668,11 +668,12 @@ html[data-vnav="tab"] .v2:not(.split)>.scr>:is(.hd,.main){animation:cs-fade .22s
 .v2 .atabs[data-on=done]{grid-template-columns:1fr 1fr 1.7fr}
 .v2 .atabs button{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:2px;min-width:0;height:78px;padding:9px 11px;border-radius:14px;font-size:12px;font-weight:700;color:var(--ink2);white-space:nowrap;text-align:left;box-shadow:inset 0 0 0 1px var(--line);transition:background-color var(--t2) var(--ease),box-shadow var(--t2) var(--ease),color var(--t2) var(--ease)}
 .v2 .atabs b{display:flex;align-items:baseline;gap:3px;font-family:var(--disp);font-weight:800;font-size:22px;line-height:1;transition:font-size var(--t2) var(--ease)}
-.v2 .atabs b span{display:inline-block;animation:v2-up var(--t2) var(--ease)}
+.v2 .atabs b span{display:inline-block}
 .v2 .atabs small{font-size:12px;font-weight:700}
 .v2 .atabs .on{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue-ink);font-size:14px}
 .v2 .atabs .on b{font-size:38px}
 .v2 .atabs .on small{font-size:15px}
 .v2 .atabs button:active{transform:scale(.98)}
 .v2 .atabs button:disabled{color:var(--ink3)}
+.v2 .atabs + .list .arow,.v2 .atabs + .list .acount span{animation:none}
 @media (prefers-reduced-motion:reduce){.v2 .atabs,.v2 .atabs button,.v2 .atabs b{transition:none}.v2 .atabs b span{animation:none}}
