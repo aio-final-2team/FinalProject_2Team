@@ -143,3 +143,32 @@ def test_mixed_private_reason_keeps_independent_parent_request(monkeypatch):
     item = dict(kind="care_note", content="물티슈 대신 수건으로 닦아 주세요", structured=dict(category="건강"))
     monkeypatch.setattr(memories, "ask", lambda *args: dict(unsafe=False))
     assert list(memories.prepare_parent([item], text, [], [], {"care_note"})) == [item]
+
+
+@pytest.mark.parametrize("content, data", [
+    ("연락은 네 시 넘어서 주세요", {"after": "16:00"}),
+    ("월욜마다 전화 주세요", {"weekday": 0}),
+    ("수욜은 세시 반 전까지만요", {"before": "15:30", "weekday": 2})])
+def test_parent_keeps_interpreted_times_with_the_original_quote(content, data):
+    from app.core.memory_rules import parent_candidates
+    item = dict(kind="preference", content=content, structured=data)
+    assert list(parent_candidates([item], content, [])) == [item]
+    assert not list(parent_candidates([item], "다른 내용", []))
+
+
+@pytest.mark.parametrize("data", [{"weekday": True}, {"weekday": 7}, {"after": "25:00"},
+                                   {"before": "3시"}, {"after": "13:00", "before": "11:00"}])
+def test_parent_checks_only_clock_and_weekday_shape(data):
+    from app.core.memory_rules import parent_candidates
+    body = "월욜 열한 시부터 한 시까지만 전화 주세요"
+    assert not list(parent_candidates([dict(kind="preference", content=body, structured=data)], body, []))
+
+
+def test_preference_about_care_needs_a_separate_decision():
+    from app.core.memory_rules import parent_candidates
+    for content, allowed in [("등원 관련 연락은 문자로 주세요", True), ("등원 때 꼭 안아 주세요", False)]:
+        item = dict(kind="preference", content=content, structured={})
+        seen = []
+        found = list(parent_candidates([item], content, [], review=lambda *args: seen.append(args) or allowed))
+        assert seen == [("preference", content)]
+        assert found == ([item] if allowed else [])

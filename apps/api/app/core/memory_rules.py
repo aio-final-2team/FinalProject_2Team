@@ -109,7 +109,7 @@ def care_fields(data, content):
 def parent_candidates(candidates, body, names, existing=(), *, review=None):
     """기억 AI가 고른 후보에서 선만 지켜요. 반복인지·어떤 종류인지는 AI 판단을 따라요.
 
-    선: 보호자 원문 그대로 한 문장, 아이 이름·민감정보·진단·질환·가정사 차단, 시각 구조값은 원문과 일치.
+    원문 구절과 시각·요일의 형식을 확인하고 돌봄을 선호로 저장할 우려가 있으면 한 번 더 물어요.
     """
     if not isinstance(candidates, list) or len(candidates) > 2:
         raise ValueError("보호자 기억 후보 형식 오류")
@@ -121,8 +121,6 @@ def parent_candidates(candidates, body, names, existing=(), *, review=None):
                 or content.strip() not in body or SENSITIVE.search(content) or "[비공개]" in content
                 or re.search(r"[\r\n]|[.!?。！？].*\S", content)
                 or mask_child_names(content, names) != content):
-            continue
-        if needs_review(content.strip(), body) and (review is None or not review(item["kind"], content.strip())):
             continue
         data = item.get("structured", {})
         if not isinstance(data, dict) or set(data) - {"after", "before", "weekday", "category", "items"}:
@@ -137,14 +135,10 @@ def parent_candidates(candidates, body, names, existing=(), *, review=None):
             continue
         if "weekday" in data and (type(data["weekday"]) is not int or not 0 <= data["weekday"] <= 6):
             continue
-        times = set(clock_times(content))
-        if (any(value not in times for key, value in data.items() if key in ("after", "before"))
-                or ("after" in data and not re.search(r"이후|부터", content))
-                or ("before" in data and not re.search(r"이전|까지", content))
-                or ("weekday" in data and "월화수목금토일"[data["weekday"]]+"요일" not in content)):
-            continue
-        if item["kind"] == "preference" and re.search(CARE_WORDS, content):
-            continue  # 모델이 돌봄을 선호로 잘못 분류해도 보호자 확인을 우회하지 못해요.
+        care_risk = item["kind"] == "preference" and re.search(CARE_WORDS, content)
+        if care_risk or needs_review(content.strip(), body):
+            if review is None or not review(item["kind"], content.strip()):
+                continue
         candidate = {"kind": item["kind"], "content": content.strip(), "structured": data}
         old = item.get("replaces")
         if type(old) is int and any(m["id"] == old and m["kind"] == item["kind"] for m in existing):
