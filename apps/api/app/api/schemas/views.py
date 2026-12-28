@@ -173,6 +173,8 @@ class CardItem(BaseModel):
     is_delayed: bool
     hold_until: date | None
     note_batch: NoteBatchView | None = None
+    received_at: datetime | None = Field(default=None, description="이 글이 받은함에 들어온 시각(카드를 만든 때)")
+    finished_at: datetime | None = Field(default=None, description="'끝남'에 들어간 시각. '끝남' 칸의 글만 채우고, 목록도 이 시각의 최근 순서예요")
 
 
 class CardList(Page):

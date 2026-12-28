@@ -3,6 +3,8 @@
 import re
 from datetime import date, timedelta
 
+from app.core.schedule import closed_on, school_day
+
 WEEKDAYS = "월화수목금토일"
 RELATIVE = re.compile(r"(?<![가-힣])(?:이번\s*주|다음\s*주)\s*[월화수목금토일]요일|(?<!\d)\d+일\s*뒤|오늘|내일|모레|어제")
 ABSOLUTE = re.compile(r"(?<!\d)(1[0-2]|0?[1-9])\s*(?:/|월\s*)(3[01]|[12]\d|0?[1-9])(?:\s*일)?(?!\d)")
@@ -39,7 +41,8 @@ def without_year(month: int, day: int, today: date, since: date | None = None, w
 
 
 def date_facts(note_date: str, memo: str, draft: list[str], activities: str, supplies: str,
-               *, today: date | None = None) -> list[str]:
+               *, today: date | None = None, next_school_day: str | None = None,
+               closed_spans: list[tuple[date | str, date | str | None]] | None = None) -> list[str]:
     """상대 날짜가 있을 때만 메모·초안 해석과 일정의 명시 날짜를 전달한다."""
     base = date.fromisoformat(note_date)
     facts = []
@@ -47,6 +50,25 @@ def date_facts(note_date: str, memo: str, draft: list[str], activities: str, sup
         for match in RELATIVE.finditer(value or ""):
             facts.append(f"{label} '{match.group()}' = {dated(resolve(match.group(), base))}")
     has_relative_dates = bool(facts)
+    if next_school_day and date.fromisoformat(next_school_day) > base + timedelta(days=1):
+        spans = [(date.fromisoformat(start) if isinstance(start, str) else start,
+                  date.fromisoformat(end) if isinstance(end, str) else end) for start, end in (closed_spans or [])]
+        tomorrow = base + timedelta(days=1)
+        following = date.fromisoformat(next_school_day)
+        closure = closed_on(tomorrow, spans) or (tomorrow.weekday() < 5 and not school_day(tomorrow, spans))
+        skipped_days = [tomorrow + timedelta(days=i) for i in range((following - tomorrow).days)]
+        skipped_closure = any(closed_on(day, spans) or (day.weekday() < 5 and not school_day(day, spans))
+                              for day in skipped_days)
+        if closure:
+            facts.append(f"내일 {dated(tomorrow)}는 휴원일이에요.")
+        elif tomorrow.weekday() >= 5:
+            facts.append(f"내일 {dated(tomorrow)}은 원이 쉬는 주말이에요.")
+        if skipped_closure and not closure:
+            closure_day = next(day for day in skipped_days
+                               if closed_on(day, spans) or (day.weekday() < 5 and not school_day(day, spans)))
+            facts.append(f"확인된 휴원일은 {dated(closure_day)}이에요.")
+        if closure or tomorrow.weekday() >= 5 or skipped_closure:
+            facts.append(f"다음 등원일은 {dated(following)}이에요.")
     if not facts and today is None:
         return []
     for label, value in ((("활동", activities), ("준비물", supplies)) if has_relative_dates else ()):
