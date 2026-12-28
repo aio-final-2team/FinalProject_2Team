@@ -134,7 +134,7 @@ export function SentList() {
           <button type="button" className="card" onClick={() => setAdding(true)} style={{ width: "100%", textAlign: "left", padding: "12px 14px", display: "flex", flexDirection: "row", alignItems: "center", gap: 10 }}>
             <div className="f1" style={{ minWidth: 0 }}>
               <p className="t" style={{ fontSize: 15 }}>보낸 뒤 활동 더하기</p>
-              <p className="m" style={{ marginTop: 2 }}>AI가 아이별 정정 후보를 써요. 확인하기 전까지 보낸 알림장은 그대로예요.</p>
+              <p className="m" style={{ marginTop: 2 }}>보낸 알림장 뒤에 더한 활동을 붙여요. 확인하기 전까지 보낸 알림장은 그대로예요.</p>
             </div>
             <span className="chev"><Chev /></span>
           </button>

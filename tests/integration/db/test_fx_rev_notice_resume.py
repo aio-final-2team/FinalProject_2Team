@@ -24,7 +24,8 @@ from tests.integration.db.test_cards import auth
 from tests.integration.db.test_pr2fix_d import add_record
 from tests.integration.db.test_request_lock_timeout import cards_of, queued
 
-DENIED = "[TEST] 원비 결제해 주세요."
+DENIED = "[TEST] 다른 가정의 민원 내용을 알려 주세요?"
+LEGACY_PAYMENT = "[TEST] 원비 결제해 주세요."
 
 
 @pytest.fixture
@@ -42,7 +43,7 @@ def mixed(seeded_db, monkeypatch, *, defer=False, question=QUESTION):
     """분류·H7 저장은 실제 실행하고 정상 항목의 첫 선점만 미뤄 중간 복구 상태를 만든다."""
     fields = dict(risk_level="normal", urgency="normal", intent="ask", child_info=None)
     proposal = dict(fields, items=[
-        dict(fields, work_type="inquiry", quote=DENIED, out_of_scope_kind="payment"),
+        dict(fields, work_type="inquiry", quote=DENIED, out_of_scope_kind="other_family"),
         dict(fields, work_type="inquiry", quote=question),
     ])
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
@@ -66,7 +67,7 @@ def mixed(seeded_db, monkeypatch, *, defer=False, question=QUESTION):
         normal, = [dict(r) for r in rows if r["seq"] == 2]
         messages = commands.messages(conn, seed.ORG, rid)
         assert [(m["sender_role"], m["sender_type"]) for m in messages] == [("parent", "user"), (None, "agent")]
-        assert messages[-1]["body"] == OUT_OF_SCOPE_MESSAGES["payment"]
+        assert messages[-1]["body"] == OUT_OF_SCOPE_MESSAGES["other_family"]
         assert normal["input_version"] == messages[0]["id"] < messages[-1]["id"]
     return rid, normal
 
@@ -159,7 +160,7 @@ def test_legacy_started_request_keeps_original_result(seeded_db, monkeypatch, de
     switch(monkeypatch, "legacy")
     current = Mock(side_effect=AssertionError("[TEST] legacy에서 A 입력 검사 호출"))
     monkeypatch.setattr(reply, "current_input", current)
-    rid, tasks = queued(f"{DENIED} {QUESTION}" if denied else "[TEST] 준비물이 궁금해요")
+    rid, tasks = queued(f"{LEGACY_PAYMENT} {QUESTION}" if denied else "[TEST] 준비물이 궁금해요")
     switch(monkeypatch, "a")
     anyio.run(tasks)
     runner.run_request(rid)

@@ -21,6 +21,7 @@ import { fmtDateTime } from "@/domain/datetime";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { WARNING } from "@/domain/cardWarnings";
 import { BackLink } from "./InboxPage";
+import { useSession } from "@/app/session";
 
 /** 서버 카드 종류의 작성 담당. 보고처럼 담당을 특정할 수 없는 종류는 이름을 붙이지 않는다. */
 const DRAFT_AGENT = new Map([
@@ -57,6 +58,7 @@ function ReasonChips({ options, value, onChange }: { options: string[]; value: s
  */
 export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Role, "parent">; backTo: string }) {
   const { data: c, isLoading, isFetching, isError, refetch } = useCard(id);
+  const { user } = useSession();
   const { state } = useLocation();
   const qc = useQueryClient();
   const act = useCardAction(id, role);
@@ -101,6 +103,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   useEffect(() => () => { window.clearTimeout(sendTimer.current); flush.current?.(); }, []);
 
   const director = role === "director";
+  const directorReply = director && c?.kind === "reply_draft" && c.assignee?.id === user?.id;
   const reviewConsult = !director && c?.kind === "consult_slots" && c.risk === "judge"
     && (c.hasDispatch || state?.reviewCard === id);
   const active = c && !["completed", "rejected", "sent_or_booked"].includes(c.status);
@@ -411,7 +414,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         </div>
       )}
       {/* AI 초안이 없으면(긴급·근거 없음·검사 실패·다시 열림 모두) 직접 답 칸을 연다. 예전엔 '근거 없음' 표시가 없으면 답 칸이 안 보여 보내기가 잠긴 채 막혔다 */}
-      {(c.risk === "urgent" || !c.draft || reopened) && c.kind !== "rule_proposal" && !c.slots && isOpen && !director && !reviewConsult && (
+      {(c.risk === "urgent" || !c.draft || reopened) && c.kind !== "rule_proposal" && !c.slots && isOpen && (!director || directorReply) && !reviewConsult && (
         <Section title={reopened ? "새 답 쓰기" : "직접 답 쓰기"}>
           <textarea ref={answer} value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} placeholder={reopened ? "보호자의 새 글에 대한 답을 써 주세요" : c.noEvidence ? "자료에서 근거를 찾지 못했어요. 확인한 내용을 직접 써 주세요" : "확인한 내용을 직접 써 주세요"} className="rounded-2xl border-[1.5px] border-transparent bg-card px-4 py-3 text-[15px] outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--tint)]" />
         </Section>
@@ -446,12 +449,12 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {isOpen && !reportOnly && (
         <div data-bottom-bar className={`glass fixed inset-x-0 z-20 bottom-[calc(64px+env(safe-area-inset-bottom))] bg-bar px-4 pb-[calc(12px+var(--tab-lift,0px))] pt-3 shadow-[0_-1px_0_var(--sep)] backdrop-blur-xl backdrop-saturate-[1.8] lg:sticky lg:bottom-4 lg:mx-0 lg:rounded-2xl lg:shadow-[0_8px_30px_rgba(11,31,58,.12),0_0_0_.5px_var(--sep)]`}>
           <div className="mx-auto grid max-w-[720px] gap-2">
-            {director ? <DirectorActions c={c} open={open} /> : reviewConsult && !resume
+            {director && !directorReply ? <DirectorActions c={c} open={open} /> : reviewConsult && !resume
               ? <ReviewedConsultation loading={loading} failed={reviews.isError || mine.isError}
                   pending={pending ?? []} count={mine.data} refresh={refresh} ready={ready}>
                   <ConsultActions open={open} slot={slot} />
                 </ReviewedConsultation>
-              : <TeacherActions c={c} open={open} draft={draft} editNow={editNow} slot={slot} pending={pendingSend || act.isPending} run={run} />}
+              : <TeacherActions c={c} open={open} draft={draft} editNow={editNow} slot={slot} pending={pendingSend || act.isPending} run={run} directorReply={directorReply} />}
           </div>
         </div>
       )}
@@ -554,7 +557,7 @@ function ConsultActions({ open, slot }: { open: (k: SheetKind) => void; slot: st
   );
 }
 
-function TeacherActions({ c, open, draft, editNow, slot, pending, run }: { c: Card; open: (k: SheetKind) => void; draft: string; editNow: () => void; slot: string; pending: boolean; run: (b: CardAction, ok: { title: string; sub?: string }) => void }) {
+function TeacherActions({ c, open, draft, editNow, slot, pending, run, directorReply = false }: { c: Card; open: (k: SheetKind) => void; draft: string; editNow: () => void; slot: string; pending: boolean; run: (b: CardAction, ok: { title: string; sub?: string }) => void; directorReply?: boolean }) {
   if (c.kind === "rule_proposal" && c.rule) return <RuleActions c={c} />;
   if (c.status === "on_hold")
     return (
@@ -568,7 +571,7 @@ function TeacherActions({ c, open, draft, editNow, slot, pending, run }: { c: Ca
       <>
         <p className="text-center text-sub text-ink2">일반이나 긴급으로 다시 분류해 주세요</p>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="tinted" loading={pending} onClick={() => run({ action: "reclassify", risk: "normal", reason: "담임 판단" }, { title: "일반으로 분류했어요", sub: "확인 필요로 옮겼어요" })}>일반으로</Button>
+          <Button variant="tinted" loading={pending} onClick={() => run({ action: "reclassify", risk: "normal", reason: directorReply ? "원장 판단" : "담임 판단" }, { title: "일반으로 분류했어요", sub: "확인 필요로 옮겼어요" })}>일반으로</Button>
           <Button variant="navy" loading={pending} onClick={() => open("reclassify")}>긴급으로</Button>
         </div>
       </>
@@ -580,11 +583,12 @@ function TeacherActions({ c, open, draft, editNow, slot, pending, run }: { c: Ca
   const mustEdit = !!c.draft?.trim() && c.check?.passed === false && draft.trim() === c.draft.trim();
   return (
     <>
-      <div className="grid grid-cols-3 gap-2">
+      {!directorReply && <div className="grid grid-cols-3 gap-2">
         <Button variant="gray" size="sm" onClick={() => open("hold")}>보류</Button>
         <Button variant="gray" size="sm" onClick={() => open("reject")}>거절</Button>
         <Button variant="gray" size="sm" loading={pending} disabled={c.escalated} onClick={() => run({ action: "escalate" }, { title: "원장님께 올렸어요" })}>{c.escalated ? "원장 보고됨" : "원장님께 보고"}</Button>
-      </div>
+      </div>}
+      {directorReply && <Reassign c={c} />}
       {mustEdit ? (
         <>
           <p className="text-center text-sub text-ink2">검사를 통과하지 못한 초안이라 그대로는 보낼 수 없어요</p>

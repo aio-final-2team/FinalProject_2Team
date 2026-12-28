@@ -1,8 +1,9 @@
 """[제안] 원 일정의 같은 계약을 mock·임시 PG에서 확인해요."""
 
+import json
 from dataclasses import asdict
 from datetime import date
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
@@ -186,6 +187,37 @@ def test_parent_sees_only_confirmed_events_and_can_open_source(client, parent, t
     err(client.get(f"{BASE}/documents/{staff_only}", headers=parent), 404, "NOT_FOUND")
     assert client.delete(f"{BASE}/calendar/events/{event['event_id']}", headers=director).status_code == 204
     assert client.get(BASE + "/calendar", headers=parent, params=PERIOD).json()["items"] == []
+
+
+def record_conflicts(mode, document_id, found):
+    # 올릴 때 다른 자료와 견준 결과를 적재 기록에 남겨요(ingest의 checked 이력과 같은 모양).
+    if mode == "mock":
+        store.add_event(None, "checked", org_id=seed.ORG, document_id=UUID(document_id), conflicts=found)
+        return
+    with transaction() as connection:
+        connection.execute(text("INSERT INTO events (org_id, actor_type, action, detail) "
+                                "VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb))"),
+                           {"org": seed.ORG, "detail": json.dumps({"document_id": document_id, "conflicts": found},
+                                                                  ensure_ascii=False)})
+
+
+def test_parent_source_hides_conflicts_with_staff_only_documents(client, parent, teacher, calendar_backend):
+    # 통신문을 올릴 때 교직원 연수 안내와 날짜가 엇갈렸어도, 학부모가 통신문을 열면 연수 안내의 제목·날짜·위치가 가지 않아요.
+    staff_only = add(calendar_backend, "- 겨울방학: 2026-12-26", visibility="staff", title="[TEST] 교직원 연수 안내",
+                     location="연수 1쪽")
+    notice = add(calendar_backend, "- 겨울방학: 2026-12-24", doc_type="notice", title="[TEST] 겨울방학 통신문")
+    found = [{"label": "겨울방학", "kind": "date", "value": "2026-12-24", "location": "2쪽 3항",
+              "other_document_id": staff_only, "other_document_title": "[TEST] 교직원 연수 안내",
+              "other_location": "연수 1쪽", "other_value": "2026-12-26"}]
+    record_conflicts(calendar_backend, notice, found)
+    assert client.get(f"{BASE}/documents/{notice}", headers=teacher).json()["document"]["conflicts"] == found
+    opened = client.get(f"{BASE}/documents/{notice}", headers=parent)
+    assert opened.status_code == 200, opened.text
+    document = opened.json()["document"]
+    assert (document["id"], document["conflicts"], document["error"]) == (notice, [], None)
+    assert [chunk["content"] for chunk in document["chunks"]] == ["- 겨울방학: 2026-12-24"]
+    for staff_value in (staff_only, "연수", "2026-12-26"):
+        assert staff_value not in opened.text
 
 
 def test_confirming_one_month_keeps_next_month_conflict_to_decide(client, teacher, calendar_backend):

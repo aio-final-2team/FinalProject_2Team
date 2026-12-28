@@ -9,7 +9,7 @@ import { term } from "@/domain/wording";
 
 type ApiRequestType = "inquiry" | "consultation" | "complaint";
 type ApiInboxFilter = "unassigned" | "needs_review" | "uncertain" | "on_hold" | "in_progress" | "done";
-type Person = { id: string; display_name: string };
+type Person = { id: string; display_name: string; role?: "teacher" | "director" };
 type Period = { start: string; end: string };
 export type CardItem = {
   id: string; kind: string; status: string; status_label: string; version: number;
@@ -29,7 +29,7 @@ type CardList = {
   counts: Record<ApiInboxFilter, number>; type_counts: Record<string, number>;
 };
 type CardDetail = {
-  card: { id: string; kind: string; status: string; version: number; summary: string; draft: Record<string, unknown>; check_result: { passed?: boolean; issues?: unknown[]; note?: string; attempt?: number } | null; check_attempts: number };
+  card: { id: string; kind: string; status: string; version: number; summary: string; draft: Record<string, unknown>; assignee: Person | null; check_result: { passed?: boolean; issues?: unknown[]; note?: string; attempt?: number } | null; check_attempts: number };
   request: null | { child_name?: string | null; requester_name?: string | null; id: string; type: ApiRequestType | "pickup"; title: string | null; body: string; status: Status; risk_level: string | null; risk_category: string | null; repeat_count: number | null; parent_confirmed_at: string | null; source_note?: { note_id: string; note_date: string } | null; classroom_id: string; created_at: string; updated_at: string };
   evidence: Array<{ document_title: string; location: string | null; effective_from: string | null; quote: string; is_current: boolean }>;
   warnings: string[];
@@ -73,7 +73,7 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
   className: item.classroom?.name ?? "", classroomId: item.classroom?.id, createdAt: item.due_at ?? new Date().toISOString(), original: item.title, sources: [],
   check: item.check ? { passed: item.check.passed, note: item.check.issue_count ? `확인 항목 ${item.check.issue_count}개` : undefined } : undefined,
   repeatCount: item.repeat_count ?? undefined, escalated: item.risk_level === "urgent" || item.kind === "director_report",
-  assignee: item.assignee ? { id: item.assignee.id, name: item.assignee.display_name } : undefined,
+  assignee: item.assignee ? { id: item.assignee.id, name: item.assignee.display_name, role: item.assignee.role } : undefined,
   assigned: !!item.assignee, slots: item.parent_choice_count ? [] : undefined, parentChoiceCount: item.parent_choice_count ?? undefined, history: [],
   intent: item.intent ?? undefined,
 });
@@ -130,7 +130,10 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
     riskReleased: data.card.kind === "consult_slots" && riskReleased(data.timeline),
     riskReason: typeof data.card.draft.risk_reason === "string" && data.card.draft.risk_reason.trim() ? data.card.draft.risk_reason.trim() : undefined,
     repeatCount: req?.repeat_count ?? undefined, escalated: req?.status === "escalated" || data.card.kind === "director_report",
-    assigned: true, parentConfirmedAt: req?.parent_confirmed_at ?? undefined, slots, directorNote: data.director_instruction?.text, history,
+    assigned: true, assignee: data.card.assignee ? {
+      id: data.card.assignee.id, name: data.card.assignee.display_name, role: data.card.assignee.role,
+    } : undefined,
+    parentConfirmedAt: req?.parent_confirmed_at ?? undefined, slots, directorNote: data.director_instruction?.text, history,
   };
 };
 
