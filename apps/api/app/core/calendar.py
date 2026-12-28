@@ -83,6 +83,28 @@ def check_closed_day(user, *closed):
         raise ApiError(403, "FORBIDDEN_ROLE", "쉬는 날(휴원·방학)은 원장님만 정하거나 취소할 수 있어요.")
 
 
+def check_replaced(before, old, target, body):
+    """옮기기 전에 봐요. 화면이 본 값 그대로면 None(옮겨도 됨), 이미 이대로 옮겨져 있으면 그 일정, 다르게 바뀌었으면 409예요.
+    같은 자료·이름의 일정만 옮겨요. 다른 자료의 일정이면 지금 값도 알려 주지 않아요."""
+    def same(event, values):
+        return all(event[key] == values[key] for key in ("date", "end_date", "closed"))
+
+    if old is not None and (old["document_id"], old["title"]) != (body["document_id"], body["title"]):
+        old = None
+    if old is not None and same(old, before):
+        if target is not None and target["id"] != old["id"] and not same(target, body):
+            raise event_changed(target)  # 옮길 날에 다른 값의 같은 이름 일정이 이미 있으면 덮어쓰지 않아요
+        return None
+    if target is not None and same(target, body):
+        return target
+    raise event_changed(old or target)
+
+
+def event_changed(event):
+    return ApiError(409, "EVENT_CHANGED", current=event and {
+        key: event[key] for key in ("title", "date", "end_date", "closed")})
+
+
 def closed_days(events, start, end):
     """조회 구간 안의 원 쉬는 날이에요. 판단은 schedule.school_day 하나만 써요.
     화면은 한두 달씩 물어요. 내부에서 전체 기간(date.min~max)으로 부를 때를 생각해 앞 1년(CLOSED_DAYS_SPAN)만 세요."""

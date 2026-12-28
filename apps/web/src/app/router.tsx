@@ -238,6 +238,7 @@ export const router = createBrowserRouter([
       { path: "notices", element: <V2Frame><NoticesV2 /></V2Frame> }, /* 12/28 올린 자료 다시 보기: 선생님과 같은 목록·원문 */
       { path: "class/:id", element: <V2Frame><DocumentV2 /></V2Frame> },
       { path: "calendar", element: <V2Frame><CalendarV2 /></V2Frame> }, /* 12/28 쉬는 날(휴원·방학)은 원장님이 정해요 */
+      { path: "ask", element: <V2Frame><AskV2 /></V2Frame> }, /* 12/28 선생님과 같은 묻기 창. 말로 시키면 확인 카드 */
     ],
   },
   {

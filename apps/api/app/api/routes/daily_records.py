@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app import backend
 from app.api.schemas.common import errors
-from app.api.schemas.daily_records import DailyRecordIn, DailyRecordOut, DailyRecordsOut
+from app.api.schemas.daily_records import DailyRecordCreate, DailyRecordOut, DailyRecordsOut
 from app.core.access_log import viewed
 from app.core.auth import CurrentUser, require_roles
 
@@ -23,7 +23,7 @@ def list_records(classroom_id: UUID, note_date: date = Query(alias="date"),
 
 @router.post("/classrooms/{classroom_id}/records", response_model=DailyRecordOut, status_code=201,
              responses=errors(401, 403, 404, 422))
-def create_record(classroom_id: UUID, body: DailyRecordIn,
+def create_record(classroom_id: UUID, body: DailyRecordCreate,
                   user: CurrentUser = Depends(require_roles("teacher"))):
     return backend.daily_records.create(user, classroom_id, body)
 
