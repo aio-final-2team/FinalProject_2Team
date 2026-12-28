@@ -139,10 +139,10 @@ export default function BuddyV2() {
     }
     if (ai?.source === "ai") { shown.current = ai.look.map(({ from, to }) => ({ from, to })); return ai; }
     shown.current = [];
+    if (ai?.send) return ai; // 위험 여부를 확인하지 못했으면 조회보다 사람 확인이 먼저다.
     const hit = LOOKUP.find((l) => l.re.test(q));
     const [from, to] = ruleRange(q, kstDate(0)) ?? [date, date];
-    /* 전할 일은 서버가 급한 신호로 정한 것만. "약을 보내려면 어떻게 해요?"가 낱말로 투약 카드가 되던 것(12/24 QA) */
-    return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: ai?.send ?? null, risk_level: ai?.risk_level ?? "normal" };
+    return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: null, risk_level: "normal" };
   };
 
   const respond = (q: string) => {
@@ -166,6 +166,8 @@ export default function BuddyV2() {
       if (p.risk_level === "urgent" && send) {
         /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다 */
         out.push({ them: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: send });
+      } else if (p.source === "rule" && send) {
+        out.push({ them: "아이의 안전을 확인하지 못했어요. 선생님께 바로 전할까요?" }, { draft: send });
       } else if (p.source === "rule") {
         /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 주고, 전할 일이면 보호자가 종류를 고르게 확인 카드의 종류 고르기를 펼쳐 둔다 */
         p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} /> }));

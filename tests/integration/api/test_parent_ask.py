@@ -70,7 +70,7 @@ def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
     plan = parent_ask.validate({"look": [{"what": "medication"}], "send": {"type": "pickup", "date": "2026-12-25"}}, TODAY)
     assert plan["look"] == [{"what": "medication", "from": "2026-12-24", "to": "2026-12-24"}]
     assert plan["send"] == {"type": "pickup", "date": "2026-12-25", "care": {}}
-    hurt = parent_ask.validate({"look": [{"what": "child_day"}], "send": None, "risk_level": "normal"}, TODAY, text="[TEST] 원에서 넘어져서 피가 났대요")
+    hurt = parent_ask.validate({"look": [{"what": "child_day"}], "send": None, "risk_level": "urgent"}, TODAY, text="[TEST] 원에서 넘어져서 피가 났대요")
     assert hurt["send"] == {"type": "inquiry", "date": None} and hurt["risk_level"] == "urgent" and hurt["look"] == []
     odd = parent_ask.validate({"look": [{"what": "secrets"}, "x"], "send": {"type": "refund", "date": "2026-12-25"}, "risk_level": "bad"}, TODAY)
     assert odd == {"source": "ai", "look": [], "send": None, "risk_level": "normal"}
@@ -162,3 +162,43 @@ def test_fast_failure_is_tried_once_more_and_no_answer_stops_at_the_deadline():
     with pytest.raises(TimeoutError):
         parent_ask.first_answer(call, hedge_after=0.1, deadline=0.4)
     assert time.monotonic() - t < 0.7 and seen == [0, 1]
+
+
+@pytest.mark.parametrize("decision,expected", [(False, "look"), (True, "urgent"), ("false", "review"), (None, "review")])
+def test_only_flagged_part_is_rechecked(decision, expected):
+    seen = []
+
+    class Model:
+        def json(self, system, user):
+            seen.append(json.loads(user))
+            if len(seen) == 1:
+                return {"risk_level": "normal", "look": [{"what": "photos"}]}
+            return {"yes": decision}
+
+    got = parent_ask.plan("[TEST] 인사예요. 다쳤던 날 사진 있나요?", today=TODAY, model=Model())
+    assert seen[1]["lines"] == ["다쳤던 날 사진 있나요?"] and len(seen) == 2
+    if expected == "look":
+        assert got["look"][0]["what"] == "photos" and got["send"] is None
+    else:
+        assert not got["look"] and got["send"]["type"] == "inquiry"
+        assert (got["source"] == "rule") == (expected == "review")
+        assert (got["risk_level"] == "urgent") == (expected == "urgent")
+
+
+def test_recheck_shares_total_deadline(monkeypatch):
+    from threading import Event
+    gate = Event()
+
+    class Model:
+        def json(self, system, user):
+            if "lines" in json.loads(user):
+                gate.wait(1)
+                return {"yes": False}
+            return {"risk_level": "normal", "look": [{"what": "photos"}]}
+
+    monkeypatch.setattr(parent_ask, "DEADLINE", 0.08)
+    try:
+        got = parent_ask.plan("[TEST] 다쳤던 날 사진 보여 줘요", today=TODAY, model=Model())
+        assert got["source"] == "rule" and got["send"] and not got["look"]
+    finally:
+        gate.set()

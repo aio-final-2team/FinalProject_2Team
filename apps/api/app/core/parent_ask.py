@@ -15,7 +15,7 @@ import agents.llm
 from agents.ask import About, Door
 from agents.dates import WEEKDAYS, dated
 from agents.guardrails.sensitive import mask_sensitive
-from app.core.request_rules import child_harm
+from app.core.request_rules import child_harm, review_risk, suspect_lines
 from app.core.schedule import KST
 
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "parent_ask.md"
@@ -97,17 +97,16 @@ def validate(proposal, today, opened=None, text="", previous=()):
         from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
         if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
             send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
-    urgent = data.get("risk_level") == "urgent" or child_harm(text)
+    urgent = data.get("risk_level") == "urgent"
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}
     return {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
 
 
 def rule_plan(text):
-    """AI를 못 쓸 때예요. 화면이 지금의 낱말 대역으로 답하고, 아이 몸에 해가 간 글만 급하다고 알려요."""
-    urgent = child_harm(text)
-    return {"source": "rule", "look": [], "send": {"type": "inquiry", "date": None} if urgent else None,
-            "risk_level": "urgent" if urgent else "normal"}
+    """위해가 의심되지만 확인하지 못하면 기록을 열지 않고 보호자에게 전하기를 제안해요."""
+    return {"source": "rule", "look": [], "send": {"type": "inquiry", "date": None} if child_harm(text) else None,
+            "risk_level": "normal"}
 
 
 def model_input(text, recent, opened, today):
@@ -144,13 +143,29 @@ def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
 def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=()):
     """names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요."""
     today = today or kst_today()
+    end = time.monotonic() + DEADLINE
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
         user = json.dumps(model_input(text, list(recent), opened, today), ensure_ascii=False)
-        proposal = first_answer(lambda: door.json(system, user))
+        proposal = first_answer(lambda: door.json(system, user), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):
         return rule_plan(text)
+    if proposal.get("risk_level") != "urgent" and (lines := suspect_lines(text)):
+        question = ("이번 글은 지난 기록을 찾는 데 그치지 않고 선생님이 지금 바로 확인해야 할 위해나 위험을 알리나요? "
+                    "예전 일도 새로 드러난 사고이거나 아직 위험이 이어지면 예다.")
+        pool = ThreadPoolExecutor(1)
+        try:
+            future = pool.submit(copy_context().run, review_risk, door, lines, question)
+            urgent = future.result(timeout=max(0, end - time.monotonic()))
+        except TimeoutError:
+            urgent = None
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        if urgent is None:
+            return rule_plan(text)
+        if urgent:
+            proposal = dict(proposal, risk_level="urgent")
     return validate(proposal, today, opened, text, previous)
