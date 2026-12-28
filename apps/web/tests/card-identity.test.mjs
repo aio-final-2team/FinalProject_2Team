@@ -22,3 +22,12 @@ test('[TEST] W-24 칩 이름을 바꿔도 선택한 코드로 보낸다', async 
   assert.equal(rejected.decision, 'reject');
   assert.equal((await send({action:'reclassify',risk:'urgent',riskCategory:'child_safety',reason:'즉시 확인'})).risk_category, 'child_safety');
 });
+
+test('[TEST] W-29 표시 이름이 나인 다른 계정과 id 없는 글은 내 글이 아니다', async () => {
+  const { isOwnPost } = await fixture(`export { isOwnPost } from '@/api/feed';`, {
+    '@/api/client': 'export const api = () => {}, fetchBlobUrl = api;',
+  });
+  assert.ok(!isOwnPost({author_id:'other',author_label:'나'}, 'viewer'));
+  assert.ok(!isOwnPost({}, undefined));
+  assert.ok(isOwnPost({author_id:'viewer',author_label:'보호자'}, 'viewer'));
+});

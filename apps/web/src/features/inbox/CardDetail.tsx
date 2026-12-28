@@ -450,7 +450,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           <ol className="grid gap-1.5 pb-3 text-footnote text-ink2">
             {c.history.map((h, i) => (
               <li key={i} className="grid grid-cols-[72px_1fr] gap-2">
-                <b className={h.who.endsWith("AI") ? "text-lav" : "text-ink"}>{h.who}</b>
+                <b className={h.actorType === "agent" ? "text-lav" : "text-ink"}>{h.who}</b>
                 <span>{h.what} · {fmtDateTime(h.at)}</span>
               </li>
             ))}

@@ -84,7 +84,7 @@ const AGENT_NAME = new Map(Object.entries({ ...AGENT, document: AGENT.reply, cod
 /** 학부모가 하는 동작. 서버는 행위자 종류를 user로만 주어서, 동작으로 학부모와 교직원을 가른다 */
 const PARENT_ACTIONS = new Set(["created", "message_added", "cancelled", "care_updated", "parent_confirmed", "slots_chosen"]);
 const actorName = (actor: string, agent: string | null, action: string) =>
-  agent || actor === "agent" ? AGENT_NAME.get(agent ?? "") ?? "에이전트"
+  actor === "agent" ? AGENT_NAME.get(agent ?? "") ?? "에이전트"
     : actor === "user" ? (PARENT_ACTIONS.has(action) ? "학부모" : "교직원") : "시스템";
 /** 처리 이력의 action 코드를 교직원이 읽는 말로 바꾼다. 모르는 코드는 내부 용어를 그대로 보이지 않는다 */
 const ACTION_LABEL: Record<string, string> = { created: "접수", classified: "분류", assigned: "담당 배정", drafted: "초안 작성", checked: "검사", approved: "승인", sent: "보내기", rejected: "거절", dismissed: "거절", held: "보류", resumed: "재개", escalated: "원장 보고", completed: "처리 완료", risk_reclassified: "위험 분류 변경", message_added: "글 추가", cancelled: "취소", care_updated: "입력 수정", info_requested: "보호자에게 확인 요청", booked: "상담 확정", instructed: "원장 지시", returned: "다시 확인할 글로 돌림", parent_confirmed: "보호자가 답을 확인", out_of_scope_answered: "정해진 안내를 보냄", slot_conflict_reproposed: "겹친 시간을 빼고 다시 제안", slot_hold_expired: "고른 시간의 기한이 지남", tool_failed: "처리 중 오류", consultation_reminded: "상담 알림", consultation_delay_reported: "상담 늦어짐 알림", consultation_mode_changed: "상담 방식 바꿈" };
@@ -112,7 +112,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
   const req = data.request;
   const sources: Source[] = data.evidence.map((e) => ({ doc: e.document_title, where: e.location ?? "", effective: e.effective_from ?? "", old: !e.is_current }));
   const slots: Slot[] | undefined = data.parent_choices.length ? data.parent_choices.map((s) => ({ id: String(s.slot_id), at: formatPeriod(s.period), mode: data.requested_mode === "video" ? "화상" : "대면", picked: true })) : undefined;
-  const history: HistoryItem[] = data.timeline.map((e) => ({ at: e.created_at, who: actorName(e.actor_type, e.agent_name, e.action), what: actionLabel(e.action) }));
+  const history: HistoryItem[] = data.timeline.map((e) => ({ actorType: e.actor_type, at: e.created_at, who: actorName(e.actor_type, e.agent_name, e.action), what: actionLabel(e.action) }));
   const draft = typeof data.card.draft.text === "string" ? data.card.draft.text : undefined;
   return {
     id: data.card.id, version: data.card.version, kind: data.card.kind, requestId: req?.id ?? "-", sourceNote: req?.source_note ?? undefined, type: requestType(req?.type),
