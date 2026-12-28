@@ -508,6 +508,8 @@ X-Request-ID: 6b0f1c2e-9a7d-4c1e-8f3a-2d5b7e9c1a40
 
 ### 3.2 요청 상세·스트림 — `GET /api/v1/requests/{request_id}`, `GET …/stream`
 
+요청 목록과 상세에서 현재 상태가 rejected이면 `resolution`은 취소(cancelled) 또는 거절(rejected)이에요. 다시 예약하는 중에는 취소 이력이 있어도 이 칸이 없어요. 상세 `timeline[].stage`는 received·review·answered·closed예요. 표시 이름과 시각은 label·at에 있어요. 교직원에게만 실제 안내 메시지에 `messages[].scope_notice_kind`를 더해요. 값은 fee, payment, others_privacy, other_family, other_teacher, harmful_request 중 하나예요. 안내 이력과 메시지를 연결할 수 없으면 생략해요.
+
 투약·귀가 요청도 다른 요청처럼 자기 요청 목록·상세·대화·스트림에서 읽는다. 다만 실제 확인·완료와 등록 인계자 계약은 3.27에 따로 있고, 투약·귀가 요청에 민원용 confirm을 부르면 409다.
 
 | 칸 | 내용 |
@@ -1786,6 +1788,8 @@ DB 그래프 실행은 writer·checker를 부르기 직전마다 입력 행의 `
 
 ### 3.27 [제안] 투약·귀가 요청
 
+교직원 돌봄 목록의 `sort_minute`는 현재 시각 칸이 온전히 시계 표기일 때만 한국 시각 자정부터 센 분(0~1439)이에요. 시각을 정할 수 없으면 null이에요. 원문 표시는 medication_time·pickup_time을 유지해요.
+
 이 절은 투약·귀가 요청(3번의 투약·귀가 칸과 API 34~36·50~51)을 다룬다. FR-16·AC-09에 맞춰 미등록 인계자와 투약 필수값 누락을 표시한다. 투약 용량·시간과 인계자는 AI가 추측하지 않으며, 보호자 원문과 추가 대화를 그대로 보존한다.
 
 | API | 입력 | 응답·권한 |
@@ -1991,6 +1995,8 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 
 ### 3.33 [제안] 하루 중 기록 — 아이별 관찰과 알림장 메모
 
+조회 결과의 `quick_options[]`는 아이별 기록을 가져다 쓰지 않는 공통 빠른 선택지예요. 각 항목에 고정 key와 표시할 label, 출처 source(common)가 있어요.
+
 | 칸 | 내용 |
 | --- | --- |
 | ① 호출 목적 | 담임이 관찰을 짧게 쌓고, 알림장 초안(API 22)에 아이별 메모로 쓴다(API 56~58). |
@@ -2092,7 +2098,7 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ③ 경로·쿼리 | 경로 변수·쿼리 없음. 기관·반은 현재 로그인과 담당 관계로 판별한다. |
 | ④ 요청 본문 | `{"question":"준비물은 무엇인가요?"}`. 기존 요청 본문처럼 최대 2,000자이며 앞뒤 공백을 뺀 뒤 빈 질문과 추가 키는 거부한다. |
 | ⑤ 검증·권한 | 담임·원장만. 담임은 같은 기관의 원 전체 자료와 현재 담당 반 자료, 원장은 같은 기관 전체 자료. 범위 밖 자료는 검색에서 제외한다. |
-| ⑥ 정상 응답 | 200 `{answer,evidence:[{document_id,title,location,effective_date}],conflict}`. 검증된 인용만 출처로 돌려준다. 오늘 일정·남은 업무·알림장·상담 카드를 묻는 글이면 answer는 `위의 '남은 업무' 버튼에서 바로 볼 수 있어요.`처럼 정해진 문장이고 evidence는 비어 있다. 화면은 이 문장이면 글 대신 그 카드를 보여 준다. 투약·귀가를 묻는 글이면 AI에는 내용을 보내지 않고 코드가 아직 안 끝난 요청의 아이·시간·글·상태를 answer에 적는다. 다른 카드도 함께 묻는 글이면 카드 문장 앞줄에 건수만 붙인다. 바꾸거나 남겨 달라고 시키는 글이면 `actions`에 확인 카드(최대 3장)를 담고 answer에는 확인을 부탁하는 문장을 쓴다. 날짜·시각·아이·대상이 빠졌거나 하나로 정해지지 않으면 카드 없이 answer로 그것만 묻는다. |
+| ⑥ 정상 응답 | 200 `{answer,evidence:[{document_id,title,location,effective_date}],conflict}`. 검증된 인용만 출처로 돌려준다. 오늘 일정·남은 업무·알림장·상담 카드를 묻는 글이면 answer는 `위의 '남은 업무' 버튼에서 바로 볼 수 있어요.`처럼 정해진 문장이고 evidence는 비어 있다. 화면은 `task_keys`로 업무 카드를 열고 `display_answer`만 함께 보여 줘요. 이 값들이 없으면 answer 전체를 보여 줘요. 투약·귀가를 묻는 글이면 AI에는 내용을 보내지 않고 코드가 아직 안 끝난 요청의 아이·시간·글·상태를 answer에 적는다. 다른 카드도 함께 묻는 글이면 카드 문장 앞줄에 건수만 붙인다. 바꾸거나 남겨 달라고 시키는 글이면 `actions`에 확인 카드(최대 3장)를 담고 answer에는 확인을 부탁하는 문장을 쓴다. 날짜·시각·아이·대상이 빠졌거나 하나로 정해지지 않으면 카드 없이 answer로 그것만 묻는다. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 학부모 403 FORBIDDEN_ROLE, 현재 판 필수 동의 전 403 CONSENT_REQUIRED(모델을 부르지 않음, 3.31), 질문 형식 오류 422 VALIDATION_FAILED, 모델 호출 실패 503 UPSTREAM_UNAVAILABLE. 공통 오류 형식(1.4) 유지. |
 | ⑧ 실행 규칙 | 기존 search_documents와 문의 답변 흐름(인용 확인·검사·재작성)을 재사용한다. notice·schedule·menu·policy의 active·적재 성공·기간 미종료 자료만 검색하며 시행 전 안내도 포함한다. 시키는 글이어도 이 API는 아무것도 바꾸지 않는다. 사람이 카드를 누르면 화면이 그 사람 권한으로 steps의 기존 API를 부른다. AI는 대상(목록의 ref)과 값만 고르고 실제 ID·지금 값·문장은 코드가 채운다. 원장에게는 받은함·알림장·상담 카드를 고르지 않는다. 요청·카드·알림을 만들지 않고 events에 tool_called·agent_name=document·호출자·trace_id·근거 수만 남긴다. 모델 실패도 tool_failed·code=UPSTREAM_UNAVAILABLE 이력을 남긴다. 질문·답변 원문과 예외 원문은 이력에 저장하지 않는다. |
 
@@ -2100,6 +2106,9 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | --- | --- | --- | --- | --- |
 | question | 입력 본문 | string | 필수, 공백만 불가 | 앞뒤 공백 제거 후 1~2,000자 |
 | answer | 응답 | string | 200에서 항상 | 검증된 답변. 근거 없음·인용 검증 실패는 `자료에서 못 찾았어요`. 자료를 찾아 답을 썼는데 검사 AI만 못 넘었으면 답 끝에 `(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)` 한 줄을 붙여 근거와 함께 준다 |
+| task_keys | 응답 | string[] | 업무 카드가 있을 때 | today·left·notes·consult 중 실제로 연 업무예요. 실행할 actions와 구분해요 |
+| display_answer | 응답 | string | 카드가 있을 때 | 기존 answer에서 업무 안내를 뺀 본문이에요. 카드만 있으면 빈 문자열이에요 |
+| show_care_link | 응답 | boolean | 이동할 수 있을 때만 true | 권한이 확인된 오늘 케어 화면으로 이동해요 |
 | evidence | 응답 | object[] | 항상, 빈 배열 가능 | 답변에서 인용 검증을 통과한 자료 조각 순서 |
 | conflict | 응답 | boolean | 항상 | 평소 false, 답변 흐름이 자료 충돌을 판별하면 true |
 | actions | 응답 | object[] | 항상, 빈 배열 가능 | 시킨 일의 확인 카드. 묻기만 했으면 빈 배열 |
@@ -2354,6 +2363,8 @@ content의 다섯 칸은 모두 필수이며, 정해진 칸 밖의 값은 받지
 기본 `CONSULTATION_ANALYZER=stub`은 `data/fixtures/kg-demo-01/consult_audio/`의 두 가상 음성 해시와 맞는 대본·고정 요약만 반환해요. 등록되지 않은 음성도 202로 접수한 뒤 시험용 분석 단계에서 failed로 남기고 failure_reason에 등록된 시험 음성만 읽을 수 있다고 알려요. 이 자료는 합성 음성이며 scripts.json의 대본이 정답이에요. openai를 명시하면 한국어 받아쓰기(LLM_MODEL_TRANSCRIBE)와 DOCUMENT 요약을 사용해요. 이때는 시험 대본 등록 여부를 검사하지 않아요.
 
 ### 3.45 [제안] 상담 기록 조회 — API 81
+
+실패하면 담당자에게 보여 줄 `failure_message`가 올 수 있어요. 녹취와 앞 기록의 보존 상태를 반영해요. 기존 failure_reason은 화면에 그대로 표시하지 않아요.
 
 | 칸 | 내용 |
 | --- | --- |
@@ -2930,6 +2941,8 @@ Content-Type: application/json
 | ⑧ 실행 규칙 | 재발급할 때부터 JWT_REFRESH_TTL_DAYS(기본 30일)를 다시 세요. 휴대폰·카카오 계정은 account_id·account_ver, 선택 소속은 sub·ver를 담고, 시연 아이디는 sub·ver만 담아요. 공통으로 kind·iat·exp와 토큰 번호 jti·로그인 묶음 fam을 넣어요(응답 모양은 그대로예요). 소속 전환 뒤 받은 토큰은 그 소속으로 복원해요. **회전**: 쓴 토큰은 `refresh_tokens`에 쓴 시각을 남기고 같은 묶음의 새 토큰으로 바꿔요. 같은 토큰이 60초 안에 다시 오거나(응답이 끊김·탭 두 개) 이어받은 토큰이 아직 안 쓰였으면 같은 번호의 새 토큰을 다시 내줘요. 이어받은 토큰이 이미 쓰였는데 60초가 지나 옛 토큰이 오면 그 묶음 전체를 끊고(접속 이력 result=refresh_reuse) 401이에요. 번호 없는 옛 토큰은 첫 한 번을 받아 줘요. |
 
 ### 3.67 [제안] 교직원 검토함 — API 139·140
+
+검토 목록에서 미해제 보류는 `hold_codes[]`에, 요청이 있으면 현재 위험 등급은 `risk_level`에 담아요. 없으면 생략해요. 공개할 설명은 가린 reason_note만 사용해요. 동작은 allowed_actions를 따라요.
 
 AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아 보고, 확인하거나 다시 점검하게 하거나 후속 요청으로 넘긴다. 카드 승인·알림장 보내기·상담 확정 같은 최종 결정은 여기서 하지 않고 기존 화면에서 한다.
 
