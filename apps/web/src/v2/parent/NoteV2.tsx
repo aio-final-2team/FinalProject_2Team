@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useSuppliesCheck } from "@/api/notes";
-import { kstDate } from "@/api/staff";
+import { kstDate, kstDay } from "@/api/staff";
 import { PARENT_LABEL, type Status } from "@/domain/status";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import PhotoZoom from "./PhotoZoom";
@@ -64,7 +64,7 @@ export default function NoteV2() {
               ))}
               {check.isError && <p className="err">챙겼다고 알리지 못했어요. 다시 눌러 주세요.</p>}
             </article>
-            {note.corrected_at && <p className="small" style={{ margin: "0 4px" }}>선생님이 {hm(note.corrected_at)}에 내용을 고쳤어요.</p>}
+            {note.corrected_at && <p className="small" style={{ margin: "0 4px" }}>선생님이 {kstDay(note.corrected_at) === note.note_date ? "" : `${md(kstDay(note.corrected_at))} `}{hm(note.corrected_at)}에 내용을 고쳤어요.</p>}
             {!!replies.length && (
               <section className="nreplies" aria-label="내가 보낸 답장">
                 <p className="nreplies-t">내가 보낸 답장 {replies.length}</p>

@@ -12,7 +12,7 @@ export type CareInput = { medication_name?: string; medication_dose?: string; me
 /** 등록된 인계자 목록 (API 34): 그 아이에 연결된 보호자 계정. 연락처는 오지 않는다 */
 export const usePickupGuardians = (childId?: string) =>
   useQuery({ queryKey: ["pickup-guardians", childId], enabled: !!childId, queryFn: () => api<{ items: { id: string; display_name: string }[] }>(`/api/v1/children/${childId}/pickup-guardians`).then((r) => r.items) });
-export type CareView = Omit<CareInput, "pickup_time"> & { pickup_time?: string | null; version: number; unregistered_pickup: boolean; missing_fields: string[]; confirmed_at: string | null; completed_at: string | null; result_line?: string | null };
+export type CareView = Omit<CareInput, "pickup_time"> & { pickup_time?: string | null; version: number; unregistered_pickup: boolean; missing_fields: string[]; confirmed_at: string | null; completed_at: string | null; result_line?: string | null; care_date?: string | null; undone?: { reason_text: string; at: string } | null };
 export type RequestSummary = {
   id: string;
   type: string;
@@ -81,7 +81,7 @@ export const TYPE_LABEL: Record<string, string> = { inquiry: "문의", consultat
 /** 서버는 요청 제목을 첫 줄 40자로 자른다. 잘린 제목이면 말줄임표를 붙여 끊긴 글처럼 보이지 않게(12/24 QA) */
 export const reqTitle = (t?: string | null) => (t && t.length >= 40 ? `${t.trimEnd()}…` : t ?? null);
 /* 선생님이 투약·하원을 확인하면 홈 두 칸이 새로고침 없이 바뀌게 다시 읽는다(12/24 QA, 케어 화면 기준 20초) */
-export const useMyRequests = () => useQuery({ queryKey: ["my-requests"], queryFn: () => api<{ items: RequestSummary[]; total: number }>("/api/v1/requests?size=50"), refetchInterval: 20_000 });
+export const useMyRequests = () => useQuery({ queryKey: ["my-requests"], queryFn: () => api<{ items: RequestSummary[]; total: number }>("/api/v1/requests?size=100"), refetchInterval: 20_000 });
 
 /** live: 학부모 본인 요청 화면에서만 AI 진행 스트림(API 6, 학부모 전용)을 연다 */
 export const useRequest = (id?: string, live = false) => {
@@ -172,7 +172,7 @@ export function useChooseSlots(id: string) {
 export function slotLabel(p: { start: string; end: string }) {
   const a = new Date(p.start);
   const b = new Date(p.end);
-  const day = a.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });
-  const t = (d: Date) => d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const day = a.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" });
+  const t = (d: Date) => d.toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
   return `${day} ${t(a)} ~ ${t(b)}`;
 }

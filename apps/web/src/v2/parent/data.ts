@@ -64,7 +64,7 @@ export function useBus(childId?: string) {
   });
 }
 
-export const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
+export const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 export const md = (date: string) => { const [, m, d] = date.split("-").map(Number); return `${m}월 ${d}일`; };
 export const isOpen = (r: RequestSummary) => r.status !== "completed" && r.status !== "rejected";
 /** 오늘이면 시각만, 아니면 날짜와 시각 */
@@ -74,6 +74,7 @@ export function useTodayRequests() {
   const reqs = useMyRequests();
   const items = reqs.data?.items ?? [];
   const today = kstDate(0);
+  const booked = items.filter((r) => r.type === "consultation" && r.status === "sent_or_booked").sort((a, b) => (a.consult_start ?? "9").localeCompare(b.consult_start ?? "9"));
   return {
     reqs,
     items,
@@ -81,7 +82,8 @@ export function useTodayRequests() {
     actNow: items.filter((r) => isOpen(r) && !!r.next_action),
     open: items.filter(isOpen),
     doneToday: items.filter((r) => !isOpen(r) && kstDay(r.updated_at) === today),
-    consult: items.find((r) => r.type === "consultation" && r.status === "sent_or_booked"),
+    /* 확정된 상담이 여럿이면 오늘 것부터(서버 consult_start). 가장 최근에 신청한 것이 오늘 상담을 가리지 않게(12/28 서버값 대조) */
+    consult: booked.find((r) => r.consult_start && kstDay(r.consult_start) === today && Date.parse(r.consult_start) > Date.now()) ?? booked.find((r) => r.consult_start && kstDay(r.consult_start) === today) ?? booked[0],
   };
 }
 
@@ -89,7 +91,7 @@ export function useTodayRequests() {
 export function useTodayBooking(id?: string, grace = false) {
   const d = useRequest(id);
   const b = d.data?.consultation?.booking;
-  if (!b || kstDay(b.period.start) !== kstDate(0) || (grace ? homeCardUntil(b) : new Date(b.period.end).getTime()) < Date.now()) return null;
+  if (!b || kstDay(b.period.start) !== kstDate(0) || (grace ? homeCardUntil(b) : endOf(b)) < Date.now()) return null;
   return { booking: b, left: Math.round((new Date(b.period.start).getTime() - Date.now()) / 60000), ended: grace && endOf(b) < Date.now(), requestId: id!, title: d.data?.request.title ?? null };
 }
 

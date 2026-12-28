@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useRequest } from "@/api/requests";
+import { kstDate, kstDay } from "@/api/staff";
 import { askMedia, jitsiRoomUrl, useConsultCancel } from "@/api/consult";
 import { useSheetBack } from "@/components/useSheetBack";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
@@ -20,8 +21,11 @@ const MIN = 60_000;
 /** 앱(Capacitor)인지 브라우저인지: 권한 다시 켜는 길이 달라서 안내를 나눈다 */
 const NATIVE = !!(globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
 /** 시각은 다른 화면과 같이 16:00 꼴로(12/25) */
-const t = (iso: string | number) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
-const day = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "오늘" : new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" }));
+const t = (iso: string | number) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+const day = (iso: string) => (kstDay(iso) === kstDate(0) ? "오늘" : new Date(iso).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" }));
+
+/** 서버가 취소·다시 잡기를 받는 마지막 때: 예정 시작, 앞 상담이 늦어지면 늦춰진 예상 시작(cancellation._started) */
+const changeUntil = (b: Booking) => Math.max(Date.parse(b.period.start), b.expected_start_at ? Date.parse(b.expected_start_at) : 0);
 
 function useNow(step = 30_000) {
   const [now, setNow] = useState(() => Date.now());
@@ -38,9 +42,11 @@ export function ConsultRoomV2() {
 
   if (!d) return <><BackTop {...back} title="상담" /><main className="body"><div className="skel" /></main></>;
   const st = d.request.status;
-  if (st === "cancelled" || st === "rejected") return (
+  /* 취소한 상담도 서버 상태는 rejected다. 취소인지는 서버가 준 상태 글로 안다(12/28 서버값 대조) */
+  const cancelled = d.request.status_label === "상담 취소됨";
+  if (st === "rejected") return (
     <><BackTop {...back} title={title} />
-      <main className="body"><State img={guideUrl} title={st === "cancelled" ? "상담이 취소됐어요" : "이번 상담은 진행하지 않아요"} body="자세한 내용은 상담 대화에서 확인해 주세요." />
+      <main className="body"><State img={guideUrl} title={cancelled ? "상담이 취소됐어요" : "이번 상담은 진행하지 않아요"} body="자세한 내용은 상담 대화에서 확인해 주세요." />
         <Link className="cbtn soft" to={`/parent/requests/${requestId}`}>상담 대화 보기</Link></main></>
   );
   if (!b) return (
@@ -70,7 +76,7 @@ function InPerson({ b, title, requestId, back }: { b: Booking; title: string; re
         {!past && b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {t(b.expected_start_at)}쯤 시작해요</p>}
         {past
           ? <><p className="cnote">상담 시간이 지났어요. 더 할 말이 있으면 이 상담에 이어서 남겨 주세요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link></>
-          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link><ChangeLink b={b} requestId={requestId} /></>}
+          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link>{now < changeUntil(b) && <ChangeLink b={b} requestId={requestId} />}</>}
       </main>
     </>
   );
@@ -156,7 +162,7 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
         {/* #681 태웅님 3번: 403·409는 위에서 따로 안내하고, 서버 오류(500)·연결 끊김은 여기서 알린다 */}
         {join.isError && err?.status !== 403 && err?.status !== 409 && <p className="err" style={{ textAlign: "center" }} role="alert">들어가지 못했어요. 다시 눌러 주세요.</p>}
         {/* 시작 전에만: 시작하면 서버가 409로 막는다(3.70) */}
-        {left > 0 && <ChangeLink b={b} requestId={requestId} />}
+        {now < changeUntil(b) && <ChangeLink b={b} requestId={requestId} />}
       </main>
     </>
   );

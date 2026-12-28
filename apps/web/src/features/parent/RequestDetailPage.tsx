@@ -23,7 +23,7 @@ const STEP_OF: Record<string, number> = { received: 0, classified: 0, needs_info
 const LABEL_STEP: Record<string, number> = {
   "접수됨": 0, "정보가 더 필요해요": 1, "시간을 골라 주세요": 1, "선생님께 전달됨": 1, "선생님 확인 중": 1, "원장님 확인 중": 1, "담당 선생님 배정 중": 1,
   "확인이 늦어지고 있어요": 1, "선생님 확인 대기": 0, "선생님 확인 완료": 1, "답변 도착": 2, "예약 확정": 2, "확인함 · 선생님이 마무리하고 있어요": 2,
-  "투약 완료": 3, "인계 완료": 3, "완료": 3, "처리할 수 없는 요청이에요": 3, "취소함": 3,
+  "투약 완료": 3, "인계 완료": 3, "완료": 3, "처리할 수 없는 요청이에요": 3, "취소함": 3, "상담 취소됨": 3,
 };
 /* 등록 보호자를 고르면 서버가 관계를 코드로 준다(mother·father·grandparent·other). 직접 적은 관계는 그대로 */
 const RELATION: Record<string, string> = { mother: "엄마", father: "아빠", grandparent: "조부모", other: "보호자" };
@@ -45,6 +45,8 @@ const CARE_FIELDS: Record<"medication" | "pickup", { key: CareKey; label: string
     { key: "pickup_time", label: "오는 시간", q: "몇 시쯤 오시나요?", placeholder: "예: 16:30" },
   ],
 };
+/** 투약·하원을 할 날(서버 care_date, YYYY-MM-DD) */
+const careDay = (d: string) => new Date(`${d}T12:00:00+09:00`).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" });
 const careValue = (care: NonNullable<RequestDetail["care"]>, key: CareKey) =>
   key === "pickup_relation" ? RELATION[care.pickup_relation ?? ""] ?? care.pickup_relation : key === "pickup_time" ? care.pickup_time?.slice(0, 5) : (care as unknown as Record<string, string | null | undefined>)[key];
 
@@ -193,6 +195,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
                       </>}
                       {care && isCare && (
                         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-footnote">
+                          {care.care_date && <div className="contents"><dt className="text-ink2">날짜</dt><dd className="font-semibold">{careDay(care.care_date)}</dd></div>}
                           {fields.map((f) => (
                             <div key={f.key} className="contents">
                               <dt className="text-ink2">{f.label}</dt>
@@ -258,6 +261,9 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
                 <BuddyLine>확인했다고 선생님께 알렸어요. 선생님이 마무리하면 이 요청이 끝나요.</BuddyLine>
               </>
             )}
+
+            {/* 완료를 되돌린 기록: 서버가 보호자에게도 보여 주는 이유(care.undone)를 그대로 */}
+            {isCare && care?.undone && r.status !== "completed" && <BuddyLine>선생님이 완료 표시를 되돌렸어요.{care.undone.reason_text ? <><br />“{care.undone.reason_text}”</> : null}</BuddyLine>}
 
             {/* 투약·귀가 완료: 선생님이 남긴 한 줄(result_line)이 있으면 함께. 완료 '시각'은 실제 시각이 아니라 쓰지 않는다 */}
             {isCare && r.status === "completed" && <BuddyLine>{r.type === "medication" ? "투약을 마쳤어요." : "인계를 마쳤어요."}{care?.result_line ? <><br />{care.result_line}</> : null}</BuddyLine>}
