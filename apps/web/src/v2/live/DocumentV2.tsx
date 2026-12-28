@@ -1,6 +1,7 @@
 import { LoadFail } from "./OnState";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { useSession } from "@/app/session";
 import { DOC_TYPE_LABEL, useDocument, type Chunk } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
 import { dateLabel } from "@/domain/notes";
@@ -18,12 +19,15 @@ const md = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8,
 
 export default function DocumentV2() {
   const { id } = useParams();
+  const { role } = useSession();
+  const director = role === "director";
+  const list = director ? "올린 자료" : "가정통신문";
   const calendarDate = (useLocation().state as { calendarDate?: string } | null)?.calendarDate;
   const fromNotices = useSearchParams()[0].get("from") === "notices";
   const q = useDocument(id);
   const d = q.data;
-  const back = fromNotices ? { to: "/teacher/notices", label: "가정통신문" } : calendarDate || d?.doc_type === "notice"
-    ? { to: calendarDate ? `/teacher/calendar?date=${encodeURIComponent(calendarDate)}` : "/teacher/calendar", label: "원 일정" }
+  const back = fromNotices || (director && !calendarDate) ? { to: `/${role}/notices`, label: list } : calendarDate || d?.doc_type === "notice"
+    ? { to: calendarDate ? `/${role}/calendar?date=${encodeURIComponent(calendarDate)}` : `/${role}/calendar`, label: "원 일정" }
     : { to: "/teacher/class", label: "식단표" };
   const held = d?.status === "conflict_pending";
   const chunks = (d?.chunks ?? []).map((c, i) => (i === 0 && d ? dropTitle(c, d.title) : c)).filter((c) => c.content.trim());
@@ -47,7 +51,7 @@ export default function DocumentV2() {
                 {c.other_value && <span style={{ display: "block" }}>{c.other_document_title || "기존 자료"} · {conflictValue(c.other_value)}</span>}
               </p>
             ))}
-            <p className="cap">고친 파일을 가정통신문에서 다시 올려 주세요.</p>
+            <p className="cap">고친 파일을 {list}에서 다시 올려 주세요.</p>
           </section>
         )}
         {q.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
@@ -73,7 +77,7 @@ function Part({ c }: { c: Chunk }) {
   const [open, setOpen] = useState(!c.suspicious);
   const showLoc = c.location && c.location !== "본문" && !/^\d+\s*쪽$/.test(c.location) && !c.content.trimStart().startsWith("#");
   return (
-    <div style={{ display: "grid", gap: 6 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
       {c.suspicious && (
         <div style={{ display: "grid", gap: 4, padding: 12, borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
           <p className="t" style={{ fontWeight: 700, color: "var(--danger)" }}>확인이 필요한 부분이에요</p>
