@@ -1098,7 +1098,7 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             return
         if row["source_kind"] not in SOURCES:
             return
-        if row["source_kind"] in ("menu_read", "doc_compare"):
+        if row["source_kind"] in ("menu_read", "doc_compare") or row["work_type"] == "correction":
             if not _lock_attempt(conn, row):
                 return
             claim = store.claim(conn, row["org_id"], row["id"], datetime.now(KST) + INTERVAL)
@@ -1120,6 +1120,11 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
                 return
             if event.source_kind == "event_check" and not handoff:
                 return _run_events(conn, event, claim, row)
+    if row["work_type"] == "correction":
+        from app.modules.documents import correction_jobs
+        if claim:
+            correction_jobs.run(row, claim, handoff=handoff)
+        return
     if row["source_kind"] in ("menu_read", "doc_compare"):
         from app.modules.documents import compare_jobs, menu_jobs
         if claim:

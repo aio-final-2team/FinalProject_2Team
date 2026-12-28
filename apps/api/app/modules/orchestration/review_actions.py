@@ -170,7 +170,7 @@ _ROWS = """
     LEFT JOIN children c ON (c.org_id,c.id)=(r.org_id,r.child_id)
     LEFT JOIN documents doc ON doc.org_id=d.org_id AND doc.id::text=d.source_id AND d.source_kind='event_check'
     LEFT JOIN LATERAL (SELECT conflicts FROM event_checks
-        WHERE org_id=d.org_id AND classroom_id=d.classroom_id AND (dispatch_id=d.id OR id::text IN (
+        WHERE org_id=d.org_id AND (classroom_id=d.classroom_id OR classroom_id IS NULL) AND (dispatch_id=d.id OR id::text IN (
             SELECT detail->>'shared_check' FROM events WHERE org_id=d.org_id AND action='checked'
               AND detail->>'dispatch_id'=d.id::text))
         ORDER BY created_at DESC,id DESC LIMIT 1) ec ON true

@@ -3,6 +3,8 @@
 from app.modules.memories.records import draft_run, dialogue_input, observed_model
 from app.modules.memories.prompt_policy import dialogue as compact_dialogue
 import logging
+import json
+import re
 from datetime import date
 from functools import wraps
 
@@ -276,27 +278,66 @@ def _verify(conn, scope, job, evidence):
     return verified
 
 
+def correction_text(name, before, after, *, writer=None, checker=None, stats=None):
+    """확정한 값만 쓰고 뜻은 답 검사 자리에서 확인한다. DB 밖에서 부른다."""
+    prompt = (writing.PROMPTS / "correction.md").read_text(encoding="utf-8")
+    data = dict(name=name, before=before, after=after)
+    fallback = f"'{name}' 안내를 바로잡아요. {before}이 아니라 {after}이에요."
+    stats = stats if stats is not None else {}
+    stats.setdefault("failures", [])
+
+    def call(model, mode, **extra):
+        try:
+            result = model.json(prompt, json.dumps(dict(data, mode=mode, **extra), ensure_ascii=False))
+            if result is None:
+                stats["failures"].append(dict(stage=mode, kind="no_response"))
+            return result
+        except Exception as error:  # 장애 본문에는 원문이 있을 수 있어 종류만 남긴다
+            cause = error.__cause__ or error
+            kind = ("timeout" if isinstance(cause, TimeoutError) or "timeout" in type(cause).__name__.lower()
+                    else f"http_{cause.status_code}" if getattr(cause, "status_code", None)
+                    else "bad_format" if isinstance(error, ModelError) and error.format else "no_response")
+            stats["failures"].append(dict(stage=mode, kind=kind))
+            return None
+
+    writer = writer or observed_model(answer_model("답 쓰기", About()), role="writer")
+    wrong = {}
+    for attempt in range(2):
+        result = call(writer, "write", **wrong)
+        message = result.get("text") if isinstance(result, dict) else None
+        if isinstance(message, str) and 0 < len(message.strip()) <= 1000:
+            break
+        if result is not None:
+            stats["failures"].append(dict(stage="write", kind="bad_format"))
+        if stats["failures"][-1]["kind"] != "bad_format":
+            return fallback
+        wrong = dict(wrong_cells=[["text", "1~1000자 문장이 필요해요", str(message)[:100]]])
+    else:
+        return fallback
+    # 숫자 대조는 뜻 판정이 아니다. 이름 속 호차·층수는 입력 이름 그대로인 경우만 허용한다.
+    numbers = lambda value: set(re.findall(r"\d+(?:[.,]\d+)*", value))
+    if name not in message or after not in message or numbers(message.replace(name, "")) - numbers(before + " " + after):
+        stats["fallback"] = "source"
+        return fallback
+    checker = checker or observed_model(answer_model("답 검사", About()), role="checker")
+    checked = call(checker, "check", text=message)
+    if not isinstance(checked, dict) or type(checked.get("answer")) is not bool:
+        if checked is not None:
+            stats["failures"].append(dict(stage="check", kind="bad_format"))
+        return fallback
+    return message.strip() if checked["answer"] is True else fallback
+
+
 def _correction(incident, item, sources):
-    """04의 schedule_read 결과에서 충돌한 일정표 날짜만 조건부로 인용한다."""
+    """선택이 끝나고 보호자에게 보인 진 값을 바로잡을 때만 초안을 쓴다."""
     if incident.request_type or incident.scope.guardian_id or incident.source_kind not in ("event_check", "daily_note"):
         raise PermissionError("교직원 행사 점검만 정정할 수 있어요")
-    check = next((s for s in sources if "conflicts" in s and "facts" in s), None)
-    if not check or not check["conflicts"]:
+    check = next((s for s in sources if s.get("choice") in ("new", "old") and s.get("resolved_at")
+                  and s.get("exposed") and s.get("name") and s.get("before") and s.get("after")), None)
+    if not check:
         return SkippedReply(item)
-    conflicts = check["conflicts"]
-    affected = {ref for c in conflicts for ref in c.get("ids", [])}
-    affected.update(c["id"] for c in conflicts if "id" in c)
-    facts = [r for r in check["facts"] if r.get("source") in ("notice", "schedule")]
-    ids = list(dict.fromkeys(r["id"] for r in [*facts, *conflicts] if r.get("source") in ("notice", "schedule")))
-    if not ids:
-        return SkippedReply(item)
-    schedule = [f for f in facts if f["source"] == "schedule" and f.get("date")]
-    schedule = [f for f in schedule if f["id"] in affected] or schedule
-    message = "행사 자료의 날짜와 요일이 맞지 않아 원장님 확인 후 정정해 안내드릴게요."
-    if len({f["date"] for f in schedule}) == 1:
-        day = schedule[0]
-        message = f"원장님 확인 결과 일정표가 맞으면 행사 일정을 {day['date']}({day['weekday']})로 정정해 안내드릴게요."
-    payload = dict(text=message, evidence_ids=ids)
+    message = check.get("notice") or correction_text(check["name"], check["before"], check["after"])
+    payload = dict(text=message, evidence_ids=check.get("evidence_ids", []))
     return RoleResult(item, cards=(CardDraft("reply_draft", "correction", payload),))
 
 

@@ -133,6 +133,8 @@ def choose(user, doc, check_id, choice):
         if not _can_choose(conn, user, live[0]):
             raise ApiError(403, "FORBIDDEN_ROLE")
         checks.choose_document_check(conn, check_id, choice, user.id)
+        from app.modules.documents import correction_jobs
+        correction_jobs.enqueue(conn, user.org_id, check_id)
         record(conn, dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
                compared_document=str(doc), document_check=str(check_id), choice=choice)
         if config.settings.agent_design == "a" and choice != "both":
