@@ -10615,6 +10615,10 @@ components:
         value:
           type: string
           title: Value
+        changed:
+          type: boolean
+          title: Changed
+          default: false
       type: object
       required:
       - index

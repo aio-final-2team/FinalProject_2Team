@@ -1723,7 +1723,7 @@ HTTP/1.1 200 OK
 - 올리기(3.22)와 교직원 상세(3.23)의 `document.comparison`은 맞춰 보는 중 `waiting`, 끝남 `done`, 못 맞춰 봄 `failed`예요. 이 기능 전에 올린 자료는 null이에요. `waiting`이면 상세를 다시 읽어요.
 - `document.conflicts[]`에는 `id`, 무엇이 다른지 `label`, `kind`(date·text), 이 자료의 `value`·`location`, 다른 자료의 `other_document_id`·`other_document_title`·`other_location`·`other_value`가 있어요. 여기에 이 자료가 어느 쪽인지 `side`(new는 나중에 올린 자료, old는 먼저 올린 자료), 쉬는 날 이야기인지 `closed`, 고른 쪽 `choice`(안 골랐으면 null), 지금 이 사람이 고를 수 있는지 `can_choose`, 양쪽 원문 줄 `lines[]`를 더해요. 담임에게는 원 전체 자료와 담당 반 자료의 줄만 줘요.
 - 목록과 상세의 `open_conflicts`는 아직 안 고른 곳의 수예요.
-- 학부모에게는 `conflicts`가 늘 비어 있어요. 대신 원에서 확인 중인 이 자료의 줄만 `checking[]`(조각 `index`, 줄 `line`, 값 `value`)으로 줘요. 다른 자료의 제목이나 값은 가지 않아요.
+- 학부모에게는 `conflicts`가 늘 비어 있어요. 대신 원에서 확인 중인 이 자료의 줄만 `checking[]`(조각 `index`, 줄 `line`, 값 `value`)으로 줘요. 고른 뒤에는 맞지 않다고 정한 줄만 `changed=true`로 남아서 그 값 옆에 '바뀌었어요'라고 보여요. 다른 자료의 제목이나 값은 가지 않아요.
 - 원장 현황(3.18)의 `document_tasks[]`는 원장이 골라야 하는 곳(`choose`)과 맞춰 보지 못한 자료(`retry`)예요. 담임이 고를 수 있는 것은 담임에게 알림이 가고 여기에는 없어요.
 
 **맞는 쪽 고르기 — `POST /api/v1/documents/{document_id}/conflicts/{check_id}`.** 본문은 `{"choice": "new"}` 하나예요. `both`는 서로 다른 행사라 둘 다 맞다는 뜻이고, 두 자료 모두 그대로 써요. 200과 고친 document(조각 없음)를 돌려줘요. 두 자료가 모두 반 자료이고 쉬는 날 이야기가 아니면 겹치는 반의 담임도 고르고, 그 밖에는 원장만 골라요.

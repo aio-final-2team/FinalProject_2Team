@@ -67,5 +67,9 @@ test("'전체 > 원'의 원 소식 다음에 줄이 있고 그 주소가 열려�
 test('원에서 확인 중인 줄에는 그 값 옆에 표시하고, 다른 줄은 그대로 보여 줘요', () => {
   globalThis.opened = { chunks: [{ index: 0, content: '재롱잔치 안내\n12월 17일에 해요\n12월 21일에 쉬어요' }], checking: [{ index: 0, line: 2, value: '12월 17일' }] };
   assert.match(notice('/parent/notice/m1'), /확인하고 있는 내용이 있어요.*12월 17일\(확인 중\)에 해요\n12월 21일에 쉬어요/s);
+  globalThis.opened.checking[0].changed = true; // 원에서 다른 자료가 맞다고 정한 뒤
+  const changed = notice('/parent/notice/m1');
+  assert.match(changed, /12월 17일\(바뀌었어요\)에 해요\n12월 21일에 쉬어요/);
+  assert.doesNotMatch(changed, /확인 중|확인하고 있는/);
   globalThis.opened = undefined;
 });

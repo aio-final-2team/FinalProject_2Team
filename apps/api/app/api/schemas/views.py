@@ -581,12 +581,13 @@ class CheckingLine(BaseModel):
     index: int  # 조각 번호
     line: int
     value: str
+    changed: bool = False  # 원에서 다른 자료가 맞다고 정해서 이 값은 이제 맞지 않아요
 
 
 class DocumentView(BaseModel):
     menu_review: MenuReview | None = None
     comparison: Literal["waiting", "failed", "done"] | None = None  # 다른 자료와 맞춰 보는 일. 이 기능 전 자료는 null
-    checking: list[CheckingLine] = []  # 학부모에게만 채워요. 원에서 확인 중인 이 자료의 줄이에요
+    checking: list[CheckingLine] = []  # 학부모에게만 채워요. 원에서 확인 중이거나 바뀐 이 자료의 줄이에요
     open_conflicts: int = 0
     id: UUID
     title: str

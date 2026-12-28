@@ -71,16 +71,25 @@ def _item(conn, user, row, doc):
 STATES = {"open": "waiting", "failed": "failed", "done": "done"}
 
 
+def _lost(row):
+    """사람이 맞지 않다고 고른 쪽의 줄. 고른 쪽에도 같은 값이 있으면 맞는 값이라 뺀다."""
+    if row["choice"] not in ("new", "old"):
+        return []
+    kept = {f["key"] for f in row["facts"] if f["side"] == row["choice"]}
+    return [f for f in row["facts"] if f["side"] != row["choice"] and f["key"] not in kept]
+
+
 def view(user, doc):
-    """자료 응답에 더하는 칸. 학부모에게는 이 자료의 걸린 줄만 보내고 다른 자료 이야기는 하지 않는다."""
+    """자료 응답에 더하는 칸. 학부모에게는 이 자료의 걸린 줄과 바뀐 줄만 보내고 다른 자료 이야기는 하지 않는다."""
     if doc["ingest_status"] != "succeeded" or doc["status"] != "active":
         return dict(comparison=None, checking=[])
     with transaction() as conn:
         rows = _live(conn, user.org_id, _of(conn, user.org_id, doc["id"], " ORDER BY c.created_at,c.id"))
         if user.role == "parent":
             return dict(conflicts=[], comparison=None, checking=[
-                dict(index=f["chunk"], line=f["line"], value=f["value"]) for row in rows if row["choice"] is None
-                for f in row["facts"] if f["document_id"] == str(doc["id"]) and f["chunk"] >= 0])  # -1은 파일 이름이다
+                dict(index=f["chunk"], line=f["line"], value=f["value"], changed=row["choice"] is not None)
+                for row in rows for f in (row["facts"] if row["choice"] is None else _lost(row))
+                if f["document_id"] == str(doc["id"]) and f["chunk"] >= 0])  # -1은 파일 이름이다
         shown = [seen for row in rows if (seen := _visible(conn, user, row))]
         return dict(conflicts=[_item(conn, user, row, doc["id"]) for row in shown], checking=[],
                     comparison=STATES.get(compare_jobs.state(conn, user.org_id, doc["id"])))

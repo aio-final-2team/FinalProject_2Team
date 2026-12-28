@@ -112,14 +112,24 @@ def test_only_the_line_waits_and_the_director_chooses(db_client, seeded_db, read
 
 
 def test_parent_sees_only_which_line_is_being_checked(db_client, reader):
-    upload(db_client, OLD + "\n교사 회의는 비밀이에요.", visibility="staff")
+    old = upload(db_client, OLD)
     doc = upload(db_client, NEW)
     opened = db_client.get(f"{BASE}/documents/{doc}", headers=headers(seed.PARENT))
     body = opened.json()["document"]
-    assert body["checking"] == [{"index": 0, "line": 1, "value": "12월 17일"}] and body["conflicts"] == []
+    assert body["checking"] == [{"index": 0, "line": 1, "value": "12월 17일", "changed": False}] and body["conflicts"] == []
     assert body["open_conflicts"] == 0 and body["comparison"] is None and "18일" not in opened.text
     choose(db_client, doc, show(db_client, doc)["conflicts"][0]["id"], "new")
-    assert show(db_client, doc, seed.PARENT)["checking"] == []
+    assert show(db_client, doc, seed.PARENT)["checking"] == []  # 맞다고 고른 값에는 아무 표시가 없다
+    opened = db_client.get(f"{BASE}/documents/{old}", headers=headers(seed.PARENT))
+    assert opened.json()["document"]["checking"] == [{"index": 0, "line": 1, "value": "12월 18일", "changed": True}]
+    assert "17일" not in opened.text  # 바뀌었다고만 하고 다른 자료의 값은 보내지 않는다
+
+
+def test_parent_never_hears_about_a_staff_document(db_client, reader):
+    upload(db_client, OLD + "\n교사 회의는 비밀이에요.", visibility="staff")
+    doc = upload(db_client, NEW)
+    opened = db_client.get(f"{BASE}/documents/{doc}", headers=headers(seed.PARENT))
+    assert len(opened.json()["document"]["checking"]) == 1 and "18일" not in opened.text and "비밀" not in opened.text
 
 
 @pytest.mark.parametrize("word,teacher_chooses", [("재롱잔치", True), ("겨울방학", False)])
