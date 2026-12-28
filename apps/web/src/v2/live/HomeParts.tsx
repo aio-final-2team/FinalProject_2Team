@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { careDay, careToCheck, useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
-import { careOrder } from "./CareV2";
+import { careOrder } from "./careClock";
 import { Chev } from "./Icons";
 import { Face, NoClass, dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";

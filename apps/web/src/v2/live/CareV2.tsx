@@ -13,7 +13,7 @@ import { Face, useClassId, useKidPhotos } from "./media";
 import { useRequest } from "@/api/requests";
 import { Empty } from "./InboxV2";
 import { useSheetBack } from "@/components/useSheetBack";
-import { isLate, orderMinutes } from "./careClock";
+import { isLate, careOrder } from "./careClock";
 
 /**
  * 오늘 케어(v2). 투약·하원을 나누고 안은 시간순으로 보여 준다. 줄을 누르면 처리 시트를 연다.
@@ -25,9 +25,6 @@ export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medicati
 /* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 시간 칸이 비었으면 '시간 확인' — 추측하지 않는다.
    하원 시간은 선택 칸이라 비어도 missing_fields에 없지만, 보호자 글에는 "5시에 데리러 가요"처럼 있을 수 있어 '없음'이라고 단정하지 않는다 */
 export const careWhen = (c: CareItem) => careTimeOf(c)?.trim() || "시간 확인";
-/* 정렬용 순서(표시는 안 함): 시각은 분, '점심 식후'처럼 글로 쓴 때는 끼니 순서, 시간을 모르면 맨 앞(먼저 확인) */
-const SLOT: [RegExp, number][] = [[/아침|등원/, 480], [/오전/, 600], [/점심/, 720], [/낮잠/, 780], [/오후/, 840], [/간식/, 900], [/하원/, 960], [/저녁/, 1080]];
-export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = orderMinutes(t); if (m !== null) return m; const s = t && SLOT.find(([r]) => r.test(t)); return s ? s[1] + 1 : t ? 1500 : -1; };
 /* 12/24 QA: 제목(title)은 보호자가 처음 보낸 글의 첫 줄 40자라 뒷부분이 잘리고, 나중에 고친 양·시각이 반영되지 않는다.
    서버가 준 칸(보호자가 고치면 바뀐다)을 그대로 보이고, 칸이 다 비었을 때만 제목을 쓴다 */
 /* 등록된 보호자는 서버가 관계를 정해진 값(mother·other)으로 주고, 직접 적은 분은 적은 말 그대로 준다. 학부모 화면과 같은 이름표를 쓴다 */
