@@ -21,7 +21,7 @@ from agents.graphs.missed_reads import MEANING, missed, missed_reads
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
-from agents.guardrails.injection import without_commands
+from agents.guardrails.injection import suspicious_chunk, without_commands
 from . import audience, embedding
 
 DOC_TYPES = ("notice", "schedule", "menu", "policy", "consult_timetable")
@@ -66,7 +66,7 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
     vector = query_vector(query)
     with transaction() as connection:
         rows = active_chunks(connection, user.org_id, [doc_type], classroom_id, today,
-                             guardian=user.id if user.role == "parent" else None, vector=vector)
+                             guardian=user.id if user.role == "parent" else None, vector=vector, for_reply=True)
     return {"chunks": rank(rows, query, today, top_k, allowed_chunk_ids)}
 
 
@@ -80,7 +80,8 @@ def query_vector(query, *, strict=False):
         raise RuntimeError("문서 검색 벡터를 만들지 못했어요")
 
 
-def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=None, vector=None, ids=None, lock=False):
+def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=None, vector=None, ids=None, lock=False,
+                  for_reply=False):
     """검색·달력·인용 재검사에 같은 공개 범위와 적용 반을 사용한다."""
     parent = guardian is not None
     allowed_classes = []
@@ -124,8 +125,10 @@ def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=No
     params = dict(ids=ids, org=org_id, types=list(types), today=today, parent=parent, allowed_classes=allowed_classes,
                   classroom=str(classroom_id) if classroom_id else None, vector=vector, version=embedding.VERSION)
     rows = connection.execute(text(sql + (" FOR SHARE OF d, ch" if lock else "")), params).mappings().all()
-    # 시키는 말처럼 보이는 문단만 뺀다. 조각은 남겨서, 이 조각이 답의 재료로 뽑히면 뺀 문단이 있다고 담임에게 알린다.
-    rows = [dict(row, content=without_commands(row["content"])) for row in rows]
+    # 답의 재료(for_reply)는 시키는 말처럼 보이는 문단만 빼고 남겨서, 뺀 문단이 있다고 담임에게 알린다.
+    # 행사 점검·식단·준비물은 원문을 줄마다 읽어 쓰므로, 뺀 자리의 글자나 소제목이 자료가 되지 않게 조각째 뺀다.
+    rows = [dict(row, content=without_commands(row["content"])) if for_reply else row
+            for row in rows if for_reply or not suspicious_chunk(row["content"])]
     # 사람이 확인한 문장별 대상이 있으면 이 아이에게 해당하는지를 코드가 사실로 붙인다. 조각은 빼지 않는다.
     return audience.annotate(connection, org_id, classroom_id, rows)
 

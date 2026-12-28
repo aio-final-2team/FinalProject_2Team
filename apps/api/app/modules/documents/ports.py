@@ -7,6 +7,7 @@ from sqlalchemy import exc
 from sqlalchemy.engine import Connection
 
 from agents.graphs.work_types import WorkType
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.orchestration.interfaces import Scope
 
 from . import public_sources, search, tools
@@ -42,7 +43,8 @@ def _chunks(conn, org_id, scope, types, **options):
 def documents(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
               doc_type: str, query: str) -> list[dict]:
     doc_type, query = tools._doc_args({"doc_type": doc_type, "query": query}, tools.allowed_doc_types(work_type))
-    rows = _chunks(conn, org_id, scope, [doc_type], vector=search.query_vector(query, strict=True))
+    rows = _chunks(conn, org_id, scope, [doc_type], vector=search.query_vector(query, strict=True),
+                   for_reply=work_type in RECLASSIFY_TYPES)
     return search.rank(rows, query, scope.today, 8)
 
 
@@ -52,7 +54,8 @@ def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, 
     types = [kind for kind in ("notice", "schedule") if kind in allowed]
     words = tools.checked_query(query).split()
     return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"])
-            for row in _chunks(conn, org_id, scope, types) if all(w in row["content"] for w in words)]
+            for row in _chunks(conn, org_id, scope, types, for_reply=work_type in RECLASSIFY_TYPES)
+            if all(w in row["content"] for w in words)]
 
 
 def calendar_items(user, start: date, end: date) -> list[dict]:
@@ -119,7 +122,7 @@ def verified_evidence(conn: Connection, org_id: UUID, scope: Scope, work_type: W
     types = (*tools.allowed_doc_types(work_type), "law")
     if work_type != "complaint":
         types += ("public_data",)
-    rows = _chunks(conn, org_id, scope, types, ids=ids, lock=True)
+    rows = _chunks(conn, org_id, scope, types, ids=ids, lock=True, for_reply=work_type in RECLASSIFY_TYPES)
     scores = {}
     for entry in evidence:
         scores.setdefault(entry["chunk_id"], entry.get("score"))

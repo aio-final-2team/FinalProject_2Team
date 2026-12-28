@@ -271,7 +271,7 @@ def _searched(conn, scope, req, sources):
             ref = save_public_source(conn, org, source)
         if type(ref) is int:
             scores[ref] = source.get("score", 1.0)
-    rows = ports._chunks(conn, org, scope, (*allowed, *public), ids=list(scores)) if scores else []
+    rows = ports._chunks(conn, org, scope, (*allowed, *public), ids=list(scores), for_reply=True) if scores else []
     chunks = [dict(row, score=scores[row["chunk_id"]]) for row in rows]
     days = _by_day(_personal(conn, scope, sources)) if job == "inquiry" else ()
     result = pick_candidates([chunks, *days, *groups])
