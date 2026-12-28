@@ -129,7 +129,7 @@ def test_legacy_pending_response_and_history_remain_unchanged(seeded_db, monkeyp
     old, _ = upload("- 별빛체험: 2026-12-25", kind="schedule")
     notice, created = upload("- 별빛체험: 2026-12-24")
     assert created and notice["status"] == "conflict_pending"
-    expected = dict(id=notice["id"], title="[TEST] 안내.txt", doc_type="notice", visibility="all",
+    expected = dict(id=notice["id"], title="[TEST] 안내.txt", display_title="[TEST] 안내", doc_type="notice", visibility="all",
                     classroom_ids=[ROOM], effective_from=TODAY, effective_to=None, status="conflict_pending",
                     ingest_status="succeeded", supersedes_id=None, chunk_count=1, error=None,
                     conflicts=[dict(label="별빛체험", kind="date", value="2026-12-24", location="본문",

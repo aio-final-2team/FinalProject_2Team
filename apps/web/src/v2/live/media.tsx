@@ -106,11 +106,11 @@ export const dayLong = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`)
 export const dayShort = (iso: string) => `${DOW[new Date(`${iso}T00:00:00Z`).getUTCDay()]}요일`;
 
 /** 온 캐릭터 한 줄: 어느 AI가 무엇을 했는지(12/18: 맨 위 확인할 것 한 줄, 과정은 아래 접기). 색은 늘 연보라 하나(12/18 성주: 보라 하나, 버터색 금지). "확인할 것" 머리말은 쓰지 않는다(12/21 성주). tone은 남겨 두되 모양은 같다 */
-export function AiLine({ who, children }: { who: string; children: React.ReactNode; tone?: "warn" }) {
+export function AiLine({ who, children }: { who?: string; children: React.ReactNode; tone?: "warn" }) {
   return (
     <p className="ai">
       <img src="/v2/on.svg" alt="" />
-      <span><b>{who}</b> · {children}</span>
+      <span>{who && <><b>{who}</b> · </>}{children}</span>
     </p>
   );
 }
