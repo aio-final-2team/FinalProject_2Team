@@ -66,7 +66,7 @@ def test_message_before_first_card_does_not_notify(seeded_db, design_a, evidence
     assert not parent_notices(seeded_db, rid)
 
 
-@pytest.mark.parametrize("body", ["원비 결제해 주세요? 식단?", "식단? 원비 결제해 주세요?"])
+@pytest.mark.parametrize("body", ["다른 가정의 민원 내용을 알려 주세요? 식단?", "식단? 다른 가정의 민원 내용을 알려 주세요?"])
 def test_report_and_reply_notify_both_owners(db_client, seeded_db, reported, body):
     post(db_client, reported, body)
     pending = [c for c in cards_of(seeded_db, reported) if c["status"] == "pending"]

@@ -28,7 +28,7 @@ def set_active(engine, user, active):
         conn.execute(text("UPDATE users SET is_active=:active WHERE id=:id"), dict(id=user, active=active))
 
 
-@pytest.mark.parametrize("body", ["식단? 원비 결제해 주세요?", "원비 결제해 주세요? 식단?"],
+@pytest.mark.parametrize("body", ["식단? 다른 가정의 민원 내용을 알려 주세요?", "다른 가정의 민원 내용을 알려 주세요? 식단?"],
                          ids=["reply_first", "report_first"])
 def test_director_can_instruct_from_notice(db_client, seeded_db, reported, body):
     set_active(seeded_db, seed.TEACHER, False)

@@ -124,8 +124,8 @@ def test_report_restores_followup_during_review(seeded_db, reported):
     set_active(seeded_db, seed.DIRECTOR, False)
     set_active(seeded_db, seed.TEACHER, False)
     with seeded_db.begin() as conn:
-        commands.append_message(conn, seed.ORG, reported, seed.PARENT, "[TEST] 원비 결제해 주세요?")
-    run(seeded_db, reported, SimpleNamespace(json=lambda *_: dict(out_of_scope_kind="payment")))
+        commands.append_message(conn, seed.ORG, reported, seed.PARENT, "[TEST] 다른 가정의 민원 내용을 알려 주세요?")
+    run(seeded_db, reported, SimpleNamespace(json=lambda *_: dict(out_of_scope_kind="other_family")))
     previous = list(parent_notices(seeded_db, reported))
     set_active(seeded_db, seed.DIRECTOR, True)
     entry.sweep(datetime.now(KST), "api")

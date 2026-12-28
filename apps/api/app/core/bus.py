@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from app.core.config import settings
 from app.core.errors import ApiError
-from app.core.schedule import KST
+from app.core.schedule import KST, closed_on
 
 DEFAULT_SPEED = 18 / 3.6
 STOP_SECONDS = 30
@@ -137,16 +137,17 @@ def view(run, stops, positions, stop_id):
             "direction": run["direction"], "stops": line, "progress": run.get("progress")}
 
 
-def next_ride(rides):
+def next_ride(rides, closed=()):
     """운행 전에 보여 줄 노선·방향 하나를 골라요. 보호자가 다음에 기다릴 버스라서 시간표가 가장 가까운 것으로 정했어요.
-    출발 시각이 됐어도 아직 저절로 뜰 수 있는 동안은 그 운행이고, 시간표가 없으면 등원 방향이에요."""
+    출발 시각이 됐어도 아직 저절로 뜰 수 있는 동안은 그 운행이고, 시간표가 없으면 등원 방향이에요.
+    선생님이 확인한 쉬는 날(closed, closed_spans 모양)은 저절로 출발하지 않으니 건너뛰어요."""
     at = now()
 
     def departure(ride):
         for days in range(8 if ride["depart_at"] else 0):
             day = at.date() + timedelta(days=days)
             leave = datetime.combine(day, ride["depart_at"], KST)
-            if (day.isoweekday() in ride["weekdays"] and day not in settings.holidays
+            if (day.isoweekday() in ride["weekdays"] and day not in settings.holidays and not closed_on(day, closed)
                     and at < leave + timedelta(minutes=BUS_LATE_START_MINUTES)):
                 return leave
         return at + timedelta(days=8)

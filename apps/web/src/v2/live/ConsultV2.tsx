@@ -603,7 +603,7 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
               : <button type="button" onClick={() => setSheet("delay")} style={{ height: 34, padding: "0 14px", borderRadius: 999, background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 14, fontWeight: 600 }}>늦어짐 알리기</button>}
         </div>
       </div>
-      <iframe ref={frame} src={jitsiRoomUrl(room.room_url)} title="화상 상담" allow="camera; microphone; fullscreen; display-capture; autoplay" style={{ flex: 1, width: "100%", border: 0, background: "#0E1522" }} />
+      <iframe ref={frame} src={jitsiRoomUrl(room.room_url)} title="화상 상담" allow="camera; microphone; fullscreen; display-capture; autoplay" style={{ flex: 1, width: "100%", border: 0, background: "#0E1522", pointerEvents: sheet ? "none" : undefined }} />
       <div style={{ padding: "14px 16px calc(24px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         {recErr && <p role="alert" style={{ fontSize: 13, color: "#FFB4B6", textAlign: "center" }}>{recErr}</p>}
         <div style={{ display: "flex", gap: 28, justifyContent: "center" }}>
@@ -618,7 +618,8 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
         <a href={jitsiRoomUrl(room.room_url)} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: "#C9D3E6", textDecoration: "underline" }}>화면이 안 보이면 새 창으로 열기 · 새 창에서는 녹음이 안 돼요</a>
       </div>
       {sheet && (
-        <div className="cs-bg" onClick={() => setSheet(null)} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "flex-end" }}>
+        /* 12/24 QA: 폰에서 확인 창 [나가기]가 안 눌림. 확인 창이 떠 있는 동안 화상 화면은 터치를 받지 않고, 창은 맨 위 층에 둔다 */
+        <div className="cs-bg" onClick={() => setSheet(null)} style={{ position: "absolute", inset: 0, zIndex: 50, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "flex-end" }}>
           <section className="cs-sheet" role="dialog" aria-modal="true" aria-label={sheet === "delay" ? "늦어짐 알리기" : "상담에서 나가기"} onClick={(e) => e.stopPropagation()}
             style={{ background: "var(--card)", color: "var(--ink)", width: "100%", borderRadius: "22px 22px 0 0", padding: "18px 16px calc(30px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 12 }}>
             {sheet === "delay"

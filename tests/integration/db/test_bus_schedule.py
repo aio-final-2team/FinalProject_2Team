@@ -49,11 +49,25 @@ def test_schedule_starts_one_run_on_time_even_if_called_twice(seeded_db, clock):
                        "VALUES (:org_id,:route_id,'inbound',:teacher_id,:schedule_id,:service_date)"), run)
 
 
-@pytest.mark.parametrize("off", ["holiday", "weekday", "disabled"])
+def close_org(engine, start, end=None, org=seed.ORG, by=seed.TEACHER):
+    # 선생님이 원 일정에서 확인한 쉬는 날이에요(POST /calendar/events closed=true가 남기는 행).
+    doc = uuid4()
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO documents(id,org_id,title,doc_type,visibility,source,status,ingest_status,content_sha256) "
+                       "VALUES (:doc,:org,'[TEST] 겨울방학 안내','notice','all','uploaded','active','succeeded',:sha)"),
+                  {"doc": doc, "org": org, "sha": str(doc)})
+        c.execute(text("INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,confirmed_by) "
+                       "VALUES (:org,:doc,'겨울방학',:start,:end,true,:by)"),
+                  {"org": org, "doc": doc, "start": start, "end": end, "by": by})
+
+
+@pytest.mark.parametrize("off", ["holiday", "confirmed", "weekday", "disabled"])
 def test_schedule_skips_closed_days_and_disabled(seeded_db, clock, monkeypatch, off):
     at(clock, 8, 21)
     if off == "holiday":
         monkeypatch.setattr(bus, "settings", replace(bus.settings, holidays=(WED.date(),)))
+    elif off == "confirmed":  # 시연 원 겨울방학처럼 선생님이 확인한 방학 날에도 버스가 저절로 뜨지 않아요
+        close_org(seeded_db, WED.date() - timedelta(days=2), WED.date() + timedelta(days=8))
     elif off == "weekday":
         with seeded_db.begin() as c:
             c.execute(text("UPDATE bus_schedules SET weekdays='{1,2,4,5}'"))
