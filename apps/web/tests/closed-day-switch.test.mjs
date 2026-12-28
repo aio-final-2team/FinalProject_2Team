@@ -9,6 +9,8 @@ const { renderPage } = await fixture(`import {CalendarV2} from '@/v2/live/MoreV2
     renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/?date=2026-12-24']}><Capture/></MemoryRouter></QueryClientProvider>);return tree;}`, {
   '@/v2/live/media': `export const ALLERGY_RE=/.^/,dayLong=d=>d,dayShort=d=>d,Face=()=>null,MealImg=()=>null,thisWeek=()=>({today:'2026-12-23'}),
     useAllergyNames=()=>({}),useClassId=()=>'c',useKids=()=>({}),useMealPhotos=()=>({}),useWeekMenu=()=>({});`,
+  '@/components/Toast': 'export const useToast=()=>()=>{};',
+  '@/v2/live/OnState': 'export const LoadFail=()=>null,LoadFailLine=LoadFail,Fail=LoadFail,OnState=LoadFail;',
   '@/v2/live/DocUploadSheet': 'export default () => null;',
   '@/app/session': `export const useSession=()=>({role:globalThis.calendar.role});`,
   '@/api/staff': `export const calendarQuery=()=>({queryKey:['calendar'],queryFn:()=>null,initialData:{items:[globalThis.calendar.item],closed_days:[]}}),useConfirmEvent=()=>({isPending:globalThis.calendar.pending,mutate:v=>{globalThis.calendar.sent=v;}});
