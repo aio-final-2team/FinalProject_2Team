@@ -56,3 +56,17 @@ def test_medication_recheck_preserves_the_request_and_escalates_when_unknown(yes
                   sv.classify_items("medication", text, SimpleNamespace(json=lambda *_: proposal))[0]):
         assert whole["urgency"] == urgency
     assert sv.classify_items("medication", text, None)[0]["urgency"] == "urgent"
+
+
+@pytest.mark.parametrize("specified", ["inquiry", None])
+@pytest.mark.parametrize("yes,stop", [(True, True), (False, False), (None, True)])
+def test_staff_instruction_reviews_incident_before_work(specified, yes, stop):
+    from app.modules.orchestration.staff_instructions import _instruction_plan, _Planner
+    planner = object.__new__(_Planner)
+    planner.model = SimpleNamespace(json=lambda _, u: {"yes": yes} if "lines" in json.loads(u)
+                                    else dict(NORMAL, jobs=["inquiry"]))
+    jobs, fields, held = _instruction_plan(dict(body="[TEST] 다쳤을 때 연락 절차 찾아 줘"), {"inquiry"}, specified, planner)
+    assert jobs == ["inquiry"]
+    assert bool(held and held.skip_worker) == stop
+    if stop:
+        assert held.code == "H6" and held.escalate
