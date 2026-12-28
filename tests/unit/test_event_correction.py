@@ -117,7 +117,7 @@ def test_only_exposed_values_create_one_review_job_per_room(monkeypatch, visibil
     conn.scalars.return_value.all.return_value = rooms
     conn.scalar.side_effect = [uuid4(), uuid4(), None, None]
     monkeypatch.setattr(jobs, "homeroom_teacher", lambda *args: uuid4())
-    monkeypatch.setattr(jobs, "record", lambda *args, **kw: notices.append(kw))
+    monkeypatch.setattr(jobs.store.events, "record", lambda *args, **kw: notices.append(kw))
     lost = [dict(status=status, visibility=visibility, classroom_ids=rooms)]
     assert len(jobs.enqueue(conn, uuid4(), item["id"], lost)) == count
     assert len(notices) == count

@@ -1,17 +1,14 @@
 """사람이 고른 정정만 반마다 검토로 남긴다. 원문·초안은 한 event_checks 줄에서 공유한다."""
 
-import json
-from uuid import uuid5
-
 from sqlalchemy import text
 
 from app.core.db import transaction
 from app.modules.cards import commands as cards
+from app.modules.consultations import ports as checks
 from app.modules.documents import reply_service
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, RoleResult, WorkItem
 from app.modules.requests.commands import homeroom_teacher
-from app.modules.requests.events import record
 
 
 def values(check):
@@ -43,16 +40,9 @@ def enqueue(conn, org_id, check_id, lost=()):
                          dict(org=org_id, all_rooms=any(not g for g in groups), ids=list({r for g in groups for r in g}))).all()
     created = []
     for room in sorted(rooms):
-        key = uuid5(check_id, str(room))
         teacher = homeroom_teacher(conn, dict(org_id=org_id, classroom_id=room))
-        dispatch = conn.scalar(text("""
-            INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,
-                                       classroom_id,teacher_id,trace_id)
-            VALUES (:org,:key,1,1,'correction','reply','event_check',:doc,:room,:teacher,:trace)
-            ON CONFLICT (org_id,incident_id,input_version,seq,work_type) DO NOTHING RETURNING id
-        """), dict(org=org_id, key=key, doc=ids[0], room=room, teacher=teacher, trace=str(check_id)))
+        dispatch = store.enqueue_correction(conn, org_id, check_id, ids[0], room, teacher)
         if dispatch:
-            record(conn, dict(org_id=org_id, id=None), "checked", dispatch_id=str(dispatch), shared_check=str(check_id))
             created.append(dispatch)
     return created
 
@@ -79,11 +69,8 @@ def run(row, claim, *, handoff=False):
     with transaction() as conn:
         current = _check(conn, row, lock=True)
         if current and values(current) == data:
-            about = dict(current["conflicts"][0])
-            about.setdefault("notice", notice)  # 먼저 끝난 반의 글을 나머지 반도 그대로 쓴다
-            conn.execute(text("UPDATE event_checks SET conflicts=jsonb_set(conflicts,'{0}',CAST(:about AS jsonb)) WHERE id=:id"),
-                         dict(id=current["id"], about=json.dumps(about, ensure_ascii=False)))
-            draft = CardDraft("reply_draft", "correction", dict(text=about["notice"], evidence_ids=[]))
+            shared = checks.document_notice(conn, org, current, notice)
+            draft = CardDraft("reply_draft", "correction", dict(text=shared, evidence_ids=[]))
             cards.save_review(conn, org, row["id"], draft)
             result = RoleResult(item, cards=(draft,))
         else:

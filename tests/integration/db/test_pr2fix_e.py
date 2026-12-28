@@ -14,7 +14,7 @@ from agents.graphs.dispatch import _save
 from app.core import config, consultation_notes as core, users
 from app.mock import seed
 from app.modules.cards import commands as cards
-from app.modules.consultations import commands as schedule, event_checks as checks, ports, preparation
+from app.modules.consultations import commands as schedule, ports, preparation
 from app.modules.daily_notes import ports as notes
 from app.modules.documents import ingest
 from app.modules.orchestration import scope, store
@@ -22,7 +22,7 @@ from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult
 from app.modules.requests import commands as intake
 from tests.integration.db.test_a_decisions import decide, prepare
 from tests.integration.db.test_a_dispatch_store import assign, deadline
-from tests.integration.db.test_a_schedule import booked as booked, document, recorded as recorded
+from tests.integration.db.test_a_schedule import booked as booked, recorded as recorded
 from tests.integration.db.test_a_sources import EVENT, ORG, TODAY, upload
 from tests.integration.db.test_cards import BASE, auth
 from tests.integration.db.test_care_read import agent as agent, run_note, submit
@@ -81,39 +81,8 @@ def test_parent_action_matches_consultation_card(db_client, seeded_db):
                            dict(id=question)) == "정보가 더 필요해요"
 
 
-def test_director_can_recheck_after_committed_check(seeded_db):
-    old, _ = upload(f"{EVENT} 2026-12-23(금)")
-    with seeded_db.begin() as conn:
-        _, _, pending = document(conn, old)
-    new, _ = upload(f"{EVENT} 2026-12-23(수)", old=old["id"])
-    with seeded_db.begin() as conn:
-        event, held, ref = document(conn, new)
-        assert ref == pending and held.holds and not held.reports
-    with seeded_db.begin() as conn:
-        assert conn.scalar(text("SELECT resolved_at FROM event_checks WHERE id=:id"), dict(id=pending)) is None
-        root = store.enqueue(conn, ORG, event)
-        claim = store.claim(conn, ORG, root, deadline(conn))
-        data = checks.event_inputs(conn, event, claim, EVENT, confirmed_by=seed.DIRECTOR)
-        assert data["facts"] and not data["correction_pending"]
-        assert conn.scalar(text("SELECT resolved_at FROM event_checks WHERE id=:id"), dict(id=pending))
 
 
-def test_org_notice_checks_both_rooms(seeded_db, monkeypatch):
-    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
-    teacher = users.get_user(seed.TEACHER)
-    doc, _ = ingest.upload(teacher, "[TEST] 안내.txt", f"{EVENT} 2026-12-23(수)".encode(), "notice", "all", [], TODAY, None)
-    assert doc["ingest_status"] == "succeeded"
-    with seeded_db.begin() as conn:
-        rows = conn.execute(text("""
-            SELECT * FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id ORDER BY classroom_id
-        """), dict(id=str(doc["id"]))).mappings().all()
-        assert {row["classroom_id"] for row in rows} == {seed.CLASS_STAR, seed.CLASS_SUN}
-        for row in rows:
-            target = Scope(ORG, row["classroom_id"], doc["uploaded_by"], TODAY)
-            event = Incident(ORG, row["incident_id"], "event_check", doc["id"], row["input_version"], None, target, "[TEST]")
-            claim = store.claim(conn, ORG, row["id"], deadline(conn))
-            data = checks.event_inputs(conn, event, claim, EVENT)
-            assert data["facts"]
 
 
 def test_menu_does_not_enqueue_event_check(seeded_db, monkeypatch):

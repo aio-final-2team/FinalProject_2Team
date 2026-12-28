@@ -10,9 +10,9 @@ _READ = ("documents", "calendar", "child_records", "daily_notes", "care", "memor
 ROLE_TOOLS: Mapping[Role, tuple[str, ...]] = MappingProxyType({
     "photo": (*_CONTROL, "photo_results", "photo_status"),
     "note": (*_CONTROL, *_READ, "photo_status", "draft_daily_notes"),
-    "schedule": (*_CONTROL, *_READ, "forecast", "event_check", "consult_slots", "consult_history",
+    "schedule": (*_CONTROL, *_READ, "forecast", "consult_slots", "consult_history",
                  "summarize_consultation"),
-    "reply": (*_CONTROL, *_READ, "forecast", "law_article", "draft_answer", "group_inquiries", "schedule_read"),
+    "reply": (*_CONTROL, *_READ, "forecast", "law_article", "draft_answer", "group_inquiries"),
 })
 _ALL = frozenset().union(*ROLE_TOOLS.values())
 FORBIDDEN_TOOLS = MappingProxyType({role: _ALL.difference(tools) for role, tools in ROLE_TOOLS.items()})
@@ -37,12 +37,12 @@ WRITE_KINDS: Mapping[WorkType, tuple[ReviewKind, ...]] = MappingProxyType({
 # 한 담당 안에서도 다른 업무의 전용 도구로 결과를 만들 수 없다.
 _DEDICATED = {
     "draft_daily_notes": "daily_note", "summarize_consultation": "consult_summary",
-    "event_check": "event_check", "consult_slots": "consultation",
+    "consult_slots": "consultation",
 }
 _COMPLAINT_DENIED = {"child_records", "daily_notes", "care", "schedule_read", "forecast"}
 _ARGUMENTS = {
     "write_card": ("kind", "payload"), "hold": ("reason",), "report_to_supervisor": ("reason", "needed"),
-    "documents": ("doc_type", "query"), "calendar": ("query",), "event_check": ("query",),
+    "documents": ("doc_type", "query"), "calendar": ("query",),
     "draft_daily_notes": ("supplies",), "law_article": ("key",),
     **{tool: ("date",) for tool in ("child_records", "daily_notes", "care", "forecast", "consult_slots")},
 }

@@ -86,6 +86,8 @@ def can_release_risk(user, row):
 
 
 def active(row):
+    if row["work_type"] == "event_check":
+        return False
     if row["status"] not in ("pending", "in_review", "unassigned", "on_hold") or row["stale"]:
         return False
     if row["holds"]:
@@ -301,12 +303,7 @@ def decide(user, review_id, body):
             except PermissionError:
                 raise ApiError(404, "NOT_FOUND") from None
         elif body.action == "recheck":
-            if (item["source_kind"] == item["work_type"] == "event_check" and "H1" in row["holds"]
-                    and row["kind"] == "director_report" and user.role == "director"):
-                from app.modules.orchestration.entry import event_recheck
-
-                recheck = event_recheck(conn, user, item)
-            elif not store.reopen_dispatch(conn, user.org_id, item["id"]):
+            if not store.reopen_dispatch(conn, user.org_id, item["id"]):
                 raise ApiError(409, "INVALID_TRANSITION")
         elif can_release_risk(user, row):
             store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id, reason="confirm")

@@ -415,43 +415,8 @@ def test_a_consultation_saves_slots_before_booking(seeded_db, a_owners):
         assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == "needs_info"
 
 
-def test_a_event_conflict_registers_correction_once(seeded_db, a_owners):
-    from app.modules.consultations import event_checks
-    from app.modules.orchestration import entry
-    from tests.integration.db.test_a_sources import EVENT, upload
-
-    doc, _ = upload(f"- {EVENT}: 2026-12-23(금)")
-    event_checks.event_inputs = lambda conn, event, claim, key: dict(event_key=key, facts=[], conflicts=[{"id": 1}])
-    event_checks.event_check = lambda *args: uuid4()
-    event_checks.schedule_read = lambda conn, org, event, key: dict(facts=[], conflicts=[{"id": 1}])
-    for _ in range(2):
-        assert entry.run_source("event_check", doc["id"])
-    with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM agent_holds WHERE code='H1'")) == 1
-    assert a_owners == [2]
 
 
-def test_event_inputs_exception_hands_off_after_second_sweep(seeded_db, a_owners, monkeypatch):
-    from app.modules.documents import ingest
-    from app.modules.orchestration import entry
-    from tests.integration.db.test_a_sources import EVENT, upload
-
-    doc, _ = upload(f"- {EVENT}: 2026-12-23(금)")
-
-    def broken(*args):
-        raise RuntimeError("injected event inputs failure")
-
-    monkeypatch.setattr(ingest, "event_check_calendar", broken)
-    with pytest.raises(RuntimeError, match="injected event inputs failure"):
-        entry.run_source("event_check", doc["id"])
-    now = datetime.now(KST)
-    entry.sweep(now, "api")
-    entry.sweep(now + entry.INTERVAL + timedelta(seconds=1), "api")
-    with seeded_db.connect() as conn:
-        assert conn.scalar(text("""
-            SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id
-              AND seq IS NOT NULL AND status='open'
-        """), {"id": str(doc["id"])}) == 0
 
 
 def test_a_new_message_uses_original_design_after_rollback(db_client, seeded_db, a_owners, monkeypatch):

@@ -115,7 +115,6 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
             for part in split_chunks(content):
                 chunk = Chunk(store.state().next_int(), doc.org_id, doc.id, part.index, part.location, part.content)
                 store.state().chunks[chunk.id] = chunk
-            _check_events(doc, classroom_ids)
         else:
             add_chunks(doc, content)
         if old and old.status == "superseded":
@@ -138,37 +137,6 @@ def rename(user, document_id, display_title):
         return doc
 
 
-def _check_events(doc, rooms):
-    from app.mock import agent_reviews, notifications
-    from app.modules.consultations import event_checks
-    from app.modules.documents.ingest import event_calendar
-
-    state, today, org = store.state(), store.now().date(), doc.org_id
-
-    store.add_event(None, "checked", org_id=org, document_id=doc.id)
-    for room in set(rooms) or {c.id for c in state.classrooms.values() if c.org_id == org}:
-        rows = []
-        for other in state.documents.values():
-            scope = state.document_classrooms.get(other.id)
-            if (other.org_id != org or (other.status != "active" and other.id != doc.id) or other.ingest_status != "succeeded"
-                    or other.doc_type not in ("schedule", "notice") or (scope and room not in scope)
-                    or (other.effective_to and other.effective_to < today)):
-                continue
-            rows.extend(dict(document_id=other.id, source=other.doc_type, document_title=other.title,
-                             chunk_id=c.id, location=c.location, effective_from=other.effective_from,
-                             content=c.content) for c in chunks(other))
-        for seq, (key, sources) in enumerate(event_calendar(rows, doc.id, today).items(), 1):
-            data = event_checks.compare_calendar(sources, key, today) if any(s["document_id"] == doc.id for s in sources) else {}
-            payload = event_checks.review_payload(key, data)
-            holds = {"H3": payload} if not data else {"H1": payload} if data["conflicts"] else {}
-            agent_reviews.add(org, room, store.director_of(org), "director_report", "event_check", "event_check",
-                              "event_check", doc.id, payload, holds)
-            if (not data or data["conflicts"]) and (teacher := store.homeroom_teacher(room)):
-                event = store.add_event(None, "checked", org_id=org, document_id=doc.id)
-                message = payload["summary"] if data else "행사 날짜를"
-                suffix = f":{seq}" if data else ""
-                notifications.create(event, teacher, "needs_info", f"{message} 확인해 주세요. 문서 {doc.id}",
-                                     dedupe_key=f"event_check:{doc.id}:{room}:{teacher}{suffix}")
 
 
 def view(doc, *, include_chunks=False, parent=False):

@@ -14,7 +14,8 @@ from agents.llm import OpenAIModel
 from app.core import users
 from app.mock import seed
 from app.modules.cards import commands as cards
-from app.modules.consultations import event_checks
+from app.modules.consultations import ports as checks
+from app.modules.documents import correction_jobs
 from app.modules.daily_notes import ports as notes
 from app.modules.documents import reply_service as reply
 from app.modules.orchestration import entry, store
@@ -224,39 +225,26 @@ def test_follow_up_after_answer_starts_from_the_new_message(seeded_db):
 
 def test_correction_is_one_internal_review(seeded_db):
     first, _ = upload(f"{EVENT} 2026-12-23(수) [TEST]", kind="schedule")
-    upload(f"{EVENT} 2026-12-24(목) [TEST]")
+    second, _ = upload(f"{EVENT} 2026-12-24(목) [TEST]")
     with seeded_db.begin() as conn:
-        source = first["id"]
-        version = conn.scalar(text("SELECT id FROM events WHERE action='checked' AND detail->>'document_id'=:doc"),
-                              dict(doc=str(source)))
-        incident = Incident(ORG, uuid5(source, str(STAFF.classroom_id)), "event_check", source, version, None, STAFF, "[TEST]")
-        until = deadline(conn)
-        root = store.claim(conn, ORG, store.enqueue(conn, ORG, incident), until)
-        data = event_checks.event_inputs(conn, incident, root, EVENT)
-        check = WorkItem(1, "event_check")
-        key, = store.register_items(conn, ORG, root, (check,))
-        claim = store.claim(conn, ORG, key, until)
-        result = Toolbox(entry.owner_ports(), incident, check, data).call("event_check", {})
-        assert result.reports[0].needed == "correction"
-        # 03은 후속 업무를 보고한 항목의 유효한 선점으로 등록한다.
-        correction = WorkItem(2, result.reports[0].needed)
-        target, = store.register_items(conn, ORG, claim, (correction,))
-        store.complete(conn, ORG, claim, result)
-        event_checks.event_check(conn, ORG, key, EVENT, data["facts"], data["conflicts"], version)
-        assigned = store.claim(conn, ORG, target, until)
-    box = Toolbox(entry.owner_ports(), incident, correction, dict(event_key=EVENT))
-    box.call("schedule_read", {})
-    reply_result = box.call("draft_answer", {})
-    draft, = reply_result.cards
-    with seeded_db.begin() as conn:
-        store.complete(conn, ORG, assigned, reply_result)
-        for _ in range(2):
-            cards.save_review(conn, ORG, target, draft)
-        review, = cards.reviews(conn, ORG, target)
-        assert not review["card_id"] and review["kind"] == "reply_draft"
-    assert draft.kind == "reply_draft" and draft.purpose == "correction"
-    assert "원장님 확인" in draft.payload["text"] and "2026-12-23" in draft.payload["text"]
-    assert "[TEST]" not in draft.payload["text"] and len(draft.payload["evidence_ids"]) == 2
+        job = store.enqueue_document(conn, ORG, second["id"], "doc_compare")
+        job = job or conn.scalar(text("SELECT id FROM agent_dispatch WHERE source_kind='doc_compare' AND source_id=:doc"),
+                                 dict(doc=str(second["id"])))
+        facts = [dict(side=side, document_id=str(doc["id"]), value=value)
+                 for side, doc, value in (("old", first, "2026-12-23"), ("new", second, "2026-12-24"))]
+        check = checks.open_document_check(conn, ORG, job, str(uuid4()), facts, dict(what=EVENT, closed=False))
+        assert correction_jobs.enqueue(conn, ORG, check["id"]) == []
+        checks.choose_document_check(conn, check["id"], "new", seed.DIRECTOR)
+        keys = correction_jobs.enqueue(conn, ORG, check["id"])
+        assert len(keys) == 1
+        assert correction_jobs.enqueue(conn, ORG, check["id"]) == []
+    with patch.object(reply, "correction_text", return_value=f"{EVENT}: 2026-12-23이 아니라 2026-12-24이에요."):
+        for key in keys:
+            entry.run_dispatch(key)
+    with seeded_db.connect() as conn:
+        review, = cards.reviews(conn, ORG, keys[0])
+        assert not review["card_id"] and review["kind"] == "reply_draft" and review["purpose"] == "correction"
+        assert EVENT in review["payload"]["text"] and "2026-12-24" in review["payload"]["text"]
 
 
 def test_late_reply_checks_input_link_version_and_blank(seeded_db):

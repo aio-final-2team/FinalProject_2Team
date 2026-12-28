@@ -136,13 +136,9 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
         {item.request_preview && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 8 }}>{item.request_preview}</p>}
       </div>
       <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reasonText(item)}</p>
-      {item.event_check && (
+      {item.target.work_type === "correction" && item.event_check && (
         <div>
           <p className="cap">{item.event_check.document_title}</p>
-          {item.event_check.conflicts.map((c, i) => <p key={i} className="fn">
-            {c.kind === "weekday" ? c.date + ": 통신문 " + c.written + "요일, 실제 " + c.weekday + "요일"
-              : c.kind === "date" ? "일정 자료의 날짜: " + (c.dates ?? []).join(", ") : "통신문의 날짜를 확인해 주세요."}
-          </p>)}
         </div>
       )}
       {item.target.work_type === "consult_prep" && <MissingHint fields={item.missing_fields} consultation />}

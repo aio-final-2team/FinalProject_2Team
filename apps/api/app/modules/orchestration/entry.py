@@ -29,7 +29,6 @@ from app.core.schedule import KST
 from app.modules.cards import commands as cards
 from app.modules.notifications.notifications import followup_event as _followup_event
 from app.modules.memories.records import draft_run
-from app.modules.consultations.event_checks import CalendarEvent, review_payload
 from app.modules.orchestration import flow_audit, store
 from app.modules.orchestration.interfaces import CardDraft, HoldCode, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.orchestration.recovery import AUTO_RETRY_LIMIT
@@ -72,7 +71,7 @@ class _Ports:
 
 
 def owner_ports(note_review=None, *, consult_body=None):
-    from app.modules.consultations import commands as schedule, event_checks, ports as slots, preparation
+    from app.modules.consultations import commands as schedule, ports as slots, preparation
     from app.modules.daily_notes import ports as notes, review
     from app.modules.documents import ports as documents, reply_service
     from app.modules.memories import memories, saved_answers
@@ -111,7 +110,7 @@ def owner_ports(note_review=None, *, consult_body=None):
 
     return OwnerPorts(transaction, store, commands, _Ports(cards, save_card=save_card), PhotoTools(),
                       _Ports(notes, note_review or review, prepare_care=prepare_care, review_care=review_care),
-                      _Ports(slots, schedule, preparation, event_checks, read_wish=read_wish, consult_slots=consult_slots),
+                      _Ports(slots, schedule, preparation, read_wish=read_wish, consult_slots=consult_slots),
                       _Ports(documents, reply_service), memories.load_tones, memories.load_preferences,
                       saved_answers.find_saved_answer)
 
@@ -198,16 +197,6 @@ def _incident(conn, row):
     if kind == "request":
         req = commands.get_request(conn, org, source)
         actor = commands._user(conn, org, req["requester_id"], "parent")
-    elif kind == "event_check":
-        from app.modules.documents import ingest
-        doc = ingest._row(conn, org, source)
-        if doc["classroom_ids"]:
-            actor = commands._user(conn, org, doc["uploaded_by"], "teacher", "director")
-        else:
-            staff = ingest.event_staff(conn, org, row["classroom_id"], datetime.now(KST).date())
-            if not staff:
-                raise PermissionError("행사를 점검할 담임 또는 원장이 필요해요")
-            actor = commands._user(conn, org, staff.id, staff.role)
     else:
         actor = teacher
     scope = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"],
@@ -1098,6 +1087,8 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             return
         if row["source_kind"] not in SOURCES:
             return
+        if row["source_kind"] == "event_check" and row["work_type"] != "correction":
+            return  # 배포 뒤 장부 옮기기 명령이 옛 점검을 닫는다. 다시 실행하지 않는다.
         if row["source_kind"] in ("menu_read", "doc_compare") or row["work_type"] == "correction":
             if not _lock_attempt(conn, row):
                 return
@@ -1118,8 +1109,6 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
                 else:
                     store.complete(conn, org, claim, RoleResult(_item(row)))
                 return
-            if event.source_kind == "event_check" and not handoff:
-                return _run_events(conn, event, claim, row)
     if row["work_type"] == "correction":
         from app.modules.documents import correction_jobs
         if claim:
@@ -1154,118 +1143,12 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
         active_trace_id.reset(token)
 
 
-def event_recheck(conn, director, item):
-    """원장의 결정을 그 시점의 같은 반·행사 최신 A 문서판과 시도에만 연결한다."""
-    from app.modules.consultations import event_checks
-    from app.modules.documents.calendar import listing
-
-    org, room = director.org_id, item["classroom_id"]
-    pending = event_checks.pending_check(conn, org, room, item["id"])
-    if not pending:
-        return {}
-    ids = [str(s["document_id"]) for event in listing(director, date.min, date.max)["items"]
-           if event["title"] == event_checks._event_name(pending.event_key) for s in event["sources"]]
-    target = conn.execute(text("""
-        SELECT * FROM agent_dispatch WHERE org_id=:org AND classroom_id=:room AND source_kind='event_check'
-          AND source_id=ANY(:ids) AND input_version>:version AND (seq IS NULL OR work_type='event_check')
-        ORDER BY input_version DESC,seq NULLS LAST LIMIT 1 FOR UPDATE
-    """), dict(org=org, room=room, ids=ids, version=pending.source_version)).mappings().first()
-    if not target or target["lease_until"]:
-        return {}
-    # 일반 점검이 아직 시작되지 않았으면 분류에, 이미 끝났으면 H1 항목에만 결정을 붙인다.
-    if target["status"] == "held" and target["work_type"] == "event_check" and conn.scalar(text("""
-        SELECT id FROM agent_holds WHERE org_id=:org_id AND dispatch_id=:id AND code='H1' AND released_at IS NULL
-    """), target):
-        if not store.reopen_dispatch(conn, org, target["id"]):
-            return {}
-        attempt = target["attempt"] + 1
-    elif target["status"] == "open":
-        attempt = max(target["attempt"], 1)
-    else:
-        return {}
-    return dict(event_dispatch=str(target["id"]), event_attempt=attempt, pending_check=str(pending.id))
 
 
-def _recheck_decision(conn, event, claim):
-    """이 시도에 연결된 원장의 재점검 결정과 그 결정이 가리킨 미결 정정을 찾는다."""
-    return conn.execute(text("""
-        SELECT e.actor_id, e.detail->>'pending_check' AS pending FROM events e
-        JOIN users u ON (u.id,u.org_id)=(e.actor_id,e.org_id)
-        WHERE e.org_id=:org AND e.actor_type='user' AND e.action='checked' AND u.role='director' AND u.is_active
-          AND e.detail->>'review_action'='recheck' AND e.detail->>'event_dispatch'=:dispatch
-          AND e.detail->>'event_attempt'=:attempt
-        ORDER BY e.id DESC LIMIT 1 FOR SHARE OF u
-    """), dict(org=event.org_id, dispatch=str(claim.dispatch_id), attempt=str(claim.attempt))).first()
 
 
-def _confirmed_inputs(conn, event, claim, source, decision):
-    from app.modules.consultations import event_checks
-
-    data = event_checks.event_inputs(conn, event, claim, source, confirmed_by=decision.actor_id,
-                                     pending_id=UUID(decision.pending))
-    if not data["correction_pending"] and not data["conflicts"]:
-        hold = conn.scalar(text("""
-            SELECT id FROM agent_holds WHERE org_id=:org AND dispatch_id=:dispatch
-              AND code='H1' AND released_at IS NULL
-        """), dict(org=event.org_id, dispatch=claim.dispatch_id))
-        if hold:
-            store.release_hold(conn, event.org_id, hold, decision.actor_id)
-    return data
 
 
-def _run_events(conn, event, claim, row):
-    """행사명·날짜 순으로 점검과 후속 정정 자리를 한 쌍씩 둔다. 두 담당 모두 외부 호출이 없다."""
-    from app.modules.consultations import event_checks
-    from app.modules.documents import ingest
-    from app.modules.notifications.notifications import enqueue
-
-    org, scope = event.org_id, event.scope
-    # 담임 알림에는 문서 번호 대신 원장이 올린 문서 이름을 보여요.
-    title = (ingest._row(conn, org, event.source_id) or {}).get("title") or "이름 없는 문서"
-    calendar = [CalendarEvent(k, v) for k, v in ingest.event_check_calendar(conn, org, scope, event.source_id).items()]
-    owners = replace(owner_ports(), transaction=lambda: nullcontext(conn))
-    items = tuple(WorkItem(2 * i + 1, "event_check") for i in range(len(calendar))) if row["seq"] is None else (_item(row),)
-    keys = store.register_items(conn, org, claim, items) if row["seq"] is None else [claim.dispatch_id]
-    pending = list(zip(items, keys, strict=True))
-    for item, key in pending:
-        data = {}
-        current = claim if key == claim.dispatch_id else store.claim(conn, org, key, datetime.now(KST) + INTERVAL)
-        if not current:
-            continue
-        index = (item.seq - 1) // 2
-        source = calendar[index] if index < len(calendar) else CalendarEvent("", [])
-        name = source.key
-        if item.work_type == "correction" and name:
-            data = dict(event_checks.schedule_read(conn, org, event, name), event_key=name)
-        elif item.work_type == "event_check" and any(r["document_id"] == event.source_id for r in source.rows):
-            # 원장의 결정은 분류 선점이나 이 항목 중 결정이 가리킨 시도에만 붙는다.
-            decision = _recheck_decision(conn, event, claim)
-            data = (_confirmed_inputs(conn, event, current, source, decision) if decision
-                    else event_checks.event_inputs(conn, event, current, source))
-        if not data:
-            result = stopped(RoleResult(item), holds.Stop("H3", review_payload(name, data)["summary"]))
-            if teacher := commands.homeroom_teacher(conn, row, lock=True):
-                notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
-                enqueue(conn, notice, None, teacher, "needs_info", f"행사 날짜를 확인해 주세요. 문서 ‘{title}’",
-                        dedupe_key=f"event_check:{event.incident_id}:{teacher}")
-        else:
-            result, = run_worker(owners, event, [(item, "", {})], data, None)
-            if item.work_type == "event_check" and (result.cards or any(h.code == "H1" for h in result.holds)):
-                draft = CardDraft("director_report", "event_check", review_payload(name, data))
-                result = replace(result, cards=(draft,))
-        result, = owners.final_check(event, (result,))
-        result = flow_audit.checked(result, owners.final_check)
-        if item.work_type == "event_check" and any(h.code == "H1" for h in result.holds):
-            if teacher := commands.homeroom_teacher(conn, row, lock=True):
-                notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
-                enqueue(conn, notice, None, teacher, "needs_info",
-                        f"{review_payload(name, data)['summary']} 확인해 주세요. 문서 ‘{title}’",
-                        dedupe_key=f"event_check:{event.incident_id}:{teacher}:{item.seq}")
-        if any(r.needed == "correction" for r in result.reports):
-            follow = WorkItem(item.seq + 1, "correction")
-            follow_id, = store.register_items(conn, org, current, (follow,))
-            pending.append((follow, follow_id))
-        _save(owners, event, current, result, data)
 
 
 def run_source(kind, source_id):

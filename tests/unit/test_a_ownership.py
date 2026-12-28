@@ -40,8 +40,6 @@ SQL_WRITES = {
     ("daily_notes/notes.py", "send"): [("update", "cards")],
 }
 PURE_IMPORTS = {
-    ("consultations/event_checks.py", "app.modules.documents.conflicts.normalize_label"): "행사명 문자열 정리",
-    ("consultations/event_checks.py", "app.modules.documents.tools.checked_query"): "질문 형식·길이 검사",
     ("daily_notes/note_toolbox.py", "app.modules.documents.tools._check_keys"): "도구의 인자 키 집합 검사",
     ("daily_notes/ports.py", "agents.graphs.answer.note_chunk"): "전달받은 알림장 본문을 인용 조각으로 변환",
     ("daily_notes/ports.py", "agents.graphs.answer.record_chunk"): "전달받은 관찰 원문을 가리고 인용 조각으로 변환",
