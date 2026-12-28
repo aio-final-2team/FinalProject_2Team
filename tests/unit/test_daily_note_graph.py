@@ -907,12 +907,13 @@ def test_pending_medication_never_uses_result_and_needs_no_models():
     assert writer.calls == checker.calls == 0
 
 
-def test_missing_medication_values_keep_unmasked_original_even_after_completion():
+def test_missing_medication_values_never_copy_original_even_after_completion():
     for completed in (None, "2026-11-18T13:00:00+09:00"):
         req = {"request_id": "r1", "type": "medication", "text": "[TEST] 시럽 주세요\n010-1234-5678",
                "care": {"missing_fields": ["medication_dose"], "completed_at": completed, "result_line": "[TEST] 약 먹였어요"}}
         [note] = draft_daily_notes(payload([kid("a", "가온", requests=[req])]), Script(ModelError), Script(ModelError))
-        assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == req["text"]
+        assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == (
+            "투약 요청이 있어요. 정보를 확인해 주세요.")
         assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
 
 
@@ -946,18 +947,31 @@ def test_pickup_time_is_formatted_and_inserted_only_when_valid():
 
     [unnamed] = care_lines([{"request_id": "r2", "type": "pickup", "text": "귀가 부탁",
                              "care": {"pickup_time": "16:00"}}])
-    assert unnamed["value"] == "귀가 부탁 (희망 시각 오후 4시)"
+    assert unnamed["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요. 희망 시각은 오후 4시예요."
 
     [untimed] = care_lines([{"request_id": "r3", "type": "pickup", "text": "귀가 부탁",
                              "care": {"pickup_name": "가상 할머니", "pickup_relation": "할머니"}}])
     assert untimed["value"] == "가상 할머니(할머니) 인계 요청이 있었어요"
     [original] = care_lines([{"request_id": "r4", "type": "pickup", "text": "귀가 부탁", "care": {}}])
-    assert original["value"] == "귀가 부탁"
+    assert original["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요."
 
     for invalid_time in ("4시", "24:00", "16:0", 1600):
         [line] = care_lines([{"request_id": "r5", "type": "pickup", "text": "귀가 부탁",
                               "care": {"pickup_time": invalid_time}}])
-        assert line["value"] == "귀가 부탁"
+        assert line["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요."
+
+
+def test_incomplete_care_request_does_not_copy_unrelated_question_into_note():
+    originals = ("진단이 뭔지 알려 주세요. 왜 아픈지도 궁금해요.", "열이 왜 나는지요.")
+    cases = (
+        ("medication", {"missing_fields": ["medication_name"]}, "투약 요청이 있어요. 정보를 확인해 주세요."),
+        ("pickup", {"missing_fields": ["pickup_name"]}, "귀가 요청이 있어요. 정보를 확인해 주세요."),
+    )
+    for original in originals:
+        for request_type, care, safe_value in cases:
+            [line] = care_lines([{"request_id": "r1", "type": request_type, "text": original, "care": care}])
+            assert line["value"] == safe_value
+            assert original not in line["value"]
 
 
 def test_pickup_time_keeps_result_line_and_omits_cancelled_or_rejected_requests():
@@ -1080,7 +1094,7 @@ def test_request_note_sync_replaces_duplicate_lines_and_checks_by_id():
     checks *= 2
     content, checks = sync_request_note(content, checks, req)
     assert len(content["items"]) == len(checks) == 1
-    assert checks[0]["sentence"] == content["items"][0]["value"] == req["text"]
+    assert checks[0]["sentence"] == content["items"][0]["value"] == "투약 요청이 있어요. 정보를 확인해 주세요."
     inquiry = {**req, "type": "inquiry"}
     original = {"items": [{"key": "child", "value": "[TEST] 아이 메모"}]}
     content, [check] = sync_request_note(original, [], inquiry)
