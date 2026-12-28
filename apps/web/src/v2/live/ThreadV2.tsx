@@ -341,6 +341,8 @@ export default function ThreadV2() {
   const toldAt = told ? msgs.filter((m) => m.sender_type === "agent").at(-1)?.created_at : undefined;
   const stepAt = told ? [first, toldAt, toldAt] : consult ? [first, at("info_requested"), last(chose), dropped ? last((t) => ["cancelled", "dismissed", "rejected"].includes(t.action)) : at("booked")]
     : [first, at("drafted"), at("approved"), at("sent")];
+  /* 단순 답장은 안내 카드와 입력창이 같은 일을 두 번 설명하지 않게 입력창에 모은다. 판단·근거·경고가 있으면 AI 안내를 유지한다. */
+  const compactDraft = reply && ask === "초안을 확인하고 보내 주세요" && !why && !memo && !directed && !d.evidence.length;
   return (
     <>
       <header className="hd sm">
@@ -381,7 +383,7 @@ export default function ThreadV2() {
           );
         })}
         <ConsultSoFar d={d} />
-        <AiNote who={who}>
+        {!compactDraft && <AiNote who={who}>
           {directed && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>원장님 지시</b><br />{directed}</span>}
           <p className="ask">{ask}</p>
           {/* 12/23 성주 C안: 멈춘 이유와 AI 메모를 한 상자에. 검사를 거치지 않은 글이라 '확인 전'을 붙이고, 선생님만 본다(답장 칸에 넣지 않음) */}
@@ -404,7 +406,7 @@ export default function ThreadV2() {
           )}
           {hint && <span className={memo ? "l2 src" : "l2 hint"}>{hint}</span>}
           {(did || (reply && d.evidence.length > 0)) && <span className="l2 src">{did}{d.evidence.length > 0 && <EvidenceChips items={d.evidence} />}</span>}
-        </AiNote>
+        </AiNote>}
         {consult && sentDone && d.request?.id && (
           <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>
             <span className="f1"><span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>{dropped ? "취소한 상담 보기" : booked ? "확정된 상담 보기" : "상담 보기"}</span><span className="fn" style={{ display: "block" }}>{dropped ? "취소한 이유를 볼 수 있어요" : !booked ? "지금 어디까지 왔는지 볼 수 있어요" : "화상 들어가기, 늦어짐 알리기, 녹음 올리기는 상담 화면에서 해요"}</span></span><Chev />
@@ -464,6 +466,7 @@ export default function ThreadV2() {
               {originalDraft && <span className="chip ai">{changed ? "AI 초안 · 고침" : "AI 초안"}</span>}
               {changed && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => setEdit(null)}>처음 초안으로</button>}
             </div>}
+            {compactDraft && <p className="fn" style={{ margin: "0 0 6px" }}>{did} 내용을 확인하고 보내 주세요.</p>}
             <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
               <textarea
                 aria-label="답장 내용"
