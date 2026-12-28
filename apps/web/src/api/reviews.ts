@@ -12,6 +12,8 @@ export type StaffReview = {
   version: number;
   kind: "needs_info" | "daily_note" | "consult_slots" | "director_report" | "consult_summary" | "reply_draft";
   reason: string;
+  hold_codes?: string[];
+  risk_level?: string;
   reason_note?: string | null;
   missing_fields?: MissingField[];
   /** 상담 준비로 모은 자료. 예약 담임에게만 온다 */

@@ -36,20 +36,22 @@ const REASONS = new Map([
   ["H4", "사진 공개 동의 여부를 확인해 주세요."],
   ["H5", "알림장에 쓸 활동과 관찰 기록, 돌봄 요청이 비어 있어요."],
   ["H6", "요청의 위험도를 확인해 주세요."],
-  ["H6 · uncertain", "AI 판단이 확실하지 않아 선생님 확인이 필요해요"],
-  ["H6 · 긴급", "긴급한 요청이에요. 바로 확인해 주세요."],
   ["H7", "AI가 처리할 수 없는 요청이에요. 내용을 확인해 주세요."],
   ["H8", "최종 결정은 담당자가 직접 해 주세요."],
-  ["긴급", "긴급한 요청이에요. 바로 확인해 주세요."],
-  ["반복 민원", "같은 내용의 민원이 여러 번 들어왔어요."],
-  ["담당 결과 미완료", "AI가 작업을 마치지 못했어요. 내용을 직접 확인해 주세요."],
 ]);
-export function reasonText({ reason, reason_note }: Pick<StaffReview, "reason" | "reason_note">) {
-  const coded = reason.split(" / ").flatMap((part) =>
-    REASONS.get(part) ?? part.split(" · ")[0].split(", ").flatMap((code) => REASONS.get(code) ?? []));
-  const notes = (reason_note ?? "").split("\n").filter((line) => line.trim())
-    .map((line) => REASONS.get(line) ?? (/[.?!]$/.test(line.trim()) ? line.trim() : `${line.trim()}.`));
-  return [...new Set([...notes, ...coded])].join(" ") || "선생님 확인이 필요해요";
+export function holdMessages({ hold_codes = [], risk_level }: Pick<StaffReview, "hold_codes" | "risk_level">) {
+  return hold_codes.flatMap((code) => {
+    if (code === "H6" && risk_level === "urgent") return ["긴급한 요청이에요. 바로 확인해 주세요."];
+    if (code === "H6" && risk_level === "uncertain") return ["AI 판단이 확실하지 않아 선생님 확인이 필요해요"];
+    const message = REASONS.get(code);
+    return message ? [message] : [];
+  });
+}
+
+export function reasonText(r: StaffReview) {
+  const notes = (r.reason_note ?? "").split("\n").map((line) => line.trim()).filter(Boolean)
+    .map((line) => /[.?!]$/.test(line) ? line : `${line}.`);
+  return [...new Set([...notes, ...holdMessages(r)])].join(" ") || "선생님 확인이 필요해요";
 }
 
 export function title(r: StaffReview, cards: ReturnType<typeof useReviewConsultations>["data"]) {
