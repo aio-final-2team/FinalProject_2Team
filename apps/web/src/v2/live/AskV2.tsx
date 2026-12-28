@@ -2,8 +2,9 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
-import { useStaffAsk } from "@/api/staff";
+import { useStaffAsk, type ActionCard } from "@/api/staff";
 import { useSession } from "@/app/session";
+import { ActionCards, type ActionResult } from "./ActionCards";
 import { draftReasons, editOnly, type DraftCard } from "./cardState";
 import { Chev, Send } from "./Icons";
 import { EditField, EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
@@ -18,7 +19,7 @@ import "./AskV2.css";
  * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
 type Task = "today" | "left" | "notes" | "consult";
-type Turn = { id: number; q: string; log?: string; tasks?: Task[]; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean };
+type Turn = { id: number; q: string; log?: string; tasks?: Task[]; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
 type CardItem = { id: string; kind: string; request_type?: string | null; child_name?: string | null; title: string; is_urgent?: boolean };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
 type Note = { id: string; child_id: string; status: string; version: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
@@ -36,6 +37,12 @@ const readHistory = (key: string): Turn[] => {
     return [];
   }
 };
+
+/* 누른 뒤 결과를 받기 전에 화면을 떠났으면 다시 누르게 하지 않고 확인하라고 알린다 */
+const UNKNOWN: ActionResult = { state: "stopped", text: "결과를 확인하지 못했어요. 화면에서 바뀌었는지 확인해 주세요." };
+const settled = (turn: Turn): Turn => turn.results
+  ? { ...turn, results: Object.fromEntries(Object.entries(turn.results).map(([i, r]): [string, ActionResult] => [i, r.state === "running" ? UNKNOWN : r])) }
+  : turn;
 
 const TASKS: { key: Task; label: string }[] = [
   { key: "today", label: "오늘 일정" },
@@ -177,7 +184,7 @@ export default function AskV2() {
     }
     seq.current = Math.max(seq.current, ...turns.map((turn) => turn.id));
     try {
-      const saved = turns.map((turn) => turn.pending ? { ...turn, pending: false, error: true, a: "답을 받지 못했어요. 다시 시도해 주세요." } : turn).slice(-20);
+      const saved = turns.map((turn) => turn.pending ? { ...turn, pending: false, error: true, a: "답을 받지 못했어요. 다시 시도해 주세요." } : settled(turn)).slice(-20);
       sessionStorage.setItem(storeKey, JSON.stringify(saved));
     } catch {
       // 저장을 못 해도 현재 대화는 계속 볼 수 있다.
@@ -204,7 +211,7 @@ export default function AskV2() {
     try {
       const [r] = await Promise.all([staffAsk.mutateAsync(q), wait(700)]);
       const tasks = cardsIn(r.answer);
-      put(tasks.length ? { tasks, a: noteBefore(r.answer) || undefined, error: false } : { a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
+      put(tasks.length ? { tasks, a: noteBefore(r.answer) || undefined, actions: r.actions, error: false } : { actions: r.actions, a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
     } catch {
       put({ a: "답을 가져오지 못했어요.", error: true });
     }
@@ -240,7 +247,7 @@ export default function AskV2() {
               {t.log ? <OnGroup mood="happy"><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
                 {t.tasks && <TaskReply tasks={t.tasks} onOpen={setOpen} />}
-                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} />}
+                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} />}
               </>}
             </div>
           ))}
@@ -268,7 +275,7 @@ export default function AskV2() {
 }
 
 /** 묻는 말의 답: 입력 중 → 한 글자씩 → 근거 */
-function Answer({ turn, onRetry }: { turn: Turn; onRetry: (id: number) => void }) {
+function Answer({ turn, onRetry, onResult }: { turn: Turn; onRetry: (id: number) => void; onResult: (index: number, r: ActionResult) => void }) {
   const [typed, setTyped] = useState(false);
   if (turn.pending || turn.a === undefined) return <OnGroup mood="think"><Dots /></OnGroup>;
   return (
@@ -276,6 +283,7 @@ function Answer({ turn, onRetry }: { turn: Turn; onRetry: (id: number) => void }
       {turn.conflict && <span className="chip ai in">자료끼리 날짜가 달라요</span>}
       <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>
       {typed && turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
+      {typed && turn.actions && turn.actions.length > 0 && <ActionCards cards={turn.actions} results={turn.results} onResult={onResult} />}
       {turn.error && <button type="button" className="pill chipb in" onClick={() => onRetry(turn.id)}>다시 시도</button>}
     </OnGroup>
   );
