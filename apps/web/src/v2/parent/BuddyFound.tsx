@@ -69,7 +69,7 @@ function useNoteHits(look: Look, child: Child, name: string) {
   const qs = useQueries({ queries: days.map((d) => ({ ...notesOn(d), staleTime: 60_000 })) });
   const ready = qs.every((q) => !q.isPending);
   const keys = NOTE_KEYS[look.what] ?? [];
-  const label = (k: string, it: { key: string; label: string }) => k === "child" ? `${name} 이야기` : k === "day" ? "반 활동" : k === "meal" ? "식단" : itemLabel(it);
+  const label = (k: string, it: { key: string; label: string }) => k === "child" ? `${name} 이야기` : k === "day" ? "반 활동" : k === "meal" ? "식단" : k === "pickup" ? "하원" : itemLabel(it);
   const hits = days.flatMap((d, i) => {
     const note = qs[i].data?.find((n) => n.child_id === child.id);
     return (note?.content.items ?? []).filter((it) => keys.includes(it.key) && it.value?.trim()).map((it) => ({ d, it }));
