@@ -9,6 +9,8 @@ const { renderPage } = await fixture(`import {CalendarV2} from '@/v2/live/MoreV2
     renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/?date=2026-12-24']}><Capture/></MemoryRouter></QueryClientProvider>);return tree;}`, {
   '@/v2/live/media': `export const ALLERGY_RE=/.^/,dayLong=d=>d,dayShort=d=>d,Face=()=>null,MealImg=()=>null,thisWeek=()=>({today:'2026-12-23'}),
     useAllergyNames=()=>({}),useClassId=()=>'c',useKids=()=>({}),useMealPhotos=()=>({}),useWeekMenu=()=>({});`,
+  '@/components/Toast': 'export const useToast=()=>()=>{};',
+  '@/v2/live/OnState': 'export const LoadFail=()=>null,LoadFailLine=LoadFail,Fail=LoadFail,OnState=LoadFail;',
   '@/v2/live/DocUploadSheet': 'export default () => null;',
   /* 그림 파일(svg?raw·import.meta.glob)은 시험 묶음이 못 읽어서 그림 부품만 비워요 */
   ...shells,

@@ -24,7 +24,11 @@ const review = (work_type, more = {}) => ({ id: 'r', version: 1, kind: 'needs_in
 
 test('드문 확인은 서버가 준 종류와 이유로 무슨 일인지 적어요', () => {
   assert.equal(reviewLine(review('consult_prep', { child_name: '나래' })), '나래 상담 준비 확인');
-  assert.equal(reviewLine(review('consultation', { child_name: '나래', allowed_actions: ['confirm', 'recheck', 'create_followup'] })), '나래 글에 상담 부탁이 섞여 있어요');
+  assert.equal(reviewLine(review('consultation', { child_name: '나래', allowed_actions: ['confirm', 'recheck', 'create_followup'] })), '나래 상담 부탁이 있어요');
+  const both = (type, work) => reviewLine(review(work, { child_name: '나래', allowed_actions: ['create_followup'] }), type);
+  assert.equal(both('inquiry', 'consultation'), '나래 문의와 상담이 함께 왔어요');
+  assert.equal(both('complaint', 'consultation'), '나래 민원과 상담이 함께 왔어요');
+  assert.equal(both('consultation', 'inquiry'), '나래 상담과 문의가 함께 왔어요');
   assert.equal(reviewLine(review('daily_note', { reason: 'H5 · 빈 마감' })), '쓸 기록이 없어요');
   assert.equal(reviewLine(review('photo')), '사진 확인');
 });
