@@ -159,7 +159,7 @@ def open_review(page, item, place="받은함"):
 
 
 def test_waiting_list_shows_the_written_reason(thread):
-    item = dict(id="r1", version=1, kind="needs_info", reason="H8 · [TEST] 원문", reason_note="투약 시간 칸이 비어 있어요",
+    item = dict(id="r1", version=1, kind="needs_info", reason="H8 · [TEST] 원문", hold_codes=["H8"], reason_note="투약 시간 칸이 비어 있어요",
                 child_name="하늘", request_preview=None, event_check=None, allowed_actions=["confirm"],
                 target=dict(work_type="medication", source_kind="request", source_id="x", card_id=None,
                             daily_note_id=None, consultation_note_id=None))
@@ -346,6 +346,8 @@ def test_consult_waiting_for_a_time_is_named_so_in_ask(thread):
     page = thread(card(), "/teacher/checks")
     row = dict(id=CARD, kind="consult_slots", status="pending", status_label="확인 필요", child_name="하늘", request_type="consultation", title="[TEST] 상담")
     page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(items=[row], total=1, counts={})))
+    page.route("**/api/v1/staff/ask", lambda r: r.fulfill(json=dict(answer="위의 '상담 준비' 버튼에서 바로 볼 수 있어요.", evidence=[],
+                                                                    conflict=False, actions=[], task_keys=["consult"], display_answer="")))
     page.goto("http://localhost/teacher/ask")
     page.get_by_role("button", name=re.compile("^상담 요청 확인해 줘")).click()
     page.get_by_role("button", name="보내기", exact=True).click()
