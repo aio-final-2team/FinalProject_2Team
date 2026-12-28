@@ -83,10 +83,19 @@ def test_misshapen_answer_is_asked_once_more_with_the_wrong_cells():
     for first in (bad, ModelError("JSON이 아닌 답", format=True)):
         rows, sent, again = run(first, good)
         assert rows[0]["dishes"][0]["name"] == "백김치" and again == 1
-        assert "format_errors" not in sent[0] and sent[1]["lines"] == sent[0]["lines"]
-    assert run(bad, good)[1][1]["format_errors"][0][0] == "rows.0.day"
+        assert "wrong_cells" not in sent[0] and sent[1]["lines"] == sent[0]["lines"]
+    assert run(bad, good)[1][1]["wrong_cells"][0][::2] == ["rows.0.day", "월"]
     assert run(bad, bad, good)[0] is None  # 두 번 어긋나면 사람이 확인한다
     assert run(ModelError("APIConnectionError"), good)[2] == 0  # 끊김은 부르는 입구가 이미 다시 했다
+    # 원문과 다르게 옮긴 음식도 한 번 더 묻는다. 고치지 않고 지우거나 다시 틀리면 첫 답을 두고 사람이 확인한다.
+    quoted = dict(good, rows=[dict(good["rows"][0], foods=[["[백김치", "9]"]])])
+    rows, sent, again = run(quoted, good)
+    assert rows[0]["status"] == "pending" and again == 1 and sent[1]["wrong_cells"][0][2] == "[백김치9]"
+    for second in (dict(good, rows=[]), quoted, bad, ModelError("APITimeoutError")):
+        assert run(quoted, second)[0][0]["status"] == "unread"
+    # 날짜 번호 자리에 [번호, 줄, 글자]를 통째로 적어도 같은 날짜로 받는다.
+    whole = dict(good, other_dates=[[1, 1, "12/15"]])
+    assert run(whole)[2] == 0
 
 
 def test_no_menu_and_masked():

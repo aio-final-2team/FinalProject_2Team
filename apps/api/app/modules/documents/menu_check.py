@@ -118,6 +118,16 @@ def dish(name, marks, line, *, when="", label="", lines=()):
     return dict(name=name, marks=marks, numbers=numbers(marks))
 
 
+def _misquoted(reading, lines):
+    """원문에 그 글자 그대로 없는 음식 칸. AI에 돌려주고 다시 옮기게 한다."""
+    for i, row in enumerate(reading.rows):
+        for j, (name, marks) in enumerate(row.foods):
+            try:
+                dish(name, marks, lines.get(row.line, ""), when=row.when, label=row.label, lines=lines.values())
+            except ValueError:
+                yield [f"rows.{i}.foods.{j}", f"{row.line}번 줄의 그 날짜·끼니 칸에 이 이름과 표시가 그대로 없다", name + marks]
+
+
 def _foods(row, line, lines):
     try:
         return [dish(name, marks, line, when=row.when, label=row.label, lines=lines)
@@ -252,21 +262,36 @@ def _part(data, lines):
     return dict(data, lines=lines, date_refs=[ref for ref in data["date_refs"] if ref[1] in indices])
 
 
-def _reading(part, model, stats, until):
-    """칸 하나의 꼴 때문에 자료 한 판을 버리지 않는다. 어긋난 칸을 알려 주고 한 번만 더 묻는다."""
-    problems = ()
-    while True:
+def _reading(part, lines, model, stats, until):
+    """칸 하나 때문에 자료 한 판이나 한 끼를 버리지 않는다. 어긋난 칸을 알려 주고 한 번만 더 묻는다."""
+    def ask(problems=()):
         before = monotonic()
         if before > until:
             raise TimeoutError("식단 읽기 시간 초과")
         try:
             return menu_book.read(part, model=model, problems=problems)
-        except (ValidationError, ModelError) as error:
-            if problems or not (problems := menu_book.misshapen(error)):
-                raise
-            stats["reasked"] += 1
         finally:
             stats["seconds"].append(round(monotonic() - before, 3))
+
+    try:
+        first = ask()
+        wrong = list(_misquoted(first, lines))[:20]
+    except (ValidationError, ModelError) as error:
+        first, wrong = None, menu_book.misshapen(error)
+        if not wrong:
+            raise
+    if not wrong:
+        return first
+    stats["reasked"] += 1
+    try:
+        again = ask(wrong)
+    except (ValidationError, ModelError, TimeoutError):
+        if first is None:
+            raise
+        return first  # 읽은 끼니는 살리고 어긋난 끼니만 사람이 확인한다
+    # 어긋난 음식을 고치지 않고 지운 답은 쓰지 않는다. 빠진 음식은 원문 대조로 알아챌 수 없다.
+    kept = first is None or sum(len(r.foods) for r in again.rows) >= sum(len(r.foods) for r in first.rows)
+    return again if kept else first
 
 
 def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None):
@@ -279,7 +304,8 @@ def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None
                  parts=len(parts), skipped=len(left), seconds=[], reasked=0)
     # 배정을 쥔 5분 안에 끝낸다. 부르기 하나는 끊겨서 다시 하는 것까지 길어야 138초다.
     until = monotonic() + 160
-    readings = [_reading(part, model, stats, until) for part in parts]
+    lines = dict(data["lines"])
+    readings = [_reading(part, lines, model, stats, until) for part in parts]
     # 날짜 누락·반복 기간과 아래쪽 번호 풀이는 모든 조각을 읽은 뒤 한 번만 대조한다.
     combined = menu_book.Reading.model_construct(
         **{field: [value for reading in readings for value in getattr(reading, field)]
