@@ -8,12 +8,14 @@ from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
 
 HHMM = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
 CLOCK = r"(?:(오전|오후)\s*)?(\d{1,2})(?::([0-5]\d)|시(?:\s*([0-5]?\d)분)?)"
-# 병명·가정사와 진료 표현은 가려서 보내요. 약속·의사소통·통원버스처럼 다른 뜻으로도 쓰는 말은 가리지 않고 재확인만 걸어요.
+# 병명과 가정사는 가려서 보내요. 인슐린·흡입기는 병명을 바로 드러내서 함께 가려요.
 PRIVATE_DETAILS = re.compile(
     r"증후군|장애|질환|질병|천식|당뇨|뇌전증|아토피|ADHD|자폐|우울|이혼|소득|채무|"
-    r"독감|수족구|폐렴|중이염|장염|코로나|인슐린|항생제|해열제|흡입기", re.I)
-MEDICAL = re.compile(r"진단|치료|병원|확진|처방|복용|수술|입원|진료|소아과|피부과|복약|투여")
-AMBIGUOUS = re.compile(r"외래|통원|의원|주사|투약|물약|(?<![가-힣])약|시럽|의사|감기|연고")
+    r"독감|수족구|폐렴|중이염|장염|코로나|인슐린|흡입기", re.I)
+# 진료·약에 쓰는 말은 가리지 않고 재확인만 걸어요. "열나면 해열제 먹이지 말고 전화 주세요"처럼 부탁의 조건일 수 있어요.
+MEDICAL = re.compile(
+    r"진단|치료|병원|확진|처방|복용|수술|입원|진료|소아과|피부과|복약|투여|항생제|해열제|"
+    r"외래|통원|의원|주사|투약|물약|(?<![가-힣])약|시럽|의사|감기|연고")
 CARE_WORDS = r"알레르기|낮잠|잠들|등원|안아|낯가림|분리불안"
 # 대역: 기억 모델이 없거나 실패했을 때만 일회성·종류·반복을 이 낱말로 가려요. 모델이 있으면 AI 판단을 따라요.
 FALLBACK_ONE_OFF = r"오늘|내일|이번|하루만|일찍|다른\s*아이|친구|동생|형제"
@@ -69,13 +71,12 @@ def clock_times(content):
 
 def has_private_words(content):
     """재확인할 단서예요. 사실인지, 일반 절차인지는 AI가 구분해요."""
-    return any(words.search(content) for words in (PRIVATE_DETAILS, MEDICAL, AMBIGUOUS))
+    return any(words.search(content) for words in (PRIVATE_DETAILS, MEDICAL))
 
 
 def masked_parent(content, names):
-    """진단·가정사와 진료 표현은 가린 채 넘기고 저장할 때도 되돌리지 않아요."""
-    masked = mask_sensitive(mask_child_names(content, names))
-    return MEDICAL.sub("[비공개]", PRIVATE_DETAILS.sub("[비공개]", masked))
+    """병명과 가정사는 가린 채 넘기고 저장할 때도 되돌리지 않아요."""
+    return PRIVATE_DETAILS.sub("[비공개]", mask_sensitive(mask_child_names(content, names)))
 
 
 def needs_review(content, body):

@@ -128,10 +128,8 @@ def test_allergy_items_are_copied_or_unknown(items, expected):
 @pytest.mark.parametrize("reply", [{"unsafe": True}, {"unsafe": "false"}, {}, None, TimeoutError("[TEST]")])
 def test_only_suspect_parent_fragment_is_reviewed_and_fails_closed(monkeypatch, reply):
     from app.modules.memories import memories
-    from app.core.memory_rules import masked_parent
 
     body = "어제 소아과 다녀왔는데 매주 화요일엔 아빠가 와요. 평소 연락은 문자로 주세요."
-    assert "소아과" not in masked_parent(body, [])
     items = [dict(kind="care_note", content="매주 화요일엔 아빠가 와요.", structured={"category": "귀가"}),
              dict(kind="preference", content="평소 연락은 문자로 주세요.")]
     seen = []
@@ -230,14 +228,25 @@ def test_rejection_reason_drops_only_unsafe_sentences(reason, kept, checked):
 
 
 @pytest.mark.parametrize("body", ["약속 시간은 문자로 알려 주세요", "평소 의사소통은 앱으로 해 주세요",
-                                  "통원버스 시간은 전날 문자로 주세요", "팬케이크 시럽은 빼 주세요"])
+                                  "통원버스 시간은 전날 문자로 주세요", "팬케이크 시럽은 빼 주세요",
+                                  "기침하면 약부터 먹이지 말고 전화 주세요", "넘어지면 병원 가기 전에 연락 주세요",
+                                  "항생제 먹는 날은 앱으로 물어봐 주세요"])
 def test_everyday_words_reach_the_ai_and_only_ask_for_a_second_look(body):
-    """[TEST] 진료 말과 글자가 같은 일상어는 가리면 부탁이 사라져요. 보내고, 고른 구절만 다시 물어요."""
+    """[TEST] 진료·약에 쓰는 말은 부탁의 조건일 수 있어서 가리면 부탁이 사라져요. 보내고, 고른 구절만 다시 물어요."""
     from app.core.memory_rules import masked_parent, parent_candidates
     assert masked_parent(body, []) == body
     item, asked = dict(kind="care_note", content=body, structured=dict(category="귀가")), []
     assert list(parent_candidates([item], body, [], review=lambda *args: asked.append(args) or True)) == [item]
     assert asked == [("care_note", body)]
+
+
+@pytest.mark.parametrize("body, masked", [
+    ("천식이라 병원에 다녀요", "[비공개]이라 병원에 다녀요"), ("이혼 중이라 제가 갈게요", "[비공개] 중이라 제가 갈게요"),
+    ("당뇨로 인슐린을 맞아요", "[비공개]로 [비공개]을 맞아요")])
+def test_disease_names_and_family_matters_stay_masked(body, masked):
+    """[TEST] 병명과 가정사, 병명을 바로 드러내는 약은 가린 채로만 보내요."""
+    from app.core.memory_rules import masked_parent
+    assert masked_parent(body, []) == masked
 
 
 @pytest.mark.parametrize("structured", [None, {"after": None, "before": None, "weekday": None},
