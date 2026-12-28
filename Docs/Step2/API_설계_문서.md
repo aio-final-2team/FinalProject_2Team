@@ -1624,8 +1624,8 @@ HTTP/1.1 200 OK
 
 | 올린 파일 | 결과 | error.message와 남는 값 | 시험 |
 | --- | --- | --- | --- |
-| .pdf·.docx·.hwpx(대소문자 무관) | 202 · succeeded | 문단은 줄로, **표는 칸 그대로 마크다운 표로** 읽는다(칸 안 줄바꿈은 `<br>`, 칸 글의 `\|`는 `\\|`, 합친 칸은 처음 칸에만 글). PDF는 pdfplumber로 선을 그은 표를 찾고 그 밖의 글은 위에서 아래 순서로, DOCX는 python-docx로 문단·표를 순서대로, HWPX는 표준 zipfile·XML로 Contents/sectionN.xml의 문단과 표(행·칸 주소)를 번호 순으로 읽는다. 글 뽑기는 `core/document_text.to_markdown` 한 곳이고, 환경 변수 `DOCUMENT_TEXT_COMMAND_<확장자>`(예: `_HWP`)나 `DOCUMENT_TEXT_COMMAND`에 '파일 경로를 받아 마크다운을 내놓는 명령'을 적으면 그 명령을 한 번에 하나씩 60초 안에 부른다(v0.22.42). 추출 뒤 DB 파싱·충돌 검사·임베딩 흐름은 그대로다 | `test_document_upload_formats_store_text_and_dedupe`, `test_document_upload_formats_reuse_conflict_parsing`, `test_document_tables.py` |
-| 옛 .hwp(변환 명령을 적지 않았을 때), 추출한 글이 없는 PDF·DOCX·HWPX(스캔본 포함) | 202 · failed · chunk_count 0 | "한글에서 hwpx나 PDF로 저장해 올려 주세요". OCR은 하지 않는다. 모의 모드도 같은 안내 | `test_upload_unreadable_file_fails_with_message`, `test_document_upload_formats_failure_events` |
+| .pdf·.docx·.hwpx(대소문자 무관) | 202 · succeeded | 문단은 줄로, **표는 칸 그대로 마크다운 표로** 읽는다(칸 안 줄바꿈은 `<br>`, 칸 글의 `\|`는 `\\|`, 합친 칸은 처음 칸에만 글). PDF는 pdfplumber로 선을 그은 표를 찾고 그 밖의 글은 위에서 아래 순서로, DOCX는 python-docx로 문단·표를 순서대로, HWPX는 표준 zipfile·XML로 Contents/sectionN.xml의 문단과 표(행·칸 주소)를 번호 순으로 읽는다. 글 뽑기는 `core/document_text.to_markdown` 한 곳이다(v0.22.42). 추출 뒤 DB 파싱·충돌 검사·임베딩 흐름은 그대로다 | `test_document_upload_formats_store_text_and_dedupe`, `test_document_upload_formats_reuse_conflict_parsing`, `test_document_tables.py` |
+| 옛 .hwp, 추출한 글이 없는 PDF·DOCX·HWPX(스캔본 포함) | 202 · failed · chunk_count 0 | "한글에서 hwpx나 PDF로 저장해 올려 주세요". OCR은 하지 않는다. 모의 모드도 같은 안내 | `test_upload_unreadable_file_fails_with_message`, `test_document_upload_formats_failure_events` |
 | 지원하지 않는 다른 확장자 | 202 · failed · chunk_count 0 | "지금은 .md·.txt·.pdf·.docx·.hwpx 글 파일만 읽을 수 있어요" | `test_document_upload_formats_failure_events` |
 | 깨진 PDF·DOCX·HWPX | 202 · failed · chunk_count 0 | "자료를 읽지 못했어요." | `test_document_upload_formats_failure_events` |
 | DOCX·HWPX의 모든 ZIP 항목 압축 해제 크기 합계가 2MiB 초과 | 202 · failed · chunk_count 0 | "자료 파일은 2MiB 이하여야 해요." 글을 읽기 전에 거절하며 모의 모드도 같다 | `test_document_upload_formats_archive_total_limit` |
@@ -3792,4 +3792,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.35 | 2026-12-25 | 3.44의 API 80은 초안이 있는 상담에 음성을 다시 올리면 앞 대본에 이어 붙여 요약을 다시 만들어요(⑧-1). 409의 `details`에 `problem`·`uploaded`를 더하고, 고친 초안·확정한 기록이 있으면 API 145의 녹음 시작을 409로 막아요. 주소와 응답 모양은 그대로예요. | 태웅 |
 | v0.22.36 | 2026-12-28 | 3.55 통학버스: 선생님이 원 일정에서 확인한 쉬는 날(휴원·방학)에는 시간표 운행이 저절로 뜨지 않고, 운행 전 보호자 화면의 다음 운행도 그날을 건너뛰어요. 지금까지는 `HOLIDAYS`와 요일만 봤어요 | 태웅 |
 | v0.22.37 | 2026-12-28 | 3.23 자료 상세를 학부모가 열면(원 일정 출처) 칸 모양은 같고 `conflicts`는 [], `error`는 null이에요. 충돌 목록에 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어서예요. ⑤에 학부모 범위를 적었어요 | 태웅 |
-| v0.22.42 | 2026-12-28 | 3.22 자료 올리기: PDF·DOCX·HWPX의 표를 칸 그대로 마크다운 표로 읽어요(전에는 글자만 이어 붙여 달력·시간표의 칸이 풀렸어요). API 주소·응답 모양·DB는 그대로이고 조각(`chunks[].content`)의 글 모양만 바뀌어요. 글 뽑기는 `to_markdown` 한 곳이고, 확장자별로 바깥 변환 명령을 적을 수 있어요(적으면 .hwp도 받아요) | 태웅 |
+| v0.22.42 | 2026-12-28 | 3.22 자료 올리기: PDF·DOCX·HWPX의 표를 칸 그대로 마크다운 표로 읽어요(전에는 글자만 이어 붙여 달력·시간표의 칸이 풀렸어요). API 주소·응답 모양·DB는 그대로이고 조각(`chunks[].content`)의 글 모양만 바뀌어요. 글 뽑기는 `to_markdown` 한 곳이에요 | 태웅 |

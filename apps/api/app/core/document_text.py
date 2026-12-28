@@ -6,12 +6,8 @@
 """
 
 from io import BytesIO
-import os
-from pathlib import Path, PurePath
+from pathlib import PurePath
 import re
-import subprocess
-import tempfile
-import threading
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -33,9 +29,9 @@ def extract_text(filename: str, data: bytes) -> str:
             return data.decode("utf-8")
         except UnicodeDecodeError as error:
             raise DocumentFormatError("UTF-8 글 파일이 아니에요") from error
-    if suffix == ".hwp" and not _command(suffix):
+    if suffix == ".hwp":
         raise DocumentFormatError(SAVE_AS_MESSAGE)
-    if suffix not in {".pdf", ".docx", ".hwpx", ".hwp"}:
+    if suffix not in {".pdf", ".docx", ".hwpx"}:
         raise DocumentFormatError("지금은 .md·.txt·.pdf·.docx·.hwpx 글 파일만 읽을 수 있어요")
     try:
         content = to_markdown(suffix, data)
@@ -48,36 +44,14 @@ def extract_text(filename: str, data: bytes) -> str:
     return content
 
 
-def _command(suffix: str) -> list[str]:
-    # 확장자별 명령(DOCUMENT_TEXT_COMMAND_HWP 등)이 먼저, 없으면 모든 형식에 쓰는 DOCUMENT_TEXT_COMMAND.
-    return (os.getenv("DOCUMENT_TEXT_COMMAND_" + suffix.lstrip(".").upper())
-            or os.getenv("DOCUMENT_TEXT_COMMAND", "")).split()
-
-
 def to_markdown(suffix: str, data: bytes) -> str:
-    """파일 한 개를 마크다운 글로. 글 뽑는 자리는 여기 하나다.
-    '파일 경로를 받아 마크다운을 내놓는 명령'을 적어 두면(_command) 그 명령을 부르고, 없으면 아래 파이썬 판을 쓴다.
-    .hwp는 명령이 있을 때만 받는다."""
-    if command := _command(suffix):
-        return _run(command, suffix, data)
+    """파일 한 개를 마크다운 글로. 글 뽑는 자리는 여기 하나다(형식을 더할 때도 여기에 더한다)."""
     if suffix == ".pdf":
         return _pdf(data)
     with ZipFile(BytesIO(data)) as archive:
         if sum(info.file_size for info in archive.infolist()) > MAX_DOCUMENT_BYTES:
             raise DocumentFormatError(DOCUMENT_SIZE_MESSAGE)
         return _docx(data) if suffix == ".docx" else _hwpx(archive)
-
-
-_ONE_AT_A_TIME = threading.Lock()  # 큰 파일이 여럿 와도 변환 명령은 한 번에 하나만 돈다.
-
-
-def _run(command, suffix, data) -> str:
-    with tempfile.TemporaryDirectory() as folder, _ONE_AT_A_TIME:
-        path = Path(folder) / f"upload{suffix}"
-        path.write_bytes(data)
-        done = subprocess.run([*command, str(path)], capture_output=True, timeout=60, check=True, cwd=folder,
-                              env={"PATH": os.environ.get("PATH", ""), "HOME": folder, "KORDOC_OFFLINE": "1"})
-    return done.stdout.decode("utf-8")
 
 
 def _cell(lines) -> str:

@@ -73,21 +73,3 @@ def test_pdf_ruled_table_keeps_columns():
     assert "| Mon | Tue | Wed |" in text.splitlines()
     assert "| 5<br>holiday | 6<br>rice<br>soup |  |" in text.splitlines()
 
-
-def test_command_can_take_only_hwp(monkeypatch, tmp_path):
-    # 옛 한글 파일만 바깥 변환 명령에 맡기고, 나머지 형식은 파이썬 판 그대로예요.
-    script = tmp_path / "fake_converter"
-    script.write_text('#!/bin/sh\necho "| 월 | 화 |"\necho "| --- | --- |"\necho "| 1 | 2 |"\n')
-    script.chmod(0o755)
-    import pytest
-    from app.modules.documents.parsing import DocumentFormatError
-
-    with pytest.raises(DocumentFormatError, match="hwpx나 PDF로"):
-        extract_text("[TEST] 옛.hwp", b"[TEST] hwp")
-    monkeypatch.setenv("DOCUMENT_TEXT_COMMAND_HWP", str(script))
-    assert extract_text("[TEST] 옛.hwp", b"[TEST] hwp").splitlines()[0] == "| 월 | 화 |"
-    doc = Document()
-    doc.add_paragraph("[TEST] 그대로")
-    output = BytesIO()
-    doc.save(output)
-    assert extract_text("[TEST] 새.docx", output.getvalue()) == "[TEST] 그대로"
