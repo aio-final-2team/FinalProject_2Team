@@ -20,6 +20,7 @@ import { ComposeV2 } from "./ComposeV2";
 import { Ic } from "./ParentV2Layout";
 import { md, useChild } from "./data";
 import { BState } from "./BState";
+import { KidPick } from "./KidPick";
 
 const month = (d: string) => d.slice(0, 7);
 const monthLabel = (m: string) => `${Number(m.slice(5, 7))}월`;
@@ -88,6 +89,8 @@ export default function ChildProfileV2() {
         </div>
       </header>
       <main className="body" style={selecting ? { paddingBottom: "calc(190px + env(safe-area-inset-bottom))" } : undefined}>
+        {/* 아이를 바꾸면 앞 아이의 달·고른 사진을 비운다. 올릴 사진을 준비하는 동안은 바꾸지 못한다(앞 아이 사진이 새 아이 글에 붙지 않게) */}
+        <KidPick disabled={preparing} onPick={() => { setM("all"); setSelecting(false); setSel([]); setView(null); setPrepErr(""); }} />
         <section className="prof" aria-label={`${name} 프로필`}>
           <span className="prof-av">{cover ? <AuthPhoto photo={cover} alt="" className="photo" /> : <span className="photo b" />}</span>
           <div className="prof-stats">
@@ -97,20 +100,21 @@ export default function ChildProfileV2() {
           </div>
         </section>
         <div style={{ margin: "-4px 4px 0" }}>
-          <h1 className="prof-name">{child?.display_name ?? "우리 아이"}</h1>
-          <p className="small" style={{ margin: "2px 0 0" }}>{room} · 선생님이 {name} 얼굴을 확인한 사진만 모여요</p>
+          <h1 className="prof-name">{name} 사진</h1>
+          <p className="small" style={{ margin: "2px 0 0" }}>{room}</p>
+          {/* 둘째 문장은 #767(단체 사진은 반 모든 집이 받음)이 develop에 들어간 뒤에 맞는 말이다. 그보다 먼저 올리지 않는다 */}
+          <p className="small" style={{ margin: "2px 0 0", wordBreak: "keep-all" }}>{name}가 나온 사진이 모여요. 반 단체 사진도 함께 보일 수 있어요.</p>
         </div>
         {child && <FaceRow childId={child.id} name={name} />}
-        {kids.length > 1 && <p className="small" style={{ margin: "0 4px" }}>다른 아이 앨범은 홈 맨 위에서 아이를 바꾸면 보여요.</p>}
 
         {SHOW_OPTIONAL_FEATURES && (
-          <div className="segtabs" role="tablist" aria-label="앨범 보기">
+          <div className="segtabs" role="tablist" aria-label="사진과 영상 고르기">
             <button type="button" role="tab" aria-selected={tab === "photo"} onClick={() => setTab("photo")}>사진</button>
             <button type="button" role="tab" aria-selected={tab === "video"} onClick={() => { setTab("video"); setSelecting(false); setSel([]); }}>성장 영상</button>
           </div>
         )}
 
-        {tab === "video" ? (child && <GrowthVideoCard childId={child.id} viewerId={user?.id} childName={name} />) : album.isPending ? <div className="skel" /> : album.isError ? (
+        {tab === "video" ? (child && <GrowthVideoCard key={child.id} childId={child.id} viewerId={user?.id} childName={name} />) : album.isPending ? <div className="skel" /> : album.isError ? (
           <BState face="sorry"><h3>사진을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => album.refetch()}>다시 불러오기</button></BState>
         ) : !photos.length ? (
           <BState face="guide"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 {name} 사진을 올리면 여기에 모여요.</p></BState>

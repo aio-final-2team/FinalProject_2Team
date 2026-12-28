@@ -6,31 +6,27 @@ import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import { useNotifications } from "@/api/notifications";
-import { useAlbum, usePosts } from "@/api/feed";
-import { useSession } from "@/app/session";
-import { kstDate, kstDay } from "@/api/staff";
+import { useFamilyClassPhotos } from "@/api/classPhotos";
+import { kstDate } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { HomeSchedule, TodayTodo } from "./Todo";
+import { TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
+import { KidPick } from "./KidPick";
+import { teacherPhotosOn } from "./teacherPhotos";
 import { BusCard } from "./BusLine";
 
 export default function HomeV2() {
-  const { me, today, kids, child, note, pick } = useChild();
+  const { me, today, child, note } = useChild();
   const { reqs, consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
-  const lane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
-  const album = useAlbum(lane, child?.id);
-  /* 내가 올린 사진은 피드에만(12/24 QA): '선생님이 올렸어요' 줄에서 뺀다 */
-  const { user } = useSession();
-  const posts = usePosts(lane);
-  const mine = new Set((posts.data ?? []).filter((p) => p.author_id === user?.id).map((p) => p.id));
-  const photosToday = (album.data ?? []).filter((p) => kstDay(p.created_at) === kstDate(0) && !mine.has(p.post_id));
+  /* 선생님이 공개한 반 사진만(12/25 #757 리뷰). 반 피드 앨범은 보호자들이 올린 사진이라 여기 쓰지 않는다 */
+  const photosToday = teacherPhotosOn(useFamilyClassPhotos().data, child?.classroom_id, kstDate(0));
   const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;
@@ -49,11 +45,7 @@ export default function HomeV2() {
           </div>
           <h1>{child ? `${nameI(child.display_name)}의 오늘` : "오늘"}</h1>
           <p>{[room, dateLabel(kstDate(0))].filter(Boolean).join(" · ")}</p>
-          {kids.length > 1 && (
-            <div className="hero-kids" role="group" aria-label="아이 고르기">
-              {kids.map((k) => <button key={k.id} type="button" className={child?.id === k.id ? "on" : ""} aria-pressed={child?.id === k.id} onClick={() => pick(k.id)}>{k.display_name}</button>)}
-            </div>
-          )}
+          <KidPick hero />
         </div>
       </header>
 
@@ -78,8 +70,8 @@ export default function HomeV2() {
             <section className="grp h-note">
               <h2 className="sec">오늘 알림장</h2>
               {note ? <TodayNote note={note} /> : (
-                <div className="card" style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                  <Buddy face="waiting" className="size-16 shrink-0" />
+                <div className="card h-wait">
+                  <Buddy face="waiting" className="size-11 shrink-0" />
                   <div style={{ minWidth: 0 }}><h3>아직 오늘 알림장이 오지 않았어요</h3><p className="muted">선생님이 보내면 여기에 바로 보여요.</p></div>
                 </div>
               )}
@@ -87,12 +79,11 @@ export default function HomeV2() {
 
             {/* 12/23 성주: 웹 홈은 오른쪽 칸 없이 홈 내용을 가로로 펼친다(분할은 요청 탭만) */}
             <TodayTodo className="home-todo" />
-            <HomeSchedule />
 
             {photosToday.length > 0 && (
               <>
                 <Link className="card" to="/parent/child" style={{ textDecoration: "none", color: "inherit" }}>
-                  <div className="between"><h3>선생님이 사진 {photosToday.length}장을 올렸어요</h3><span className="small">{hm(photosToday[0].created_at)}</span></div>
+                  <h3>선생님이 사진 {photosToday.length}장을 올렸어요</h3>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                     {photosToday.slice(0, 3).map((p) => <AuthPhoto key={p.id} photo={p} alt="오늘 사진" className="photo h84 whole" fit="contain" />)}
                   </div>

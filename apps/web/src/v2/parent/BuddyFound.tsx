@@ -18,7 +18,7 @@ export type Look = { what: What; from: string; to: string };
 export type Plan = { source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null } | null; risk_level: "normal" | "urgent" };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
-const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "귀가", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
+const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "하원", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
 const SHOWN = 7;
 const PHOTOS = 6;
 const W = "일월화수목금토";
@@ -69,7 +69,7 @@ function useNoteHits(look: Look, child: Child, name: string) {
   const qs = useQueries({ queries: days.map((d) => ({ ...notesOn(d), staleTime: 60_000 })) });
   const ready = qs.every((q) => !q.isPending);
   const keys = NOTE_KEYS[look.what] ?? [];
-  const label = (k: string, it: { key: string; label: string }) => k === "child" ? `${name} 이야기` : k === "day" ? "반 활동" : k === "meal" ? "식단" : itemLabel(it);
+  const label = (k: string, it: { key: string; label: string }) => k === "child" ? `${name} 이야기` : k === "day" ? "반 활동" : k === "meal" ? "식단" : k === "pickup" ? "하원" : itemLabel(it);
   const hits = days.flatMap((d, i) => {
     const note = qs[i].data?.find((n) => n.child_id === child.id);
     return (note?.content.items ?? []).filter((it) => keys.includes(it.key) && it.value?.trim()).map((it) => ({ d, it }));
@@ -116,7 +116,7 @@ function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
   const pending = album.isPending || sent.isPending;
   const failed = album.isError || sent.isError; /* 한 곳만 못 불러와도 '없어요'라고 하지 않는다 */
   useEmpty(!pending && !failed, photos.length, onEmpty);
-  if (pending) return <>앨범을 찾고 있어요.</>;
+  if (pending) return <>사진을 찾고 있어요.</>;
   if (failed && !photos.length) return <Shell line="사진을 다 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
   const where = span(look.from, look.to);
   if (!photos.length) return <Shell line={`${where}에 올라온 ${name} 사진은 아직 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
@@ -124,7 +124,7 @@ function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
     <Shell line={`${where} ${name} 사진이 ${photos.length}장 있어요.`} onAsk={onAsk}>
       <div className="g3">{photos.slice(0, PHOTOS).map((ph) => <AuthPhoto key={ph.id} photo={ph} alt={`${md(ph.day)} 사진`} className="photo sq" />)}</div>
       {failed && <p className="small" style={{ margin: 0 }}>사진을 다 불러오지 못해 더 있을 수 있어요.</p>}
-      <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/child">앨범에서 모두 보기</Link>
+      <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/child">사진 모두 보기</Link>
     </Shell>
   );
 }

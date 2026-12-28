@@ -188,7 +188,7 @@
 /* 사진은 원본 비율 그대로(자르지 않음). 한 장은 높이를 사진에 맞추고, 칸에 넣는 작은 사진은 칸 안에 통째로 보인다 */
 .pv2 img.photo.full{height:auto;max-height:none;background:none}
 .pv2 div.photo.full{aspect-ratio:4/3}
-.pv2 img.photo.whole{object-fit:contain;background:color-mix(in srgb,var(--ink) 7%,var(--surface))}
+.pv2 img.photo.whole{object-fit:contain;background:var(--now-soft)}
 .pv2 .story .ring img.photo{width:100%;height:100%;border-radius:50%;border:2.5px solid var(--bg);display:block}
 .pv2 .photo.sq{height:auto;aspect-ratio:1/1;width:100%}
 .pv2 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
@@ -247,7 +247,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .pill{background:none;padding:0;height:auto;font-size:12.5px}
 .pv2 .pill.gray{background:none;color:var(--ink2)}
 .pv2 .pill.now{background:none;color:var(--now)}
-.pv2 .pill.ok{background:none;color:var(--ok)}
+.pv2 .pill.ok{background:none;color:var(--ink2)}
 /* 주 버튼은 블루 */
 .pv2 .btn.dark{background:var(--now)}
 .pv2 .btn.ghost{border:0;box-shadow:var(--shadow)}
@@ -962,7 +962,9 @@ html.pv2-on [data-theme-toggle]{display:none}
   .pv2.home-wide .body.home-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-auto-flow:row dense;column-gap:24px;row-gap:22px;align-items:start}
   .pv2.home-wide .home-grid>*{grid-column:1/-1;margin:0}
   .pv2.home-wide .home-grid>.h-note,.pv2.home-wide .home-grid>.h-care{grid-column:1}
-  .pv2.home-wide .home-grid>.h-req,.pv2.home-wide .home-grid>.h-cal{grid-column:2}
+  .pv2.home-wide .home-grid>.h-req{grid-column:2}
+  /* 오른쪽에 놓을 문의·상담이 없으면 왼쪽 칸을 넓게 */
+  .pv2.home-wide .home-grid:not(:has(>.h-req))>.h-note,.pv2.home-wide .home-grid:not(:has(>.h-req))>.h-care{grid-column:1/-1}
 }
 @media (min-width:1024px){.pv2.home-wide .home-grid .sec{margin-top:0}.pv2.home-wide .home-grid>.grp{gap:10px}}
 /* 12/23 피드 사진 넘기기: 좌우 버튼(웹은 올리면 보이고 휴대폰은 늘), 점 눌러 이동, 누르면 크게 */
@@ -982,7 +984,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .field :is(input,textarea):focus-visible{outline:0}
 .pv2 .field:focus-within{box-shadow:0 0 0 2px var(--now)}
 /* 팀 부품의 회색 채움 버튼은 흰 바탕 + 테두리로(회색 채움 금지) */
-.pv2 button[class*="bg-fill"]:not([class*="bg-fill-"]){background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line)}
+.pv2 button[class*="bg-fill"]:not([class*="bg-fill-"]):not(.bg-brand-fill){background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line)}
 /* 12/23 대화 위계: 선생님 말 = 본문(흰 카드·이름), 버디 = 안내(옅은 파랑·작게), 내 말 = 파랑 채움 */
 .pv2 .thread [data-teacher]>span:first-child{font-size:13px;color:var(--ink);display:flex;align-items:center;gap:6px}
 .pv2 .thread [data-teacher]>span:first-child::before{content:"선";width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;background:var(--now)}
@@ -1054,3 +1056,216 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .rrow.nline2 .rmain>*{flex-shrink:0}
 .pv2 button.rrow.nline2{height:auto;grid-template-rows:auto}
 .pv2 div.rrow.nline2{display:grid;grid-template-columns:36px minmax(0,1fr) 10px;min-height:60px}
+
+/* 12/24 QA 19번: 나가기 확인 창이 떠 있는 동안 뒤의 화상 화면과 아래 나가기 버튼은 누름을 받지 않는다 */
+.pv2 .ccall:has(>.csheet-bg)>:not(.csheet-bg){pointer-events:none}
+
+/* 12/24 #740: 아래 메뉴가 84px로 고정돼 홈 막대가 없는 폰에서 밑이 비었다. 메뉴 54px + 기기 아래 여백(최소 8px)만 쓰고, 그 위에 뜨는 것도 같은 값에 맞춘다 */
+.pv2{--tabh:calc(54px + max(8px,env(safe-area-inset-bottom)))}
+@media (max-width:1023.98px){
+  .pv2 .tabs{height:var(--tabh)}
+  .pv2 .fab{bottom:calc(var(--tabh) + 16px)}
+  .pv2 .dock:not(.nofoot){bottom:var(--tabh)}
+  .pv2 .thread [data-bottom-bar]{bottom:var(--tabh)}
+}
+/* 어두운 화면: 파란 글자 버튼과 파란 아이콘은 밝은 파랑으로 */
+:root[data-theme="dark"] .pv2 .textbtn,:root[data-theme="dark"] .pv2 .ric,:root[data-theme="dark"] .pv2 .ibx{color:var(--now-ink)}
+/* 입력 칸이 메뉴 바로 위에 있는 화면에서는 캐릭터가 위로 솟지 않고 메뉴 안에 들어간다(입력 칸을 가리지 않게) */
+@media (max-width:1023.98px){.pv2:has(.dock:not(.nofoot),.thread [data-bottom-bar]) .tab.ctr img{width:42px;height:42px;margin-top:0}}
+
+/* 12/24 #740: '답이 왔어요' 줄의 아이콘은 새 소식이라 파랑 */
+.pv2 .rlist.fresh .ric{background:#EAF0FF;box-shadow:inset 0 0 0 1px #C9D6FB;color:var(--now)}
+:root[data-theme="dark"] .pv2 .rlist.fresh .ric{background:rgba(125,155,255,.16);color:var(--now-ink)}
+
+/* ── 12/24 #740 학부모 묶음 ── */
+/* 사진 크게 보기: 확대·끌기·저장 */
+.pv2 .pz{position:fixed;inset:0;z-index:80;background:#000;color:#fff;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none}
+.pv2 .pz-top{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
+.pv2 .pz-r{display:flex;justify-content:flex-end;gap:4px}
+.pv2 .pz-n{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.pv2 .pz-b{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer;transition:transform .12s ease-out,opacity .12s}
+.pv2 .pz-b:active{transform:scale(.9);opacity:.7}
+.pv2 .pz-b:disabled{opacity:.35}
+.pv2 .pz-b:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.pv2 .pz-stage{flex:1;min-height:0;display:grid;place-items:center;touch-action:none;overflow:hidden}
+.pv2 .pz-stage img{max-width:100%;max-height:100%;min-height:0;transition:transform .24s cubic-bezier(.2,.8,.2,1);will-change:transform;pointer-events:none;-webkit-user-drag:none}
+.pv2 .pz-nav{position:absolute;top:50%;margin-top:-22px;background:rgba(0,0,0,.45)}
+.pv2 .pz-nav.l{left:8px}.pv2 .pz-nav.r{right:8px}
+.pv2 .pz-cap{margin:0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));font-size:14px;line-height:1.5;text-align:center}
+.pv2 .pz-err{margin:0;padding:6px 16px;text-align:center;font-size:14px;font-weight:700;color:#FFB4A9}
+.pv2 .gcell{display:block;padding:0;border:0;background:none;border-radius:14px;cursor:pointer;transition:transform .12s ease-out}
+.pv2 .gcell:active{transform:scale(.97)}
+
+/* 당겨서 새로고침 */
+html.pv2-on{overscroll-behavior-y:contain}
+.pv2 .ptr{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top) - 44px);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--now-ink);box-shadow:0 2px 10px rgba(11,31,58,.18);opacity:0;pointer-events:none;transform:translate(-50%,0);transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .24s}
+.pv2 .ptr.busy svg{animation:pv2-spin .8s linear infinite}
+@keyframes pv2-spin{to{transform:rotate(360deg)}}
+
+/* 우리 반 글 좋아요·댓글 */
+.pv2 .pact{padding:4px 16px 0}
+.pv2 .pact-row{display:flex;gap:4px;margin-left:-11px}
+.pv2 .pact-b{min-width:44px;height:44px;padding:0 11px;display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:transform .12s ease-out}
+.pv2 .pact-b.on{color:var(--now-ink)}
+.pv2 .pact-b:active{transform:scale(.92)}
+.pv2 .pact-c{display:flex;flex-direction:column;gap:12px;padding:8px 0 4px;border-top:.5px solid var(--sep)}
+.pv2 .pact-c ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.pv2 .pact-c p{margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.pv2 .pact-c .pact-h{display:flex;align-items:center;gap:6px;font-size:13px}
+.pv2 .pact-h span{color:var(--ink2);font-size:12px}
+.pv2 .pact-h .textbtn{margin-left:auto;font-size:13px}
+.pv2 .pact form{display:flex;gap:8px}
+.pv2 .pact form input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
+.pv2 .pact form .btn{height:44px;flex:none}
+.pv2 .pact .err{margin:0;font-size:13px}
+
+/* 홈: 비어 있는 칸은 낮게 */
+.pv2 .card.h-wait{flex-direction:row;align-items:center;gap:12px;padding:12px 14px}
+.pv2 .card.h-wait h3{font-size:15px}.pv2 .card.h-wait p{margin:0;font-size:13px}
+.pv2 .tiles.care:not(:has(.tile:not(.empty))) .card.tile{min-height:0}
+@keyframes pv2-comein{from{opacity:0;transform:translateY(-16px)}}
+.pv2 .comein,.pv2 .grp:has(>.rlist.fresh){animation:pv2-comein .36s var(--ease-out)}
+.pv2[data-nav] :is(.comein,.grp:has(>.rlist.fresh)){animation:none}
+@media (prefers-reduced-motion:reduce){.pv2 :is(.comein,.grp:has(>.rlist.fresh)),.pv2 .ptr.busy svg{animation:none}}
+
+/* 누를 때 반응과 누르는 칸 44px(보이는 크기는 그대로) */
+.pv2 a.fold{text-decoration:none;color:inherit}
+.pv2 :is(.iconbtn,.hero-bell,.rmore,.textbtn,.ipost-more,.tile-line,.tile-more,.nphoto,.nmeal,.opost-c,.rgo){transition:transform .12s ease-out,opacity .12s}
+.pv2 :is(.iconbtn,.hero-bell):active{transform:scale(.92)}
+.pv2 :is(.rmore,.textbtn,.ipost-more,.tile-more,.opost-c):active{opacity:.5}
+.pv2 a.tile-line:active{transform:scale(.98)}
+.pv2 :is(.chip,.textbtn,.ipost-more,.tile-more,.ipost-menu){position:relative}
+.pv2 :is(.chip,.ipost-menu)::after{content:"";position:absolute;inset:-4px 0}
+.pv2 :is(.textbtn,.ipost-more,.tile-more)::after{content:"";position:absolute;inset:-9px -6px}
+.pv2 .all-out{height:52px}
+@media (min-width:1024px){.pv2 .all-out{display:none}}
+
+/* 어두운 화면의 층: 바탕 < 카드 < 위에 뜨는 창 순서로 조금씩 밝게(그림자 대신 밝기와 얇은 선) */
+:root[data-theme="dark"] .pv2 :is(.csheet,.psheet-panel){--surface:#1F2940;background:var(--surface);box-shadow:inset 0 .5px 0 rgba(238,242,250,.14)}
+:root[data-theme="dark"] .pv2 .ptr{background:#1F2940}
+/* 작게 보이는 단추의 누르는 칸도 44 이상 */
+.pv2 :is(.seg button,.segtabs button){position:relative}
+.pv2 :is(.seg button,.segtabs button)::after{content:"";position:absolute;inset:-5px 0}
+.pv2 .ipost-nav::after{content:"";position:absolute;inset:-4px}
+.pv2 button:not([class~="absolute"]):is([class~="h-8"],[class~="h-9"]){position:relative}
+.pv2 button:not([class~="absolute"]):is([class~="h-8"],[class~="h-9"])::after{content:"";position:absolute;inset:-6px 0}
+.pv2 :is(.seg button,.ipost-nav,.ipost-menu):active{opacity:.6}
+/* 뒤로 가기는 학부모 모든 안쪽 화면에서 같은 모양: 파랑, 16px, 아이콘 20 */
+.pv2 .navbar .back{color:var(--now-ink);font-size:16px;font-weight:500;gap:2px}
+.pv2 .navbar .back svg{width:20px;height:20px}
+/* 켤 때 카드가 밀리지 않게: 홈 대표 사진은 4:3 자리를 먼저 잡고 그 안에 통째로 보인다(자르지 않음) */
+.pv2 .h-note img.photo.full{aspect-ratio:4/3;height:auto;object-fit:contain;background:color-mix(in srgb,var(--now) 5%,var(--surface))}
+.pv2 .h-note div.photo.full{height:auto;aspect-ratio:4/3;border:0;border-radius:0}
+/* 줄을 누를 때 배경이 카드 안에 네모로 뜨지 않고 카드 끝까지, 모서리를 따라 찬다. 회색 대신 연한 파랑 */
+.pv2{--press:color-mix(in srgb,var(--now) 15%,var(--surface))}
+.pv2 :is(.card.flush,.card.rlist){overflow:hidden}
+.pv2 .li:active,.pv2 a.rrow:active{background:var(--press)}
+.pv2 .card.flush .li:active{box-shadow:-14px 0 0 var(--press),14px 0 0 var(--press)}
+.pv2 .card.rlist>a.rrow:first-child:active{box-shadow:0 -4px 0 var(--press)}
+.pv2 .card.rlist>a.rrow:last-child:active{box-shadow:0 4px 0 var(--press)}
+.pv2 .card.rlist>a.rrow:only-child:active{box-shadow:0 -4px 0 var(--press),0 4px 0 var(--press)}
+
+/* 아이 고르기(12/25): 홈 파란 머리와 다른 화면이 같은 부품. 여럿이면 옆으로 밀고, 긴 이름은 줄인다. 누르는 높이 44 */
+.pv2 .kidpick{position:relative;overflow-x:auto;scrollbar-width:none;max-width:100%;flex-wrap:nowrap;padding:5px 2px;margin:-5px -2px}
+.pv2 .kidpick.hero-kids{margin-top:7px}
+.pv2 .kidpick::-webkit-scrollbar{display:none}
+.pv2 .kidpick button{position:relative;flex:none;max-width:200px}
+.pv2 .kidpick button::after{content:"";position:absolute;inset:-5px 0}
+.pv2 .kidpick button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 홈 머리는 두 화면 모두 파랑·흰 버튼이라 글자색도 같게(어두운 화면의 --now-ink는 흰 바탕에서 안 읽힌다) */
+.pv2 .kidpick.hero-kids button.on{color:#2449c9}
+
+/* 형제가 있을 때 목록 줄 맨 앞의 아이 이름(12/25): 길면 이름만 줄이고 상태와 날짜는 그대로 둔다 */
+.pv2 .rkid{display:inline-flex;gap:4px;flex:0 1 auto;min-width:0;max-width:9em;font-size:13px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.pv2 .rkid>span{overflow:hidden;text-overflow:ellipsis}
+.pv2 .rkid~.rstat,.pv2 .rkid~.stc{flex:none}
+.pv2 .rmeta.wrap{flex-wrap:wrap;row-gap:0}
+/* 이름이 붙으면 날짜는 아랫줄로. 줄이 점으로 시작하지 않게 */
+.pv2 .rmeta.wrap .rkid~.rwhen:last-child{flex-basis:100%}
+.pv2 .rmeta.wrap .rkid~.rwhen .rdot{display:none}
+
+/* ── 12/25 두 화면 통일 ── */
+/* 목록 한 줄(5A): 윗줄 작게, 아랫줄 굵게, 오른쪽에 상태 하나. 상태 글은 자르지 않고 칸 안에서 줄을 바꾼다 */
+.pv2 .rrow.r5{gap:10px}
+.pv2 .r5 .rmain{gap:2px}
+.pv2 .rtop{display:flex;gap:4px;min-width:0;font-size:13px;line-height:1.45;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pv2 .rtop>span:last-child{min-width:0}
+.pv2 .rtop .rkid{flex:none}
+.pv2 .rside{flex:none;max-width:88px;font-size:12.5px;line-height:1.4;font-weight:600;color:var(--ink2);text-align:right;text-wrap:balance}
+.pv2 .rside.me{font-weight:700;color:var(--now-ink)}
+.pv2 .rrow.mpast{cursor:default}
+.pv2 .rrow.mpast+.rrow::before{left:16px}
+/* 메뉴 아이콘(7B)과 알림 아이콘(8A): 옅은 파란 바탕 */
+.pv2 .ibx,.pv2 .ibx.blue{background:#E6ECFD;box-shadow:none;color:var(--now)}
+.pv2 .nic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#E6ECFD;color:var(--now)}
+.pv2 .nic svg{width:18px;height:18px}
+:root[data-theme="dark"] .pv2 :is(.ibx,.ibx.blue,.nic){background:rgba(125,155,255,.16);color:var(--now-ink)}
+/* 되돌리기 어려운 일과 실패 안내의 빨강은 하나로. 어두운 화면의 글자는 읽히게 밝게 */
+.pv2{--red:#B42318}
+:root[data-theme="dark"] .pv2{--red:#FF9C92}
+.pv2 .err,.pv2 .ipost-del .err,.pv2 .pact .err,.pv2 .csheet p.cchg-err{font-size:13px;font-weight:600;color:var(--red)}
+.pv2 .btn.danger,.pv2 .ipost-del .btn.danger{background:#B42318;color:#fff}
+.pv2 .btn.danger[disabled]{opacity:.6}
+
+/* 글 올리기(12/25 F15): 사진 먼저, 글은 다음 화면 */
+.pv2 .compose .psheet-panel{min-height:min(560px,92dvh)}
+.pv2 .chead{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:44px;margin:-6px 0 0}
+.pv2 .chead-b{justify-self:start;display:inline-flex;align-items:center;gap:2px;min-width:44px;height:44px;padding:0 4px;border:0;background:none;font:inherit;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer}
+.pv2 .chead-b svg{width:20px;height:20px}
+.pv2 .chead-b.go{justify-self:end;justify-content:flex-end;font-weight:700;color:var(--now-ink)}
+.pv2 .chead-b[disabled]{color:var(--ink3);opacity:.6;cursor:default}
+.pv2 .chead-b:not([disabled]):active{opacity:.5}
+.pv2 .cpick{flex:1;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:18px;border:1.5px dashed color-mix(in srgb,var(--now) 45%,transparent);background:color-mix(in srgb,var(--now) 6%,var(--surface));color:var(--ink);cursor:pointer;position:relative}
+.pv2 .cpick svg{width:36px;height:36px;color:var(--now);margin-bottom:6px}
+.pv2 .cpick b{font-family:var(--display);font-size:18px}
+.pv2 .cpick span{font-size:13px;color:var(--ink2)}
+.pv2 .cpick:focus-within,.pv2 .pthumb.add:focus-within{outline:2px solid var(--now);outline-offset:2px}
+.pv2 .cphoto-big{position:relative;height:min(300px,42dvh);margin:0 -16px;background:color-mix(in srgb,var(--now) 5%,var(--surface));display:grid;place-items:center}
+.pv2 .cphoto-big img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.pv2 .cphoto-big span{position:absolute;right:12px;top:12px;padding:2px 10px;border-radius:999px;background:rgba(11,31,58,.8);color:#fff;font-size:12.5px;font-variant-numeric:tabular-nums}
+.pv2 .cstrip{display:flex;gap:10px;overflow-x:auto;padding:8px 10px 4px 2px;margin:-6px 0 0;scrollbar-width:none}
+.pv2 .cstrip::-webkit-scrollbar{display:none}
+.pv2 .cstrip .pthumb.on{box-shadow:0 0 0 2px var(--now)}
+.pv2 .pthumb button.pthumb-pic{position:static;width:68px;height:68px;padding:0;border-radius:12px;background:none;overflow:hidden}
+.pv2 .pthumb button.pthumb-x{top:-8px;right:-8px;width:24px;height:24px}
+.pv2 .pthumb button.pthumb-x::after{content:"";position:absolute;inset:-8px}
+.pv2 .pthumb em{position:absolute;left:4px;bottom:4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--now);color:#fff;font-style:normal;font-size:12px;font-weight:700;line-height:20px;text-align:center;pointer-events:none}
+.pv2 .cto{display:flex;gap:10px;margin:0;padding:12px 4px 0;border-top:.5px solid var(--sep);font-size:14.5px}
+.pv2 .cto span{color:var(--ink2)}
+
+/* 반 모임(12/25 F22) */
+.pv2 .meets{display:flex;flex-direction:column;gap:16px}
+.pv2 .meets[hidden]{display:none}
+.pv2 .mcard{gap:12px}
+.pv2 .mcard-h{display:flex;align-items:flex-start;gap:12px}
+.pv2 .mcard-h .grow{flex:1;min-width:0}
+.pv2 .mcard-h h3,.pv2 .mcard-h .muted{overflow-wrap:anywhere}
+.pv2 .mcard-h .muted{font-size:14px;font-variant-numeric:tabular-nums}
+.pv2 .mdate{flex:none;width:52px;padding:7px 0;border-radius:14px;background:#E6ECFD;color:var(--now-ink);display:grid;justify-items:center;font-size:12px;line-height:1.3}
+.pv2 .mdate b{font-family:var(--display);font-size:20px;line-height:1.15}
+:root[data-theme="dark"] .pv2 .mdate{background:rgba(125,155,255,.16)}
+.pv2 .mmine{flex:none;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.pv2 .mwho{font-size:14px;display:flex;flex-wrap:wrap;gap:2px 8px}
+.pv2 .mwho span{color:var(--ink2)}
+.pv2 .mrsvp{display:flex;gap:8px}
+.pv2 .mrsvp .btn{flex:1;padding:0 8px;box-shadow:inset 0 0 0 1px var(--line)}
+.pv2 .mrsvp .btn.on{background:var(--now-soft);color:var(--now-ink);box-shadow:inset 0 0 0 1.5px var(--now)}
+:root[data-theme="dark"] .pv2 .mrsvp .btn.on{background:rgba(125,155,255,.16)}
+.pv2 .mslots{margin:0;padding:0;border:0;min-width:0;display:grid;gap:8px;font-size:14.5px;font-variant-numeric:tabular-nums}
+.pv2 .mslots legend{padding:0;margin-bottom:8px;font-size:14px;font-weight:700}
+.pv2 .mslots ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pv2 .mslots label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.pv2 .mslots label.on{box-shadow:inset 0 0 0 1.5px var(--now);color:var(--now-ink);font-weight:600}
+.pv2 .mslots input{appearance:none;-webkit-appearance:none;flex:none;width:20px;height:20px;margin:0;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink2)}
+.pv2 .mslots input:checked{box-shadow:inset 0 0 0 6px var(--now)}
+.pv2 .mcancel{align-self:center;min-height:32px}
+.pv2 .mform{gap:14px}
+.pv2 .mform label,.pv2 .mform [role=group]{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:600}
+.pv2 .mform input{width:100%;min-width:0;height:46px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;font-weight:400;-webkit-appearance:none;appearance:none}
+.pv2 .mform input:focus-visible{outline:2px solid var(--now);outline-offset:0}
+.pv2 .mform-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pv2 .compose .drop{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin:0 -16px;padding:12px 16px 16px;background:var(--surface);box-shadow:0 -.5px 0 var(--sep)}
+.pv2 .pthumb .pthumb-pic img{display:block;width:68px;height:68px}
+.pv2 .pthumb button.pthumb-x{background:#0B1F3A;color:#fff;box-shadow:0 0 0 1.5px var(--surface)}
+.pv2 :is(.compose,.mform) .chip:not(.on){box-shadow:inset 0 0 0 1px var(--line)}
+.pv2 .mcancel{min-height:44px}
