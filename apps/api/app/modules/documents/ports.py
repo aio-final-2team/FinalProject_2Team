@@ -9,7 +9,7 @@ from sqlalchemy.engine import Connection
 from agents.graphs.work_types import WorkType
 from app.modules.orchestration.interfaces import Scope
 
-from . import menu_questions, public_sources, search, tools
+from . import day_sources, menu_questions, public_sources, search, tools
 from .documents import store_public
 from .menu_questions import links as allergy_links, listed, safe, verdict as allergy_verdict  # noqa: F401
 
@@ -47,13 +47,29 @@ def documents(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
     return search.rank(rows, query, scope.today, 8)
 
 
-def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, query: str) -> list[dict]:
+def event_lines(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, query: str) -> list[dict]:
     """행사 대조는 검색 상한 없이 일정표·통신문 원문을 사용한다. 민원에는 통신문만 허용한다."""
     allowed = tools.allowed_doc_types(work_type)
     types = [kind for kind in ("notice", "schedule") if kind in allowed]
     words = tools.checked_query(query).split()
     return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"])
             for row in _chunks(conn, org_id, scope, types) if all(w in row["content"] for w in words)]
+
+
+def _reader(conn, org_id, scope, work_type):
+    """날짜로 찾은 일정과 식단의 원문도 자료 검색과 같은 공개 범위에서만 연다."""
+    return lambda ids: {row["chunk_id"]: row for row in _chunks(conn, org_id, scope, tools.allowed_doc_types(work_type), ids=ids)}
+
+
+def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, first: date, last: date) -> list[dict]:
+    """기간에 걸친 원 일정과 그 줄이 적힌 자료 조각."""
+    return day_sources.events(conn, org_id, first, last, scope.today, _reader(conn, org_id, scope, work_type))
+
+
+def meals(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, first: date, last: date) -> list[dict]:
+    """기간의 식단과 그 끼니가 적힌 자료 조각."""
+    return day_sources.meals(conn, org_id, scope.classroom_id, first, last, _reader(conn, org_id, scope, work_type),
+                             staff=scope.guardian_id is None)
 
 
 def meeting_events(user, start: date, end: date) -> list[dict]:

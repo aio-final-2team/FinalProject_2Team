@@ -196,7 +196,7 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, even
     scope = incident.scope
     params = _target(conn, org, incident, calendar.key if calendar else event_key)
     key = params["key"]
-    rows = calendar.rows if calendar and confirmed_by is None else ports.calendar(conn, org, scope, "event_check", key)
+    rows = calendar.rows if calendar and confirmed_by is None else ports.event_lines(conn, org, scope, "event_check", key)
     # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
     result = compare_calendar(rows, key, scope.today)
     if incident.source_kind == "event_check":

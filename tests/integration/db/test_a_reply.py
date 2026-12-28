@@ -16,7 +16,7 @@ from app.mock import seed
 from app.modules.cards import commands as cards
 from app.modules.consultations import event_checks
 from app.modules.daily_notes import ports as notes
-from app.modules.documents import reply_service as reply
+from app.modules.documents import ports, reply_service as reply
 from app.modules.orchestration import entry, store
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, ReplyPorts, WorkItem
 from app.modules.requests import commands, events
@@ -134,7 +134,7 @@ def test_complaint_filters_sources_and_reports_third(seeded_db, monkeypatch):
         for _ in range(2):
             save(conn, topic="belongings")
         rid = start(conn, "complaint", f"{EVENT} 가방 분실 관련 안내")
-        rows = reply.calendar(conn, ORG, PARENT, "inquiry", EVENT)
+        rows = ports.event_lines(conn, ORG, PARENT, "inquiry", EVENT)
         rows.extend(reply.documents(conn, ORG, PARENT, "inquiry", "menu", EVENT))
         event = Incident(ORG, rid, "request", rid, dispatches(conn, rid)[0]["input_version"], "complaint", PARENT, "[TEST]")
     seen = []

@@ -47,7 +47,7 @@ def test_disagreeing_notice_requests_teacher_confirmation(seeded_db, monkeypatch
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT status FROM documents WHERE id=:id"), dict(id=schedule["id"])) == "active"
         assert {schedule["id"], notice["id"]} == {
-            r["document_id"] for r in ports.calendar(conn, seed.ORG, STAFF, "event_check", "별빛체험")}
+            r["document_id"] for r in ports.event_lines(conn, seed.ORG, STAFF, "event_check", "별빛체험")}
 
 
 @pytest.mark.parametrize("sections", [False, True])
