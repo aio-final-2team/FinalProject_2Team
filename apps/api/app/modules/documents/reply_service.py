@@ -168,9 +168,16 @@ def keeps_related(draft):
 
 
 def _queries(body):
-    """정해진 검색에 쓸 글. 앞글이 있으면 질문만으로 한 번, 앞글을 붙여 한 번 찾는다."""
-    related = " ".join(writing.related_questions.get())
-    return [query.strip()[-tools.MAX_QUERY:] for query in ([body, f"{related} {body}"] if related else [body])]
+    """제안한 검색어가 없을 때만 현재 항목과 이어지는 앞글을 도구 길이 안에서 나눈다."""
+    from agents.graphs.gather import MAX_CALLS
+    from textwrap import wrap
+
+    parts = wrap(body.strip(), width=tools.MAX_QUERY, break_on_hyphens=False)
+    if related := writing.related_questions.get():
+        # 긴 인사가 앞글이나 본문의 첫 용건을 밀어내지 않도록 각각 한 칸을 먼저 둔다.
+        linked = wrap(" ".join((*related, body)), width=tools.MAX_QUERY, break_on_hyphens=False)
+        parts[1:1] = linked[:1]
+    return list(dict.fromkeys(parts))[:MAX_CALLS]
 
 
 def _personal(conn, scope, sources, *, lock=False):

@@ -22,7 +22,7 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-# prompt: supervisor-items · version: v0.4 · 2026-12-29 · 질문이 가리키는 날짜와 현재 항목을 분리
+# prompt: supervisor-items · version: v0.5 · 2026-12-29 · 항목별 검색어와 날짜
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
@@ -46,7 +46,7 @@ class SourceClassifier:
             instruction = f"""
 처리일은 {day_label(self.today)}, 글이 온 날은 {day_label(self.received)}이다. 상대 날짜는 글이 온 날 기준으로 읽는다. items의 문의·민원만 항목별로 필요한 조회를 최상위 care_sources 배열에 넣는다.
 형식은 {{"tool":"도구 이름","quote":"현재 항목의 질문 구절 그대로","args":{{...}}}}다.
-원 자료와 법적 근거는 구별하고 둘 다 물으면 함께 찾는다. 허용 도구는 다음과 같다.
+원 자료와 법적 근거는 구별하고 둘 다 물으면 함께 찾는다. 문서 검색어는 앞 대화에서 이어진 대상과 해당 항목이 묻는 용건으로 만든다. 인사와 배경 설명은 제외한다. 허용 도구는 다음과 같다.
 {documents_spec(allowed_doc_types(self.kind))}
 {law_spec()}"""
             if self.kind != "complaint":
@@ -205,8 +205,7 @@ class Toolbox:
                 calls.append((name, args))
                 if len(calls) == MAX_CALLS:
                     break
-        # 문서만 물으면 기존의 모든 허용 문서 검색을 유지한다.
-        return calls if any(name != "documents" for name, _ in calls) else []
+        return calls
 
     def call(self, name, args):
         job = self.item.work_type

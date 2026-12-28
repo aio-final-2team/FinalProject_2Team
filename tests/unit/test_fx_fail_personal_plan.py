@@ -72,3 +72,20 @@ def test_call_limit_is_per_item_after_matching_and_deduplication():
     earlier = [read("앞 질문", 0)] * MAX_CALLS
     assert plan(body, *earlier, calls[0], *calls) == [
         ("child_records", c["args"]) for c in calls[:MAX_CALLS]]
+
+
+def test_document_only_plan_keeps_the_query_and_fallback_preserves_the_first_request():
+    from agents.graphs.answer import related_questions
+    from app.modules.documents.reply_service import _queries
+    from app.modules.documents.tools import MAX_QUERY
+
+    body = "[TEST] 돌봄교실 신청 기한이 언제예요? " + "항상 감사합니다. " * 20
+    args = dict(doc_type="notice", query="돌봄교실 신청 기한")
+    assert plan(body, dict(tool="documents", quote="돌봄교실 신청 기한", args=args)) == [("documents", args)]
+    token = related_questions.set(("겨울방학에 대한 안내를 받았어요.",))
+    try:
+        queries = _queries(body)
+        assert "돌봄교실" in queries[0] and "겨울방학" in queries[1]
+        assert all(0 < len(q) <= MAX_QUERY for q in queries)
+    finally:
+        related_questions.reset(token)

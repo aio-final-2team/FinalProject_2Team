@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date, datetime, time
 
 from agents.compare import holds
-from agents.graphs.answer import by_hand, child_about_question, child_info, related_questions
+from agents.graphs.answer import by_hand, child_info, related_questions
 from agents.graphs.missed_reads import MissedRead
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
 from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
@@ -227,13 +227,6 @@ def run_worker(ports, incident, assignments, inputs, model):
         private = context.get("child_info") if job == "inquiry" else None
         if private:  # 민감한 아이 정보는 코드만 연다. 원 자료를 찾거나 AI에게 쓰게 하지 않는다
             reads = [read for read in reads if read[0] in CHILD_TOOLS]
-        elif related and model is None and not reads and not child_about_question(body):
-            from app.modules.documents.tools import MAX_QUERY, allowed_doc_types
-
-            kinds = allowed_doc_types(job)
-            if len(kinds) + 1 <= budget:
-                query = " ".join((*related, body)).strip()[-MAX_QUERY:]
-                reads = [("documents", dict(doc_type=kind, query=query)) for kind in kinds]
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
         calls = []
         for step in steps:
