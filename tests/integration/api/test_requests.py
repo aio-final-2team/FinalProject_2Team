@@ -23,6 +23,7 @@ from tests.integration.api.helpers import decision, err
 def request_backend(request, monkeypatch):
     if request.param == "db":
         request.getfixturevalue("seeded_db")
+        request.getfixturevalue("ai_draft")
         from app.core import users
         from app.modules.requests import requests
         from app.modules.cards import cards, card_views
