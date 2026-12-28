@@ -185,10 +185,10 @@ export default function NoteCheckV2() {
                     <div className="f1" style={{ minWidth: 0 }}>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         <span className="t">{kid(n.child_id)?.display_name ?? "아이"}</span>
-                        {/* 투약·귀가 확인은 시스템이 보호자 요청으로 만든 것이라 체크 에이전트로 부르지 않는다 */}
+                        {/* 투약·귀가 확인은 시스템이 보호자 요청으로 만든 것이라 초안 검사로 부르지 않는다 */}
                         {n.open_checks[0]?.item_key === "medication" || n.open_checks[0]?.item_key === "pickup"
                           ? <span className="chip">{n.open_checks[0].item_key === "pickup" ? "하원 요청" : "투약 요청"}</span>
-                          : n.open_checks.length > 0 ? <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />{AGENT.checker}</span> : <span className="chip">초안</span>}
+                          : n.open_checks.length > 0 ? <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />초안 검사</span> : <span className="chip">초안</span>}
                       </div>
                       <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>
                         {n.open_checks[0]?.problem ?? "내용을 읽고 확인해 주세요."}{n.open_checks.length > 1 && <span className="cap"> 외 {n.open_checks.length - 1}건</span>}

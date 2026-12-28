@@ -34,7 +34,7 @@ const { CardDetail, ThreadV2 } = await fixture(`
     export const useMyConsultation = () => ({ data: null, isFetching: false, isError: false, isSuccess: true });
     export const useReviewList = () => ({ data: [], isFetching: false, isError: false, isSuccess: true });
   `,
-  '@/api/requests': `export const useRequest = (id) => ({ data: { request: { id, type: 'consultation' } } }); export const useAiAnswered = () => ({ data: [], isFetching: false });`,
+  '@/api/requests': `export const useRequest = (id) => ({ data: { request: { id, type: 'consultation', title: '상담도 받고 싶어요.', child_name: '하늘' } } }); export const useAiAnswered = () => ({ data: [], isFetching: false });`,
   '@/api/memory': `export const REASON_LABEL = {}; export const useRuleDecision = () => ({ mutate: () => {}, isPending: false });`,
   '@/components/Button': `export const Button = ({ children, onClick, disabled, ...props }) => <button onClick={onClick} disabled={disabled} {...props}>{children}</button>;`,
   '@/components/Icon': `export const Icon = () => null;`,
@@ -48,7 +48,7 @@ const { CardDetail, ThreadV2 } = await fixture(`
   '@/features/inbox/InboxPage': `export const BackLink = () => null;`,
   '@/v2/live/Icons': `export const Back = () => null; export const Chev = () => null;`,
   '@/v2/live/media': `export const EvidenceChips = () => null;`,
-  '@/v2/live/OnState': `export const AiNote = ({ children }) => <section>{children}</section>; export const OnState = () => null; export const Who = () => null; export const LoadFail = () => null; export const Fail = ({ children }) => <p>{children}</p>;`,
+  '@/v2/live/OnState': `export const OnSay = ({ say, children }) => <section className="onsay"><p>{say}</p>{children}</section>; export const OnCard = ({ title, agent, children }) => <div>{title}<span>{agent}</span>{children}</div>; export const Facts = ({ rows }) => <dl>{rows.flat().join(' ')}</dl>; export const OnState = () => null; export const Who = () => null; export const LoadFail = () => null; export const Fail = ({ children }) => <p>{children}</p>;`,
   '@/v2/live/ThreadActions': `export const MoreMenu = () => null; export const ReasonSheet = () => null; export const dayText = () => ''; export const submitAction = () => {};`,
   '@/features/reviews/ReviewsPage': `export const reasonText = () => ''; export const original = () => null;`,
 });
@@ -91,11 +91,10 @@ test('원장 화면에서 담임 담당 민원에는 답장 입력이 없어요'
 
 test('담임이 원장 담당 글을 열면 원장 문구만 보이고 답장·일반·긴급 단추는 없어요', () => {
   const html = renderThread(detail({ risk: 'uncertain' }));
-  assert.match(html, /원장님이 답하는 글이에요/);
+  assert.equal(html.match(/원장님이 직접 답하는 글이에요/g).length, 1); /* 같은 말을 두 곳에서 하지 않는다 */
   assert.doesNotMatch(html, /<textarea/);
   assert.doesNotMatch(html, />일반으로</);
   assert.doesNotMatch(html, />긴급으로</);
-  assert.match(html, /답장은 원장님이 보내요\./);
 });
 
 const reply = () => { const d = detail({ assigneeId: 'teacher-1', assigneeRole: 'teacher' }); d.card.my_turn = true; return d; };
@@ -106,12 +105,18 @@ test('섞인 상담 부탁은 답장 자리를 그대로 두고 그 글에서 �
   try {
     const html = renderThread(reply());
     assert.match(html, /<textarea/);
-    assert.match(html, /상담 부탁도 있어요/);
+    assert.equal(html.match(/민원과 상담이 함께 왔어요/g).length, 1);
+    assert.equal(html.match(/class="onsay"/g).length, 1); /* 온은 한 번만 말한다 */
+    assert.match(html, /스케줄 에이전트/);
+    assert.doesNotMatch(html, /시간을 찾/);
     assert.match(html, /상담도 받고 싶어요\./);
     assert.match(html, />상담으로 이어 가기</);
     /* 답장을 먼저 보낸 글에도 남아 있다 */
     const sent = reply(); sent.card.status = 'sent'; sent.request.status = 'completed';
-    assert.match(renderThread(sent), />상담으로 이어 가기</);
+    const after = renderThread(sent);
+    assert.match(after, />상담으로 이어 가기</);
+    assert.match(after, /상담 부탁이 남아 있어요/);
+    assert.doesNotMatch(after, /보호자에게 보낸 글이에요|처리가 끝난 글이에요/);
   } finally { globalThis.__mixed = undefined; }
 });
 
@@ -122,8 +127,33 @@ test('이어 간 뒤에는 만든 상담 글로 가고, 글을 못 찾으면 상
   try {
     const html = renderThread(payload);
     assert.match(html, /상담 요청을 만들었어요/);
+    assert.match(html, /하늘 내용 상담도 받고 싶어요\./);
+    assert.match(html, />상담 글 보기</);
     assert.match(html, /href="\/teacher\/inbox\/card-2"/);
     assert.doesNotMatch(html, /상담으로 이어 가기/);
   } finally { globalThis.__made = undefined; }
   assert.match(renderThread(payload), /href="\/teacher\/consults\/request-2"/);
+});
+
+test('보낸 글은 결과를 다시 말하지 않고 자료만 남겨요', () => {
+  const sent = reply(); sent.card.status = 'sent'; sent.request.status = 'completed'; sent.card.draft.text = '보낸 답장';
+  sent.evidence = [{ document_id: 'd', title: '가정통신문', location: '1쪽' }];
+  const html = renderThread(sent);
+  assert.doesNotMatch(html, /class="onsay"|보호자에게 보낸 글이에요/);
+  assert.match(html, /원 자료 1개를 보고 쓴 초안이에요/);
+  assert.equal(html.match(/처리가 끝난 글이에요/g).length, 1);
+  const no = reply(); no.card.status = 'rejected';
+  assert.match(renderThread(no), /진행하지 않기로 한 글이에요/);
+});
+
+test('말풍선에는 할 일과 까닭만 두고, 막힌 까닭과 AI 메모는 남겨요', () => {
+  const bad = reply(); bad.card.draft.text = '초안'; bad.card.check_result = { passed: false, issues: [{ field: 'text', problem: '자료에 없는 시간이 적혀 있어요.' }] };
+  const html = renderThread(bad);
+  assert.match(html, /고쳐 쓴 답장만 보낼 수 있어요/);
+  assert.match(html, /자료에 없는 시간이 적혀 있어요/);
+  assert.doesNotMatch(html, /아래 입력창/);
+  bad.card.check_result.issues = [];
+  assert.match(renderThread(bad), /검사를 통과하지 못한 초안이에요/);
+  const memo = reply(); memo.card.draft.teacher_note = '준비물은 도시락이에요.';
+  assert.match(renderThread(memo), /확인 전이에요\. 보호자에게는 보이지 않아요/);
 });

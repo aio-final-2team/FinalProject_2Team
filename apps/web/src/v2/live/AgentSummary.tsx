@@ -87,7 +87,7 @@ export function AgentSummary() {
   const asks = [...new Map([...mixes, ...judges, ...open.filter((c) => byCard.has(c.id) && c.kind !== "daily_note" && c.kind !== "director_report" && !c.is_urgent)].map((c) => [c.id, c])).values()];
   const askLine = (c: Card) => {
     const r = byCard.get(c.id), what = TYPE[c.request_type ?? ""] ?? "글", mix = mixed.byCard.get(c.id);
-    if (mix && !r && !judges.some((j) => j.id === c.id)) return reviewLine(mix[0]);
+    if (mix && !r && !judges.some((j) => j.id === c.id)) return reviewLine(mix[0], c.request_type);
     return named(c.child_name, judges.some((j) => j.id === c.id) ? `${what}, 긴급인지 정하기` : c.kind === "consult_slots" ? "상담 시간, 확인하고 정하기" : r && replyCard(r) && !inboxReply(r) ? `${what}, AI가 답장을 못 썼어요` : `${what}, 답장 판단하기`);
   };
   const checking = new Set(review.data?.map((r) => r.target.card_id)); /* AI가 다시 점검하고 있는 글도 아직 보낼 수 없다 */

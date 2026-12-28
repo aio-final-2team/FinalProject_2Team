@@ -16,7 +16,7 @@ import { useNotifications } from "@/api/notifications";
 import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsults, useEditNote, useRecordingStatus, useUploadRecording, askMedia, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
-import { AiNote, Fail, LoadFail, LoadFailLine, OnLine, OnState } from "./OnState";
+import { Fail, LoadFail, LoadFailLine, OnLine, OnSay, OnState } from "./OnState";
 import { ListRow } from "./ListRow";
 import { dayWord, hm, ymd } from "./when";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -769,13 +769,11 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
   const ta = { className: "field", style: { width: "100%", borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.5, background: "transparent", resize: "vertical" as const } };
   return (
     <>
-      <AiNote who={NOTE_AGENT}>
-        <p className="ask">{n.content ? "기록 초안을 확인하고 확정해 주세요" : "받아쓴 글을 보고 기록을 직접 적어 주세요"}</p>
-        {base.sensitive_mentions.length > 0 && <p className="l2 w">조심해서 다룰 말이 {base.sensitive_mentions.length}개 있어요. 아래에서 확인해 주세요.</p>}
-        {n.content && n.failure_reason && <p className="l2 w" role="status">{n.failure_reason}</p>}
-        {n.ai_original?.partly_hidden && <p className="l2 w">AI에게 시키는 말처럼 보이는 문장은 빼고 요약했어요. 받아쓴 글에서 빠진 내용이 없는지 확인해 주세요.</p>}
-        <p className="l2 hint">{n.content ? "올린 녹음을 받아써서 만든 초안이에요. 고친 뒤 확정을 누르면 기록으로 남아요." : "받아쓰기만 됐고 요약은 만들지 못했어요. 요약을 적고 확정을 누르면 기록으로 남아요."}</p>
-      </AiNote>
+      <OnSay say={n.content ? "기록 초안을 확인하고 확정해 주세요." : "받아쓰기만 됐고 요약은 만들지 못했어요. 받아쓴 글을 보고 기록을 직접 적어 주세요."}>
+        {base.sensitive_mentions.length > 0 && <p className="say">조심해서 다룰 말이 {base.sensitive_mentions.length}개 있어요. 아래에서 확인해 주세요.</p>}
+        {n.content && n.failure_reason && <p className="say" role="status">{n.failure_reason}</p>}
+        {n.ai_original?.partly_hidden && <p className="say">AI에게 시키는 말처럼 보이는 문장은 빼고 요약했어요. 받아쓴 글에서 빠진 내용이 없는지 확인해 주세요.</p>}
+      </OnSay>
       {n.ai_original?.transcript && (
         <details className="card" open={!n.content} style={{ gap: 8 }}>
           <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 15, minHeight: 32 }}>받아쓴 글 보기</summary>
@@ -783,6 +781,7 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
         </details>
       )}
       <section className="card" style={{ gap: 14 }}>
+        {n.content && <p className="row" style={{ margin: 0, fontWeight: 700 }}>상담 기록 초안<span className="ag">{NOTE_AGENT}</span></p>}
         <F label="요약"><textarea {...ta} rows={4} maxLength={MAX_SUMMARY} value={summary} onChange={(e) => setSummary(e.target.value)} /></F>
         <F label="보호자 걱정 (한 줄에 하나)"><textarea {...ta} rows={3} value={concerns} onChange={(e) => setConcerns(e.target.value)} /></F>
         <ActionRows rows={actions} onChange={setActions} ta={ta} />
