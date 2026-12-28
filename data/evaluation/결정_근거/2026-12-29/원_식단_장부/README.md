@@ -20,7 +20,7 @@ python "$F/probe.py" --prepare-old 9c3c24f39 --old "$F/old"
 (cd "$F" && sha256sum -c FREEZE.sha256)
 ```
 
-앱 코드가 있는 최상위에서 실행해요. 아래 예의 /probe에 이 폴더와 준비한 old 폴더를 함께 연결해요. 결과는 새 파일에 써요. 실제 모델을 부르지 않고 입력과 순서만 점검할 때는 --offline을 붙여요.
+앱 코드가 있는 최상위에서 실행해요. 앱 이미지에서 돌릴 때는 `tools/public_apis`와 `data/external/law_topics.json`도 함께 넣어요. 자료 모듈이 불러와서 없으면 시작하지 못해요. 아래 예의 /probe에 이 폴더와 준비한 old 폴더를 함께 연결해요. 결과는 새 파일에 써요. 실제 모델을 부르지 않고 입력과 순서만 점검할 때는 --offline을 붙여요.
 
 ```sh
 python /probe/probe.py --old /probe/old --new-ref 1371d812e --out /probe/result.json --rounds 3
