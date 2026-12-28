@@ -68,6 +68,7 @@ def test_move_card_has_real_ids_and_both_values(monkeypatch):
     ((LIST, [move(["e2"], "2027-01-22")]), "teacher", "‘참관 수업’ 일정은 2027년 1월 22일 (금)에 이미 하나 있어요. 원 일정에서 확인해 주세요."),
     ((LIST, [move(["e4"], "2027-01-04")]), "teacher", "쉬는 날은 원장님만 정할 수 있어요."),
     (([("set_closed_day", {"date": "2027-01-04"})],), "teacher", "쉬는 날은 원장님만 정할 수 있어요."),
+    (([("set_closed_day", {"refs": ["e1"], "cancel": "yes"})],), "teacher", "쉬는 날은 원장님만 정할 수 있어요."),
     (([("add_event", {"title": "견학"})],), "teacher", "‘견학’ 날짜는 몇 월 며칠인가요?"),
     ((FIND, [("add_event", {"title": "견학", "date": "2027-01-20"})]), "teacher",
      "이 일정이 적힌 자료가 없어서 넣을 수 없어요. 통신문을 먼저 올려 주세요."),

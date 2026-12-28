@@ -59,6 +59,11 @@ class ScheduleOffers(Offers):
                       "kind": "; ".join(f"{key}={label}" for key, label in BUSY.items()) + ". 말하지 않았으면 other"}},
         ]
 
+    def call(self, name, args):
+        if name == "set_closed_day" and self.role not in CLOSED_DAY_ROLES:  # 무엇을 적었든 못 하는 일이라 값은 보지 않아요
+            return self.ask(ONLY_DIRECTOR)
+        return super().call(name, args)
+
     def events_to_change(self, args=None):
         rows = self._all()
         if len(rows) > MAX_LISTED:  # 많으면 오늘과 가까운 일정부터예요
@@ -192,8 +197,6 @@ class ScheduleOffers(Offers):
         return self._change(event, start, end, closed)
 
     def set_closed_day(self, args):
-        if self.role not in CLOSED_DAY_ROLES:
-            return self.ask(ONLY_DIRECTOR)
         cancel = str(args["cancel"]).lower() in ("yes", "true")
         if not self.seen & ({"events_to_change"} if cancel else {"events_to_change", "documents"}):
             return self.events_to_change()
