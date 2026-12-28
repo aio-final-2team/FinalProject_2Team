@@ -284,8 +284,8 @@ def closed_day_guard(payload: dict, note: dict) -> dict:
     for line in note["content"]["items"]:
         if line["key"] not in ("day", "child", "supplies"):
             continue
-        closed_date = next((resolve(match.group(), base) for match in RELATIVE.finditer(line["value"])
-                            if not school_day(resolve(match.group(), base), spans)), None)
+        closed_date = next((when for match in RELATIVE.finditer(line["value"])
+                            if (when := resolve(match.group(), base)) > base and not school_day(when, spans)), None)
         if closed_date is None:
             continue
         if any(c["kind"] == "date_check" and c["item_key"] == line["key"]

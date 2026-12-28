@@ -1144,3 +1144,10 @@ def test_closed_day_guard_uses_each_relative_date_not_request_words():
                 "open_checks": [], "end": "done"}
     closed_day_guard({"note_date": "2027-01-05", "next_school_day": "2027-01-06"}, ordinary)
     assert ordinary["open_checks"] == []
+
+
+def test_closed_day_guard_ignores_yesterday_even_when_closed():
+    note = {"content": {"items": [{"key": "child", "value": "어제 가족과 나들이했어요"}]},
+            "open_checks": [], "end": "done"}
+    closed_day_guard({"note_date": "2027-01-11", "closed_spans": [("2027-01-10", "2027-01-10")]}, note)
+    assert note["open_checks"] == []
