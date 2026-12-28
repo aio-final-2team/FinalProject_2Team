@@ -62,8 +62,8 @@ export default function FeedV2() {
       <header className="top">
         <h1 className="ttl">피드</h1>
         <div className="row" style={{ display: "flex", gap: 8 }}>
-          {(tab === "class" || tab === "org") && (
-            <button type="button" className="iconbtn" aria-label={tab === "class" ? `${room}에 글쓰기` : "원 소식에 글쓰기"} onClick={() => setCompose(true)} disabled={tab === "class" ? !classLane : !orgLane}>{Pen}</button>
+          {tab === "class" && (
+            <button type="button" className="iconbtn" aria-label={`${room}에 글쓰기`} onClick={() => setCompose(true)} disabled={!classLane}>{Pen}</button>
           )}
           <Link className="iconbtn" to="/parent/child" aria-label={`${name} 앨범${today ? `, 오늘 새 사진 ${today}장` : ""}`}>{Ic.feed}{today > 0 && <span className="dot" />}</Link>
         </div>
@@ -85,7 +85,7 @@ export default function FeedV2() {
       </main>
 
       {compose && (
-        <ComposeV2 lane={tab === "class" ? classLane : orgLane} laneLabel={tab === "class" ? `${room} 소식` : "원 소식"} kids={kids} onClose={() => setCompose(false)} />
+        <ComposeV2 lane={classLane} laneLabel={`${room} 소식`} kids={kids} onClose={() => setCompose(false)} />
       )}
     </>
   );
