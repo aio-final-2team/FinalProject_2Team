@@ -5,9 +5,12 @@ from collections import defaultdict
 from datetime import date, timedelta
 from time import monotonic
 
+from pydantic import ValidationError
+
 from agents import menu_book
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
+from agents.llm import ModelError
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import school_day
 
@@ -212,7 +215,8 @@ def check(data, positions, reading, closed=(), left=()):
     return rows or [marker("unread", "식단 확인")]
 
 
-MAX_LINES, MAX_CHARS = 1500, 48000
+# 한 번에 읽는 양. 길게 보내면 수백 줄 안내에 섞인 한 끼를 건너뛴다.
+MAX_LINES, MAX_CHARS, MAX_LINE = 300, 12000, 48000
 
 
 def batches(data):
@@ -224,14 +228,15 @@ def batches(data):
     batch, header, cells, length = title.copy(), [], 0, 0
     for pair in lines[len(title):]:
         _, line = pair
-        if len(line) > MAX_CHARS:
+        if len(line) > MAX_LINE:
             raise ValueError("한 줄이 너무 길어요")
         tabular = line.strip().startswith("|")
         if not tabular:
             header, cells = [], 0
         if tabular and cells < 2:
             header.append(pair)
-        if len(batch) >= MAX_LINES or length + len(line) > MAX_CHARS or (tabular and cells >= 12):
+        if len(batch) > len(title) and (len(batch) >= MAX_LINES or length + len(line) > MAX_CHARS
+                                        or (tabular and cells >= 12)):
             yield _part(data, batch)
             batch = title + [p for p in header if p != pair]
             cells, length = len(header), sum(len(s) for _, s in batch)
@@ -247,24 +252,34 @@ def _part(data, lines):
     return dict(data, lines=lines, date_refs=[ref for ref in data["date_refs"] if ref[1] in indices])
 
 
+def _reading(part, model, stats, until):
+    """칸 하나의 꼴 때문에 자료 한 판을 버리지 않는다. 어긋난 칸을 알려 주고 한 번만 더 묻는다."""
+    problems = ()
+    while True:
+        before = monotonic()
+        if before > until:
+            raise TimeoutError("식단 읽기 시간 초과")
+        try:
+            return menu_book.read(part, model=model, problems=problems)
+        except (ValidationError, ModelError) as error:
+            if problems or not (problems := menu_book.misshapen(error)):
+                raise
+            stats["reasked"] += 1
+        finally:
+            stats["seconds"].append(round(monotonic() - before, 3))
+
+
 def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None):
     data, positions, left = source(title, start, chunks, names)
     parts = list(batches(data))
     if len(parts) > 32 or not (parts or left):  # 문단이 모두 빠졌으면 그 날짜라도 사람에게 남긴다
         raise ValueError("자료 확인 필요")
-    if stats is not None:
-        stats.update(chars=sum(len(v) for _, v in data["lines"]), lines=len(data["lines"]),
-                     parts=len(parts), skipped=len(left), seconds=[])
-    readings, started = [], monotonic()
-    for part in parts:
-        if monotonic() - started > 220:
-            raise TimeoutError("식단 읽기 시간 초과")
-        before = monotonic()
-        try:
-            readings.append(menu_book.read(part, model=model))
-        finally:
-            if stats is not None:
-                stats["seconds"].append(round(monotonic() - before, 3))
+    stats = {} if stats is None else stats
+    stats.update(chars=sum(len(v) for _, v in data["lines"]), lines=len(data["lines"]),
+                 parts=len(parts), skipped=len(left), seconds=[], reasked=0)
+    # 배정을 쥔 5분 안에 끝낸다. 부르기 하나는 끊겨서 다시 하는 것까지 길어야 138초다.
+    until = monotonic() + 160
+    readings = [_reading(part, model, stats, until) for part in parts]
     # 날짜 누락·반복 기간과 아래쪽 번호 풀이는 모든 조각을 읽은 뒤 한 번만 대조한다.
     combined = menu_book.Reading.model_construct(
         **{field: [value for reading in readings for value in getattr(reading, field)]

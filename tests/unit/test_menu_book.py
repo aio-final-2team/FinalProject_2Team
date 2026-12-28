@@ -3,6 +3,7 @@
 import json
 from datetime import date
 
+from agents.llm import ModelError
 from app.modules.documents.menu_check import extract, source
 
 MON = date(2026, 12, 14)
@@ -53,6 +54,39 @@ def test_date_shaped_marks_and_week_names_leave_no_work():
     row = read(body, line=3, foods=[["쌀밥", ""], ["미역국", "(5.6.13)"]])
     assert [r["status"] for r in row] == ["pending"] and row[0]["dishes"][1]["numbers"] == [5, 6, 13]
     assert read(body, line=3, foods=[["쌀밥", ""]])[1]["evidence"]["unused"][0]["token"] == "5.6"
+
+
+def test_misshapen_answer_is_asked_once_more_with_the_wrong_cells():
+    good = dict(kinds=["menu"], rows=[dict(day="2026-12-14", when="12/14", label="점심", meal="점심", line=3,
+                foods=[["백김치", "9"]])], periods=[], other_dates=[], legend=[])
+    bad = dict(good, rows=[dict(good["rows"][0], day="월")])
+
+    class Model:
+        def __init__(self, *answers):
+            self.answers, self.sent = list(answers), []
+
+        def json(self, system, user):
+            self.sent.append(json.loads(user))
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    def run(*answers):
+        model, stats = Model(*answers), {}
+        try:
+            rows = extract("[TEST] 소식", MON, [(5, TABLE)], model=model, stats=stats)
+        except (ValueError, ModelError):
+            rows = None
+        return rows, model.sent, stats["reasked"]
+
+    for first in (bad, ModelError("JSON이 아닌 답", format=True)):
+        rows, sent, again = run(first, good)
+        assert rows[0]["dishes"][0]["name"] == "백김치" and again == 1
+        assert "format_errors" not in sent[0] and sent[1]["lines"] == sent[0]["lines"]
+    assert run(bad, good)[1][1]["format_errors"][0][0] == "rows.0.day"
+    assert run(bad, bad, good)[0] is None  # 두 번 어긋나면 사람이 확인한다
+    assert run(ModelError("APIConnectionError"), good)[2] == 0  # 끊김은 부르는 입구가 이미 다시 했다
 
 
 def test_no_menu_and_masked():
