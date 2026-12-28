@@ -10,7 +10,6 @@ import { useNotes as useClassNotes } from "@/api/notes";
 import { CorrectSheet } from "@/features/notes/CorrectSheet";
 import { COMMON_KEYS, type DailyNote, type NoteReply } from "@/domain/notes";
 import { dayLong, Face, thisWeek, useClassId, useKids } from "./media";
-import { AddAfterSend } from "./RevisionV2";
 import { PAGE, SPAN, daysBefore, spanOf } from "./pastDays";
 import { hm, mdText } from "./when";
 
@@ -83,12 +82,17 @@ function DeliveryBand({ inputId }: { inputId: string }) {
   if (!q.data) return null;
   const { failed_count: failed, pending_count: pending, retryable_count: can } = q.data;
   if (!failed && !pending && !msg) return null;
+  if (!failed) return (
+    <p className="fn num" role="status" aria-label="앱 알림 발송 결과" style={{ padding: "2px 4px" }}>
+      {msg || `앱 알림 ${pending}명 처리 중`}
+    </p>
+  );
   return (
     <section className="card" aria-label="앱 알림 발송 결과" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 10, alignItems: "center" }}>
         <div className="f1" style={{ minWidth: 0 }} role="status">
-          <p className="hl">{failed ? `앱 알림이 안 간 보호자 ${failed}명` : pending ? `앱 알림 보내는 중 ${pending}명` : "앱 알림을 모두 보냈어요"}</p>
-          <p className="fn" style={{ marginTop: 2 }}>{msg || (failed ? (can ? "알림장은 앱에 들어가 있어요. 알림만 다시 보낼 수 있어요." : "지금은 다시 보낼 수 없어요. 보호자께 직접 알려 주세요.") : "끝나면 여기에서 결과를 알려 드려요.")}</p>
+          <p className="hl">앱 알림이 안 간 보호자 {failed}명</p>
+          <p className="fn" style={{ marginTop: 2 }}>{msg || (can ? "알림장은 앱에 들어가 있어요. 알림만 다시 보낼 수 있어요." : "지금은 다시 보낼 수 없어요. 보호자께 직접 알려 주세요.")}</p>
         </div>
         {failed > 0 && can > 0 && <button type="button" className="btn pri sm" style={{ flex: "none" }} disabled={retry.isPending} onClick={() => { setMsg(""); retry.mutate(); }}>{retry.isPending ? "보내는 중" : "다시 보내기"}</button>}
       </div>
@@ -105,7 +109,6 @@ export function SentList() {
   const kids = useKids();
   const [f, setF] = useState<"all" | "reply" | "unsent">("all");
   const [find, setFind] = useState("");
-  const [adding, setAdding] = useState(false);
   const list = notes.data ?? [];
   const sent = list.filter((n) => n.sent_at).length;
   const replied = list.filter((n) => (n.replies?.length ?? 0) > 0).length;
@@ -118,26 +121,16 @@ export function SentList() {
     .sort((a, b) => Number((b.replies?.length ?? 0) > 0) - Number((a.replies?.length ?? 0) > 0) || Number(!!a.sent_at) - Number(!!b.sent_at));
   return (
     <>
-      <Head back="보낸 알림장" to={`/teacher/notes/past${past ?? ""}`} title={`${dayLong(date).replace(/ [월화수목금토일]요일$/, "")} 알림장`} sub={replied ? `보호자 답장 ${replied}` : ""} />
+      <Head back="보낸 알림장" to={`/teacher/notes/past${past ?? ""}`} title={`${dayLong(date).replace(/ [월화수목금토일]요일$/, "")} 알림장`} sub={[sent ? `${sent}명에게 보냄` : "", replied ? `답장 온 아이 ${replied}명` : ""].filter(Boolean).join(" · ")} />
       <main className="main">
         {!!sentCount && <p className="hl" role="status">알림장을 {sentCount}명에게 보냈어요</p>}
-        {date === today && sent > 0 && (
-          <button type="button" className="card" onClick={() => setAdding(true)} style={{ width: "100%", textAlign: "left", padding: "12px 14px", display: "flex", flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <div className="f1" style={{ minWidth: 0 }}>
-              <p className="t" style={{ fontSize: 15 }}>보낸 뒤 활동 더하기</p>
-              <p className="m" style={{ marginTop: 2 }}>보낸 알림장 뒤에 더한 활동을 붙여요. 확인하기 전까지 보낸 알림장은 그대로예요.</p>
-            </div>
-            <span className="chev"><Chev /></span>
-          </button>
-        )}
-        {adding && <AddAfterSend date={date} onClose={() => setAdding(false)} />}
         {deliveryInput && <DeliveryBand inputId={deliveryInput} />}
         {notes.isError && !notes.data ? (
           <LoadFail title="알림장을 불러오지 못했어요" onRetry={() => void notes.refetch()} />
         ) : !notes.isLoading && list.length === 0 && <p className="cap">이 날 알림장이 없어요</p>}
         {common && (common.content.items.length > 0 || !!common.photos?.length) && (
           <>
-            <p className="gt" style={{ fontSize: 16 }}>모든 가정에 공통으로 보낸 내용</p>
+            <p className="gt" style={{ fontSize: 16 }}>반 공통 내용</p>
             <NotePreview note={common} />
           </>
         )}
