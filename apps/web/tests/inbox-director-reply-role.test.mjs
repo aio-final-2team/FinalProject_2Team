@@ -50,7 +50,7 @@ const { CardDetail, ThreadV2 } = await fixture(`
   '@/v2/live/media': `export const EvidenceChips = () => null;`,
   '@/v2/live/OnState': `export const OnSay = ({ say, children }) => <section className="onsay"><p>{say}</p>{children}</section>; export const OnCard = ({ title, agent, children }) => <div>{title}<span>{agent}</span>{children}</div>; export const Facts = ({ rows }) => <dl>{rows.flat().join(' ')}</dl>; export const OnState = () => null; export const Who = () => null; export const LoadFail = () => null; export const Fail = ({ children }) => <p>{children}</p>;`,
   '@/v2/live/ThreadActions': `export const MoreMenu = () => null; export const ReasonSheet = () => null; export const dayText = () => ''; export const submitAction = () => {};`,
-  '@/features/reviews/ReviewsPage': `export const reasonText = () => ''; export const original = () => null;`,
+  '@/features/reviews/ReviewsPage': `export const holdMessages = () => []; export const reasonText = () => ''; export const original = () => null;`,
 });
 
 const detail = ({ assigneeId = 'director-1', assigneeRole = 'director', risk = 'normal' } = {}) => ({
