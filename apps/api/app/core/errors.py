@@ -25,6 +25,7 @@ DEFAULT_MESSAGES = {
     "REASON_REQUIRED": "학부모 확인 전에 끝내려면 마무리한 방법을 적어 주세요.",
     "SLOT_TAKEN": "그 시간은 다른 상담이 확정됐거나 다른 보호자가 고르고 있어요.",
     "SLOT_PAST": "이미 시작한 시간이에요. 다른 시간을 골라 주세요.",
+    "EVENT_CHANGED": "그사이 바뀌었어요. 지금 일정을 확인해 주세요.",
     "SLOT_NOT_CHOSEN": "학부모가 고르지 않은 시간이에요.",
     "NOTE_BATCH_BLOCKED": "확인이 안 끝난 알림장이 있어요.",
     "VALIDATION_FAILED": "입력한 값을 다시 확인해 주세요.",

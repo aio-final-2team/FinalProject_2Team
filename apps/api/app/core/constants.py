@@ -34,6 +34,7 @@ NOTIFICATION_TITLES = {
     "consultation_cancelled": "상담이 취소됐어요",
     "consultation_starting": "곧 상담이 시작돼요", "class_photo_published": "우리 아이 사진이 왔어요",
     "join_approved": "아이와 연결됐어요", "care_handled": "원장님이 요청을 처리했어요",
+    "care_undone": "선생님이 완료를 되돌렸어요",
 }
 # 위험 알림 kind는 계약이라 이름에 complaint가 남아 있어요. 사람이 보는 제목만 요청 유형에 맞춰요.
 RISK_NOTICE_TYPE_NAMES = {"inquiry": "문의", "consultation": "상담", "complaint": "민원"}
@@ -50,6 +51,12 @@ def notification_title(kind, request_type=None):
 def care_report_body(request_type, urgent):
     name = "투약" if request_type == "medication" else "귀가"
     return f"{name} 요청에 {'긴급한' if urgent else '원장님이 볼'} 내용이 있어요. {'먼저 ' if urgent else ''}확인해 주세요."
+
+
+def care_undone_body(request_type, reason_text):
+    """선생님이 잘못 누른 완료를 되돌렸을 때 요청한 보호자에게 가는 글이에요. 아직 끝나지 않았다는 것을 먼저 적어요."""
+    name, before = ("투약", "투약 전") if request_type == "medication" else ("하원", "하원 전")
+    return f"선생님이 {name} 완료를 되돌렸어요. 아직 {before}이에요. 이유: {reason_text}"
 
 
 def korean_when(at):

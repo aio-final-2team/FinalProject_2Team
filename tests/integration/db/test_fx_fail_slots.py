@@ -113,9 +113,9 @@ def test_two_distinct_dates_keep_separate_real_candidates(seeded_db, monkeypatch
     second = f"{later}에도 별도 상담을 신청합니다."
     rid = request(seeded_db, first, second, kind="consultation")
 
-    def read_preference(body, now):
-        assert body == f"{first} {second}"
-        return slots.checked_preference(dict(date_from=str(day), date_to=str(later)))
+    def read_preference(body, now, fallback=None):
+        wished = str({first: day, second: later}[body.strip()])
+        return slots.checked_preference(dict(date_from=wished, date_to=wished))
 
     monkeypatch.setattr(slots, "read_preference", read_preference)
     run(seeded_db, rid, split(first, second, kind="consultation"))

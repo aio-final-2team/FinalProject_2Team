@@ -5,7 +5,8 @@ from sqlalchemy import text
 from app.api.labels import parent_label
 from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
-                                care_report_body, consultation_booking_body, notification_title, rejection_body)
+                                care_report_body, care_undone_body, consultation_booking_body, notification_title,
+                                rejection_body)
 from app.core.schedule import IMMEDIATE_KINDS, deliver_after
 from app.modules.notifications import audit
 
@@ -135,6 +136,10 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, req, recipient, "cancelled")
         elif event["detail"].get("care_decision") == "reject":
             enqueue(connection, event, req, req["requester_id"], "care_rejected", event["detail"]["reason_text"])
+        elif event["detail"].get("care_decision") == "undo":
+            # 완료 알림을 받은 보호자가 약을 먹었거나 아이가 인계된 줄 알지 않게 바로 알려요.
+            enqueue(connection, event, req, req["requester_id"], "care_undone",
+                    care_undone_body(req["type"], event["detail"]["reason_text"]))
         elif event["detail"].get("unregistered_pickup"):
             director = connection.scalar(text(
                 "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),

@@ -51,6 +51,7 @@ def p():
     ports.reply.draft_answer.side_effect = lambda e, i, rows: RoleResult(i, (
         CardDraft("reply_draft", i.work_type, {"text": " [TEST] ", "no_evidence": not rows}),))
     ports.schedule.consult_slots.return_value = [{"id": 1}]
+    ports.schedule.read_wish.side_effect = lambda *args: args[-1]  # AI가 없을 때처럼 규칙으로 읽은 값을 쓴다.
     return ports
 
 

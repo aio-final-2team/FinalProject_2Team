@@ -317,7 +317,7 @@ CREATE TABLE documents (
     content_sha256  text NOT NULL,
     is_virtual      boolean NOT NULL DEFAULT true,
     created_at      timestamptz NOT NULL DEFAULT now(),
-    display_title   text,                  -- 모든 화면에 보일 공통 제목(0071). 0071 전에 올린 자료는 NULL
+    display_title   text,                  -- 모든 화면에 보일 공통 제목(0072). 0072 전에 올린 자료는 NULL
     FOREIGN KEY (uploaded_by, org_id) REFERENCES users(id, org_id),
     FOREIGN KEY (supersedes_id, org_id) REFERENCES documents(id, org_id),
     UNIQUE (org_id, content_sha256),
@@ -808,7 +808,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed','consultation_starting','class_photo_published','join_approved','care_handled')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed','consultation_starting','class_photo_published','join_approved','care_handled','care_undone')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감

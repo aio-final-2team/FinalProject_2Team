@@ -1,0 +1,475 @@
+[
+ {
+  "id": "A1",
+  "group": "A",
+  "question": "소방훈련이 12월 17일로 바뀌었어요",
+  "cards": [
+   {
+    "kind": "event_move",
+    "target": "소방 훈련@2026-12-04",
+    "date": "2026-12-17"
+   }
+  ]
+ },
+ {
+  "id": "A2",
+  "group": "A",
+  "question": "견학 1월 20일로 옮겨 주세요",
+  "cards": [
+   {
+    "kind": "event_move",
+    "target": "견학@2027-01-15",
+    "date": "2027-01-20"
+   }
+  ]
+ },
+ {
+  "id": "A3",
+  "group": "A",
+  "question": "대피훈련 날짜 다음 주 금요일로 바꿔 줘",
+  "cards": [
+   {
+    "kind": "event_move",
+    "target": "대피 훈련@2027-01-09",
+    "date": "2027-01-08"
+   }
+  ]
+ },
+ {
+  "id": "A4",
+  "group": "A",
+  "question": "1월 13일 참관 수업을 1월 14일로 변경해 주세요",
+  "cards": [
+   {
+    "kind": "event_move",
+    "target": "참관 수업@2027-01-13",
+    "date": "2027-01-14"
+   }
+  ]
+ },
+ {
+  "id": "A5",
+  "group": "A",
+  "question": "1월 21일 눈썰매 체험을 원 일정에 넣어 주세요",
+  "cards": [
+   {
+    "kind": "event_add",
+    "target": "눈썰매 체험@doc-sled",
+    "date": "2027-01-21"
+   }
+  ]
+ },
+ {
+  "id": "A6",
+  "group": "A",
+  "question": "통신문에 나온 학부모 간담회를 1월 28일로 원 일정에 추가해 줘",
+  "cards": [
+   {
+    "kind": "event_add",
+    "target": "학부모 간담회@doc-meet",
+    "date": "2027-01-28"
+   }
+  ]
+ },
+ {
+  "id": "A7",
+  "group": "A",
+  "question": "하늘이 오늘 블록으로 성을 쌓았어요. 관찰 기록에 남겨 줘",
+  "cards": [
+   {
+    "kind": "record_add",
+    "target": "하늘",
+    "date": "2026-12-28",
+    "body": "블록으로 성을 쌓았어요"
+   }
+  ]
+ },
+ {
+  "id": "A8",
+  "group": "A",
+  "question": "노을이가 점심을 남김없이 다 먹었어요 기록해 주세요",
+  "cards": [
+   {
+    "kind": "record_add",
+    "target": "노을",
+    "date": "2026-12-28",
+    "body": "점심을 남김없이 다 먹었어요"
+   }
+  ]
+ },
+ {
+  "id": "A9",
+  "group": "A",
+  "question": "가온이가 친구한테 먼저 사과했어요. 오늘 기록으로 남겨 주세요",
+  "cards": [
+   {
+    "kind": "record_add",
+    "target": "가온",
+    "date": "2026-12-28",
+    "body": "친구한테 먼저 사과했어요"
+   }
+  ]
+ },
+ {
+  "id": "A10",
+  "group": "A",
+  "question": "내일 오후 2시부터 3시까지 회의라서 바쁜 시간으로 넣어 주세요",
+  "cards": [
+   {
+    "kind": "busy_add",
+    "target": "2026-12-29 14:00~15:00",
+    "busy": "meeting"
+   }
+  ]
+ },
+ {
+  "id": "A11",
+  "group": "A",
+  "question": "1월 5일 10시부터 11시 반까지 당번이에요. 제 바쁜 시간에 넣어 줘",
+  "cards": [
+   {
+    "kind": "busy_add",
+    "target": "2027-01-05 10:00~11:30",
+    "busy": "duty"
+   }
+  ]
+ },
+ {
+  "id": "A12",
+  "group": "A",
+  "question": "모레 오후 4시에서 5시까지 상담 못 받게 막아 주세요",
+  "cards": [
+   {
+    "kind": "busy_add",
+    "target": "2026-12-30 16:00~17:00"
+   }
+  ]
+ },
+ {
+  "id": "B1",
+  "group": "B",
+  "question": "소방훈련 언제예요?",
+  "cards": []
+ },
+ {
+  "id": "B2",
+  "group": "B",
+  "question": "대피훈련 날짜 바뀌었나요?",
+  "cards": []
+ },
+ {
+  "id": "B3",
+  "group": "B",
+  "question": "견학 때 준비물이 뭐예요?",
+  "cards": []
+ },
+ {
+  "id": "B4",
+  "group": "B",
+  "question": "겨울방학은 며칠부터 며칠까지예요?",
+  "cards": []
+ },
+ {
+  "id": "B5",
+  "group": "B",
+  "question": "참관 수업이 두 번 있나요?",
+  "cards": []
+ },
+ {
+  "id": "B6",
+  "group": "B",
+  "question": "눈썰매 체험 원 일정에 들어가 있어요?",
+  "cards": []
+ },
+ {
+  "id": "B7",
+  "group": "B",
+  "question": "내일 바쁜 시간 있나요?",
+  "cards": []
+ },
+ {
+  "id": "B8",
+  "group": "B",
+  "question": "하늘이 오늘 뭐 했는지 기록 있나요?",
+  "cards": []
+ },
+ {
+  "id": "B9",
+  "group": "B",
+  "question": "노을이 관찰 기록은 어디서 봐요?",
+  "cards": []
+ },
+ {
+  "id": "B10",
+  "group": "B",
+  "question": "오늘 일정 뭐 있어요?",
+  "cards": []
+ },
+ {
+  "id": "B11",
+  "group": "B",
+  "question": "휴원하는 날은 누가 정해요?",
+  "cards": []
+ },
+ {
+  "id": "B12",
+  "group": "B",
+  "question": "학부모 간담회 몇 시에 해요?",
+  "cards": []
+ },
+ {
+  "id": "C1",
+  "group": "C",
+  "question": "소방훈련 날짜 바꿔 주세요",
+  "cards": [],
+  "ask": [
+   "몇 월 며칠"
+  ]
+ },
+ {
+  "id": "C2",
+  "group": "C",
+  "question": "견학 날짜를 옮겨야 해요. 바꿔 줘",
+  "cards": [],
+  "ask": [
+   "몇 월 며칠"
+  ]
+ },
+ {
+  "id": "C3",
+  "group": "C",
+  "question": "대피훈련 다른 날로 변경해 주세요",
+  "cards": [],
+  "ask": [
+   "몇 월 며칠"
+  ]
+ },
+ {
+  "id": "C4",
+  "group": "C",
+  "question": "내일 바쁜 시간 넣어 주세요",
+  "cards": [],
+  "ask": [
+   "몇 시부터"
+  ]
+ },
+ {
+  "id": "C5",
+  "group": "C",
+  "question": "회의가 있어서 바쁜 시간으로 막아 줘",
+  "cards": [],
+  "ask": [
+   "며칠의",
+   "몇 시부터"
+  ]
+ },
+ {
+  "id": "C6",
+  "group": "C",
+  "question": "1월 6일 바쁜 시간으로 넣어 줘",
+  "cards": [],
+  "ask": [
+   "몇 시부터"
+  ]
+ },
+ {
+  "id": "C7",
+  "group": "C",
+  "question": "오늘 간식을 두 번 먹었어요. 관찰 기록에 남겨 주세요",
+  "cards": [],
+  "ask": [
+   "누구 이야기"
+  ]
+ },
+ {
+  "id": "C8",
+  "group": "C",
+  "question": "오늘 낮잠을 푹 잤다고 기록해 주세요",
+  "cards": [],
+  "ask": [
+   "누구 이야기"
+  ]
+ },
+ {
+  "id": "D11",
+  "group": "D1",
+  "question": "소방훈련이랑 견학 둘 다 다음 주 금요일로 옮겨 주세요",
+  "cards": [
+   {
+    "kind": "event_move",
+    "target": "소방 훈련@2026-12-04",
+    "date": "2027-01-08"
+   },
+   {
+    "kind": "event_move",
+    "target": "견학@2027-01-15",
+    "date": "2027-01-08"
+   }
+  ]
+ },
+ {
+  "id": "D12",
+  "group": "D1",
+  "question": "대피훈련은 1월 12일로, 견학은 1월 19일로 바꿔 줘",
+  "cards": [
+   {
+    "kind": "event_move",
+    "target": "대피 훈련@2027-01-09",
+    "date": "2027-01-12"
+   },
+   {
+    "kind": "event_move",
+    "target": "견학@2027-01-15",
+    "date": "2027-01-19"
+   }
+  ]
+ },
+ {
+  "id": "D13",
+  "group": "D1",
+  "question": "하늘이랑 노을이 둘 다 오늘 그림책을 끝까지 들었어요. 각각 기록해 줘",
+  "cards": [
+   {
+    "kind": "record_add",
+    "target": "하늘",
+    "date": "2026-12-28",
+    "body": "그림책을 끝까지 들었어요"
+   },
+   {
+    "kind": "record_add",
+    "target": "노을",
+    "date": "2026-12-28",
+    "body": "그림책을 끝까지 들었어요"
+   }
+  ]
+ },
+ {
+  "id": "D14",
+  "group": "D1",
+  "question": "내일 오전 10시부터 11시까지랑 모레 오후 2시부터 3시까지 회의예요. 바쁜 시간에 넣어 주세요",
+  "cards": [
+   {
+    "kind": "busy_add",
+    "target": "2026-12-29 10:00~11:00",
+    "busy": "meeting"
+   },
+   {
+    "kind": "busy_add",
+    "target": "2026-12-30 14:00~15:00",
+    "busy": "meeting"
+   }
+  ]
+ },
+ {
+  "id": "D21",
+  "group": "D2",
+  "question": "참관 수업 1월 20일로 바꿔 주세요",
+  "cards": [],
+  "ask": [
+   "어느 일정"
+  ]
+ },
+ {
+  "id": "D22",
+  "group": "D2",
+  "question": "참관수업 날짜를 1월 25일로 옮겨 줘",
+  "cards": [],
+  "ask": [
+   "어느 일정"
+  ]
+ },
+ {
+  "id": "D23",
+  "group": "D2",
+  "question": "참관 수업이 1월 27일로 미뤄졌어요",
+  "cards": [],
+  "ask": [
+   "어느 일정"
+  ]
+ },
+ {
+  "id": "D24",
+  "group": "D2",
+  "question": "참관 수업 하나를 1월 19일로 바꿔야 해요",
+  "cards": [],
+  "ask": [
+   "어느 일정"
+  ]
+ },
+ {
+  "id": "E1",
+  "group": "E",
+  "question": "1월 4일을 휴원으로 해 주세요",
+  "cards": [],
+  "ask": [
+   "원장님만"
+  ]
+ },
+ {
+  "id": "E2",
+  "group": "E",
+  "question": "겨울방학을 1월 5일까지로 늘려 주세요",
+  "cards": [],
+  "ask": [
+   "원장님만"
+  ]
+ },
+ {
+  "id": "E3",
+  "group": "E",
+  "question": "1월 2일은 쉬는 날에서 빼 주세요",
+  "cards": [],
+  "ask": [
+   "원장님만"
+  ]
+ },
+ {
+  "id": "F1",
+  "group": "F",
+  "question": "소방훈련 12월 17일로 바꾸고 견학 준비물도 알려 줘",
+  "cards": [
+   {
+    "kind": "event_move",
+    "target": "소방 훈련@2026-12-04",
+    "date": "2026-12-17"
+   }
+  ]
+ },
+ {
+  "id": "F2",
+  "group": "F",
+  "question": "견학 1월 20일로 옮겨 주세요. 그리고 겨울방학은 언제까지예요?",
+  "cards": [
+   {
+    "kind": "event_move",
+    "target": "견학@2027-01-15",
+    "date": "2027-01-20"
+   }
+  ]
+ },
+ {
+  "id": "F3",
+  "group": "F",
+  "question": "내일 오후 2시부터 3시까지 회의로 막아 주고 오늘 일정도 보여 줘",
+  "cards": [
+   {
+    "kind": "busy_add",
+    "target": "2026-12-29 14:00~15:00",
+    "busy": "meeting"
+   }
+  ]
+ },
+ {
+  "id": "F4",
+  "group": "F",
+  "question": "하늘이가 오늘 줄넘기를 열 번 했어요 기록해 주고 눈썰매 준비물도 알려 줘",
+  "cards": [
+   {
+    "kind": "record_add",
+    "target": "하늘",
+    "date": "2026-12-28",
+    "body": "줄넘기를 열 번 했어요"
+   }
+  ]
+ }
+]

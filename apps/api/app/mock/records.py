@@ -75,7 +75,7 @@ class Document:
     effective_to: date | None = None
     supersedes_id: UUID | None = None
     uploaded_by: UUID | None = None
-    display_title: str | None = None  # 0071
+    display_title: str | None = None  # 0072
 
 
 @dataclass
