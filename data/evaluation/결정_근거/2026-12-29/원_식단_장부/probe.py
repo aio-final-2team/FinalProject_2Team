@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
+from dataclasses import replace
 from datetime import date
 from hashlib import sha256
 import importlib.util
@@ -79,13 +80,20 @@ def new_read(c, stats, offline):
 
     v = c["input"]
     if c["type"] == "allergy":
-        pairs = [(item, name, [v["legend"].get(str(n), menu_book.DEFAULT_NAMES.get(n)) for n in nums])
+        known = menu_book.listed(dict(legend=v["legend"], evidence={}))
+        pairs = [(item, name, tuple(v["legend"].get(str(n), menu_book.DEFAULT_NAMES.get(n)) for n in nums),
+                  "있음" if item in known else "없음")
                  for item in v["items"] for name, nums in v["foods"]]
         if offline:
             return dict(alert=False, manual=True, hits=[], offline=True)
-        answers = menu_allergy.judge(pairs)
-        hits = sorted({p[1] for p, hit in zip(pairs, answers, strict=True) if hit})
-        return dict(alert=bool(hits), manual=False, hits=hits, decisions=list(zip(pairs, answers, strict=True)))
+        # 앱이 알림장을 만들 때 부르는 함수 그대로다. 글자가 겹친 짝을 다시 묻는 것까지 들어 있다.
+        menu_allergy.settings, kept = replace(menu_allergy.settings, daily_note_writer="graph"), {}
+        found = menu_allergy.compare({"문항": (tuple(("점심", *p) for p in pairs), "")}, stats=kept)
+        stats["rechecked"] = kept["rechecked"]
+        if kept["errors"]:
+            raise kept["errors"][0]
+        hits = sorted({p[1] for p in pairs if found[p]})
+        return dict(alert=bool(hits), manual=False, hits=hits, decisions=[(p, found[p]) for p in pairs])
     start = date.fromisoformat(v["from"])
     if offline:
         data, _, left = menu_check.source(v["title"], start, [(0, v["body"])])
@@ -229,7 +237,7 @@ def main():
             parser.error("문항 번호 확인")
     from app.core import ai_runs
     from agents.llm import model_name
-    calls = []  # 관찰 하나에서 AI를 부른 기록. 실패하거나 다시 물었을 때만 원답 앞 2,000자를 남긴다.
+    calls = []  # 관찰 하나에서 AI를 부른 기록. 실패하거나 두 번 이상 불렀을 때만 원답 앞 2,000자를 남긴다.
     ai_runs.record = lambda **kwargs: calls.append(kwargs)
     old = module(args.old / "old_allergy.py")
     note = module(args.old / "old_note.py")
@@ -263,7 +271,7 @@ def main():
                                            outcome=c["outcome"], error=c["error_type"], refusal=c["refusal"],
                                            tokens=[c["prompt_tokens"], c["completion_tokens"]],
                                            **({"answer": (c["output_text"] or "")[:2000]}
-                                              if failure or stats.get("reasked") else {})) for c in calls]
+                                              if failure or len(calls) > 1 else {})) for c in calls]
                     stats["limit"] = int(stats.get("chars",0)>48000 or stats.get("lines",0)>1500
                                          or any(t>=45 for t in stats.get("seconds",[])))
                     metrics = {} if args.offline else score(c, result)
@@ -274,6 +282,7 @@ def main():
                         summary[version+"/"+group].update(dict(metrics, observations=1, limit=stats["limit"], skipped_chunks=stats.get("skipped", 0),
                                                                errors=int("error" in result),
                                                                reasked=stats.get("reasked", 0),
+                                                               rechecked=len(stats.get("rechecked", ())),
                                                                retried=sum(c["retries"] for c in stats["calls"])))
                     variants[version,c["id"]].add(dumps([result.get(k) for k in ("rows","legend","missing","hits","error")]))
                     item = dict(id=c["id"], group=c["group"], version=version, repeat=repeat+1,

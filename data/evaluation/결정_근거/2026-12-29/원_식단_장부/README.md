@@ -45,8 +45,8 @@ python "$F/probe.py" --prepare-old 9c3c24f39 --old "$F/old"
 앱 코드가 있는 최상위에서 실행해요. 앱 이미지에서 돌릴 때는 `tools/public_apis`와 `data/external/law_topics.json`도 함께 넣어요. 자료 모듈이 불러와서 없으면 시작하지 못해요. 아래 예의 /probe에 이 폴더와 준비한 old 폴더를 함께 연결해요. 결과는 새 파일에 써요. 실제 모델을 부르지 않고 입력과 순서만 점검할 때는 --offline을 붙여요.
 
 ```sh
-python /probe/probe.py --old /probe/old --new-ref 1371d812e --out /probe/result.json --rounds 3
-python /probe/probe.py --old /probe/old --new-ref 1371d812e --out /probe/recheck.json --ids new-m02 new-a01 --rounds 10
+python /probe/probe.py --old /probe/old --new-ref <새 판> --out /probe/result.json --rounds 3
+python /probe/probe.py --old /probe/old --new-ref <새 판> --out /probe/recheck.json --ids new-m02 new-a01 --rounds 10
 ```
 
 [얼린 기준](PASS.md)과 문항별 정답(cases.json)을 함께 봐요. 표의 줄 수·글자 수·분할 수와 소요 시간은 관찰값의 stats, 큰 손해와 정답은 metrics, 문항 묶음별 합계는 summary에 있어요. 응답 없음·잘못된 형식·HTTP 400·시간 초과는 재확인 실패로 따로 세요. 호출 실패가 한 건이라도 있으면 결과에서 eligible이 false이고 합격 판정에 쓸 수 없어요. 함수 비교와 배포 뒤 실제 화면 확인을 따로 기록해요.
@@ -61,6 +61,19 @@ python /probe/probe.py --set /probe/withheld --old /probe/withheld/old --new-ref
 ```
 
 303문항의 식단 143개와 시연 원에 올려 둔 자료에는 빠지는 문단이 하나도 없어요.
+
+## 글자만 겹치는 음식
+
+품목 글자가 음식 이름에 들어 있지만 그 품목이 아닌 음식과, 빼거나 바꿨다고 적힌 음식은 위 160문항에 적어요. 그래서 [recheck3](recheck3/PASS.md) 폴더에 15문항을 따로 고정했어요. 새 판은 앱이 알림장을 만들 때 부르는 함수(다시 묻기 포함)를 그대로 부르고, 다시 물은 짝과 답을 stats의 rechecked에 남겨요.
+
+```sh
+python "$F/probe.py" --set "$F/recheck3" --prepare-old 9c3c24f39 --old "$F/recheck3/old"
+python /probe/probe.py --set /probe/recheck3 --old /probe/recheck3/old --new-ref <새 판> --out /probe/recheck3_result.json --rounds 3
+```
+
+번호가 붙은 음식에 품목 번호가 없을 때 그 표시를 믿어도 되는지는 [legend3](legend3/PASS.md) 폴더의 6문항으로 따로 봐요. 풀이에 없는 품목 4개와 있는 품목 2개예요. 명령은 위와 같고 폴더 이름만 바꿔요. AI에 준 짝은 output의 decisions에 '있음·없음' 칸까지 그대로 남아요.
+
+나눠 돌리기, 호출이 실패한 문항을 다시 재는 법, 미리 10회로 정한 문항은 [덧붙인 기준](PASS_r3.md)과 [둘째](PASS_r3b.md)에 있어요. 이 기준들도 결과를 보기 전에 정했고 `FREEZE_r3.sha256`에 해시와 시각이 있어요.
 
 ## 시연 원에 미리 넣는 식단
 
