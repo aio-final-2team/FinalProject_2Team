@@ -157,3 +157,16 @@ test('말풍선에는 할 일과 까닭만 두고, 막힌 까닭과 AI 메모는
   const memo = reply(); memo.card.draft.teacher_note = '준비물은 도시락이에요.';
   assert.match(renderThread(memo), /확인 전이에요\. 보호자에게는 보이지 않아요/);
 });
+
+test('[TEST] 7-11 옛 문의·민원에 작성 실패가 오면 확인 문구와 직접 작성 칸을 보인다', () => {
+  for (const type of ['inquiry', 'complaint']) {
+    const data = reply();
+    data.request.type = type;
+    data.card.draft = {no_evidence:true};
+    data.card.check_result = {passed:false, attempt:0, issues:[{field:'출처', problem:'[TEST] 초안 작성 실패'}]};
+    const html = renderThread(data);
+    assert.match(html, /초안 작성 실패/);
+    assert.match(html, /<textarea/);
+    assert.doesNotMatch(html, /모의 초안/);
+  }
+});
