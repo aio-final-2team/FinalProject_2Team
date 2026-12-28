@@ -658,7 +658,6 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     who = pick("classify_care", who)
                 proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
                                                        planner, asked, who)
-                proposal = supervisor.with_consultation(kind, self.body, proposal)
                 whole, pieces = mixed_items(kind, self.body, proposal)
                 if pieces:
                     pieces = supervisor.with_carried(kind, self.body, whole, pieces)
