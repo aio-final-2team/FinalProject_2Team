@@ -1,6 +1,7 @@
 """식단의 원문 인용·달력·형식을 대조한다. 어떤 자료가 식단인지는 스케줄 담당이 정한다."""
 
 import re
+from collections import defaultdict
 from datetime import date, timedelta
 from time import monotonic
 
@@ -10,8 +11,8 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import school_day
 
-# 날짜처럼 적힌 원문 위치는 빠짐 검사에만 쓴다. 이 목록에서 식사를 만들지 않는다.
-DATE = re.compile(r"(?<![\d.])(?:(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?|(\d{1,2})일)(?!\d)")
+# 날짜처럼 적힌 원문 위치는 빠짐 검사에만 쓴다. 이 목록에서 식사를 만들지 않는다. '12월 3주'는 날짜가 아니다.
+DATE = re.compile(r"(?<![\d.])(?:(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?|(\d{1,2})일)(?!\d|\s*주)")
 MARKS = re.compile(r"[①-⑳]|\d{1,2}")
 WEEK = "월화수목금토일"
 
@@ -159,8 +160,13 @@ def check(data, positions, reading, closed=()):
             for meal in meals:
                 results.setdefault((day, meal), dict(day=day, meal=meal, status="unread", legend=legend,
                                                      dishes=[], evidence=dict(reason="등원일 빈칸")))
+    # (5.6.13)처럼 날짜 꼴인 알레르기 번호는 그 음식에 옮겨 적었으면 다룬 글자다.
+    marks = defaultdict(str)
+    for r in reading.rows:
+        for name, mark in r.foods:
+            marks[r.line] += mark + " "
     unused = [dict(positions[n], token=t) for i, n, t in data["date_refs"] if i not in reading.other_dates
-              and not any(_matches_day(t, d, start) for d in covered)]
+              and t not in marks[n] and not any(_matches_day(t, d, start) for d in covered)]
     rows = list(results.values())
     if unused or ("menu" in reading.kinds and not rows) or ("legend" in reading.kinds and not legend):
         issues.append("원문 날짜·끼니·풀이 확인")

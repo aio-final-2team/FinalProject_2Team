@@ -48,6 +48,13 @@ def test_weekday_calendar_and_closed_day():
     assert {r["day"].day for r in rows if r["status"] == "unread"} == {15, 17, 18, 22, 23}
 
 
+def test_date_shaped_marks_and_week_names_leave_no_work():
+    body = "12월 3주 식단표\n|날짜|점심|\n|12/14|쌀밥, 미역국(5.6.13)|"
+    row = read(body, line=3, foods=[["쌀밥", ""], ["미역국", "(5.6.13)"]])
+    assert [r["status"] for r in row] == ["pending"] and row[0]["dishes"][1]["numbers"] == [5, 6, 13]
+    assert read(body, line=3, foods=[["쌀밥", ""]])[1]["evidence"]["unused"][0]["token"] == "5.6"
+
+
 def test_no_menu_and_masked():
     assert read("가온 010-1234-5678", rows=[], kinds=[])[0]["status"] == "empty"
     assert read(rows=[])[0]["status"] == "unread"
