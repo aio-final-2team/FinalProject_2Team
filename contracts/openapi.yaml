@@ -14243,7 +14243,7 @@ components:
           items:
             $ref: '#/components/schemas/Shown'
           type: array
-          maxItems: 3
+          maxItems: 4
           title: Previous Look
           description: 바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요
       additionalProperties: false
@@ -14265,6 +14265,11 @@ components:
             $ref: '#/components/schemas/Look'
           type: array
           title: Look
+        remaining:
+          items:
+            $ref: '#/components/schemas/Remaining'
+          type: array
+          title: Remaining
         send:
           anyOf:
           - $ref: '#/components/schemas/Send'
@@ -15084,6 +15089,49 @@ components:
       required:
       - reason_code
       title: RejectionOut
+    Remaining:
+      properties:
+        what:
+          type: string
+          enum:
+          - photos
+          - supplies
+          - child_day
+          - meal
+          - medication
+          - pickup
+          - calendar
+          - notices
+          - my_requests
+          - consultation
+          - bus
+          title: What
+        from:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: From
+        to:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: To
+        reason:
+          type: string
+          enum:
+          - count
+          - period
+          - expired
+          - future
+          - invalid
+          title: Reason
+      type: object
+      required:
+      - what
+      - reason
+      title: Remaining
     RequestAccepted:
       properties:
         id:
