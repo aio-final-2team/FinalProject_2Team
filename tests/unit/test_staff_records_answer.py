@@ -93,6 +93,7 @@ def test_care_allergy_and_card_keep_all_selected_answers(monkeypatch):
         allergies=lambda: [{"child_name": "하늘", "notes": ["땅콩 알레르기"]}], named={"mine": [], "other": False})
     assert "보호자가 확인한 알레르기 메모가 있는 아이는 1명이에요." in result["answer"]
     assert result["answer"].index("알레르기 메모") < result["answer"].index("아직 안 끝난 투약 1건도 있어요.")
+    assert result["show_care_link"] is True
     assert result["task_keys"] == ["left"]
     assert result["display_answer"].endswith("‘오늘 케어’ 화면에서 확인해 주세요.")
     assert result["answer"].endswith("위의 '남은 업무' 버튼에서 바로 볼 수 있어요.")
@@ -162,6 +163,7 @@ def test_care_and_other_card_reads_allergy_once_and_never_counts_other_class(mon
     monkeypatch.setattr(staff_ask.graph, "draft_answer", answer)
     result = staff_ask.respond("질문", lambda *_: [], {}, care=lambda: [row],
         allergies=lambda: allergy_calls.append("called") or [], named={"mine": [], "other": True})
+    assert not result.get("show_care_link")
     assert allergy_calls == ["called"]
     assert staff_ask.OTHER_CARE_NOTE in result["answer"]
     assert "투약 1건" not in result["answer"] and "새봄" not in result["answer"]

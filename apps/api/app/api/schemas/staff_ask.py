@@ -47,6 +47,7 @@ class ActionCard(BaseModel):
 class StaffAskOut(BaseModel):
     task_keys: list[Literal["today", "left", "notes", "consult"]] = Field(
         default_factory=list, exclude_if=lambda tasks: not tasks)
+    show_care_link: bool = Field(default=False, exclude_if=lambda show: not show)
     display_answer: str | None = Field(default=None, exclude_if=lambda value: value is None)
     answer: str
     evidence: list[StaffEvidence]

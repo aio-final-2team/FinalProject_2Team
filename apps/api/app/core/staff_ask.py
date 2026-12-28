@@ -165,8 +165,15 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
     except Exception as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
     records = toolbox.records
-    tasks = draft.get("tasks", ())
     requests = care() if "care" in records else []
+    response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker)
+    if "care" in records and not (named and named.get("other") and not named.get("mine")):
+        response["show_care_link"] = True
+    return response
+
+
+def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker):
+    tasks = draft.get("tasks", ())
     if toolbox.actions or toolbox.asks or toolbox.stuck:
         return offered(toolbox, record_answer(records, requests, allergies, named) if records else "",
                        [task for task in TASK_LABELS if task in toolbox.opened])
