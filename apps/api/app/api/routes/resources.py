@@ -185,8 +185,12 @@ def upload_document(response: Response, file: UploadFile = File(...),
 
 @router.get("/documents", response_model=DocumentList, responses=errors(401, 403, 422))
 def document_list(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100), sort: Sort = "-created_at",
-                  user: CurrentUser = Depends(note_roles("teacher", "director"))):
-    return backend.documents.list_documents(user, page, size, sort)
+                  user: CurrentUser = Depends(note_roles("teacher", "director", "parent"))):
+    # 학부모는 상세와 같은 범위(사용 중인 보호자용 자료 중 원 전체·아이 반 것)에서 통신문·식단표만 받아요.
+    listing = backend.documents.list_documents(user, page, size, sort)
+    if user.role == "parent":
+        listing = {**listing, "items": [{**item, "conflicts": [], "error": None} for item in listing["items"]]}
+    return listing
 
 
 @router.get("/documents/{document_id}", response_model=DocumentDetailResponse, responses=errors(401, 403, 404, 422))
