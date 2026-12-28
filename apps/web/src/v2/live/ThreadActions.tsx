@@ -1,5 +1,7 @@
 import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fail } from "./OnState";
+import { mdDow, mdText } from "./when";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
@@ -43,7 +45,6 @@ const SHEET: Record<SheetKind, { title: string; sub: string; choices: Choice[]; 
 
 const kst = (d: Date) => new Date(d.getTime() + 9 * 3600_000);
 const ymd = (d: Date) => kst(d).toISOString().slice(0, 10);
-const md = (d: Date) => { const k = kst(d); return `${k.getUTCMonth() + 1}/${k.getUTCDate()}`; };
 /** 보류 날짜 세 칸: 내일 · 모레 · 다음 주 월요일 */
 function holdDays() {
   const now = new Date();
@@ -53,12 +54,9 @@ function holdDays() {
     { label: "내일", date: add(1) },
     { label: "모레", date: add(2) },
     { label: "다음 주", date: add(((8 - dow) % 7) || 7) },
-  ].map((x) => ({ ...x, value: ymd(x.date), sub: md(x.date) }));
+  ].map((x) => ({ ...x, value: ymd(x.date), sub: mdText(x.date.toISOString()) }));
 }
-export const dayText = (iso: string) => {
-  const d = new Date(`${iso}T00:00:00+09:00`);
-  return `${md(d)}(${"일월화수목금토"[kst(d).getUTCDay()]})`;
-};
+export const dayText = (iso: string) => mdDow(`${iso.slice(0, 10)}T00:00:00+09:00`);
 
 /** 화면 맨 아래 시트(v2 .scrim + .sheet) */
 export function Sheet({ label, onClose, dirty, children }: { label: string; onClose: () => void; dirty?: boolean; children: ReactNode }) {
@@ -108,8 +106,8 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
       /* 409면 최신 글을 새로 불러온다. 목록·글은 30초 동안 옛 판 번호를 쓰므로 닫고 다시 열기만 해서는 계속 막힌다 */
       if (e instanceof ApiError && e.status === 409) {
         void qc.invalidateQueries();
-        setErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 닫고 내용을 본 뒤 다시 해 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
-      } else setErr(e instanceof ApiError && e.message ? e.message : "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+        setErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 닫고 내용을 본 뒤 다시 눌러 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
+      } else setErr(e instanceof ApiError && e.message ? e.message : "처리하지 못했어요. 다시 눌러 주세요.");
       setBusy(false);
     }
   };
@@ -150,10 +148,10 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
           </div>
         </>
       )}
-      {err && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{err}</p>}
       <button type="button" className={`b1${ready ? "" : " off"}`} style={ready && s.danger ? { background: "var(--danger-fill)" } : undefined} disabled={!ready || busy} onClick={go}>
         {busy ? "처리하는 중" : s.ok}
       </button>
+      {err && <Fail>{err}</Fail>}
       <button type="button" className="txtbtn" style={{ color: "var(--ink2)", fontSize: 15 }} onClick={onClose}>닫기</button>
     </Sheet>
   );
