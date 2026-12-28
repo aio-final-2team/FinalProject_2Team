@@ -16,7 +16,7 @@ from app.core.auth import issue_token
 from app.core import users
 from app.core.schedule import KST
 from app.mock import seed
-from app.modules.daily_notes import runner
+from app.modules.daily_notes import runner, supplies
 from tests.integration.api.helpers import BASE
 
 
@@ -356,6 +356,7 @@ def test_graph_entry_exception_marks_whole_job_failed(db_client, teacher, seeded
     def fail(payload, *, writer, checker):
         raise RuntimeError("[TEST] 그래프 전체 실패")
 
+    graph_models(echo_writer, lambda value: {"checks": []})
     monkeypatch.setattr(graph, "draft_daily_notes", fail)
     response = draft(db_client, teacher)
     assert response.status_code == 202
@@ -389,6 +390,7 @@ def test_superseded_graph_stops_before_next_model_call(
                     if self.run == 0 else []}
 
     monkeypatch.setattr("agents.ask.OpenAIModel", FakeModel)
+    monkeypatch.setattr(supplies, "decide", lambda material, payload, live: supplies.stand_in(material))  # 준비물 호출은 따로 센다
     with seeded_db.begin() as connection:
         # 한 아이의 메모만 모델을 호출하게 해서 옛 실행의 호출 수를 정확히 센다.
         connection.execute(text("UPDATE requests SET created_at=created_at-interval '1 day',care_date=CASE WHEN care_date IS NULL THEN NULL ELSE ((created_at-interval '1 day') AT TIME ZONE 'Asia/Seoul')::date END"))

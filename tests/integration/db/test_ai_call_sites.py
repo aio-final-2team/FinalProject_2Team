@@ -43,7 +43,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "알림장 자료 찾기": ("agents/graphs/note_gather.py", "gather"),
     "알림장 쓰기": ("agents/graphs/daily_note.py", "write"),
     "알림장 검사": ("agents/graphs/daily_note.py", "review"),
-    "준비물 쓰기": ("agents/supplies.py", "read"),
+    "준비물 쓰기": ("agents/supplies.py", "read.answer"),
     "음식 확인": (API + "modules/daily_notes/menu_allergy.py", "judge"),
     "원 자료 옮기기": ("agents/menu_book.py", "read"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),

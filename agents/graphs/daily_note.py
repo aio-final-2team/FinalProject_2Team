@@ -357,7 +357,7 @@ def draft_child(payload, child, common, writer, checker, *, toolbox=None, gather
     memo = (child.get("memo") or "").strip()
     care = care_lines(child.get("requests") or [])
     trace: list[dict] = []  # 단계·결과 요약만 남긴다. 모델의 생각 원문은 남기지 않는다(T25 4칸)
-    ask = rechecker(checker, payload, child, trace)
+    again = rechecker(checker, payload, child, trace)
     found_data = None
     if toolbox:
         model = gather_model if gather_model is not None else Door("알림장 자료 찾기")
@@ -365,7 +365,7 @@ def draft_child(payload, child, common, writer, checker, *, toolbox=None, gather
                                         _ChildModel(model, payload, child), trace=trace,
                                         who=_who(payload, child))
     if not memo and not masked_requests(child) and not found_data:
-        found = unique(code_checks(care, child) + name_checks(care, child, payload, ask))
+        found = unique(code_checks(care, child) + name_checks(care, child, payload, again))
         trace.append({"step": "skip", "result": "AI가 쓸 메모·요청 없음"})
         return result(child, common, care, found, trace, "needs_check" if found else "done")
 
@@ -397,13 +397,13 @@ def draft_child(payload, child, common, writer, checker, *, toolbox=None, gather
         except ModelError as error:
             found.append(new_check("child", "check_failed"))
             review_result = f"failed: {error}"
-        found += name_checks(own, child, payload, ask if review_result == "ok" else unread)
+        found += name_checks(own, child, payload, again if review_result == "ok" else unread)
         missing_memo = memo_left_out(memo, own, found)
         care_memo = missing_memo and has_care_line(own)
         beyond_care = beyond_care or memo_has_other
         if care_memo and not beyond_care:
             # 처리뿐이라는 답은 한 번 더 확인한다. 둘 다 아니라고 할 때만 돌봄 줄만 남긴다.
-            answers = ask("care_memo", sentences(memo))
+            answers = again("care_memo", sentences(memo))
             beyond_care = True in answers
             missing_memo = beyond_care
             if not beyond_care and None in answers:
@@ -557,7 +557,7 @@ def rechecker(checker, payload, child, trace):
     """한 아이 초안에서 쓰는 다시 묻기. 같은 글은 다시 쓰기를 해도 한 번만 묻는다. 답을 못 받으면 None(선생님 확인)이다."""
     known = {}
 
-    def ask(question, texts, facts=None):
+    def again(question, texts, facts=None):
         new = [text for text in dict.fromkeys(texts) if (question, text) not in known]
         if new:
             try:
@@ -568,7 +568,7 @@ def rechecker(checker, payload, child, trace):
             trace.append({"step": "recheck", "question": question, "result": outcome, "answers": answers})
         return [known[question, text] for text in texts]
 
-    return ask
+    return again
 
 
 def unread(question, texts, facts=None):
@@ -576,8 +576,8 @@ def unread(question, texts, facts=None):
     return [None] * len(texts)
 
 
-def name_checks(own: list[dict], child: dict, payload: dict, ask) -> list[dict]:
-    """다른 아이 이름과 글자가 겹치는 문장(초안·메모)만 의심하고, 사람 이름인지는 ask의 답을 따른다.
+def name_checks(own: list[dict], child: dict, payload: dict, again) -> list[dict]:
+    """다른 아이 이름과 글자가 겹치는 문장(초안·메모)만 의심하고, 사람 이름인지는 again의 답을 따른다.
 
     초안에서 이름을 뺐어도 메모는 본다. 누구 이야기인지는 선생님이 안다.
     """
@@ -589,7 +589,7 @@ def name_checks(own: list[dict], child: dict, payload: dict, ask) -> list[dict]:
     suspects = [(place, text) for place, text in zip(places, hidden, strict=True) if text]
     if not suspects:
         return []
-    answers = ask("other_child", [text for _, text in suspects], {"child": name})
+    answers = again("other_child", [text for _, text in suspects], {"child": name})
     found = [(answer is None, new_check(key, "other_child", sentence=None if memo else text,
                                         why=f"other_child{memo}{'_unsure' if answer is None else ''}"))
              for ((key, text, memo), _), answer in zip(suspects, answers, strict=True) if answer is not False]

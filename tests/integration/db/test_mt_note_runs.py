@@ -57,6 +57,8 @@ def test_graph_attempts_by_child(level, db_client, teacher, seeded_db, monkeypat
     def call(model, system, user):
         nonlocal retried, checked
         value = json.loads(user)
+        if "documents" in value:  # 비운 준비물을 통신문에서 찾는 호출
+            return response('{"items": []}')
         first = value["child_memo"] == INPUT
         if model.role == "DOCUMENT":
             if first and not retried:
@@ -84,6 +86,8 @@ def test_graph_attempts_by_child(level, db_client, teacher, seeded_db, monkeypat
         ids = dict(conn.execute(text("SELECT child_id,id::text FROM daily_notes WHERE input_id=:id"),
                                 {"id": result.json()["input_id"]}).all())
     rows = records(seeded_db)
+    shared, rows = [r for r in rows if r.child_id is None], [r for r in rows if r.child_id]
+    assert [r.role for r in shared] == (["writer"] if level == "debug" else [])  # A는 비운 준비물을 반에서 한 번 찾는다
     assert len(ids) == 20 and len(rows) == 6
     for row in rows:
         assert (row.feature, row.org_id, row.trace_id) == ("daily_note", seed.ORG, "test-draft")
