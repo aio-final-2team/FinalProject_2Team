@@ -44,3 +44,15 @@ def test_unseen_parent_harm_survives_followup_and_teacher_text_is_excluded():
                         dict(id=3, body="전화 주세요")], divided=0)
     assert sv.active_parent_text(body) == "지금 다쳤어요\n전화 주세요"
     assert sv.validate_proposal("inquiry", body, NORMAL)["risk_level"] == "urgent"
+
+
+@pytest.mark.parametrize("yes,urgency", [(False, "normal"), (True, "urgent"), (None, "urgent")])
+def test_medication_recheck_preserves_the_request_and_escalates_when_unknown(yes, urgency):
+    text = "[TEST] 다쳤던 데 약 발라 주세요"
+    responses = iter([dict(urgency="normal", items=[dict(work_type="medication", quote=text)]), {"yes": yes}])
+    proposal = sv.SupervisorModel(SimpleNamespace(json=lambda *_: next(responses)), []).json(
+        "[TEST]", json.dumps(dict(request_type="medication", body=text)))
+    for whole in (requests.mixed_items("medication", text, proposal)[0],
+                  sv.classify_items("medication", text, SimpleNamespace(json=lambda *_: proposal))[0]):
+        assert whole["urgency"] == urgency
+    assert sv.classify_items("medication", text, None)[0]["urgency"] == "urgent"

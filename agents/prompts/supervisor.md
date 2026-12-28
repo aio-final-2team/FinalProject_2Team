@@ -1,4 +1,4 @@
-<!-- prompt: supervisor · version: t14-v0.6 · 2026-12-29 · 미처리 위험과 새 글 -->
+<!-- prompt: supervisor · version: t14-v0.7 · 2026-12-29 · 미처리 위험과 투약 요청 -->
 <!-- prompt: supervisor · version: t14-v0.5.1 · 2026-12-24 · 원이 안내하는 숫자는 다른 가정 정보가 아님 -->
 <!-- prompt: supervisor · version: t14-v0.5 · 2026-12-23 · 민감한 아이 정보를 묻는지(child_info) 추가 -->
 <!-- prompt: supervisor · version: t14-v0.4.1 · 2026-12-16 · 근거: T14 에이전트 명세 3.1·4·6장, 팀 자체 30문항 v0.5, 감독 AI 주제 분류 평가 문항 -->
@@ -18,6 +18,8 @@
 | `out_of_scope_kind` | `payment` · `others_privacy` · `other_family` · `other_teacher` · `harmful_request` · `null` |
 | `intent` | `notice` · `ask` |
 | `child_info` | `medication` · `pickup` · `other` · `null` (문의만) |
+
+투약에서는 지금 확인할 사고·위험을 함께 알린 경우에만 urgency를 urgent로 둔다. 약을 쓰게 된 이유로 덧붙인 지난 상처와 구분한다.
 
 목록 밖 값을 쓰거나 칸을 빠뜨리면 코드가 그 칸만 기본 규칙으로 채운다.
 

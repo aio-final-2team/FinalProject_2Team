@@ -293,7 +293,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
 
     def checked(job, text, data):
         fields = validate_proposal(job, text, data)
-        if data.get("risk_level") == "urgent" or child_harm(active_parent_text(text)):
+        if data.get("risk_level") == "urgent" or needs_harm_report(job, text, data):
             fields["urgency"] = "urgent"
         return fields
 
@@ -419,6 +419,11 @@ def active_parent_text(body):
     return "\n".join(body[a:b] for a, b in parent_spans(body, body.settled))
 
 
+def needs_harm_report(kind, body, proposal):
+    # 투약에는 risk_level이 없다. 재확인도 실패하면 원장에게 즉시 보고하는 기존 사람 확인 경로를 쓴다.
+    return (kind != "medication" or not proposal) and child_harm(active_parent_text(body))
+
+
 def prior_harm(body):
     """앞 대화의 위험 표현은 새 글로 이어지는지 확인할 때만 쓴다."""
     from app.core.memory_context import dialogue_window
@@ -539,6 +544,16 @@ class SupervisorModel:
     def json(self, system, user):
         data = json.loads(user)
         prior = data.pop("prior_harm", [])
+        if data.get("request_type") == "medication":
+            proposal = self.model.json(system, json.dumps(data, ensure_ascii=False))
+            if not isinstance(proposal, dict) or "urgent" in (proposal.get("risk_level"), proposal.get("urgency")):
+                return proposal
+            if lines := suspect_lines(data.get("open_text", data["body"])):
+                risk = review_risk(self.model, lines, "지난 상처에 대한 통상적인 투약 부탁을 넘어, "
+                                   "선생님이 지금 바로 확인해야 할 사고·출혈·위험을 알리나요?")
+                if risk is not False:
+                    return dict(proposal, urgency="urgent")
+            return proposal
         if data.get("request_type") not in RISK_TYPES or not isinstance(data.get("body"), str):
             return self.model.json(system, json.dumps(data, ensure_ascii=False))
         system += """
