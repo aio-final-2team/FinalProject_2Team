@@ -9,11 +9,14 @@
   평가용이라 충돌 검사를 하지 않고 둘 다 사용 중(active)으로 넣어요.
 """
 
+import json
 from pathlib import Path
 
 from sqlalchemy import text
 
 from app.mock import seed
+from agents.menu_book import Reading
+from app.modules.documents import menu_check, menu_jobs
 from app.modules.documents.parsing import parse_document
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,9 +29,17 @@ def fixture_files() -> list[Path]:
     return [path for folder in FOLDERS for path in sorted((FIXTURES / folder).glob("*.md"))]
 
 
+def booked(parsed, reading):
+    """시연 식단은 미리 읽어 둔 결과(`menu/book.json`)를 써요. 원문 대조는 올린 자료와 같은 코드가 해요."""
+    meta = parsed.meta
+    data, positions = menu_check.source(meta.title, meta.effective_from, [(c.index, c.content) for c in parsed.chunks])
+    return menu_check.check(data, positions, Reading.model_validate(reading))
+
+
 def seed_documents(connection) -> dict[str, list[str]]:
     """넣은 문서 id·건너뛴 문서 id를 돌려줘요."""
     added, skipped = [], []
+    readings = json.loads((FIXTURES / "menu/book.json").read_text(encoding="utf-8"))
     current_shas = []
     for path in fixture_files():
         parsed = parse_document(path.read_text(encoding="utf-8"))
@@ -60,6 +71,8 @@ def seed_documents(connection) -> dict[str, list[str]]:
                 VALUES (:d, :org, :i, :loc, :content)
             """), {"d": document_id, "org": seed.ORG, "i": chunk.index, "loc": chunk.location,
                    "content": chunk.content})
+        if meta.id in readings:
+            menu_jobs.insert(connection, seed.ORG, document_id, booked(parsed, readings[meta.id]))
         added.append(meta.id)
     connection.execute(text("""
         UPDATE documents SET status='superseded'

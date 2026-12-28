@@ -75,3 +75,18 @@ def test_long_document_preserves_locations_and_skips_unrelated_material():
     rows = extract("[TEST] 교육계획", MON, [(0, "교실을 깨끗이 정리해요.\n" * 3700)], model=Model(), stats=stats)
     assert rows[0]["status"] == "empty" and stats["parts"] >= 3
     assert len(stats["seconds"]) == stats["parts"]
+
+
+def test_demo_menus_match_their_source_files():
+    """시연 원을 새로 만들 때 AI 없이 넣는 식단이에요. 원문을 고치면 읽어 둔 결과도 같이 고쳐요."""
+    from db.seeds.documents import FIXTURES, booked
+    from app.modules.documents.parsing import parse_document
+
+    readings = json.loads((FIXTURES / "menu/book.json").read_text(encoding="utf-8"))
+    files = {path.stem: path for path in (FIXTURES / "menu").glob("*.md")}
+    assert set(readings) == set(files)
+    waiting = []
+    for key, reading in readings.items():
+        rows = booked(parse_document(files[key].read_text(encoding="utf-8")), reading)
+        waiting += [(str(row["day"]), row["meal"]) for row in rows if row["status"] != "pending"]
+    assert waiting == [("2026-11-26", "점심")]  # 반마다 점심이 달라 사람이 골라요
