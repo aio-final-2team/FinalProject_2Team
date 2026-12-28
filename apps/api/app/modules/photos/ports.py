@@ -191,14 +191,15 @@ def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     hidden은 이 사진을 보여 주지 않을 아이다. note_photos가 받는 아이마다 뺀다."""
     if not photo_ids:
         return []
-    sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by FROM class_photos
+    sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by,sent_audience FROM class_photos
              WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status<>'removed'
              ORDER BY id"""
     photos = conn.execute(text(sql + (" FOR SHARE" if lock else "")),
                           dict(org=org_id, ids=list(photo_ids))).mappings().all()
     faces = face_metadata(conn, org_id, [p["id"] for p in photos])
-    _, hidden = family(conn, org_id)
-    return [{**{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}, "hidden": hidden(p, faces[p["id"]])}
+    children, hidden = family(conn, org_id)
+    return [{**{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}, "hidden": hidden(p, faces[p["id"]]),
+             "audience": rules.audience(p, faces[p["id"]], children, hidden(p, faces[p["id"]]))}
             for p in photos if processing or p["status"] not in ("processing", "failed")]
 
 

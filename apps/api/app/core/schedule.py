@@ -14,6 +14,24 @@ def working_day(day):
     return day.weekday() < 5 and day not in settings.holidays
 
 
+def closed_on(day, closed=()):
+    """선생님이 원 일정에서 확인한 쉬는 날(휴원·방학) 안인지 봐요.
+    closed는 backend.calendar.closed_spans가 주는 (시작, 끝 또는 None) 목록이에요."""
+    return any(start <= day <= (end or start) for start, end in closed)
+
+
+def school_day(day, closed=()):
+    """원이 여는 날인지 하나로 정해요: 주말·HOLIDAYS·선생님이 확인한 원 일정의 쉬는 날(휴원·방학)이 아니면 열어요."""
+    return working_day(day) and not closed_on(day, closed)
+
+
+def next_school_day(day, closed=()):
+    following = day + timedelta(days=1)
+    while not school_day(following, closed):
+        following += timedelta(days=1)
+    return following
+
+
 def due_at(start: datetime, request_type=None, risk_level=None, kind=None):
     start = start.astimezone(KST)
     if kind in ("needs_info", "rule_proposal"):

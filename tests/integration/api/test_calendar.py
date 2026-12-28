@@ -20,10 +20,11 @@ def calendar_backend(request, monkeypatch, _reset_store):
     if request.param == "db":
         request.getfixturevalue("seeded_db")
         from app.core import users
-        from app.modules.documents import calendar
+        from app.modules.documents import calendar, documents
     else:
-        from app.mock import calendar
+        from app.mock import calendar, documents
         users = store
+    monkeypatch.setattr(backend, "documents", documents)
     monkeypatch.setattr(backend, "users", users)
     monkeypatch.setattr(backend, "calendar", calendar)
     return request.param
@@ -53,19 +54,30 @@ def add(mode, content="- 행사: 2026-12-18", targets=(), location="2쪽 3항", 
     return str(doc.id)
 
 
-def test_calendar_period_overlap_preserves_conflicting_sources_and_locations(client, parent, calendar_backend):
+CANDIDATE = {"confirmed": False, "event_id": None, "closed": False}
+
+
+def confirm(client, headers, document_id, title="행사", day="2026-12-18", **extra):
+    response = client.post(BASE + "/calendar/events", headers=headers,
+                           json={"document_id": document_id, "title": title, "date": day, **extra})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_calendar_period_overlap_preserves_conflicting_sources_and_locations(client, teacher, calendar_backend):
     first = add(calendar_backend, "- 겨울방학: 2026-12-24 ~ 2027-01-03\n- 비용: 100원\n- 잘못: 2026-13-40", doc_type="notice")
     second = add(calendar_backend, "- 겨울방학: 2026-12-26 ~ 2027-01-03")
-    rows = client.get(BASE + "/calendar", headers=parent, params={"from": "2026-12-28", "to": "2026-12-28"}).json()["items"]
+    rows = client.get(BASE + "/calendar", headers=teacher, params={"from": "2026-12-28", "to": "2026-12-28"}).json()["items"]
     source = {"document_title": "[TEST] 가상 일정", "location": "2쪽 3항"}
     assert rows == [{"date": day, "end_date": "2027-01-03", "title": "겨울방학", "document_id": did, **source,
                      "sources": [{"document_id": did, **source}], "conflict": True,
-                     "conflict_dates": ["2026-12-24", "2026-12-26"]} for day, did in (("2026-12-24", first), ("2026-12-26", second))]
+                     "conflict_dates": ["2026-12-24", "2026-12-26"], **CANDIDATE}
+                    for day, did in (("2026-12-24", first), ("2026-12-26", second))]
     for day, count in (("2026-12-24", 1), ("2027-01-03", 2), ("2027-01-04", 0)):
-        assert len(client.get(BASE + "/calendar", headers=parent, params={"from": day, "to": day}).json()["items"]) == count
+        assert len(client.get(BASE + "/calendar", headers=teacher, params={"from": day, "to": day}).json()["items"]) == count
     for title, location in (("[TEST] 나 자료", "가 위치"), ("[TEST] 가 자료", "나 위치"), ("[TEST] 가 자료", "가 위치")):
         add(calendar_backend, "- 나 행사: 2026-12-18\n- 가 행사: 2026-12-18", title=title, location=location)
-    rows = client.get(BASE + "/calendar", headers=parent, params={"from": "2026-12-18", "to": "2026-12-18"}).json()["items"]
+    rows = client.get(BASE + "/calendar", headers=teacher, params={"from": "2026-12-18", "to": "2026-12-18"}).json()["items"]
     order = [("[TEST] 가 자료", "가 위치"), ("[TEST] 가 자료", "나 위치"), ("[TEST] 나 자료", "가 위치")]
     assert [(r["title"], r["document_title"], r["location"], [(x["document_title"], x["location"]) for x in r["sources"]])
             for r in rows] == [(event, *order[0], order) for event in ("가 행사", "나 행사")]
@@ -82,9 +94,9 @@ def test_calendar_merges_same_event_and_flags_date_conflicts(client, teacher, ca
         (monthly, "[TEST] 12월 월간 일정"), (term, "[TEST] 2학기 학사 일정표"), (notice, "[TEST] 크리스마스 행사 안내"))}
     assert rows == [
         {"date": "2026-12-23", "end_date": None, "title": "크리스마스 행사", **src[monthly],
-         "sources": [src[monthly], src[term], src[notice]], "conflict": False, "conflict_dates": []},
+         "sources": [src[monthly], src[term], src[notice]], "conflict": False, "conflict_dates": [], **CANDIDATE},
         *({"date": day, "end_date": "2027-01-03", "title": "겨울방학", **src[did], "sources": [src[did]], "conflict": True,
-           "conflict_dates": ["2026-12-24", "2026-12-26"]} for day, did in (("2026-12-24", monthly), ("2026-12-26", term)))]
+           "conflict_dates": ["2026-12-24", "2026-12-26"], **CANDIDATE} for day, did in (("2026-12-24", monthly), ("2026-12-26", term)))]
     window = client.get(BASE + "/calendar", headers=teacher, params={"from": "2026-12-24", "to": "2026-12-25"}).json()["items"]
     assert [(r["date"], r["conflict"], r["conflict_dates"]) for r in window] == [("2026-12-24", False, [])]
 
@@ -120,6 +132,9 @@ def test_calendar_scope_status_visibility_and_current_assignments(client, parent
     for kind in ("menu", "policy", "consult_timetable"):
         add(calendar_backend, doc_type=kind)
     add(calendar_backend, org_id=uuid4())
+    # 학부모는 확인한 일정만 봐요. 같은 날·같은 이름 후보는 확인한 일정 한 줄로 합쳐져요.
+    for did in (own, other, public, staff):
+        confirm(client, director, did)
     for actor, expected in ((parent, {own, public}), (teacher, {own, public, staff}), (director, {own, other, public, staff})):
         response = client.get(BASE + "/calendar", headers={**actor, "X-Request-ID": "[TEST]-calendar"}, params=PERIOD)
         assert response.status_code == 200, response.text
@@ -153,3 +168,176 @@ def test_calendar_required_dates_validation_and_login(client, parent):
                   {"from": "2026-12-31", "to": "2026-12-01"}):
         err(client.get(BASE + "/calendar", headers=parent, params=query), 422, "VALIDATION_FAILED")
     err(client.get(BASE + "/calendar", params=PERIOD), 401, "UNAUTHENTICATED")
+
+
+def test_parent_sees_only_confirmed_events_and_can_open_source(client, parent, teacher, calendar_backend):
+    # 통신문마다 다른 날짜가 학부모에게 그대로 가지 않아요. 선생님이 한쪽을 확인하면 그 일정만, 출처 통신문과 함께 가요.
+    first = add(calendar_backend, "- 겨울방학: 2026-12-24 ~ 2027-01-03", doc_type="notice", title="[TEST] 겨울방학 안내")
+    add(calendar_backend, "- 겨울방학: 2026-12-26 ~ 2027-01-03", title="[TEST] 학사 일정표")
+    staff_only = add(calendar_backend, "- 교사 연수: 2026-12-22", visibility="staff")
+    assert client.get(BASE + "/calendar", headers=parent, params=PERIOD).json()["items"] == []
+    event = confirm(client, teacher, first, "겨울방학", "2026-12-24", end_date="2027-01-03", closed=True)
+    assert (event["confirmed"], event["closed"], event["document_id"], event["end_date"]) == (True, True, first, "2027-01-03")
+    for actor in (parent, teacher):
+        rows = [r for r in client.get(BASE + "/calendar", headers=actor, params=PERIOD).json()["items"] if r["title"] == "겨울방학"]
+        assert rows == [event]  # 엇갈리던 12/26 후보는 확인한 일정으로 정해져 사라져요
+    opened = client.get(f"{BASE}/documents/{first}", headers=parent)
+    assert opened.status_code == 200 and opened.json()["document"]["id"] == first, opened.text
+    err(client.get(f"{BASE}/documents/{staff_only}", headers=parent), 404, "NOT_FOUND")
+    assert client.delete(f"{BASE}/calendar/events/{event['event_id']}", headers=teacher).status_code == 204
+    assert client.get(BASE + "/calendar", headers=parent, params=PERIOD).json()["items"] == []
+
+
+def test_confirming_one_month_keeps_next_month_conflict_to_decide(client, teacher, calendar_backend):
+    # 12월 훈련을 확인해도 1월에 날짜가 엇갈린 같은 이름 훈련은 아직 아무도 정하지 않았어요. 1월 것을 확인하면 그때 짝이 사라져요.
+    december = add(calendar_backend, "- 소방 대피 훈련: 2026-12-04", title="[TEST] 12월 월간 일정")
+    first = add(calendar_backend, "- 소방 대피 훈련: 2027-01-08", title="[TEST] 1월 월간 일정")
+    add(calendar_backend, "- 소방 대피 훈련: 2027-01-12", title="[TEST] 1월 훈련 안내", doc_type="notice")
+    january = lambda: [(r["date"], r["conflict"], r["confirmed"]) for r in client.get(
+        BASE + "/calendar", headers=teacher, params={"from": "2027-01-01", "to": "2027-01-31"}).json()["items"]]
+    both = [("2027-01-08", True, False), ("2027-01-12", True, False)]
+    assert january() == both
+    confirm(client, teacher, december, "소방 대피 훈련", "2026-12-04")
+    assert january() == both
+    confirm(client, teacher, first, "소방 대피 훈련", "2027-01-08")
+    assert january() == [("2027-01-08", False, True)]
+
+
+def test_director_event_from_prose_document_reaches_parents(client, parent, teacher, director, calendar_backend):
+    # 원장님이 줄글로 올린 행사는 날짜 줄이 없어 후보로 안 뽑혀요. 원장님이 그 자료로 일정을 더하면 학부모 원 일정에 떠요.
+    sled = add(calendar_backend, "1월 15일(금)에는 눈썰매장으로 체험을 가요. 방수 장갑을 챙겨 주세요.", doc_type="notice",
+               title="[TEST] 눈썰매 체험 안내", source="uploaded")
+    assert [r for r in client.get(BASE + "/calendar", headers=teacher, params=PERIOD).json()["items"]
+            if r["date"] == "2027-01-15"] == []
+    confirm(client, director, sled, "눈썰매 체험", "2027-01-15")
+    rows = client.get(BASE + "/calendar", headers=parent, params=PERIOD).json()["items"]
+    assert [(r["date"], r["title"], r["document_id"], r["confirmed"]) for r in rows] == [("2027-01-15", "눈썰매 체험", sled, True)]
+
+
+def test_closed_days_one_judgment_for_calendar_and_next_attendance(client, parent, teacher, calendar_backend, monkeypatch):
+    # 주말·HOLIDAYS·확인한 쉬는 날을 한 판단(school_day)으로 정해요. 원 일정과 알림장 '다음 등원일'이 같은 답을 내요.
+    from dataclasses import replace
+    from app.core import config, schedule
+    from app.modules.daily_notes.review import next_attendance
+
+    monkeypatch.setattr(schedule, "settings", replace(config.settings, holidays=(date(2026, 12, 25), date(2027, 1, 1))))
+    doc = add(calendar_backend, "- 겨울방학: 2026-12-28 ~ 2026-12-31", doc_type="notice")
+    confirm(client, teacher, doc, "겨울방학", "2026-12-28", end_date="2026-12-31", closed=True)
+    confirm(client, teacher, doc, "재롱잔치", "2026-12-24")  # 쉬는 날이 아닌 일정은 쉬는 날에 안 들어가요
+    body = client.get(BASE + "/calendar", headers=parent, params={"from": "2026-12-24", "to": "2027-01-04"}).json()
+    assert body["closed_days"] == ["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30",
+                                   "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]
+    if calendar_backend == "mock":
+        spans = backend.calendar.closed_spans(seed.ORG)
+    else:
+        with transaction() as connection:
+            spans = backend.calendar.closed_spans(connection, seed.ORG)
+    assert next_attendance(date(2026, 12, 24), spans) == date(2027, 1, 4)
+
+
+def test_confirm_event_validation_roles_and_scope(client, parent, teacher, director, calendar_backend):
+    doc = add(calendar_backend)
+    other_class = add(calendar_backend, targets=[seed.CLASS_SUN])
+    body = {"document_id": doc, "title": "행사", "date": "2026-12-18"}
+    err(client.post(BASE + "/calendar/events", headers=parent, json=body), 403, "FORBIDDEN_ROLE")
+    for bad in ({"end_date": "2026-12-17"}, {"title": "  "}, {"title": "가" * 101}, {"date": "2026-02-30"},
+                {"closed": True, "end_date": "2027-02-16"}, {"closed": True, "end_date": "9999-12-31"}):
+        err(client.post(BASE + "/calendar/events", headers=teacher, json=body | bad), 422, "VALIDATION_FAILED")
+    err(client.post(BASE + "/calendar/events", headers=teacher, json=body | {"document_id": other_class}), 404, "NOT_FOUND")
+    err(client.post(BASE + "/calendar/events", headers=teacher, json=body | {"document_id": str(uuid4())}), 404, "NOT_FOUND")
+    longest = client.post(BASE + "/calendar/events", headers=teacher, json=body | {"closed": True, "end_date": "2027-02-15"})
+    assert longest.status_code == 201, longest.text  # 시작·끝 포함 60일까지는 받아요
+    assert client.delete(f"{BASE}/calendar/events/{longest.json()['event_id']}", headers=teacher).status_code == 204
+    first = confirm(client, teacher, doc)
+    again = confirm(client, director, doc, closed=True)  # 같은 자료·날짜·이름은 고쳐 써요
+    assert again["event_id"] == first["event_id"] and again["closed"] is True
+    event = confirm(client, director, other_class)
+    err(client.delete(f"{BASE}/calendar/events/{event['event_id']}", headers=teacher), 404, "NOT_FOUND")
+    err(client.delete(f"{BASE}/calendar/events/{uuid4()}", headers=director), 404, "NOT_FOUND")
+    err(client.delete(f"{BASE}/calendar/events/{event['event_id']}", headers=parent), 403, "FORBIDDEN_ROLE")
+
+
+def test_consult_slots_and_busy_seed_skip_closed_days(client, teacher, calendar_backend):
+    # 상담 후보와 바쁜 시간 시드도 같은 쉬는 날 판단을 써요. 확인한 쉬는 날에는 후보도 수업 칸도 없어요.
+    from datetime import datetime, time
+    from app.core.schedule import KST
+
+    blocks = {b["period"]["start"].date() for b in seed.demo_busy_blocks(date(2026, 12, 21))}
+    assert sorted(blocks) == [date(2026, 12, 21), date(2026, 12, 22), date(2026, 12, 23)]  # 12/24~1/3 방학, 1/4는 14일 밖
+    if calendar_backend == "mock":
+        return
+    from app.modules.consultations.slots import find_consult_slots
+
+    doc = add(calendar_backend, "- 재량 휴업: 2027-01-07", doc_type="notice")
+    confirm(client, teacher, doc, "재량 휴업", "2027-01-07", closed=True)
+    now = datetime.combine(date(2027, 1, 5), time(9), KST)
+    with transaction() as connection:
+        found = {day: find_consult_slots(connection, seed.TEACHER, day, org_id=seed.ORG, now=now)
+                 for day in (date(2027, 1, 6), date(2027, 1, 7))}
+    assert found[date(2027, 1, 6)] and found[date(2027, 1, 7)] == []
+
+
+def test_deploy_seed_fills_confirmed_events_for_parents(client, parent, calendar_backend):
+    # 배포 때 도는 db.seeds.documents가 가상 원 자료의 확인된 일정을 채워, 머지 뒤 학부모 원 일정이 비지 않아요.
+    if calendar_backend == "mock":
+        return
+    from db.seeds.documents import seed_documents
+
+    for _ in range(2):  # 다시 돌려도 늘지 않아요
+        with transaction() as connection:
+            seed_documents(connection)
+    rows = client.get(BASE + "/calendar", headers=parent, params={"from": "2026-12-01", "to": "2027-02-28"}).json()
+    assert [(r["date"], r["title"], r["closed"]) for r in rows["items"]] == [
+        (str(day), title, closed) for _, title, day, _, closed in seed.DEMO_EVENTS]
+    assert "2026-12-25" in rows["closed_days"] and "2027-01-04" not in rows["closed_days"]
+
+
+def test_closed_day_only_from_whole_org_document(client, teacher, director, calendar_backend):
+    # 쉬는 날은 원 전체가 쉬는 날이에요. 반 자료로 정하면 다른 반 상담 후보·다음 등원일까지 빠지니 원 전체 자료로만 받아요.
+    room = add(calendar_backend, targets=[seed.CLASS_STAR])
+    body = {"document_id": room, "title": "행사", "date": "2026-12-18", "closed": True}
+    for actor in (teacher, director):
+        response = client.post(BASE + "/calendar/events", headers=actor, json=body)
+        err(response, 422, "VALIDATION_FAILED")
+        assert response.json()["error"]["message"] == "쉬는 날은 원 전체 자료로만 정할 수 있어요."
+    assert confirm(client, teacher, room)["closed"] is False  # 쉬는 날이 아닌 반 일정은 그대로 돼요
+    assert client.get(BASE + "/calendar", headers=teacher, params=PERIOD).json()["closed_days"][:1] == ["2026-12-05"]
+
+
+@pytest.mark.parametrize("design", ["a", "legacy"])
+def test_replacing_document_moves_only_events_still_in_new_version(client, parent, teacher, director, calendar_backend,
+                                                                   monkeypatch, design):
+    # 자료를 새 판으로 바꾸면 같은 날짜·이름 줄이 있는 확인한 일정만 새 판으로 옮겨요. 바뀐 일정은 다시 확인할 후보가 돼요.
+    from dataclasses import replace
+    from app.core import config
+
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+
+    def upload(content, **data):
+        response = client.post(BASE + "/documents", headers=director, data={
+            "doc_type": "notice", "visibility": "all", "effective_from": "2032-12-01", **data},
+            files={"file": ("[TEST] 겨울 안내.txt", content.encode())})
+        assert response.status_code == 202, response.text
+        return response.json()["document"]["id"]
+
+    def calendar(actor):
+        return client.get(BASE + "/calendar", headers=actor, params={"from": "2032-12-13", "to": "2032-12-31"}).json()
+
+    rows = "- 개원 기념 휴원: 2032-12-14\n- 숲소풍: {}\n- 겨울방학: 2032-12-27 ~ {}"
+    old = upload(rows.format("2032-12-17", "2032-12-29"))
+    kept = confirm(client, teacher, old, "개원 기념 휴원", "2032-12-14", closed=True)
+    confirm(client, teacher, old, "숲소풍", "2032-12-17")
+    confirm(client, teacher, old, "겨울방학", "2032-12-27", end_date="2032-12-29", closed=True)
+    new = upload(rows.format("2032-12-20", "2032-12-30"), replaces_document_id=old)
+    seen = calendar(parent)
+    assert [(r["event_id"], r["title"], r["document_id"]) for r in seen["items"]] == [(kept["event_id"], "개원 기념 휴원", new)]
+    assert seen["closed_days"] == ["2032-12-14", "2032-12-18", "2032-12-19", "2032-12-25", "2032-12-26"]
+    assert client.get(f"{BASE}/documents/{new}", headers=parent).status_code == 200
+    assert [(r["title"], r["date"], r["end_date"], r["confirmed"]) for r in calendar(teacher)["items"]] == [
+        ("개원 기념 휴원", "2032-12-14", None, True), ("숲소풍", "2032-12-20", None, False),
+        ("겨울방학", "2032-12-27", "2032-12-30", False)]
+    err(client.post(BASE + "/calendar/events", headers=teacher, json={
+        "document_id": old, "title": "숲소풍", "date": "2032-12-17"}), 422, "VALIDATION_FAILED")
+    # 반 자료로 바뀌면 원 전체가 쉬는 날은 옮기지 않아요.
+    upload(rows.format("2032-12-21", "2032-12-30"), replaces_document_id=new, classroom_ids=str(seed.CLASS_STAR))
+    assert calendar(parent)["items"] == [] and "2032-12-14" not in calendar(parent)["closed_days"]

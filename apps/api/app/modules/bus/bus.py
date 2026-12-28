@@ -9,7 +9,9 @@ from app.modules.bus import run_audit
 from app.core import bus as rules
 from app.core.config import settings
 from app.core.db import transaction
+from app.core.schedule import closed_on
 from app.core.errors import ApiError
+from app.modules.documents.calendar import closed_spans
 from app.modules.notifications.notifications import enqueue
 
 
@@ -108,16 +110,21 @@ def record(c, run, point, at):
 
 
 def start_due():
-    """시간표 시각이 된 노선을 저절로 출발시켜요. 하루 한 번, 휴원일·쉬는 요일·늦게 켜진 서버·이미 직접 시작한 노선은 건너뛰어요."""
+    """시간표 시각이 된 노선을 저절로 출발시켜요. 하루 한 번, 휴원일·쉬는 요일·늦게 켜진 서버·이미 직접 시작한 노선은 건너뛰어요.
+    휴원일은 HOLIDAYS와 그 원 선생님이 원 일정에서 확인한 쉬는 날(휴원·방학)이에요."""
     now = rules.now()
     if now.date() in settings.holidays:
         return 0
-    count = 0
+    count, closed = 0, {}
     with transaction() as c:
         for schedule in c.execute(text("SELECT * FROM bus_schedules WHERE enabled AND :day = ANY(weekdays) ORDER BY id"),
                                   {"day": now.isoweekday()}).mappings().all():
             departure = datetime.combine(now.date(), schedule["depart_at"], rules.KST)
             if not departure <= now < departure + timedelta(minutes=rules.BUS_LATE_START_MINUTES):
+                continue
+            if schedule["org_id"] not in closed:
+                closed[schedule["org_id"]] = closed_spans(c, schedule["org_id"])
+            if closed_on(now.date(), closed[schedule["org_id"]]):
                 continue
             # 선생님의 [운행 시작]과 같은 노선 잠금을 잡아요. 일꾼이 둘이어도 (시간표, 날짜) 유일 제약이 하나만 남겨요.
             c.execute(text("SELECT id FROM bus_routes WHERE id=:route_id FOR UPDATE"), schedule)
@@ -182,4 +189,11 @@ def child(user, child_id):
             "WHERE r.org_id=:org AND a.child_id=:id AND r.status='running' "
             "ORDER BY r.started_at DESC,r.id DESC LIMIT 1 FOR SHARE OF r"),
             {"org": user.org_id, "id": child_id}).mappings().one_or_none()
-        return rules.view(row, stops(c, row["route_id"]), positions(c, row["id"]), row["stop_id"]) if row else {"running": False}
+        if row:
+            return rules.view(row, stops(c, row["route_id"]), positions(c, row["id"]), row["stop_id"])
+        ride = rules.next_ride(c.execute(text("SELECT s.route_id,a.stop_id,a.direction,t.weekdays,t.depart_at "
+            "FROM bus_stop_children a JOIN bus_stops s ON s.id=a.stop_id "
+            "LEFT JOIN bus_schedules t ON t.route_id=s.route_id AND t.direction=a.direction AND t.enabled "
+            "WHERE a.child_id=:id AND s.org_id=:org ORDER BY s.route_id"), {"id": child_id, "org": user.org_id}).mappings().all(),
+            closed_spans(c, user.org_id))
+        return rules.waiting(stops(c, ride["route_id"]) if ride else [], ride)

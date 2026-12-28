@@ -60,10 +60,12 @@ const CareV2 = lazy(() => import("@/v2/live/CareV2"));
 const AskV2 = lazy(() => import("@/v2/live/AskV2"));
 const ParentV2Layout = lazy(() => import("@/v2/parent/ParentV2Layout").then((m) => ({ default: m.ParentV2Layout })));
 const HomeP2 = lazy(() => import("@/v2/parent/HomeV2"));
+const BusP2 = lazy(() => import("@/v2/parent/BusLine").then((m) => ({ default: m.BusPage })));
 const AllP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AllV2 })));
 const MeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.MeV2 })));
 const CareHistoryP2 = lazy(() => import("@/v2/parent/CareHistoryV2"));
 const ScheduleP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.ScheduleV2 })));
+const NoticeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.NoticeV2 })));
 const AlertsP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AlertsV2 })));
 const BuddyP2 = lazy(() => import("@/v2/parent/BuddyV2"));
 const NoteP2 = lazy(() => import("@/v2/parent/NoteV2"));
@@ -102,7 +104,6 @@ const PastList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ defau
 const RevisionV2 = lazy(() => import("@/v2/live/RevisionV2"));
 const SentList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentList })));
 const SentOne = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentOne })));
-const ParentBusPage = lazy(() => import("@/features/parent/ParentFeaturePages").then((m) => ({ default: m.ParentBusPage })));
 const ParentConsultationsPage = lazy(() => import("@/features/parent/ParentFeaturePages").then((m) => ({ default: m.ParentConsultationsPage })));
 
 function RootEntry() {
@@ -259,6 +260,7 @@ export const router = createBrowserRouter([
       { path: "all/account", element: <AccountPage /> },
       { path: "all/consents", element: <ConsentsPage /> },
       { path: "schedule", element: <ScheduleP2 /> },
+      { path: "notice/:id", element: <NoticeP2 /> }, /* 12/24 원 일정 출처 통신문 원문 */
       { path: "buddy", element: <BuddyP2 /> },
       { path: "old/home", element: <ParentHome /> },
       { path: "old/notifications", element: <NotificationsPage /> },
@@ -278,7 +280,7 @@ export const router = createBrowserRouter([
       { path: "consultations", element: <ConsultP2 /> },
       { path: "consultations/:requestId/room", element: <ConsultRoomP2 /> },
       { path: "old/consultations", element: <ParentConsultationsPage /> },
-      { path: "bus", element: SHOW_OPTIONAL_FEATURES ? <ParentBusPage /> : <Navigate to="/parent/home" replace /> },
+      { path: "bus", element: SHOW_OPTIONAL_FEATURES ? <BusP2 /> : <Navigate to="/parent/home" replace /> },
     ],
   },
   {

@@ -133,6 +133,7 @@ def test_disabled_optional_cover_keeps_child_org_and_removed_scope(
     ("GET", "/feed/neighborhood", "parent"),
     ("PATCH", "/posts/{id}/neighborhood", "parent"),
     ("POST", "/children/{id}/growth-videos", "parent"),
+    ("GET", "/children/{id}/growth-videos", "parent"),
     ("GET", "/growth-videos/{id}", "parent"),
     ("GET", "/growth-videos/{id}/file", "parent"),
     ("POST", "/classrooms/{id}/note-activities/suggest", "teacher"),

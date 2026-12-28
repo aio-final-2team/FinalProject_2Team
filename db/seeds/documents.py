@@ -82,7 +82,22 @@ def seed_documents(connection) -> dict[str, list[str]]:
             UPDATE documents SET status='superseded'
             WHERE org_id=:org AND status='active' AND id = ANY(CAST(:standins AS uuid[]))
         """), {"org": seed.ORG, "standins": [seed.MENU, seed.NOTICE]})
+    seed_events(connection)
     return {"added": added, "skipped": skipped}
+
+
+def seed_events(connection):
+    """원장이 확인한 원 일정(seed.DEMO_EVENTS)을 넣어요. 출처 자료가 없으면 그 일정은 건너뛰어요."""
+    for document_title, title, day, end, closed in seed.DEMO_EVENTS:
+        connection.execute(text("""
+            INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,confirmed_by)
+            SELECT :org,d.id,:title,:day,:end,:closed,:director FROM documents d
+            WHERE d.org_id=:org AND d.title=:document AND d.status='active'
+              AND EXISTS (SELECT 1 FROM users WHERE id=:director AND org_id=:org)
+            ORDER BY d.created_at DESC,d.id LIMIT 1
+            ON CONFLICT (org_id,document_id,date,title) DO NOTHING
+        """), {"org": seed.ORG, "document": document_title, "title": title, "day": day, "end": end,
+               "closed": closed, "director": seed.DIRECTOR})
 
 
 def seed_vectors(connection, org_id=seed.ORG):

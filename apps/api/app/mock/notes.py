@@ -259,7 +259,9 @@ def _generate(entry, children, *, regenerated_by=None):
     prepared = []
     hold = teacher_supplies_check(entry.note_date, entry.supplies, lookup)
     if not entry.supplies.strip():
-        following = next_attendance(entry.note_date)
+        from app.mock.calendar import closed_spans
+
+        following = next_attendance(entry.note_date, closed_spans(entry.org_id))
         prepared, hold = notice_supplies(lookup("", following), following)
     for child in children:
         existing = next((n for n in store.state().notes.values() if n.input_id == entry.id and n.child_id == child.id), None)

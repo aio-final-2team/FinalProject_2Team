@@ -21,14 +21,14 @@ from tests.integration.db.test_request_lock_timeout import cards_of, queued
 
 @pytest.mark.parametrize("design", ["a", "legacy"])
 @pytest.mark.parametrize("second,kind", [
-    ("원비 영수증도 보내 주세요?", "payment"),
+    ("다른 집 연락처를 알려 주세요?", "others_privacy"),
     ("다른 가정 연락처 알려주세요?", "others_privacy"),
 ], ids=["same_kind", "different_kinds"])
 def test_notice_once_per_request_and_kind(seeded_db, monkeypatch, design, second, kind):
-    first = "[TEST] 원비 결제해 주세요?"
+    first = "[TEST] 다른 가정 연락처 알려주세요?"
     fields = dict(risk_level="normal", urgency="normal", intent="ask")
-    proposal = dict(fields, out_of_scope_kind="payment", items=[
-        dict(fields, work_type="inquiry", quote=first, out_of_scope_kind="payment"),
+    proposal = dict(fields, out_of_scope_kind="others_privacy", items=[
+        dict(fields, work_type="inquiry", quote=first, out_of_scope_kind="others_privacy"),
         dict(fields, work_type="inquiry", quote=second, out_of_scope_kind=kind),
     ])
     model = SimpleNamespace(json=lambda *_: proposal)
@@ -41,8 +41,8 @@ def test_notice_once_per_request_and_kind(seeded_db, monkeypatch, design, second
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
     anyio.run(tasks)
-    expected = [OUT_OF_SCOPE_MESSAGES["payment"]]
-    if design == "a" and kind != "payment":
+    expected = [OUT_OF_SCOPE_MESSAGES["others_privacy"]]
+    if design == "a" and kind != "others_privacy":
         expected.append(OUT_OF_SCOPE_MESSAGES[kind])
     messages = response(seeded_db, rid)
     assert len(messages) == len(expected)
@@ -57,7 +57,7 @@ def test_notice_once_per_request_and_kind(seeded_db, monkeypatch, design, second
             JOIN agent_dispatch d ON d.id=h.dispatch_id
             WHERE d.org_id=:org AND d.incident_id=:id ORDER BY d.seq
         """), dict(org=seed.ORG, id=rid)).all()
-        assert holds == ([("H7", ["payment"], None), ("H7", [kind], None)] if design == "a" else [])
+        assert holds == ([ ("H7", ["others_privacy"], None), ("H7", [kind], None)] if design == "a" else [])
     assert [(c["kind"], c["assignee_id"]) for c in cards_of(seeded_db, rid)] == (
         [("director_report", seed.DIRECTOR)] * 2 if design == "a" else [])
 
@@ -66,33 +66,33 @@ def test_new_input_with_different_wording_does_not_repeat_kind(seeded_db, monkey
     switch(monkeypatch, "a")
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
-    model = SimpleNamespace(json=lambda *_: dict(out_of_scope_kind="payment", risk_level="normal"))
+    model = SimpleNamespace(json=lambda *_: dict(out_of_scope_kind="others_privacy", risk_level="normal"))
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_: model)
     replies = ["처리하기 어려워요.\n원에 문의해 주세요.", "죄송해요.\n원에 문의해 주세요.", "원에 문의해 주세요."]
     monkeypatch.setattr(entry.refusal, "compose", Mock(side_effect=replies))
-    rid, tasks = queued("[TEST] 원비 결제해 주세요.")
+    rid, tasks = queued("[TEST] 다른 집 연락처 알려 주세요.")
     anyio.run(tasks)
     with seeded_db.begin() as conn:
-        commands.append_message(conn, seed.ORG, rid, seed.PARENT, "[TEST] 원비를 다시 결제해 주세요.")
+        commands.append_message(conn, seed.ORG, rid, seed.PARENT, "[TEST] 다른 집 전화번호 알려 주세요.")
     runner.run_request(rid)
     assert [m["body"] for m in response(seeded_db, rid) if m["sender_type"] == "agent"] == replies[:1]
     # 종류가 같아도 별도 요청의 안내를 막으면 안 된다.
-    another, tasks = queued("[TEST] 원비 결제해 주세요.")
+    another, tasks = queued("[TEST] 다른 집 연락처 알려 주세요.")
     anyio.run(tasks)
     assert [m["body"] for m in response(seeded_db, another)] == replies[2:]
 
 
 def test_two_savers_share_request_lock(seeded_db, monkeypatch):
     switch(monkeypatch, "a")
-    rid, _ = queued("[TEST] 원비 결제해 주세요.")
+    rid, _ = queued("[TEST] 다른 집 연락처 알려 주세요.")
     ready = Barrier(2)
 
     def save(seq):
         with seeded_db.begin() as conn:
             ready.wait(timeout=10)
             req = commands.get_request(conn, seed.ORG, rid, lock=True)
-            result = RoleResult(WorkItem(seq, "inquiry"), holds=(Hold(HoldCode.OUT_OF_SCOPE, "[TEST]", ("payment",)),))
-            entry._scope_notice(conn, req, result, {"payment": f"[TEST] 문안 {seq}"})
+            result = RoleResult(WorkItem(seq, "inquiry"), holds=(Hold(HoldCode.OUT_OF_SCOPE, "[TEST]", ("others_privacy",)),))
+            entry._scope_notice(conn, req, result, {"others_privacy": f"[TEST] 문안 {seq}"}, dispatch_id=None)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(save, (1, 2)))

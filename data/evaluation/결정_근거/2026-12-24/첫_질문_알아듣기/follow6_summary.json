@@ -1,0 +1,21 @@
+{
+ "A_right": 8,
+ "A_n": 9,
+ "B_took_prev": 0,
+ "B_n": 9,
+ "B_range_right": 9,
+ "rule_fallback": 0,
+ "misses": [
+  [
+   "A15",
+   1,
+   [
+    {
+     "what": "meal",
+     "from": "2026-12-24",
+     "to": "2026-12-24"
+    }
+   ]
+  ]
+ ]
+}

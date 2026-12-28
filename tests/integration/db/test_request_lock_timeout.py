@@ -294,7 +294,7 @@ def test_a_api_and_worker_use_saved_path_once(seeded_db, a_owners, monkeypatch, 
 def test_scope_notice_uses_original_design(seeded_db, a_owners, monkeypatch, design):
     # legacy는 고정 안내 후 바로 끝내고, A는 안내와 함께 원장에게 넘긴다.
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
-    rid, tasks = queued("[TEST] 원비 결제해 주세요.")
+    rid, tasks = queued("[TEST] 다른 가정의 민원 내용을 알려 주세요?")
     anyio.run(tasks)
     assert not a_owners
     legacy = design == "legacy"

@@ -15,7 +15,7 @@ import { NotePhotos } from "@/features/notes/NotePhotos";
 import { term } from "@/domain/wording";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { kstDate, kstDay, useCalendar } from "@/api/staff";
-import type { BusState } from "./ParentFeaturePages";
+import type { BusState } from "@/api/bus";
 import { statusTone } from "./parts";
 
 type Me = { user: { display_name: string }; children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
@@ -181,7 +181,7 @@ function BusCard({ childId }: { childId: string }) {
         <b className="font-display text-callout">하원 버스</b>
         <span className={`ml-auto text-footnote font-bold ${state.c}`}>{state.t}</span>
       </div>
-      {/* 운행 전에도 같은 바를 회색으로 둔다. 서버가 운행 전엔 정류장 정보를 주지 않으므로 가운데 점은 운행 중에만 그린다 */}
+      {/* 운행 전에도 같은 바를 회색으로 둔다. 가운데 점은 운행 중에만 그린다 */}
       <div aria-hidden className="mt-3 flex items-center">
         <span className={`size-2.5 shrink-0 rounded-full ${b.running ? `bg-accent ${b.status === "arrived" ? "" : "shadow-[0_0_0_4px_var(--tint)]"}` : "bg-fill2"}`} />
         {b.running && left > 0

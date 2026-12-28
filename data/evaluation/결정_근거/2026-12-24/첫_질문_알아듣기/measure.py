@@ -22,6 +22,9 @@ NAMES = ["하늘", "바다", "노을", "새싹"]
 QFILE = sys.argv[5] if len(sys.argv) > 5 else "questions.json"  # 이어 묻기·귀가 불만은 follow_ups.json
 Q = json.loads((HERE / QFILE).read_text())[:LIMIT]
 SENT = threading.local()
+# 이어 묻기 문항은 화면이 바로 앞 답에서 보여 준 기간(previous_look)을 같이 보내요(follow_prev_look.json, 문항 id별)
+PREV = {k: [(date.fromisoformat(s["from"]), date.fromisoformat(s["to"])) for s in v]
+        for k, v in json.loads((HERE / "follow_prev_look.json").read_text()).items()}
 
 
 class Recording(entry.OpenAIModel):
@@ -58,7 +61,8 @@ def old_plan(q):
 def new_plan(q):
     SENT.user = None
     t = time.monotonic()
-    plan = parent_ask.plan(q["q"], q["prev"], date.fromisoformat(q["opened"]) if q["opened"] else None, names=NAMES, today=TODAY)
+    plan = parent_ask.plan(q["q"], q["prev"], date.fromisoformat(q["opened"]) if q["opened"] else None, names=NAMES, today=TODAY,
+                          previous=PREV.get(q["id"], ()))
     return plan, time.monotonic() - t, SENT.user
 
 

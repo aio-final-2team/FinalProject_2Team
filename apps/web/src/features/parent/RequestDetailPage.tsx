@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
 import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type RequestDetail, reqTitle } from "@/api/requests";
+import { toHHMM } from "@/v2/live/careClock";
 import { ApiError } from "@/api/client";
 import { RELATION_LABEL } from "@/api/account";
 import { carePatch, careSaved, type CareKey } from "./careEdit";
@@ -140,7 +141,10 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
         setNewName(v); setEditing("pickup_relation"); setText("");
         return;
       }
-      const sent = carePatch(care, editField.key, v, newName);
+      /* 서버는 오는 시간을 16:30 꼴로만 받는다. 확인 카드와 같은 읽기로 바꾸고, 다 못 읽으면 보내지 않고 알린다("5시 10분이요" → 17:10) */
+      const value = editField.key === "pickup_time" ? toHHMM(v) : v;
+      if (!value) return add({ who: "buddy", error: true, text: "몇 시인지 17:10처럼 적어 주세요." });
+      const sent = carePatch(care, editField.key, value, newName);
       patch.mutate({ version: care.version, ...sent }, {
         onSuccess: (res) => {
           /* 보낸 값이 아니라 서버가 저장한 값으로 말한다 */

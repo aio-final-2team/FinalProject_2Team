@@ -1,8 +1,11 @@
 """글로만 온 투약·귀가 요청 읽기: 코드는 AI가 옮긴 값이 보호자 글에 글자 그대로 있는지만 본다."""
 
+import json
+from pathlib import Path
+
 import pytest
 
-from app.modules.requests.care_read import empty_fields, quoted_values
+from app.modules.requests.care_read import _quoted, empty_fields, quoted_values
 
 MED = ("medication_name", "medication_dose", "medication_time")
 BODY = "[TEST] 점심 먹고 콧물 시럽 2.5ml 먹여 주세요."
@@ -49,6 +52,12 @@ def test_anything_not_written_by_the_parent_is_dropped(proposal, kept):
 ])
 def test_values_joined_only_by_spaces_are_not_cut_values(body, proposal, kept):
     assert quoted_values("[TEST] " + body, proposal, MED) == (proposal if kept else {})
+
+
+def test_the_web_card_and_the_server_share_one_table():
+    """보호자가 확인 카드에서 글을 고칠 때 웹(quoted.ts)도 같은 표로 같은 답을 내요(apps/web/tests/quoted.test.mjs)."""
+    cases = json.loads((Path(__file__).resolve().parents[2] / "apps/web/tests/quoted-cases.json").read_text(encoding="utf-8"))
+    assert [_quoted(value, body) for value, body, _ in cases] == [kept for *_, kept in cases]
 
 
 def test_sensitive_text_and_overlong_values_are_not_stored():

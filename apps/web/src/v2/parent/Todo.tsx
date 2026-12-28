@@ -12,7 +12,7 @@ import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
 import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
-import { consultStart, useChild, useTodayRequests, when } from "./data";
+import { consultStart, isOpen, useChild, useTodayRequests, when } from "./data";
 import { BState } from "./BState";
 
 export type StatusKind = "me" | "wait" | "done" | "off";
@@ -129,9 +129,11 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   const acts = all.filter((r) => r.type !== "medication" && r.type !== "pickup");
   const careOf = (type: "pickup" | "medication") => {
     /* 12/24 오늘 할 일만(care_date). care_date가 없는 옛 응답은 지금처럼 센다 */
-    const list = items.filter((r) => r.type === type && !ENDED.has(r.status) && (r.care_date ? r.care_date === kstDate(0) : r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
-    const active = list.filter((r) => r.status !== "completed");
-    return active.length ? active : list;
+    /* 선생님이 돌려보낸 것(반려)은 끝난 것처럼 지우지 않고 까닭과 함께 남긴다. 보호자가 취소한 것만 뺀다 */
+    const returned = (r: RequestSummary) => r.status === "rejected" && term(r.status_label) !== "취소함";
+    const list = items.filter((r) => r.type === type && (!ENDED.has(r.status) || returned(r)) && (r.care_date ? r.care_date === kstDate(0) : r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
+    /* 끝난 것은 아직 할 일이 남았을 때만 뺀다. 돌려보낸 것만 있으면 오늘 먹인 투약·끝난 하원도 같이 보인다 */
+    return list.some(isOpen) ? list.filter((r) => r.status !== "completed") : list;
   };
   const groups = new Map<string, RequestSummary[]>();
   /* 형제가 있으면 아이별로 묶는다: 한 줄에 두 아이 일이 섞이지 않게 */
@@ -191,11 +193,13 @@ function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: Request
   );
 }
 function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummary }) {
-  const care = useRequest(r.id).data?.care;
+  const detail = useRequest(r.id).data;
+  const care = detail?.care;
   /* 시간은 보호자가 쓴 그대로("점심 먹고" 같은 글도 있다). 시:분:초면 시:분까지만 */
   const t = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
   const main = type === "pickup" ? care?.pickup_name || rel(care?.pickup_relation) : care?.medication_name;
-  const sub = (type === "pickup" ? [t(care?.pickup_time), care?.pickup_name ? rel(care?.pickup_relation) : null] : [t(care?.medication_time), care?.medication_dose]).filter(Boolean).join(" · ");
+  const sub = detail?.rejection ? `선생님 말: ${detail.rejection.reason_text}`
+    : (type === "pickup" ? [t(care?.pickup_time), care?.pickup_name ? rel(care?.pickup_relation) : null] : [t(care?.medication_time), care?.medication_dose]).filter(Boolean).join(" · ");
   return (
     <Link className={`tile-line${statusKind(r) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
       <b>{main || reqTitle(r.title) || `${TYPE_LABEL[r.type]} 요청`}</b>
@@ -219,7 +223,7 @@ export function SchedRow({ e }: { e: CalendarItem }) {
   const l = left(e.date, e.end_date);
   const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
   return (
-    <div className="rrow pnote sev">
+    <Link className="rrow pnote sev" to={`/parent/notice/${e.document_id}`} aria-label={`${e.title}, ${e.document_title} 원문 보기`}>
       <span className="pnote-d"><b>{Number(e.date.slice(8, 10))}</b><span>{WDK(e.date)}</span></span>
       <span className="sev-m">
         <b>{e.title}</b>
@@ -227,7 +231,7 @@ export function SchedRow({ e }: { e: CalendarItem }) {
         {diff && <span className="sev-w">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
       </span>
       <span className={`sev-l${l === "오늘" || l === "진행 중" ? " now" : ""}`}>{l}</span>
-    </div>
+    </Link>
   );
 }
 
@@ -294,7 +298,7 @@ export function EventRow({ e }: { e: CalendarItem }) {
   const others = Math.max(0, titles.length - (e.conflict ? 2 : 1));
   const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
   return (
-    <div className="rrow ev" style={{ cursor: "default" }}>
+    <Link className="rrow ev" to={`/parent/notice/${e.document_id}`} aria-label={`${e.title}, ${e.document_title} 원문 보기`}>
       <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
       <span className="rmain">
         <b>{e.title}</b>
@@ -302,6 +306,6 @@ export function EventRow({ e }: { e: CalendarItem }) {
         {diff && <span className="ev-diff">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
         {from && <span className="ev-src">{from}{others ? ` 외 ${others}건` : ""}에서</span>}
       </span>
-    </div>
+    </Link>
   );
 }

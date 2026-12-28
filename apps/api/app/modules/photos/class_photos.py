@@ -384,7 +384,8 @@ def day(user, classroom_id, taken_on):
         rows = [dict(r) for r in connection.execute(text("""SELECT * FROM class_photos
             WHERE org_id=:org AND classroom_id=:class AND taken_on=:day AND status<>'removed' ORDER BY created_at,id"""),
             {"org": user.org_id, "class": classroom_id, "day": taken_on}).mappings()]
-        return rules.day_view(rows, faces_of(connection, user.org_id, [p["id"] for p in rows]))
+        ids = [p["id"] for p in rows]
+        return rules.day_view(rows, faces_of(connection, user.org_id, ids), empty_by(connection, user.org_id, ids))
 
 
 def reread(user, photo_id, face_id, child_id):
@@ -442,6 +443,10 @@ def assign(user, photo_id, face_id, child_id):
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
                 {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
+        if photo["status"] == "published":  # 보낸 뒤 선생님이 얼굴을 고치면 그 사진만 받는 아이를 다시 정해요.
+            connection.execute(text("UPDATE class_photos SET sent_audience=CAST(:audience AS uuid[]) WHERE id=:id AND org_id=:org"),
+                {"audience": rules.decide_audience(photo, ports.face_metadata(connection, user.org_id, [photo_id])[photo_id],
+                                                   children), "id": photo_id, "org": user.org_id})
         event = record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                        **audit.decision(connection, photo, face, child_id),
                        before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
@@ -459,21 +464,49 @@ def confirm_no_children(user, photo_id, confirmed):
         record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
 
 
+def set_children(user, photo_id, child_ids):
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        photo = checked(connection, user, photo_id, teacher=True)
+        rows = faces_of(connection, user.org_id, [photo_id])
+        rules.check_children_tag(photo, rows)
+        children, consented = context(connection, user.org_id)
+        for child_id in child_ids:
+            rules.check_child(child_id, photo, children, consented)
+        connection.execute(text("DELETE FROM class_photo_faces WHERE org_id=:org AND id=ANY(:ids)"),
+                           {"org": user.org_id, "ids": [f["id"] for f in rows if rules.picked_by_teacher(f)]})
+        now = datetime.now(UTC)
+        connection.execute(text("""UPDATE class_photo_faces SET decided_by=:user,decided_at=:at
+            WHERE org_id=:org AND id=ANY(:ids)"""), {"org": user.org_id, "ids": rules.faces_to_settle(rows, child_ids),
+                                                     "user": user.id if child_ids else None, "at": now if child_ids else None})
+        for face in rules.teacher_tags(photo, child_ids, user.id, now):
+            connection.execute(text("""INSERT INTO class_photo_faces
+                (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id,decided_by,decided_at)
+                VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,NULL,:decision,'[]',:child_id,:decided_by,:decided_at)
+            """), {**face, "box": json.dumps(face["box"])})
+        # 아이를 고르거나 떼면 예전 '아이 없음' 답은 끝나요. 떼도 그 답으로 돌아가지 않고 '확인 안 됨'이에요.
+        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), no_children=False,
+               child_ids=[str(c) for c in dict.fromkeys(child_ids)])
+
+
 def photo_send_check(connection, org_id, classroom_id, photo_ids):
     children, face_consented = context(connection, org_id)
     ai_children = ai_consented_children(connection, org_id)
     gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
                                      {"org": org_id}))
-    # 먼저 최신 결정을 고른 뒤 취소 여부를 봐야 이전 확인이 되살아나지 않아요.
+    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
+                                  teachers_of(org_id, connection=connection), empty_by(connection, org_id, photo_ids))
+
+
+def empty_by(connection, org_id, photo_ids):
+    """'아이 없음'으로 답한 사진과 답한 사람이에요. 먼저 최신 결정을 고른 뒤 취소 여부를 봐야 이전 확인이 되살아나지 않아요."""
     rows = connection.execute(text("""
         SELECT DISTINCT ON (detail->>'photo_id') detail->>'photo_id', detail->'no_children', actor_id
         FROM events WHERE org_id=:org AND action='class_photo_face_decided' AND actor_type='user'
           AND actor_id IS NOT NULL AND detail ? 'no_children' AND detail->>'photo_id'=ANY(:ids)
         ORDER BY detail->>'photo_id', id DESC
     """), {"org": org_id, "ids": [str(key) for key in photo_ids]})
-    empty_by = {key: actor for key, confirmed, actor in rows if confirmed is True}
-    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
-                                  teachers_of(org_id, connection=connection), empty_by)
+    return {key: actor for key, confirmed, actor in rows if confirmed is True}
 
 
 def publish(user, classroom_id, taken_on, photo_ids):
@@ -497,13 +530,17 @@ def publish(user, classroom_id, taken_on, photo_ids):
             rows = faces[photo["id"]]
             if photo["status"] in ("processing", "failed") or rules.nobody_left(rows, hidden(photo, rows)):
                 raise ApiError(409, "INVALID_TRANSITION")
-        connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
-            WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
-            {"user": user.id, "org": user.org_id, "ids": photo_ids})
+        # 받는 아이는 보낼 때 정해 두고(sent_audience), 볼 때는 그 값만 읽어요. 이미 보낸 사진은 다시 정하지 않아요.
+        sent = [dict(p, status="published", sent_audience=rules.decide_audience(p, faces[p["id"]], family))
+                for p in photos if p["status"] != "published"]
+        for photo in sent:
+            connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now(),
+                sent_audience=CAST(:audience AS uuid[]) WHERE org_id=:org AND id=:id AND status<>'published'"""),
+                {"user": user.id, "org": user.org_id, "id": photo["id"], "audience": photo["sent_audience"]})
         event = record(connection, user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
         # 새로 공개한 사진만, 받을 수 있는 집에 아이마다 알려요. 숨긴 아이 집에는 가지 않아요.
         # 10분 안에 연달아 보낸 사진은 한 줄로 묶고, 그 뒤에 보낸 사진은 같은 날이어도 새로 알려요.
-        for photo in (dict(p, status="published") for p in photos if p["status"] != "published"):
+        for photo in sent:
             for guardian, child in sorted(rules.receivers(photo, faces[photo["id"]], family,
                                                           hidden(photo, faces[photo["id"]])), key=str):
                 day_key = f"class_photo_published:{guardian}:{child}:{taken_on}"
@@ -559,9 +596,11 @@ def file(user, photo_id):
                 LEFT JOIN child_guardians g ON (g.child_id,g.org_id)=(n.child_id,n.org_id)
                 WHERE n.org_id=:org AND n.status='sent' AND (:staff OR g.user_id=:user)
                   AND n.child_id<>ALL(CAST(:hidden AS uuid[])) AND i.classroom_id=:class AND i.note_date=:day
+                  AND (CAST(:audience AS uuid[]) IS NULL OR n.child_id=ANY(CAST(:audience AS uuid[])))
                   AND i.activity_items @> CAST(:cover AS jsonb)"""),
                 {"org": user.org_id, "user": user.id, "staff": user.role != "parent",
                  "class": photo["classroom_id"], "day": photo["taken_on"], "hidden": list(hidden),
+                 "audience": None if (shown := rules.audience(photo, rows, children, hidden)) is None else list(shown),
                  "cover": json.dumps([{"cover_photo_id": str(photo_id)}])})
             if not input_id or (user.role == "parent" and photo["status"] in ("processing", "failed")
                                 and store.started_design(connection, "daily_note", input_id) == "a"):

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
-from app.core.schedule import KST, working_day
+from app.core.schedule import KST, school_day, working_day
 from app.mock import seed
 from app.modules.consultations.slots import fallback_preference, find_consult_slots
 from db.seeds.demo import seed_demo
@@ -17,7 +17,9 @@ def test_two_week_seed_is_idempotent_and_consult_slots_avoid_class_and_duty(seed
         before = connection.execute(text("SELECT * FROM staff_busy_blocks ORDER BY id")).all()
         seed_demo(connection)
         assert connection.execute(text("SELECT * FROM staff_busy_blocks ORDER BY id")).all() == before
-        assert len(before) == 40
+        # 시드는 원이 여는 날(school_day: 주말·HOLIDAYS·시드의 확인된 방학·휴원 빼고)만 2명×수업·당번을 넣어요.
+        closed = [(start, end) for *_, start, end, shut in seed.DEMO_EVENTS if shut]
+        assert len(before) == 4 * sum(school_day(today + timedelta(days=n), closed) for n in range(14))
         for block in seed.demo_busy_blocks(today):
             period = block["period"]
             candidates = find_consult_slots(connection, block["user_id"], period["start"].date(), org_id=seed.ORG,
