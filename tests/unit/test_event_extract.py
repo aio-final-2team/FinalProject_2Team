@@ -18,7 +18,7 @@ def event(name, line, first, when, *, id=1, kind="event", **more):
 @pytest.fixture
 def read(monkeypatch):
     """replies는 부를 때마다 차례로 돌려줄 답이다. 날짜 답을 안 적으면 모두 첫 행사의 날짜로 채운다."""
-    def run(body, *replies, rooms=(), start=START, yes=(), title="[TEST] 소식"):
+    def run(body, *replies, rooms=(), start=START, yes=(), title="[TEST] 소식", end=None):
         asked, replies = [], list(replies)
 
         def ask(site, prompt, data, about, *, model=None):
@@ -33,7 +33,7 @@ def read(monkeypatch):
             return dict(events=events, event_dates=linked) | (reply if isinstance(reply, dict) else {})
 
         monkeypatch.setattr(event_book, "ask", ask)
-        rows = event_extract.extract(title, start, [(0, body)], rooms=rooms)
+        rows = event_extract.extract(title, start, [(0, body)], rooms=rooms, end=end)
         return [(r["title"], str(r["date"]), r["end_date"] and str(r["end_date"]), "closed" if r["closed"] else r["kind"],
                  r["status"], r["evidence"].get("reason")) for r in rows], asked
     return run
@@ -138,3 +138,57 @@ def test_long_table_is_split_with_its_header_and_hidden_paragraph_is_left(monkey
     rows = event_extract.extract("[TEST] 행사표", START, [(0, body + hidden)])
     assert len(seen) == 2 and all(data["lines"][0][0] == 0 and "날짜" in data["lines"][1][1] for data in seen)
     assert [(r["status"], str(r["date"])) for r in rows] == [("unread", "2026-12-30")]
+
+
+@pytest.mark.parametrize("number", [1, 10, 28])
+@pytest.mark.parametrize("end", [None, date(2028, 2, 29)])
+def test_bare_calendar_day_uses_the_single_document_month(read, number, end):
+    day = f"2028-02-{number:02d}"
+    rows, asked = read(f"| {number} 나들이 |", [event("나들이", 1, day, str(number))],
+                       start=date(2028, 2, 1), end=end, title="[TEST] 2028년 2월 달력")
+    assert rows == [("나들이", day, None, "event", "pending", None)]
+    assert len(asked) == 1
+
+
+@pytest.mark.parametrize("title,end", [
+    ("[TEST] 2월 달력", date(2028, 3, 31)),
+    ("[TEST] 2월·3월 달력", None),
+    ("[TEST] 2029년 2월 달력", None),
+    ("[TEST] 달력", date(2029, 2, 28)),
+    ("[TEST] 2028-03 달력", None),
+])
+def test_bare_calendar_day_with_ambiguous_year_or_month_waits_for_a_person(read, title, end):
+    (row,), asked = read("| 10 나들이 |", [event("나들이", 1, "2028-02-10", "10")],
+                         start=date(2028, 2, 1), title=title, end=end)
+    assert row[4:] == ("unread", "날 숫자만 있어 어느 연월인지 확인해 주세요")
+    assert len(asked) == 1
+
+
+@pytest.mark.parametrize("body,day,when", [
+    ("| 10 나들이 |", "2028-02-01", "1"),
+    ("| 10 나들이 |", "2028-03-10", "10"),
+    ("| 10 나들이 |", "2029-02-10", "10"),
+    ("| 10 나들이 |", "2028-02-11", "10"),
+    ("| 03-10 나들이 |", "2028-02-10", "10"),
+])
+def test_bare_calendar_day_cannot_borrow_a_digit_month_or_year(read, body, day, when):
+    (row,), asked = read(body, [event("나들이", 1, day, when)], start=date(2028, 2, 1), title="[TEST] 2월 달력")
+    assert row[4] == "unread" and len(asked) == 2
+    assert "first가 when" in asked[1]["wrong_cells"][0][1]
+
+
+def test_bare_calendar_day_still_checks_the_written_weekday(read):
+    (row,), asked = read("| 10(월) 나들이 |", [event("나들이", 1, "2028-02-10", "10")],
+                         start=date(2028, 2, 1), title="[TEST] 2월 달력")
+    assert row[4] == "unread" and "요일" in row[5] and len(asked) == 1
+
+
+def test_document_end_reaches_calendar_validation(monkeypatch):
+    from types import SimpleNamespace
+    from app.modules.documents import event_jobs
+
+    data = dict(title="[TEST] 달력", start=START, chunks=[], names=[])
+    monkeypatch.setattr(event_jobs.menu_jobs, "materials", lambda *args: data)
+    end = date(2027, 1, 31)
+    conn = SimpleNamespace(scalars=lambda *args: SimpleNamespace(all=lambda: ["C4"]), scalar=lambda *args: end)
+    assert event_jobs.materials(conn, "org", "doc") == data | dict(rooms=["C4"], end=end)

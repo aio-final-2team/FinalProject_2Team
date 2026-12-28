@@ -14,6 +14,7 @@ from app.modules.documents.menu_check import DATE, WEEK, _matches_day, source
 TOKEN = re.compile(DATE.pattern + r"|(?<![\d./:-])\d{1,2}(?=\s*\([월화수목금토일]\))")
 WEEKDAY = re.compile(r"\s*[.일]?\s*(?:\(([월화수목금토일])(?:요일)?\)|([월화수목금토일])요일)")
 MONTH = re.compile(r"(\d{1,2})월")
+TITLE_MONTH = re.compile(r"(\d{1,2})월|(?<!\d)\d{4}[-./](\d{1,2})(?!\d)")
 MAX_CHARS, MAX_REFS, MAX_PARTS = 8000, 40, 20
 TITLE, QUOTE = 100, 300
 
@@ -61,9 +62,19 @@ def _on(token, day, start, months):
     return int(number) == day.day and day.month in months and abs((day - start).days) < 400
 
 
-def _dated(event, lines, start, months):
+def _dated(event, lines, start, months, end):
     """원문이 이 날을 말하지 않는 까닭. '옮김'이면 AI에게 다시 묻고, 나머지는 사람에게 묻는다."""
     line, tokens = lines[event.when_line], [m[0].strip() for m in TOKEN.finditer(event.when)]
+    if not tokens and re.fullmatch(r"[0-9]{1,2}", event.when):
+        title = lines[0]
+        if (end and (end.year, end.month) != (start.year, start.month)
+                or any(int(m[1] or m[2]) != start.month for m in TITLE_MONTH.finditer(title))
+                or any(int(y) != start.year for y in re.findall(r"(?<!\d)(\d{4})(?:년|[-./])", title))):
+            return "날 숫자만 있어 어느 연월인지 확인해 주세요"
+        if (not re.search(r"(?<![\d./:-])" + re.escape(event.when) + r"(?![\d./:-])", line)
+                or (event.first.year, event.first.month, event.first.day) != (start.year, start.month, int(event.when))):
+            return "옮김"
+        tokens = [event.when]
     if not tokens:
         month = MONTH.search(event.when)
         if event.weekdays and month and event.last and {event.first.month, event.last.month} == {int(month[1])}:
@@ -96,14 +107,14 @@ def _ends(event, lines, start):
     return "옮김" if tokens else "끝나는 날이 숫자로 적혀 있지 않아요"
 
 
-def _problem(event, lines, start, months, rooms):
+def _problem(event, lines, start, months, rooms, end):
     if event.name_line not in lines or event.name not in lines[event.name_line]:
         return f"{event.name_line}번 줄에 이 이름이 그대로 없다", event.name
     if event.when_line not in lines or event.when not in lines[event.when_line]:
         return f"{event.when_line}번 줄에 이 날짜 글자가 그대로 없다", event.when
     if abs((event.first - start).days) > 400:
         return "적용 시작일과 너무 멀다", str(event.first)
-    if (why := _dated(event, lines, start, months)) == "옮김":
+    if (why := _dated(event, lines, start, months, end)) == "옮김":
         return "first가 when에 적힌 날과 다르다", str(event.first)
     if not why and (why := _ends(event, lines, start)) == "옮김":
         return "last가 last_text에 적힌 날과 다르거나 last_text가 원문에 없다", f"{event.last} {event.last_text}"
@@ -154,7 +165,7 @@ def _left(ref, lines, positions, start):
                 status="unread", key=None, evidence=dict(positions[n], quote=line[:QUOTE], when=token, reason="일정인지 확인해 주세요"))
 
 
-def _check(events, dates, wrong, refs, lines, positions, start, months, rooms):
+def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, end):
     """(장부에 넣을 줄들, 다시 물을 칸들, 짝을 확인할 행사들)."""
     rows, wrong, ids = [], list(wrong), {event.id for event in events}
     days = {}
@@ -162,7 +173,7 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms):
         days.setdefault(event.id, set()).add((event.first, event.last, tuple(event.weekdays)))
     far = []
     for i, event in enumerate(events):
-        problem, why = _problem(event, lines, start, months, rooms)
+        problem, why = _problem(event, lines, start, months, rooms, end)
         if problem:
             wrong.append([f"events.{i}", problem, why])
             why = "원문과 맞춰 보지 못했어요"
@@ -208,7 +219,7 @@ def _pairs(far, lines, model):
     return {far[i].id for i in yes if i < len(far)}
 
 
-def _read(part, start, positions, months, rooms, model, until, stats):
+def _read(part, start, positions, months, rooms, model, until, stats, end):
     lines = dict(part)
     refs = {}
     for n, line in part:
@@ -225,7 +236,7 @@ def _read(part, start, positions, months, rooms, model, until, stats):
             answer = event_book.read(data, model=model, problems=problems)
         finally:
             stats["seconds"].append(round(monotonic() - before, 3))
-        return _check(*answer, refs, lines, positions, start, months, rooms)
+        return _check(*answer, refs, lines, positions, start, months, rooms, end)
 
     def good(rows):
         return {(row["title"], row["date"]) for row in rows if row["status"] == "pending"}
@@ -253,7 +264,7 @@ def _read(part, start, positions, months, rooms, model, until, stats):
     return rows
 
 
-def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None):
+def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None, end=None):
     """자료 한 판의 일정 줄들. status가 unread인 줄은 사람이 확인할 때까지 어디서도 쓰지 않는다."""
     data, positions, left = source(title, start, chunks, names)
     stats = {} if stats is None else stats
@@ -266,7 +277,7 @@ def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None)
               *(int(m[2]) for _, line in data["lines"] for m in DATE.finditer(line) if m[2])}
     rows, until = [], monotonic() + 150
     for number, part in enumerate(parts):
-        for row in _read(part, start, positions, months, rooms, model, until, stats):
+        for row in _read(part, start, positions, months, rooms, model, until, stats, end):
             rows.append(dict(row, key=None if row["key"] is None else (number, row["key"])))
     # AI에 보내지 않은 문단의 날짜는 사람이 원문을 보고 정한다
     hidden = {}

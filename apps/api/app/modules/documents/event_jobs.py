@@ -28,7 +28,8 @@ def materials(conn, org, doc):
         return None
     rooms = conn.scalars(text("SELECT classroom_id FROM document_classrooms WHERE org_id=:org AND document_id=:doc"),
                          dict(org=org, doc=doc)).all()
-    return {key: data[key] for key in ("title", "start", "chunks", "names")} | {"rooms": rooms}
+    end = conn.scalar(text("SELECT effective_to FROM documents WHERE org_id=:org AND id=:doc"), dict(org=org, doc=doc))
+    return {key: data[key] for key in ("title", "start", "chunks", "names")} | {"rooms": rooms, "end": end}
 
 
 def save(conn, org, doc, rows, dispatch=None):
