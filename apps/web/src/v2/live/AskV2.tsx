@@ -59,9 +59,10 @@ const TASKS: { key: Task; label: string }[] = [
   { key: "consult", label: "상담 준비" },
 ];
 const EXAMPLE_QUESTIONS = [
-  "이번 주 행사 준비물은?",
+  "오늘 남은 업무는?",
+  "오늘 알림장 확인할 아이는?",
   "오늘 우리 반 투약·하원 요청은?",
-  "우리 반 알레르기 메모는?",
+  "이번 주 행사 준비물은?",
 ] as const;
 /** 서버가 카드로 보라고 한 답(core/staff_ask.py task_answer)이면 그 카드들. 문장이 다르면 글로 그대로 보여 준다.
  *  투약·귀가 건수가 앞줄에 붙어 오면 마지막 줄이 카드 문장이다(noteBefore). */
@@ -140,7 +141,6 @@ export default function AskV2() {
   const storeKey = historyKey(user?.id);
   const [turns, setTurns] = useState<Turn[]>(() => readHistory(storeKey));
   const [text, setText] = useState("");
-  const [quick, setQuick] = useState(false);
   const [open, setOpen] = useState<Task | null>(null);
   const seq = useRef(0);
   const loadedKey = useRef(storeKey);
@@ -211,7 +211,6 @@ export default function AskV2() {
     const t = q.trim();
     if (!t || busy) return;
     setText("");
-    setQuick(false);
     const id = nextId();
     const chip = TASKS.find((x) => x.label === t);
     if (chip) return addTurn({ id, q: t, tasks: [chip.key] });
@@ -239,22 +238,18 @@ export default function AskV2() {
   return (
     <>
       <header className="hd"><div className="f1"><h1>AI에게 묻기</h1></div><div className="acts">{turns.length > 0 && <button type="button" className="pill" disabled={busy} onClick={() => setTurns([])}>대화 지우기</button>}</div></header>
-      <main className="main ask" style={{ gap: 14, paddingBottom: quick ? 150 : 110 }}>
+      <main className="main ask" style={{ gap: 14, paddingBottom: 170 }}>
         <div ref={body} className="col" style={{ gap: 14 }}>
-          <section aria-label="지금 확인하면 좋은 업무" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "4px 2px 0" }}>
+          <section aria-label="AI 질문 안내" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "4px 2px 0" }}>
             <div className="row" style={{ gap: 12, alignItems: "center" }}>
               <OnFace size={48} mood="idle" />
               <p style={{ fontFamily: "var(--disp)", fontSize: 20, fontWeight: 700, lineHeight: 1.35 }}>선생님, 오늘 무엇을 도와드릴까요?</p>
             </div>
             <details className="card" style={{ padding: "10px 12px", gap: 8 }}>
               <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700 }}>어떤 질문을 할 수 있나요?</summary>
-              <p className="fn">원이 올린 공지·일정·식단·운영 규정을 물어볼 수 있어요. 오늘 업무와 맡은 반의 투약·하원 요청도 확인할 수 있어요.</p>
-              <p className="fn">출석 현황과 다른 반 아이 기록은 답할 수 없어요. 보호자 발송과 일정 확정은 선생님이 해당 화면에서 확인해 주세요.</p>
+              <p className="fn">행사 준비물, 식단, 오늘 남은 업무, 맡은 반의 투약·하원 요청을 물어보세요.</p>
+              <p className="fn">출석 현황과 다른 반 아이 기록은 확인할 수 없어요. 보호자 발송과 일정 확정은 선생님이 해당 화면에서 직접 확인해 주세요.</p>
             </details>
-            <p className="fn">바로 확인할 업무</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-              {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ justifyContent: "center", height: 44 }} onClick={() => ask(k.label)}>{k.label}</button>)}
-            </div>
           </section>
           {turns.length > 0 && (
             <div role="separator" aria-label="대화" style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--ink2)", fontSize: 12, margin: "6px 0 2px" }}>
@@ -274,20 +269,11 @@ export default function AskV2() {
         </div>
       </main>
       <form ref={composer} className="bbar ask ask-composer" style={{ display: "flex", flexDirection: "column", gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (!busy) ask(text); }}>
-        <p className="fn" style={{ margin: 0 }}>{quick ? "바로 확인할 업무" : "질문 예시 · 누르면 입력창에 채워져요"}</p>
-        {quick ? (
-          <div id="ask-quick" className="in" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" }}>
-            {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => ask(k.label)}>{k.label}</button>)}
-          </div>
-        ) : (
-          <div role="group" aria-label="질문 예시" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" }}>
-            {EXAMPLE_QUESTIONS.map((question) => <button key={question} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => { setText(question); questionInput.current?.focus(); }} aria-label={`${question} 입력창에 채우기`}>{question}</button>)}
-          </div>
-        )}
+        <p className="fn" style={{ margin: 0 }}>질문 예시 · 누르면 입력창에 채워져요</p>
+        <div role="group" aria-label="질문 예시" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" }}>
+          {EXAMPLE_QUESTIONS.map((question) => <button key={question} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => { setText(question); questionInput.current?.focus(); }} aria-label={`${question} 입력창에 채우기`}>{question}</button>)}
+        </div>
         <div className="inp" style={{ paddingLeft: 6, paddingRight: 6, gap: 6 }}>
-          <button type="button" aria-label={quick ? "빠른 요청 닫기" : "빠른 요청 열기"} aria-expanded={quick} aria-controls="ask-quick" onClick={() => setQuick((v) => !v)} style={{ width: 34, height: 34, borderRadius: 17, display: "grid", placeItems: "center", color: "var(--ink2)", flex: "none" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ transform: quick ? "rotate(45deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><path d="M12 5v14" /><path d="M5 12h14" /></svg>
-          </button>
           <input ref={questionInput} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="원 자료나 오늘 업무를 물어보세요" aria-label="원 자료나 오늘 업무 질문" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
           <button type="submit" className={`go${text.trim() && !busy ? "" : " off"}`} aria-label="보내기" disabled={busy}><Send /></button>
         </div>
