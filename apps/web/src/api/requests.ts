@@ -19,6 +19,7 @@ export type RequestSummary = {
   title: string | null;
   status: string;
   status_label: string;
+  resolution?: "cancelled" | "rejected";
   updated_at: string;
   next_action: string | null;
   hold_until: string | null;

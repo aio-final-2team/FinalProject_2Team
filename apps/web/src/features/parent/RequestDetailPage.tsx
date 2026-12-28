@@ -1,3 +1,4 @@
+import { isCancelled } from "@/domain/status";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
@@ -110,7 +111,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const care = d?.care ?? null;
   const careEditable = isCare && !!care && (r?.status === "received" || r?.status === "assigned");
-  const cancelled = isCare && r?.status === "rejected" && term(r.status_label) === "취소함";
+  const cancelled = isCare && isCancelled(r);
   const cancels = d?.consultation?.cancellations ?? [];
   const chosen = d?.consultation?.slots.filter((x) => x.status === "chosen_by_parent") ?? [];
   const booking = d?.consultation?.booking ?? null;
