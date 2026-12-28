@@ -181,9 +181,14 @@ def unquoted(text, spans, parts):
     return len(spans) > 1 and not covered("".join(text[a:b] for a, b in spans), parts) and not placed(text, spans, quotes)
 
 
+def denied(part):
+    """AI가 권한 밖이라고 적은 항목. 원비는 원장이 직접 답하는 길이 따로 있어 뺀다."""
+    return isinstance(part, dict) and part.get("out_of_scope_kind") in OUT_OF_SCOPE_KINDS - {"payment"}
+
+
 def keeps_rest(job, fields, part):
-    """두 항목 사이에 인용에서 빠진 말은 뒤 항목에 붙인다. 앞 항목만 민감하거나 투약·귀가면 앞에 붙여 답 쓰는 AI로 넘어가지 않게 한다."""
-    return (job in CARE_REQUEST_TYPES or "child_info" in fields) and part.get("work_type") not in CARE_REQUEST_TYPES and (
+    """두 항목 사이에 인용에서 빠진 말은 뒤 항목에 붙인다. 앞 항목만 민감하거나 권한 밖이거나 투약·귀가면 앞에 붙여 답 쓰는 AI로 넘어가지 않게 한다."""
+    return (job in CARE_REQUEST_TYPES or "child_info" in fields or denied(fields)) and part.get("work_type") not in CARE_REQUEST_TYPES and (
         "child_info" not in validate_proposal(part["work_type"], "", part))
 
 
@@ -337,6 +342,8 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
         first = next((q for p in parts if isinstance(q := p.get("quote"), str) and q.strip()), None)
         end, before = latest if first and mine.find(first, latest) >= 0 else 0, None
         # 민감한 질문이 섞였으면 이음말이 인용에서 빠졌다고 나눈 결과를 버리지 않는다. 나머지 질문의 답까지 비게 된다.
+        # 권한 밖 부탁도 같다. 버리면 거절할 말이 보통 질문에 섞여 답 쓰는 AI로 간다.
+        private = private or any(map(denied, parts))
         for part in items:
             if not isinstance(part, dict) or part.get("work_type") not in allowed:
                 break

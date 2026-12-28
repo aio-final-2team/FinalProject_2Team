@@ -547,7 +547,18 @@ def test_consultation_request_reads_the_whole_talk_again(db_client, seeded_db, m
         status = conn.scalar(text("SELECT status FROM requests WHERE id=:rid"), dict(rid=rid))
     got = {(said[a:b], *rest) for a, b, *rest in rows}
     report = (said, "consultation", "director_report/human", "director_report", 0)
-    if reader is WholeTalk and before[0] == OTHERS:
+    if reader is Reader and before[0] in (OTHERS, OTHER_CLASS):
+        # 앞 글의 권한 밖 부탁은 새 글이 와도 풀리지 않는다. 그 자리에 상담 시간을 대신 보내지 않고 나머지 말만 처리한다
+        job, new = JOBS.get(before[0], "inquiry"), (last, "inquiry", "reply_draft/inquiry" if last == LUNCH else None, None, 0)
+        kept, by_hand = (before[0], job, "director_report/human", "director_report", 0), ("consultation", "needs_info/manual", "reply_draft", 0)
+        if before[0] == OTHERS:
+            want = ("needs_info", {kept, (WHEN, "consultation", "consult_slots/consultation", "consult_slots", 3)}) if last == WHEN else (
+                "awaiting_review", {kept, new, (said, *by_hand)})
+        elif last == WHEN:  # 같은 글이 둘인데 인용은 하나라 어느 글을 읽었는지 모른다. 담임이 직접 본다
+            want = "awaiting_review", {(last, *by_hand)}
+        else:
+            want = "escalated", {kept, new, (before[0], job, "consult_slots/manual", "consult_slots", 0)}
+    elif reader is WholeTalk and before[0] == OTHERS:
         want = "escalated", {report}
     elif reader is WholeTalk and before[0] == OTHER_CLASS:
         want = "escalated", {report, (said, "consultation", "consult_slots/manual", "consult_slots", 0)}
