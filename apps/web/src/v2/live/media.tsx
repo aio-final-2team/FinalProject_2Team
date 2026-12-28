@@ -76,10 +76,10 @@ export function useKids(enabled = true, of?: string) {
   const own = useClassId(), cls = of ?? own;
   return useQuery({ enabled: enabled && !!cls, queryKey: ["v2-kids", cls], queryFn: () => api<{ items: Kid[] }>(`/api/v1/classrooms/${cls}/children`).then((r) => r.items), staleTime: 5 * 60_000 });
 }
-/** 이름 → 사진(캔버스 글에 이름만 있을 때) */
+/** 아이 id → 사진. 이름이 같은 아이가 있어 이름으로는 찾지 않는다. id가 없거나 우리 반 목록에 없으면 기본 얼굴 */
 export function useKidPhotos() {
   const q = useKids();
-  return (name: string) => q.data?.find((k) => k.display_name === name)?.profile_photo;
+  return (id?: string | null) => id ? q.data?.find((k) => k.id === id)?.profile_photo : undefined;
 }
 
 /** 알레르기 번호 풀이: 식단 안내 자료(MN-ALLERGY)의 "①난류 ②우유 …" 줄을 읽는다 */

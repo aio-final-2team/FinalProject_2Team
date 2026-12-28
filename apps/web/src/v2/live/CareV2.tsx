@@ -105,7 +105,7 @@ export default function CareV2() {
     } });
   };
   const row = (c: CareItem) => (
-    <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} wrap title={careWhat(c)}
+    <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} childId={c.child_id} wrap title={careWhat(c)}
       meta={<>{c.child_name} · <span className={careTimeOf(c) ? "when" : ""}>{careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>}</>}
       note={!!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>}
       state={c.next_action === "confirm" ? "확인 전" : c.next_action === "complete" ? (c.type === "medication" ? "투약 전" : "인계 전") : undefined} mine />
@@ -162,7 +162,7 @@ export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy
           <div className="sheet" role="dialog" aria-label={`${c.child_name} ${CARE_TYPE[c.type]}`} style={{ maxHeight: "88%", overflow: "auto" }}>
             {sc.grab}
             <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{`${CARE_TYPE[c.type]} · ${careWhen(c)}`}</span>
-            <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px" }}>{c.child_name}</p></div></div>
+            <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_id)} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px" }}>{c.child_name}</p></div></div>
             <CareFacts c={c} changed={changed} />
             <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}{careDay(c) !== today() && ` · ${Number(careDay(c).slice(5, 7))}월 ${Number(careDay(c).slice(8, 10))}일 일`}</p>
             <section style={{ flex: "none", borderRadius: 12, padding: "10px 12px", boxShadow: "inset 0 0 0 1px var(--line)" }}>

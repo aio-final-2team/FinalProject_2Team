@@ -20,7 +20,7 @@ export type CardItem = {
   classroom: { id: string; name: string } | null; assignee: Person | null;
   due_at: string | null; is_delayed: boolean; hold_until: string | null;
   /** 요청이 있는 카드에서만 온다. 서버가 아직 안 주면 없다 */
-  child_name?: string | null; requester_name?: string | null;
+  child_id?: string | null; child_name?: string | null; requester_name?: string | null;
   /** 슈퍼바이저 에이전트가 정한 요청 의도(알림 notice·부탁 ask). 투약·귀가는 늘 ask, 값이 없으면 표시 안 함 */
   intent?: RequestIntent | null;
 };

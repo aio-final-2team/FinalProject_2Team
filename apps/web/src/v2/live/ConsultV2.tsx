@@ -138,10 +138,10 @@ export function ConsultsV2() {
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>할 일{todoN > 0 && <span className="num" style={{ color: "var(--blue-ink)", marginLeft: 6 }}>{todoN}</span>}</p>
             <div className="card rlist">
-              {pushed.map((i) => <ListRow key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)} ${hm(i.booking!.period.start)}`} title={i.req.title} state="다시 잡기" mine />)}
+              {pushed.map((i) => <ListRow key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)} ${hm(i.booking!.period.start)}`} title={i.req.title} state="다시 잡기" mine />)}
               {planning.map((i) => { const plan = planOf(i.req.status, i.slots);
-                return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${i.req.child_name ? `${i.req.child_name} 보호자 · ` : ""}상담 신청`} title={i.req.title} state={plan.tag} mine={plan.mine} />; })}
-              {todoRec.map(({ i, tag, ai }) => <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)}`} title={i.req.title} state={tag} mine={!ai} />)}
+                return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${i.req.child_name ? `${i.req.child_name} 보호자 · ` : ""}상담 신청`} title={i.req.title} state={plan.tag} mine={plan.mine} />; })}
+              {todoRec.map(({ i, tag, ai }) => <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)}`} title={i.req.title} state={tag} mine={!ai} />)}
             </div>
           </section>
         )}
@@ -150,7 +150,7 @@ export function ConsultsV2() {
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>방금 끝난 상담</p>
             <div className="card rlist">
-              {justEnded.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${hm(b.expected_end_at ?? b.period.end)}에 끝남 · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
+              {justEnded.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${hm(b.expected_end_at ?? b.period.end)}에 끝남 · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
             </div>
           </section>
         )}
@@ -159,7 +159,7 @@ export function ConsultsV2() {
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>예정</p>
             <div className="card rlist">
-              {upcoming.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} state="확정" meta={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
+              {upcoming.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} state="확정" meta={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
             </div>
           </section>
         )}
@@ -171,7 +171,7 @@ export function ConsultsV2() {
               지난 상담 {past.length}건<span style={{ display: "inline-flex", transform: showPast ? "rotate(90deg)" : undefined, transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             <div className={`cs-fold${showPast ? " open" : ""}`} aria-hidden={!showPast} inert={!showPast}><div><div className="card rlist">
-              {past.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(b.period.start)} · ${MODE[modeOf(b)]}`} state={noteOf(b.id)?.status === "confirmed" ? "기록 확정함" : noteOf(b.id) === null ? "녹음 없음" : undefined} title={i.req.title} />; })}
+              {past.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${day(b.period.start)} · ${MODE[modeOf(b)]}`} state={noteOf(b.id)?.status === "confirmed" ? "기록 확정함" : noteOf(b.id) === null ? "녹음 없음" : undefined} title={i.req.title} />; })}
             </div></div></div>
           </>
         )}
