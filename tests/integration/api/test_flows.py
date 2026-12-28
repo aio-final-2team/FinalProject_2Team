@@ -410,7 +410,7 @@ def test_request_notification_kinds_and_trace_audit(client, parent, teacher, dir
     request_kinds = {kind for kind in TITLES if not kind.startswith("class_meetup_") and kind != "bus_arriving"}
     assert {n.kind for n in store.state().notifications.values()} == request_kinds - set(KINDS) - {
         "photo_face_candidate", "join_requested", "consultation_cancelled", "class_photo_failed",
-        "class_photo_published", "join_approved", "care_handled"}  # 이 셋은 이 흐름에서 생기지 않아요(test_more_notifications·test_signup_invites)
+        "class_photo_published", "join_approved", "care_handled", "care_undone"}  # 이 셋은 이 흐름에서 생기지 않아요(test_more_notifications·test_signup_invites)
 
 
 def test_permission_denial_is_audited_without_parent_leak(client, parent_other, parent, teacher):

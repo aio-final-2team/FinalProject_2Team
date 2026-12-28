@@ -340,7 +340,7 @@ class NotificationView(BaseModel):
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
                   "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
                   "join_requested", "consultation_cancelled", "class_photo_failed", "consultation_starting",
-                  "class_photo_published", "join_approved", "care_handled"]
+                  "class_photo_published", "join_approved", "care_handled", "care_undone"]
     title: str
     body: str | None
     request_id: UUID | None
