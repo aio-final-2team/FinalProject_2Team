@@ -239,7 +239,13 @@ def _common(today=None, who=None):
     else:
         context["child"] = f"{context['child']} (요청한 보호자의 아이 1명)"
     card_lines = situation_lines(context, event_day=today if today is not None else None)
-    return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(card_lines))
+    prompt = _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(card_lines))
+    if context.get("complaint"):
+        prompt += ("\n민원 근거 v1. 민원에서 지적한 원 자료를 먼저 확인한다. 식단표·일정표는 해당 자료에 "
+                   "어떻게 적혀 있는지 인용할 때만 쓴다. 원문 조각으로 특정 날의 실제 식단·알레르기 안전·"
+                   "행사일·등원 여부를 확정하지 않는다. 장부로 확인하지 못한 일은 담당자가 확인할 부분으로 남긴다. "
+                   "해당 표의 기재를 실제 사실로 단정한 초안은 출처 오류로 돌려보낸다.")
+    return prompt
 
 
 def _situation_rules(who):

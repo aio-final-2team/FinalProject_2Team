@@ -124,6 +124,8 @@ def request_who(req):
                 if room:
                     classroom, age_group = room["name"], room["age_group"]
     result = {"role": "학부모(이 요청을 낸 보호자)", "today": datetime.now(KST).date()}
+    if req.get("type") == "complaint":
+        result["complaint"] = True
     result["child"] = name
     if child_id:
         result.update(classroom=classroom, age_group=age_group)
@@ -173,8 +175,6 @@ def answer_for_request(req, writer=None, checker=None, forecast=None, gather_mod
     late = {"forecast": forecast, "tried": forecast is not None or not writing.gather_on() or req["type"] != "inquiry"}
 
     def search(doc_type, query):
-        if req["type"] == "complaint" and doc_type not in ("notice", "policy"):
-            return []  # 민원 고정 검색은 협업 그래프처럼 가정통신문·운영 규정만
         chunks = search_documents(user, str(req["org_id"]), doc_type, query,
                                   classroom_id=req["classroom_id"], top_k=8)["chunks"]
         if doc_type == "schedule" and not late["tried"]:

@@ -4,6 +4,7 @@ from types import MappingProxyType
 from typing import Literal, Mapping
 
 from agents.graphs.work_types import ROUTES, Role, WorkType
+from app.modules.documents.tools import allowed_doc_types
 
 _CONTROL = ("write_card", "hold", "report_to_supervisor")
 _READ = ("documents", "calendar", "child_records", "daily_notes", "care", "memories", "open_cards")
@@ -57,7 +58,7 @@ def check_tool(role: Role, work_type: WorkType, name: str, args: dict, *, has_ca
     if any(not isinstance(value, str) for key, value in args.items() if key != "payload"):
         raise ValueError("카드 내용 외에는 문자열만 허용")
     if work_type == "complaint" and (name in _COMPLAINT_DENIED or (
-            name == "documents" and args.get("doc_type") not in ("notice", "policy"))):
+            name == "documents" and args.get("doc_type") not in allowed_doc_types(work_type))):
         raise PermissionError("민원 조회 범위 밖")
     if name != "write_card":
         return

@@ -47,7 +47,7 @@ def documents(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
 
 
 def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, query: str) -> list[dict]:
-    """행사 대조는 검색 상한 없이 일정표·통신문 원문을 사용한다. 민원에는 통신문만 허용한다."""
+    """행사 대조는 검색 상한 없이 일정표·통신문 원문을 사용한다. 민원도 현재 반에 공개된 원문만 읽는다."""
     allowed = tools.allowed_doc_types(work_type)
     types = [kind for kind in ("notice", "schedule") if kind in allowed]
     words = tools.checked_query(query).split()

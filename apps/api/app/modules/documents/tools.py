@@ -41,7 +41,7 @@ STAFF_TASKS = {
 
 
 def allowed_doc_types(work_type):
-    return ("notice", "policy") if work_type == "complaint" else DOC_TYPES
+    return DOC_TYPES
 
 
 def documents_spec(doc_types):
@@ -172,7 +172,7 @@ class StaffToolbox:
 
 class RequestToolbox:
     """학부모 요청 하나의 범위(기관·반·아이·요청한 보호자·질문 받은 날)에 묶인 도구예요.
-    민원 답변은 가정통신문·운영 규정과 법령 조문을, 문의는 네 가지 자료와 예보를 찾고, 아이 도구는 아이를 정한 문의에만 열어요.
+    민원과 문의 모두 원 자료 네 종류를 읽는다. 법령은 민원, 예보는 문의에서 찾고, 아이 도구는 아이를 정한 문의에만 열어요.
     예보·법령은 외부 API를 트랜잭션 밖에서 부르고 저장만 자기 트랜잭션에서 해요(public_sources.stored_*)."""
 
     def __init__(self, req):

@@ -40,8 +40,13 @@ def test_role_tools_deny_other_owners_and_human_actions():
         check_tool("reply", "inquiry", "write_card", {"kind": "needs_info", "payload": {"text": "[TEST]"}})
     with pytest.raises(PermissionError):
         check_tool("note", "pickup", "draft_daily_notes", {})
+    for kind in ("menu", "schedule", "notice", "policy"):
+        check_tool("reply", "complaint", "documents", {"doc_type": kind, "query": "[TEST]"})
+    for tool in ("child_records", "daily_notes", "care", "forecast", "schedule_read"):
+        with pytest.raises(PermissionError):
+            check_tool("reply", "complaint", tool, {})
     with pytest.raises(PermissionError):
-        check_tool("reply", "complaint", "documents", {"doc_type": "menu", "query": "[TEST]"})
+        check_tool("reply", "complaint", "documents", {"doc_type": "consult_timetable", "query": "[TEST]"})
 
 
 def test_card_kind_and_target_are_bound_to_work():

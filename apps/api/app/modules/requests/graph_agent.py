@@ -87,7 +87,7 @@ def _search_request(request_id):
     from agents.graphs.search_audit import gathered
     from app.modules.documents.answer import (asked_on, graph_enabled, daily_note_chunks, daily_record_chunks,
                                               request_who)
-    from app.modules.documents.tools import RequestToolbox
+    from app.modules.documents.tools import RequestToolbox, allowed_doc_types
     from app.modules.documents.search import search_documents
     from app.modules.documents.public_sources import question_forecast
 
@@ -108,7 +108,7 @@ def _search_request(request_id):
     # 날짜는 초안과 같이 질문 받은 날 기준이에요(전날 온 "내일 비 와요?"를 오늘 처리해도 접수 다음 날 예보).
     forecast = (question_forecast(req["org_id"], req["body"], asked_on(req) or datetime.now(KST).date())
                 if req["type"] == "inquiry" else None)
-    types = ("notice", "policy") if req["type"] == "complaint" else ("notice", "schedule", "menu", "policy")
+    types = allowed_doc_types(req["type"])
     calls = 0
     for doc_type in types:
         for attempt in range(2):
