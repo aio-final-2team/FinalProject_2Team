@@ -11,6 +11,7 @@ from app.mock import seed
 from app.modules.consultations import slots
 from app.modules.orchestration import review_actions
 from app.modules.requests import commands
+from tests import fake_supervisor
 from tests.integration.db.test_a_reply import model, run
 from tests.integration.db.test_a_sources import ORG, upload
 from tests.integration.db.test_consultations import future_day
@@ -19,7 +20,7 @@ from tests.integration.db.test_fx_fail_replies import COLOR, FIRST, cite, links,
 
 @pytest.fixture(autouse=True)
 def preference(monkeypatch):
-    monkeypatch.setattr(slots, "read_preference", slots.fallback_preference)
+    monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
 
 
 def confirm_once(engine, rid, kind, quote):

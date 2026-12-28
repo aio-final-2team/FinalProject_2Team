@@ -142,3 +142,24 @@ def test_uncertain_request_keeps_hold_and_uses_latest_day(p):
     assert [h.code for h in result.holds] == ["H6"]
     assert p.schedule.consult_slots.call_args.args[-2] == day
     assert result.cards[0].payload["slots"] == [candidate(day)]
+
+
+@pytest.mark.parametrize("wish,offset", [
+    ({"date_from": 5, "date_to": 5}, 5), ({}, 0), ({"weekdays": [1, 2, 3, 4]}, 0), ({"except_dates": [2]}, 0),
+    ({"date_from": 15, "date_to": 15}, None),
+])
+@pytest.mark.parametrize("text", ["{}은 안 되고 다른 날은 돼요.", "아이가 {}에 다쳐서 상담하고 싶어요.", "{} 빼고 아무 때나요."])
+def test_the_day_the_ai_read_wins_over_the_first_written_day(p, wish, offset, text):
+    def day(n):
+        return str(TODAY + timedelta(days=n))
+
+    read = {k: [day(n) for n in v] if k == "except_dates" else day(v) if k.startswith("date_") else v for k, v in wish.items()}
+    p.schedule.read_wish.side_effect = lambda *_: read
+    p.schedule.consult_slots.return_value = [candidate(TODAY + timedelta(days=offset or 0))]
+    result, = run(p, "consultation", f"[TEST] {text.format(day(2))}")
+    assert p.schedule.read_wish.call_count == 1
+    if offset is None:
+        assert result.needs_info and not p.schedule.consult_slots.called
+    else:
+        call, = p.schedule.consult_slots.call_args_list
+        assert call.args[-2] == TODAY + timedelta(days=offset) and call.kwargs["wish"] == read and result.cards

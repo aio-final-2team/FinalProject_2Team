@@ -138,7 +138,7 @@ def test_reassigned_after_h6_confirmation(db_client, seeded_db, monkeypatch, cho
     # 기존 실제 A 실행기 시험과 같은 설정·모델 대역을 쓴다.
     design_a.__wrapped__(monkeypatch)
     fake_supervisor.install(monkeypatch)
-    monkeypatch.setattr(slots, "read_preference", slots.fallback_preference)
+    monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
     rid, tasks = queued(f"[TEST] {future_day()} 상담 희망 · {fake_supervisor.MARK}", "consultation")
