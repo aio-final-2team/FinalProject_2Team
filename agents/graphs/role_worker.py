@@ -91,6 +91,18 @@ def _preference(body, today):
     return fields
 
 
+def _weekday_clash(text, today):
+    """'12월 29일 수요일'처럼 붙여 적은 날짜와 요일이 달력과 다른지 본다. 어느 쪽이 맞는지는 보호자만 안다."""
+    from agents.compare.design_a.ports import DATE
+    from app.modules.documents.conflicts import _infer_year, _safe_date
+
+    for year, month, day, short, long in DATE.findall(text):
+        when = _safe_date(int(year), int(month), int(day)) if year else _infer_year(int(month), int(day), today)
+        if when and (short or long) and "월화수목금토일"[when.weekday()] != (short or long):
+            return True
+    return False
+
+
 def _slot_quote(row, item, part):
     """접수 때 뽑은 희망 시간 구절. 희망이 없다고 답했으면 빈 글, 원문과 맞지 않아 믿을 수 없으면 None이다."""
     from app.modules.documents.conflicts import _FULL_KO, _ISO
@@ -244,7 +256,10 @@ def run_worker(ports, incident, assignments, inputs, model):
                 if name == "consult_slots":
                     check_tool("schedule", job, name, args)
                     today = incident.scope.today
-                    pref = box.read_wish(preferences[item] if item in preferences else _preference(body, today))
+                    if _weekday_clash(inputs.get("slot_wanted", {}).get(item) or body, today):
+                        pref = {"invalid_date": True}
+                    else:
+                        pref = box.read_wish(preferences[item] if item in preferences else _preference(body, today))
                     args = _slot_args(pref, today, args)
                     if args is None:
                         box.result = RoleResult(item, needs_info=(slot_question([]),))

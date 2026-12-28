@@ -1,13 +1,16 @@
 """[TEST] 조회일과 실제 KST 후보를 원문 희망일에 맞춘다."""
 
-from datetime import datetime, time, timedelta, timezone
+from dataclasses import replace
+from datetime import date, datetime, time, timedelta, timezone
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
+from agents.graphs.dispatch import dispatch
 from agents.graphs.role_tools import Toolbox
 from app.core.schedule import KST
-from app.modules.orchestration.interfaces import WorkItem
+from app.modules.orchestration.interfaces import Claim, WorkItem
 from app.modules.requests.supervisor import Dialogue
 from tests.unit.test_a_dispatch import EVENT, p as p, run
 
@@ -163,3 +166,22 @@ def test_the_day_the_ai_read_wins_over_the_first_written_day(p, wish, offset, te
     else:
         call, = p.schedule.consult_slots.call_args_list
         assert call.args[-2] == TODAY + timedelta(days=offset) and call.kwargs["wish"] == read and result.cards
+
+
+@pytest.mark.parametrize("text,asks", [
+    ("12월 29일 수요일 오후요", True), ("12/29(수) 오후요", True),
+    ("12월 29일 화요일 오후요", False), ("12월 30일은 안 되고 화요일 오후요", False),
+])
+def test_a_date_that_does_not_match_its_weekday_is_asked_back_even_with_ai(p, text, asks):
+    today, tuesday = date(2026, 12, 28), date(2026, 12, 29)
+    wish = dict(date_from=str(tuesday), date_to=str(tuesday), part_of_day="pm")
+    p.schedule.read_wish.side_effect = lambda *_: wish
+    p.schedule.consult_slots.return_value = [candidate(tuesday)]
+    event = replace(EVENT, request_type="consultation", scope=replace(EVENT.scope, today=today))
+    result, = dispatch(event, p, Claim(uuid4(), 1), body=f"[TEST] 상담하고 싶어요. {text}",
+                       lease_until=datetime.max.replace(tzinfo=timezone.utc))
+    if asks:
+        assert result.needs_info == ("다른 가능한 날짜를 알려 주세요.",) and not p.schedule.consult_slots.called
+    else:
+        call, = p.schedule.consult_slots.call_args_list
+        assert call.args[-2] == tuesday and call.kwargs["wish"] == wish and result.cards
