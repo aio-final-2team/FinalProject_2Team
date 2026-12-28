@@ -175,8 +175,8 @@ def test_sources_require_sent_request_approval_and_parent_visibility(
                     INSERT INTO approvals (card_id,org_id,card_version,decided_by,decision)
                     VALUES (:id,:org,1,:teacher,'approve')
                 """), values)
-    from app.modules.documents.public_title import public_title
-    parent_title = public_title("menu", store.now().date() - timedelta(days=10))
+    from tests.integration.api.helpers import document_public_title
+    parent_title = document_public_title(seed.MENU, read_backend)
     for actor, titles in ((parent, [parent_title]), (teacher, ["가상 식단표", "가상 행사 안내"])):
         response = client.get(f"{BASE}/requests/{seed.REQUEST_COUGH}", headers=actor)
         assert response.status_code == 200, response.text

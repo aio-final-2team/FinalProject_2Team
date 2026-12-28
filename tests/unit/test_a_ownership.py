@@ -49,6 +49,7 @@ PURE_IMPORTS = {
     ("daily_notes/ports.py", "app.modules.documents.tools.DAYS_BEFORE"): "개인 근거 조회 기간 상수",
     ("daily_notes/ports.py", "app.modules.documents.answer.CARE_TITLES"): "돌봄 종류별 제목 상수",
     ("daily_notes/review.py", "app.modules.documents.tools.MAX_QUERY"): "검색어 길이 상수",
+    ("daily_notes/notes.py", "app.modules.documents.public_title.public_title"): "학부모 알림장 자료 출처의 공개 제목 정리",
 }
 ROLES = dict(photos="photo", daily_notes="note", daily_records="note", documents="reply",
              consultations="schedule", meetups="schedule")

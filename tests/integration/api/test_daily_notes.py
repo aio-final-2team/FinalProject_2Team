@@ -103,7 +103,10 @@ def test_sent_note_correction_notifies_parent_once_and_preserves_send_and_origin
     assert "content" not in event["detail"] and "ai_original" not in event["detail"]
     public = client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]}).json()
     assert "input_id" not in corrected
-    assert public["total"] == 1 and public["items"][0] == {**corrected, "input_id": note["input_id"]}
+    from tests.integration.api.helpers import parent_note_content
+    expected_parent = {**corrected, "content": parent_note_content(corrected["content"], note_flow_backend),
+                       "input_id": note["input_id"]}
+    assert public["total"] == 1 and public["items"][0] == expected_parent
     notices = client.get(BASE + "/notifications", headers=parent).json()["items"]
     corrections = [n for n in notices if n["kind"] == "note_corrected"]
     assert len(corrections) == 1 and corrections[0]["title"] == "알림장이 고쳐졌어요"
@@ -614,7 +617,7 @@ def test_return_limit_check_blocks_confirmation_and_send_until_all_resolved(
     assert sent.status_code == 200 and sent.json()["sent_count"] == 20
 
 
-def test_day_survives_draft_edit_confirm_and_send_without_inquiry_line(client, teacher, parent):
+def test_day_survives_draft_edit_confirm_and_send_without_inquiry_line(client, teacher, parent, note_backend):
     drafted = draft(client, teacher)
     assert drafted.status_code == 202
     input_id = drafted.json()["input_id"]
@@ -636,7 +639,8 @@ def test_day_survives_draft_edit_confirm_and_send_without_inquiry_line(client, t
     visible = client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]})
     [sent] = visible.json()["items"]
     assert sent["input_id"] == input_id
-    assert sent["content"] == note["content"] and sent["status"] == "sent"
+    from tests.integration.api.helpers import parent_note_content
+    assert sent["content"] == parent_note_content(note["content"], note_backend) and sent["status"] == "sent"
     assert all(sent[key].endswith("+09:00") for key in ("confirmed_at", "sent_at"))
 
 

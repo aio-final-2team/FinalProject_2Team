@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 from datetime import datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.core.photos import profile_view
 from app.core.errors import ApiError
@@ -396,7 +396,12 @@ def view(note, user=None):
 
         for item in result["content"].get("items", []):
             source = item.get("source", {})
-            doc = store.state().documents.get(source.get("document_id")) if source.get("type") == "document" else None
+            document_id = source.get("document_id")
+            try:
+                document_id = UUID(str(document_id)) if source.get("type") == "document" and document_id else None
+            except (TypeError, ValueError):
+                document_id = None
+            doc = store.state().documents.get(document_id)
             if doc and doc.org_id == note.org_id and doc.visibility in ("parents", "all"):
                 source["document_title"] = public_title(doc.doc_type, doc.effective_from)
     result["supplies_checked_at"] = note.supplies_checked_at
