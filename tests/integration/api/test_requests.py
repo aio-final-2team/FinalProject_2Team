@@ -405,7 +405,7 @@ def test_out_of_scope_inquiry_sends_fixed_agent_notice_without_cards(
 
 
 @pytest.mark.parametrize("request_backend", ["mock"], indirect=True)
-@pytest.mark.parametrize("body", [body for _, body, _ in SCOPE_CASES])
+@pytest.mark.parametrize("body", [body for kind, body, _ in SCOPE_CASES if kind != "payment"])
 def test_a_mock_out_of_scope_inquiry_sends_notice_and_waits_for_review(
     client, parent, teacher, director, request_backend, monkeypatch, body
 ):

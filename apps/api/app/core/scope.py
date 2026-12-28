@@ -114,7 +114,8 @@ def card_in_scope(user, card_id, *, decision=None, connection=None):
     if decision is not None and (
         (row["kind"] == "director_report" and user.role != "director")
         or (user.role == "director" and row["request_type"] == "complaint"
-            and row["kind"] == "reply_draft" and decision in ("approve", "edit_approve", "complete"))
+            and row["kind"] == "reply_draft" and row["assignee_id"] != user.id
+            and decision in ("approve", "edit_approve", "complete"))
     ):
         raise ApiError(403, "FORBIDDEN_ROLE")
     return row

@@ -34,7 +34,7 @@ def inbox_filter(card):
 
 def person(user_id):
     user = store.get_user(user_id)
-    return {"id": user.id, "display_name": user.display_name} if user else None
+    return {"id": user.id, "display_name": user.display_name, "role": user.role} if user else None
 
 
 def requester_fields(req):

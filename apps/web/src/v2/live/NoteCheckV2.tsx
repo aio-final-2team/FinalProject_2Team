@@ -193,7 +193,8 @@ export default function NoteCheckV2() {
               {left.map((n) => (
                 <div key={n.id}>
                   <button type="button" className="li" aria-expanded={n.id === pick} disabled={pending} style={{ width: "100%", textAlign: "left" }} onClick={() => { setPick(n.id === pick ? null : n.id); setEdit(null); setNewMemo(""); }}>
-                    <Face name={kid(n.child_id)?.display_name ?? "?"} photo={kid(n.child_id)?.profile_photo} size={32} />
+                    {/* 12/24 QA: 아이 목록을 못 찾으면 물음표가 떴다. 이름을 모르면 빈 동그라미로 둔다 */}
+                    <Face name={kid(n.child_id)?.display_name ?? ""} photo={kid(n.child_id)?.profile_photo} size={32} />
                     <div className="f1" style={{ minWidth: 0 }}>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         <span className="t">{kid(n.child_id)?.display_name ?? "아이"}</span>
