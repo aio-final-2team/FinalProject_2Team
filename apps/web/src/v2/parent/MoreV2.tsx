@@ -3,7 +3,7 @@ import { setTheme, useTheme } from "@/app/theme";
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDocument } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
 import { useSession } from "@/app/session";
@@ -24,6 +24,9 @@ export function AllV2() {
   const room = child?.classroom_name ?? undefined;
   const { consult } = useTodayRequests();
   const booking = useTodayBooking(consult?.id);
+  const { theme } = useTheme();
+  const { signOut } = useSession();
+  const nav = useNavigate();
   const [q, setQ] = useState("");
   const next = (useCalendar(kstDate(0), kstDate(30)).data ?? [])[0];
   const name = child ? nameI(child.display_name) : "우리 아이";
@@ -31,19 +34,20 @@ export function AllV2() {
     const g: { name: string; rows: Row[] }[] = [
       { name, rows: [
         { to: "/parent/consultations", ic: "tConsult", t: "상담", d: booking ? `오늘 ${hm(booking.booking.period.start)} 예약 있음` : undefined },
-        { to: "/parent/all/care-history", ic: "tMed", t: "투약·귀가 기록", d: "지난 요청과 처리 결과" },
+        { to: "/parent/all/care-history", ic: "tMed", t: "하원·투약 기록", d: "지난 요청과 처리 결과" },
         ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "통학버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
-        { to: "/parent/child", ic: "photo", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
+        { to: "/parent/child", ic: "photo", t: `${name} 사진`, d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
         { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "선생님이 확인한 원 일정" },
         { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
+        { to: "/parent/all/docs", ic: "news", t: "가정통신문·식단표", d: "원에서 보낸 안내문과 식단" },
       ] },
       { name: "설정", rows: [
-        { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
+        { to: "/parent/memory", ic: "spark", tone: "blue", t: "유치온이 기억한 내용", d: "돌봄 메모, 상담과 연락" },
         { to: "/parent/all/consents", ic: "shield", t: "보호자 동의 내역" },
         ...(child ? [{ to: `/parent/children/${child.id}/face-enrollment`, ic: "person" as const, t: "아이 얼굴 등록", d: "등록 내역 · 다시 등록 · 지우기" }] : []),
-        { to: "/parent/all/me", ic: "person", t: "내 정보", d: "계정 관리 · 로그아웃" },
+        { to: "/parent/all/me", ic: "person", t: "내 정보", d: "이름 · 소속 · 계정 관리" },
       ] },
     ];
     const k = q.trim();
@@ -63,17 +67,25 @@ export function AllV2() {
             <div className="card flush">
               <div className="list">
                 {g.rows.map((r) => <Link key={r.to} className="li" to={r.to}><span className={`ibx${r.tone ? ` ${r.tone}` : ""}`} aria-hidden="true">{Ic[r.ic]}</span><div className="grow"><p className="t">{r.t}</p>{r.d && <p className="d">{r.d}</p>}</div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>)}
+                {g.name === "설정" && !q.trim() && <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>}
               </div>
             </div>
           </section>
         ))}
         {!groups.length && <p className="small" style={{ textAlign: "center" }}>'{q.trim()}'에 맞는 기능이 없어요.</p>}
+        {/* 로그아웃은 전체 맨 아래에(12/24 성주: 내 정보 안에 숨지 않게). 넓은 화면은 옆 메뉴 맨 아래에 있어 여기서는 감춘다 */}
+        <button type="button" className="btn ghost all-out" onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
       </main>
     </>
   );
 }
 
-const TONE: Record<string, string> = { note_sent: "c5", note_corrected: "c5", bus_arriving: "c3" };
+/** 알림 줄의 동그라미 아이콘: 무슨 소식인지에 맞춘다 */
+const alertIcon = (n: Notification): keyof typeof Ic =>
+  n.kind === "bus_arriving" ? "bus" : n.kind === "class_photo_published" ? "photo"
+  : n.kind.startsWith("consult") || n.kind.startsWith("class_meetup") ? "tConsult"
+  : n.kind.startsWith("note_") || n.subject_type === "daily_note" ? "news"
+  : n.request_id || n.kind === "feed_comment" ? "tInquiry" : "bell";
 
 /* 12/23 알림(벤치마킹: iOS 알림 묶음·토스 알림함). 학부모 알림은 모두 바로 오고(기획서 F2), 화면에서만 날짜별로 묶는다.
    - 같은 날 버스 도착 알림은 한 줄로 합쳐 시각만 나열한다.
@@ -152,7 +164,7 @@ export function AlertsV2() {
                 const Row = where(l.n) ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
                 return (
                   <Row key={l.n.id} {...(Row === "button" ? { type: "button" as const } : { style: { cursor: "default" } })} className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
-                    <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
+                    <span className="nic" aria-hidden="true">{Ic[alertIcon(l.n)]}</span>
                     <span className="rmain">
                       <b>{title(l.n)}</b>
                       <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.request_title && `“${l.n.request_title}”`, l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
@@ -211,15 +223,16 @@ export function ScheduleV2() {
 export function NoticeV2() {
   const { id } = useParams();
   const q = useDocument(id);
+  const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "목록" } : { to: "/parent/schedule", label: "원 일정" };
   const d = q.data;
   return (
     <>
-      <BackTop to="/parent/schedule" label="원 일정" title={d?.title ?? "통신문"} />
+      <BackTop {...back} title={d?.title ?? "통신문"} />
       <main className="body">
         {q.isPending ? <div className="skel" /> : q.isError || !d ? (
           <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
         ) : (
-          <section className="card" style={{ display: "grid", gap: 12, padding: 16 }}>
+          <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
             <h2 className="sec" style={{ margin: 0 }}>{d.title}</h2>
             {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={c.content} />)}
           </section>
@@ -229,11 +242,9 @@ export function NoticeV2() {
   );
 }
 
-/** 내 정보: 선생님 '알림 설정 · 내 정보'(MeV2)와 같은 구성. 알림 받는 시간 API는 교직원 전용이라 학부모에는 없다 */
+/** 내 정보: 선생님 '알림 설정 · 내 정보'(MeV2)와 같은 구성(화면 모드·로그아웃·동의 내역은 전체에 바로). 알림 받는 시간 API는 교직원 전용이라 학부모에는 없다 */
 export function MeV2() {
-  const { theme } = useTheme();
-  const { user, signOut } = useSession();
-  const nav = useNavigate();
+  const { user } = useSession();
   const { child, kids } = useChild();
   const room = child?.classroom_name ?? undefined;
   const who = child ? `${nameI(child.display_name)} 보호자` : "보호자";
@@ -251,11 +262,8 @@ export function MeV2() {
         <div className="card flush">
           <div className="list">
             <Link className="li" to="/parent/all/account"><span className="ibx" aria-hidden="true">{Ic.person}</span><div className="grow"><p className="t">계정 관리</p><p className="d">소속 · 카카오 연결 · 탈퇴</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
-            <Link className="li" to="/parent/all/consents"><span className="ibx" aria-hidden="true">{Ic.shield}</span><div className="grow"><p className="t">보호자 동의 내역</p></div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>
-            <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>
           </div>
         </div>
-        <button type="button" className="btn ghost" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
       </main>
     </>
   );

@@ -146,6 +146,12 @@ def test_ai_preference_is_used_and_model_failure_falls_back(monkeypatch):
                                                                    "part_of_day": "am"}
     monkeypatch.setattr("agents.ask.OpenAIModel", model(lambda: (_ for _ in ()).throw(RuntimeError("[TEST] 실패"))))
     assert slots.read_preference("[TEST] 수요일 오후", now) == {"weekdays": [2], "part_of_day": "pm"}
+    known = {"date_from": "2026-12-03", "date_to": "2026-12-03"}
+    assert slots.read_preference("[TEST] 수요일 오후", now, fallback=known) == known  # 먼저 읽어 둔 값은 실패했을 때만 써요.
+    monkeypatch.setattr("agents.ask.OpenAIModel", model({"except_dates": ["2026-12-03"]}))
+    assert slots.read_preference("[TEST] 12/3 말고요", now, fallback=known) == {"except_dates": ["2026-12-03"]}
+    monkeypatch.setattr("agents.ask.OpenAIModel", model({"except_dates": ["12/3"]}))
+    assert slots.read_preference("[TEST] 12/3 말고요", now, fallback=known) == known
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR")
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda *a, **k: pytest.fail("[TEST] 모델 없음인데 불렀어요"))
     assert slots.read_preference("[TEST] 16:00 이후", now) == {"after": "16:00"}

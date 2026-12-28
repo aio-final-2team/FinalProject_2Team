@@ -1,9 +1,8 @@
-import { AGENT } from "@/domain/agentNames";
 import { Link, useParams } from "react-router";
 import { TYPE_LABEL, useAiAnswered, useRequest } from "@/api/requests";
 import { Back } from "./Icons";
 import { EvidenceChips } from "./media";
-import { AiNote, OnState, Who } from "./OnState";
+import { OnSay, Who, LoadFail } from "./OnState";
 
 /* 12/22: 왜 바로 안내했는지. 서버 고정 안내 문장(core/constants.py OUT_OF_SCOPE_MESSAGES)으로 종류를 알아본다 */
 const WHY: [string, string][] = [
@@ -42,7 +41,7 @@ export default function AiAnsweredV2() {
         </div>
       </header>
       <main className="main" style={{ gap: 10 }}>
-        {q.isError && <OnState mood="error" title="글을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
+        {q.isError && <LoadFail title="글을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {d && (
           <>
             {d.messages.map((m) => {
@@ -50,17 +49,13 @@ export default function AiAnsweredV2() {
               const agent = m.sender_type === "agent";
               return (
                 <div key={m.id} style={{ display: "contents" }}>
-                  {agent && <AiNote who={AGENT.reply}>
-                    <p className="ask">담임 선생님이 답할 일은 없어요</p>
-                    <span className="l2 hint">{why(m.body)}선생님 확인 없이 바로 안내했어요.</span>
-                    <span className="l2 src">AI가 바로 보내는 건 이런 권한 밖 문의뿐이에요. 나머지 답장은 모두 선생님이 확인한 뒤에 가요.</span>
-                  </AiNote>}
                   <Who side={parent ? "p" : agent ? "a" : "t"} child={child ?? undefined} />
                   <div className={`bub ${parent ? "in" : agent ? "auto" : "me"}`} style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
                   <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{hm(m.created_at)}</p>
                 </div>
               );
             })}
+            {d.messages.filter((m) => m.sender_type === "agent").slice(-1).map((m) => <OnSay key="on" say={`${why(m.body)}선생님 확인 없이 바로 안내했어요. 담임 선생님이 답할 일은 없어요.`} />)}
             {!!d.sources?.length && <EvidenceChips items={d.sources} />}
           </>
         )}

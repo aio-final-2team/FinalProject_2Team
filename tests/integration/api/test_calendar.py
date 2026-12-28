@@ -179,9 +179,14 @@ def test_parent_sees_only_confirmed_events_and_can_open_source(client, parent, t
     assert client.get(BASE + "/calendar", headers=parent, params=PERIOD).json()["items"] == []
     event = confirm(client, director, first, "겨울방학", "2026-12-24", end_date="2027-01-03", closed=True)
     assert (event["confirmed"], event["closed"], event["document_id"], event["end_date"]) == (True, True, first, "2027-01-03")
-    for actor in (parent, teacher):
+    from app.modules.documents.public_title import public_title
+    public_document_title = public_title("notice", date(2026, 11, 1))
+    parent_event = event | {"document_title": public_document_title,
+                           "sources": [{**source, "document_title": public_document_title}
+                                       for source in event["sources"]]}
+    for actor, expected in ((parent, parent_event), (teacher, event)):
         rows = [r for r in client.get(BASE + "/calendar", headers=actor, params=PERIOD).json()["items"] if r["title"] == "겨울방학"]
-        assert rows == [event]  # 엇갈리던 12/26 후보는 확인한 일정으로 정해져 사라져요
+        assert rows == [expected]  # 학부모에겐 공개 제목, 교직원에겐 원래 제목을 줘요
     opened = client.get(f"{BASE}/documents/{first}", headers=parent)
     assert opened.status_code == 200 and opened.json()["document"]["id"] == first, opened.text
     err(client.get(f"{BASE}/documents/{staff_only}", headers=parent), 404, "NOT_FOUND")
@@ -218,6 +223,36 @@ def test_parent_source_hides_conflicts_with_staff_only_documents(client, parent,
     assert [chunk["content"] for chunk in document["chunks"]] == ["- 겨울방학: 2026-12-24"]
     for staff_value in (staff_only, "연수", "2026-12-26"):
         assert staff_value not in opened.text
+
+
+def test_parent_lists_only_notices_and_menus_in_reach(client, parent, teacher, calendar_backend):
+    # 학부모는 식단표와 일정 없는 통신문도 찾아 열어요. 상세와 같은 범위(사용 중·보호자용·원 전체나 아이 반)에서 통신문·식단표만 와요.
+    menu = add(calendar_backend, doc_type="menu", title="[TEST] 1월 식단표")
+    own_notice = add(calendar_backend, doc_type="notice", targets=[seed.CLASS_STAR], title="[TEST] 별반 통신문")
+    hidden = [add(calendar_backend, doc_type="notice", targets=[seed.CLASS_SUN]),
+              add(calendar_backend, doc_type="notice", visibility="staff"),
+              add(calendar_backend, doc_type="menu", status="superseded"),
+              add(calendar_backend, doc_type="menu", status="conflict_pending"),
+              add(calendar_backend, doc_type="notice", ingest_status="failed"),
+              add(calendar_backend, doc_type="schedule"), add(calendar_backend, doc_type="policy"),
+              add(calendar_backend, doc_type="menu", org_id=uuid4())]
+    record_conflicts(calendar_backend, menu, [{"label": "점심", "kind": "date", "value": "2026-12-24", "location": "1쪽",
+                                              "other_document_id": hidden[1], "other_document_title": "[TEST] 교직원용",
+                                              "other_location": "1쪽", "other_value": "2026-12-26"}])
+    listed = client.get(BASE + "/documents", headers=parent, params={"size": 100})
+    assert listed.status_code == 200, listed.text
+    body = listed.json()
+    ids = {item["id"] for item in body["items"]}
+    assert {menu, own_notice} <= ids and not ids & set(hidden) and body["total"] == len(ids)
+    assert all(item["doc_type"] in ("notice", "menu") for item in body["items"])
+    assert all((item["conflicts"], item["error"]) == ([], None) for item in body["items"])
+    assert "[TEST] 교직원용" not in listed.text
+    for document_id in (menu, own_notice):  # 목록에 나온 자료는 모두 상세로 열려요.
+        assert client.get(f"{BASE}/documents/{document_id}", headers=parent).status_code == 200
+    page = client.get(BASE + "/documents", headers=parent, params={"size": 1, "page": 2}).json()
+    assert (len(page["items"]), page["total"]) == (1, len(ids))
+    staff = {item["id"] for item in client.get(BASE + "/documents", headers=teacher, params={"size": 100}).json()["items"]}
+    assert {menu, own_notice, *hidden[1:7]} <= staff  # 교직원 목록은 그대로예요.
 
 
 def test_confirming_one_month_keeps_next_month_conflict_to_decide(client, teacher, calendar_backend):

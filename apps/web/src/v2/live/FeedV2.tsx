@@ -1,5 +1,6 @@
+import { useSheetDrag } from "./useSheetDrag";
 import { useState } from "react";
-import { OnState } from "./OnState";
+import { OnState, LoadFail, LoadFailLine, Fail } from "./OnState";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -61,10 +62,10 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
             <div className="row" style={{ gap: 8 }}>
               <p className="cap f1">이 글을 지울까요? 보호자 화면에서도 사라져요.</p>
               <button type="button" className="btn gray sm" onClick={() => { setAsk(false); setMenu(false); }}>취소</button>
-              <button type="button" className="btn sm" style={{ background: "var(--red, #E5484D)", color: "#fff" }} onClick={() => del.mutate(p.id)}>삭제</button>
+              <button type="button" className="btn sm" style={{ background: "var(--danger-fill)", color: "#fff" }} onClick={() => del.mutate(p.id)}>삭제</button>
             </div>
           ) : <button type="button" className="btn gray sm" onClick={() => setAsk(true)}>글 삭제</button>}
-          {del.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700, marginTop: 6 }}>글을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+          {del.isError && <Fail>글을 지우지 못했어요. 다시 눌러 주세요.</Fail>}
         </div>
       )}
       {p.photos.length > 0 && (
@@ -72,7 +73,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
           <div style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none" }} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
             {p.photos.map((ph, i) => <Slide key={ph.id} url={ph.file_url} onClick={() => onView(i)} />)}
           </div>
-          {p.photos.length > 1 && <span className="num" style={{ position: "absolute", right: 12, top: 10, fontSize: 12, fontWeight: 700, color: "#fff", background: "rgba(0,0,0,.5)", padding: "2px 8px", borderRadius: 8 }}>{at + 1}/{p.photos.length}</span>}
+          {p.photos.length > 1 && <span className="num" style={{ position: "absolute", right: 12, top: 10, fontSize: 12, fontWeight: 700, color: "#fff", background: "rgba(0,0,0,.62)", padding: "2px 8px", borderRadius: 8 }}>{at + 1}/{p.photos.length}</span>}
         </div>
       )}
       <div style={{ padding: "10px 16px 14px", display: "flex", flexDirection: "column", gap: 6 }}>
@@ -94,15 +95,16 @@ function Comments({ postId, onClose }: { postId: string; onClose: () => void }) 
   useSheetBack(true, onClose);
   const list = useQuery({ queryKey: ["feed", "comments", postId], queryFn: () => api<{ items: Cm[] }>(`/api/v1/posts/${postId}/comments?size=50`).then((r) => r.items) });
   const [text, setText] = useState("");
+  const sc = useSheetDrag(onClose, !!text.trim());
   const add = useMutation({
     mutationFn: () => api(`/api/v1/posts/${postId}/comments`, { method: "POST", body: JSON.stringify({ body: text.trim() }) }),
     onSuccess: () => { setText(""); void qc.invalidateQueries({ queryKey: ["feed"] }); },
   });
   return (
     <>
-      <div className="scrim" onClick={onClose} />
+      <div className="scrim" onClick={() => void sc.close()} />
       <div className="sheet" role="dialog" aria-label="댓글">
-        <span className="grab" />
+        {sc.grab}
         <p className="hl dp" style={{ fontSize: 19 }}>댓글 {list.data?.length ?? ""}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, maxHeight: 300, overflow: "auto" }}>
           {(list.data ?? []).map((c) => (
@@ -111,11 +113,11 @@ function Comments({ postId, onClose }: { postId: string; onClose: () => void }) 
           {list.data?.length === 0 && <p className="cap">아직 댓글이 없어요.</p>}
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <input className="srch f1" style={{ height: 44, padding: "0 12px" }} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기" aria-label="댓글 달기" />
+          <input className="srch f1" style={{ height: 44, padding: "0 12px" }} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기" aria-label="댓글 달기" />
           <button type="button" className="btn" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()}>올리기</button>
         </div>
-        {add.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>댓글을 올리지 못했어요. 쓴 글은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
-        {list.isError && <p className="cap" role="alert">댓글을 불러오지 못했어요.</p>}
+        {add.isError && <Fail>댓글을 올리지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.</Fail>}
+        {list.isError && <LoadFailLine text="댓글을 불러오지 못했어요" onRetry={() => void list.refetch()} />}
       </div>
     </>
   );
@@ -136,7 +138,7 @@ export default function FeedV2() {
       <main className="main">
         {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
         {posts.isError ? (
-          <OnState mood="error" title="원 소식을 불러오지 못했어요"><button type="button" className="b1" style={{ alignSelf: "stretch" }} onClick={() => posts.refetch()}>다시 불러오기</button></OnState>
+          <LoadFail title="원 소식을 불러오지 못했어요" onRetry={() => void posts.refetch()} />
         ) : !posts.isLoading && list.length === 0 && (
           <OnState title="아직 올라온 소식이 없어요" />
         )}

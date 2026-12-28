@@ -149,17 +149,21 @@ def _prepare(event, item):
 
 
 def _schedule(body, today):
+    """상담 희망을 읽는 함수와 그 희망으로 후보를 찾는 함수."""
     from app.modules.requests.requests import _slot_candidates
 
     now = datetime.combine(today, datetime.now(KST).time(), KST)
-    pref = slots.read_preference(body, now) or slots.fallback_preference(body, now)
 
-    def available(conn, org, scope, day, source_id):
+    def read_wish(org, scope, day, source_id, wanted, fallback):
+        # 희망 읽기 지시문은 보호자 글 기준이라 교직원 글에서는 비어 올 수 있다. 그때는 정규식으로 읽은 값을 쓴다.
+        return slots.read_preference(body, now, fallback=fallback) or fallback or {}
+
+    def available(conn, org, scope, day, source_id, wish):
         # 보호자 선호와 기존 요청의 후보 제외 조건은 교직원 조회에 적용하지 않는다.
         target = dict(org_id=org, requester_id=None, id=None)
-        return _slot_candidates(conn, target, scope.teacher_id, now, pref)
+        return _slot_candidates(conn, target, scope.teacher_id, now, wish)
 
-    return available
+    return dict(read_wish=read_wish, consult_slots=available)
 
 
 class _Planner:
@@ -206,7 +210,6 @@ def _run(owners, event, data, draft):
         raise ApiError(503, "UPSTREAM_UNAVAILABLE")
     reply = SimpleNamespace(draft_answer=lambda incident, job, sources: _reply(owners, incident, job, body))
     names = supervisor.request_names(dict(org_id=event.org_id, child_id=scope.child_id))
-    available = _schedule(supervisor.mask_request_names(body, names), scope.today) if "consultation" in jobs else None
 
     def summarize(incident, item):
         with transaction() as conn:
@@ -214,7 +217,8 @@ def _run(owners, event, data, draft):
         draft.update(preparation.text_draft(data.transcript, scope.today, names=names, who=who))
         return preparation.summary_review(incident, item)
 
-    schedule = SimpleNamespace(consult_prep=_prepare, consult_slots=available, summarize_consultation=summarize)
+    schedule = SimpleNamespace(consult_prep=_prepare, summarize_consultation=summarize,
+                               **_schedule(supervisor.mask_request_names(body, names), scope.today))
     batch = [(WorkItem(i, job), body, fields) for i, job in enumerate(jobs, 1)]
     results = run_worker(replace(owners, reply=reply, schedule=schedule), event, batch, {}, None)
     return owners.final_check(event, tuple(stopped(result, stop) for result in results))

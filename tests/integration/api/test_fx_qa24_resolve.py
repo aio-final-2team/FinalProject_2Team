@@ -54,4 +54,5 @@ def test_resolved_supplies_restores_sentence_and_reaches_parent(
     parent_note = next(n for n in client.get(BASE + "/daily-notes", headers=parent,
                                                params={"date": batch()["note_date"]}).json()["items"]
                        if n["id"] == note["id"])
-    assert parent_note["content"] == restored["content"]
+    from tests.integration.api.helpers import parent_note_content
+    assert parent_note["content"] == parent_note_content(restored["content"], note_backend)

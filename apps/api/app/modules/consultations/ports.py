@@ -29,14 +29,16 @@ def _request(conn, org_id, scope, day, request_id):
     return req, body
 
 
-def read_wish(org_id: UUID, scope: Scope, day: date, request_id: UUID, wanted: str | None = None) -> dict:
+def read_wish(org_id: UUID, scope: Scope, day: date, request_id: UUID, wanted: str | None = None,
+              fallback: dict | None = None) -> dict:
     """희망 시간을 AI로 읽는다. 기다리는 동안 DB를 붙잡지 않게 글만 꺼내고 연결을 돌려준 뒤에 부른다.
 
-    wanted는 접수 때 뽑은 희망 시간 구절이다. 없을 때만 마지막 보호자 글 전체에서 읽는다."""
+    wanted는 접수 때 뽑은 희망 시간 구절이다. 없을 때만 마지막 보호자 글 전체에서 읽는다.
+    fallback은 정규식으로 읽어 둔 값이다. AI가 없거나 실패했을 때만 쓴다."""
     with transaction() as conn:
         req, body = _request(conn, org_id, scope, day, request_id)
         body = slots.nameless(conn, req, wanted or body)
-    return (slots.read_preference(body, datetime.now(KST)) or {}) if scope.teacher_id else {}
+    return (slots.read_preference(body, datetime.now(KST), fallback=fallback) or {}) if scope.teacher_id else {}
 
 
 def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, request_id: UUID,

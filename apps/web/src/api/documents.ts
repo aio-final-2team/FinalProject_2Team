@@ -10,7 +10,7 @@ export type DocConflict = {
   other_document_title?: string;
   other_value?: string;
 };
-export type Doc = { id: string; title: string; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; chunks?: Chunk[]; conflicts?: DocConflict[]; error?: { code: string; message: string } | null };
+export type Doc = { id: string; title: string; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 

@@ -1,5 +1,5 @@
 import { ASK_TITLE } from "@/domain/agentNames";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { MeSheet } from "@/components/MeSheet";
 import { TabBar, tabOn } from "@/components/TabBar";
@@ -7,12 +7,31 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCards } from "@/api/cards";
 import { useNotes } from "@/api/notes";
-import { useReviewList } from "@/api/reviews";
+import { useFollowups, useReviewList } from "@/api/reviews";
 import { todayKST } from "@/domain/notes";
 import { useSession } from "@/app/session";
+import { OfflineBar } from "@/components/OfflineBar";
 import { MainLogo, SymbolMark } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import type { Role } from "@/domain/types";
+
+/** 안쪽으로 가면 오른쪽에서, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다. 규칙과 시간은 학부모 화면과 같다(12/24 두 화면 통일) */
+const ROOTS = ["/teacher/home", "/teacher/notes", "/teacher/ask", "/teacher/inbox", "/teacher/all"];
+function useNavMotion() {
+  const { pathname } = useLocation();
+  const prev = useRef(pathname);
+  useLayoutEffect(() => {
+    const from = prev.current;
+    prev.current = pathname;
+    if (from === pathname) return;
+    const root = (p: string) => ROOTS.includes(p);
+    const depth = (p: string) => p.split("/").length;
+    const el = document.documentElement;
+    el.dataset.vnav = root(from) && root(pathname) ? "tab" : root(from) ? "push" : root(pathname) || depth(pathname) < depth(from) ? "pop" : "push";
+    const t = window.setTimeout(() => delete el.dataset.vnav, 420);
+    return () => window.clearTimeout(t);
+  }, [pathname]);
+}
 
 /**
  * 교사·원장 화면 틀. 웹 우선: 1024px 이상은 왼쪽 메뉴, 그보다 좁으면 아래 탭 바.
@@ -20,6 +39,7 @@ import type { Role } from "@/domain/types";
  */
 export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   const { signOut, user } = useSession();
+  useNavMotion();
   const nav = useNavigate();
   const { data } = useCards("review");
   const notes = useNotes(role === "teacher" ? user?.classroom_ids[0] : undefined, todayKST());
@@ -28,19 +48,27 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
     enabled: role === "teacher", queryKey: ["v2-inbox", "uncertain"], refetchInterval: 30_000,
     queryFn: () => api<{ total: number; items: { kind: string }[] }>("/api/v1/cards?filter=uncertain&size=50"),
   });
-  const review = (data?.counts.review ?? 0) + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
+  /* 반 알림장 확인은 받은함에서 빼고 알림장 숫자가 센다(12/28). 오늘 것은 알림장으로 세고, 지난날 다 보내지 못한 것은 한 건씩 더한다 */
+  const batches = useQuery({
+    enabled: role === "teacher", queryKey: ["v2-inbox", "note-batches", "needs_review"], refetchInterval: 30_000,
+    queryFn: () => api<{ total: number }>("/api/v1/cards?filter=needs_review&kind=daily_note&size=1"),
+  }).data?.total ?? 0;
+  const mixed = useFollowups(role === "teacher");
+  const review = (data?.counts.review ?? 0) - batches + mixed.left.length + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
   /* 12/22 받은함 숫자 = 보호자 글 확인 필요, 홈 숫자 = AI가 확인을 기다리는 일(검토함) */
-  const aiCheck = useReviewList(role === "teacher" ? undefined : false).data?.filter((r) => r.allowed_actions.length).length ?? 0;
-  const noteLeft = notes.data?.filter((n) => n.status === "needs_check").length ?? 0;
+  const aiCheck = useReviewList(role === "teacher" ? undefined : false).data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision" && !r.target.card_id && !mixed.cardOf(r)).length ?? 0; /* 숨긴 알림장 정정 후보와, 받은함·알림장 숫자가 이미 세는 것은 뺀다 */
+  const unsent = notes.data?.filter((n) => n.status !== "sent") ?? [];
+  const toCheck = unsent.filter((n) => n.status !== "ready").length;
+  const noteLeft = (toCheck || (unsent.length ? 1 : 0)) + Math.max(0, batches - (unsent.length ? 1 : 0)); /* 모두 확인했으면 보내기 한 건 */
   const base = `/${role}`;
   /* 11/27까지 교사 탭은 홈 · 알림장 (문의는 따로, 11/20 제안) */
   const items =
     role === "teacher"
       ? [
-          { to: `${base}/home`, icon: "home", label: "홈", count: aiCheck, also: [`${base}/care`, `${base}/child`, `${base}/records`, `${base}/notifications`, `${base}/soon`, `${base}/checks`] },
+          { to: `${base}/home`, icon: "home", label: "홈", count: aiCheck, also: [`${base}/care`, `${base}/child`, `${base}/records`, `${base}/notifications`, `${base}/soon`] },
           { to: `${base}/notes`, icon: "document", label: "알림장", count: noteLeft },
           { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review },
-          /* 12/18 성주: 선생님은 '내 정보' 자리에 전체(캔버스 v2). 내 정보·로그아웃은 전체 안에서 */
+          /* 12/18 성주: 선생님은 '내 정보' 자리에 전체(캔버스 v2). 로그아웃은 전체 맨 아래, 넓은 화면은 옆 메뉴 맨 아래 */
           { to: `${base}/all`, icon: "grid", label: "전체", count: 0, also: [`${base}/calendar`, `${base}/busy`, `${base}/class-consents`, `${base}/class-faces`, `${base}/consults`, `${base}/join-requests`, `${base}/me`, `${base}/notify-settings`, `${base}/class`, `${base}/feed`, `${base}/memory`, `${base}/photos`] },
         ]
       : [
@@ -103,6 +131,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
       </aside>
 
       <main className="min-w-0 pb-[calc(76px+env(safe-area-inset-bottom)+var(--tab-lift,0px))] lg:pb-0">
+        <OfflineBar />
         <Outlet />
       </main>
 

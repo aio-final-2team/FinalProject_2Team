@@ -38,6 +38,13 @@ def in_scope(user, document_id):
 
 
 def visible(user):
+    if user.role == "parent":
+        # 상세(in_scope)와 같은 범위에서 통신문·식단표만, 적재가 끝난 것만 보여요.
+        classes = {c.classroom_id for c in store.children_of(user.id)}
+        return [d for d in store.state().documents.values() if d.org_id == user.org_id and d.status == "active"
+                and d.ingest_status == "succeeded" and d.visibility != "staff" and d.doc_type in ("notice", "menu")
+                and (not store.state().document_classrooms.get(d.id)
+                     or classes.intersection(store.state().document_classrooms[d.id]))]
     allowed = set(store.classroom_ids_of(user.id))
     return [d for d in store.state().documents.values() if d.org_id == user.org_id and (user.role == "director"
             or not store.state().document_classrooms.get(d.id)
@@ -164,7 +171,7 @@ def _check_events(doc, rooms):
                                      dedupe_key=f"event_check:{doc.id}:{room}:{teacher}{suffix}")
 
 
-def view(doc, *, include_chunks=False):
+def view(doc, *, include_chunks=False, parent=False):
     error = next((e.detail for e in reversed(store.state().events)
                   if e.action == "tool_failed" and e.detail.get("document_id") == doc.id), None)
     item = {"id": doc.id, "title": doc.title, "doc_type": doc.doc_type, "visibility": doc.visibility,
@@ -175,6 +182,10 @@ def view(doc, *, include_chunks=False):
                                if e.detail.get("document_id") == doc.id and "conflicts" in e.detail), []),
             "chunk_count": len(chunks(doc)),
             "error": {k: error[k] for k in ("code", "message")} if error and doc.ingest_status == "failed" else None}
+    if parent:
+        from app.modules.documents.public_title import public_title
+
+        item["title"] = public_title(doc.doc_type, doc.effective_from)
     if include_chunks:
         from agents.guardrails.injection import suspicious_chunk
 
@@ -213,7 +224,10 @@ def evidence(card, parent=False):
         doc = store.state().documents[chunk.document_id]
         if parent and doc.visibility not in ("parents", "all"):
             continue
-        result.append({"document_title": doc.title, "location": chunk.location,
+        from app.modules.documents.public_title import public_title
+
+        result.append({"document_title": public_title(doc.doc_type, doc.effective_from) if parent else doc.title,
+                       "location": chunk.location,
                        "effective_from": doc.effective_from, "quote": link.quote,
                        # 시행 전 문서도 지금 판이에요. 옛 판·충돌 대기·기간 만료만 거짓(API 설계 문서 3.3 evidence)
                        "is_current": doc.status == "active"

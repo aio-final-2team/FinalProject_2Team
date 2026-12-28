@@ -44,7 +44,7 @@ test('[TEST] 얼굴 확인 성공은 같은 날짜 쿼리를 갱신하고 대표
         return {before,after:render(),reads,other:qc.getQueryState(['class-photos','c','other']).isInvalidated};
       }finally{unsubscribe();qc.clear();delete globalThis.photoApi;}
     }`, {...shells,
-    '@/api/client':'export const api = (...args) => globalThis.photoApi(...args);',
+    '@/api/client':'export class ApiError extends Error {}; export const api = (...args) => globalThis.photoApi(...args);',
     '@/components/Sheet':photos['@/components/Sheet'],
     '@/features/notes/compose/FaceSheet':photos['@/features/notes/compose/FaceSheet'],
     '@/features/notes/compose/QueryErrorInline':photos['@/features/notes/compose/QueryErrorInline'],
