@@ -15,7 +15,7 @@ export type NoteContent = { summary: string; parent_concerns: string[]; agreed_a
 export type ConsultNote = {
   id: string; booking_id: string; status: "pending" | "processing" | "draft" | "confirmed" | "failed";
   /** 요약만 실패하면 content는 비고 받아쓴 글만 온다. partly_hidden이면 AI에게 시키는 말처럼 보이는 문장을 빼고 요약했다 */
-  ai_original: { transcript: string; content: NoteContent | null; partly_hidden?: boolean } | null; content: NoteContent | null; failure_reason: string | null;
+  ai_original: { transcript: string; content: NoteContent | null; partly_hidden?: boolean } | null; content: NoteContent | null; failure_reason: string | null; failure_message?: string;
   created_at: string; confirmed_at: string | null;
 };
 
@@ -160,4 +160,10 @@ export async function askMedia(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export function recordingFailure(note: Pick<ConsultNote, "failure_message" | "failure_reason" | "status">) {
+  if (note.failure_message) return note.failure_message;
+  if (note.status === "failed") return "녹음을 기록으로 정리하지 못했어요. 녹음을 다시 올려 주세요.";
+  return note.failure_reason ? "이어 녹음한 부분을 확인해 주세요." : null;
 }
