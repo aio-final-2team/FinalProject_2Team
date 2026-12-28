@@ -11,7 +11,8 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import school_day
 
-# 날짜처럼 적힌 원문 위치는 빠짐 검사에만 쓴다. 이 목록에서 식사를 만들지 않는다. '12월 3주'는 날짜가 아니다.
+# 날짜처럼 적힌 원문 위치는 빠짐 검사에만 쓴다. 이 목록에서 식사를 만들지 않는다.
+# 뒤에 '주'가 오면 뺀다. '12월 3주'의 3은 날이 아니라 몇째 주여서, 두면 12월 3일을 빠뜨린 것으로 센다.
 DATE = re.compile(r"(?<![\d.])(?:(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?|(\d{1,2})일)(?!\d|\s*주)")
 MARKS = re.compile(r"[①-⑳]|\d{1,2}")
 WEEK = "월화수목금토일"
@@ -26,21 +27,45 @@ def numbers(marks):
     return result
 
 
-def source(title, start, chunks, names=()):
-    lines, positions = [], {}
+def _paragraphs(body):
+    """빈 줄로 나눈 문단마다 (줄 번호, 원문)."""
+    group = []
+    for offset, raw in enumerate(body.splitlines(), 1):
+        if raw.strip():
+            group.append((offset, raw))
+        elif group:
+            yield group
+            group = []
+    if group:
+        yield group
+
+
+def _words(groups):
+    return "\n".join(raw for group in groups for _, raw in group)
+
+
+def source(title, start, chunks, names=(), *, person=False):
+    """AI에 보낼 줄과 원문 위치, 보내지 않은 문단. 지시처럼 적힌 문단만 빼고 나머지는 읽는다.
+    person은 사람이 채운 칸을 원문과 맞출 때다. AI에 보내지 않아서 빼지 않는다."""
+    lines, positions, left = [], {}, []
     for index, body in [(-1, title), *chunks]:
-        if suspicious_chunk(body):
-            raise ValueError("자료 확인 필요")
-        for offset, raw in enumerate(body.splitlines(), 1):
-            if raw.strip():
-                n = len(lines)
-                lines.append([n, mask_sensitive(mask_child_names(raw, names))])
-                positions[n] = dict(chunk=index, line=offset)
+        groups = list(_paragraphs(body))
+        kept = [g for g in groups if person or not suspicious_chunk(_words([g]))]
+        if not person and suspicious_chunk(_words(kept)):  # 문단을 넘어 이어지면 조각 전체를 뺀다
+            kept = []
+        left += [dict(chunk=index, line=g[0][0], dates=[m[0].strip() for m in DATE.finditer(_words([g]))])
+                 for g in groups if g not in kept]
+        if index == -1 and not kept:
+            kept = [[(1, "자료")]]
+        for offset, raw in (line for group in kept for line in group):
+            n = len(lines)
+            lines.append([n, mask_sensitive(mask_child_names(raw, names))])
+            positions[n] = dict(chunk=index, line=offset)
     refs = []
     for n, line in lines:
         for match in DATE.finditer(line):
             refs.append([len(refs), n, match[0].strip()])
-    return dict(effective_from=start.isoformat(), lines=lines, date_refs=refs), positions
+    return dict(effective_from=start.isoformat(), lines=lines, date_refs=refs), positions, left
 
 
 def _matches_day(token, day, start):
@@ -52,6 +77,11 @@ def _matches_day(token, day, start):
         return int(only) == day.day and (day.year, day.month) == (start.year, start.month)
     return ((int(month), int(number)) == (day.month, day.day)
             and (int(year) == day.year if year else abs((day - start).days) < 366))
+
+
+def _day_of(token, start):
+    """원문 날짜 글자가 가리키는 날. 연도가 없으면 시행일 한 달 전부터 처음 맞는 날이다."""
+    return next((day for i in range(-31, 366) if _matches_day(token, day := start + timedelta(days=i), start)), None)
 
 
 def days(first, last, closed):
@@ -108,12 +138,13 @@ def marker(status, reason="", legend=None, **evidence):
     return dict(day=None, meal="", dishes=[], legend=legend or {}, status=status, evidence=dict(reason=reason, **evidence))
 
 
-def check(data, positions, reading, closed=()):
+def check(data, positions, reading, closed=(), left=()):
+    """left는 AI에 보내지 않은 문단이다. 그 안의 식단은 사람이 원문을 보고 채운다."""
     lines = dict(data["lines"])
     start = date.fromisoformat(data["effective_from"])
-    if not reading.rows and not reading.legend and not {"menu", "legend"}.intersection(reading.kinds):
+    if not left and not reading.rows and not reading.legend and not {"menu", "legend"}.intersection(reading.kinds):
         return [marker("empty")]
-    legend, sources, issues = {}, [], []
+    legend, sources, issues = {}, [], ["읽지 않은 문단 확인"] if left else []
     for number, name, n in reading.legend:
         line = lines.get(n, "")
         if (name not in line or "○○" in name or not legend_matches(number, name, line)
@@ -167,12 +198,15 @@ def check(data, positions, reading, closed=()):
             marks[r.line] += mark + " "
     unused = [dict(positions[n], token=t) for i, n, t in data["date_refs"] if i not in reading.other_dates
               and t not in marks[n] and not any(_matches_day(t, d, start) for d in covered)]
+    unused += [dict(chunk=g["chunk"], line=g["line"], token=t) for g in left for t in dict.fromkeys(g["dates"])]
     rows = list(results.values())
     if unused or ("menu" in reading.kinds and not rows) or ("legend" in reading.kinds and not legend):
         issues.append("원문 날짜·끼니·풀이 확인")
     if issues:
-        rows.append(marker("unread", ", ".join(dict.fromkeys(issues)), legend,
-                           unused=unused, sources=sources, standalone=not rows))
+        # 원장 할 일은 남은 날짜와 읽은 식단이 모두 지나면 내린다.
+        ahead = covered.union(filter(None, (_day_of(u["token"], start) for u in unused)))
+        rows.append(marker("unread", ", ".join(dict.fromkeys(issues)), legend, unused=unused, sources=sources,
+                           standalone=not rows, **({"until": max(ahead).isoformat()} if ahead else {})))
     elif legend:
         rows.append(marker("pending", legend=legend, sources=sources, standalone=not rows))
     return rows or [marker("unread", "식단 확인")]
@@ -214,13 +248,13 @@ def _part(data, lines):
 
 
 def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None):
-    data, positions = source(title, start, chunks, names)
+    data, positions, left = source(title, start, chunks, names)
     parts = list(batches(data))
-    if not parts or len(parts) > 32:
+    if len(parts) > 32 or not (parts or left):  # 문단이 모두 빠졌으면 그 날짜라도 사람에게 남긴다
         raise ValueError("자료 확인 필요")
     if stats is not None:
         stats.update(chars=sum(len(v) for _, v in data["lines"]), lines=len(data["lines"]),
-                     parts=len(parts), seconds=[])
+                     parts=len(parts), skipped=len(left), seconds=[])
     readings, started = [], monotonic()
     for part in parts:
         if monotonic() - started > 220:
@@ -235,4 +269,4 @@ def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None
     combined = menu_book.Reading.model_construct(
         **{field: [value for reading in readings for value in getattr(reading, field)]
            for field in menu_book.Reading.model_fields})
-    return check(data, positions, combined, closed)
+    return check(data, positions, combined, closed, left)

@@ -142,13 +142,12 @@ def listing(user, first, last, child, room):
 
 def overview(conn, org, today=None):
     today = today or datetime.now(KST).date()
-    # 이미 지난 날의 빈칸은 할 일로 남기지 않는다. 날짜를 모르는 줄은 그 자료의 마지막 식단 날까지 보여 준다.
+    # 이미 지난 날의 빈칸은 할 일로 남기지 않는다. 날짜를 하나도 모르면 사람이 볼 때까지 남긴다.
     tasks = dict(conn.execute(text("""
         SELECT DISTINCT d.id,coalesce(d.display_title,d.title) FROM menu_book b
         JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
         WHERE b.org_id=:org AND d.status='active' AND b.status='unread'
-          AND coalesce(b.day,(SELECT max(x.day) FROM menu_book x
-                              WHERE (x.org_id,x.document_id)=(b.org_id,b.document_id)),:today)>=:today
+          AND coalesce(b.day,(b.evidence->>'until')::date,:today)>=:today
     """), dict(org=org, today=today)).all())
     # 두 자료가 엇갈리면 나중에 올린 자료에서 고른다. 고르기 전에는 보호자에게 확인 중으로 보인다.
     tasks.update((rows[-1]["document_id"], rows[-1]["title"])

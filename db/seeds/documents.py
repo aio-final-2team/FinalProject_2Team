@@ -32,8 +32,8 @@ def fixture_files() -> list[Path]:
 def booked(parsed, reading):
     """시연 식단은 미리 읽어 둔 결과(`menu/book.json`)를 써요. 원문 대조는 올린 자료와 같은 코드가 해요."""
     meta = parsed.meta
-    data, positions = menu_check.source(meta.title, meta.effective_from, [(c.index, c.content) for c in parsed.chunks])
-    return menu_check.check(data, positions, Reading.model_validate(reading))
+    data, positions, left = menu_check.source(meta.title, meta.effective_from, [(c.index, c.content) for c in parsed.chunks])
+    return menu_check.check(data, positions, Reading.model_validate(reading), left=left)
 
 
 def seed_documents(connection) -> dict[str, list[str]]:

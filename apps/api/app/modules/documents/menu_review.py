@@ -98,7 +98,7 @@ def confirm(user, key, change):
             raise ApiError(409, "INVALID_TRANSITION")
         data = menu_jobs.materials(conn, org, key)
         try:
-            src, positions = menu_check.source(data["title"], data["start"], data["chunks"], data["names"])
+            src, positions, _ = menu_check.source(data["title"], data["start"], data["chunks"], data["names"], person=True)
             lines = src["lines"]
             legend, refs = {}, []
             for number, name in change.legend:
