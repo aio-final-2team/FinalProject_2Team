@@ -17,7 +17,7 @@ const house = (name: string) => `${name}${(name.charCodeAt(name.length - 1) - 0x
  * 받는 집은 사진 화면과 같은 앨범 규칙이다(같이 나온 아이 집도 받는다). 답장한 집에만 간다고 오해하지 않게 누르기 전에 받는 집을 보인다.
  * 얼굴 확인이 남은 사진은 반 모든 집으로 넓어질 수 있어 여기서 보내지 않고 사진 화면으로 안내한다.
  */
-export default function ReplyPhotos({ cls, child, childName, onClose, onSent }: { cls: string; child: string; childName: string; onClose: () => void; onSent: (n: number) => void }) {
+export default function ReplyPhotos({ cls, child, childName, onClose, onLeave, onSent }: { cls: string; child: string; childName: string; onClose: () => void; onLeave: () => void; onSent: (n: number) => void }) {
   const qc = useQueryClient();
   const { today } = thisWeek();
   const days = [0, 1, 2, 3, 4, 5, 6].map((n) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86400_000).toISOString().slice(0, 10));
@@ -62,7 +62,7 @@ export default function ReplyPhotos({ cls, child, childName, onClose, onSent }: 
     setBusy(false);
   };
 
-  const photosPage = <Link replace to={`/teacher/photos${toCheck && toCheck !== today ? `?date=${toCheck}` : ""}`} className="btn gray sm" style={{ flex: "none" }}>사진 화면</Link>;
+  const photosPage = <Link replace to={`/teacher/photos${toCheck && toCheck !== today ? `?date=${toCheck}` : ""}`} onClick={onLeave} className="btn gray sm" style={{ flex: "none" }}>사진 화면</Link>;
   return (
     <Sheet label="사진 붙이기" onClose={onClose}>
       <div style={{ flex: "none" }}><p className="hl" style={{ fontSize: 19 }}>사진 붙이기</p><p className="fn" style={{ marginTop: 4 }}>{name(child)} 얼굴이 있는 최근 7일 사진이에요. 고른 사진은 가정 앨범으로 가요.</p></div>

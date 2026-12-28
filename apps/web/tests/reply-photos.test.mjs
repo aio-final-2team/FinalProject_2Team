@@ -4,12 +4,12 @@ import { fixture } from './render.mjs';
 
 // 화면 상태와 서버 응답만 직접 주고, 고르는 조건·받는 집 계산·보내기는 실제 코드를 써요.
 const { draw } = await fixture(`import ReplyPhotos from '@/v2/live/ReplyPhotos'; import ThreadV2 from '@/v2/live/ThreadV2';
-  import {renderToStaticMarkup} from 'react-dom/server'; import {MemoryRouter} from 'react-router';
-  export function draw(props) { let tree; const once = (node) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
+  import {renderToStaticMarkup} from 'react-dom/server'; import {MemoryRouter, Route, Routes} from 'react-router';
+  export function draw(props) { let tree; const once = (node) => renderToStaticMarkup(<MemoryRouter initialEntries={[globalThis.reply.at]}><Routes><Route path="/:cardId" element={node}/></Routes></MemoryRouter>);
     const Capture = () => { globalThis.reply.i = 0; tree = props ? ReplyPhotos(props) : ThreadV2(); return null; }; once(<Capture/>);
     return { tree, html: props ? once(tree) : '' }; }`, {
   react: `export * from 'react'; export const useState = (first) => { const s = globalThis.reply, i = s.i++;
-    if (!(i in s.state)) s.state[i] = first; return [s.state[i], (v) => { s.state[i] = typeof v === 'function' ? v(s.state[i]) : v; }]; };`,
+    if (!(i in s.state)) s.state[i] = typeof first === 'function' ? first() : first; return [s.state[i], (v) => { s.state[i] = typeof v === 'function' ? v(s.state[i]) : v; }]; }; export const useEffect = (run) => { run(); };`,
   '@tanstack/react-query': `export const useQueries = ({queries}) => queries.map((q) => ({ data: globalThis.reply.days[q.queryKey[2]] ?? {items:[],children:[],review:[]} }));
     export const useQuery = () => ({ data: globalThis.reply.card }), useMutation = () => ({}), useQueryClient = () => ({ invalidateQueries: async () => {} });`,
   '@/api/reviews': 'export const useCardsOf = () => ({}), useFollowups = () => ({byCard:new Map()}), useMyConsultation = useCardsOf, useReviewList = useCardsOf, useStaffReviews = () => ({decide:{}});',
@@ -26,8 +26,11 @@ const day = (...items) => ({ items, review: [], children: ['a', 'b', 'c'].map((k
 const nodes = (n) => !n || typeof n !== 'object' ? [] : Array.isArray(n) ? n.flatMap(nodes) : [n, ...nodes(n.props?.children)];
 const show = () => { const { tree, html } = draw({ cls: 'star', child: 'a', childName: '하람', onSent: (n) => { reply.done = n; } }); const all = nodes(tree);
   return { html, thumbs: all.filter((n) => n.props.p), pick: (id) => all.find((n) => n.props.p?.id === id).props.onClick(), send: () => all.find((n) => n.props.className === 'b1').props.onClick() }; };
+const inquiry = () => ({ card: { kind: 'reply_draft', status: 'pending', draft: { text: '초안' }, check_result: { passed: true } }, messages: [], evidence: [], timeline: [],
+  request: { type: 'inquiry', status: 'awaiting_review', child_id: 'a', classroom_id: 'star', child_name: '하람' } });
+const thread = () => nodes(draw().tree), find = (text) => thread().find((n) => n.props.children === text), box = () => thread().find((n) => n.type === 'textarea').props;
 const { fetch } = globalThis;
-beforeEach(() => { globalThis.reply = { state: [], sent: [], answer: () => Response.json({}), days: {
+beforeEach(() => { globalThis.reply = { at: '/one', card: inquiry(), state: [], sent: [], answer: () => Response.json({}), days: {
   '2026-12-28': day(photo('solo', ['a']), photo('group', ['a', 'b', 'c']), photo('other', ['b']), photo('unknown', ['a'], 'ready', [{ id: 'x', child_id: null, box: [] }]), photo('blur', ['a'], 'blurry')),
   '2026-12-26': day(photo('old', ['a']), photo('album', ['a'], 'published')) } };
   globalThis.fetch = async (url, { body }) => { reply.sent.push([url, JSON.parse(body).photo_ids]); return reply.answer(); }; });
@@ -60,14 +63,25 @@ test('[TEST] 고른 사진만 찍은 날짜별로 보내고, 서버가 막으면
 });
 
 test('[TEST] 답장 칸에서만 붙이고, 보낸 뒤에도 쓰던 답장은 그대로예요', () => {
-  const thread = () => nodes(draw().tree), button = () => thread().find((n) => n.props.children === '사진 붙이기'), box = () => thread().find((n) => n.type === 'textarea').props;
-  reply.card = { card: { kind: 'reply_draft', status: 'pending', draft: { text: '초안' }, check_result: { passed: true } }, messages: [], evidence: [], timeline: [],
-    request: { type: 'inquiry', status: 'awaiting_review', child_id: 'a', classroom_id: 'star', child_name: '하람' } };
   box().onChange({ target: { value: '고친 답장', style: {} } });
-  button().props.onClick();
+  find('사진 붙이기').props.onClick();
   thread().find((n) => n.props.onSent).props.onSent(2);
   assert.equal(thread().find((n) => n.props.role === 'status').props.children.join(''), '사진 2장을 앨범에 보냈어요');
   assert.equal(box().value, '고친 답장');
   reply.card.card.status = reply.card.request.status = 'on_hold';
-  assert.equal(button(), undefined);
+  assert.equal(find('사진 붙이기'), undefined);
+});
+
+test('[TEST] 고쳐 쓰다 사진 화면에 다녀와도 그 글에만 고친 답장이 남아요', () => {
+  globalThis.sessionStorage = new (class { getItem(k) { return this[k] ?? null; } setItem(k, v) { this[k] = v; } removeItem(k) { delete this[k]; } })();
+  const open = (at) => { Object.assign(reply, { at, state: [] }); return box().value; };
+  const visit = () => { box().onChange({ target: { value: '고친 답장', style: {} } }); find('사진 붙이기').props.onClick();
+    const { props } = thread().find((n) => n.props.onSent); reply.state = []; nodes(draw(props).tree).find((n) => n.props.children === '사진 화면').props.onClick(); };
+  visit();
+  assert.deepEqual([open('/one'), !!find('AI 초안 · 고침')], ['고친 답장', true]);
+  find('처음 초안으로').props.onClick();
+  assert.deepEqual([box().value, open('/one')], ['초안', '초안']);
+  visit();
+  assert.deepEqual([open('/two'), open('/one')], ['초안', '초안']);
+  delete globalThis.sessionStorage;
 });
