@@ -208,6 +208,23 @@ def view(doc, *, include_chunks=False, parent=False):
     return item
 
 
+# 모의에는 식단 장부가 없어요. 확인할 식단과 읽기 작업이 없는 것으로 답해요.
+def menu_review(user, doc):
+    return None
+
+
+def menu_job(org_id, document_id):
+    return None
+
+
+def meals(user, first, last, child_id, classroom_id):
+    return {"items": []}
+
+
+def confirm_menu(user, document_id, change):
+    raise ApiError(404, "NOT_FOUND")
+
+
 def attach_evidence(card):
     req = store.state().requests[card.request_id]
     notes = daily_note_chunks(req.__dict__)

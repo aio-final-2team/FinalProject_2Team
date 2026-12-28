@@ -163,6 +163,11 @@ def send_notes(body: NoteBatchIn, user: CurrentUser = Depends(note_roles("teache
     return backend.notes.send(user, body)
 
 
+def _document(user, row, **options):
+    """자료 응답 하나. 교직원에게는 식단을 어디까지 확인했는지도 같이 보내요."""
+    return {**backend.documents.view(row, **options), "menu_review": backend.documents.menu_review(user, row)}
+
+
 @router.post("/documents", status_code=202, response_model=DocumentResponse,
              responses={200: {"model": DocumentResponse}, **errors(401, 403, 404, 409, 413, 422)},
              description="적재 실패는 202 응답의 error로 알리고 자료 행은 지워요. 실패한 ID의 상세 조회는 404예요.")
@@ -183,15 +188,10 @@ def upload_document(response: Response, background_tasks: BackgroundTasks, file:
                                     display_title=display_title)
     if not created:
         response.status_code = 200
-    document = backend.documents.view(doc)
-    if config.settings.data_backend == "db" and doc["ingest_status"] == "succeeded":
-        from app.modules.documents import menu_review
-        document["menu_review"] = menu_review.view(user, doc)
-    if created and config.settings.data_backend == "db" and doc["ingest_status"] == "succeeded":
+    document = _document(user, doc)
+    if created and (job := backend.documents.menu_job(user.org_id, document["id"])):
         from app.core.jobs import dispatch
-        from app.modules.documents.menu_jobs import pending
-        if job := pending(user.org_id, doc["id"]):
-            dispatch("agent_dispatch", job, background_tasks)
+        dispatch("agent_dispatch", job, background_tasks)
     if document["ingest_status"] == "failed":
         backend.documents.discard_failed(user, document["id"])
     return {"document": document}
@@ -211,10 +211,7 @@ def document_list(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100
 def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
     # 학부모는 원 일정의 출처 통신문을 열 때 와요. 보호자용 사용 중 자료 중 원 전체·아이 반 것만 봐요(in_scope).
     row = backend.documents.in_scope(user, document_id)
-    document = backend.documents.view(row, include_chunks=True, parent=user.role == "parent")
-    if config.settings.data_backend == "db" and user.role != "parent":
-        from app.modules.documents import menu_review
-        document["menu_review"] = menu_review.view(user, row)
+    document = _document(user, row, include_chunks=True, parent=user.role == "parent")
     if user.role == "parent":
         # 충돌 목록은 올릴 때 원의 모든 자료와 견준 것이라 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어요.
         # 적재 오류도 교직원이 다시 올릴 때 보는 칸이에요. 학부모에게는 칸 모양만 두고 비워요.
@@ -226,24 +223,18 @@ def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles
               description="모든 화면에 보일 공통 제목을 고쳐요. 파일 이름(title)은 그대로예요. 담임은 자기 반 자료만, 원 전체 자료는 원장만 해요.")
 def rename_document(document_id: UUID, body: DocumentPatchIn,
                     user: CurrentUser = Depends(require_roles("teacher", "director"))):
-    return {"document": backend.documents.view(backend.documents.rename(user, document_id, body.display_title))}
+    return {"document": _document(user, backend.documents.rename(user, document_id, body.display_title))}
 
 
 @router.get("/meals", response_model=MealDays, response_model_exclude_unset=True, responses=errors(401, 403, 404, 422), summary="기간별 식단과 확인할 끼니")
 def meals(date_from: Date = Query(alias="from"), date_to: Date = Query(alias="to"),
           child_id: UUID | None = None, classroom_id: UUID | None = None,
           user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
-    if config.settings.data_backend == "mock":
-        return {"items": []}
-    from app.modules.documents.menu_book import listing
-    return listing(user, date_from, date_to, child_id, classroom_id)
+    return backend.documents.meals(user, date_from, date_to, child_id, classroom_id)
 
 
 @router.put("/documents/{document_id}/menu", response_model=MenuReviewResponse,
             responses=errors(401, 403, 404, 409, 422), summary="식단 원문 대조와 확인")
 def confirm_menu(document_id: UUID, body: MenuConfirmation,
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
-    if config.settings.data_backend == "mock":
-        raise ApiError(404, "NOT_FOUND")
-    from app.modules.documents.menu_review import confirm
-    return {"menu_review": confirm(user, document_id, body)}
+    return {"menu_review": backend.documents.confirm_menu(user, document_id, body)}

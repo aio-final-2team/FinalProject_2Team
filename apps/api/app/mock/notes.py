@@ -239,7 +239,7 @@ def _generate(entry, children, *, regenerated_by=None):
                "activity_items": note_activities.activity_evidence(entry.activity_items),
                "memories": load_tones(entry.org_id, entry.author_id),
                "roster_names": [c.display_name for c in children], "children": [],
-               "menu": {"document_id": menu.id, "title": menu.title, "text": meal}}
+               "menu": {"day": entry.note_date, "document_id": menu.id, "title": menu.title, "text": meal}}
     from app.modules.daily_notes.review import teacher_supplies_check, next_attendance, notice_supplies
     from app.modules.documents import ports as documents
 
