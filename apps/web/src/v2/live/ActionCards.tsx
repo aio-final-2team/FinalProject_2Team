@@ -5,7 +5,7 @@ import { useRunAction, type ActionCard, type ActionField } from "@/api/staff";
 /**
  * 말로 시킨 일의 확인 카드. 서버는 아직 아무것도 바꾸지 않았고, [네]를 누르면 이 사람 권한으로 기존 API를 부른다.
  * 한 번 누른 카드는 다시 못 누른다. 결과는 대화 기록에 같이 남는다(서버도 같은 카드를 두 번 받으면 한 번만 바꾼다).
- * [다른 말]은 아니요처럼 접고 입력창으로 보낸다. 보내는 것은 없다.
+ * [고치기]는 현재 제안을 접고 기존 요청을 입력창에 다시 채운다. 실행하지 않는다.
  */
 export type ActionResult = { state: "running" | "done" | "stopped" | "dropped"; text: string };
 
@@ -52,6 +52,7 @@ function One({ card, result, onResult, onOther }: { card: ActionCard; result?: A
     }
   };
   const drop = () => { if (!pressed.current) onResult({ state: "dropped", text: "그만뒀어요" }); };
+  const edit = () => { if (pressed.current || result) return; onResult({ state: "dropped", text: "요청을 고치기로 했어요" }); onOther(); };
   return (
     <section className="card in" aria-label={card.title} style={{ width: "100%", gap: 8, padding: "14px 16px" }}>
       <h3 style={{ fontFamily: "var(--disp)", fontSize: 17, fontWeight: 700 }}>{card.title}</h3>
@@ -62,9 +63,9 @@ function One({ card, result, onResult, onOther }: { card: ActionCard; result?: A
         <p role={result.state === "stopped" ? "alert" : "status"} style={{ fontSize: 14, fontWeight: 700, color: result.state === "stopped" ? "#B3261E" : result.state === "done" ? "var(--ok)" : "var(--ink2)" }}>{result.text}</p>
       ) : (
         <div className="row" style={{ gap: 6 }}>
-          <button type="button" className="btn pri sm f1" onClick={go}>네</button>
+          <button type="button" className="btn pri sm" style={{ flex: 1.6 }} onClick={go}>네</button>
           <button type="button" className="btn gray sm f1" onClick={drop}>아니요</button>
-          <button type="button" className="btn gray sm f1" onClick={() => { drop(); if (!pressed.current) onOther(); }}>다른 말</button>
+          <button type="button" className="btn sm" style={{ flex: 0.7, background: "transparent", color: "var(--ink2)", fontSize: 12, padding: "0 4px" }} onClick={edit}>고치기</button>
         </div>
       )}
     </section>
