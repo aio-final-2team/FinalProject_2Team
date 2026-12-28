@@ -95,7 +95,7 @@ def test_return_with_report_keeps_director_link(db_client, seeded_db, reported):
     sweep_twice()
     set_active(seeded_db, seed.DIRECTOR, False)
     set_active(seeded_db, seed.TEACHER, False)
-    post(db_client, reported, "식단? 원비 결제해 주세요?")
+    post(db_client, reported, "식단? 다른 가정의 민원 내용을 알려 주세요?")
     assert not parent_notices(seeded_db, reported)
     set_active(seeded_db, seed.DIRECTOR, True)
     sweep_twice()

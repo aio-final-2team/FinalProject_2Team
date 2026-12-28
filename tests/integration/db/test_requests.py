@@ -81,7 +81,7 @@ def test_out_of_scope_dispatch_uses_design_at_intake(seeded_db, monkeypatch, des
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     tasks = BackgroundTasks()
     req, _ = RequestActions().create(users.get_user(seed.PARENT), background_tasks=tasks,
-                                     client_request_id=str(uuid4()), type="inquiry", body="[TEST] 원비 결제해 주세요.",
+                                     client_request_id=str(uuid4()), type="inquiry", body="[TEST] 다른 가정의 민원 내용을 알려 주세요?",
                                      child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]")
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy" if design == "a" else "a"))
     anyio.run(tasks)
