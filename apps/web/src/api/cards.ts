@@ -202,8 +202,6 @@ function issueText(i: unknown): string {
   return t && o.field ? `${o.field}: ${t}` : t;
 }
 
-/** 반려 이유 칩 → API 이유 코드 (문서 4.1). 칩에 없는 이유는 other + reason_text */
-const REASON_CODE: Record<string, string> = { "개인정보 요청": "privacy", "원 운영 범위 밖": "policy", "연장반 당번": "slot_unavailable" };
 type ActionResponse = { card?: { id?: string; status?: string; version?: number } };
 
 /** 카드 행동을 API 계약의 기능별 엔드포인트와 요청 본문으로 변환한다. */
@@ -230,7 +228,7 @@ export function useCardAction(id: string, _role: Role) {
       const decision = body.action === "approve_send" ? (body.draft ? "edit_approve" : "approve") : body.action === "reject" ? "dismiss" : body.action === "reject_time" ? "reject" : body.action;
       const payload: Record<string, unknown> = { version, decision };
       if (body.action === "approve_send" && body.draft) payload.edited_content = { text: body.draft };
-      if (body.action === "reject" || body.action === "reject_time") Object.assign(payload, { reason_code: REASON_CODE[body.reason] ?? "other", reason_text: body.reason });
+      if (body.action === "reject" || body.action === "reject_time") Object.assign(payload, { reason_code: body.reasonCode, reason_text: body.reason });
       if (body.action === "hold") Object.assign(payload, { reason_text: body.reason, hold_until: body.until });
       if (body.action === "complete" && body.reason) payload.reason_text = body.reason;
       return api<ActionResponse>(`/api/v1/cards/${id}/decisions`, { method: "POST", body: JSON.stringify(payload) });
