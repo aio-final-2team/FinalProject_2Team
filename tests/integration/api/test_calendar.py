@@ -220,6 +220,36 @@ def test_parent_source_hides_conflicts_with_staff_only_documents(client, parent,
         assert staff_value not in opened.text
 
 
+def test_parent_lists_only_notices_and_menus_in_reach(client, parent, teacher, calendar_backend):
+    # 학부모는 식단표와 일정 없는 통신문도 찾아 열어요. 상세와 같은 범위(사용 중·보호자용·원 전체나 아이 반)에서 통신문·식단표만 와요.
+    menu = add(calendar_backend, doc_type="menu", title="[TEST] 1월 식단표")
+    own_notice = add(calendar_backend, doc_type="notice", targets=[seed.CLASS_STAR], title="[TEST] 별반 통신문")
+    hidden = [add(calendar_backend, doc_type="notice", targets=[seed.CLASS_SUN]),
+              add(calendar_backend, doc_type="notice", visibility="staff"),
+              add(calendar_backend, doc_type="menu", status="superseded"),
+              add(calendar_backend, doc_type="menu", status="conflict_pending"),
+              add(calendar_backend, doc_type="notice", ingest_status="failed"),
+              add(calendar_backend, doc_type="schedule"), add(calendar_backend, doc_type="policy"),
+              add(calendar_backend, doc_type="menu", org_id=uuid4())]
+    record_conflicts(calendar_backend, menu, [{"label": "점심", "kind": "date", "value": "2026-12-24", "location": "1쪽",
+                                              "other_document_id": hidden[1], "other_document_title": "[TEST] 교직원용",
+                                              "other_location": "1쪽", "other_value": "2026-12-26"}])
+    listed = client.get(BASE + "/documents", headers=parent, params={"size": 100})
+    assert listed.status_code == 200, listed.text
+    body = listed.json()
+    ids = {item["id"] for item in body["items"]}
+    assert {menu, own_notice} <= ids and not ids & set(hidden) and body["total"] == len(ids)
+    assert all(item["doc_type"] in ("notice", "menu") for item in body["items"])
+    assert all((item["conflicts"], item["error"]) == ([], None) for item in body["items"])
+    assert "[TEST] 교직원용" not in listed.text
+    for document_id in (menu, own_notice):  # 목록에 나온 자료는 모두 상세로 열려요.
+        assert client.get(f"{BASE}/documents/{document_id}", headers=parent).status_code == 200
+    page = client.get(BASE + "/documents", headers=parent, params={"size": 1, "page": 2}).json()
+    assert (len(page["items"]), page["total"]) == (1, len(ids))
+    staff = {item["id"] for item in client.get(BASE + "/documents", headers=teacher, params={"size": 100}).json()["items"]}
+    assert {menu, own_notice, *hidden[1:7]} <= staff  # 교직원 목록은 그대로예요.
+
+
 def test_confirming_one_month_keeps_next_month_conflict_to_decide(client, teacher, calendar_backend):
     # 12월 훈련을 확인해도 1월에 날짜가 엇갈린 같은 이름 훈련은 아직 아무도 정하지 않았어요. 1월 것을 확인하면 그때 짝이 사라져요.
     december = add(calendar_backend, "- 소방 대피 훈련: 2026-12-04", title="[TEST] 12월 월간 일정")

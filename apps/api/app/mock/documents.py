@@ -38,6 +38,13 @@ def in_scope(user, document_id):
 
 
 def visible(user):
+    if user.role == "parent":
+        # 상세(in_scope)와 같은 범위에서 통신문·식단표만, 적재가 끝난 것만 보여요.
+        classes = {c.classroom_id for c in store.children_of(user.id)}
+        return [d for d in store.state().documents.values() if d.org_id == user.org_id and d.status == "active"
+                and d.ingest_status == "succeeded" and d.visibility != "staff" and d.doc_type in ("notice", "menu")
+                and (not store.state().document_classrooms.get(d.id)
+                     or classes.intersection(store.state().document_classrooms[d.id]))]
     allowed = set(store.classroom_ids_of(user.id))
     return [d for d in store.state().documents.values() if d.org_id == user.org_id and (user.role == "director"
             or not store.state().document_classrooms.get(d.id)
