@@ -358,8 +358,15 @@ def test_confirmed_activities_only(sent, seeded_db, monkeypatch, db_client, teac
     row, = reviews_for(user, key)
     assert row["target"]["daily_note_id"] == note
     content = notes.revision(user, row["id"])["content"]
-    assert "보드게임" in str(content) and "규칙" in str(content)
-    assert all(s not in str(content) for s in ("그림책", "사진속친구", str(photo), "블록"))
+    # 보낸 글은 그대로 두고 '오늘 하루' 끝에 새 활동만 붙여요. 보낸 글은 날마다 달라 '블록'이 들어 있을 수 있어요.
+    sent_items = next(r.content for r in original[0] if r.id == note)["items"]
+    sent_day = next((line["value"] for line in sent_items if line["key"] == "day"), None)
+    day = next(line["value"] for line in content["items"] if line["key"] == "day")
+    added = day.removeprefix(sent_day + "\n") if sent_day else day
+    assert [line for line in content["items"] if line["key"] != "day"] == [l for l in sent_items if l["key"] != "day"]
+    assert added != day or not sent_day
+    assert "보드게임" in added and "규칙" in added
+    assert all(s not in str(content) for s in ("그림책", "사진속친구", str(photo))) and "블록" not in added
     assert originals(seeded_db, key) == original
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE daily_records SET deleted_at=now() WHERE child_id=:child"), dict(child=seed.CHILD))
