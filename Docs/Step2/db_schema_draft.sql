@@ -1249,7 +1249,7 @@ CREATE TABLE agent_dispatch (
     source_kind text NOT NULL CHECK (btrim(source_kind) <> ''),
     source_id text NOT NULL CHECK (btrim(source_id) <> ''),
     followup_request_id uuid,
-    classroom_id uuid NOT NULL,
+    classroom_id uuid,             -- 원 전체 자료 읽기(menu_read)만 비워요(0073)
     child_id uuid,
     teacher_id uuid,
     evidence_start integer,
@@ -1275,9 +1275,11 @@ CREATE TABLE agent_dispatch (
     CONSTRAINT agent_dispatch_route CHECK (
         (role='photo' AND work_type='photo') OR
         (role='note' AND work_type IN ('daily_note','medication','pickup')) OR
-        (role='schedule' AND work_type IN ('consultation','consult_prep','consult_summary','event_check')) OR
+        (role='schedule' AND work_type IN ('consultation','consult_prep','consult_summary','event_check','menu_read')) OR
         (role='reply' AND work_type IN ('inquiry','complaint','correction'))
-    )
+    ),
+    CONSTRAINT dispatch_room_or_document CHECK (classroom_id IS NOT NULL OR
+        (source_kind='menu_read' AND work_type IS NOT DISTINCT FROM 'menu_read'))
 );
 CREATE INDEX agent_dispatch_source_idx ON agent_dispatch (source_kind, source_id);
 CREATE INDEX agent_dispatch_open_idx ON agent_dispatch (org_id, lease_until) WHERE status='open';
@@ -1538,3 +1540,25 @@ CREATE TABLE org_events (
     FOREIGN KEY (confirmed_by, org_id) REFERENCES users(id, org_id)
 );
 CREATE INDEX org_events_day_idx ON org_events(org_id, date);
+
+-- 교직원 자료에서 읽은 날짜·끼니별 식단과 번호 풀이(0073). 화면·알림장·알레르기 확인은 이 표만 읽어요.
+CREATE TABLE menu_book (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    day date,
+    meal text NOT NULL,
+    dishes jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(dishes)='array'),
+    legend jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(legend)='object'),
+    evidence jsonb NOT NULL DEFAULT '{}',
+    status text NOT NULL CHECK (status IN ('pending','confirmed','unread','conflict','empty','replaced')),
+    confirmed_by uuid,
+    confirmed_at timestamptz,
+    CHECK ((confirmed_by IS NULL) = (confirmed_at IS NULL)),
+    CHECK (status <> 'confirmed' OR confirmed_by IS NOT NULL),
+    CHECK ((day IS NULL) = (meal = '')),
+    FOREIGN KEY (document_id,org_id) REFERENCES documents(id,org_id) ON DELETE CASCADE,
+    FOREIGN KEY (confirmed_by,org_id) REFERENCES users(id,org_id),
+    UNIQUE NULLS NOT DISTINCT (org_id,document_id,day,meal)
+);
+CREATE INDEX menu_book_day ON menu_book(org_id,day);

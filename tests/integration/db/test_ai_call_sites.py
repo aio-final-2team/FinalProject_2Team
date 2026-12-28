@@ -293,7 +293,7 @@ def 알림장(app):
         app.patch.setattr(module, "settings", replace(module.settings, daily_note_writer="graph"))
     app.patch.setattr(menu_allergy, "school_day", lambda day, closed: True)  # 주말에 돌려도 급식이 있는 날로 봐요
     app.patch.setattr(menu_allergy, "_items", lambda conn, org, child, reader:
-                      [dict(id=1, items=["견과류"])] if child == seed.CHILD else [])
+                      [dict(id=1, items=["견과류"])] if str(child) == str(seed.CHILD) else [])
     with transaction() as conn:
         booked_lunch(conn, seed.MENU, datetime.now(KST).date(), "멸치볶음")
     app.answers["음식 확인"] = lambda data: dict(answers=[True for _ in data["pairs"]])
