@@ -48,7 +48,7 @@ def read(material, about, *, model=None):
 
     def answer():
         reply = ask("준비물 쓰기", system, data, about, model=model)
-        return _teacher(reply, teacher, sources)
+        return _teacher(reply, teacher, sources) if teacher else _documents(reply, material, sources)
 
     return twice(answer)
 
@@ -79,3 +79,21 @@ def _teacher(reply, teacher, sources):
         result.append(dict(value=text if kept else written, conflict=row["conflict"],
                            quotes=[line for _, line in _quotes(row, sources)]))
     return result
+
+
+def _documents(reply, material, sources):
+    day = date.fromisoformat(material["following"])
+    result = {}
+    for row in _rows(reply, "items"):
+        quotes, text = _quotes(row, sources), row["text"].strip()
+        doc = next((doc for doc, _ in quotes if doc["source"] == "notice"), None)
+        added = numbers(text) - numbers("\n".join(line for _, line in quotes))
+        if not text or doc is None or set(added) - {day.year, day.month, day.day}:
+            raise ModelError("준비물 근거가 원문과 달라요", format=True)
+        line = result.setdefault(doc["document_id"], dict(value="", conflict=False, quotes=[], document_id=doc["document_id"],
+                                                          document_title=doc["title"]))
+        line["value"] = f"{line['value']}\n{text}".strip()
+        line["quotes"] += [quote for _, quote in quotes if quote not in line["quotes"]]
+        line["conflict"] = True if True in (line["conflict"], row["conflict"]) else (
+            None if None in (line["conflict"], row["conflict"]) else False)
+    return list(result.values())

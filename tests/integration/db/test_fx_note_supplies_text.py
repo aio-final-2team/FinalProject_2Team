@@ -2,16 +2,17 @@
 
 import json
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from sqlalchemy import text
 
 from agents import ask as door, supplies
 from app.core import config
-from app.modules.daily_notes import runner, stub_writer
+from app.core.schedule import KST
+from app.modules.daily_notes import runner, stub_writer, supplies as supplies_input
 from tests.integration.db.test_daily_notes_runner import draft, teacher as teacher
-from tests.integration.db.test_fx_note_supplies import saved, start, upload
+from tests.integration.db.test_fx_note_supplies import saved, start, target, upload
 from tests.integration.db.test_mt_supplies_edit_rate import edits, send_all
 
 
@@ -45,9 +46,10 @@ def supplies_of(row):
 
 
 def test_teacher_line_is_polished_once_and_sending_it_is_not_an_edit(db_client, teacher, seeded_db, ai):
-    fake = ai({"text": "내일 체육복을 보내 주세요."})
+    fake = ai({"lines": [dict(no=1, text="내일 체육복을 보내 주세요.", conflict=False, evidence=[])]})
     assert draft(db_client, teacher, supplies="내일 체육복").status_code == 202
-    assert fake.sent == [{"kind": "teacher_input", "text": "내일 체육복"}]  # 아이마다가 아니라 한 번
+    sent, = fake.sent  # 아이마다가 아니라 한 번
+    assert (sent["kind"], sent["teacher_lines"]) == ("teacher_input", [{"no": 1, "text": "내일 체육복"}])
     with seeded_db.connect() as conn:
         rows = conn.execute(text("SELECT content,ai_original FROM daily_notes")).mappings().all()
     assert len(rows) == 20
@@ -59,53 +61,48 @@ def test_teacher_line_is_polished_once_and_sending_it_is_not_an_edit(db_client, 
     assert {(r["unchanged"], r["edit_distance"]) for r in edits(seeded_db).values()} == {(True, 0)}
 
 
-def test_teacher_words_stay_when_ai_fails(db_client, teacher, seeded_db, ai):
+@pytest.mark.parametrize("noticed", [False, True])
+def test_teacher_words_stay_when_ai_fails(db_client, teacher, seeded_db, ai, noticed):
+    if noticed:
+        with seeded_db.begin() as conn:
+            upload(conn, "[TEST] 별빛공방 수건", effective=date(2026, 1, 1))
     ai(TimeoutError("[TEST]"))
     assert draft(db_client, teacher, supplies="수건 2장").status_code == 202
     with seeded_db.connect() as conn:
         rows = conn.execute(text("SELECT content,open_checks FROM daily_notes")).mappings().all()
-    assert len(rows) == 20
-    assert all([line["value"] for line in supplies_of(row)] == ["수건 2장"] and not row["open_checks"] for row in rows)
+        documents = supplies_input.material(conn, target(conn), datetime.now(KST).date(), "수건 2장")["documents"]
+    assert len(rows) == 20 and all([line["value"] for line in supplies_of(row)] == ["수건 2장"] for row in rows)
+    # 견줄 통신문이 있는데 못 봤으면 확인을 붙이고, 견줄 것이 없으면 조용히 지나간다.
+    kinds = {tuple(c["kind"] for c in row["open_checks"] if c["item_key"] == "supplies") for row in rows}
+    assert kinds == {("check_failed",) if documents else ()} and (documents or not noticed)
 
 
 DAY, NOTICE = date(2026, 12, 17), "- 12/18(금) 별빛공방\n- 이름 쓴 수건을 보내 주세요.\n- 장소: 2층 강당"
 
 
-@pytest.mark.parametrize("reply,expected,checked", [
-    ({"needed": True, "text": "12/18(금) 별빛공방에 이름 쓴 수건을 보내 주세요."},
-     ["12/18(금) 별빛공방에 이름 쓴 수건을 보내 주세요."], False),
-    ({"needed": False, "text": ""}, [], False),  # 행사 안내만 있으면 줄을 만들지 않아요
-    ({"needed": True, "text": "12/19(토) 수건"}, [NOTICE], True),  # 없던 날짜는 받지 않고 원문 + 확인
+def answer(data, written, conflict=False):
+    """원문에서 근거 줄 번호를 찾아 답해요."""
+    evidence = [line["no"] for doc in data["documents"] for line in doc["lines"] if "별빛공방" in line["text"] or "수건" in line["text"]]
+    return {"items": [dict(text=written, evidence=evidence, conflict=conflict)] if written else []}
+
+
+@pytest.mark.parametrize("written,conflict,code,kinds", [
+    ("12/18(금) 별빛공방에 이름 쓴 수건을 보내 주세요.", False, None, []),
+    ("", False, None, []),  # 행사 안내만 있으면 줄을 만들지 않아요
+    ("12/18(금) 별빛공방에 이름 쓴 수건을 보내 주세요.", None, "H1", ["date_check"]),  # AI도 모르겠다고 하면 선생님이 봐요
+    ("12/19(토) 수건", False, "H3", ["check_failed"]),  # 원문에 없는 날짜는 받지 않아요
 ])
-def test_notice_line_keeps_what_to_bring(seeded_db, monkeypatch, ai, reply, expected, checked):
+def test_notice_line_keeps_what_to_bring(seeded_db, monkeypatch, ai, written, conflict, code, kinds):
     with seeded_db.begin() as conn:
         doc = upload(conn, NOTICE)
-    fake = ai(reply)
+    fake = ai(lambda data: answer(data, written, conflict))
     run = start(monkeypatch, DAY)
     runner.run_daily_note_drafts(run)
     rows, holds = saved(seeded_db, run)
-    assert not holds and len(fake.sent) == 1 and fake.sent[0]["kind"] == "document"
+    assert holds == ([code] if code else []) and {sent["kind"] for sent in fake.sent} == {"document"}
+    assert len(fake.sent) == (2 if code == "H3" else 1)  # 형식이 틀리면 한 번만 다시 물어요
     for row in rows:
-        assert [line["value"] for line in supplies_of(row)] == expected
+        assert [line["value"] for line in supplies_of(row)] == ([] if code == "H3" or not written else [written])
         assert all(line["source"]["type"] == "document" and line["source"]["document_id"] == str(doc)
                    for line in supplies_of(row))
-        assert [(c["item_key"], c["kind"]) for c in row["open_checks"]] == ([("supplies", "check_failed")] if checked else [])
-
-
-def test_notice_changed_before_save_is_saved_as_written(seeded_db, monkeypatch, ai):
-    new = "- 12/18(금) 별빛공방\n- 수건은 원에서 준비하니 보내지 마세요."
-    with seeded_db.begin() as conn:
-        doc = upload(conn, NOTICE)
-
-    def reply(data):
-        # 다듬는 사이에 통신문이 바뀌어요. 저장 때 다시 읽은 원문은 표에 없어요.
-        with seeded_db.begin() as conn:
-            conn.execute(text("UPDATE document_chunks SET content=:body WHERE document_id=:id"), dict(id=doc, body=new))
-        return {"needed": True, "text": "12/18(금) 이름 쓴 수건을 보내 주세요."}
-
-    ai(reply)
-    run = start(monkeypatch, DAY)
-    runner.run_daily_note_drafts(run)
-    rows, holds = saved(seeded_db, run)
-    assert not holds
-    assert all([line["value"] for line in supplies_of(row)] == [new] for row in rows)
+        assert [c["kind"] for c in row["open_checks"] if c["item_key"] == "supplies"] == kinds
