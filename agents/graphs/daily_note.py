@@ -26,6 +26,7 @@ from agents.guardrails.sensitive import is_reference_key, mask_nested
 from agents.llm import JsonModel, ModelError, feature, keep_trace
 from agents.situation import lines as situation_lines, pick as pick_situation
 from agents.memory.usage import note_child
+from app.core.memory_rules import has_private_words
 from app.core.schedule import KST
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -410,7 +411,11 @@ def care_lines(requests) -> list[dict]:
             continue
         if req["type"] == "medication":
             fields = [care.get(k) for k in MEDICATION_FIELDS]
-            value = req["text"] if care.get("missing_fields") or not all(fields) else f"{fields[0]} {fields[1]}, {fields[2]}"
+            if care.get("missing_fields") or not all(fields):
+                value = ("투약 요청이 있어요. 정보를 확인해 주세요."
+                         if has_private_words(req["text"]) else req["text"])
+            else:
+                value = f"{fields[0]} {fields[1]}, {fields[2]}"
             if not care.get("completed_at") and not care.get("missing_fields") and all(fields):
                 value += " 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)"
         else:
@@ -427,7 +432,11 @@ def care_lines(requests) -> list[dict]:
                 identity = f"{name}{f'({relation})' if relation else ''}"
                 value = f"{identity} {time_label} 인계 요청이 있었어요" if time_label else f"{identity} 인계 요청이 있었어요"
             else:
-                value = f"{req['text']} (희망 시각 {time_label})" if time_label else req["text"]
+                value = ("귀가 요청이 있어요. 정보를 확인해 주세요."
+                         if has_private_words(req["text"]) else req["text"])
+                if time_label:
+                    value += (f" 희망 시각은 {time_label}예요."
+                              if has_private_words(req["text"]) else f" (희망 시각 {time_label})")
         if care.get("completed_at") and care.get("result_line") and not care.get("missing_fields"):
             value += f" — {care['result_line']}"
         lines.append({"key": REQUEST_KEY[req["type"]], "label": "보호자 요청", "value": value,

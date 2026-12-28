@@ -960,6 +960,18 @@ def test_pickup_time_is_formatted_and_inserted_only_when_valid():
         assert line["value"] == "귀가 부탁"
 
 
+def test_incomplete_care_request_does_not_copy_unrelated_question_into_note():
+    original = "진단이 뭔지 알려 주세요. 왜 아픈지도 궁금해요."
+    cases = (
+        ("medication", {"missing_fields": ["medication_name"]}, "투약 요청이 있어요. 정보를 확인해 주세요."),
+        ("pickup", {"missing_fields": ["pickup_name"]}, "귀가 요청이 있어요. 정보를 확인해 주세요."),
+    )
+    for request_type, care, safe_value in cases:
+        [line] = care_lines([{"request_id": "r1", "type": request_type, "text": original, "care": care}])
+        assert line["value"] == safe_value
+        assert original not in line["value"]
+
+
 def test_pickup_time_keeps_result_line_and_omits_cancelled_or_rejected_requests():
     [line] = care_lines([{"request_id": "r1", "type": "pickup", "text": "귀가 부탁",
                           "care": {"pickup_time": "16:00", "pickup_name": "가상 할머니",
