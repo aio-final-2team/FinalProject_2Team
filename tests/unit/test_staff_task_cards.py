@@ -43,7 +43,8 @@ def ask(monkeypatch, *rounds):
     (["left"], "'남은 업무'"), (["consult", "today", "today"], "'오늘 일정', '상담 준비'")])
 def test_only_cards_ends_after_one_call(monkeypatch, picked, buttons):
     result, used = ask(monkeypatch, [card(task) for task in picked])
-    assert result == {"answer": f"위의 {buttons} 버튼에서 바로 볼 수 있어요.", "evidence": [], "conflict": False}
+    assert result == {"answer": f"위의 {buttons} 버튼에서 바로 볼 수 있어요.", "evidence": [], "conflict": False,
+                      "task_keys": [key for key in staff_ask.TASK_LABELS if key in picked], "display_answer": ""}
     assert used == ["GATHER"]
 
 
