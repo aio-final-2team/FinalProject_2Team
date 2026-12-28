@@ -23,6 +23,8 @@ export function MeSheet({ open, onClose }: { open: boolean; onClose: () => void 
         </>
       )}
       {role === "director" && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav("/director/setup"); }}>원 준비</SubButton>}
+      {/* 쉬는 날(휴원·방학)은 원장님만 정하고 취소해요(12/28). 원 준비처럼 원 전체를 정하는 일이라 여기에 둬요 */}
+      {role === "director" && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav("/director/calendar"); }}>원 일정</SubButton>}
       <div className="flex h-[52px] items-center justify-between rounded-md bg-tint pl-4 pr-1.5">
         <span className="text-callout font-bold text-accent-ink">화면 모드</span>
         <div role="radiogroup" aria-label="화면 모드" className="flex rounded-lg bg-fill2 p-0.5">

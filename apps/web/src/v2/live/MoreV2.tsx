@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
+import { canSetClosedDay } from "@/domain/calendar";
 import { Back, Check, Chev } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -180,6 +181,9 @@ function CalendarDateComparison({ event, items, selected }: { event: CalItem; it
 
 export function CalendarV2() {
   const { today } = thisWeek();
+  const { role } = useSession();
+  const canClose = canSetClosedDay(role); /* 쉬는 날(휴원·방학)은 원장님만 정하고 취소해요. 서버도 선생님은 403 */
+  const home = role === "director" ? "/director/overview" : "/teacher/all";
   const [params] = useSearchParams();
   const suppliedDate = params.get("date");
   const firstDate = suppliedDate && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(suppliedDate) ? suppliedDate : today;
@@ -200,7 +204,7 @@ export function CalendarV2() {
     .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
   return (
     <>
-      <Head title="원 일정" sub="확인한 일정만 보호자에게 보여요." />
+      <Head title="원 일정" sub="확인한 일정만 보호자에게 보여요." back={role === "director" ? "현황" : "전체"} to={home} />
       <main className="main">
         {comparisons.size > 0 && (
           <Group title="먼저 확인할 일정">
@@ -250,11 +254,11 @@ export function CalendarV2() {
                   {e.confirmed ? (
                     <div className="row" style={{ gap: 6 }}>
                       <span className="chip">{e.closed ? "쉬는 날" : "확인함"}</span>
-                      <button type="button" className="btn gray sm" disabled={confirm.isPending} onClick={() => e.event_id && confirm.mutate({ remove: e.event_id })}>취소</button>
+                      {(!e.closed || canClose) && <button type="button" className="btn gray sm" disabled={confirm.isPending} onClick={() => e.event_id && confirm.mutate({ remove: e.event_id })}>취소</button>}
                     </div>
                   ) : (
                     <div className="row" style={{ gap: 6 }}>
-                      {[false, true].map((closed) => (
+                      {(canClose ? [false, true] : [false]).map((closed) => (
                         <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
                           onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed } })}>
                           {closed ? "쉬는 날" : "확인"}
@@ -269,9 +273,10 @@ export function CalendarV2() {
             !q.isLoading && <p className="cap">일정이 없어요</p>
           )}
         </Group>
-        <AddEvent date={sel} />
+        <AddEvent date={sel} canClose={canClose} />
+        {!canClose && <p className="cap">쉬는 날(휴원·방학)은 원장님이 정하고 취소해요.</p>}
         <EventError error={confirm.error} />
-        {!q.isLoading && !q.isError && items.length === 0 && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
+        {!q.isLoading && !q.isError && items.length === 0 && role === "teacher" && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
         {q.isError && <p className="cap">일정을 불러오지 못했어요</p>}
       </main>
     </>
@@ -283,12 +288,12 @@ const EventError = ({ error }: { error: Error | null }) => error && (
   <p role="alert" className="cap" style={{ color: "#B42318", fontWeight: 700 }}>{(error instanceof ApiError && error.message) || "일정을 저장하지 못했어요. 다시 눌러 주세요."}</p>
 );
 const FIELD = { height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" } as const;
-function AddEvent({ date }: { date: string }) {
+function AddEvent({ date, canClose }: { date: string; canClose: boolean }) {
   const docs = (useDocuments().data ?? []).filter((d) => d.status === "active" && d.ingest_status === "succeeded");
   const confirm = useConfirmEvent();
   const [doc, setDoc] = useState(""), [title, setTitle] = useState(""), [closed, setClosed] = useState(false);
   const ready = !!doc && !!title.trim() && !confirm.isPending;
-  const add = () => ready && confirm.mutate({ add: { document_id: doc, title: title.trim(), date, end_date: null, closed } }, { onSuccess: () => setTitle("") });
+  const add = () => ready && confirm.mutate({ add: { document_id: doc, title: title.trim(), date, end_date: null, closed: canClose && closed } }, { onSuccess: () => setTitle("") });
   return (
     <Group title={`${dayLong(date)}에 일정 더하기`}>
       <section className="card" style={{ gap: 8 }}>
@@ -297,7 +302,7 @@ function AddEvent({ date }: { date: string }) {
           {docs.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
         </select>
         <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="예: 눈썰매 체험" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>
+        {canClose && <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>}
         <button type="button" className={`btn${ready ? "" : " gray"}`} disabled={!ready} onClick={add}>확인하고 더하기</button>
         <EventError error={confirm.error} />
       </section>

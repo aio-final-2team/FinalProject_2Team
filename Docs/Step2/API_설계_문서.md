@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.37 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.43 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -332,8 +332,8 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 150 | PUT | `/api/v1/documents/{document_id}/audience` | 같음 | [제안] 문장별 대상 확인·고치기·확인 풀기 | 200 | FR-04 | 3.71 | 제안 | — | 화면 연결됨 |
 | 151 | PUT | `/api/v1/push/devices` | JWT(학부모·담임·원장) | [제안] 이 기기로 휴대폰 알림 받기(FCM 토큰 등록·옮기기) | 204 | FR-12 | 3.72 | 제안 | — | 성주: 앱 시작·로그인 뒤 |
 | 152 | POST | `/api/v1/push/devices/remove` | JWT(자기 것) | [제안] 이 기기로 휴대폰 알림 그만 받기 | 204 | FR-12 | 3.72 | 제안 | — | 성주: 로그아웃 전 |
-| 153 | POST | `/api/v1/calendar/events` | 담임·원장(그 자료를 볼 수 있는 사람) | [제안] 자료를 보고 원 일정 확인하기(쉬는 날 표시) | 201 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
-| 154 | DELETE | `/api/v1/calendar/events/{event_id}` | 같음 | [제안] 확인한 원 일정 취소 | 204 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
+| 153 | POST | `/api/v1/calendar/events` | 담임·원장(그 자료를 볼 수 있는 사람). 쉬는 날은 원장만 | [제안] 자료를 보고 원 일정 확인하기(쉬는 날 표시) | 201 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
+| 154 | DELETE | `/api/v1/calendar/events/{event_id}` | 같음(쉬는 날 취소는 원장만) | [제안] 확인한 원 일정 취소 | 204 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
 
 알림장 MVP의 ○는 `origin/taewoong-fb020-rehearsal:tools/rehearse_daily_note.py`의 실제 호출이다. `/me`·알림 읽음·다시 만들기는 그 리허설이 부르지 않아 ○를 붙이지 않는다. 팀 확인 남음은 코드 기본값(`LLM_MODEL_SUPERVISOR` 비움, `ANSWER_WRITER=stub`, `DAILY_NOTE_WRITER=app.modules.daily_notes.stub_writer:write`)과 WBS T43(할일), 2.1의 화면 미확인 범위를 뜻한다. 권한 밖 문의의 고정 안내는 DB·모의 두 모드에서 학부모 대화에 바로 남긴다(3.1·5.7). 이 표시가 API 미구현이나 팀 서버의 현재 스위치 값을 뜻하지는 않는다.
 
@@ -1087,7 +1087,7 @@ HTTP/1.1 200 OK
 | ⑤ 검증·권한 | 담임은 현재 담당 반 카드나 본인에게 배정된 카드를, 원장은 같은 기관 전체를 본다. |
 | ⑥ 정상 응답 | 200 + items[]·counts·type_counts·total·page·size. filter를 생략하면 done을 뺀다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 만료를 반영한 뒤 긴급 우선 → due_at이 있는 카드 우선 → due_at 오름차순 → 카드 UUID 문자열 순으로 정렬한다. 완료된 카드라도 기한이 지났으면 is_delayed 값 자체는 참일 수 있다. |
+| ⑧ 실행 규칙 | 만료를 반영한 뒤 긴급 우선 → due_at이 있는 카드 우선 → due_at 오름차순 → 카드 UUID 문자열 순으로 정렬한다. [제안] `filter=done`만 `finished_at`이 최근인 것부터(같으면 카드 UUID 문자열 순) 준다. 방금 보낸 답이 맨 위에 있어야 잘 갔는지 바로 볼 수 있어서다. 완료된 카드라도 기한이 지났으면 is_delayed 값 자체는 참일 수 있다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1095,6 +1095,7 @@ HTTP/1.1 200 OK
 | `items[].id`·`kind`·`status`·`version`·`title` | 응답 | UUID·string·integer | 항상 | 불가 | 카드 종류 6개, version ≥ 1 | status는 카드 내부 값 |
 | `items[].status_label`·`request_type`·`urgency`·`is_urgent` | 응답 | string·boolean | 항상 | request_type은 `inquiry`·`consultation`·`complaint`·`medication`·`pickup`(투약·귀가는 원장 보고 카드), request_type·urgency는 null 가능 | is_urgent는 요청의 risk_level이 urgent인지 여부. 위험 등급이 없는 투약·귀가는 urgency로 봄 | 표시 이름은 요청 상태 기준 |
 | `items[].assignee`·`due_at`·`is_delayed`·`hold_until` | 응답 | object·datetime·boolean·date | 항상 | is_delayed 외 null 가능 | assignee={id, display_name, role}; role은 teacher 또는 director; due_at < 현재면 지연 | 화면용 더한 칸은 3.7 참고 |
+| `items[].received_at`·`finished_at` | 응답 | datetime | 항상 | finished_at은 null 가능 | [제안] received_at = 이 글이 받은함에 들어온 시각(카드를 만든 때). finished_at = `done`에 들어간 시각: 카드를 끝냈거나 거절했으면 카드가 닫힌 때, 아니면 요청이 완료·반려된 때. `done`이 아닌 칸의 글은 null | 화면이 '받은 시각'·'끝난 시각'을 보일 때 써요 |
 | `counts` | 응답 | object(integer) | 항상 | 불가 | 필터 6개를 모두 넣고 없으면 0 | 역할·risk_level·kind·assignee·request_type 조건 안에서, filter를 적용하기 전에 카드 수를 셈 |
 | `type_counts` | 응답 | object(integer) | 항상 | 불가 | all·complaint·consultation·inquiry | 역할·risk_level·kind·assignee·filter 조건 안에서, request_type을 적용하기 전에 셈 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
@@ -1653,8 +1654,8 @@ HTTP/1.1 200 OK
 | ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장). |
 | ③ 경로·쿼리 | 목록은 page·size·sort, 상세는 document_id(UUID). |
 | ④ 요청 본문 | 없음. |
-| ⑤ 검증·권한 | teacher·director만 볼 수 있다. 같은 기관 안에서 원 전체 자료와 현재 담당 반이 대상인 자료를 보며, 원장은 반 제한 없이 본다. visibility 값은 교직원 조회를 막지 않는다. |
-| ⑥ 정상 응답 | 목록은 200 + items[]·total·page·size, 상세는 200 + document. 이번 업로드에서 실패한 자료는 행을 지우므로 목록에 없고 상세는 404다. 예전부터 남아 있던 실패 자료는 조회할 수 있다. |
+| ⑤ 검증·권한 | 목록은 teacher·director만 볼 수 있다. 상세는 학부모도 원 일정의 출처를 열 때 볼 수 있는데, 보호자용 사용 중 자료 중 원 전체·아이 반 것만 열린다. 교직원은 같은 기관 안에서 원 전체 자료와 현재 담당 반이 대상인 자료를 보며, 원장은 반 제한 없이 본다. visibility 값은 교직원 조회를 막지 않는다. |
+| ⑥ 정상 응답 | 목록은 200 + items[]·total·page·size, 상세는 200 + document. 이번 업로드에서 실패한 자료는 행을 지우므로 목록에 없고 상세는 404다. 예전부터 남아 있던 실패 자료는 조회할 수 있다. 학부모 상세 응답도 칸 모양은 같지만 conflicts는 [], error는 null이다. 충돌 목록은 올릴 때 원의 모든 자료와 견준 것이라 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어서다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
 | ⑧ 실행 규칙 | 목록은 생성 시각으로 정렬한 뒤 쪽을 나눈다. 두 모드 모두 superseded 자료도 목록에 남긴다. 예전 실패 자료의 status와 ingest_status는 서로 따로 바뀌므로 status=active일 수 있다. 새 실패 자료는 행을 제거한다. 모의 구현에서 conflicts는 늘 []다. DB 모드는 충돌 항목(3.22)을 상세에만 담고, 목록 items[]의 conflicts는 []로 둔다. 두 모드 모두 목록·상세의 error는 현재 ingest_status가 failed일 때만 가장 최근 실패의 {code, message}를 주고 queued·running·succeeded일 때는 null이다. 실패 뒤 다시 적재해 성공하면 과거 실패 이력은 보존하되 현재 error는 null이다. |
 
@@ -2033,9 +2034,9 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ② 요청 헤더 | Authorization 필수, X-Request-ID 권장. |
 | ③ 경로·쿼리 | GET은 from·to 둘 다 필수(YYYY-MM-DD). DELETE는 경로 event_id(UUID). |
 | ④ 요청 본문 | POST `{document_id, title(1~100자), date, end_date(없으면 null), closed(기본 false)}`. closed=true는 휴원·방학처럼 원이 쉬는 날이다. |
-| ⑤ 검증·권한 | 자기 기관만. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료(대상 반이 없는 자료는 모두)를 본다. 학부모에게 staff 자료는 제외한다. 목록에서 범위 밖은 조용히 뺀다. POST·DELETE는 담임·원장만(학부모 403 FORBIDDEN_ROLE)이고, 그 자료를 볼 수 없으면 404 NOT_FOUND다. |
+| ⑤ 검증·권한 | 자기 기관만. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료(대상 반이 없는 자료는 모두)를 본다. 학부모에게 staff 자료는 제외한다. 목록에서 범위 밖은 조용히 뺀다. POST·DELETE는 담임·원장만(학부모 403 FORBIDDEN_ROLE)이고, 그 자료를 볼 수 없으면 404 NOT_FOUND다. 원이 쉬는 날(closed=true)은 모든 반의 상담 후보·다음 등원일·통학버스를 바꿔서 원장만 정하고 취소한다(12/28). 담임이 쉬는 날을 새로 확인하거나, 보통 일정을 쉬는 날로 바꾸거나, 쉬는 날을 보통 일정으로 바꾸거나 지우면 403 FORBIDDEN_ROLE이다. 보통 일정은 담임도 확인·취소한다. |
 | ⑥ 정상 응답 | GET 200 `{items:[…], closed_days:[date]}`. POST 201 items[] 한 항목. DELETE 204. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 학부모의 POST·DELETE, 담임의 쉬는 날 확인·바꾸기·취소는 403 FORBIDDEN_ROLE. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. |
 | ⑧ 실행 규칙 | 학부모에겐 확인한 일정만 준다. 교직원에겐 그 위에 status=active·ingest_status=succeeded인 schedule·notice에서 extract_facts로 찾은 후보(confirmed=false)를 더한다. 확인한 일정과 같은 날·같은 이름 후보, 날짜가 엇갈리던 같은 이름 후보는 뺀다(사람이 정했으므로). 같은 자료·날짜·이름으로 다시 POST하면 끝날·쉬는 날만 고친다. 자료를 새 판으로 바꾸면 새 판에 같은 날짜(끝날 포함)·이름 줄이 있는 확인한 일정만 새 판으로 옮기고, 나머지는 목록과 쉬는 날에서 빠져 다시 확인한다(반 자료로 바뀌면 쉬는 날은 옮기지 않는다). AI·임베딩은 부르지 않는다. |
 
 | 방향 | 칸 | 형식·의미 |
@@ -2582,8 +2583,8 @@ Content-Type: application/json
 | ④ 요청 본문 | 102는 `{title,place,date_from,date_to,duration_minutes,preference}`. 103은 `{attendance:"yes" 또는 "no"}`, 104는 `{slot_id}`. 101·105는 본문이 없어요. |
 | ⑤ 검증·권한 | 그 반에 현재 연결된 아이의 보호자만 가능해요(3.29 반 칸과 같음). 교직원·다른 반·연결이 끝난 보호자는 403, 다른 기관·없는 반/모임은 404예요. 확정·취소는 연 사람만 가능해요. 제목 1~100자·장소 1~300자(공백만 불가), 양 끝 포함 날짜 1~14일, 길이 30~180분이에요. |
 | ⑥ 정상 응답 | 101은 200 `{items:[Meetup]}`, 102는 201 `Meetup`, 103~105는 200 `Meetup`이에요. 후보가 없으면 생성은 성공하고 `slots:[]`·다른 날짜 안내(`notice`)를 줘요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 409 INVALID_TRANSITION(취소 후 변경·확정 시간 바꾸기), 422 VALIDATION_FAILED(입력 오류·해당 모임 후보가 아닌 slot_id). |
-| ⑧ 실행 규칙 | 원 일정 조회(3.35)의 날짜·대상 반 계산을 재사용해요. 일정에 행사 시각이 없어 행사 날짜 전체를 피하며 시각을 지어내지 않아요. 평일은 하원 시각이 있을 때만 18~21시, 주말은 10~17시 안에서 30분 간격으로 시작하고, 평일 하원 시각 전후 30분과 겹치지 않게 골라요. 참석 응답을 저장한 뒤 현재 반 관계로 이름을 만들어요. 확정·취소 때 기존 알림 저장 경로로 현재 활성 반 보호자에게 알리고, 같은 확정·취소 재호출은 알림을 늘리지 않아요. DB는 모임 잠금과 한 트랜잭션으로 처리해요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 409 INVALID_TRANSITION(취소 후 변경·확정 시간 바꾸기·지난 모임, v0.22.43), 422 VALIDATION_FAILED(입력 오류·해당 모임 후보가 아닌 slot_id). |
+| ⑧ 실행 규칙 | **지난 모임은 받지 않아요(v0.22.43).** 정해진 모임은 정한 시간이, 열린 모임은 후보 시간이 모두 시작 시각을 지났으면 103 참석 응답이 409 INVALID_TRANSITION("이미 지난 모임이라 참석 응답이나 시간 정하기를 할 수 없어요.")이에요. 104는 고른 후보의 시작 시각이 지났으면 같은 409예요. 남은 후보가 하나라도 있는 열린 모임은 그대로 받아요. 원 일정 조회(3.35)의 날짜·대상 반 계산을 재사용해요. 일정에 행사 시각이 없어 행사 날짜 전체를 피하며 시각을 지어내지 않아요. 평일은 하원 시각이 있을 때만 18~21시, 주말은 10~17시 안에서 30분 간격으로 시작하고, 평일 하원 시각 전후 30분과 겹치지 않게 골라요. 참석 응답을 저장한 뒤 현재 반 관계로 이름을 만들어요. 확정·취소 때 기존 알림 저장 경로로 현재 활성 반 보호자에게 알리고, 같은 확정·취소 재호출은 알림을 늘리지 않아요. DB는 모임 잠금과 한 트랜잭션으로 처리해요. |
 
 | 필드 | 위치 | 타입·빈값 | 뜻 |
 | --- | --- | --- | --- |
@@ -3791,4 +3792,8 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.34 | 2026-12-24 | [제안] 3.24 반 아이 목록에 `items[].care_notes`를 더해요. 그 반 담임과 같은 원 원장이 보호자가 확인한 돌봄 메모를 받아요(다른 반은 404). AI 입력은 그대로예요 |
 | v0.22.35 | 2026-12-25 | 3.44의 API 80은 초안이 있는 상담에 음성을 다시 올리면 앞 대본에 이어 붙여 요약을 다시 만들어요(⑧-1). 409의 `details`에 `problem`·`uploaded`를 더하고, 고친 초안·확정한 기록이 있으면 API 145의 녹음 시작을 409로 막아요. 주소와 응답 모양은 그대로예요. | 태웅 |
 | v0.22.36 | 2026-12-28 | 3.55 통학버스: 선생님이 원 일정에서 확인한 쉬는 날(휴원·방학)에는 시간표 운행이 저절로 뜨지 않고, 운행 전 보호자 화면의 다음 운행도 그날을 건너뛰어요. 지금까지는 `HOLIDAYS`와 요일만 봤어요 | 태웅 |
-| v0.22.37 | 2026-12-28 | #793: 3.6 알림장 발송 요청에 선택 `skip_child_ids`(최대 100명)를 더해요. 그 날짜 반 묶음에 없는 아이를 고르면 422, 뺀 아이의 알림장은 남고 반 아이 모두 발송될 때까지 묶음 카드는 열어 둬요 | 태웅 |
+| v0.22.37 | 2026-12-28 | 3.23 자료 상세를 학부모가 열면(원 일정 출처) 칸 모양은 같고 `conflicts`는 [], `error`는 null이에요. 충돌 목록에 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어서예요. ⑤에 학부모 범위를 적었어요 | 태웅 |
+| v0.22.38 | 2026-12-28 | 3.35 원 쉬는 날(closed=true)은 원장만 정하고 취소해요. 담임이 쉬는 날을 새로 확인하거나 보통 일정과 서로 바꾸거나 지우면 403 FORBIDDEN_ROLE이에요. 보통 일정은 그대로 담임도 확인·취소해요 | 태웅 |
+| v0.22.40 | 2026-12-28 | [제안] 3.12 받은함 `items[]`에 `received_at`·`finished_at`을 더하고, `filter=done`만 끝난 시각이 최근인 것부터 줘요. 다른 칸의 순서와 주소는 그대로예요. | 태웅 |
+| v0.22.43 | 2026-12-28 | [제안] 3.53 반 모임: 지난 모임(정한 시간이 지났거나 후보가 모두 지남)에는 참석 응답을 받지 않고, 지난 후보로 시간을 정하지 못해요(409 INVALID_TRANSITION). 응답 모양은 그대로예요 | 태웅 |
+| v0.22.44 | 2026-12-28 | #793: 3.6 알림장 발송 요청에 선택 `skip_child_ids`(최대 100명)를 더해요. 그 날짜 반 묶음에 없는 아이를 고르면 422, 뺀 아이의 알림장은 남고 반 아이 모두 발송될 때까지 묶음 카드는 열어 둬요 | 태웅 |

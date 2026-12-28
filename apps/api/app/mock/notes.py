@@ -223,7 +223,7 @@ def draft(user, body, background_tasks=None):
 
 
 def _generate(entry, children, *, regenerated_by=None):
-    from agents.graphs.daily_note import care_lines, code_checks
+    from agents.graphs.daily_note import care_lines, closed_day_guard, code_checks
     from app.mock.memories import load_tones
     from app.modules.daily_notes.stub_writer import common_content, other_child_checks
 
@@ -231,7 +231,11 @@ def _generate(entry, children, *, regenerated_by=None):
     meal = next(c.content for c in store.state().chunks.values() if c.document_id == menu.id)
     memos = {memo["child_id"]: memo["memo"] for memo in entry.child_memos}
     memos = daily_records.with_record_memos(entry, memos)
+    from app.mock.calendar import closed_spans
+    from app.modules.daily_notes.review import next_attendance
+    spans = closed_spans(entry.org_id)
     payload = {"activities": entry.activities, "supplies": entry.supplies, "note_date": entry.note_date,
+               "next_school_day": next_attendance(entry.note_date, spans), "closed_spans": spans,
                "activity_items": note_activities.activity_evidence(entry.activity_items),
                "memories": load_tones(entry.org_id, entry.author_id),
                "roster_names": [c.display_name for c in children], "children": [],
@@ -287,6 +291,7 @@ def _generate(entry, children, *, regenerated_by=None):
         checks.extend({"id": f"care-{i}", **check} for i, check in enumerate(code_checks(
             content["items"], {"display_name": child.display_name, "requests": requests}, [])))
         checks.extend(other_child_checks(payload, {"display_name": child.display_name, "memo": memo}, content))
+        closed_day_guard(payload, {"content": content, "open_checks": checks})
         note = Note(uuid4(), entry.org_id, entry.id, child.id, entry.note_date, content,
                     "needs_check" if checks else "draft", checks)
         previous_status = existing.status if existing else None
