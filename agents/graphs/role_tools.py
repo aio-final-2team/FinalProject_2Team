@@ -12,7 +12,7 @@ from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.modules.orchestration import flow_audit
 from app.core.constants import MEDICATION_FIELDS
 from app.core.request_rules import RECLASSIFY_TYPES
-from app.modules.documents.tools import CHILD_TOOLS, DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
+from app.modules.documents.tools import CHILD_TOOLS, INQUIRY_TOOLS, DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
 
 
@@ -22,7 +22,7 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-# prompt: supervisor-items · version: v0.5 · 2026-12-29 · 항목별 검색어와 날짜
+# prompt: supervisor-items · version: v0.6 · 2026-12-29 · 아이의 하루와 확인 사진 활동
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
@@ -63,7 +63,9 @@ inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 �
 문의에서 기상청 단기예보가 필요하면 forecast를 쓴다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 {FORECAST_DAYS}일 뒤까지다.
 자기 아이의 구체적인 경험을 물으면 자료 이름을 말하지 않아도 관찰·발송본 중 필요한 자료를 찾는다.
 둘 다 가능하면 둘 다 조회한다. 다른 가정이나 일반 규정에는 개인 자료를 넣지 않는다.
-날짜별 도구는 {CHILD_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
+아이의 하루나 놀이·활동이 궁금하면 사진이라는 말이 없어도 photo_activities를 함께 선택한다.
+개별 상태나 식사·수면만 묻거나 일반적인 반 일정·규정을 묻는다면 반 활동으로 답하지 않는다.
+날짜별 도구는 {INQUIRY_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
 앞 대화를 이어서 묻는다면 지금 글에 날짜 말이 없어도 앞에서 가리킨 날짜를 이어 쓴다. quote에는 현재 항목의 구절만 적는다.
 여러 날을 물으면 요청한 날마다 각각 조회하고 제외하라는 날을 섞지 않는다. 날짜 단서가 전혀 없으면 글이 온 날로 한다.
 행사일이 필요한 경우 원 일정표에서 먼저 확인한다. 날짜를 모르거나 보관 기간 밖이면 다른 날로 바꾸지 않는다. care는 기존 신청의 접수일을 쓴다.
@@ -192,7 +194,7 @@ class Toolbox:
                 elif name == "law_article":
                     if args.get("key") not in law_topics():
                         continue
-                elif (name in CHILD_TOOLS or name == "forecast") and args.get("date"):
+                elif (name in INQUIRY_TOOLS or name == "forecast") and args.get("date"):
                     day = date.fromisoformat(args["date"])
                     if not _in_range(day, s.today, received, forecast=name == "forecast"):
                         continue
@@ -311,6 +313,13 @@ class Toolbox:
                 "event_key": data["event_key"], "evidence_ids": [f["id"] for f in data["facts"]]}),))
         day = date.fromisoformat(args["date"]) if args.get("date") else s.today
         offset = (day - s.today).days
+        if name == "photo_activities":
+            if (event.source_kind != "request" or event.request_type not in ("inquiry", "consultation")
+                    or not s.child_id or not s.guardian_id or s.actor_id != s.guardian_id
+                    or not args.get("date") or not -DAYS_BEFORE <= offset <= 0):
+                raise PermissionError("보호자 문의의 사진 활동 범위 밖")
+            # 사진 원문·ID는 모델에 돌려주지 않고, 답을 쓸 때 요청 판과 보호자 관계를 다시 검증한다.
+            return [dict(tool=name, date=str(day))]
         if name == "forecast":
             from app.modules.documents.public_sources import FORECAST_DAYS
             if job == "inquiry" and not args.get("date"):

@@ -28,14 +28,6 @@ def asked_on(req):
     return created.astimezone(KST).date() if isinstance(created, datetime) else None
 
 
-def daily_note_chunks(req):
-    """고정 검색 경로: 아이 하루를 묻는 문의면 최근 3일(오늘 포함) 보낸 알림장을 근거 후보로 더해요."""
-    if req["type"] != "inquiry" or not req.get("child_id") or not writing.child_day_question(req["body"]):
-        return []
-    today = datetime.now(KST).date()
-    return sent_note_chunks(req, today-timedelta(days=2), today)
-
-
 def sent_note_chunks(req, since, until):
     """요청한 보호자가 그 아이 보호자일 때 since~until에 보낸(sent) 알림장이에요. 최근 3개까지예요."""
     from app.modules.daily_notes.ports import daily_notes, legacy_notes
@@ -71,14 +63,6 @@ RELATIVE_DAYS = (("그저께", 2), ("그제", 2), ("어저께", 1), ("어제", 1
 def asked_days(body, today):
     """질문에 나온 오늘·어제·그제를 날짜로 바꿔요. 날짜 말이 없으면 질문 받은 날 하나예요."""
     return sorted({today - timedelta(days=n) for word, n in RELATIVE_DAYS if word in body} or {today})
-
-
-def daily_record_chunks(req):
-    """고정 검색 경로: 아이에 관한 문의면 질문이 가리키는 날(오늘·어제·그제, 없으면 질문 받은 날)의 담임 관찰 기록을 근거 후보로 더해요."""
-    if req["type"] != "inquiry" or not req.get("child_id") or not writing.child_about_question(req["body"]):
-        return []
-    today = asked_on(req) or datetime.now(KST).date()
-    return record_chunks(req, asked_days(req["body"], today))
 
 
 def record_chunks(req, days):
@@ -182,8 +166,6 @@ def answer_for_request(req, writer=None, checker=None, forecast=None, gather_mod
             late["forecast"] = question_forecast(req["org_id"], req["body"], asked_on(req) or datetime.now(KST).date())
         if late["forecast"] and doc_type == "schedule":
             chunks = [{k: v for k, v in late["forecast"].items() if k != "quote"}, *chunks]
-        if doc_type == "notice":
-            chunks = [*daily_note_chunks(req), *daily_record_chunks(req), *chunks]
         return chunks
 
     try:

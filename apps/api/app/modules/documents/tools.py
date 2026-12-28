@@ -28,6 +28,12 @@ CHILD_TOOLS = {
     "care": "그날 이 아이 보호자가 낸 투약·귀가 요청 글과 처리 상태(선생님 확인 대기·확인 완료·투약 완료·인계 완료·반려·취소)",
 }
 
+INQUIRY_TOOLS = {
+    **CHILD_TOOLS,
+    "photo_activities": "해당 날의 발송 알림장, 없으면 담임이 확인한 아이 사진에 연결된 반 활동 글. "
+                        "날짜만 지정하면 답변 시 보호자 범위에서 확인한다. 개인의 행동·식사·건강을 입증하지 않는다",
+}
+
 STAFF_TASKS = {
     "today": "원 달력에서 오늘 날짜에 잡힌 일정의 제목. 오늘 하루만 나온다",
     "left": "이 선생님이 확인할 받은함 글 전부(문의·민원·상담 요청)와 그 건수, 긴급 건수",
@@ -175,12 +181,13 @@ class RequestToolbox:
     민원과 문의 모두 원 자료 네 종류를 읽는다. 법령은 민원, 예보는 문의에서 찾고, 아이 도구는 아이를 정한 문의에만 열어요.
     예보·법령은 외부 API를 트랜잭션 밖에서 부르고 저장만 자기 트랜잭션에서 해요(public_sources.stored_*)."""
 
-    def __init__(self, req):
+    def __init__(self, req, *, photo=False):
         from app.modules.documents.answer import asked_on
         self.req = req
         self.today = asked_on(req) or datetime.now(KST).date()
         self.doc_types = allowed_doc_types(req["type"])
         self.child = req["type"] == "inquiry" and bool(req.get("child_id"))
+        self.photo_days = set() if self.child and photo else None
         self.law_failed = set()
         self.care_days = set()  # 투약·귀가를 물은 날. 요청이 없어도 코드가 없다고 답한다
 
@@ -198,7 +205,7 @@ class RequestToolbox:
         if self.child:
             since, until = self.today - timedelta(days=DAYS_BEFORE), self.today + timedelta(days=DAYS_AFTER)
             specs += [{"name": name, "description": description, "args": {"date": f"YYYY-MM-DD, {since}~{until} 사이 하루"}}
-                      for name, description in CHILD_TOOLS.items()]
+                      for name, description in (INQUIRY_TOOLS if self.photo_days is not None else CHILD_TOOLS).items()]
         if self.req["type"] == "inquiry":
             since, until = self._forecast_days()
             specs.append({"name": "forecast",
@@ -257,6 +264,10 @@ class RequestToolbox:
                 return []
             self.law_failed.discard(key)
             return [chunk]
+        if name == "photo_activities" and self.photo_days is not None:
+            day = self._day(args, self.today - timedelta(days=DAYS_BEFORE), self.today)
+            self.photo_days.add(day)
+            return []  # 실제 자료는 회신 창구가 다른 요청과 함께 한 번만 읽는다.
         if not self.child or name not in CHILD_TOOLS:
             raise ValueError("없는 도구예요")
         day = self._day(args, self.today - timedelta(days=DAYS_BEFORE), self.today + timedelta(days=DAYS_AFTER))

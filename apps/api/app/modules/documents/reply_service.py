@@ -200,7 +200,7 @@ def _personal(conn, scope, sources, *, lock=False):
 
 def _unsearched(sources):
     """비어 있던 조회와 예보·법령은 원 자료를 찾아본 것이 아니다. 그것뿐이면 자료 찾기를 건너뛰지 않는다."""
-    return all("tool" in s or s.get("doc_type") in ("law", "public_data") for s in sources)
+    return all(("tool" in s and s["tool"] != "photo_activities") or s.get("doc_type") in ("law", "public_data") for s in sources)
 
 
 def _candidates(conn, scope, req, sources, care_days=()):
@@ -209,23 +209,30 @@ def _candidates(conn, scope, req, sources, care_days=()):
     if req["type"] != "inquiry" or not scope.child_id:
         return chunks
     photo_chunks = []
-    body = req.get("body") or ""
-    if body and writing.child_activity_question(body):
-        for day in answer.asked_days(body, answer.asked_on(req)):
-            if not 0 <= (scope.today - day).days <= tools.DAYS_BEFORE or notes.daily_notes(conn, scope.org_id, scope, day):
-                continue
+    for day in _photo_days(scope, req, sources):
+        sent = notes.daily_notes(conn, scope.org_id, scope, day)
+        if sent:
+            photo_chunks.extend(c for c in sent if c not in chunks)
+        else:
             photo_chunks.extend(notes.photo_activities(conn, scope.org_id, scope, day))
     selected_chunks = [*private_reply.care_chunks(conn, scope, sources, care_days), *writing.without_care(chunks)]
     return [*selected_chunks, *photo_chunks]
 
 
-def _photo_teacher_note(conn, scope, req, result):
-    if (not scope.child_id or req["type"] != "inquiry" or not writing.child_activity_question(req["body"])
-            or not result.get("no_evidence") or result.get("partial")):
+def _photo_days(scope, req, sources):
+    if not scope.child_id or req["type"] != "inquiry":
+        return []
+    days = {date.fromisoformat(s["date"]) for s in sources if s.get("tool") == "photo_activities"}
+    received = answer.asked_on(req) or scope.today
+    return sorted(day for day in days if 0 <= (scope.today - day).days <= tools.DAYS_BEFORE and day <= received)
+
+
+def _photo_teacher_note(conn, scope, req, result, sources):
+    if not result.get("no_evidence") or result.get("partial"):
         return
     count = 0
-    for day in answer.asked_days(req["body"], answer.asked_on(req)):
-        if not 0 <= (scope.today - day).days <= tools.DAYS_BEFORE or notes.daily_notes(conn, scope.org_id, scope, day):
+    for day in _photo_days(scope, req, sources):
+        if notes.daily_notes(conn, scope.org_id, scope, day):
             continue
         if not notes.photo_activities(conn, scope.org_id, scope, day):
             count += len(notes.confirmed_photos(conn, scope.org_id, scope, day))
@@ -241,15 +248,6 @@ def _searched(conn, scope, req, sources):
     allowed, groups = tools.allowed_doc_types(job), []
     if _unsearched(sources):
         groups = [documents(conn, org, scope, job, kind, query) for query in _queries(req["body"]) for kind in allowed]
-        if job == "inquiry" and not sources:
-            days = answer.asked_days(req["body"], answer.asked_on(req))
-            for day in days:
-                if not 0 <= (scope.today - day).days <= tools.DAYS_BEFORE:
-                    continue
-                if writing.child_day_question(req["body"]):
-                    groups.append(notes.daily_notes(conn, org, scope, day))
-                if writing.child_about_question(req["body"]):
-                    groups.append(notes.child_records(conn, org, scope, day))
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
@@ -354,12 +352,13 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         # 담당이 이미 조회한 질문이면 아이 기록은 그 결과로 끝낸다. 다른 날 기록이나 돌봄 신청을 새로 열지 않는다.
         reader = dict(masked, child_id=None) if sources else masked
         with audit.incident_run(incident, "gather"):
-            box = tools.RequestToolbox(reader)
+            box = tools.RequestToolbox(reader, photo=True)
             found = gather(masked["body"], box,
                            Door("자료 찾기", about),
                            today=answer.asked_on(req), who=who, empty=writing.empty_reads.get() or ())
+        sources = [*sources, *(found or ()), *(dict(tool="photo_activities", date=str(d)) for d in box.photo_days or ())]
         with transaction() as conn:
-            candidates = _candidates(conn, scope, masked, [*sources, *(found or ())], box.care_days)
+            candidates = _candidates(conn, scope, masked, sources, box.care_days)
 
     def more():
         """질문 글로 이 업무에 허용된 모든 종류를 다시 찾아 새 조각만 준다. 앞서 고른 종류나 검색어가 빗나갔을 때 쓴다."""
@@ -386,7 +385,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             result["evidence"] = _verify(conn, scope, job, result["evidence"])
         except ValueError:
             result = writing.fallback(result["trace"], writing.MISQUOTED)
-        _photo_teacher_note(conn, scope, req, result)
+        _photo_teacher_note(conn, scope, req, result, sources)
     return _card(item, scope, req, result)
 
 

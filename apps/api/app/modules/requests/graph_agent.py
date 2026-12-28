@@ -85,8 +85,7 @@ def _search_request(request_id):
     from agents.graphs.answer import PERSONAL, gather_on
     from agents.graphs.gather import gather
     from agents.graphs.search_audit import gathered
-    from app.modules.documents.answer import (asked_on, graph_enabled, daily_note_chunks, daily_record_chunks,
-                                              request_who)
+    from app.modules.documents.answer import asked_on, graph_enabled, request_who
     from app.modules.documents.tools import RequestToolbox, allowed_doc_types
     from app.modules.documents.search import search_documents
     from app.modules.documents.public_sources import question_forecast
@@ -122,7 +121,6 @@ def _search_request(request_id):
                 if attempt:
                     gathered(RequestToolbox(req), "reply", 1, range(calls), ())
                     raise
-    chunks.extend(daily_note_chunks(req) + daily_record_chunks(req))
     ranked = sorted(chunks, key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
     return gathered(RequestToolbox(req), "reply", 1, range(calls), (), ranked)
 

@@ -50,19 +50,6 @@ PERSONAL = {"daily_note": ("note_id", "note_date"), "daily_record": ("record_id"
 WRITE_FORMAT += "\n입력의 asked_on은 이 질문을 받은 날이다. 질문과 자료에 나오는 오늘·내일·이번 주는 asked_on 기준 날짜로 바꿔 읽는다. 마감이 지났는지는 상황 카드의 오늘로 본다."
 
 
-def child_day_question(body):
-    return bool(re.search(r"낮잠.*(?:잤|잔|잠들)|(?:점심|밥|식사).*먹었|(?:오늘|어제|그제).*(?:뭐|무엇).*했|(?:오늘|어제|그제).*어땠", body))
-
-
-def child_activity_question(body):
-    return child_day_question(body) or bool(re.search(r"어떻게\s*(?:지냈|보냈)|잘\s*(?:지냈|보냈|놀았)|(?:뭐|무엇|무슨).*?(?:했|놀았|활동)", body))
-
-
-def child_about_question(body):
-    """관찰 기록은 하루 질문보다 조금 넓게, 아이의 몸·마음·친구 이야기를 물을 때도 붙여요."""
-    return child_day_question(body) or bool(re.search(r"친구|지내|기침|콧물|열이|열나|아프|아파|다쳤|울었|낮잠|먹었", body))
-
-
 def note_chunk(note_id, note_date, content):
     quote = "\n".join(line["value"] for line in content.get("items", []) if isinstance(line.get("value"), str))
     if not quote.strip() or suspicious_chunk(quote):

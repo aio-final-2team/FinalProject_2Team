@@ -1,5 +1,5 @@
 """[TEST] 알림장 UUID·날짜·인용을 검증하고 일반 문서 근거 계약을 유지해요."""
-from agents.graphs.answer import _verify,note_chunk,child_day_question
+from agents.graphs.answer import _verify,note_chunk
 
 
 def test_daily_note_evidence_uses_note_id_and_exact_quote():
@@ -12,9 +12,14 @@ def test_daily_note_evidence_uses_note_id_and_exact_quote():
     assert _verify({'text':'[TEST]','evidence':[{**refs[0],'quote':'없는 글'}]},notes,[])['no_evidence']
 
 
-def test_daily_note_search_only_personal_day_questions():
-    assert all(child_day_question(q) for q in ('오늘 낮잠 잤나요?','점심 잘 먹었나요?','오늘 뭐 했나요?'))
-    assert not any(child_day_question(q) for q in ('오늘 점심 메뉴가 뭐예요?','겨울방학 언제부터인가요?'))
+def test_photo_lookup_requires_a_guardian_and_an_explicit_plan():
+    from app.modules.documents.tools import RequestToolbox
+    box = RequestToolbox(dict(type="inquiry", child_id="child"), photo=True)
+    assert "photo_activities" in [tool["name"] for tool in box.specs()]
+    assert box.call("photo_activities", dict(date=str(box.today))) == []
+    assert box.photo_days == {box.today}
+    blocked = RequestToolbox(dict(type="complaint", child_id="child"), photo=True)
+    assert blocked.photo_days is None
 
 
 def test_daily_note_injection_is_not_a_candidate_and_document_shape_is_unchanged():

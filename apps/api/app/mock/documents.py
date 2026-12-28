@@ -1,7 +1,6 @@
 """문서 업로드·조각·근거의 메모리 구현."""
 
 from hashlib import sha256
-from datetime import timedelta
 from uuid import uuid4
 
 from app.core import config
@@ -13,15 +12,15 @@ from app.mock import store
 from app.mock.records import Document, Chunk, Evidence
 
 
-def daily_note_chunks(req):
-    from agents.graphs.answer import child_day_question, note_chunk
+def daily_note_chunks(req, days=()):
+    from agents.graphs.answer import note_chunk
     child = store.state().children.get(req.get("child_id"))
     if (req["type"] != "inquiry" or not child or child.org_id != req["org_id"]
-            or req["requester_id"] not in child.guardian_ids or not child_day_question(req["body"])):
+            or req["requester_id"] not in child.guardian_ids or not (days or req.get("source_note_id"))):
         return []
     today = store.now().date()
     rows = sorted((n for n in store.state().notes.values() if n.org_id == req["org_id"] and n.child_id == child.id
-                   and n.status == "sent" and today-timedelta(days=2) <= n.note_date <= today),
+                   and n.status == "sent" and (n.note_date in days or n.id == req.get("source_note_id")) and n.note_date <= today),
                   key=lambda n: (n.note_date, n.id), reverse=True)[:3]
     return [chunk for row in rows if (chunk := note_chunk(row.id, row.note_date, row.content))]
 

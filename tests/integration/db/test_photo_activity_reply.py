@@ -1,6 +1,7 @@
 """[TEST] 선생님이 확인한 사진과 활동만 보호자 답변 근거로 쓴다."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 from datetime import datetime
 import json
 from uuid import uuid4
@@ -17,7 +18,7 @@ from app.modules.documents import embedding, reply_service as reply
 from app.modules.memories import saved_answers
 from app.modules.orchestration.interfaces import Scope
 from app.modules.requests import commands
-from tests.integration.db.test_a_reply import model, run, start
+from tests.integration.db.test_a_reply import model, run as run_reply, start
 from tests.integration.db.test_a_sources import upload as upload_document
 
 DAY = datetime.now(KST).date()
@@ -139,6 +140,16 @@ def test_photo_activity_ignores_teacher_no_longer_assigned(seeded_db, photos):
         assert notes.confirmed_photos(conn, ORG, replace(PARENT, teacher_id=seed.TEACHER_OTHER), DAY) == []
 
 
+def run(engine, rid):
+    """접수 AI가 고른 구절과 날짜를 넣고 실제 회신·저장 경로를 검증해요."""
+    def plan(system, user):
+        q = json.loads(user)["body"]
+        reads = [dict(tool=name, quote=q, args={"date": str(DAY)}) for name in ("photo_activities", "child_records")]
+        return dict(intent="ask", child_info=None, risk_level="normal", urgency="normal", out_of_scope_kind=None,
+                    items=[dict(quote=q, work_type="inquiry", child_info=None)], care_sources=reads)
+    return run_reply(engine, rid, SimpleNamespace(json=plan))
+
+
 def test_photo_activity_drafts_reply_without_sent_note(seeded_db, photos, monkeypatch):
     photo_id = photos()
     add_activity(seeded_db, photo_id)
@@ -191,7 +202,7 @@ def test_document_question_has_no_photo_activity(seeded_db, photos, monkeypatch)
         "text": "확인할게요.", "evidence": [], "no_evidence": True, "conflict": False})
     with seeded_db.begin() as conn:
         rid = start(conn, body="[TEST] 소풍 준비물 알려 주세요.")
-    run(seeded_db, rid)
+    run_reply(seeded_db, rid)
     assert "photo_activity" not in seen
 
 
