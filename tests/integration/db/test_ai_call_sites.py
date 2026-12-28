@@ -71,7 +71,7 @@ WRAPPERS = {
     (API + "modules/memories/records.py", "observed_model.Observed.json"),
     (API + "modules/orchestration/entry.py", "_Run.json"),
     (API + "modules/orchestration/staff_instructions.py", "_Planner.json"),
-    (API + "modules/requests/supervisor.py", "classify_items.Planner.json"),
+    (API + "modules/requests/supervisor.py", "_split_items.Planner.json"),
     (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
 }
 
@@ -115,7 +115,10 @@ class Edge:
         frame, places = sys._getframe(1), {place: name for name, place in SITES.items()}
         while frame:
             path, name = frame.f_code.co_filename, frame.f_code.co_qualname.replace(".<locals>", "")
-            if path.startswith(str(ROOT)) and (site := places.get((str(Path(path).relative_to(ROOT)), name))):
+            # 자리 함수 안의 안쪽 함수(다른 스레드에서 부르는 lambda 등)는 그 바깥 자리 함수로 봐요.
+            names = [".".join(name.split(".")[:n]) for n in range(name.count(".") + 1, 0, -1)]
+            if path.startswith(str(ROOT)) and (site := next(filter(None, (
+                    places.get((str(Path(path).relative_to(ROOT)), n)) for n in names)), None)):
                 break
             frame = frame.f_back
         site = site if frame else "표에 없는 자리"

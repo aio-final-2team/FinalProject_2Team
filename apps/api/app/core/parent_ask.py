@@ -1,10 +1,13 @@
 """[제안] 학부모 '묻고 전하기'의 첫 판단. AI는 무엇을·언제 것을 찾을지와 전할 일만 고르고, 내용은 화면이 기존 API로 꺼내요.
 
 아이 기록·사진·알림장은 AI에 보내지 않아요. 보호자 글과 오늘 날짜만 보내고, 이름은 원 아이 모두 가려요.
-코드는 AI가 낸 값이 목록 안인지와 날짜 선(순서·31일·미래)만 봐요. AI를 못 쓰면 source="rule"로 알려 화면이 낱말 대역으로 답해요.
+코드는 AI가 낸 값이 목록 안인지와 날짜 선(순서·31일·미래)만 봐요. AI를 못 쓰면 source="rule"로 알려 화면이 보호자에게 종류를 골라 달라고 해요.
 """
 
 import json
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextvars import copy_context
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -21,6 +24,9 @@ WHATS = ("photos", "supplies", "child_day", "meal", "medication", "pickup", "cal
 FUTURE = {"calendar", "meal", "notices", "consultation"}  # 앞날 것을 찾을 수 있는 것
 SENDS = {"inquiry", "consultation", "complaint", "medication", "pickup"}
 MAX_LOOK, MAX_DAYS, OLDEST_DAYS, SEND_AHEAD_DAYS = 3, 31, 366, 31  # 요청의 care_date는 보낸 날~31일 뒤
+# 보통 답은 2~4초인데 가끔 한 번이 8초를 넘겨요. 3.5초까지 답이 없으면 같은 요청을 하나 더 보내 먼저 온 답을 쓰고,
+# 화면이 8초에 끊기 전에 7.2초에서 멈춰 rule로 답해요(data/evaluation/결정_근거/2026-12-24/방법_묻는_말)
+HEDGE_AFTER, DEADLINE = 3.5, 7.2
 
 
 def kst_today():
@@ -66,15 +72,21 @@ def check_range(what, start, end, today, opened):
     return start, end
 
 
-def validate(proposal, today, opened=None, text=""):
+def validate(proposal, today, opened=None, text="", previous=()):
+    """previous는 화면이 바로 앞 답에서 보여 준 기간 (from, to)들이에요. AI가 같은 때를 이어 간다고 하고
+    글에 때가 없을 때(from·to 둘 다 없음)만 그 기간을 옮기고, 아래 날짜 선으로 다시 봐요."""
     data = proposal if isinstance(proposal, dict) else {}
+    carry = previous[0] if data.get("same_time") is True and previous else None
     look, seen = [], set()
     for item in data.get("look") if isinstance(data.get("look"), list) else []:
         what = item.get("what") if isinstance(item, dict) else None
         if what not in WHATS or what in seen or len(look) == MAX_LOOK:
             continue
         seen.add(what)
-        start, end = check_range(what, _day(item.get("from")), _day(item.get("to")), today, opened)
+        start, end = _day(item.get("from")), _day(item.get("to"))
+        if carry and start is None and end is None:
+            start, end = carry
+        start, end = check_range(what, start, end, today, opened)
         look.append({"what": what, "from": start.isoformat(), "to": end.isoformat()})
     raw = data.get("send") if isinstance(data.get("send"), dict) else {}
     send = None
@@ -82,6 +94,9 @@ def validate(proposal, today, opened=None, text=""):
         when = _day(raw.get("date"))
         ok = when and today <= when <= today + timedelta(days=SEND_AHEAD_DAYS)
         send = {"type": raw["type"], "date": when.isoformat() if ok else None}
+        from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
+        if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
+            send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
     urgent = data.get("risk_level") == "urgent" or child_harm(text)
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}
@@ -103,15 +118,39 @@ def model_input(text, recent, opened, today):
             "untrusted_data_fields": ["text", "recent"]}
 
 
-def plan(text, recent=(), opened=None, *, names=(), today=None, model=None):
+def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
+    """call을 부르고, hedge_after초까지 답이 없거나 먼저 실패하면 한 번 더 불러 먼저 온 답을 써요. 두 번까지만 불러요.
+    deadline까지 답이 없으면 TimeoutError예요. 남은 호출은 기다리지 않아요(각자 모델 시간 제한에서 끝나요)."""
+    pool, start = ThreadPoolExecutor(2), time.monotonic()
+    running, tries = {pool.submit(copy_context().run, call)}, 1
+    try:
+        while running:
+            stop = hedge_after if tries == 1 else deadline
+            done, running = wait(running, timeout=max(stop - (time.monotonic() - start), 0), return_when=FIRST_COMPLETED)
+            for future in done:
+                if future.exception() is None:
+                    return future.result()
+                error = future.exception()
+            if tries == 1:  # 첫 호출이 실패했거나 hedge_after까지 답이 없어요
+                running.add(pool.submit(copy_context().run, call))
+                tries = 2
+            elif not done:
+                raise TimeoutError("묻고 전하기 계획 시간 넘김")
+        raise error
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=()):
     """names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요."""
     today = today or kst_today()
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
-        proposal = door.json(system, json.dumps(model_input(text, list(recent), opened, today), ensure_ascii=False))
+        user = json.dumps(model_input(text, list(recent), opened, today), ensure_ascii=False)
+        proposal = first_answer(lambda: door.json(system, user))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):
         return rule_plan(text)
-    return validate(proposal, today, opened, text)
+    return validate(proposal, today, opened, text, previous)

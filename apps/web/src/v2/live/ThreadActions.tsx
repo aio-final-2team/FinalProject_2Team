@@ -1,11 +1,13 @@
 import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Fail } from "./OnState";
+import { Fail, LoadFailLine } from "./OnState";
 import { mdDow, mdText } from "./when";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
+import { useClosedDays } from "@/api/staff";
 import { useSheetBack } from "@/components/useSheetBack";
+import { addDays, HOLD_RANGE, holdDays, ymd } from "./holdDays";
 
 /**
  * 받은함 글 화면(v2)의 상태별 행동(12/23 성주 결정, 결정 페이지 MghVb1Zmw2ZAZ6ydZp7DQs).
@@ -43,19 +45,6 @@ const SHEET: Record<SheetKind, { title: string; sub: string; choices: Choice[]; 
   complete: { title: "이 글을 마무리할까요?", sub: "보호자가 아직 답을 읽지 않았어요. 마무리하는 이유를 한 줄 남겨 주세요.", choices: [], ok: "처리 완료", free: true },
 };
 
-const kst = (d: Date) => new Date(d.getTime() + 9 * 3600_000);
-const ymd = (d: Date) => kst(d).toISOString().slice(0, 10);
-/** 보류 날짜 세 칸: 내일 · 모레 · 다음 주 월요일 */
-function holdDays() {
-  const now = new Date();
-  const add = (n: number) => new Date(now.getTime() + n * 86400_000);
-  const dow = kst(now).getUTCDay();
-  return [
-    { label: "내일", date: add(1) },
-    { label: "모레", date: add(2) },
-    { label: "다음 주", date: add(((8 - dow) % 7) || 7) },
-  ].map((x) => ({ ...x, value: ymd(x.date), sub: mdText(x.date.toISOString()) }));
-}
 export const dayText = (iso: string) => mdDow(`${iso.slice(0, 10)}T00:00:00+09:00`);
 
 /** 화면 맨 아래 시트(v2 .scrim + .sheet) */
@@ -88,7 +77,8 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
   const s = SHEET[kind];
   const [pick, setPick] = useState<number | "free" | null>(kind === "complete" ? "free" : null);
   const [free, setFree] = useState("");
-  const days = holdDays();
+  const closed = useClosedDays(ymd(new Date()), ymd(addDays(new Date(), HOLD_RANGE)), kind === "hold");
+  const days = closed.data ? holdDays(closed.data) : []; /* 쉬는 날을 읽기 전에는 날짜를 고르게 하지 않는다 */
   const [day, setDay] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -96,7 +86,7 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
   const freeRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (pick === "free" && kind !== "complete") freeRef.current?.focus(); }, [pick, kind]);
   const text = pick === "free" ? free.trim() : pick === null ? "" : s.choices[pick].label;
-  const ready = !!text && (kind !== "hold" || !!day);
+  const ready = !!text && (kind !== "hold" || days.some((x) => x.value === day));
   const go = async () => {
     if (!ready || busy) return;
     setBusy(true); setErr("");
@@ -142,10 +132,13 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
           <div className="rdays" role="radiogroup" aria-label="다시 볼 날">
             {days.map((x) => (
               <button key={x.label} type="button" role="radio" aria-checked={day === x.value} className={day === x.value ? "on" : ""} onClick={() => setDay(x.value)}>
-                {x.label}<small className="num">{x.sub}</small>
+                {x.label}<small className="num">{mdText(`${x.value}T00:00:00+09:00`)}</small>
               </button>
             ))}
           </div>
+          {!days.length && (closed.isError ? (
+            <LoadFailLine text="원 쉬는 날을 불러오지 못했어요." onRetry={() => void closed.refetch()} />
+          ) : <p className="fn" role="status">{closed.data ? "고를 수 있는 등원일이 없어요. 원 일정의 쉬는 날을 확인해 주세요." : "원 쉬는 날을 확인하고 있어요."}</p>)}
         </>
       )}
       <button type="button" className={`b1${ready ? "" : " off"}`} style={ready && s.danger ? { background: "var(--danger-fill)" } : undefined} disabled={!ready || busy} onClick={go}>

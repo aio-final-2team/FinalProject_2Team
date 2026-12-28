@@ -28,11 +28,12 @@ test('v2 사진 실패 알림과 다른 알림의 이동 경로를 확인해요'
     '@/v2/live/OnState': `export const LoadFail=()=>null; export const LoadFailLine=LoadFail; export const Fail=LoadFail; export const OnState=LoadFail;`,
     '@/components/Toast': `export const useToast=()=>()=>{};`,
     '@/app/session': `export const useSession=()=>({});`,
-    '@/api/client': `export const api=()=>{};`,
+    '@/api/client': `export class ApiError extends Error{}; export const api=()=>{};`,
     '@/api/documents': `export const DOC_TYPE_LABEL={}; export const useDocuments=()=>({});`,
     '@/api/memory': `export const isDeletable=()=>false; export const KIND_LABEL={}; export const REASON_LABEL={}; export const useDeleteMemory=()=>({}); export const useMemories=()=>({}); export const statusOf=()=>undefined; export const useRuleDecision=()=>({}); export const useSavedAnswerStatus=()=>({});`,
     '@/api/account': `export const RELATION_LABEL={}; export const useDecideJoinRequest=()=>({}); export const useJoinRequests=()=>({});`,
-    '@/api/staff': `export const BUSY_LABEL={}; export const kstDate=()=>''; export const kstDay=()=>''; export const kstHm=()=>''; export const useBusyBlocks=()=>({}); export const useCreateBusyBlock=()=>({}); export const useDeleteBusyBlock=()=>({}); export const useNotificationSettings=()=>({}); export const useSaveNotificationSettings=()=>({});`,
+    '@/api/requests': `export const TYPE_LABEL={};`,
+    '@/api/staff': `export const calendarQuery=()=>({}); export const useConfirmEvent=()=>({}); export const BUSY_LABEL={}; export const kstDate=()=>''; export const kstDay=()=>''; export const kstHm=()=>''; export const useBusyBlocks=()=>({}); export const useCreateBusyBlock=()=>({}); export const useDeleteBusyBlock=()=>({}); export const useNotificationSettings=()=>({}); export const useSaveNotificationSettings=()=>({});`,
     '@/api/notifications': `export const useNotifications=()=>({}); export const useReadNotification=()=>({});`,
     '@/v2/live/DocUploadSheet': `export default ()=>null;`,
     '@/v2/live/Icons': `export const Back=()=>null; export const Check=()=>null; export const Chev=()=>null; export const Pill=Chev;`,
@@ -55,12 +56,13 @@ test('v2 사진 화면은 선택 날짜와 실패 사진 수를 실제로 그려
     export function render(path){return renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><PhotosV2/></MemoryRouter>)}
   `, {
     '@/api/classPhotos': `export const useClassPhotos=(cls,date)=>{globalThis.photoDates.push(date);return {day:{data:globalThis.photoDay,isLoading:false,refetch:async()=>{}},upload:{isPending:false},publish:{isPending:false,mutateAsync:async()=>{}}};};`,
+    '@/api/consents': `export const useClassroomConsents=()=>({});`,
     '@tanstack/react-query': `export const useQueries=({queries})=>queries.map(()=>({data:{items:[]}}));`,
     '@/api/client': `export class ApiError extends Error{}; export const api=async()=>({items:[]}); export const fetchBlobUrl=async(x)=>x;`,
     '@/api/feed': `export const useCreatePost=()=>({isPending:false,mutateAsync:async()=>{}}); export const usePhotoUrl=()=>({data:''});`,
     '@/v2/live/OnState': `export const OnLine=({children})=><p>{children}</p>; export const OnState=({children,title})=><div>{title}{children}</div>; export const LoadFail=OnState; export const Fail=OnState;`,
     '@/v2/live/Icons': `export const Back=()=>null; export const Check=()=>null; export const Chev=()=>null;`,
-    '@/v2/live/media': `export const dayLong=(d)=>d==='2026-11-30'?'11월 30일 월요일':'12월 1일 화요일'; export const thisWeek=()=>({today:'2026-12-01'}); export const useClassId=()=> 'c'; export const useKids=()=>({data:[]});`,
+    '@/v2/live/media': `export const KidGrid=()=>null; export const dayLong=(d)=>d==='2026-11-30'?'11월 30일 월요일':'12월 1일 화요일'; export const thisWeek=()=>({today:'2026-12-01'}); export const useClassId=()=> 'c'; export const useKids=()=>({data:[]});`,
     '@/v2/live/NotesFlowV2': `export const useTodayNotes=()=>({data:[]});`,
     '@/v2/live/PhotoViewer': `export default ()=>null;`,
     '@/v2/live/RecordSheet': `export default ()=>null;`,
@@ -98,9 +100,10 @@ test('FacesV2는 선택한 날짜를 조회해요', async () => {
     '@/api/feed': `export const usePhotoUrl=()=>({data:''});`,
     '@tanstack/react-query': `export const useQuery=(options)=>{globalThis.faceOptions=options;return {data:{items:[{id:'p',status:'ready'}],review:[]},isLoading:false,isError:false,refetch:async()=>{}};};`,
     '@/domain/agentNames': `export const AGENT={photo:'사진 AI'};`,
+    '@/v2/live/PhotoViewer': `export default ()=>null;`,
     '@/v2/live/Icons': `export const Back=()=>null; export const Check=()=>null; export const Chev=()=>null;`,
     '@/v2/live/OnState': `export const OnState=({children,title})=><div>{title}{children}</div>; export const LoadFail=OnState; export const Fail=OnState;`,
-    '@/v2/live/media': `export const AiLine=({children})=><p>{children}</p>; export const Face=()=>null; export const thisWeek=()=>({today:'2026-12-01'}); export const useClassId=()=> 'c'; export const useKids=()=>({data:[]});`,
+    '@/v2/live/media': `export const AiLine=({children})=><p>{children}</p>; export const Face=()=>null; export const KidGrid=()=>null; export const thisWeek=()=>({today:'2026-12-01'}); export const useClassId=()=> 'c'; export const useKids=()=>({data:[]});`,
   });
   render('/teacher/photos/faces?return=upload&date=2026-11-30');
   assert.deepEqual(globalThis.faceOptions.queryKey, ['v2-photo-day','c','2026-11-30']);

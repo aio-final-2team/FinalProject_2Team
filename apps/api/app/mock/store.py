@@ -218,6 +218,7 @@ class _State:
         self.notifications: dict[int, Notification] = {}
         self.documents: dict[UUID, Document] = {}
         self.document_classrooms: dict[UUID, list[UUID]] = {}
+        self.org_events: dict[UUID, dict] = {}  # 선생님·원장이 확인한 원 일정
         self.chunks: dict[int, Chunk] = {}
         self.evidence: list[Evidence] = []
         self.rules: dict[UUID, Rule] = {}
@@ -325,17 +326,28 @@ def director_of(org_id: UUID) -> UUID | None:
     return next((u.id for u in _state.users.values() if u.org_id == org_id and u.role == "director"), None)
 
 
+def request_visible(user, req) -> bool:
+    """지금 이 요청을 볼 수 있는지만 봐요(DB의 scope.request_visible과 같은 판정)."""
+    if user.role == "parent":
+        return req.requester_id == user.id
+    return user.role != "teacher" or req.classroom_id in classroom_ids_of(user.id) or any(
+        c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
+
+
+def child_visible(user, child) -> bool:
+    """지금 이 아이를 볼 수 있는지만 봐요(DB의 scope.child_visible과 같은 판정)."""
+    if user.role == "parent":
+        return user.id in child.guardian_ids
+    return user.role != "teacher" or child.classroom_id in classroom_ids_of(user.id)
+
+
 def request_in_scope(user, request_id: UUID) -> Request:
     """범위 밖이면 있는지도 알리지 않고 404(API 설계 문서 4.2)."""
     req = _state.requests.get(request_id)
     if req is None or req.org_id != user.org_id:
-        deny(user, req=req if req and req.org_id == user.org_id else None)
-    if user.role == "parent" and req.requester_id != user.id:
-        deny(user, req=req if req and req.org_id == user.org_id else None)
-    if user.role == "teacher":
-        reassigned = any(c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
-        if req.classroom_id not in classroom_ids_of(user.id) and not reassigned:
-            deny(user, req=req if req and req.org_id == user.org_id else None)
+        deny(user)
+    if not request_visible(user, req):
+        deny(user, req=req)
     expire(req.id)
     return req
 

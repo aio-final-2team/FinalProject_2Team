@@ -10,6 +10,12 @@ import re
 RISK_TYPES = ("inquiry", "consultation", "complaint")
 # 담임 재분류는 회신 카드가 있는 문의·민원만 받아요. 상담은 시간 확정 흐름이라 대상이 아니에요.
 RECLASSIFY_TYPES = ("inquiry", "complaint")
+
+
+def wrap_up_left(request_type, sent_draft):
+    """보낸 뒤에도 선생님이 마무리할 답. 민원은 늘, 문의는 답 쓰는 AI가 일부만 답했다고 표시한 초안(partial)을
+    그대로 보냈을 때예요("나머지는 확인한 뒤 알려 드릴게요"). 선생님이 고쳐 보낸 글은 선생님 답으로 봐요."""
+    return request_type == "complaint" or (request_type == "inquiry" and bool((sent_draft or {}).get("partial")))
 # 선: 아이 몸에 해가 간 일이 분명한 표현만 둬요. 다침·학대·때림·폭행·꼬집음·밀침·멍·피, 사람에게 맞은 일이에요.
 # 낱말 경계를 맞춰 오탐을 줄여요. '맞'은 사람(한테·에게) 바로 뒤의 맞았·맞아서·맞고 왔·맞은만 봐서 '엄마한테 맞춰'·
 # '주사 맞았어요'가 안 걸려요. '멍때리'·'멍멍이', '꼬집어 말하면'도 안 걸려요.

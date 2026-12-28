@@ -166,6 +166,12 @@ def seed_class_photos(connection, days, write_media):
                            "candidates": json.dumps([{"child_id": str(child), "percent": 46}] if ask else []),
                            "child": None if ask else child})
                 review -= bool(matched)
+            # 지난날 보낸 사진은 이미 보낸 사진과 같이 얼굴로 나온 아이만 받는 아이로 남겨요(0069).
+            connection.execute(text("""UPDATE class_photos p SET sent_audience=ARRAY(SELECT f.child_id FROM class_photo_faces f
+                WHERE (f.photo_id,f.org_id)=(p.id,p.org_id) AND f.child_id IS NOT NULL ORDER BY f.child_id)
+                WHERE p.id=ANY(CAST(:ids AS uuid[])) AND p.status='published'
+                  AND EXISTS (SELECT 1 FROM class_photo_faces f WHERE (f.photo_id,f.org_id)=(p.id,p.org_id))"""),
+                {"ids": added})
             if added:
                 log(connection, teacher, "class_photo_uploaded", at(day, "15:10"), photo_ids=added)
 

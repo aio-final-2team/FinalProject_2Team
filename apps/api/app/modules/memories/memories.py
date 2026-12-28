@@ -136,6 +136,20 @@ def _child_note_rows(connection, org_id, child_id, reader_id):
     """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()}).mappings()
 
 
+def classroom_care_notes(connection, org_id, child_ids):
+    """보호자가 확인한 지금 유효한 돌봄 메모를 아이별로 모아요. 누가 볼 수 있는지는 부르는 쪽이 반 범위로 먼저 확인해요."""
+    notes = {}
+    for row in connection.execute(text(f"""
+        SELECT m.child_id,m.id,m.structured->>'category' AS category,m.content,m.confirmed_at FROM memories m
+        WHERE m.org_id=:org AND m.child_id=ANY(CAST(:ids AS uuid[])) AND m.kind='care_note'
+          AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
+        ORDER BY m.created_at DESC,m.id DESC
+    """), {"org": org_id, "ids": [str(i) for i in child_ids]}).mappings():
+        note = dict(row)
+        notes.setdefault(note.pop("child_id"), []).append(note)
+    return notes
+
+
 def load_allergy_notes(connection, org_id, child_id, reader_id):
     """보호자가 확인한 지금 유효한 알레르기 메모의 글. 분류가 있으면 분류로, 없으면 낱말로 골라요."""
     return [row["content"] for row in _child_note_rows(connection, org_id, child_id, reader_id)

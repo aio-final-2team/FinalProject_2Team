@@ -288,7 +288,15 @@ def test_document_detail_chunks_mark_suspicious_content_and_keep_staff_scope(
             for i in range(2)]
         listed = client.get(BASE + "/documents", headers=actor).json()["items"]
         assert all("chunks" not in item for item in listed)
-    err(client.get(f"{BASE}/documents/{doc['id']}", headers=parent), 403, "FORBIDDEN_ROLE")
+    # 학부모는 원 일정의 출처를 열어 보려고 와요. 사용 중인 보호자용 자료 중 원 전체·아이 반 것만 열려요.
+    assert client.get(f"{BASE}/documents/{doc['id']}", headers=parent).status_code == 200
+    for name, actor, visibility, room in (("교직원용", teacher, "staff", seed.CLASS_STAR),
+                                          ("다른 반", director, "all", seed.CLASS_SUN)):
+        hidden = client.post(BASE + "/documents", headers=actor, data={
+            "doc_type": "notice", "visibility": visibility, "effective_from": store.now().date().isoformat(),
+            "classroom_ids[]": str(room)}, files={"file": (f"[TEST] {name}.txt", f"[TEST] {name} 안내".encode(), "text/plain")})
+        assert hidden.status_code == 202, hidden.text
+        err(client.get(f"{BASE}/documents/{hidden.json()['document']['id']}", headers=parent), 404, "NOT_FOUND")
     err(client.get(f"{BASE}/documents/{doc['id']}", headers=teacher_other), 404, "NOT_FOUND")
     err(client.get(f"{BASE}/documents/{doc['id']}"), 401, "UNAUTHENTICATED")
 

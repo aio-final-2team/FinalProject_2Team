@@ -169,16 +169,20 @@ def request_received(connection, req, event):
             LATE_NOTE_REQUEST_NOTICE, dedupe_key=f"late_note_request:{req['id']}:{card['id']}", subject_id=note["id"])
 
 
-def classroom_children(user, classroom_id, *, connection=None):
+def classroom_children(user, classroom_id, *, connection=None, care=False):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
         scope.classroom_in_scope(user, classroom_id, connection=connection)
         items = connection.execute(text("""
             SELECT id, display_name, classroom_id, birth_date, profile_photo_path FROM children
             WHERE org_id=:org AND classroom_id=:class ORDER BY display_name, id
         """), {"org": user.org_id, "class": classroom_id}).mappings().all()
+        notes = {}
+        if care:  # 돌봄 메모는 화면 응답에만 실어요. 알림장을 만드는 길(AI)은 부르지 않아요
+            from app.modules.memories.memories import classroom_care_notes
+            notes = classroom_care_notes(connection, user.org_id, [row["id"] for row in items])
     return {"items": [{"id": row["id"], "display_name": row["display_name"], "classroom_id": row["classroom_id"],
                        "profile_photo": profile_view(row["id"], row["profile_photo_path"]),
-                       "birth_date": row["birth_date"]} for row in items]}
+                       "birth_date": row["birth_date"], "care_notes": notes.get(row["id"], [])} for row in items]}
 
 
 def draft_view(entry):

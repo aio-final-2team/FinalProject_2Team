@@ -14,7 +14,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from agents.graphs.dispatch import dispatch
 from agents.graphs.role_tools import Toolbox
 from app.api.schemas.consultation_notes import ConsultationNoteEdit
-from app.core import config, consultation_notes as core, media, users
+from app.core import config, consultation_notes as core, jobs, media, users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.cards import commands as cards
@@ -211,6 +211,24 @@ def test_only_recording_to_draft_then_human_confirmation(seeded_db, booked, reco
     assert path.exists()
     body = ConsultationNoteEdit(content=note["content"], confirm=True)
     assert core.update(teacher, bid, body)["confirmed_by"] == teacher.id and not path.exists()
+
+
+def test_second_recording_continues_after_supervised_summary(seeded_db, booked, recorded, monkeypatch):
+    """[TEST] 감독이 앞부분을 끝낸 기록에도 이어 녹음한 뒷부분이 붙고, 검토는 하나 그대로예요."""
+    bid, teacher = booked
+    key = recorded.source_id
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, data_backend="db"))
+    run(seeded_db, "consult_summary", key)
+    front = core.detail(teacher, bid)
+    assert front["status"] == "draft"
+    assert core.upload(teacher, bid, (analysis.FIXTURES / "consult-02.mp3").read_bytes())["id"] == key
+    jobs.run_consultation_note(key)
+    note = core.detail(teacher, bid)
+    assert note["status"] == "draft" and note["ai_original"]["transcript"].startswith(front["ai_original"]["transcript"] + "\n")
+    assert note["content"] != front["content"]
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE consultation_note_id=:id"), dict(id=key)) == 1
+        assert conn.scalar(text("SELECT count(*) FROM events WHERE action='consultation_note_uploaded'")) == 2
 
 
 def test_wrong_actor_cannot_summarize(recorded):

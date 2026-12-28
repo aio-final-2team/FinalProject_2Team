@@ -103,6 +103,16 @@ def detail(user, video_id):
         return row | {"file_url": f"/api/v1/growth-videos/{video_id}/file" if row["status"] == "done" else None}
 
 
+def latest(user, child_id):
+    with backend.growth_videos.session(child_id) as videos:
+        guardian(user, videos.child)
+        row = videos.latest()
+        if row is None:
+            return []
+        refresh(videos, row, user)
+        return [row | {"file_url": f"/api/v1/growth-videos/{row['id']}/file" if row["status"] == "done" else None}]
+
+
 def queue_failed(video_id):
     video_id = UUID(str(video_id))
     with locked(video_id) as (videos, row):

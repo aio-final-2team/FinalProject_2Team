@@ -16,6 +16,7 @@ from agents.graphs.role_tools import Toolbox, stopped
 from agents.graphs.role_worker import run_worker
 from agents.ask import Door
 from app.core import consultation_notes
+from app.core.constants import korean_when
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -105,7 +106,7 @@ def _verified(conn, scope, result):
             draft.payload["evidence_ids"] = [e.get("chunk_id") or answer._evidence_key(e)[1] for e in checked]
         elif draft.kind == "consult_slots":
             candidates = draft.payload["slots"]
-            draft.payload.update(text=" / ".join(f"{c['start']:%Y-%m-%d %H:%M} {c['room']}" for c in candidates),
+            draft.payload.update(text=" / ".join(f"{korean_when(c['start'])} {c['room']}" for c in candidates),
                                  evidence_ids=[str(c["room_id"]) for c in candidates])
     return result
 

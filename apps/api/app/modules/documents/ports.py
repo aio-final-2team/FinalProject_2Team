@@ -62,6 +62,13 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
     return listing(user, start, end)["items"]
 
 
+def closed_spans(conn: Connection, org_id: UUID) -> list[tuple]:
+    """상담 후보·다음 등원일이 원 일정과 같은 쉬는 날을 보게 해요."""
+    from app.modules.documents.calendar import closed_spans as spans
+
+    return spans(conn, org_id)
+
+
 def note_materials(conn: Connection, org_id: UUID, scope: Scope, day: date, *, lock=False) -> list[dict]:
     """마감 안내와 일정 대조는 적용 반·기간에 맞는 학부모 공개 확정 원문만 읽는다."""
     from dataclasses import replace

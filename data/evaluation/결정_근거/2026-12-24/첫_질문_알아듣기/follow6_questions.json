@@ -1,0 +1,167 @@
+[
+ {
+  "id": "A13",
+  "cat": "이어받기",
+  "q": "사진도 찍었대요?",
+  "prev": [
+   "지난주 화요일 뭐 했어요?"
+  ],
+  "expect": {
+   "what": [
+    "photos"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "photos": [
+     "2026-12-15",
+     "2026-12-15"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  },
+  "opened": null,
+  "slang": false,
+  "pair": null
+ },
+ {
+  "id": "A14",
+  "cat": "이어받기",
+  "q": "하원 기록도요",
+  "prev": [
+   "이번 주 투약 기록 보여줘"
+  ],
+  "expect": {
+   "what": [
+    "pickup"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "pickup": [
+     "2026-12-21",
+     "2026-12-24"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  },
+  "opened": null,
+  "slang": false,
+  "pair": null
+ },
+ {
+  "id": "A15",
+  "cat": "이어받기",
+  "q": "점심 메뉴는 뭐였어요?",
+  "prev": [
+   "12월 19일 알림장 보여줘"
+  ],
+  "expect": {
+   "what": [
+    "meal"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "meal": [
+     "2026-12-19",
+     "2026-12-19"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  },
+  "opened": null,
+  "slang": false,
+  "pair": null
+ },
+ {
+  "id": "B13",
+  "cat": "안 이어받기",
+  "q": "어제 하원 누가 했어?",
+  "prev": [
+   "지난주 사진 보여줘"
+  ],
+  "prev_range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "what": [
+    "pickup"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "pickup": [
+     "2026-12-23",
+     "2026-12-23"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  },
+  "opened": null,
+  "slang": false,
+  "pair": null
+ },
+ {
+  "id": "B14",
+  "cat": "안 이어받기",
+  "q": "지금 통학 버스 어디쯤이에요?",
+  "prev": [
+   "어제 알림장 보여줘"
+  ],
+  "prev_range": [
+   "2026-12-23",
+   "2026-12-23"
+  ],
+  "expect": {
+   "what": [
+    "bus"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "bus": null
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  },
+  "opened": null,
+  "slang": false,
+  "pair": null
+ },
+ {
+  "id": "B15",
+  "cat": "안 이어받기",
+  "q": "오늘 알림장 왔어요?",
+  "prev": [
+   "이번 주 사진 보여줘"
+  ],
+  "prev_range": [
+   "2026-12-21",
+   "2026-12-24"
+  ],
+  "expect": {
+   "what": [
+    "child_day"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "child_day": [
+     "2026-12-24",
+     "2026-12-24"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false
+  },
+  "opened": null,
+  "slang": false,
+  "pair": null
+ }
+]

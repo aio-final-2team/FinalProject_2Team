@@ -306,17 +306,18 @@ def followup_allowed(request_type, work_type):
 
 def followup_body(dialogue, item):
     # 감독 입력은 메시지 ID 순으로 원문을 줄바꿈 하나로 잇는다. 교사의 답을 보호자 글로 옮기지 않는다.
+    # 상담 부탁과 희망 시간처럼 한 업무가 여러 글에 걸치면 보호자 글 조각만 잇는다.
     start, end = item["evidence_start"], item["evidence_end"]
     if start is None:
         return dialogue[-1]["body"]
-    offset = 0
+    offset, parts = 0, []
     for msg in dialogue:
-        stop = offset + len(msg["body"])
-        if msg["sender_role"] == "parent" and offset <= start < end <= stop:
-            body = msg["body"][start-offset:end-offset]
-            if body.strip():
-                return body
-        offset = stop + 1
+        body = msg["body"][max(start-offset, 0):max(end-offset, 0)]
+        if msg["sender_role"] == "parent" and body.strip():
+            parts.append(body)
+        offset += len(msg["body"]) + 1
+    if parts:
+        return "\n".join(parts)
     raise ApiError(409, "INVALID_TRANSITION")
 
 

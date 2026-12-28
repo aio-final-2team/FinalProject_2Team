@@ -35,6 +35,12 @@ class Videos:
         """), {"id": self.child["id"]})
         return self.get(video_id) if video_id else None
 
+    def latest(self):
+        video_id = self.connection.scalar(text("""
+            SELECT id FROM growth_videos WHERE child_id=:id ORDER BY created_at DESC, id DESC LIMIT 1
+        """), {"id": self.child["id"]})
+        return self.get(video_id) if video_id else None
+
     def save(self, row):
         self.connection.execute(text("""
             INSERT INTO growth_videos(id,org_id,child_id,requester_id,status,photo_ids,storage_path,size_bytes,created_at,error)

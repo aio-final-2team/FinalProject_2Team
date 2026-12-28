@@ -61,6 +61,8 @@ class PhotoDay(BaseModel):
     blurry: list[UUID]
     review: list[Review]
     unclassified: list[UUID]
+    no_children: list[UUID] = Field(default_factory=list,
+                                    description="얼굴을 못 찾았고 선생님이 '아이 없음'으로 답한 사진")
 
 
 class FaceAssignment(BaseModel):
@@ -76,6 +78,11 @@ class AssignmentResult(FaceAssignment):
 class NoChildrenConfirmation(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirmed: StrictBool
+
+
+class PhotoChildren(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    child_ids: list[UUID] = Field(max_length=MAX_CLASS_PHOTOS)
 
 
 class PublishPhotos(BaseModel):

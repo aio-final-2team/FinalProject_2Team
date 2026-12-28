@@ -52,10 +52,15 @@ def care_report_body(request_type, urgent):
     return f"{name} 요청에 {'긴급한' if urgent else '원장님이 볼'} 내용이 있어요. {'먼저 ' if urgent else ''}확인해 주세요."
 
 
+def korean_when(at):
+    """상담 시각을 화면과 같은 꼴로 써요: '12월 29일 (화) 16:00'(한국 시각)."""
+    at = at.astimezone(KST)
+    return f"{at.month}월 {at.day}일 ({'월화수목금토일'[at.weekday()]}) {at:%H:%M}"
+
+
 def consultation_booking_body(start, end, mode):
     label = "화상" if mode == "video" else "대면"
-    start, end = start.astimezone(KST), end.astimezone(KST)
-    return f"{start.month}월 {start.day}일 ({'월화수목금토일'[start.weekday()]}) {start:%H:%M}~{end:%H:%M} · {label} 상담"
+    return f"{korean_when(start)}~{end.astimezone(KST):%H:%M} · {label} 상담"
 
 
 def consultation_cancel_body(start, end, mode, reason, rescheduled, to_parent):

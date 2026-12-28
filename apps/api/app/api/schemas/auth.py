@@ -40,8 +40,19 @@ class ChildOut(BaseModel):
     classroom_name: str | None = Field(default=None, exclude_if=lambda value: value is None, description="아이가 속한 반 이름. 학부모 화면 머리에 써요")
 
 
+class ChildCareNote(BaseModel):
+    id: int
+    category: str | None = Field(default=None, description="투약·알레르기·귀가·건강 중 하나. 분류가 없으면 null")
+    content: str
+    confirmed_at: datetime | None = None
+
+
+class ClassChildOut(ChildOut):
+    care_notes: list[ChildCareNote] = Field(default_factory=list, description="보호자가 확인한 돌봄 메모(새것부터). 그 반 담임·같은 원 원장이 보는 화면용이고 AI에는 보내지 않아요")
+
+
 class ChildList(BaseModel):
-    items: list[ChildOut]
+    items: list[ClassChildOut]
 
 
 class MembershipOut(BaseModel):

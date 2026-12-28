@@ -37,11 +37,13 @@ docker compose up -d
 담임이 앱의 화상 화면에서 [녹음 시작]을 누르면 **담임 기기 안에서** 방 안 소리(담임 마이크+보호자 목소리)를 하나로 섞어 녹음해요. 서버는 녹음에 일을 더 하지 않아요.
 
 - [`custom-config.js`](custom-config.js)를 `~/.jitsi-meet-cfg/web/custom-config.js`로 두고 `docker compose restart web` 해요. Jitsi 공식 배포판이 이 파일을 `config.js` 끝에 붙여요.
-- 이 파일이 하는 일은 둘이에요.
+- [`custom-interface_config.js`](custom-interface_config.js)도 같은 폴더(`~/.jitsi-meet-cfg/web/`)에 같이 두고 `docker compose restart web` 해요. 영어로 설정된 기기에서도 방 안내가 한국어로 떠요.
+- `custom-config.js`가 하는 일은 셋이에요.
   - **마이크·카메라를 켠 채 바로 들어가요.** 들어가기 전 화면(prejoin)을 서버 설정으로 꺼요. 앱 주소로 끄면 Jitsi가 마이크를 끈 채 들어가서 양쪽 첫마디가 안 들려요.
+  - **안내는 한국어, 방 이름은 숨겨요.** 화면 위에 뜨던 영문·숫자 방 이름이 안 보여요.
   - **녹음기.** 앱 화면 안(iframe)에 띄웠을 때만 움직여요. 앱이 시킬 때 녹음을 시작·멈춤·끝내고, 4초마다 녹음 조각을 시킨 앱 화면에만 넘겨요. 앱은 조각을 기기에 모아 두었다가 나가면 올려요(32kbps, 30분 약 7MB).
 - 이 파일이 없는 방에서는 [녹음 시작]을 눌러도 '녹음 중'이 뜨지 않고 까닭을 알려 줘요. '새 창으로 열기'로 연 창에서도 녹음되지 않아요.
-- 되돌리기: 파일을 지우고 `docker compose restart web` 해요.
+- 되돌리기: 두 파일을 지우고 `docker compose restart web` 해요.
 
 ## 앞단 웹 서버·방화벽
 

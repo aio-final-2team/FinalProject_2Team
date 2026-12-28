@@ -30,7 +30,8 @@ class MaskedModel:
 # 답 쓰는 AI의 지시는 보호자 답에 맞춰져 있어서, 읽는 사람이 다른 것만 담임 답변 규칙 칸으로 알려 줘요.
 STAFF_RULES = [{"kind": "rule", "content": rule} for rule in (
     "이 답은 교직원이 읽는다. 해요체로 쓰고, 선생님이 확인해서 알려 드린다고 쓰지 않는다. 더 확인할 것이 있으면 무엇을 확인하면 되는지 쓴다.",
-    "자료에 표시나 언급이 없다고 답할 때는 표시가 없다는 것까지만 쓴다. 적히지 않았을 수도 있으니 원에 한 번 더 확인해 달라고 덧붙인다.")]
+    "자료에 표시나 언급이 없다고 답할 때는 표시가 없다는 것까지만 쓴다. 적히지 않았을 수도 있으니 원에 한 번 더 확인해 달라고 덧붙인다.",
+    "읽는 사람은 선생님이다. '어머님', '보호자님', '가정에서 준비해 주세요', '원으로 문의해 주세요'처럼 보호자에게 하는 말을 쓰지 않는다. 자료가 보호자에게 하는 안내여도 선생님이 알아야 할 사실로 바꿔 쓴다.")]
 NOT_FOUND = "자료에서 못 찾았어요"
 NOTE_LABEL = "(AI 메모예요. 아직 확인 전이니 원에 한 번 더 확인해 주세요.)"
 UNCHECKED_NOTE = "(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)"
@@ -48,8 +49,16 @@ CARE_LABELS = {"medication": "투약", "pickup": "귀가"}
 CARE_SHOWN = 10
 
 
-def care_answer(requests):
+OTHER_CARE_NOTE = "물어보신 아이는 지금 맡은 반에 없어요. 다른 반 아이의 요청은 볼 수 없으니 담당 선생님께 확인해 주세요."
+OTHER_ALLERGY_NOTE = "물어보신 아이는 지금 맡은 반에 없어요. 다른 반 아이의 기록은 볼 수 없으니 담당 선생님께 확인해 주세요."
+
+
+def care_answer(requests, named=None):
     """투약·귀가는 민감정보라 AI에 보내지 않아요. AI는 이 질문이라는 것만 고르고, 답은 요청 기록으로 코드가 써요."""
+    if named and named.get("other") and not named.get("mine"):
+        return OTHER_CARE_NOTE
+    if named and named.get("mine"):
+        requests = [row for row in requests if row["child_name"] in named["mine"]]
     parts, today = [], datetime.now(KST).date()
     # 할 날(care_date)이 오늘인 것만 오늘 일로 세요. 다른 날 일은 건수만 알려요.
     later = sum(1 for row in requests if row.get("care_date") not in (None, today))
@@ -68,10 +77,43 @@ def care_answer(requests):
             lines.append(f"· 외 {len(rows) - CARE_SHOWN}건")
         parts.append("\n".join([f"{label} {len(rows)}건", *lines]) if rows else f"아직 안 끝난 {label} 요청은 없어요.")
     tail = f"\n\n다른 날 할 투약·귀가 요청 {later}건은 아이 화면에서 볼 수 있어요." if later else ""
-    return "\n\n".join(parts) + tail + "\n\n확인과 완료는 ‘오늘 케어’ 화면에서 할 수 있어요."
+    answer = "\n\n".join(parts) + tail + "\n\n확인과 완료는 ‘오늘 케어’ 화면에서 할 수 있어요."
+    if named is not None:
+        answer += "\n\n맡은 반의 요청만 보여요."
+    if named and named.get("other"):
+        answer += "\n\n" + OTHER_CARE_NOTE
+    return answer
 
 
-def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: []):
+def allergy_answer(rows, named=None):
+    if rows is None:
+        return "알레르기 메모는 담임 선생님만 볼 수 있어요."
+    if named and named.get("mine"):
+        rows = [row for row in rows if row["child_name"] in named["mine"]]
+    elif named and named.get("other"):
+        return OTHER_ALLERGY_NOTE
+    lines = [f"보호자가 확인한 알레르기 메모가 있는 아이는 {len(rows)}명이에요."] if rows else [
+        "보호자가 확인한 알레르기 메모가 없어요. 적지 않았을 수도 있으니 보호자께 한 번 더 확인해 주세요."]
+    lines.extend(f"· {row['child_name']} · {' / '.join(row['notes'])}" for row in rows)
+    if named is not None:
+        lines.append("맡은 반의 기록만 보여요.")
+    if named and named.get("other"):
+        lines.append(OTHER_ALLERGY_NOTE)
+    return "\n".join(lines)
+
+
+def record_answer(tasks, requests, allergies, named):
+    answers = []
+    if "care" in tasks:
+        answers.append(care_answer(requests, named))
+    if "allergy" in tasks:
+        answers.append(allergy_answer(allergies(), named))
+    if "attendance" in tasks:
+        answers.append("앱에 출석 기록이 없어서 오늘 몇 명이 오는지는 알 수 없어요.")
+    return "\n\n".join(answers)
+
+
+def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, named=None):
     def safe_search(kind, query):
         return [{k: mask_sensitive(v) if isinstance(v, str) else v for k, v in chunk.items()}
                 for chunk in search(kind, query)]
@@ -80,30 +122,45 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
         about = About(names)
         writer = MaskedModel(Door("답 쓰기", about, model=writer))
         checker = MaskedModel(Door("답 검사", about, model=checker))
+        toolbox = StaffToolbox(safe_search)
         draft = graph.draft_answer(mask_sensitive(question), safe_search, writer=writer,
                                   checker=checker, gather_model=Door("자료 찾기", about),
-                                  gather_tools=StaffToolbox(safe_search), memories=STAFF_RULES, who={"role": "교직원"}, explain_conflict=True,
+                                  gather_tools=toolbox, memories=STAFF_RULES, who={"role": "교직원"}, explain_conflict=True,
                                   tell_rest=True)
     except ApiError:
         raise
     except Exception as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
-    if "care" in draft.get("tasks", ()):
-        requests, others = care(), [task for task in draft["tasks"] if task != "care"]
-        if others:  # 넓게 물어 다른 카드도 골랐으면 카드를 그대로 보여 주고 투약·귀가는 건수만 앞줄에 적어요
-            counts = ", ".join(f"{label} {n}건" for kind, label in CARE_LABELS.items()
-                               if (n := sum(row["type"] == kind for row in requests)))
-            answer = (f"아직 안 끝난 {counts}도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요.\n" if counts else "") + task_answer(others)
+    records = toolbox.records
+    tasks = draft.get("tasks", ())
+    requests = care() if "care" in records else []
+    selected_cards = [task for task in tasks if task not in {"care", "allergy", "attendance"}]
+    if records and "care" in records and selected_cards:
+        front = record_answer([task for task in records if task != "care"], requests, allergies, named)
+        if named and named.get("other") and not named.get("mine"):
+            care_count = OTHER_CARE_NOTE
         else:
-            answer = care_answer(requests)
+            scoped = [row for row in requests if not named or not named.get("mine") or row["child_name"] in named["mine"]]
+            counts = ", ".join(f"{label} {n}건" for kind, label in CARE_LABELS.items()
+                               if (n := sum(row["type"] == kind for row in scoped)))
+            care_count = f"아직 안 끝난 {counts}도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요." if counts else ""
+            if named and named.get("other"):
+                care_count += "\n\n" + OTHER_CARE_NOTE
+        tail = "\n".join(part for part in (care_count, task_answer(selected_cards)) if part)
+        answer = f"{front}\n\n{tail}" if front else tail
         return {"answer": answer, "evidence": [], "conflict": False}
-    if draft.get("tasks"):
-        return {"answer": task_answer(draft["tasks"]), "evidence": [], "conflict": False}
+    record_text = record_answer(records, requests, allergies, named) if records else ""
+    if tasks:
+        answer = record_text or task_answer(tasks)
+        if selected_cards and record_text:
+            answer += "\n\n" + task_answer(selected_cards)
+        return {"answer": answer, "evidence": [], "conflict": False}
     evidence = [sources[e["chunk_id"]] for e in draft["evidence"] if e["chunk_id"] in sources]
     if draft["conflict"]:
         # 두 자료가 어떻게 다른지 AI가 인용과 함께 쓴 글. 글이 비었거나 검사를 통과 못 하면 고정 안내로 대신해요.
         explained = draft["check_result"]["passed"] and draft.get("conflict_text") and evidence
-        return {"answer": draft["text"] if explained else "자료마다 내용이 달라요. 아래 두 자료를 확인해 주세요.",
+        answer = draft["text"] if explained else "자료마다 내용이 달라요. 아래 두 자료를 확인해 주세요."
+        return {"answer": "\n\n".join(part for part in (answer, record_text) if part),
                 "evidence": evidence, "conflict": True}
     missing, answer = draft["no_evidence"], draft["text"]
     if not missing and draft.get("rest"):
@@ -112,14 +169,22 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
         answer += f"\n나머지는 자료에서 찾지 못했어요{gaps and f'({gaps})'}. 원에 한 번 더 확인해 주세요."
     if missing or not draft["check_result"]["passed"]:
         if writer.failed or checker.failed:
+            if record_text:
+                return {"answer": f"{record_text}\n\n자료는 지금 확인하지 못했어요. 잠시 뒤 다시 물어봐 주세요.",
+                        "evidence": [], "conflict": False}
             raise ApiError(503, "UPSTREAM_UNAVAILABLE")
         if not missing and evidence and answer.strip():
             # 자료를 찾아 답까지 썼는데 검사만 못 넘었어요. "못 찾았어요"라고 하지 않고 답과 근거를 표시와 함께 보여 줘요.
-            return {"answer": f"{answer}\n\n{UNCHECKED_NOTE}", "evidence": evidence, "conflict": False}
+            return {"answer": "\n\n".join(part for part in (answer, record_text, UNCHECKED_NOTE) if part),
+                    "evidence": evidence, "conflict": False}
         evidence = []
     if not evidence:
+        if record_text:
+            note = ("자료는 지금 확인하지 못했어요. 잠시 뒤 다시 물어봐 주세요."
+                    if writer.failed or checker.failed else "자료에서는 따로 찾은 내용이 없어요.")
+            return {"answer": f"{record_text}\n\n{note}", "evidence": [], "conflict": False}
         # 무엇을 찾아봤는지는 AI가 따로 적어 둔 글에만 있어요. 검사를 거치지 않은 글이라 받은함처럼 확인 전이라고 붙여요.
         note = mask_sensitive(str(draft.get("teacher_note") or "")).strip()
         answer = f"{NOT_FOUND}\n\n{note}\n\n{NOTE_LABEL}" if note else NOT_FOUND
-    return {"answer": answer,
+    return {"answer": "\n\n".join(part for part in (answer, record_text) if part),
             "evidence": evidence, "conflict": False}

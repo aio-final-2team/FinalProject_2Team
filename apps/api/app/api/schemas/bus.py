@@ -51,8 +51,15 @@ class RoutesOut(BaseModel):
     items: list[RouteOut]
 
 
+class BusWaitingStop(BaseModel):
+    """운행 전에 보여 주는 정류장 하나. 시각·좌표·정류장 ID·누가 타는지는 주지 않아요."""
+    name: str
+    mine: bool = Field(description="우리 아이가 타고 내리는 정류장")
+
+
 class BusInactive(BaseModel):
     running: Literal[False]
+    stops: list[BusWaitingStop] = Field(description="아이가 다음에 탈 운행의 순서대로 놓은 정류장. 타는 노선이 없으면 빈 목록")
 
 
 class BusLineStop(BaseModel):

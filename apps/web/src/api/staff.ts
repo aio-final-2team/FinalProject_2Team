@@ -17,12 +17,29 @@ export type CalendarItem = CalendarSource & {
   sources: CalendarSource[];
   conflict: boolean;
   conflict_dates: string[];
+  confirmed: boolean; /* 선생님·원장이 확인한 일정. 학부모에겐 이것만 온다 */
+  event_id: string | null;
+  closed: boolean; /* 확인한 원 쉬는 날(휴원·방학) */
 };
-export const useCalendar = (from: string, to: string) =>
-  useQuery({
-    queryKey: ["calendar", from, to],
-    queryFn: () => api<{ items: CalendarItem[] }>(`/api/v1/calendar?from=${from}&to=${to}`).then((r) => r.items),
+export type CalendarOut = { items: CalendarItem[]; closed_days: string[] };
+export const calendarQuery = (from: string, to: string) => ({
+  queryKey: ["calendar", from, to],
+  queryFn: () => api<CalendarOut>(`/api/v1/calendar?from=${from}&to=${to}`),
+});
+export const useCalendar = (from: string, to: string) => useQuery({ ...calendarQuery(from, to), select: (r: CalendarOut) => r.items });
+/** 선생님·원장이 자료를 보고 일정을 확인하거나(closed=쉬는 날) 확인을 취소한다 */
+export type EventIn = { document_id: string; title: string; date: string; end_date: string | null; closed: boolean };
+export function useConfirmEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { add: EventIn } | { remove: string }) => "add" in v
+      ? api("/api/v1/calendar/events", { method: "POST", body: JSON.stringify(v.add) })
+      : api(`/api/v1/calendar/events/${v.remove}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["calendar"] }),
   });
+}
+/** 원 쉬는 날(주말·휴원일·확인한 휴원·방학). 서버가 한 판단으로 정한다 */
+export const useClosedDays = (from: string, to: string, enabled = true) => useQuery({ ...calendarQuery(from, to), enabled, select: (r: CalendarOut) => new Set(r.closed_days) });
 
 /** 바쁜 시간(상담을 받을 수 없는 시간) 조회·등록·삭제 */
 export type BusyKind = "class" | "meeting" | "duty" | "off" | "other";

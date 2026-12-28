@@ -313,3 +313,30 @@ def test_expire_unanswered_care_only(client, parent, memory_backend):
     assert rows["pending"]["content"] == recent["content"] and rows["confirmed"]["content"] == CARE["content"]
     assert rows["discarded"]["content"] == "" and rows["discarded"]["structured"] == {}
     assert decide(client, parent, rows["discarded"]).status_code == 409
+
+
+def test_class_staff_receive_confirmed_care_notes_only(client, parent, teacher, teacher_other, director, memory_backend,
+                                                       monkeypatch):
+    if memory_backend == "db":
+        from app.modules.daily_notes import notes as db_notes
+        monkeypatch.setattr(backend, "notes", db_notes)
+    req = save(memory_backend, [dict(CARE, structured={"category": "알레르기"})])
+    child, path = str(req["child_id"]), f"/api/v1/classrooms/{seed.CHILDREN[0]['classroom_id']}/children"
+
+    def notes(headers):
+        response = client.get(path, headers=headers)
+        assert response.status_code == 200, response.text
+        return {row["id"]: row["care_notes"] for row in response.json()["items"]}
+
+    assert notes(teacher)[child] == []  # 보호자가 확인하기 전
+    memory_id = client.get("/api/v1/memories?kind=care_note", headers=parent).json()["items"][0]["id"]
+    client.post(f"/api/v1/memories/{memory_id}/confirm", headers=parent, json={"decision": "remember"})
+    for headers in (teacher, director):
+        found = notes(headers)
+        note, = found.pop(child)
+        assert (note["content"], note["category"]) == (CARE["content"], "알레르기") and note["confirmed_at"]
+        assert not any(found.values())
+    assert client.get(path, headers=teacher_other).status_code == 404
+    assert client.get(path, headers=parent).status_code == 403
+    client.delete(f"/api/v1/memories/{memory_id}", headers=parent)
+    assert notes(teacher)[child] == []

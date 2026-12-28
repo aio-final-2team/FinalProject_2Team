@@ -17,6 +17,7 @@ from app.modules.daily_notes import review
 def test_blank_uses_next_attendance_facts(monkeypatch, body, expected):
     rows = [dict(source="notice", document_id="notice", document_title="[TEST] 통신문", chunk_id=1, content=body)]
     monkeypatch.setattr(review.documents, "note_materials", lambda *_args, **_kwargs: rows)
+    monkeypatch.setattr(review.documents, "closed_spans", lambda *_args: [])
     class Scope:
         org_id = "org"
     lines, hold = review.supplies_lines(None, Scope(), date(2026, 11, 26), "")
@@ -29,6 +30,7 @@ def test_blank_drops_bold_marks_but_checks_dates_on_original_line(monkeypatch):
     body = "## 준비 안내\n**11/27(금) 공방** — __개인 물통__과 **이름 쓴 수건**을 보내 주세요."
     rows = [dict(source="notice", document_id="notice", document_title="[TEST] 통신문", chunk_id=1, content=body)]
     monkeypatch.setattr(review.documents, "note_materials", lambda *_args, **_kwargs: rows)
+    monkeypatch.setattr(review.documents, "closed_spans", lambda *_args: [])
 
     class Scope:
         org_id = "org"
