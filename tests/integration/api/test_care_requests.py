@@ -238,7 +238,8 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         return note, next(line for line in note["content"]["items"] if line["source"]["request_id"] == rid)
     original, line = note_line()
     assert line["key"] == kind and line["request_status"] == "received"
-    expected = "[TEST] 보호자가 적은 원문 2mL\n점심 뒤 1회" if kind == "medication" else "하늘이 보호자 인계 요청이 있었어요"
+    expected = ("투약 요청이 있어요. 정보를 확인해 주세요." if kind == "medication" else
+                "하늘이 보호자 인계 요청이 있었어요")
     assert line["value"] == expected
     before = line["value"]
     pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
