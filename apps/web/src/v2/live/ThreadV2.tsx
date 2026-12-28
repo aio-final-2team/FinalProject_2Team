@@ -1,6 +1,6 @@
 import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useAiAnswered, useRequest } from "@/api/requests";
 import { useCardsOf, useFollowups, useMyConsultation, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
@@ -15,8 +15,11 @@ import { EvidenceChips, type Evidence } from "./media";
 import { Facts, OnCard, OnSay, Fail, LoadFail, Who } from "./OnState";
 import { hm, mdText } from "./when";
 import { useToast } from "@/components/Toast";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { REASON_LABEL, useRuleDecision } from "@/api/memory";
 import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type SheetKind } from "./ThreadActions";
+
+const ReplyPhotos = lazy(() => import("./ReplyPhotos"));
 
 /**
  * 받은함 글 한 건(v2). 데이터는 카드 상세 API 그대로(card.draft.text·check_result·evidence·messages·timeline).
@@ -27,7 +30,7 @@ import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type She
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; passed_over?: boolean; next_card_id?: string | null };
-  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
+  request: { id?: string; type: string; status?: string; child_id?: string | null; classroom_id?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
@@ -168,6 +171,9 @@ export default function ThreadV2() {
   const [typing, setTyping] = useState(false);
   /* 12/23 상태별 행동: 이유 시트 */
   const [sheet, setSheet] = useState<SheetKind | null>(null);
+  /* 답장에 사진 붙이기: 고르는 시트와, 이 글에서 앨범으로 보낸 장수 */
+  const [photos, setPhotos] = useState(false);
+  const [album, setAlbum] = useState({ card: "", n: 0 });
   /* 아래 입력창 높이만큼 대화 아래 여백을 둔다(입력창이 글 길이로 늘어남) */
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(120);
@@ -546,6 +552,12 @@ export default function ThreadV2() {
           <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy || reviews.isLoading || mine.isLoading} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
         ) : (
           /* 12/22: 답장은 메신저처럼 아래 입력창에서. AI 초안이 미리 채워져 있고 바로 고쳐 보낸다 */
+          <>
+          {SHOW_OPTIONAL_FEATURES && d.request?.child_id && d.request.classroom_id && <div className="row" style={{ gap: 10 }}>
+            <button type="button" className="btn gray sm" style={{ flex: "none" }} onClick={() => setPhotos(true)}>사진 붙이기</button>
+            {album.card === cardId && <p className="fn num" role="status">사진 {album.n}장을 앨범에 보냈어요</p>}
+            {photos && <Suspense fallback={null}><ReplyPhotos cls={d.request.classroom_id} child={d.request.child_id} childName={child} onClose={() => setPhotos(false)} onSent={(n) => { setPhotos(false); setAlbum({ card: cardId, n }); }} /></Suspense>}
+          </div>}
           <div className={`composer${typing ? " on" : ""}`}>
             {originalDraft && <div className="row" style={{ gap: 8, marginBottom: 4 }}>
               {originalDraft && <span className="chip ai">{changed ? "AI 초안 · 고침" : "AI 초안"}</span>}
@@ -570,6 +582,7 @@ export default function ThreadV2() {
               : <button type="button" className={`b1 send${draft.trim() ? "" : " off"}`} disabled={!draft.trim() || busy} onMouseDown={(e) => e.preventDefault()} onClick={send}>{busy ? "보내는 중" : "보내기"}</button>}
             </div>
           </div>
+          </>
         )}
         {sendError && <Fail>{sendError}</Fail>}
       </div>
