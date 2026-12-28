@@ -14055,6 +14055,7 @@ components:
           - class_photo_published
           - join_approved
           - care_handled
+          - care_undone
           title: Kind
         title:
           type: string
