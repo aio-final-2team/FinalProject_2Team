@@ -152,7 +152,7 @@ def test_document_sweep_runs_event_check(seeded_db):
             SELECT status, seq FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id
         """), dict(id=str(doc["id"]))).one() == ("open", None)
     now = datetime.now(KST) + entry.INTERVAL
-    assert entry.sweep(now, "api") == 1
+    assert entry.sweep(now, "api")  # 같은 자료를 읽는 일도 함께 돈다
     with seeded_db.connect() as conn:
         check = conn.execute(text("""
             SELECT d.status, e.event_key, e.facts FROM event_checks e JOIN agent_dispatch d ON d.id=e.dispatch_id
