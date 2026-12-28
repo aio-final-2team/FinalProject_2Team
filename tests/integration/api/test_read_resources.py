@@ -208,7 +208,10 @@ def test_document_list_seed_pagination_sort_and_roles(client, teacher, director,
             expected = [d["id"] for d in data["items"]]
             assert ids == (list(reversed(expected)) if sort == "created_at" else expected)
             assert pages[-1]["items"] == []
-    err(client.get(BASE + "/documents", headers=parent), 403, "FORBIDDEN_ROLE")
+    # 학부모 목록은 통신문·식단표만 와요(범위는 test_calendar의 학부모 목록 시험).
+    parent_list = client.get(BASE + "/documents", headers=parent)
+    assert parent_list.status_code == 200, parent_list.text
+    assert all(d["doc_type"] in ("notice", "menu") for d in parent_list.json()["items"])
     err(client.get(BASE + "/documents"), 401, "UNAUTHENTICATED")
 
 

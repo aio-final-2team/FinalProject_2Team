@@ -64,6 +64,7 @@ const AllP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.
 const MeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.MeV2 })));
 const CareHistoryP2 = lazy(() => import("@/v2/parent/CareHistoryV2"));
 const ScheduleP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.ScheduleV2 })));
+const DocsP2 = lazy(() => import("@/v2/parent/DocsV2"));
 const NoticeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.NoticeV2 })));
 const AlertsP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AlertsV2 })));
 const BuddyP2 = lazy(() => import("@/v2/parent/BuddyV2"));
@@ -252,6 +253,7 @@ export const router = createBrowserRouter([
       { path: "notes/:date", element: <NoteP2 /> },
       { path: "all", element: <AllP2 /> },
       { path: "all/care-history", element: <CareHistoryP2 /> },
+      { path: "all/docs", element: <DocsP2 /> }, /* 12/28 가정통신문·식단표 목록 */
       { path: "all/me", element: <MeP2 /> },
       /* 12/24 QA: 계정·동의를 옛 틀(/account·/consents)로 열면 아래 탭에 '내 정보' 시트 버튼이 또 나와서, 학부모는 새 틀 안에서 연다 */
       { path: "all/account", element: <AccountPage /> },
