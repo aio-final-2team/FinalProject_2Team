@@ -5,7 +5,7 @@ import { api } from "@/api/client";
 import { useMyRequests, useRequest, type RequestSummary } from "@/api/requests";
 import { kstDate, kstDay } from "@/api/staff";
 import type { DailyNote, Child } from "@/domain/notes";
-import type { BusState } from "@/features/parent/ParentFeaturePages";
+import { childBus } from "@/api/bus";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { endOf, homeCardUntil } from "./consultTime";
 import buddyUrl from "@/assets/brand/motion/buddy-ring.svg?url";
@@ -51,7 +51,7 @@ export function useChild() {
 export function useBus(childId?: string) {
   return useQuery({
     queryKey: ["parent-bus", childId],
-    queryFn: () => api<BusState>(`/api/v1/children/${childId}/bus`),
+    queryFn: () => childBus(childId!),
     enabled: SHOW_OPTIONAL_FEATURES && !!childId,
     refetchInterval: 30_000,
     retry: false,
@@ -60,6 +60,8 @@ export function useBus(childId?: string) {
 
 export const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 export const md = (date: string) => { const [, m, d] = date.split("-").map(Number); return `${m}월 ${d}일`; };
+/** 받침이 있으면 '으로', 없거나 ㄹ이면 '로'. 끝의 괄호는 빼고 본다 */
+export const ro = (w: string) => { const s = w.replace(/\s*\([^)]*\)$/, ""); const c = s.charCodeAt(s.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
 export const isOpen = (r: RequestSummary) => r.status !== "completed" && r.status !== "rejected";
 /** 오늘이면 시각만, 아니면 날짜와 시각 */
 export const when = (iso: string) => (kstDay(iso) === kstDate(0) ? `오늘 ${hm(iso)}` : kstDay(iso) === kstDate(-1) ? `어제 ${hm(iso)}` : `${md(kstDay(iso))} ${hm(iso)}`);

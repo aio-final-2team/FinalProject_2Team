@@ -3,13 +3,14 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
 import { Back, Check, Chev } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
-import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus } from "@/api/memory";
+import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
-import { BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
+import { calendarQuery, useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
 import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
+import { TYPE_LABEL } from "@/api/requests";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
 import { ALLERGY_RE, dayLong, dayShort, Face, MealImg, thisWeek, useAllergyNames, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
@@ -139,7 +140,7 @@ export function MealsV2() {
 
 /* ── 원 일정: 달력(아이엠스쿨 학사일정처럼 일정 있는 날만 점) + 고른 날 목록. 데이터는 원 일정 API(63) ── */
 type CalSource = { document_id: string; document_title: string; location: string };
-type CalItem = CalSource & { date: string; end_date: string | null; title: string; conflict?: boolean; conflict_dates?: string[]; sources?: CalSource[] };
+type CalItem = CalSource & { date: string; end_date: string | null; title: string; conflict?: boolean; conflict_dates?: string[]; sources?: CalSource[]; confirmed?: boolean; event_id?: string | null; closed?: boolean };
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 const calendarName = (item: CalItem) => item.title.replace(/\s+/g, "");
 const comparisonDates = (item: CalItem) => [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
@@ -185,8 +186,10 @@ export function CalendarV2() {
   const [ym, setYm] = useState({ y: Number(firstDate.slice(0, 4)), m: Number(firstDate.slice(5, 7)) - 1 });
   const [sel, setSel] = useState(firstDate);
   const from = iso(ym.y, ym.m, 1), to = iso(ym.y, ym.m + 1, 0);
-  const q = useQuery({ queryKey: ["calendar", from, to], queryFn: () => api<{ items: CalItem[] }>(`/api/v1/calendar?from=${from}&to=${to}`).then((r) => r.items) });
-  const items = q.data ?? [];
+  const q = useQuery(calendarQuery(from, to));
+  const items: CalItem[] = q.data?.items ?? [];
+  const closedDays = new Set(q.data?.closed_days ?? []);
+  const confirm = useConfirmEvent();
   const on = (d: string) => items.filter((e) => e.date === d || (e.end_date && e.date <= d && d <= e.end_date));
   const lead = new Date(`${from}T00:00:00Z`).getUTCDay();
   const days = Number(to.slice(8));
@@ -197,7 +200,7 @@ export function CalendarV2() {
     .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
   return (
     <>
-      <Head title="원 일정" sub="가정통신문에서 찾은 날짜예요." />
+      <Head title="원 일정" sub="확인한 일정만 보호자에게 보여요." />
       <main className="main">
         {comparisons.size > 0 && (
           <Group title="먼저 확인할 일정">
@@ -221,7 +224,7 @@ export function CalendarV2() {
                 <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${dayLong(d)}${has ? `, 일정 ${on(d).length}개` : ""}${warn ? ", 날짜 다름" : ""}`} aria-pressed={isSel}
                   style={{ height: 44, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
                   <span className="num" style={{ width: 30, height: 30, borderRadius: 15, display: "grid", placeItems: "center", fontSize: 15, fontWeight: isSel || isToday ? 700 : 500,
-                    background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 ? "#D14343" : "var(--ink)" }}>{Number(d.slice(8))}</span>
+                    background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 || closedDays.has(d) ? "#D14343" : "var(--ink)" }}>{Number(d.slice(8))}</span>
                   <span style={{ width: 5, height: 5, borderRadius: 3, background: warn ? "var(--lav)" : has ? "var(--blue-fill)" : "transparent" }} />
                 </button>
               );
@@ -243,6 +246,22 @@ export function CalendarV2() {
                     </p>
                   </div>
                   {e.conflict && <span className="chip" style={{ background: "var(--lav-tint)", color: "var(--lav)" }}>날짜 다름</span>}
+                  {/* 12/24 원 일정 하나로: 확인한 일정만 보호자에게 간다. 후보는 '확인'(쉬는 날이면 '쉬는 날'), 확인한 것은 '취소' */}
+                  {e.confirmed ? (
+                    <div className="row" style={{ gap: 6 }}>
+                      <span className="chip">{e.closed ? "쉬는 날" : "확인함"}</span>
+                      <button type="button" className="btn gray sm" disabled={confirm.isPending} onClick={() => e.event_id && confirm.mutate({ remove: e.event_id })}>취소</button>
+                    </div>
+                  ) : (
+                    <div className="row" style={{ gap: 6 }}>
+                      {[false, true].map((closed) => (
+                        <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
+                          onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed } })}>
+                          {closed ? "쉬는 날" : "확인"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div></section>
@@ -250,10 +269,39 @@ export function CalendarV2() {
             !q.isLoading && <p className="cap">일정이 없어요</p>
           )}
         </Group>
+        <AddEvent date={sel} />
+        <EventError error={confirm.error} />
         {!q.isLoading && !q.isError && items.length === 0 && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
         {q.isError && <p className="cap">일정을 불러오지 못했어요</p>}
       </main>
     </>
+  );
+}
+
+/** 자료에 날짜 줄이 없어 후보로 안 뽑힌 행사(줄글 통신문)를, 고른 날에 자료를 골라 직접 확인해 더한다 */
+const EventError = ({ error }: { error: Error | null }) => error && (
+  <p role="alert" className="cap" style={{ color: "#B42318", fontWeight: 700 }}>{(error instanceof ApiError && error.message) || "일정을 저장하지 못했어요. 다시 눌러 주세요."}</p>
+);
+const FIELD = { height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" } as const;
+function AddEvent({ date }: { date: string }) {
+  const docs = (useDocuments().data ?? []).filter((d) => d.status === "active" && d.ingest_status === "succeeded");
+  const confirm = useConfirmEvent();
+  const [doc, setDoc] = useState(""), [title, setTitle] = useState(""), [closed, setClosed] = useState(false);
+  const ready = !!doc && !!title.trim() && !confirm.isPending;
+  const add = () => ready && confirm.mutate({ add: { document_id: doc, title: title.trim(), date, end_date: null, closed } }, { onSuccess: () => setTitle("") });
+  return (
+    <Group title={`${dayLong(date)}에 일정 더하기`}>
+      <section className="card" style={{ gap: 8 }}>
+        <select className="field" style={FIELD} aria-label="일정이 나온 자료" value={doc} onChange={(e) => setDoc(e.target.value)}>
+          <option value="">일정이 나온 자료를 골라 주세요</option>
+          {docs.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+        </select>
+        <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="예: 눈썰매 체험" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>
+        <button type="button" className={`btn${ready ? "" : " gray"}`} disabled={!ready} onClick={add}>확인하고 더하기</button>
+        <EventError error={confirm.error} />
+      </section>
+    </Group>
   );
 }
 
@@ -296,6 +344,9 @@ export function ConsentsV2() {
 }
 
 /* ── 내 AI 기억 = 말투 기억 (기존 MemoryPage). GET /memories, 지우기 DELETE /memories/{id} ── */
+/* 서버의 title은 승인한 답만 질문이고 나머지는 묶음 이름("말투"·"선호")이라, 기억한 말은 content예요.
+   보호자 이유 글이 없는 거절은 content가 코드 글이라 위의 이유 이름만 보여요 */
+const memoryText = (i: Memory) => (i.kind === "saved_answer" ? i.title ?? i.content : i.content === `거절 이유: ${i.reason_code}` ? "" : i.content);
 const mdKst = (iso: string) => { const k = new Date(Date.parse(iso) + 9 * 3600_000); return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일`; };
 export function MemoryV2() {
   const q = useMemories();
@@ -316,7 +367,7 @@ export function MemoryV2() {
             <section className="card flush"><div className="list">
               {items.filter((i) => (KIND_LABEL[i.kind] ?? "기억") === k).map((i) => (
                 <div key={String(i.id)} className="li">
-                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}<p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{i.title ?? i.content}</p><p className="m num">{mdKst(i.created_at)}{i.kind === "saved_answer" && statusOf(i) ? ` · ${statusOf(i) === "off" ? "꺼짐" : "쓰는 중"}` : i.kind === "rule" && statusOf(i) ? ` · ${statusOf(i) === "active" ? "켜짐" : "꺼짐"}` : ""}</p></div>
+                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}{memoryText(i) && <p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{memoryText(i)}</p>}<p className="m num">{mdKst(i.created_at)}{i.kind === "saved_answer" && statusOf(i) ? ` · ${statusOf(i) === "off" ? "꺼짐" : "쓰는 중"}` : i.kind === "rule" && statusOf(i) ? ` · ${statusOf(i) === "active" ? "켜짐" : "꺼짐"}` : ""}</p></div>
                   {i.kind === "saved_answer" && (
                     <button type="button" className="btn gray sm" disabled={savedAnswer.isPending} onClick={() => { const next = statusOf(i) === "off" ? "active" : "off"; savedAnswer.mutate({ id: String(i.id), status: next }, { onSuccess: () => say(next === "off" ? "껐어요" : "켰어요"), onError: () => say("바꾸지 못했어요") }); }}>{statusOf(i) === "off" ? "켜기" : "끄기"}</button>
                   )}
@@ -421,6 +472,9 @@ export function notificationPath(n: Notification) {
   if (n.subject_type === "card" && n.subject_id) return `/teacher/inbox/${n.subject_id}`;
   return "/teacher/inbox";
 }
+/* 12/24 QA: "새 카드가 왔어요"만 줄줄이 떠서 무슨 일인지 몰랐다. 어느 아이·무슨 종류·보호자 글 첫 줄을 같이 보인다(폰 푸시 글은 그대로 고정) */
+const about = (n: Notification) =>
+  [n.child_name, n.request_type && TYPE_LABEL[n.request_type], n.request_title && `“${n.request_title}”`].filter(Boolean).join(" · ");
 export function NotificationsV2() {
   const q = useNotifications();
   const read = useReadNotification();
@@ -434,7 +488,7 @@ export function NotificationsV2() {
   usePushOpen(q, open);
   return (
     <>
-      <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />
+      <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 미루는 시간</Link>} />
       <main className="main">
         {q.isError && <p className="cap">알림을 불러오지 못했어요</p>}
         {items.length > 0 && (
@@ -442,7 +496,7 @@ export function NotificationsV2() {
             {items.map((i) => (
               <button key={i.id} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => open(i)}>
                 <span style={{ width: 8, height: 8, borderRadius: 4, background: i.read_at ? "transparent" : "var(--blue-fill)", flex: "none" }} />
-                <div className="f1"><p className="t" style={{ fontWeight: i.read_at ? 500 : 700 }}>{i.title}</p>{i.body && <p className="m">{i.body}</p>}</div>
+                <div className="f1"><p className="t" style={{ fontWeight: i.read_at ? 500 : 700 }}>{i.title}</p>{about(i) && <p className="m">{about(i)}</p>}{i.body && <p className="m">{i.body}</p>}</div>
                 <span className="cap num">{kstHm(i.deliver_after)}</span>
               </button>
             ))}
@@ -454,7 +508,7 @@ export function NotificationsV2() {
   );
 }
 
-/* ── 알림 받는 시간 (기존 NotifySettingsPage). GET·PATCH /me/notification-settings ── */
+/* ── 알림 미루는 시간 (기존 NotifySettingsPage). GET·PATCH /me/notification-settings ── */
 export function NotifySettingsV2() {
   const q = useNotificationSettings();
   const save = useSaveNotificationSettings();
@@ -466,10 +520,10 @@ export function NotifySettingsV2() {
   const half = (s === "") !== (e === "");
   return (
     <>
-      <Head title="알림 받는 시간" back="알림" to="/teacher/notifications" />
+      <Head title="알림 미루는 시간" back="알림" to="/teacher/notifications" />
       <main className="main">
         <section className="card">
-          <div className="sh"><h2>알림을 미룰 시간</h2></div>
+          <div className="sh"><h2>이 시간에는 알림을 미뤄요</h2></div>
           <div className="row" style={{ gap: 8 }}>
             <label className="f1"><span className="cap">시작</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={s} onChange={(x) => setS(x.target.value)} /></label>
             <label className="f1"><span className="cap">끝</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={e} onChange={(x) => setE(x.target.value)} /></label>
@@ -499,7 +553,7 @@ export function MeV2() {
           <div className="row" style={{ gap: 12 }}><span className="av" style={{ width: 48, height: 48, fontSize: 18 }}>{(user?.display_name ?? "선생님")[0]}</span><div className="f1"><p className="hl">{user?.display_name ?? "선생님"}</p><p className="fn">선생님</p></div></div>
         </section>
         <section className="card flush"><div className="list">
-          <Row t="알림 받는 시간" m={quiet?.quiet_start && quiet.quiet_end ? `${quiet.quiet_start} ~ ${quiet.quiet_end} · 아이 안전 알림은 바로 와요` : "정한 시간이 없어요"} to="/teacher/notify-settings" />
+          <Row t="알림 미루는 시간" m={quiet?.quiet_start && quiet.quiet_end ? `${quiet.quiet_start} ~ ${quiet.quiet_end} · 아이 안전 알림은 바로 와요` : "정한 시간이 없어요"} to="/teacher/notify-settings" />
           <Row t="계정 관리" m="소속 · 카카오 연결 · 탈퇴" to="/account" />
         </div></section>
         <button type="button" className="btn gray" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>

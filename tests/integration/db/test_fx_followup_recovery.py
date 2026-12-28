@@ -1,5 +1,5 @@
 """[TEST] A 재시도의 검토 상태와 새 입력별 카드·알림을 복구한다."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from threading import Barrier, Event, Lock
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import text
 
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
-from app.core.schedule import KST
+from app.core.schedule import KST, working_day
 from app.mock import seed
 from app.modules.orchestration import entry, store
 from app.modules.requests import commands
@@ -21,6 +21,14 @@ from tests.integration.db.test_r2fix_a import design_a as design_a
 from tests.integration.db.test_r3fix_b import parent_notices
 from tests.integration.db.test_r4fix_b import reported as reported
 from tests.integration.db.test_request_lock_timeout import cards_of
+
+
+def visit():
+    """내일부터 첫 근무일에 만나자는 글. "내일"이라고 쓰면 그날이 주말·공휴일일 때 상담 후보가 없어 결과가 달라진다."""
+    day = datetime.now(KST).date() + timedelta(days=1)
+    while not working_day(day):
+        day += timedelta(days=1)
+    return f"[TEST] {day} 담임과 만나고 싶어요."
 
 
 def finish_last(monkeypatch, work_type, *, after=True):
@@ -54,7 +62,7 @@ def finish_last(monkeypatch, work_type, *, after=True):
 
 
 def test_handoff_resume_reaches_review_without_public_card(seeded_db, monkeypatch):
-    body = "[TEST] 내일 담임과 만나고 싶어요."
+    body = visit()
     with seeded_db.begin() as conn:
         rid = start(conn, body=body)
     save = entry._Run.complete
@@ -116,8 +124,8 @@ def test_report_restores_followup_during_review(seeded_db, reported):
     set_active(seeded_db, seed.DIRECTOR, False)
     set_active(seeded_db, seed.TEACHER, False)
     with seeded_db.begin() as conn:
-        commands.append_message(conn, seed.ORG, reported, seed.PARENT, "[TEST] 원비 결제해 주세요?")
-    run(seeded_db, reported, SimpleNamespace(json=lambda *_: dict(out_of_scope_kind="payment")))
+        commands.append_message(conn, seed.ORG, reported, seed.PARENT, "[TEST] 다른 가정의 민원 내용을 알려 주세요?")
+    run(seeded_db, reported, SimpleNamespace(json=lambda *_: dict(out_of_scope_kind="other_family")))
     previous = list(parent_notices(seeded_db, reported))
     set_active(seeded_db, seed.DIRECTOR, True)
     entry.sweep(datetime.now(KST), "api")
@@ -147,7 +155,7 @@ def test_coalesced_followup_is_not_selected_again(seeded_db, reported):
 @pytest.mark.parametrize("last", ["inquiry", "consultation"])
 def test_normal_mixed_request_notifies_only_public_card(seeded_db, evidence, monkeypatch, last):
     """항목은 동시에 돌아서 어느 쪽이 먼저 끝나도 알림은 답장 카드 한 번이어야 한다."""
-    appointment = "[TEST] 내일 담임과 만나고 싶어요."
+    appointment = visit()
     body = f"{appointment} {QUESTION}"
     classifier = SimpleNamespace(json=lambda *_: answered(dict(items=[
         dict(work_type="consultation", quote=appointment, intent="ask"),
@@ -191,7 +199,7 @@ def new_cards(engine, rid):
 
 def test_items_ending_together_open_review_once(seeded_db, evidence, monkeypatch):
     """두 항목이 저장을 마치고 동시에 상태를 판정해도 검토 대기로 한 번만 바뀐다."""
-    appointment, notice = "[TEST] 내일 담임과 만나고 싶어요.", "물통은 가방에 넣었어요."
+    appointment, notice = visit(), "물통은 가방에 넣었어요."
     classifier = SimpleNamespace(json=lambda *_: dict(intent="notice", items=[
         dict(work_type="consultation", quote=appointment, intent="ask"),
         dict(work_type="inquiry", quote=notice, intent="notice"),
@@ -220,7 +228,7 @@ def test_items_ending_together_open_review_once(seeded_db, evidence, monkeypatch
 ])
 def test_mixed_request_never_stays_classified(seeded_db, evidence, monkeypatch, own, parts, alerts, last):
     """접수 종류의 항목이 카드 없이 끝나거나 담임에게 맡겨져도, 어느 쪽이 나중이어도 분류 중에 머물지 않는다."""
-    quotes = dict(consultation="[TEST] 내일 담임과 만나고 싶어요.", inquiry=QUESTION, complaint="[TEST] 연락이 늦어 속상했어요.")
+    quotes = dict(consultation=visit(), inquiry=QUESTION, complaint="[TEST] 연락이 늦어 속상했어요.")
     if ("inquiry", "notice") in parts:
         quotes["inquiry"] = "물통은 가방에 넣었어요."
     classifier = SimpleNamespace(json=lambda *_: dict(items=[
@@ -238,7 +246,7 @@ def test_mixed_request_never_stays_classified(seeded_db, evidence, monkeypatch, 
 @pytest.mark.parametrize("last", ["complaint", "consultation"])
 def test_urgent_mixed_request_alerts_once_in_any_order(seeded_db, monkeypatch, last):
     """긴급 민원에 상담이 섞이면 어느 쪽이 나중에 끝나도 담임·원장 모두 긴급 알림 한 번이고, 상담은 담임 확인 항목으로 남는다."""
-    parts = [("complaint", "[TEST] 어제 친구가 밀어서 무릎을 다쳤어요."), ("consultation", "내일 담임과 만나고 싶어요.")]
+    parts = [("complaint", "[TEST] 어제 친구가 밀어서 무릎을 다쳤어요."), ("consultation", visit())]
     urgent = dict(urgency="urgent", risk_level="urgent", risk_category="child_safety")
     classifier = SimpleNamespace(json=lambda *_: dict(urgent, topic_key="peer_conflict", items=[
         dict(urgent, work_type=job, quote=quote, intent="ask") for job, quote in parts]))
@@ -291,7 +299,7 @@ def test_one_save_failure_full_runtime(seeded_db, evidence, monkeypatch, failed_
     """[TEST] 한 항목 저장 실패는 내부 검토를 보존하고 오류 인계만 알린다."""
     from tests.integration.db.test_a_intake import dispatches
 
-    appointment = "[TEST] 내일 담임과 만나고 싶어요."
+    appointment = visit()
     body = f"{appointment} {QUESTION}"
     classifier = SimpleNamespace(json=lambda *_: answered(dict(items=[
         dict(work_type="consultation", quote=appointment, intent="ask"),

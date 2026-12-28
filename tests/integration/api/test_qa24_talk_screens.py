@@ -418,6 +418,46 @@ def test_later_video_consult_says_which_day_it_opens(thread):
     page.get_by_text("3일 남았어요", exact=True).wait_for()
 
 
+def test_consult_card_shows_what_came_before(thread):
+    """상담 카드만 봐도 앞 신청 글·취소 이유, 시간을 바꾼 이유와 원래 시간, '맞는 시간 없음'으로 적은 글이 보인다(12/24 QA)."""
+    data = card(kind="consult_slots")
+    data["request"].update(type="consultation", status="needs_info")
+    moved = dict(id=2, booking_id=str(uuid4()), period=dict(start="2026-12-29T16:00:00+09:00", end="2026-12-29T16:30:00+09:00"), mode="in_person",
+                 reason="[TEST] 그날 회식이 잡혀서요", cancelled_by="parent", cancelled_at=AT.format(1), rescheduled=True)
+    ended = dict(moved, id=1, reason="[TEST] 개학 뒤 다시 잡고 싶어요", cancelled_by="teacher", rescheduled=False)
+    data.update(cancellations=[moved], parent_wish=dict(text="[TEST] 수요일 4시요 그때밖에 안돼요", at=AT.format(2)),
+                previous_request=dict(id=str(uuid4()), type="consultation", body="[TEST] 아이가 친구랑 자꾸 싸워요", created_at=AT.format(0),
+                                      cancellations=[ended]))
+    page = thread(data)
+    box = page.get_by_label("지금까지 상담 이야기")
+    box.wait_for()
+    text = box.inner_text()
+    for words in ("앞서 신청한 상담 · 12월 18일 (금)", "“[TEST] 아이가 친구랑 자꾸 싸워요”", "선생님이 취소했어요 · 원래 12월 29일 (화) 16:00~16:30 · 이유: [TEST] 개학 뒤 다시 잡고 싶어요",
+                  "보호자가 시간을 바꾸기로 했어요", "원래 12월 29일 (화) 16:00~16:30 · 이유: [TEST] 그날 회식이 잡혀서요",
+                  "보호자가 맞는 시간이 없다고 했어요 · 15:02", "“[TEST] 수요일 4시요 그때밖에 안돼요”"):
+        assert words in text, (words, text)
+    page = thread(card())
+    page.get_by_text("[TEST] 문의").first.wait_for()
+    assert not page.get_by_label("지금까지 상담 이야기").count()
+
+
+def test_teacher_can_reschedule_instead_of_cancelling(thread):
+    """선생님도 확정 상담을 취소만 하지 않고 '시간 다시 잡기'로 보호자에게 새 후보를 보낼 수 있다. 이유는 비어 있고 꼭 써야 한다."""
+    page = thread(card(), "/teacher/checks")
+    rid, bid, detail, note = consult(None, start=24 * 60, end=24 * 60 + 30)
+    page.route(f"**/consultations/{bid}/cancel", lambda r: r.fulfill(
+        json=dict(booking=dict(id=bid, status="cancelled"), request=dict(id=rid, status="needs_info", status_label="시간 다시 고르는 중"))))
+    open_consult(page, rid, bid, detail, note)
+    page.get_by_role("button", name="시간 다시 잡기").click()
+    page.get_by_text("시간을 다시 잡을까요?").wait_for()
+    box = page.locator("textarea")
+    assert box.input_value() == ""
+    box.fill("[TEST] 개학 뒤 편하신 시간으로 다시 잡고 싶어요")
+    with page.expect_request(f"**/consultations/{bid}/cancel") as sent:
+        page.get_by_role("button", name="다시 잡기", exact=True).click()
+    assert sent.value.post_data_json == {"reason": "[TEST] 개학 뒤 편하신 시간으로 다시 잡고 싶어요", "reschedule": True}
+
+
 @pytest.mark.parametrize("mode,shown", [("video", "화상 · 보호자가 화상으로 신청했어요"), (None, "햇살방 · 대면")])
 def test_parent_chosen_consult_mode_shows_before_booking(thread, mode, shown):
     """보호자가 화상으로 신청했으면 확정 전 시간 줄에 '화상'이 보인다(확정하면 서버가 신청한 방식으로 잡는다)"""
@@ -427,3 +467,21 @@ def test_parent_chosen_consult_mode_shows_before_booking(thread, mode, shown):
                                                        chosen_at=AT.format(0), hold_expires_at=AT.format(1))])
     page = thread(data)
     page.get_by_role("radiogroup", name="보호자가 고른 시간").get_by_text(shown, exact=True).wait_for()
+
+
+def test_teacher_alerts_say_which_child_and_which_letter(thread):
+    """선생님 알림이 "새 카드가 왔어요"만 줄줄이 뜨던 것: 줄마다 아이·종류·보호자 글 첫 줄이 보인다(12/24 QA)."""
+    page = thread(card(), "/teacher/checks")
+    row = dict(kind="new_card", title="새 카드가 왔어요", body=None, subject_type=None, subject_id=None, read_at=None,
+               deliver_after=AT.format(0))
+    page.route(re.compile(r"/api/v1/notifications\?"), lambda r: r.fulfill(json={"total": 3, "items": [
+        dict(row, id=1, request_id=str(uuid4()), child_name="하늘", request_type="inquiry", request_title="[TEST] 내일 준비물이 뭐예요"),
+        dict(row, id=2, request_id=str(uuid4()), child_name="바다", request_type="medication", request_title="[TEST] 감기약 5ml 부탁드려요"),
+        dict(row, id=3, kind="reassigned", title="요청이 배정됐어요", request_id=None, child_name=None, request_type=None, request_title=None)]}))
+    page.goto("http://localhost/teacher/notifications")
+    rows = page.get_by_role("button", name=re.compile("새 카드가 왔어요|요청이 배정됐어요"))
+    rows.first.wait_for()
+    texts = [rows.nth(i).inner_text() for i in range(rows.count())]
+    assert "하늘 · 문의 · “[TEST] 내일 준비물이 뭐예요”" in texts[0], texts
+    assert "바다 · 투약 · “[TEST] 감기약 5ml 부탁드려요”" in texts[1], texts
+    assert "·" not in texts[2].split("\n")[0], texts

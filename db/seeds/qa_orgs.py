@@ -29,24 +29,24 @@ from db.seeds.photos import seed_photos
 # FK 자식부터. 요청의 source_note_id 때문에 requests를 daily_notes보다 먼저 지워요.
 # A 배정·검토(0036·0037)는 원 안의 작업 기록이라 지우기만 하고 복제하지 않아요.
 DELETE_ORDER = tuple("ai_eval_scores ai_runs access_logs daily_note_sent_versions daily_note_revisions "
-                     "agent_holds agent_reviews event_checks agent_dispatch join_requests invites bus_run_alerts bus_positions bus_runs bus_stop_children bus_stops bus_routes "
+                     "agent_holds agent_reviews event_checks agent_dispatch join_requests invites bus_run_alerts bus_positions bus_runs bus_schedules bus_stop_children bus_stops bus_routes "
                      "class_missed_reads class_meetup_rsvps class_meetup_slots class_meetups "
                      "saved_answer_sources saved_answers notifications events approvals card_evidence "
                      "consultation_notes consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
                      "daily_notes daily_note_inputs daily_records growth_videos feed_likes feed_comments "
                      "face_gallery class_photo_faces class_photos "
                      "feed_photo_children feed_photos feed_posts meal_photos "
-                     "document_classrooms document_chunk_audiences document_chunks documents staff_busy_blocks rooms child_guardians children "
+                     "org_events document_classrooms document_chunk_audiences document_chunks documents staff_busy_blocks rooms child_guardians children "
                      "classroom_staff user_consents user_settings refresh_tokens push_devices users classrooms".split())
 # 원을 지운 기록(purged_orgs)은 원이 사라진 뒤에도 남는 장부라 지우기 목록에 넣지 않아요.
 KEPT_TABLES = ("purged_orgs",)
 INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings classroom_staff children "
-                     "child_guardians rooms staff_busy_blocks documents document_chunks document_classrooms requests "
+                     "child_guardians rooms staff_busy_blocks documents document_chunks document_classrooms org_events requests "
                      "request_messages cards card_evidence approvals consultation_slots consultation_bookings consultation_notes memories "
                      "memory_rules saved_answers saved_answer_sources daily_note_inputs daily_notes daily_records "
                      "events notifications feed_posts feed_photos feed_photo_children meal_photos growth_videos feed_likes feed_comments "
                      "class_photos class_photo_faces face_gallery "
-                     "bus_routes bus_stops bus_stop_children bus_runs bus_positions bus_run_alerts "
+                     "bus_routes bus_stops bus_stop_children bus_schedules bus_runs bus_positions bus_run_alerts "
                      "class_meetups class_meetup_slots class_meetup_rsvps class_missed_reads invites join_requests".split())
 
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")

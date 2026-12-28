@@ -169,16 +169,20 @@ def request_received(connection, req, event):
             LATE_NOTE_REQUEST_NOTICE, dedupe_key=f"late_note_request:{req['id']}:{card['id']}", subject_id=note["id"])
 
 
-def classroom_children(user, classroom_id, *, connection=None):
+def classroom_children(user, classroom_id, *, connection=None, care=False):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
         scope.classroom_in_scope(user, classroom_id, connection=connection)
         items = connection.execute(text("""
             SELECT id, display_name, classroom_id, birth_date, profile_photo_path FROM children
             WHERE org_id=:org AND classroom_id=:class ORDER BY display_name, id
         """), {"org": user.org_id, "class": classroom_id}).mappings().all()
+        notes = {}
+        if care:  # 돌봄 메모는 화면 응답에만 실어요. 알림장을 만드는 길(AI)은 부르지 않아요
+            from app.modules.memories.memories import classroom_care_notes
+            notes = classroom_care_notes(connection, user.org_id, [row["id"] for row in items])
     return {"items": [{"id": row["id"], "display_name": row["display_name"], "classroom_id": row["classroom_id"],
                        "profile_photo": profile_view(row["id"], row["profile_photo_path"]),
-                       "birth_date": row["birth_date"]} for row in items]}
+                       "birth_date": row["birth_date"], "care_notes": notes.get(row["id"], [])} for row in items]}
 
 
 def draft_view(entry):
@@ -589,15 +593,11 @@ def send(user, body):
 
 
 def revision(user, review_id):
-    """정정 제안에만 쓰는 본문. 지워진 관찰과 취소된 돌봄이 남지 않게 열 때 다시 읽는다."""
-    from agents.graphs.daily_note import care_lines
-    from app.core.care import care_view
-    from app.modules.daily_records.records import with_record_memos
-
+    """보낸 본문을 보존하고 새 활동만 오늘 하루 줄에 덧붙인다."""
     require_complete(user)
     with transaction() as conn:
         row = conn.execute(text("""
-            SELECT i.org_id,i.classroom_id,n.child_id,n.note_date,n.version,n.id,v.activities
+            SELECT i.org_id,i.classroom_id,n.child_id,n.version,n.id,n.content,v.activities
             FROM daily_note_revisions v JOIN agent_reviews r ON r.id=v.review_id AND r.org_id=v.org_id
             JOIN daily_notes n ON n.id=r.daily_note_id AND n.org_id=r.org_id AND n.child_id=r.child_id
             JOIN daily_note_inputs i ON i.id=n.input_id AND i.org_id=n.org_id
@@ -607,13 +607,12 @@ def revision(user, review_id):
         if not row:
             raise ApiError(404, "NOT_FOUND")
         target = review.close_scope(conn, user, row["classroom_id"], row["child_id"])
-        source = {"type": "teacher_input"}
-        items = [dict(key="day", label="오늘 하루", value=row["activities"], source=source)]
-        memo = with_record_memos(conn, row, {}).get(str(target.child_id), "")
-        if memo.strip():
-            items.append(dict(key="child", label="아이 메모", value=memo, source=source))
-        items.extend(care_lines([dict(request_id=str(r["id"]), type=r["type"], text=r["body"],
-                                      care=care_view(r["care_history"], r["type"], r["care_detail"]))
-                                 for r in care_requests(conn, target, row["note_date"])]))
+        items = [dict(line) for line in row["content"]["items"]]
+        day = next((line for line in items if line["key"] == "day"), None)
+        if day:
+            day["value"] += "\n" + row["activities"]
+        else:
+            items.insert(0, dict(key="day", label="오늘 하루", value=row["activities"],
+                                 source={"type": "teacher_input"}))
         validate_content({"items": items})
         return dict(daily_note_id=row["id"], version=row["version"], content={"items": items})

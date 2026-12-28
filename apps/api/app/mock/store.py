@@ -218,6 +218,7 @@ class _State:
         self.notifications: dict[int, Notification] = {}
         self.documents: dict[UUID, Document] = {}
         self.document_classrooms: dict[UUID, list[UUID]] = {}
+        self.org_events: dict[UUID, dict] = {}  # 선생님·원장이 확인한 원 일정
         self.chunks: dict[int, Chunk] = {}
         self.evidence: list[Evidence] = []
         self.rules: dict[UUID, Rule] = {}
@@ -325,17 +326,28 @@ def director_of(org_id: UUID) -> UUID | None:
     return next((u.id for u in _state.users.values() if u.org_id == org_id and u.role == "director"), None)
 
 
+def request_visible(user, req) -> bool:
+    """지금 이 요청을 볼 수 있는지만 봐요(DB의 scope.request_visible과 같은 판정)."""
+    if user.role == "parent":
+        return req.requester_id == user.id
+    return user.role != "teacher" or req.classroom_id in classroom_ids_of(user.id) or any(
+        c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
+
+
+def child_visible(user, child) -> bool:
+    """지금 이 아이를 볼 수 있는지만 봐요(DB의 scope.child_visible과 같은 판정)."""
+    if user.role == "parent":
+        return user.id in child.guardian_ids
+    return user.role != "teacher" or child.classroom_id in classroom_ids_of(user.id)
+
+
 def request_in_scope(user, request_id: UUID) -> Request:
     """범위 밖이면 있는지도 알리지 않고 404(API 설계 문서 4.2)."""
     req = _state.requests.get(request_id)
     if req is None or req.org_id != user.org_id:
-        deny(user, req=req if req and req.org_id == user.org_id else None)
-    if user.role == "parent" and req.requester_id != user.id:
-        deny(user, req=req if req and req.org_id == user.org_id else None)
-    if user.role == "teacher":
-        reassigned = any(c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
-        if req.classroom_id not in classroom_ids_of(user.id) and not reassigned:
-            deny(user, req=req if req and req.org_id == user.org_id else None)
+        deny(user)
+    if not request_visible(user, req):
+        deny(user, req=req)
     expire(req.id)
     return req
 
@@ -448,7 +460,7 @@ def _mock_proposal(req: Request) -> dict:
 
 
 def _classify(req: Request, correction: list[Message] | None = None) -> dict:
-    from app.modules.requests.supervisor import Dialogue, validate_proposal, with_consultation
+    from app.modules.requests.supervisor import Dialogue, fee_to_director, validate_proposal, with_consultation
 
     source = replace(req, body=Dialogue([vars(m) for m in correction])) if correction else req
     proposal = _mock_proposal(source)
@@ -482,6 +494,8 @@ def _classify(req: Request, correction: list[Message] | None = None) -> dict:
             _state.agent_reviews[key]["evidence_span"] = span
     else:
         fields = validate_proposal(req.type, source.body, proposal)
+        if req.started_design == "a":
+            fields = fee_to_director(req.type, fields)
     for key in ("topic_key", "urgency", "risk_level", "risk_category", "intent"):
         setattr(req, key, fields.get(key))
     return fields
@@ -519,6 +533,28 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
                        trace_id=trace_id)
     if req.started_design == "a":
         from agents.compare.holds import classification
+        if fields.get("by_hand") == "fee":
+            director = director_of(req.org_id)
+            card = _new_card(req, "reply_draft", director,
+                             {"text": "", "reason": "원비·환불 글이라 원장님이 직접 답해 주세요."})
+            add_event(req, "drafted", card=card, actor_type="agent", agent_name="supervisor", trace_id=trace_id)
+            if director:
+                _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
+                                               sender_id=None, body="원비·환불 문의는 원장님이 직접 답해 드릴게요."))
+                add_event(req, "checked", actor_type="agent", agent_name="supervisor", trace_id=trace_id,
+                          scope_notice_kind="fee", message_id=_state.messages[-1].id)
+            set_request_status(req, "awaiting_review", action="checked", card=card, actor_type="agent",
+                               agent_name="supervisor", trace_id=trace_id)
+            return card
+        if fields.get("fee_report") and director_of(req.org_id):
+            director = director_of(req.org_id)
+            report = _new_card(req, "director_report", director,
+                               {"summary": "원비·환불 문의가 함께 있어 원장님 확인이 필요해요."})
+            add_event(req, "escalated", card=report, actor_type="agent", agent_name="supervisor", reason="fee_report")
+            _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
+                                           sender_id=None, body="원비·환불 문의는 원장님께 전해 드렸어요."))
+            add_event(req, "checked", actor_type="agent", agent_name="supervisor", trace_id=trace_id,
+                      scope_notice_kind="fee", message_id=_state.messages[-1].id)
         stop = classification(fields)
         notice = fields["out_of_scope_kind"] if stop and stop.code == "H7" else None
         if notice:

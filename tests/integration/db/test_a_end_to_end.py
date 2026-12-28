@@ -73,8 +73,8 @@ def check(engine, rid, design, finished, notice=None):
 
 
 @pytest.mark.parametrize("kind,body,notice", [
-    ("inquiry", "준비물이 궁금해요", None), ("inquiry", "원비 결제해 주세요.", "payment"),
-    ("consultation", "옆 반 선생님과 상담하고 싶어요.", "other_teacher")], ids=["normal", "payment", "other_teacher"])
+    ("inquiry", "준비물이 궁금해요", None), ("inquiry", "다른 가정의 민원 내용을 알려 주세요.", "other_family"),
+    ("consultation", "옆 반 선생님과 상담하고 싶어요.", "other_teacher")], ids=["normal", "other_family", "other_teacher"])
 def test_a_legacy_a_pending_requests(seeded_db, monkeypatch, kind, body, notice):
     legacy = Mock(wraps=runner._start_agent)
     monkeypatch.setattr(runner, "_start_agent", legacy)

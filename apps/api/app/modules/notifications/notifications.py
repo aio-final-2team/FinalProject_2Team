@@ -261,10 +261,10 @@ def notify_event(connection, event, req, card):
 
 # 예약 뒤에 담임이 바뀌어도 발송·목록·읽음에서 같은 반 범위를 확인한다.
 # 아이가 둘 이상인 집에서 어느 아이 소식인지 앱 안 목록에만 보여 줘요. 폰 푸시 글에는 넣지 않아요(push.py).
-CHILD_NAME = """(SELECT c.display_name FROM children c WHERE c.org_id=n.org_id AND c.id=coalesce(
+CHILD_ID = """coalesce(
     (SELECT r.child_id FROM requests r WHERE (r.id,r.org_id)=(n.request_id,n.org_id)),
     (SELECT d.child_id FROM daily_notes d WHERE n.subject_type='daily_note' AND (d.id,d.org_id)=(n.subject_id,n.org_id)),
-    CASE WHEN n.subject_type='child' THEN n.subject_id END))"""
+    CASE WHEN n.subject_type='child' THEN n.subject_id END)"""
 CALENDAR_ACCESS = """(n.dedupe_key NOT LIKE 'calendar:%' OR EXISTS (
     SELECT 1 FROM users t LEFT JOIN classroom_staff s ON (s.org_id,s.user_id)=(t.org_id,t.id)
       AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE) AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)
@@ -274,17 +274,33 @@ CALENDAR_ACCESS = """(n.dedupe_key NOT LIKE 'calendar:%' OR EXISTS (
 
 def listing(user, page, size, sort):
     from app.core.db import transaction
+    from app.core import scope
+    from app.modules.requests.ports import get_requests
     with transaction() as connection:
         # 발송·재시도 상태와 별개로 노출은 기존 계약의 deliver_after를 기준으로 해요.
         rows = [dict(row) for row in connection.execute(text(f'''
-            SELECT n.*,{CHILD_NAME} AS child_name FROM notifications n
+            SELECT n.*,{CHILD_ID} AS child_id FROM notifications n
             WHERE n.org_id=:org AND n.recipient_id=:user AND n.deliver_after<=now()
               AND {CALENDAR_ACCESS}
             ORDER BY n.created_at,n.id
         '''), {'org': user.org_id, 'user': user.id}).mappings()]
         if sort.startswith('-'):
             rows.reverse()
-        return {'items': rows[(page-1)*size:page*size], 'total': len(rows), 'page': page, 'size': size}
+        items = rows[(page-1)*size:page*size]
+        # 담임 기간이 끝났거나 카드를 넘긴 선생님에게 옛 알림으로 보호자 글·아이 이름이 보이지 않게, 지금 볼 수 있는 것만 채워요.
+        found = get_requests(connection, user.org_id, {row['request_id'] for row in items if row['request_id']})
+        seen = {key: req for key, req in found.items() if scope.request_visible(connection, user, req)}
+        children = {c['id']: c for c in connection.execute(text(
+            "SELECT id,classroom_id,display_name FROM children WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))"),
+            {'org': user.org_id, 'ids': [row['child_id'] for row in items if row['child_id']]}).mappings()}
+        known = {key for key, child in children.items() if scope.child_visible(connection, user, child)}
+        for row in items:
+            req, child = seen.get(row['request_id'], {}), row.pop('child_id')
+            # 요청에 매인 알림은 그 요청을, 알림장·사진 알림은 그 아이를 볼 수 있어야 이름이 보여요.
+            shown = child in children and (bool(req) if row['request_id'] else child in known)
+            row.update(request_type=req.get('type'), request_title=req.get('title'),
+                       child_name=children[child]['display_name'] if shown else None)
+        return {'items': items, 'total': len(rows), 'page': page, 'size': size}
 
 
 def read(user, notification_id):

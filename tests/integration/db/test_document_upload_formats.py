@@ -96,3 +96,45 @@ def test_uploaded_document_is_searchable_by_meaning(db_client, teacher, seeded_d
             break
     with seeded_db.connect() as connection:
         assert connection.scalar(empty, {"id": second["id"]}) == 0
+
+
+@pytest.mark.parametrize("bad", ["error", "nan"])
+def test_one_broken_chunk_does_not_block_the_rest(db_client, teacher, seeded_db, monkeypatch, caplog, bad):
+    """[TEST] 한 조각이 늘 실패해도 나머지는 채워지고, 로그에는 조각 id와 오류 종류만 남아요."""
+    from types import SimpleNamespace
+    from app.modules.documents import embedding
+
+    def encode(texts, **_):
+        if any("MARK" in value for value in texts):
+            if bad == "error":
+                raise RuntimeError("[TEST] " + texts[0])
+            return [[float("nan")] * 1024 for _ in texts]
+        return [[1.0] + [0.0] * 1023 for _ in texts]
+
+    monkeypatch.setattr(embedding, "_unusable", set(), raising=False)
+    monkeypatch.setattr(embedding, "_recent", {})
+    doc = upload(db_client, teacher, content="## 일정\n- [TEST] 소풍\n".encode()).json()["document"]["id"]
+    with seeded_db.begin() as connection:
+        # 늘 실패하는 조각 뒤에 두 묶음 넘게 쌓아요.
+        connection.execute(text("UPDATE document_chunks SET embedding=NULL"))
+        connection.execute(text("""INSERT INTO document_chunks (org_id,document_id,chunk_index,location,content)
+            SELECT org_id,id,1000+n,'[TEST]',CASE WHEN n=0 THEN 'MARK 비밀 글' ELSE '[TEST] '||n END
+            FROM documents, generate_series(0,40) n WHERE id=:id ORDER BY n"""), {"id": doc})
+    monkeypatch.setattr(embedding, "enabled", lambda: True)
+
+    def broken_model():
+        raise OSError("[TEST] 모델 없음")
+    monkeypatch.setattr(embedding, "_model", broken_model)
+    assert embedding.sweep_missing() == 0  # 모델이 없으면 조각 탓으로 보지 않아요.
+    monkeypatch.setattr(embedding, "_model", lambda: SimpleNamespace(encode=encode))
+    with caplog.at_level("WARNING", logger=embedding.__name__):
+        for _ in range(200):
+            if not embedding.sweep_missing():
+                break
+    with seeded_db.connect() as connection:
+        left = connection.scalars(text("SELECT content FROM document_chunks WHERE embedding IS NULL")).all()
+        broken = connection.scalar(text("SELECT id FROM document_chunks WHERE content LIKE 'MARK%'"))
+    assert left == ["MARK 비밀 글"]
+    kind = "RuntimeError" if bad == "error" else "ValueError"
+    assert [r.getMessage() for r in caplog.records if r.name == embedding.__name__] == [
+        f"자료 벡터 계산 실패 chunk={broken} error_type={kind}"]

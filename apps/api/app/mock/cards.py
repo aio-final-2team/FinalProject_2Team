@@ -5,7 +5,7 @@ from uuid import uuid4
 from app.core import consultation_video as rules
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
-from app.core.request_rules import RECLASSIFY_TYPES, my_turn
+from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
 from app.mock import consultation_video, store
 from app.mock.records import Approval, Booking
@@ -80,6 +80,7 @@ def decide(user, card_id, body, background_tasks=None):
                                and req.status != "escalated")
         # T04 3.2: 민원 회신의 승인·완료는 교사가 한다. 원장은 지시·재배정(API 설계 4.2).
         if (user.role == "director" and req and req.type == "complaint" and card.kind == "reply_draft"
+                and card.assignee_id != user.id
                 and decision in ("approve", "edit_approve", "complete")):
             raise ApiError(403, "FORBIDDEN_ROLE")
         valid = req is not None and req.status not in ("completed", "rejected")
@@ -90,7 +91,7 @@ def decide(user, card_id, body, background_tasks=None):
             valid = False
         elif decision == "complete":
             valid = (valid and card.kind == "reply_draft" and card.status == "done"
-                     and req.type == "complaint" and req.status == "sent_or_booked")
+                     and wrap_up_left(req.type, card.draft) and req.status == "sent_or_booked")
         elif decision == "resume":
             valid = valid and card.status == "on_hold" and req.status == "on_hold"
         else:
@@ -339,7 +340,8 @@ def reassign(user, card_id, body):
                     round_no += 1
             if reset or not slots:
                 store.set_request_status(req, "needs_info", action="info_requested", card=card)
-        return {"card": {"assignee": {"id": target.id, "display_name": target.display_name}, "version": card.version}}
+        return {"card": {"assignee": {"id": target.id, "display_name": target.display_name, "role": target.role},
+                         "version": card.version}}
 
 
 def rule_decision(user, rule_id, body):

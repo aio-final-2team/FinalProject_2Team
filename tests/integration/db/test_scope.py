@@ -242,7 +242,7 @@ def test_parent_note_classroom_filter_does_not_deny_or_log(db_client, records, s
 @pytest.mark.parametrize("method,path,actor,status", [
     ("POST", "/documents", seed.TEACHER, 422),            # T20에서 연결: 본문이 없으면 형식 오류
     ("GET", "/documents/{local_card}", seed.TEACHER, 404),  # 없는 자료는 404(범위 밖과 같음)
-    ("GET", "/documents/{local_card}", seed.PARENT, 403),   # 학부모는 자료 상세를 못 봄
+    ("GET", "/documents/{local_card}", seed.PARENT, 404),   # 학부모도 없는 자료는 404(보호자용 사용 중 자료만 열려요)
 ])
 def test_document_endpoints_connected_and_closed(db_client, records, method, path, actor, status):
     path = path.format(**records, local_class=seed.CLASS_STAR)

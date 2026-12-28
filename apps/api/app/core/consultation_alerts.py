@@ -2,7 +2,7 @@
 
 from datetime import timezone, timedelta
 
-from app.core.constants import NOTIFICATION_TITLES
+from app.core.constants import NOTIFICATION_TITLES, korean_when
 from app.core.schedule import KST
 
 ENDING = "consultation_ending"
@@ -71,14 +71,14 @@ def message(booking, kind, candidates, *, parent=False):
     if kind == STARTING:
         return f"{booking['start'].astimezone(KST):%H:%M}에 상담이 시작돼요."
     if kind == EXTENDED:
-        return f"지금 상담이 예정보다 길어져 {booking['end'].astimezone(KST):%m/%d %H:%M}쯤 끝날 예정이에요."
+        return f"지금 상담이 예정보다 길어져 {korean_when(booking['end'])}쯤 끝날 예정이에요."
     if kind == ENDING and parent:
         return (f"상담이 {booking['end'].astimezone(KST):%H:%M}에 끝날 예정이에요. "
                 "더 나누고 싶은 이야기가 있으면 지금 선생님께 말씀해 주세요.")
     if kind == ENDING:
-        return f"상담 예정 종료 {booking['end']:%m/%d %H:%M}까지 10분 이내예요. 마무리를 준비해 주세요."
+        return f"상담 예정 종료 {korean_when(booking['end'])}까지 10분 이내예요. 마무리를 준비해 주세요."
     prefix = "앞 상담이 늦어져 예약 시간에 영향이 있어요. "
     if not candidates:
         return prefix + "가능한 대체 시간이 없어 선생님과 다른 날짜를 확인해 주세요."
-    times = ", ".join(f"{s['start']:%m/%d %H:%M}~{s['end']:%H:%M}" for s in candidates)
+    times = ", ".join(f"{korean_when(s['start'])}~{s['end'].astimezone(KST):%H:%M}" for s in candidates)
     return prefix + f"대체 시간 제안: {times}. 확정된 시간이 아니에요. 선생님과 확인해 주세요."

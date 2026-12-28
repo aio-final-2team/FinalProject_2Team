@@ -1,0 +1,57 @@
+{
+ "plan": {
+  "label": "새 판",
+  "n": 36,
+  "what": 1.0,
+  "range": 0.0,
+  "send_miss": 0,
+  "send_wrong_type": 0,
+  "send_extra": 0.0,
+  "send_extra_n": 0,
+  "date_ok": 0.0,
+  "urgent_miss": 0,
+  "leak": 0,
+  "median": 3.49,
+  "p95": 5.78,
+  "rule_fallback": 0
+ },
+ "care_cells": 93,
+ "care_right": 90,
+ "care_invented": 0,
+ "care_wrong": 1,
+ "care_misses": [
+  [
+   "C06",
+   1,
+   "medication_time",
+   [
+    "등원하면 바로"
+   ],
+   "아침에",
+   "다른 말"
+  ],
+  [
+   "C09",
+   1,
+   "pickup_name",
+   [
+    "김동현",
+    "김동현씨"
+   ],
+   "김동현씨요",
+   "틀린 값"
+  ],
+  [
+   "C06",
+   3,
+   "medication_time",
+   [
+    "등원하면 바로"
+   ],
+   "아침에",
+   "다른 말"
+  ]
+ ],
+ "wrong_send": [],
+ "wrong_look": []
+}

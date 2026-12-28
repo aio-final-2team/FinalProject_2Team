@@ -31,7 +31,11 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
   const [text, setText] = useState("");
   const [saved, setSaved] = useState(0);
   const has = new Set((recs.data ?? []).map((r) => r.child_id));
-  const list = [...(kids.data ?? [])].sort((a, b) => Number(has.has(a.id)) - Number(has.has(b.id)));
+  /* 12/24 QA: 저장할 때마다 저장한 아이가 맨 뒤로 가서 다음 아이를 잘못 누르기 쉬웠다. 순서는 시트를 열 때 한 번만 정한다(그때 안 쓴 아이 먼저) */
+  const order = useRef<string[] | null>(null);
+  if (!order.current && kids.data && recs.data) order.current = [...kids.data].sort((a, b) => Number(has.has(a.id)) - Number(has.has(b.id))).map((k) => k.id);
+  const rank = (id: string) => { const i = order.current?.indexOf(id) ?? -1; return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
+  const list = [...(kids.data ?? [])].sort((a, b) => rank(a.id) - rank(b.id));
   const drafted = (notes.data ?? []).length > 0;
   /* 이번 글로 저장된 아이 수(못 한 아이만 다시 눌러도 이어서 센다)와 못 한 아이 */
   const [total, setTotal] = useState(0);
@@ -81,10 +85,10 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
     setBad([]);
     upload.mutate(fs, { onSuccess: ({ sent, failed }) => {
       setUp((n) => n + sent);
-      if (failed.length) { /* 못 올린 사진만 남겨 이름을 보여 준다. 나머지는 이미 올라갔다 */
-        const names = new Set(failed.map((x) => x.name));
-        shots.filter((x) => !(x.on && names.has(x.f.name))).forEach((x) => URL.revokeObjectURL(x.url));
-        setShots((a) => a.filter((x) => x.on && names.has(x.f.name)).map((x) => ({ ...x, on: false }))); setCur(0); setBad(failed); return;
+      if (failed.length) { /* 못 올린 사진만 남겨 보여 준다. 나머지는 이미 올라갔다 */
+        const left = new Set(failed.map((x) => x.file));
+        shots.filter((x) => !left.has(x.f)).forEach((x) => URL.revokeObjectURL(x.url));
+        setShots((a) => a.filter((x) => left.has(x.f)).map((x) => ({ ...x, on: false }))); setCur(0); setBad(failed); return;
       }
       shots.forEach((x) => URL.revokeObjectURL(x.url)); setShots([]); setCur(0); nav(`/teacher/photos${date && date !== today ? `?date=${date}` : ""}`, { replace: true }); onClose(); /* 12/23 올린 뒤엔 사진 화면(집)으로, 확인은 거기서 */ } });
   };

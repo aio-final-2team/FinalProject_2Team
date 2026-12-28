@@ -45,8 +45,8 @@ def test_replacement_moves_calendar_and_staff_reminders(client, teacher, parent,
     assert calendar.status_code == 200, calendar.text
     assert calendar.json() == {"items": [
         {"date": "2032-12-20", "end_date": None, "title": "숲소풍", **source, "sources": [source],
-         "conflict": False, "conflict_dates": []}
-    ]}
+         "conflict": False, "conflict_dates": [], "confirmed": False, "event_id": None, "closed": False}
+    ], "closed_days": ["2032-12-18", "2032-12-19"]}
     if design == "legacy":
         assert sum(n.dedupe_key.startswith("calendar:") for n in store.state().notifications.values()) == 0
         monkeypatch.setattr(store, "now", lambda: datetime(2032, 12, 20, 10, tzinfo=KST))

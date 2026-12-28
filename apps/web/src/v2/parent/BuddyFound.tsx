@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
 import { useFamilyClassPhotos } from "@/api/classPhotos";
-import { useMyRequests, type RequestSummary, type RequestType } from "@/api/requests";
+import { useMyRequests, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
 import { kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { itemLabel, noMd, type Child } from "@/domain/notes";
@@ -15,7 +15,7 @@ import { ReqLine } from "./Todo";
 
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
 export type Look = { what: What; from: string; to: string };
-export type Plan = { source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null } | null; risk_level: "normal" | "urgent" };
+export type Plan = { source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null } | null; risk_level: "normal" | "urgent" };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
 const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "귀가", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };

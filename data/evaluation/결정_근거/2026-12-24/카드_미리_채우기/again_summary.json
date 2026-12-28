@@ -1,0 +1,86 @@
+{
+ "plan": {
+  "label": "새 판",
+  "n": 24,
+  "what": 1.0,
+  "range": 1.0,
+  "send_miss": 0,
+  "send_wrong_type": 0,
+  "send_extra": 0.0,
+  "send_extra_n": 0,
+  "date_ok": 0.0,
+  "urgent_miss": 0,
+  "leak": 0,
+  "median": 3.27,
+  "p95": 5.97,
+  "rule_fallback": 0
+ },
+ "care_cells": 30,
+ "care_right": 24,
+ "care_invented": 0,
+ "care_wrong": 0,
+ "care_misses": [
+  [
+   "P03",
+   1,
+   "medication_name",
+   [
+    "시럽 빨간거"
+   ],
+   "감기약",
+   "다른 말"
+  ],
+  [
+   "P03",
+   1,
+   "medication_time",
+   [
+    "낮잠 전에요"
+   ],
+   "낮잠 전에",
+   "다른 말"
+  ],
+  [
+   "P03",
+   2,
+   "medication_name",
+   [
+    "시럽 빨간거"
+   ],
+   "감기약",
+   "다른 말"
+  ],
+  [
+   "P03",
+   2,
+   "medication_time",
+   [
+    "낮잠 전에요"
+   ],
+   "낮잠 전에",
+   "다른 말"
+  ],
+  [
+   "P03",
+   3,
+   "medication_name",
+   [
+    "시럽 빨간거"
+   ],
+   "감기약",
+   "다른 말"
+  ],
+  [
+   "P03",
+   3,
+   "medication_time",
+   [
+    "낮잠 전에요"
+   ],
+   "낮잠 전에",
+   "다른 말"
+  ]
+ ],
+ "wrong_send": [],
+ "wrong_look": []
+}

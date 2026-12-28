@@ -185,6 +185,75 @@ def test_x15_pickup_and_two_independent_reviews(seeded_db, scenario):
     assert results(seeded_db, rid) == rows
 
 
+@pytest.mark.parametrize("order", ["teacher_first", "director_first"])
+def test_refund_and_preparation_questions_keep_separate_cards_in_either_order(db_client, seeded_db, scenario, order):
+    create, _, questions, _ = scenario
+    parts = [("inquiry", X14[0][1]), ("inquiry", "원비 납부일 알려 주세요.")]
+    proposal = [dict(work_type="inquiry", quote=parts[0][1], topic_key="belongings"),
+                dict(work_type="inquiry", quote=parts[1][1], topic_key="fee", out_of_scope_kind="payment")]
+    rid = create(parts, proposal=proposal)
+    rows = results(seeded_db, rid, notices=1)
+    assert [row.kind for row in rows] == ["reply_draft", "reply_draft"]
+    cards = [row for row in rows if row.card_id]
+    assert len(cards) == 2 and questions == [parts[0][1]]
+    teacher_card, director_card = cards
+    with seeded_db.connect() as conn:
+        assigned = conn.execute(text("""SELECT d.work_type,e.detail->'flags' FROM agent_dispatch d
+            JOIN events e ON e.request_id=d.incident_id AND e.action='assigned'
+              AND e.detail->>'dispatch_id'=d.id::text WHERE d.incident_id=:rid AND d.seq IS NOT NULL ORDER BY d.seq"""),
+                                dict(rid=rid)).all()
+        assert assigned[0][1].get("by_hand") is None
+        assert assigned[1][1]["by_hand"] == "fee"
+    first, second = ((teacher_card, seed.TEACHER), (director_card, seed.DIRECTOR)) if order == "teacher_first" else (
+        (director_card, seed.DIRECTOR), (teacher_card, seed.TEACHER))
+    for row, actor in (first, second):
+        payload = ({"version": 1, "decision": "approve"} if actor == seed.TEACHER else
+                   {"version": 1, "decision": "edit_approve", "edited_content": {"text": "[TEST] 원장 답변"}})
+        response = db_client.post(f"/api/v1/cards/{row.card_id}/decisions", headers=auth(actor),
+                                  json=payload)
+        assert response.status_code == 200, response.text
+        other = second[0] if row.card_id == first[0].card_id else first[0]
+        other_actor = second[1] if row.card_id == first[0].card_id else first[1]
+        assert db_client.get(f"/api/v1/cards/{other.card_id}", headers=auth(other_actor)).status_code == 200
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT status FROM requests WHERE id=:rid"), dict(rid=rid)) == "sent_or_booked"
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:rid AND sender_type='user' AND sender_id<>:parent"),
+                           dict(rid=rid, parent=seed.PARENT)) == 2
+
+
+def test_whole_payment_does_not_swallow_medication_item(seeded_db, scenario):
+    create, _, _, _ = scenario
+    parts = [("complaint", "원비 환불해 주세요."), ("medication", "오늘 약 먹여 주세요.")]
+    proposal = [dict(work_type="complaint", quote=parts[0][1], topic_key="other"),
+                dict(work_type="medication", quote=parts[1][1], topic_key="health")]
+    rid = create(parts, proposal=proposal, out_of_scope_kind="payment")
+    rows = results(seeded_db, rid, notices=1)
+    assert [row.work_type for row in rows] == ["complaint", "medication"]
+    assert rows[0].kind == "reply_draft" and rows[0].payload["text"] == ""
+    assert rows[1].kind == "needs_info" and "오늘 케어" in rows[1].payload["text"]
+
+
+@pytest.mark.parametrize("followup,fee", [("원비 환불은 어떻게 되나요?", True), ("김장 체험 준비물은 무엇인가요?", False)],
+                         ids=["fee_followup", "preparation_followup"])
+def test_fee_and_preparation_followups_route_independently_and_notice_once(seeded_db, scenario, followup, fee):
+    create, _, _, _ = scenario
+    initial = [("inquiry", "이번 주 일정 알려 주세요?")]
+    rid = create(initial)
+    with seeded_db.begin() as conn:
+        commands.append_message(conn, seed.ORG, rid, seed.PARENT, f"[TEST] {followup}")
+    runner.run_request(rid)
+    with seeded_db.connect() as conn:
+        notices = conn.scalar(text("SELECT count(*) FROM events WHERE request_id=:rid AND detail->>'scope_notice_kind'='fee'"),
+                              dict(rid=rid))
+        fee_items = conn.scalar(text("SELECT count(*) FROM events WHERE request_id=:rid AND action='assigned' AND detail->'flags'->>'by_hand'='fee'"),
+                                dict(rid=rid))
+        cards = conn.execute(text("""SELECT c.kind,c.assignee_id FROM cards c WHERE c.request_id=:rid"""),
+                             dict(rid=rid)).all()
+    assert notices == int(fee) and fee_items == int(fee)
+    assert any(card.kind == "reply_draft" and card.assignee_id == (seed.DIRECTOR if fee else seed.TEACHER)
+               for card in cards)
+
+
 def test_m23_tool_failure_keeps_schedule(seeded_db, monkeypatch, scenario):
     create, _, _, slots = scenario
     slots.clear()

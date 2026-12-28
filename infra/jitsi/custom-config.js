@@ -1,5 +1,9 @@
 /* 들어가기 전 화면 없이 마이크·카메라를 켠 채 바로 들어가요. 앱 주소(#config.prejoinConfig.enabled)로 끄면 Jitsi가 마이크를 끈 채 들어가요 */
 config.prejoinConfig = Object.assign({}, config.prejoinConfig, { enabled: false });
+/* 앱은 한국어만 써요. 방 화면의 안내는 한국어로 띄우고, 위에 뜨던 방 이름(영문·숫자)은 숨겨요.
+   브라우저 언어를 따라가지 않게 custom-interface_config.js도 같이 둬요(README '값') */
+config.defaultLanguage = "ko";
+config.hideConferenceSubject = true;
 /* 유치온 상담 녹음. ~/.jitsi-meet-cfg/web/custom-config.js에 두면 Jitsi가 config.js 끝에 붙여요(README '녹음').
    앱 화면 안(iframe)에서만 움직이고, 앱이 보낸 시작·멈춤에 따라 방 안의 소리(내 마이크+상대)를 하나로 섞어 녹음해요.
    녹음 조각은 몇 초마다 시킨 앱 화면에만 보내요. 서버에는 아무것도 남기지 않아요. */
