@@ -4,7 +4,7 @@ toolbox는 specs()(도구 이름·설명·인자)와 call(name, args)(근거 조
 인자 검사는 toolbox가 맡고, 잘못된 인자면 ValueError를 올린다. 여기서는 부르는 횟수 상한과 중복·주입 거르기만 한다.
 found 요약에는 조각마다 제목과 앞부분(head)을 줘서, 모은 자료로 답할 수 있는지 AI가 스스로 보고 끝내게 한다.
 같은 (도구, 인자) 호출은 다시 실행하지 않고 이미 불렀다고만 알린다(판단이 아니라 중복 제거).
-후보 상한(MAX_CANDIDATES)은 호출마다 번갈아 채운다. 검색어가 다른 점수끼리 비교해 AI가 고른 호출을 버리지 않는다.
+후보 상한(문서 MAX_CANDIDATES, 아이 기록 MAX_PERSONAL)은 호출마다 번갈아 채운다. 검색어가 다른 점수끼리 비교해 AI가 고른 호출을 버리지 않는다.
 toolbox.tasks(교직원 질문에서 AI가 고른 업무 카드)가 차면 더 찾지 않고 끝낸다.
 모델이나 도구가 실패하면 None을 돌려주고, 부른 쪽은 지금의 고정 검색으로 돌아간다.
 """
@@ -15,6 +15,7 @@ import logging
 from agents.graphs.answer import HANDLED, PERSONAL, _common, _evidence_key, _prompt, day_label, with_related
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from agents.graphs.missed_reads import missed
 from agents.graphs.search_audit import gathered
 from agents.ask import Door
 from agents.llm import ModelError
@@ -22,6 +23,7 @@ from agents.llm import ModelError
 MAX_ROUNDS = 3
 MAX_CALLS = 4
 MAX_CANDIDATES = 12
+MAX_PERSONAL = 62  # 한 번에 여는 31일마다 알림장과 관찰 기록 하나씩
 HEAD = 80  # found 요약에 보여 줄 조각 앞부분 글자 수
 log = logging.getLogger(__name__)
 
@@ -51,7 +53,9 @@ def pick_candidates(results):
                 seen.add(key)
                 picked.append(chunks[rank])
     personal = [c for c in picked if c.get("source") in PERSONAL]
-    return (personal + [c for c in picked if c.get("source") not in PERSONAL])[:MAX_CANDIDATES]
+    if len(personal) > MAX_PERSONAL:
+        missed("같은 날 여러 건인 아이 기록 일부")
+    return personal[:MAX_PERSONAL] + [c for c in picked if c.get("source") not in PERSONAL][:MAX_CANDIDATES]
 
 
 # 시험판에서도 쓰는 기존 이름을 유지한다.

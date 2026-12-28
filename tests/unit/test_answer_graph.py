@@ -35,7 +35,7 @@ def test_photo_days_come_from_the_plan_for_this_question_only():
     assert _photo_days(scope, req, [source, source]) == [date(2026, 12, 25)]
     assert _photo_days(scope, dict(req, type="complaint"), [source]) == []
     assert _photo_days(scope, dict(req, body="오늘 뭐 했나요?"), []) == []
-    assert _photo_days(scope, req, [dict(source, date="2026-12-10")]) == []
+    assert _photo_days(scope, req, [dict(source, date="2025-12-10")]) == []
 
 
 class Writer:

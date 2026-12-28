@@ -26,7 +26,7 @@ def read(quote, days, name="child_records", **extra):
 
 
 @pytest.mark.parametrize("quote,days,ok", [
-    ("12월 24일", 14, True), ("12월 23일", 15, False), ("2026-01-08", -1, False),
+    ("작년 이맘때", 366, True), ("재작년", 367, False), ("2026-01-08", -1, False),
     ("지난 월요일", 2, True), ("그제", 2, True), ("이틀 전에", 2, True), ("당시 모습", 1, True),
     ("그럼 급식은요?", 5, True), ("잠은요?", 3, True), ("그런데 사진은유?", 7, True),
 ])
@@ -39,7 +39,7 @@ def test_relative_date_is_resolved_once_from_receipt():
     call = read("어제", 2, "daily_notes")
     assert plan("어제", call, call, received=TODAY - timedelta(days=1)) == [
         ("daily_notes", dict(date="2026-01-05"))]
-    assert not plan("어제", call, received=TODAY - timedelta(days=14))
+    assert not plan("어제", call, received=TODAY - timedelta(days=3))
     assert not plan("그럼 급식은요?", read("지난 금요일", 5))
 
 
@@ -67,11 +67,47 @@ def test_child_id_from_ai_is_dropped_not_the_read(name, args, child):
 def test_call_limit_is_per_item_after_matching_and_deduplication():
     from agents.graphs.gather import MAX_CALLS
 
-    calls = [read(f"1월 {7 - n}일", n) for n in range(MAX_CALLS + 1)]
+    calls = [dict(tool="documents", quote=f"준비물 {n}", args=dict(doc_type="notice", query=f"준비물 {n}"))
+             for n in range(MAX_CALLS + 1)]
     body = " ".join(call["quote"] for call in calls)
-    earlier = [read("앞 질문", 0)] * MAX_CALLS
-    assert plan(body, *earlier, calls[0], *calls) == [
-        ("child_records", c["args"]) for c in calls[:MAX_CALLS]]
+    assert plan(body, *[read("앞 질문", 0)] * MAX_CALLS, calls[0], *calls, read("준비물 0", 0)) == [
+        *(("documents", c["args"]) for c in calls[:MAX_CALLS]), ("child_records", {"date": str(TODAY)})]
+
+
+def span(days, until, name="child_records"):
+    return dict(quote="낮잠은요?", tool=name, args=dict(date=str(TODAY - timedelta(days=days)), until=until))
+
+
+def days_ago(calls):
+    return [(TODAY - date.fromisoformat(args["date"])).days for _, args in calls]
+
+
+def test_a_whole_week_is_read_day_by_day_and_an_excluded_day_stays_out():
+    week = span(9, str(TODAY - timedelta(days=3)))
+    assert days_ago(plan("낮잠은요?", week)) == [9, 8, 7, 6, 5, 4, 3]
+    apart = span(9, str(TODAY - timedelta(days=7))), span(5, str(TODAY + timedelta(days=2)))
+    assert days_ago(plan("낮잠은요?", *apart)) == [9, 8, 7, 5, 4, 3, 2, 1, 0]
+    assert days_ago(plan("낮잠은요?", span(1, None))) == [1]
+    for wrong in (str(TODAY - timedelta(days=10)), ["어제"], "내일"):
+        assert not plan("낮잠은요?", span(9, wrong))
+
+
+@pytest.mark.parametrize("days,opened,unread", [
+    (40, 31, "2025년 11월 28일~2025년 12월 7일 아이 기록"),
+    (400, 31, "2024년 12월 3일~2025년 12월 7일 아이 기록"),
+    (30, 31, None),
+])
+def test_days_beyond_the_cost_limit_are_named_not_dropped_in_silence(days, opened, unread):
+    calls = [span(days, str(TODAY), name) for name in ("child_records", "daily_notes")]
+    box = Toolbox(Mock(), EVENT, WorkItem(1, "inquiry"), dict(asked_on=TODAY, care_sources=calls))
+    found = box.reply_reads("낮잠은요?")
+    assert len(found) == opened * 2 and max(days_ago(found)) == 30
+    assert box.missed == ([unread] if unread else [])
+
+
+def test_one_day_before_the_window_is_told():
+    box = Toolbox(Mock(), EVENT, WorkItem(1, "inquiry"), dict(asked_on=TODAY, care_sources=[span(400, None)]))
+    assert not box.reply_reads("낮잠은요?") and box.missed == ["2024년 12월 3일 아이 기록"]
 
 
 def test_document_only_plan_keeps_the_query_and_fallback_preserves_the_first_request():

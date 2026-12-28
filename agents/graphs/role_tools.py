@@ -12,7 +12,7 @@ from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.modules.orchestration import flow_audit
 from app.core.constants import MEDICATION_FIELDS
 from app.core.request_rules import RECLASSIFY_TYPES
-from app.modules.documents.tools import CHILD_TOOLS, INQUIRY_TOOLS, DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
+from app.modules.documents.tools import CHILD_TOOLS, INQUIRY_TOOLS, DOC_TYPES, MAX_DAYS, MAX_QUERY, RECORD_DAYS, _doc_args, open_days
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
 
 
@@ -22,7 +22,7 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-# prompt: supervisor-items · version: v0.7 · 2026-12-29 · 이어 묻는 자료의 날짜와 기간
+# prompt: supervisor-items · version: v0.8 · 2026-12-29 · 이어진 날은 기간 하나로, 민감한 항목에도 날짜
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
@@ -65,9 +65,9 @@ inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 �
 둘 다 가능하면 둘 다 조회한다. 다른 가정이나 일반 규정에는 개인 자료를 넣지 않는다.
 아이의 하루나 놀이·활동이 궁금하면 사진이라는 말이 없어도 photo_activities를 함께 선택한다.
 개별 상태나 식사·수면만 묻거나 일반적인 반 일정·규정을 묻는다면 반 활동으로 답하지 않는다.
-날짜별 도구는 {INQUIRY_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
+날짜별 도구는 {INQUIRY_TOOLS}이다. args는 하루면 {{"date":"YYYY-MM-DD"}}, 이어진 여러 날이면 {{"date":"첫날","until":"끝날"}}이다. 글이 온 날까지 지난 {RECORD_DAYS}일을 열 수 있다.
 앞 대화를 이어서 묻는다면 지금 글에 날짜 말이 없어도 앞에서 가리킨 날짜를 이어 쓴다. quote에는 현재 항목의 구절만 적는다.
-여러 날을 물으면 요청한 날마다 각각 조회하고 제외하라는 날을 섞지 않는다. 날짜 단서가 전혀 없으면 글이 온 날로 한다.
+기간을 물으면 첫날부터 끝날까지 모두 넣고, 제외하라는 날이 있으면 그날을 뺀 앞뒤를 따로 적는다. 날짜 단서가 전혀 없으면 글이 온 날로 한다.
 기간을 묻는 말의 마지막 날을 하루짜리 질문으로 바꾸지 않는다. 식단표·일정표 검색어에도 해당 날짜나 기간을 포함한다.
 행사일 확인이 먼저 필요한 예보는 그 항목의 care_sources를 비워 자료 찾기가 원의 일정을 확인하게 한다.
 날짜를 모르거나 보관 기간 밖이면 다른 날로 바꾸지 않는다. care는 기존 신청의 접수일을 쓴다.
@@ -120,12 +120,18 @@ def stopped(result, stop):
                    needs_info=result.needs_info + ((stop.needs_info,) if stop.needs_info else ()))
 
 
-def _in_range(day, today, received, *, forecast=False):
+def _window(name, today, received):
+    """이 도구로 열 수 있는 첫날과 끝날."""
     from app.modules.documents.public_sources import FORECAST_DAYS
 
-    if forecast:
-        return today <= day <= received + timedelta(days=FORECAST_DAYS)
-    return today - timedelta(days=DAYS_BEFORE) <= day <= received
+    if name == "forecast":
+        return today, received + timedelta(days=FORECAST_DAYS)
+    return today - timedelta(days=RECORD_DAYS), received
+
+
+def _unread_days(days, today):
+    first, last = (f"{f'{day.year}년 ' if day.year != today.year else ''}{day.month}월 {day.day}일" for day in (min(days), max(days)))
+    return f"{first if first == last else f'{first}~{last}'} 아이 기록"
 
 
 def _personal_refs(ports, conn, event, name, day):
@@ -168,12 +174,13 @@ class Toolbox:
         self.result = RoleResult(item)
 
     def reply_reads(self, body):
-        """이 항목의 구절에 연결된 읽기만 허용한다. 제출과 보호자 범위는 서버가 고정한다."""
+        """이 항목의 구절에 연결된 읽기만 허용한다. 제출과 보호자 범위는 서버가 고정한다.
+        기간은 하루씩 편다. 비용 상한을 넘는 날은 최근 것부터 열고, 못 연 기간은 missed에 남겨 답과 담임이 알게 한다."""
         from agents.graphs.gather import MAX_CALLS
         from app.modules.documents.public_sources import law_topics
 
         s = self.incident.scope
-        calls = []
+        calls, unread = [], []
         if not s.guardian_id or not s.child_id or s.actor_id != s.guardian_id:
             return calls
         received = self.inputs.get("asked_on") or s.today
@@ -187,6 +194,9 @@ class Toolbox:
                 continue
             if isinstance(args, dict):  # 아이는 서버가 정한다. AI가 붙인 child_id는 맞든 틀리든 쓰지 않고 조회만 한다.
                 args = {key: value for key, value in args.items() if key != "child_id"}
+            dated = name in INQUIRY_TOOLS or name == "forecast"
+            until = args.pop("until", None) if dated and isinstance(args, dict) else None
+            reads = [args]
             try:
                 check_tool("reply", self.item.work_type, name, args)
                 if self.incident.request_type == "complaint":
@@ -196,20 +206,22 @@ class Toolbox:
                 elif name == "law_article":
                     if args.get("key") not in law_topics():
                         continue
-                elif (name in INQUIRY_TOOLS or name == "forecast") and args.get("date"):
-                    day = date.fromisoformat(args["date"])
-                    if not _in_range(day, s.today, received, forecast=name == "forecast"):
-                        continue
-                    args = {"date": str(day)}
+                elif dated and args.get("date"):
+                    days, early = open_days(dict(args, until=until), *_window(name, s.today, received))
+                    reads = [{"date": str(day)} for day in days]
+                    unread += early if name in INQUIRY_TOOLS else ()
                 else:
                     continue
-            except (ValueError, PermissionError):
+            except (TypeError, ValueError, PermissionError):
                 continue
-            if (name, args) not in calls:
-                calls.append((name, args))
-                if len(calls) == MAX_CALLS:
-                    break
-        return calls
+            calls += [(name, read) for read in reads if (name, read) not in calls]
+        over = [(name, {"date": day}) for name in INQUIRY_TOOLS
+                for day in sorted(args["date"] for tool, args in calls if tool == name)[:-MAX_DAYS]]
+        unread += [date.fromisoformat(args["date"]) for _, args in over]
+        if unread:
+            self.missed.append(_unread_days(unread, s.today))
+        over += [call for call in calls if call[0] not in INQUIRY_TOOLS][MAX_CALLS:]
+        return [call for call in calls if call not in over]
 
     def call(self, name, args):
         job = self.item.work_type
@@ -318,7 +330,7 @@ class Toolbox:
         if name == "photo_activities":
             if (event.source_kind != "request" or event.request_type not in ("inquiry", "consultation")
                     or not s.child_id or not s.guardian_id or s.actor_id != s.guardian_id
-                    or not args.get("date") or not -DAYS_BEFORE <= offset <= 0):
+                    or not args.get("date") or not -RECORD_DAYS <= offset <= 0):
                 raise PermissionError("보호자 문의의 사진 활동 범위 밖")
             # 사진 원문·ID는 모델에 돌려주지 않고, 답을 쓸 때 요청 판과 보호자 관계를 다시 검증한다.
             return [dict(tool=name, date=str(day))]
@@ -377,7 +389,7 @@ class Toolbox:
                     return {k: data[k] for k in ("facts", "conflicts")}
                 return p.schedule.schedule_read(conn, org, event, data["event_key"])
             if name in ("child_records", "daily_notes", "care"):
-                if not s.child_id or not -DAYS_BEFORE <= offset <= 0:
+                if not s.child_id or not -RECORD_DAYS <= offset <= 0:
                     raise ValueError("아이 또는 날짜 범위 밖")
                 if job == "inquiry" and event.source_kind == "request":
                     # 보호자 문의의 개인 근거만 접수 판과 대조한다. 교직원 문의는 담임 범위로 직접 조회한다.

@@ -198,6 +198,14 @@ def _personal(conn, scope, sources, *, lock=False):
                 yield chunk
 
 
+def _by_day(chunks):
+    """날마다 한 묶음. 후보 상한이 차도 묶음마다 하나씩 먼저 담겨 하루가 통째로 빠지지 않는다."""
+    days = {}
+    for chunk in chunks:
+        days.setdefault(chunk[writing.PERSONAL[chunk["source"]][1]], []).append(chunk)
+    return days.values()
+
+
 def _unsearched(sources):
     """비어 있던 조회와 예보·법령은 원 자료를 찾아본 것이 아니다. 그것뿐이면 자료 찾기를 건너뛰지 않는다."""
     return all(("tool" in s and s["tool"] != "photo_activities") or s.get("doc_type") in ("law", "public_data") for s in sources)
@@ -224,7 +232,7 @@ def _photo_days(scope, req, sources):
         return []
     days = {date.fromisoformat(s["date"]) for s in sources if s.get("tool") == "photo_activities"}
     received = answer.asked_on(req) or scope.today
-    return sorted(day for day in days if 0 <= (scope.today - day).days <= tools.DAYS_BEFORE and day <= received)
+    return sorted(day for day in days if 0 <= (scope.today - day).days <= tools.RECORD_DAYS and day <= received)
 
 
 def _photo_teacher_note(conn, scope, req, result, sources):
@@ -260,9 +268,8 @@ def _searched(conn, scope, req, sources):
             scores[ref] = source.get("score", 1.0)
     rows = ports._chunks(conn, org, scope, (*allowed, *public), ids=list(scores)) if scores else []
     chunks = [dict(row, score=scores[row["chunk_id"]]) for row in rows]
-    if job == "inquiry":
-        chunks.extend(_personal(conn, scope, sources))
-    result = pick_candidates([chunks, *groups])
+    days = _by_day(_personal(conn, scope, sources)) if job == "inquiry" else ()
+    result = pick_candidates([chunks, *days, *groups])
     return selected(conn, req, groups, result) if groups else result
 
 

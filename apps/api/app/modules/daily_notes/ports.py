@@ -16,7 +16,7 @@ from app.core.care import care_line, care_view
 from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
 from app.modules.daily_notes.care_service import care_changed, prepare_care, review_care
-from app.modules.documents.tools import DAYS_BEFORE
+from app.modules.documents.tools import DAYS_BEFORE, RECORD_DAYS
 from app.modules.orchestration.interfaces import Scope
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests
@@ -26,7 +26,7 @@ __all__ = ["child_records", "daily_notes", "care", "care_answers", "care_changed
 
 
 def _target(conn, org_id, scope, day):
-    if scope.org_id != org_id or not scope.child_id or not 0 <= (scope.today - day).days <= DAYS_BEFORE:
+    if scope.org_id != org_id or not scope.child_id or not 0 <= (scope.today - day).days <= RECORD_DAYS:
         raise PermissionError("아이 또는 날짜 범위 밖이에요")
     user = users.get_user(scope.actor_id, conn)
     if not user or (user.id if user.role == "parent" else None) != scope.guardian_id:

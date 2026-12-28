@@ -62,7 +62,7 @@ def test_sent_note_observation_and_notice_without_care(seeded_db, monkeypatch):
 
 
 @pytest.mark.parametrize("planned", [True, False])
-def test_friend_observation_is_still_citable(seeded_db, monkeypatch, planned):
+def test_friend_observation_is_cited_only_when_the_day_was_picked(seeded_db, monkeypatch, planned):
     question = "[TEST] 오늘 친구한테 무슨 놀이를 설명했나요?"
     with seeded_db.begin() as conn:
         ref = add_record(conn, TODAY)
@@ -70,15 +70,18 @@ def test_friend_observation_is_still_citable(seeded_db, monkeypatch, planned):
     plan = [lookup(question, "child_records", date=str(TODAY))] if planned else []
 
     def write(data):
-        assert any(c.get("record_id") == str(ref) for c in data["chunks"])
+        assert any(c.get("record_id") == str(ref) for c in data["chunks"]) == planned
         return dict(text="블록 놀이예요.", evidence=[
             dict(chunk_id=None, source="daily_record", record_id=str(ref), quote="블록 놀이")])
 
     model(monkeypatch, write)
     result, = run(seeded_db, rid, Reader({"care_sources": plan}))
-    assert not result.holds
     with seeded_db.connect() as conn:
-        assert stored(conn, rid)["draft"]["record_evidence"][0]["record_id"] == str(ref)
+        draft = stored(conn, rid)["draft"]
+    if planned:
+        assert not result.holds and draft["record_evidence"][0]["record_id"] == str(ref)
+    else:  # 고정 검색은 원 자료만 찾는다. 어느 날인지 정한 사람이 없으면 아이 기록을 열지 않는다
+        assert [h.code for h in result.holds] == ["H3"] and not draft["record_evidence"]
 
 
 @pytest.mark.parametrize("child", [seed.CHILD, seed.demo_id("503")])

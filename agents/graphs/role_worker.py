@@ -205,8 +205,6 @@ def run_worker(ports, incident, assignments, inputs, model):
     offered = {}
     used = 0
     for item, body, context in assignments:
-        if model is None:
-            steps = iter(range(1, budget + 1))
         body = dialogue_window(body)[1]
         slot_day, covered = None, False
         box = Toolbox(ports, incident, item, inputs)
@@ -227,6 +225,10 @@ def run_worker(ports, incident, assignments, inputs, model):
         private = context.get("child_info") if job == "inquiry" else None
         if private:  # 민감한 아이 정보는 코드만 연다. 원 자료를 찾거나 AI에게 쓰게 하지 않는다
             reads = [read for read in reads if read[0] in CHILD_TOOLS]
+        if model is None:
+            # 정해진 조회와 마무리 도구를 차례로 여는 길이다. 조회 수의 상한은 reply_reads가 정한다.
+            budget = max(8, len(reads) + len(ACTIONS[job]) + 1)
+            steps = iter(range(1, budget + 1))
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
         calls = []
         for step in steps:
