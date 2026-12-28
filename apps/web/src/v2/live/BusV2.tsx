@@ -124,7 +124,7 @@ export function BusV2() {
                     {items.map((r) => (
                       <button key={r.id} type="button" role="radio" aria-checked={chosen?.id === r.id} className={`li bopt${chosen?.id === r.id ? " on" : ""}`} onClick={() => setPick(r.id)}>
                         <span className="rd" aria-hidden="true" />
-                        <span className="f1"><b>{r.name}</b><span className="fn">{r.running ? `다른 선생님이 ${DIR[r.running.direction]} 운행 중이에요 · ${hm(r.running.started_at)} 출발` : `정류장 ${r.stops.length}곳 · ${[...new Set([inOrder(r.stops, dir)[0]?.name, inOrder(r.stops, dir).at(-1)?.name])].filter(Boolean).join(" → ")}`}</span></span>
+                        <span className="f1"><b>{r.name}</b><span className="fn">{r.running ? `${DIR[r.running.direction]} 운행 중 · ${hm(r.running.started_at)} 출발` : `정류장 ${r.stops.length}곳 · ${[...new Set([inOrder(r.stops, dir)[0]?.name, inOrder(r.stops, dir).at(-1)?.name])].filter(Boolean).join(" → ")}`}</span></span>
                       </button>
                     ))}
                   </div>
@@ -146,7 +146,7 @@ export function BusV2() {
           </main>
           {!!items.length && (
             <div className="bbar">
-              <button type="button" className="b1" disabled={!chosen || !!chosen.running || busy} onClick={start}>{busy ? "시작하는 중" : chosen?.running ? "다른 선생님이 운행 중이에요" : chosen ? `${DIR[dir]} 운행 시작` : "노선을 골라 주세요"}</button>
+              <button type="button" className="b1" disabled={!chosen || !!chosen.running || busy} onClick={start}>{busy ? "시작하는 중" : chosen?.running ? "이미 운행 중이에요" : chosen ? `${DIR[dir]} 운행 시작` : "노선을 골라 주세요"}</button>
               {err && <Fail>{err}</Fail>}
             </div>
           )}

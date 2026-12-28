@@ -44,7 +44,9 @@ const FIELDS: Record<CareItem["type"], [CareField, string][]> = {
 };
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
-type CareAct = (d: "confirm" | "complete" | "reject", why?: string) => void;
+/** 끝난 일 한 줄: 처리한 시각과 결과(서버의 상태 이름) */
+const doneLine = (c: CareItem) => [hm(c.completed_at ?? c.updated_at), c.status_label].filter(Boolean).join(" · ");
+type CareAct = (d: "confirm" | "complete" | "reject" | "undo", why?: string) => void;
 /** 투약·하원 처리. 서버에 저장된 뒤에만 done을 부르고, 실패하면 시트를 열어 둔 채 알린다(문구는 기존 CareSection과 같음) */
 export function useCareAct() {
   const decide = useCareDecision();
@@ -54,15 +56,17 @@ export function useCareAct() {
     setFail("");
     decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text }, {
       onSuccess: () => {
-        toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? "반려했어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
+        toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? "반려했어요" : decision === "undo" ? "완료를 되돌렸어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
         done();
       },
       onError: (e) => {
         const conflict = e instanceof ApiError && e.status === 409;
         if (conflict) stale();
         /* 내용이 바뀐 때는 창이 닫히므로 위 안내로, 그 밖의 실패는 누른 단추 아래에 알린다 */
-        if (conflict) toast({ kind: "error", title: "보호자가 방금 내용을 바꿨어요", sub: "최신 내용으로 다시 불러왔어요.\n확인하고 다시 눌러 주세요" });
-        else setFail(`${{ confirm: "확인", complete: "완료", reject: "반려" }[decision]} 기록을 남기지 못했어요. 다시 눌러 주세요.`);
+        /* 판 번호가 바뀐 때만 보호자가 고친 것이다. 이미 처리된 요청 같은 다른 409는 서버 문구를 그대로 보인다 */
+        if (conflict) toast({ kind: "error", title: e.code === "CARD_VERSION_CONFLICT" ? "보호자가 방금 내용을 바꿨어요" : e.message, sub: `최신 내용으로 다시 불러왔어요.\n${decision === "undo" ? "지금 상태를 확인해 주세요" : "확인하고 다시 눌러 주세요"}` });
+        else if (decision === "undo" && e instanceof ApiError && e.status < 500) setFail((e.details as { problem?: string } | undefined)?.problem ?? e.message);
+        else setFail(`${{ confirm: "확인", complete: "완료", reject: "반려", undo: "되돌린" }[decision]} 기록을 남기지 못했어요. 다시 눌러 주세요.`);
       },
     });
   };
@@ -74,24 +78,29 @@ export default function CareV2() {
   const q = useCareRequests(cls, false, true);
   const { act: save, busy, fail, clear } = useCareAct();
   const [sheet, setSheet] = useState<CareItem | null>(null);
-  /* 저장된 뒤 서버 목록이 다시 오기 전까지 바로 '마친 일'로 보이게(목데이터 모드에서도) */
-  const [local, setLocal] = useState<Record<string, { at: string; what: string }>>({});
+  /* 저장은 됐는데 목록을 다시 못 읽었을 때만 쓰는 방금 상태. 목록을 새로 읽으면(seen보다 뒤) 서버 값이 기준이다 */
+  const [local, setLocal] = useState<Record<string, Pick<CareItem, "status" | "status_label" | "next_action"> & { at: string; seen: number }>>({});
+  const fresh = (c: CareItem): CareItem => { const l = local[c.id]; return l && l.seen >= q.dataUpdatedAt ? { ...c, status: l.status, status_label: l.status_label, next_action: l.next_action, completed_at: l.status === "completed" ? l.at : null, updated_at: l.at } : c; };
   const [hour, minute] = kstNow().split(":").map(Number);
   const dueBy = hour * 60 + minute + 10;
   /* 12/24 오늘 할 일만(care_date). 다른 날 남은 일은 아이 화면에서 본다 */
-  const items = (q.data ?? []).filter((c) => careDay(c) === today());
-  const isOpen = (c: CareItem) => !local[c.id] && (c.status === "received" || c.status === "assigned");
+  const items = (q.data ?? []).filter((c) => careDay(c) === today()).map(fresh);
+  const isOpen = (c: CareItem) => (c.status === "received" || c.status === "assigned");
   const open = items
     .filter(isOpen)
     .map((item) => ({ item, minutes: orderMinutes(careTimeOf(item)) }))
     .sort((a, b) => careOrder(a.item) - careOrder(b.item));
   const due = open.filter(({ minutes }) => minutes === null || minutes <= dueBy).map(({ item }) => item);
   const next = open.filter(({ minutes }) => minutes !== null && minutes > dueBy).map(({ item }) => item);
-  const finished = items.filter((c) => !isOpen(c)).map((c) => ({ id: c.id, name: c.child_name ?? "", type: CARE_TYPE[c.type], at: local[c.id]?.at ?? hm(c.completed_at ?? c.updated_at), what: local[c.id]?.what ?? c.status_label }));
+  const finished = items.filter((c) => !isOpen(c));
 
-  const act = (c: CareItem, decision: "confirm" | "complete" | "reject", reason_text?: string) => {
+  const act: (c: CareItem, ...rest: Parameters<CareAct>) => void = (c, decision, reason_text) => {
+    const seen = q.dataUpdatedAt;
     save(c, decision, reason_text, { stale: () => setSheet(null), done: () => {
-      if (decision !== "confirm") setLocal((v) => ({ ...v, [c.id]: { at: kstNow(), what: decision === "reject" ? "반려함" : c.type === "medication" ? "투약 완료" : "인계 완료" } }));
+      const now = decision === "complete" ? { status: "completed" as const, status_label: "완료", next_action: null }
+        : decision === "reject" ? { status: "rejected" as const, status_label: "반려", next_action: null }
+        : { status: "assigned" as const, status_label: "확인함", next_action: "complete" as const };
+      setLocal((v) => ({ ...v, [c.id]: { ...now, at: new Date().toISOString(), seen } }));
       setSheet(null);
     } });
   };
@@ -123,7 +132,7 @@ export default function CareV2() {
             <summary className="sh" style={{ listStyle: "none", cursor: "pointer" }}><h2 style={{ fontSize: 16, color: "var(--ink2)" }}>마친 일 {finished.length}건</h2><span className="chev"><Chev /></span></summary>
             <div className="list">
               {finished.map((f) => (
-                <div key={f.id} className="li"><span className="ibx ok"><Check /></span><div className="f1"><p className="t">{f.name} · {f.type}</p><p className="m num">{[f.at, f.what].filter(Boolean).join(" · ")}</p></div></div>
+                <button key={f.id} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => setSheet(f)}><span className="ibx ok"><Check /></span><div className="f1"><p className="t">{f.child_name} · {CARE_TYPE[f.type]}</p><p className="m num">{doneLine(f)}</p></div><span className="chev"><Chev /></span></button>
               ))}
             </div>
           </details>
@@ -139,8 +148,9 @@ export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy
   useSheetBack(true, onClose);
   const photoOf = useKidPhotos();
   const [reject, setReject] = useState(false);
+  const [undo, setUndo] = useState(false);
   const [why, setWhy] = useState("");
-  const sc = useSheetDrag(onClose, reject && !!why.trim());
+  const sc = useSheetDrag(onClose, (reject || undo) && !!why.trim());
   /* 보호자가 쓴 글 전체는 상세에만 있다(목록의 title은 40자) */
   const detail = useRequest(c.id);
   const said = (detail.data?.messages ?? []).filter((m) => m.sender_role === "parent" || (m.sender_type === "user" && !m.sender_role)).map((m) => m.body);
@@ -165,6 +175,14 @@ export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
             {reject ? (
               <RejectBox why={why} setWhy={setWhy} kind={c.type} busy={busy} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />
+            ) : undo ? (
+              <UndoBox why={why} setWhy={setWhy} kind={c.type} busy={busy} onCancel={() => setUndo(false)} onDone={(why) => onAct("undo", why)} />
+            ) : c.status === "completed" || c.status === "rejected" ? (
+              <div className="row" style={{ justifyContent: "space-between", gap: 12, minHeight: 44 }}>
+                <p className="fn num f1">{doneLine(c)}{c.status === "completed" && c.result_line && <><br />{c.result_line}</>}</p>
+                {/* 잘못 누른 완료만 되돌린다. 서버도 완료한 요청만 받는다(core/care.check_decision) */}
+                {c.status === "completed" && <button type="button" className="txtbtn" style={{ flex: "none", color: "var(--ink2)", fontSize: 14, fontWeight: 600, textDecoration: "underline", minHeight: 44 }} onClick={() => setUndo(true)}>완료 되돌리기</button>}
+              </div>
             ) : c.next_action === "confirm" ? (
               <>
                 <p className="cap">내용을 확인했으면 눌러 주세요. 보호자에게 확인 알림이 가요.</p>
@@ -200,8 +218,30 @@ function RejectBox({ kind, busy, why, setWhy, onCancel, onDone }: { kind: "medic
   return (
     <>
       <p className="cap" style={{ fontWeight: 600 }}>반려 사유 · 보호자에게 그대로 전해져요</p>
-      <textarea className="field" style={{ minHeight: 84, padding: 12, borderRadius: 12, background: "var(--card)", font: "inherit" }} placeholder={kind === "medication" ? "예: 약 이름이 가방에 적혀 있지 않아 먹이지 못했어요" : "예: 등록된 분이 아니어서 원에 먼저 연락 부탁드려요"} value={why} onChange={(e) => setWhy(e.target.value)} />
+      <textarea className="field" style={{ minHeight: 84, padding: 12, borderRadius: 12, background: "var(--card)", font: "inherit" }} placeholder={kind === "medication" ? "예: 약 이름이 가방에 적혀 있지 않아 먹이지 못했어요" : "예: 등록된 분이 아니어서 원에 먼저 연락 부탁드려요"} value={why} maxLength={1000} onChange={(e) => setWhy(e.target.value)} />
+      {why.length >= 900 && <p className="cap num" role="status">{why.length} / 1,000자</p>}
       <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={onCancel}>취소</button><button type="button" className={`b1${why.trim() ? "" : " off"}`} style={{ flex: 2 }} disabled={busy || !why.trim()} onClick={() => onDone(why.trim())}>반려하기</button></div>
+    </>
+  );
+}
+
+/** 완료 되돌리기: 이유를 적고(서버 필수, 1000자) 한 번 더 확인한 뒤 보낸다. 되돌려도 보호자에게 알림은 가지 않고(notifications), 보낸 알림장도 그대로다(daily_notes.care_changed) */
+function UndoBox({ kind, busy, why, setWhy, onCancel, onDone }: Parameters<typeof RejectBox>[0]) {
+  const [ask, setAsk] = useState(false);
+  const what = kind === "medication" ? "투약 완료" : "인계 완료";
+  return ask ? (
+    <>
+      <p className="hl">{what}를 되돌릴까요?</p>
+      <p className="fn" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>이유: {why.trim()}</p>
+      <p className="cap">다시 할 일로 돌아가요. 보호자에게 알림은 가지 않고, 이미 보낸 알림장은 바뀌지 않아요.</p>
+      <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setAsk(false)}>이유 고치기</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={() => onDone(why.trim())}>{busy ? "되돌리는 중" : "되돌리기"}</button></div>
+    </>
+  ) : (
+    <>
+      <p className="cap" style={{ fontWeight: 600 }}>되돌리는 이유 · 보호자에게도 보여요</p>
+      <textarea className="field" aria-label="되돌리는 이유" style={{ minHeight: 84, padding: 12, borderRadius: 12, background: "var(--card)", font: "inherit" }} placeholder="예: 다른 아이 것을 잘못 눌렀어요" value={why} maxLength={1000} onChange={(e) => setWhy(e.target.value)} />
+      {why.length >= 900 && <p className="cap num" role="status">{why.length} / 1,000자</p>}
+      <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={onCancel}>취소</button><button type="button" className={`b1${why.trim() ? "" : " off"}`} style={{ flex: 2 }} disabled={!why.trim()} onClick={() => setAsk(true)}>다음</button></div>
     </>
   );
 }

@@ -52,7 +52,6 @@ const KakaoCallback = lazy(() => import("@/features/account/KakaoCallback").then
 const SetupPage = lazy(() => import("@/features/account/SetupPage").then((m) => ({ default: m.SetupPage })));
 const SignupFlow = lazy(() => import("@/features/account/SignupFlow").then((m) => ({ default: m.SignupFlow })));
 const StartPage = lazy(() => import("@/features/account/StartPage").then((m) => ({ default: m.StartPage })));
-const V2App = lazy(() => import("@/v2/V2App").then((m) => ({ default: m.V2App })));
 const V2Frame = lazy(() => import("@/v2/V2Screen").then((m) => ({ default: m.V2Frame })));
 const V2Screen = lazy(() => import("@/v2/V2Screen").then((m) => ({ default: m.V2Screen })));
 const DocumentV2 = lazy(() => import("@/v2/live/DocumentV2"));
@@ -113,9 +112,6 @@ function RootEntry() {
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
-  /* 12/18 캔버스 v2 새 뼈대(기존 화면과 분리). 데이터 연결 전 가짜 내용 */
-  { path: "/t2", element: <V2App />, errorElement: <RouteError /> },
-  { path: "/t2/:screen", element: <V2App />, errorElement: <RouteError /> },
   { path: "/", element: <RootEntry /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
   /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */
@@ -238,6 +234,7 @@ export const router = createBrowserRouter([
       { path: "inbox", element: <InboxPage role="director" /> },
       { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="director" /> },
       { path: "inbox/:cardId", element: <InboxPage role="director" /> },
+      { path: "calendar", element: <V2Frame><CalendarV2 /></V2Frame> }, /* 12/28 쉬는 날(휴원·방학)은 원장님이 정해요 */
     ],
   },
   {

@@ -64,7 +64,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
           { to: `${base}/all`, icon: "grid", label: "전체", count: 0, also: [`${base}/calendar`, `${base}/busy`, `${base}/class-consents`, `${base}/class-faces`, `${base}/consults`, `${base}/join-requests`, `${base}/me`, `${base}/notify-settings`, `${base}/class`, `${base}/feed`, `${base}/memory`, `${base}/photos`] },
         ]
       : [
-          { to: `${base}/overview`, icon: "home", label: "현황", count: 0, also: [`${base}/care`, `${base}/notifications`] },
+          { to: `${base}/overview`, icon: "home", label: "현황", count: 0, also: [`${base}/care`, `${base}/notifications`, `${base}/calendar`] },
           { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review },
           { to: `${base}/reviews`, icon: "approve", label: "검토함", count: 0 },
           { to: `${base}/feed`, icon: "class", label: "원 소식", count: 0 },

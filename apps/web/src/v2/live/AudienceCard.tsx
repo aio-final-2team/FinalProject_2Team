@@ -20,7 +20,7 @@ const units = (content: string) =>
   content.split("\n").map((l) => l.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)/, "").trim()).filter((l) => l && !l.startsWith("#") && !/^\|[\s:|-]+\|?$/.test(l))
     .flatMap((l) => (l.startsWith("|") ? [l] : l.split(/(?<=[.!?。])\s+/).filter(Boolean)));
 
-export default function AudienceCard({ id, autoSuggest = false, onClose }: { id: string; autoSuggest?: boolean; onClose?: () => void }) {
+export default function AudienceCard({ id, classroomIds = [], autoSuggest = false, onClose }: { id: string; classroomIds?: string[]; autoSuggest?: boolean; onClose?: () => void }) {
   const q = useAudience(id);
   const { suggest, save } = useAudienceActions(id);
   const asked = useRef(false);
@@ -33,7 +33,8 @@ export default function AudienceCard({ id, autoSuggest = false, onClose }: { id:
   if (!a) return null;
   const lines = a.chunks.flatMap((c) => c.lines.map((l) => ({ ...l, i: c.chunk_index })));
   const open = lines.filter((l) => l.proposed && !l.confirmed);
-  const rooms = a.classrooms.map((c) => ({ v: c.id, t: { kind: "classrooms", classroom_ids: [c.id] } as AudienceTarget, name: c.name }));
+  /* 반 자료는 그 자료가 닿는 반만 대상으로 고를 수 있다(서버 audience.confirm) */
+  const rooms = a.classrooms.filter((c) => !classroomIds.length || classroomIds.includes(c.id)).map((c) => ({ v: c.id, t: { kind: "classrooms", classroom_ids: [c.id] } as AudienceTarget, name: c.name }));
   const optionsFor = (l: (typeof lines)[number]) => {
     const all = [...OPTIONS, ...rooms];
     /* 여러 반을 묶은 확인값처럼 고르기 목록에 없는 값은 그대로 한 칸 보여 준다(없으면 '정해지지 않음'으로 잘못 보인다) */

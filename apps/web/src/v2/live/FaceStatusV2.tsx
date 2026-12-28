@@ -19,9 +19,7 @@ const CHIP: Record<FaceEnrollment["status"], { t: string; c: string }> = {
 const md = (iso: string) => { const k = new Date(new Date(iso).getTime() + 9 * 3_600_000); return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일`; };
 const line = (r: FaceEnrollment) =>
   r.status === "ready" ? (r.updated_at ? `${md(r.updated_at)}에 등록했어요` : "등록했어요")
-  : r.status === "processing" ? "보호자가 올린 사진을 정리하고 있어요"
-  : r.status === "failed" ? "보호자가 처음부터 다시 찍어야 해요"
-  : "보호자가 아직 등록하지 않았어요";
+  : ""; /* 나머지는 오른쪽 칩과 같은 말이라 줄에 쓰지 않는다. 뜻은 목록 아래 설명에 있다(12/28) */
 
 export function FaceStatusV2() {
   const cls = useClassId();
@@ -59,12 +57,12 @@ export function FaceStatusV2() {
                   {shown.map((r) => (
                     <div key={r.child_id} className="li cs-in">
                       <Face name={r.display_name} photo={photo(r.child_id)} />
-                      <div className="f1"><p className="t">{r.display_name}</p><p className="m num">{line(r)}</p></div>
+                      <div className="f1"><p className="t">{r.display_name}</p>{line(r) && <p className="m num">{line(r)}</p>}</div>
                       <span className={CHIP[r.status].c}>{CHIP[r.status].t}</span>
                     </div>
                   ))}
                 </div></section>}
-            <p className="fn" style={{ padding: "0 4px" }}>얼굴 등록은 보호자가 앱에서 해요. 보호자가 얼굴 찾기에 동의하지 않았으면 등록 전으로 보여요. 등록 전이어도 얼굴 찾기에 동의한 아이는 원에 있는 아이 사진과 선생님이 확인한 얼굴로 반 사진에서 찾아요. 이 화면에는 얼굴 사진이 나오지 않아요.</p>
+            <p className="fn" style={{ padding: "0 4px" }}>얼굴 등록은 보호자가 앱에서 해요. 보호자가 얼굴 찾기에 동의하지 않았으면 등록 전으로 보여요. 다시 등록 필요는 보호자가 처음부터 다시 찍어야 해요. 등록 전이어도 얼굴 찾기에 동의한 아이는 원에 있는 아이 사진과 선생님이 확인한 얼굴로 반 사진에서 찾아요. 이 화면에는 얼굴 사진이 나오지 않아요.</p>
           </>
         )}
       </main>

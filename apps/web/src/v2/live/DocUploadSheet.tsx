@@ -74,7 +74,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
         {uploaded ? (
           <>
             <p className="m">{DOC_TYPE_LABEL[uploaded.doc_type] ?? "자료"}로 올렸어요.</p>
-            <AudienceCard id={uploaded.id} autoSuggest />
+            <AudienceCard id={uploaded.id} classroomIds={uploaded.classroom_ids} autoSuggest />
             <button type="button" className="b1" style={{ flex: "none" }} onClick={() => onDone(`${DOC_TYPE_LABEL[uploaded.doc_type] ?? "자료"}로 올렸어요`)}>완료</button>
           </>
         ) : (

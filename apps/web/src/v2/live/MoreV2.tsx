@@ -4,6 +4,7 @@ import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
+import { canSetClosedDay } from "@/domain/calendar";
 import { Back, Chev, Pill } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -138,7 +139,7 @@ const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toI
 const calendarName = (item: CalItem) => item.title.replace(/\s+/g, "");
 const comparisonDates = (item: CalItem) => [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
 
-function CalendarDateComparison({ event, items, selected }: { event: CalItem; items: CalItem[]; selected: string }) {
+function CalendarDateComparison({ event, items, selected, canOpen }: { event: CalItem; items: CalItem[]; selected: string; canOpen: boolean }) {
   return (
     <article className="card" aria-label={`${event.title} 날짜 비교`}>
       <div className="sh">
@@ -156,7 +157,8 @@ function CalendarDateComparison({ event, items, selected }: { event: CalItem; it
             <div key={date} className="li" style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "start", gap: 12 }}>
               <dt className="t num" style={{ paddingTop: 9 }}>{dayLong(date).replace(/ [일월화수목금토]요일$/, "")}</dt>
               <dd style={{ margin: 0, minWidth: 0 }}>
-                {[...sources.values()].map((source) => (
+                {/* 자료 원문 화면은 선생님 쪽에만 있다. 원장님께는 자료 이름만 보인다 */}
+                {[...sources.values()].map((source) => !canOpen ? <p key={source.document_id} className="t" style={{ fontSize: 14, minHeight: 36, paddingTop: 9 }}>{source.document_title}</p> : (
                   <Link key={source.document_id} to={`/teacher/class/${source.document_id}`} state={{ calendarDate: selected }}
                     className="row" style={{ justifyContent: "space-between", gap: 8, minHeight: 36, color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>
                     {source.document_title}<span className="chev"><Chev /></span>
@@ -173,6 +175,9 @@ function CalendarDateComparison({ event, items, selected }: { event: CalItem; it
 
 export function CalendarV2() {
   const { today } = thisWeek();
+  const { role } = useSession();
+  const canClose = canSetClosedDay(role); /* 쉬는 날(휴원·방학)은 원장님만 정하고 취소해요. 서버도 선생님은 403 */
+  const home = role === "director" ? "/director/overview" : "/teacher/all";
   const [params] = useSearchParams();
   const suppliedDate = params.get("date");
   const firstDate = suppliedDate && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(suppliedDate) ? suppliedDate : today;
@@ -193,12 +198,12 @@ export function CalendarV2() {
     .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
   return (
     <>
-      <Head title="원 일정" sub="확인한 일정만 보호자에게 보여요." />
+      <Head title="원 일정" sub="확인한 일정만 보호자에게 보여요." back={role === "director" ? "현황" : "전체"} to={home} />
       <main className="main">
         {comparisons.size > 0 && (
           <Group title="먼저 확인할 일정">
             <div className="col" style={{ gap: 10 }}>
-              {[...comparisons].map(([key, event]) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} />)}
+              {[...comparisons].map(([key, event]) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} canOpen={role === "teacher"} />)}
             </div>
           </Group>
         )}
@@ -243,11 +248,11 @@ export function CalendarV2() {
                   {e.confirmed ? (
                     <div className="row" style={{ gap: 6 }}>
                       <span className="chip">{e.closed ? "쉬는 날" : "확인함"}</span>
-                      <button type="button" className="btn gray sm" disabled={confirm.isPending} onClick={() => e.event_id && confirm.mutate({ remove: e.event_id })}>취소</button>
+                      {(!e.closed || canClose) && <button type="button" className="btn gray sm" disabled={confirm.isPending} onClick={() => e.event_id && confirm.mutate({ remove: e.event_id })}>취소</button>}
                     </div>
                   ) : (
                     <div className="row" style={{ gap: 6 }}>
-                      {[false, true].map((closed) => (
+                      {(canClose ? [false, true] : [false]).map((closed) => (
                         <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
                           onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed } })}>
                           {closed ? "쉬는 날" : "확인"}
@@ -261,10 +266,11 @@ export function CalendarV2() {
           ) : (
             !q.isLoading && !q.isError && <p className="cap">일정이 없어요</p>
           )}
+          <EventError error={confirm.error} />
         </Group>
-        <AddEvent date={sel} />
-        <EventError error={confirm.error} />
-        {!q.isLoading && !q.isError && items.length === 0 && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
+        <AddEvent date={sel} canClose={canClose} />
+        {!canClose && <p className="cap">쉬는 날(휴원·방학)은 원장님이 정하고 취소해요.</p>}
+        {!q.isLoading && !q.isError && items.length === 0 && role === "teacher" && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
         {q.isError && <LoadFail title="일정을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
       </main>
     </>
@@ -276,12 +282,12 @@ const EventError = ({ error }: { error: Error | null }) => error && (
   <Fail>{(error instanceof ApiError && error.message) || "일정을 저장하지 못했어요. 다시 눌러 주세요."}</Fail>
 );
 const FIELD = { height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" } as const;
-function AddEvent({ date }: { date: string }) {
+function AddEvent({ date, canClose }: { date: string; canClose: boolean }) {
   const docs = (useDocuments().data ?? []).filter((d) => d.status === "active" && d.ingest_status === "succeeded");
   const confirm = useConfirmEvent();
   const [doc, setDoc] = useState(""), [title, setTitle] = useState(""), [closed, setClosed] = useState(false);
   const ready = !!doc && !!title.trim() && !confirm.isPending;
-  const add = () => ready && confirm.mutate({ add: { document_id: doc, title: title.trim(), date, end_date: null, closed } }, { onSuccess: () => setTitle("") });
+  const add = () => ready && confirm.mutate({ add: { document_id: doc, title: title.trim(), date, end_date: null, closed: canClose && closed } }, { onSuccess: () => setTitle("") });
   return (
     <Group title={`${dayLong(date)}에 일정 더하기`}>
       <section className="card" style={{ gap: 8 }}>
@@ -290,7 +296,7 @@ function AddEvent({ date }: { date: string }) {
           {docs.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
         </select>
         <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="예: 눈썰매 체험" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>
+        {canClose && <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>}
         <button type="button" className={`btn${ready ? "" : " gray"}`} disabled={!ready} onClick={add}>확인하고 더하기</button>
         <EventError error={confirm.error} />
       </section>
@@ -606,7 +612,7 @@ export function NoticesV2() {
         {held.length > 0 && (
           <Group title="게시 보류">
             <section className="card flush"><div className="list">
-              {held.map((d) => <Row key={d.id} t={d.title} m={<span style={{ color: "var(--danger)", fontWeight: 700 }}>다른 자료와 날짜가 달라요</span>} to={`/teacher/class/${d.id}?from=notices`} />)}
+              {held.map((d) => <Row key={d.id} t={d.title} m={`${DOC_TYPE_LABEL[d.doc_type]} · ${from(d)}`} to={`/teacher/class/${d.id}?from=notices`} />)}
             </div></section>
           </Group>
         )}

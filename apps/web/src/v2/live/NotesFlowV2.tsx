@@ -8,12 +8,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { fetchNotes, loadInputId, notesQueryOptions, replaceNote, saveInputId, type NotePage } from "@/api/notes";
 import type { ActivityItem, DailyNote, DraftJob } from "@/domain/notes";
-import { useCareRequests } from "@/api/care";
+import { careDay, useCareRequests } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { Back } from "./Icons";
 import { AiLine, EditField, lenOf, thisWeek, useClassId, useKids } from "./media";
 import { noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
+import { Sheet } from "./ThreadActions";
 
 /**
  * 오늘 알림장 흐름(v2, 캔버스 V2T05Source → V2T06Activity → 초안 → V2T07Check → V2T08Send → V2T05Sent).
@@ -107,7 +108,7 @@ function useDayPhotos() {
   const cls = useClassId();
   const { today } = thisWeek();
   /* 얼굴 확인·사진 올리기 뒤 돌아오면 다시 받는다(대표 사진 가능 여부가 바뀜) */
-  return useQuery({ queryKey: ["v2-day-photos", cls, today], refetchOnMount: "always", queryFn: () => api<{ items: Photo[]; blurry: string[]; review?: { photo_id: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`) });
+  return useQuery({ queryKey: ["v2-day-photos", cls, today], refetchOnMount: "always", refetchInterval: (q) => (q.state.data?.items.some((p) => p.status === "processing") ? 2500 : false), queryFn: () => api<{ items: Photo[]; blurry: string[]; review?: { photo_id: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`) });
 }
 function useDayRecords() {
   const cls = useClassId();
@@ -137,7 +138,7 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
   const recs = records.data ?? [];
   const recorded = new Set(recs.map((r) => r.child_id));
   const noRec = kids.filter((k) => !recorded.has(k.id));
-  const todayCare = (care.data ?? []).filter((c) => (c.created_at ?? c.updated_at).slice(0, 10) === today);
+  const todayCare = (care.data ?? []).filter((c) => careDay(c) === today);
   return (
     <>
       {recOpen && <RecordSheet onClose={() => { setRecOpen(false); void records.refetch(); }} />}
@@ -199,8 +200,9 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   const photos = useDayPhotos();
   const records = useDayRecords();
   const usable = useMemo(() => (photos.data?.items ?? [])
-    .filter((photo) => photo.status !== "removed" && photo.status !== "blurry" && !photos.data?.blurry?.includes(photo.id))
-    .map((photo) => photo.id), [photos.data]);
+    .filter((photo) => (photo.status === "ready" || photo.status === "published") && !photos.data?.blurry?.includes(photo.id))
+    .map((photo) => photo.id), [photos.data]); /* 서버는 정리가 끝난 사진만 받는다(note_activities.validate_suggest_photos). 하나라도 섞이면 모두 422 */
+  const sorting = (photos.data?.items ?? []).some((photo) => photo.status === "processing");
   const suggestionPhotos = usable.slice(0, 10);
   /* 12/21 팀 규칙(#574): 확인할 얼굴이 남은 사진은 대표 사진으로 쓰지 않는다. 확인이 끝나면 다시 대표가 된다 */
   const pending = useMemo(() => new Set((photos.data?.review ?? []).map((r) => r.photo_id)), [photos.data]);
@@ -220,10 +222,10 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   const faceless = (photos.data?.items ?? []).some((p) => skipped.some((x) => x.photo_id === p.id) && (p.faces ?? []).length === 0);
   const requestSuggestions = () => suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities ?? []) });
   useEffect(() => {
-    if (!inputId && !redoInput && usable.length && !acts.length && !suggest.data && !suggest.isPending && !suggest.isError) {
+    if (!inputId && !redoInput && !sorting && usable.length && !acts.length && !suggest.data && !suggest.isPending && !suggest.isError) {
       suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities ?? []) });
     }
-  }, [inputId, redoInput, usable.length, suggest, acts.length]);
+  }, [inputId, redoInput, sorting, usable.length, suggest, acts.length]);
   const create = useMutation({
     mutationFn: () => {
       if (redoInput) return api<DraftJob>(`/api/v1/daily-notes/drafts/${redoInput}/regenerate`, { method: "POST" });
@@ -246,11 +248,11 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
       });
     },
     onSuccess: (r) => onStarted(r.input_id),
-    onError: () => setErr("초안 만들기를 시작하지 못했어요. 다시 눌러 주세요."),
+    onError: (e) => setErr(e instanceof ApiError && e.status < 500 ? (e.details as { problem?: string } | undefined)?.problem ?? e.message : "초안 만들기를 시작하지 못했어요. 다시 눌러 주세요."),
   });
   const working = !!inputId || create.isPending;
   /* 12/23 성주: 후보를 못 찾았을 때만 직접 쓰기(찾기 실패, 후보 0개, 쓸 사진 없음). 입력칸을 바로 연다 */
-  const noPhotos = !photos.isPending && !usable.length;
+  const noPhotos = !photos.isPending && !sorting && !usable.length;
   const manualOpen = !redoInput && !suggest.isPending && (suggest.isError || (suggest.isSuccess && !acts.length) || noPhotos);
   const hint = err || (limit ? `활동은 6개, 대표 사진은 ${MAX_COVERS}장까지 골라 주세요.` : !manualOpen && acts.length && !picked.length ? "활동을 한 개 이상 골라 주세요." : "");
   const canCreate = redoInput ? true :
@@ -263,6 +265,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
         <NoteSteps at={inputId ? 2 : 1} onStep={working ? undefined : (i) => { if (i === 0) onBack(); }} />
         {inputId && <DraftProgress inputId={inputId} />}
         {redoInput && !inputId && <AiLine who={AGENT.note}>처음에 쓴 활동과 관찰 기록, 준비물로 초안을 다시 만들어요. 문장을 바꾸려면 확인 화면의 아이별 알림장에서 고칠 수 있어요.</AiLine>}
+        {sorting && !suggest.isPending && !acts.length && <AiLine who={AGENT.photo}>사진을 정리하고 있어요. 끝나면 활동 후보를 찾아 드려요.</AiLine>}
         {suggest.isPending && <AiLine who={AGENT.photo}>오늘 사진으로 활동 후보를 찾고 있어요.</AiLine>}
         {skipNotice && !redoInput && !inputId && <AiLine who={AGENT.photo} tone="warn">{skipNotice}</AiLine>}
         {faceless && !redoInput && !inputId && (
@@ -425,13 +428,17 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
         : "고친 내용을 저장하지 못했어요. 다시 눌러 주세요.");
     },
   });
+  const [ask, setAsk] = useState<TodayNote[] | null>(null);
+  /* 서버는 아직 보내지 않은 것만 보낸다(daily_notes.send). 이번에 나갈 수도 그렇게 센다 */
+  const left = notes.filter((n) => n.status !== "sent").length;
   const send = useMutation({
     onMutate: () => setErr(""),
-    mutationFn: async () => {
+    /* seen: 확인 창을 열 때 본 알림장. 창을 연 사이 바뀌었으면 보내지 않는다 */
+    mutationFn: async (seen: TodayNote[]) => {
       // 검사에 통과한 draft도 서버에서 ready로 확인한 뒤에만 보낼 수 있다.
       const latest = await fetchNotes(cls, today);
-      const previewedVersions = new Map(notes.map((n) => [n.id, n.version]));
-      if (latest.length !== notes.length || latest.some((n) =>
+      const previewedVersions = new Map(seen.map((n) => [n.id, n.version]));
+      if (latest.length !== seen.length || latest.some((n) =>
         previewedVersions.get(n.id) !== n.version || n.open_checks.length > 0 || n.status === "needs_check"
       )) {
         throw new Error("알림장이 바뀌었어요. 최신 내용을 확인하고 다시 보내 주세요.");
@@ -450,10 +457,13 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
       return result.sent_count;
     },
     onSuccess: (sentCount) => {
-      void qc.invalidateQueries({ queryKey });
+      /* 여기서 바로 다시 읽으면 이 화면이 먼저 '보낸 알림장'으로 옮겨 몇 명에게 보냈는지가 사라진다. 옮긴 화면이 새로 읽는다.
+         확인 창은 닫지 않고 화면째 옮긴다(useSheetBack: 닫으며 뒤로 가면 옮기던 것이 취소된다) */
+      void qc.invalidateQueries({ queryKey, refetchType: "none" });
       nav(`/teacher/notes/history?date=${today}`, { replace: true, state: { sentCount } });
     },
     onError: (error) => {
+      setAsk(null);
       void qc.invalidateQueries({ queryKey });
       if (error instanceof ApiError && error.code === "NOTE_BATCH_BLOCKED") {
         const blocked = (error.details as { blocked?: { child_id: string; status?: string }[] } | undefined)?.blocked ?? [];
@@ -510,12 +520,25 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
       </details>
       {editErr && <Fail>{editErr}</Fail>}
       <div className="bbar">
-        <button type="button" className="b1" disabled={send.isPending || !!editing} onClick={() => send.mutate()}>
-          {send.isPending ? "보내는 중" : `${notes.length}명에게 보내기`}
+        <button type="button" className="b1" disabled={send.isPending || !!editing || !left} onClick={() => { setErr(""); setAsk(notes); }}>
+          {send.isPending ? "보내는 중" : left ? `${left}명에게 보내기` : "모두 보냈어요"}
         </button>
         {err && <Fail>{err}</Fail>}
       </div>
+      {ask && <SendAsk notes={ask} busy={send.isPending} onClose={() => { if (!send.isPending) setAsk(null); }} onSend={() => send.mutate(ask)} />}
     </section>
+  );
+}
+
+/** 보내기 전 확인. 여러 가정에 나가고 거둘 수 없어서 한 번 더 묻는다(#740) */
+function SendAsk({ notes, busy, onClose, onSend }: { notes: TodayNote[]; busy: boolean; onClose: () => void; onSend: () => void }) {
+  const left = notes.filter((n) => n.status !== "sent").length;
+  return (
+    <Sheet label="알림장 보내기 확인" onClose={onClose}>
+      <p className="hl dp num" style={{ fontSize: 19, lineHeight: "26px" }}>아이 {left}명의 알림장을 보낼까요?</p>
+      <p className="fn">보낸 알림장은 거둘 수 없어요. 고칠 내용이 있으면 보낸 뒤에 정정할 수 있어요.</p>
+      <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={onClose}>취소</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={onSend}>{busy ? "보내는 중" : "보내기"}</button></div>
+    </Sheet>
   );
 }
 

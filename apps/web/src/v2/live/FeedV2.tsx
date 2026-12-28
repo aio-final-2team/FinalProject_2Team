@@ -113,7 +113,7 @@ function Comments({ postId, onClose }: { postId: string; onClose: () => void }) 
           {list.data?.length === 0 && <p className="cap">아직 댓글이 없어요.</p>}
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <input className="srch f1" style={{ height: 44, padding: "0 12px" }} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기" aria-label="댓글 달기" />
+          <input className="srch f1" style={{ height: 44, padding: "0 12px" }} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기" aria-label="댓글 달기" />
           <button type="button" className="btn" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()}>올리기</button>
         </div>
         {add.isError && <Fail>댓글을 올리지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.</Fail>}

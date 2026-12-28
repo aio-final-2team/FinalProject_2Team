@@ -33,9 +33,8 @@ const modeOf = (b: Booking) => (b.mode === "video" ? "video" : "in_person");
 const when = (b: Booking) => `${day(b.period.start)} ${hm(b.period.start)} ~ ${hm(b.expected_end_at ?? b.period.end)}`;
 /* 늦어짐을 알린 상담은 바뀐 끝 시각까지가 상담 시간이다(서버 closes_at과 같은 기준) */
 const span = (b: Booking) => ({ s: new Date(b.period.start).getTime(), e: new Date(b.expected_end_at ?? b.period.end).getTime() });
-/** 앞 상담이 늦어져 이 상담과 겹치면 그 끝 시각(서버 consultation_alerts와 같은 조건: 앞 상담 원래 끝 ≤ 이 상담 시작 < 앞 상담 예상 끝) */
-const pushedBy = (b: Booking, all: Booking[]) => all.filter((p) => p.id !== b.id && p.expected_end_at && p.period.end <= b.period.start && p.expected_end_at > b.period.start)
-  .map((p) => p.expected_end_at!).sort().pop() ?? null;
+/** 앞 상담이 늦어져 이 상담이 밀리면 서버가 예상 시작 시각을 준다(expected_start_at). 화면에서 따로 셈하지 않는다 */
+const pushedTo = (b: Booking, now: number) => (b.expected_start_at && new Date(b.expected_start_at).getTime() > now ? b.expected_start_at : null);
 /** 보호자가 '맞는 시간 없음'을 고르며 남긴 원하는 때. 서버가 담임에게 parent_message 알림 본문으로 보낸다(notifications.py) */
 function usePreferred() {
   const n = useNotifications();
@@ -74,7 +73,9 @@ function planOf(status: string, slots: Slot[]) {
     ? { mine: false, tag: "보호자가 고르는 중", title: "보호자가 시간을 고르고 있어요", sub: "보호자가 고르면 받은함에서 확정할 수 있어요." }
     : { mine: false, tag: "보호자 답 기다림", title: "보호자 답을 기다리고 있어요", sub: "보호자가 답하면 시간 후보를 다시 골라요." };
   if (status === "escalated") return { mine: false, tag: "원장님 확인 중", title: "원장님이 확인하고 있어요", sub: "진행 상황은 받은함에서 볼 수 있어요." };
-  if (["awaiting_review", "on_hold"].includes(status)) return { mine: true, tag: "받은함에서 확인", title: "받은함에서 확인해 주세요", sub: "아직 보호자가 고른 시간이 없어요. 글을 보고 이어서 처리해 주세요." };
+  if (status === "on_hold") return { mine: false, tag: "보류", title: "보류해 둔 상담이에요", sub: "다시 볼 날은 받은함에서 볼 수 있어요." };
+  if (status === "classified") return { mine: false, tag: "미배정", title: "담당 선생님을 정하고 있어요", sub: "담당이 정해지면 시간 후보를 골라요." };
+  if (status === "awaiting_review") return { mine: true, tag: "확인 필요", title: "받은함에서 확인해 주세요", sub: "아직 보호자가 고른 시간이 없어요. 글을 보고 이어서 처리해 주세요." };
   return { mine: false, tag: "후보 고르는 중", title: "시간 후보를 고르고 있어요", sub: "후보가 나오면 보호자가 시간을 골라요." };
 }
 
@@ -107,16 +108,14 @@ export function ConsultsV2() {
   const todoRec = recent.flatMap((i) => {
     const n = noteOf(i.booking!.id);
     if (!n || n.status === "confirmed") return []; /* 녹음 안 한 상담은 끝난 일(12/22) */
-    const top = n.status === "draft" ? "기록을 확인하고 확정해 주세요" : n.status === "failed" ? (n.ai_original?.transcript ? "받아쓴 글을 보고 기록을 적어 주세요" : "녹음을 다시 올려 주세요") : "기록을 만들고 있어요";
+    /* 무엇을 하면 되는지는 들어간 화면이 알려 준다. 목록은 누구·때·제목과 짧은 상태만(12/28 성주) */
     const tag = n.status === "draft" ? "기록 확인" : n.status === "failed" ? (n.ai_original?.transcript ? "기록 쓰기" : "다시 올리기") : "정리 중";
-    return [{ i, top, tag, ai: n.status === "pending" || n.status === "processing" }];
+    return [{ i, tag, ai: n.status === "pending" || n.status === "processing" }];
   });
   const drafts = todoRec.filter((x) => noteOf(x.i.booking!.id)?.status === "draft");
   const working = todoRec.filter((x) => x.ai);
   const who = (n: string | null) => (n ? `${n} · ` : "");
-  const allB = booked.map((i) => i.booking!);
-  const pushed = open.flatMap((i) => { const until = span(i.booking!).s > now ? pushedBy(i.booking!, allB) : null; return until ? [{ i, until }] : []; });
-  const preferred = usePreferred();
+  const pushed = open.filter((i) => pushedTo(i.booking!, now));
   const todoN = planning.filter((i) => planOf(i.req.status, i.slots).mine).length + todoRec.filter((x) => !x.ai).length + pushed.length;
 
   return (
@@ -137,10 +136,10 @@ export function ConsultsV2() {
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>할 일{todoN > 0 && <span className="num" style={{ color: "var(--blue-ink)", marginLeft: 6 }}>{todoN}</span>}</p>
             <div className="card rlist">
-              {pushed.map(({ i }) => <ListRow key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}앞 상담과 겹쳐요`} title={i.req.title} state="다시 잡기" mine />)}
-              {planning.map((i) => { const pref = i.req.status === "needs_info" ? preferred(i.req.id) : null, plan = planOf(i.req.status, i.slots);
-                return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${i.req.child_name ? `${i.req.child_name} 보호자 · ` : ""}${pref ? `원하는 때: ${pref}` : "상담 신청"}`} title={i.req.title} state={plan.tag} mine={plan.mine} />; })}
-              {todoRec.map(({ i, top, tag, ai }) => <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)} · ${top}`} title={i.req.title} state={tag} mine={!ai} />)}
+              {pushed.map((i) => <ListRow key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)} ${hm(i.booking!.period.start)}`} title={i.req.title} state="다시 잡기" mine />)}
+              {planning.map((i) => { const plan = planOf(i.req.status, i.slots);
+                return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${i.req.child_name ? `${i.req.child_name} 보호자 · ` : ""}상담 신청`} title={i.req.title} state={plan.tag} mine={plan.mine} />; })}
+              {todoRec.map(({ i, tag, ai }) => <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)}`} title={i.req.title} state={tag} mine={!ai} />)}
             </div>
           </section>
         )}
@@ -158,7 +157,7 @@ export function ConsultsV2() {
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>예정</p>
             <div className="card rlist">
-              {upcoming.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} state="확정" meta={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}${modeOf(b) === "in_person" && b.room ? ` · ${b.room}` : ""}`} title={i.req.title} />; })}
+              {upcoming.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} state="확정" meta={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
             </div>
           </section>
         )}
@@ -208,7 +207,6 @@ export function ConsultV2() {
   const [left, setLeft] = useState(false);
   const [cancel, setCancel] = useState<"cancel" | "reschedule" | null>(null);
   const [preset, setPreset] = useState(false); /* 앞 상담이 길어져서 다시 잡을 때만 이유를 미리 채운다 */
-  const all = useConsults();
   const preferred = usePreferred();
   const back = { back: "상담", to: "/teacher/consults" };
   const d = q.data;
@@ -249,9 +247,10 @@ export function ConsultV2() {
   if (room) return <Call room={room} b={b} requestId={requestId} child={child} onLeave={() => { setRoom(null); setLeft(true); }} />;
 
   const { s, e } = span(b);
-  const phase = now < s ? "before" : now <= e ? "during" : "after";
+  /* 밀린 상담은 예상 시작 시각까지 아직 시작 전이다. 서버도 그때까지 취소와 다시 잡기를 받는다(consultations/cancellation) */
+  const until = pushedTo(b, now);
+  const phase = now < s ? "before" : now <= e || until ? "during" : "after";
   const video = modeOf(b) === "video";
-  const until = phase === "before" ? pushedBy(b, all.items.flatMap((i) => (i.booking ? [i.booking] : []))) : null;
   return (
     <>
       <Head title={title} sub={sub(`${when(b)} · ${MODE[modeOf(b)]}`)} {...back} />
@@ -275,19 +274,19 @@ export function ConsultV2() {
             {video && phase === "during" && <RecordFlow bookingId={b.id} quiet={!left} />}
             {video ? <Enter b={b} now={now} onJoin={setRoom} /> : (
               <section className="card" style={{ gap: 6 }}>
-                <p className="hl">{phase === "during" ? "지금 상담 시간이에요" : `${day(b.period.start)} ${hm(b.period.start)}에 만나요`}</p>
+                <p className="hl">{until ? `${hm(until)}쯤 만나요` : phase === "during" ? "지금 상담 시간이에요" : `${day(b.period.start)} ${hm(b.period.start)}에 만나요`}</p>
                 <p className="fn">{b.room ? `${b.room}에서 대면으로 상담해요.` : "대면으로 상담해요."}</p>
                 {/* 12/23 성주 A안(장부 화면-32): 대면은 녹음 버튼이 없어 문구로만 알린다. 보호자 화면은 "녹음할 수도 있어요" */}
                 <p className="fn">녹음하려면 시작할 때 보호자께 먼저 말씀해 주세요. 녹음 파일은 끝난 뒤 여기에서 올려요.</p>
               </section>
             )}
-            {phase === "during" && !video && <DelayCard b={b} requestId={requestId} />}
+            {phase === "during" && !until && !video && <DelayCard b={b} requestId={requestId} />}
             {/* 서버는 상담 시작 전까지만 방식을 바꿀 수 있다(consultation_video.check) */}
             {phase === "before" && <ModeSwitch b={b} requestId={requestId} />}
             {/* 12/24 QA: 선생님도 취소 말고 '시간 다시 잡기'를 고를 수 있다. 예약을 풀고 보호자에게 새 후보가 간다 */}
-            {phase === "before" && !cancel && (
+            {(phase === "before" || until) && !cancel && (
               <div className="row" style={{ justifyContent: "center", gap: 18 }}>
-                {(["reschedule", "cancel"] as const).map((k) => (
+                {(until ? (["cancel"] as const) : (["reschedule", "cancel"] as const)).map((k) => (
                   <button key={k} type="button" className="txtbtn" onClick={() => { setPreset(false); setCancel(k); }} style={{ color: "var(--ink2)", fontSize: 14, fontWeight: 600, textDecoration: "underline", minHeight: 44 }}>{k === "cancel" ? "상담 취소" : "시간 다시 잡기"}</button>
                 ))}
               </div>
@@ -337,7 +336,7 @@ function CancelCard({ b, requestId, mode, overran, onClose }: { b: Booking; requ
           {m.isPending ? "보내는 중" : re ? "다시 잡기" : "취소하기"}</button>
       </div>
       {!ok && reason.length > 0 && <p className="fn">이유를 5자 이상 써 주세요.</p>}
-      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐을 수 있어요." : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
+      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? why(err, "지금은 바꿀 수 없어요. 상담이 이미 시작됐을 수 있어요.") : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
     </section>
   );
 }
@@ -367,7 +366,7 @@ function ModeSwitch({ b, requestId }: { b: Booking; requestId: string }) {
           </div>
         </div>
       )}
-      {err && <Fail>{err.status === 409 ? "지금은 방식을 바꿀 수 없어요. 상담 시간이 지났을 수 있어요." : err.status === 403 ? "예약한 담임 선생님만 바꿀 수 있어요." : "바꾸지 못했어요. 다시 눌러 주세요."}</Fail>}
+      {err && <Fail>{err.code === "SLOT_TAKEN" ? "그 시간에 상담실이 이미 잡혀 있어요. 대면으로 하려면 시간을 다시 잡아 주세요." : err.status === 409 ? "지금은 방식을 바꿀 수 없어요. 상담 시간이 지났을 수 있어요." : err.status === 422 ? why(err, "바꾸지 못했어요. 다시 눌러 주세요.") : err.status === 403 ? "예약한 담임 선생님만 바꿀 수 있어요." : "바꾸지 못했어요. 다시 눌러 주세요."}</Fail>}
     </section>
   );
 }
@@ -427,7 +426,7 @@ function delayOptions(b: Booking, now: number): string[] {
 /* 늦어짐: 끝날 시각을 골라 알린다(캔버스 Video-T 시트). 알림은 겹치는 다음 상담 보호자에게만 간다(consultation_alerts).
    지금 보호자는 화상 안 띠로 같이 본다(학부모 캔버스: '○시 ○분까지 이어서 상담해요') */
 function DelayPick({ b, requestId, onClose, onDone }: { b: Booking; requestId: string; onClose: () => void; onDone?: (iso: string | null) => void }) {
-  const m = useConsultDelay(requestId);
+  const m = useConsultDelay(requestId), qc = useQueryClient();
   const opts = delayOptions(b, Date.now());
   const [pick, setPick] = useState(opts[1] ?? opts[0]);
   if (!opts.length) return (
@@ -456,7 +455,7 @@ function DelayPick({ b, requestId, onClose, onDone }: { b: Booking; requestId: s
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn f1" onClick={onClose}>닫기</button>
         <button type="button" className="btn pri" style={{ flex: 2 }} disabled={m.isPending}
-          onClick={() => m.mutate({ bookingId: b.id, expectedEndAt: pick }, { onSuccess: (r) => onDone?.(r.booking.expected_end_at) })}>{m.isPending ? "알리는 중" : `${hm(pick)}으로 알리기`}</button>
+          onClick={() => m.mutate({ bookingId: b.id, expectedEndAt: pick }, { onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ["request"] }); /* 밀린 다음 상담의 예상 시작도 새로 받는다 */ onDone?.(r.booking.expected_end_at); } })}>{m.isPending ? "알리는 중" : `${hm(pick)}으로 알리기`}</button>
       </div>
       {m.isError && <Fail>알리지 못했어요. 상담이 시작된 뒤에만 알릴 수 있어요.</Fail>}
     </>
@@ -701,10 +700,10 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
           <p className="fn" style={{ marginBottom: 8 }}>{failed ? failText(n!.failure_reason) : `녹음 파일을 올리면 ${NOTE_AGENT}가 받아쓰고 상담 기록 초안을 만들어요. 보호자에게는 보이지 않아요.`}</p>
           <label className={`cs-drop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); send(e.dataTransfer.files?.[0]); }}
             style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: 20, borderRadius: 14, border: "1.5px dashed var(--line)", color: "var(--blue-ink)", fontWeight: 700, fontSize: 15, cursor: up.isPending ? "default" : "pointer" }}>
-            {Ico.up}{up.isPending ? "올리는 중" : over ? "여기에 놓으세요" : "파일 고르기"}<span className="fn" style={{ fontWeight: 500 }}>mp3 · m4a · wav 1개<span className="cs-dragtip"> · 끌어다 놓아도 돼요</span></span>
-            <input type="file" accept=".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/wav" hidden disabled={up.isPending} onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }} />
+            {Ico.up}{up.isPending ? "올리는 중" : over ? "여기에 놓으세요" : "파일 고르기"}<span className="fn" style={{ fontWeight: 500 }}>mp3 · m4a · wav · webm 1개, 25MB까지<span className="cs-dragtip"> · 끌어다 놓아도 돼요</span></span>
+            <input type="file" accept=".mp3,.m4a,.wav,.webm,audio/mpeg,audio/mp4,audio/wav,audio/webm" hidden disabled={up.isPending} onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
-          {up.isError && <Fail>{upErr?.status === 409 ? "지금은 녹음을 올릴 수 없어요. 이미 올린 녹음을 정리하고 있거나 끝난 기록이 있을 수 있어요." : upErr?.status === 422 ? why(upErr, "mp3, m4a, wav 파일 하나만 올릴 수 있어요.") : "올리지 못했어요. 다시 눌러 주세요."}</Fail>}
+          {up.isError && <Fail>{upErr?.status === 409 ? why(upErr, "지금은 녹음을 올릴 수 없어요. 이미 올린 녹음을 정리하고 있거나 끝난 기록이 있을 수 있어요.") : upErr?.status === 422 ? why(upErr, "mp3, m4a, wav, webm 파일 하나만 올릴 수 있어요.") : "올리지 못했어요. 다시 눌러 주세요."}</Fail>}
         </section>
       )}
       {n && <section className="card flush" aria-label="상담 기록 진행"><div className="list" role={step === 2 ? "status" : undefined}>
@@ -728,7 +727,7 @@ function F({ label, children }: { label: string; children: React.ReactNode }) {
 /* 함께 정한 일 한 줄. id로 줄을 가려서, 앞줄을 지우거나 새 줄을 더해도 누가·언제가 다른 줄로 옮겨 가지 않는다 */
 type ActionRow = NoteAction & { id: number };
 const UNDECIDED = "미정";
-const MAX_ACTIONS = 20;
+const MAX_ACTIONS = 20, MAX_LINES = 20, MAX_SUMMARY = 5000; /* 서버 schemas/consultation_notes.py와 같은 한도 */
 const SENSITIVE_KIND: Record<SensitiveMention["kind"], string> = { health: "건강", family: "가족", other: "기타" };
 function ActionRows({ rows, onChange, ta }: { rows: ActionRow[]; onChange: (rows: ActionRow[]) => void; ta: { className: string; style: React.CSSProperties } }) {
   const set = (id: number, part: Partial<NoteAction>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...part } : r)));
@@ -762,7 +761,8 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
   /* 무엇을 할지만 비운 줄은 말없이 버리지 않고, 적거나 지우게 한다 */
   const noWhat = trimmed.some((a) => !a.what);
   const content: NoteContent = { summary: summary.trim(), parent_concerns: unlines(concerns), agreed_actions: trimmed.map((a) => ({ what: a.what, who: a.who || UNDECIDED, when: a.when || UNDECIDED })), sensitive_mentions: base.sensitive_mentions, follow_up_date: follow || null };
-  const ok = content.summary.length > 0 && !noWhat;
+  const tooMany = content.parent_concerns.length > MAX_LINES;
+  const ok = content.summary.length > 0 && !noWhat && !tooMany;
   const ta = { className: "field", style: { width: "100%", borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.5, background: "transparent", resize: "vertical" as const } };
   return (
     <>
@@ -780,7 +780,7 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
         </details>
       )}
       <section className="card" style={{ gap: 14 }}>
-        <F label="요약"><textarea {...ta} rows={4} value={summary} onChange={(e) => setSummary(e.target.value)} /></F>
+        <F label="요약"><textarea {...ta} rows={4} maxLength={MAX_SUMMARY} value={summary} onChange={(e) => setSummary(e.target.value)} /></F>
         <F label="보호자 걱정 (한 줄에 하나)"><textarea {...ta} rows={3} value={concerns} onChange={(e) => setConcerns(e.target.value)} /></F>
         <ActionRows rows={actions} onChange={setActions} ta={ta} />
         {base.sensitive_mentions.length > 0 && (
@@ -791,6 +791,7 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
         )}
         <F label="다시 볼 날"><input type="date" className="field" value={follow} onChange={(e) => setFollow(e.target.value)} style={{ height: 44, borderRadius: 12, padding: "0 12px", fontSize: 15, background: "transparent" }} /></F>
       </section>
+      {tooMany && <p className="fn" role="status" style={{ textAlign: "center" }}>보호자 걱정은 {MAX_LINES}줄까지 적을 수 있어요. 지금 {content.parent_concerns.length}줄이에요.</p>}
       {noWhat && <p className="fn" role="status" style={{ textAlign: "center" }}>함께 정한 일에 무엇을 할지 적거나, 그 줄을 지워 주세요.</p>}
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn f1" disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: false })}>저장</button>

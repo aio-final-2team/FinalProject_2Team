@@ -3,7 +3,7 @@ import { AGENT } from "@/domain/agentNames";
 import { useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 import { loadInputId, notesQueryOptions, replaceNote, type NotePage } from "@/api/notes";
 import { Chev } from "./Icons";
 import { EditField, Face, lenOf, thisWeek, useClassId, useKids } from "./media";
@@ -77,8 +77,10 @@ export default function NoteCheckV2() {
       /* 새로 쓴 아이 글은 오늘 기록에도 남긴다. 그래야 초안을 다시 만들 때 사라지지 않는다(옛 화면과 같음) */
       if (memo) void keepRecord({ childId: n.child_id, body: memo });
       void qc.invalidateQueries({ queryKey });
-    } catch {
-      setErr("저장하지 못했어요. 다시 눌러 주세요.");
+    } catch (e) {
+      /* 그 사이 알림장이 바뀌었으면 새로 받아 온다. 그 밖에 서버가 까닭을 주면 그대로 보인다 */
+      setErr(e instanceof ApiError && e.code === "CARD_VERSION_CONFLICT" ? "그 사이 알림장이 바뀌어서 새로 불러왔어요. 내용을 보고 다시 눌러 주세요."
+        : e instanceof ApiError && e.status < 500 ? (e.details as { problem?: string } | undefined)?.problem ?? e.message : "저장하지 못했어요. 다시 눌러 주세요.");
       void qc.invalidateQueries({ queryKey });
     } finally {
       saving.current = false;

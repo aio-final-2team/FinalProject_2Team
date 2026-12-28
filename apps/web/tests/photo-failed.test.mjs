@@ -96,7 +96,8 @@ test('FacesV2는 선택한 날짜를 조회해요', async () => {
     import FacesV2 from '@/v2/live/FacesV2';
     export function render(path){return renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><FacesV2/></MemoryRouter>)}
   `, {
-    '@/api/client': `export const api=async(path)=>{globalThis.faceUrl=path;return {items:[{id:'p',status:'ready'}],review:[]};};`,
+    '@/api/consents': `export const useClassroomConsents=()=>({data:undefined});`,
+    '@/api/client': `export class ApiError extends Error {} export const api=async(path)=>{globalThis.faceUrl=path;return {items:[{id:'p',status:'ready'}],review:[]};};`,
     '@/api/feed': `export const usePhotoUrl=()=>({data:''});`,
     '@tanstack/react-query': `export const useQuery=(options)=>{globalThis.faceOptions=options;return {data:{items:[{id:'p',status:'ready'}],review:[]},isLoading:false,isError:false,refetch:async()=>{}};};`,
     '@/domain/agentNames': `export const AGENT={photo:'사진 AI'};`,

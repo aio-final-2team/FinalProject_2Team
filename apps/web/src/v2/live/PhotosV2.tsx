@@ -1,5 +1,5 @@
 import { useSheetDrag } from "./useSheetDrag";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AGENT } from "@/domain/agentNames";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { useTodayNotes } from "./NotesFlowV2";
 import { photoDate } from "@/features/notes/photos/photoDate";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import RecordSheet from "./RecordSheet";
+import { addBlocked, blockedFaces } from "./blockedFaces";
 import { useSheetBack } from "@/components/useSheetBack";
 import { Fail } from "./OnState";
 
@@ -25,7 +26,7 @@ import { Fail } from "./OnState";
  * API: GET/POST classrooms/{id}/class-photos(PhotoDay), POST .../class-photos/publish {photo_ids ≤20}(사진에 붙은 아이 가정만),
  *      POST classrooms/{id}/posts(글+파일). 서버에 사진 시각·비슷한 사진 묶음이 없어 시간별 묶음은 넣지 않았다.
  */
-type P = { id: string; status: string; file_url: string; faces?: (ViewFace & { det?: number; decided_by?: string | null })[] };
+type P = { id: string; status: string; file_url: string; faces?: (ViewFace & { det?: number; decided_by?: string | null; decided_at?: string | null })[] };
 /** 얼굴을 못 찾은 사진에 선생님이 고른 아이(서버가 얼굴 자리 없이 넣는다: 상자 0) */
 const pickedTag = (f: NonNullable<P["faces"]>[number]) => f.det === 0 && f.box.every((v) => v === 0);
 
@@ -157,7 +158,12 @@ export default function PhotosV2() {
   const d = day.data;
   const items = (d?.items ?? []) as P[];
   const blurry = (d?.blurry ?? []).filter((id) => !back.includes(id));
-  const review = (d?.review ?? []).filter((r) => r.decision === "ambiguous") as { id: string; photo_id: string }[];
+  /* 확인할 얼굴 = 애매한 얼굴 + 보내기에서 서버가 막은 얼굴(자동으로 붙은 이름도 담임이 정해야 하는 때) */
+  const ambiguous = (d?.review ?? []).filter((r) => r.decision === "ambiguous") as { id: string; photo_id: string }[];
+  const [blockedAt, setBlockedAt] = useState(0); /* 막힌 얼굴을 새로 적으면 다시 읽는다 */
+  const blocked = useMemo(() => blockedFaces(cls, sel), [cls, sel, blockedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const review = [...ambiguous, ...blocked.filter((b) => !ambiguous.some((r) => r.id === b.face_id) && items.some((p) => p.id === b.photo_id && ["ready", "blurry"].includes(p.status) && (p.faces ?? []).some((f) => f.id === b.face_id)))
+    .map((b) => ({ id: b.face_id, photo_id: b.photo_id }))];
   const groups = d?.children ?? [];
   const [past, setPast] = useState<{ photos: P[]; i: number; date: string } | null>(null);
   const name = (id: string) => kids.data?.find((k) => k.id === id)?.display_name ?? "";
@@ -204,7 +210,7 @@ export default function PhotosV2() {
   const sent = items.filter((p) => p.status === "published").length;
   const sendIds = sendable.filter((p) => !off[p.id]).map((p) => p.id);
   /* 12/24 지혜: 얼굴을 모두 알아봤으면 나온 아이 집에만, 하나라도 못 알아봤으면 반 모든 집에(서버 audience와 같은 규칙) */
-  const wide = sendable.some((p) => sendIds.includes(p.id) && (p.faces ?? []).some((f) => !f.child_id && !f.decided_by));
+  const wide = sendable.some((p) => sendIds.includes(p.id) && (p.faces ?? []).some((f) => !f.child_id && !f.decided_by && !f.decided_at));
   const reach = new Set([...groups.filter((g) => g.photo_ids.some((id) => sendIds.includes(id))).map((g) => g.child_id), ...(wide ? (kids.data ?? []).map((k) => k.id) : [])]);
   const homes = reach.size;
   const homeNames = [...reach].map(name).filter(Boolean);
@@ -228,12 +234,15 @@ export default function PhotosV2() {
       setSheet(null); setOff({}); setDone(`${sendIds.length}장을 ${homes}가정 앨범에 보냈어요.`);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        const faces = (error.details as { faces?: { photo_id?: string }[] } | undefined)?.faces ?? [];
+        const faces = (error.details as { faces?: { photo_id?: string; face_id?: string }[] } | undefined)?.faces ?? [];
         const blockedIds = [...new Set(faces.map((face) => face.photo_id).filter((id): id is string => !!id))];
         if (blockedIds.length) {
-          setOff((current) => ({ ...current, ...Object.fromEntries([...sentIds, ...blockedIds].map((id) => [id, true])) }));
+          addBlocked(cls, sel, faces.filter((f): f is { photo_id: string; face_id: string } => !!f.photo_id && !!f.face_id));
+          setBlockedAt((n) => n + 1);
+          void day.refetch();
+          setOff((current) => ({ ...current, ...Object.fromEntries(sentIds.map((id) => [id, true])) }));
           const partial = sentIds.length ? `앞서 ${sentIds.length}장은 보냈어요. ` : "";
-          setSendError(`${partial}확인할 얼굴 ${faces.length}개가 있는 사진 ${blockedIds.length}장은 제외했어요. 나머지를 다시 보내 주세요.`);
+          setSendError(`${partial}확인할 얼굴 ${faces.length}개가 있는 사진 ${blockedIds.length}장은 뺐어요. ${sendIds.length > sentIds.length + blockedIds.length ? "나머지는 바로 보낼 수 있어요." : "사진 속 아이를 확인하면 보낼 수 있어요."}`);
           return;
         }
         setSendError(error.message || "사진 상태가 바뀌었어요. 다시 확인해 주세요.");
@@ -451,6 +460,7 @@ export default function PhotosV2() {
                   ? <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!sendIds.length && !publish.isPending) }} disabled={!sendIds.length || publish.isPending} onClick={doSend}>{publish.isPending ? "보내는 중" : `${sendIds.length}장 · ${homes}가정에 보내기`}</button>
                   : <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!chosen.length && !!text.trim() && !post.isPending) }} disabled={!chosen.length || !text.trim() || post.isPending} onClick={doPost}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${chosen.length}장 올리기`}</button>}
                 {sendError && <Fail>{sendError}</Fail>}
+                {home && sendError && blocked.length > 0 && <Link to={`/teacher/photos/faces${isToday ? "" : `?date=${sel}`}`} className="btn" style={{ flex: "none", height: 48 }}>사진 속 아이 확인하기</Link>}
               </>
             )}
           </div>

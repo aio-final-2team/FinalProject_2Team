@@ -12,7 +12,7 @@ import { draftReasons, editOnly } from "./cardState";
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
 import { AiNote, Fail, LoadFail, Who } from "./OnState";
-import { hm } from "./when";
+import { hm, mdText } from "./when";
 import { useToast } from "@/components/Toast";
 import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type SheetKind } from "./ThreadActions";
 
@@ -25,7 +25,7 @@ import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type She
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; passed_over?: boolean; next_card_id?: string | null };
-  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null } | null;
+  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
@@ -111,13 +111,8 @@ export default function ThreadV2() {
   const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState<number>();
   const [typing, setTyping] = useState(false);
-  /* 12/23 상태별 행동: 이유 시트, 보류 날짜(카드 상세엔 없어 보류 목록에서 찾음) */
+  /* 12/23 상태별 행동: 이유 시트 */
   const [sheet, setSheet] = useState<SheetKind | null>(null);
-  const holdQ = useQuery({
-    queryKey: ["v2-hold-list"],
-    queryFn: () => api<{ items: { id: string; hold_until: string | null }[] }>("/api/v1/cards?filter=on_hold&size=100").then((r) => r.items),
-    enabled: q.data?.card.status === "on_hold",
-  });
   /* 아래 입력창 높이만큼 대화 아래 여백을 둔다(입력창이 글 길이로 늘어남) */
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(120);
@@ -236,10 +231,10 @@ export default function ThreadV2() {
   /* 원장님께 올린 글은 지시가 와야 답장도 상담 확정도 된다(그 전엔 서버가 막는다) */
   const held = !closed && !reported && d.request?.status === "escalated";
   /* 원장님이 담당을 다른 선생님께 넘긴 글은 그 선생님만 처리한다(서버 규칙, my_turn). 반 글이라 보이기만 한다 */
-  const handed = !closed && !reported && !held && d.card.my_turn === false ? d.card.assignee?.display_name ?? "다른 선생님" : "";
-  /* #773: 원비·환불처럼 원장님이 직접 답하는 글. 서버가 role을 주지 않으면 전처럼 담당 이름을 보인다 */
-  const directorOwns = !!handed && d.card.assignee?.role === "director";
-  /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 버튼은 '확인을 기다리는 일'에만 있다 */
+  /* #773: 원비·환불처럼 원장님이 직접 답하는 글은 서버가 담당의 역할(assignee.role)로 알려 준다 */
+  const directorOwns = !closed && !reported && !held && d.card.assignee?.role === "director";
+  const handed = directorOwns || (!closed && !reported && !held && d.card.my_turn === false) ? d.card.assignee?.display_name ?? "다른 선생님" : "";
+    /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 버튼은 '확인을 기다리는 일'에만 있다 */
   const open = !closed && !reported && !held && !handed && choosing;
   /* 상담 시간은 지금 담당 선생님만, 보류가 풀린 뒤에만 확정할 수 있다(서버 규칙) */
   const notMine = open && mine.data === null;
@@ -263,13 +258,13 @@ export default function ThreadV2() {
   const stopped = !closed && !reported && !held && !handed && !judge && !onHold && d.card.kind === "reply_draft" && ["on_hold", "unassigned"].includes(d.card.status) ? d.card.status : undefined;
   /* 보류·거절·원장님께 보고·시간 거절은 확인 필요인 글에만 된다(서버 규칙) */
   const decidable = ["pending", "in_review"].includes(d.card.status) && ["awaiting_review", "needs_info"].includes(d.request?.status ?? "");
-  const holdUntil = holdQ.data?.find((x) => x.id === cardId)?.hold_until ?? null;
+  const holdUntil = d.request?.hold_until ?? null;
   const readAt = d.request?.parent_confirmed_at ?? null;
   /* 처리 완료(complete)는 보낸 민원 답장과, AI가 일부만 답해 나머지를 알려 드리기로 하고 그대로 보낸 문의 답장(partial)에만 된다(서버 규칙 wrap_up_left) */
   const promised = d.request?.type === "inquiry" && !!d.card.draft.partial;
   /* 보호자가 이어 써서 물러난 글은 마무리가 안 된다(서버 규칙). 단추 대신 새 카드로 보낸다 */
   const moved = !!d.card.passed_over && d.card.status === "done" && (d.request?.type === "complaint" || promised) && d.request?.status !== "completed";
-  const wrap = !moved && !consultType && !handed && (d.request?.type === "complaint" || promised) && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
+  const wrap = !moved && !consultType && !handed && d.card.assignee?.role !== "director" && (d.request?.type === "complaint" || promised) && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
   const urgent = risk === "urgent";
   const escalated = d.request?.status === "escalated";
   const afterRead = !!readAt && msgs.some((m) => m.sender_role === "parent" && m.created_at > readAt);
@@ -283,7 +278,7 @@ export default function ThreadV2() {
     : told ? "AI가 정해진 안내를 보냈어요"
     : reported ? "원장님이 확인하는 글이에요"
     : held ? "원장님 지시를 기다리고 있어요"
-    : directorOwns ? "원장님이 답하는 글이에요"
+    : directorOwns ? "원장님이 직접 답하는 글이에요"
     : handed ? `지금 담당은 ${handed.replace(/ ?선생님$/, "")} 선생님이에요`
     : stopped ? (stopped === "on_hold" ? "보류해 둔 글이에요" : "담당 선생님을 정하고 있는 글이에요")
     : waitingParent ? "보호자가 시간을 고르는 중이에요"
@@ -353,6 +348,11 @@ export default function ThreadV2() {
           <Link to={back.to} className="back"><Back />{back.label}</Link>
           <h1>{child && <>{child}<span className="dot">·</span></>}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
           {first && <p className="sub num">{when(first)}에 받은 글</p>}
+          {/* 알림장에 온 답장이면 어느 날 알림장인지 알려 주고 그 아이 알림장으로 간다(FB-033-3). 글이 길어도 보이게 제목 아래에 둔다 */}
+          {d.request?.source_note && (
+            <Link to={`/teacher/notes/${d.request.source_note.note_id}?date=${d.request.source_note.note_date}`} state={{ back: { to: `/teacher/inbox/${cardId}`, label: "받은 글" } }}
+              className="row num" style={{ gap: 4, minHeight: 40, width: "fit-content", color: "var(--blue)", fontSize: 14, fontWeight: 700 }}>{mdText(d.request.source_note.note_date)} 알림장에 온 답장<span className="chev"><Chev /></span></Link>
+          )}
         </div>
         <MoreMenu items={menu} />
       </header>

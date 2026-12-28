@@ -100,7 +100,7 @@ export default function InboxV2() {
   /* 12/24 QA: 끝난 긴급 글이 끝남 탭에서도 지금 급한 일처럼 맨 위에 떴다. 끝남에서는 다른 글과 같은 줄로 보인다 */
   const urgent = tab === "done" ? [] : items.filter((i) => i.is_urgent);
   /* 원장님이 담당을 바꾼 글은 서버가 대기 중으로 옮긴다. 왜 옮겨졌는지 지금 담당을 보인다 */
-  const moved = (i: CardItem) => (tab === "in_progress" && i.kind !== "director_report" && i.assignee && user && i.assignee.id !== user.id ? i.assignee.role === "director" ? "원장님이 답하는 글이에요" : `지금 담당 ${i.assignee.display_name.replace(/ ?선생님$/, "")} 선생님` : "");
+  const moved = (i: CardItem) => (tab === "in_progress" && i.kind !== "director_report" && i.assignee && user && i.assignee.id !== user.id ? i.assignee.role === "director" ? "원장님 담당" : `${i.assignee.display_name.replace(/ ?선생님$/, "")} 선생님 담당` : "");
   /* 12/22: 아이별 묶음 대신 탭 하나를 한 묶음으로(선생님 차례 · 기다리는 중 · 끝남), 서버 순서 유지 */
   const rest = tab === "done" ? items : items.filter((i) => !i.is_urgent);
     const total = q.data?.total ?? 0;
@@ -163,19 +163,17 @@ export default function InboxV2() {
                 <section className="card rlist">
                   {holds.map((i) => (
                     <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state="보류"
-                      meta={`${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}`}
-                      note={i.hold_until && <span className="rst num">{dayText(i.hold_until)}에 다시 볼게요</span>} />
+                      meta={`${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}${i.hold_until ? ` · ${dayText(i.hold_until)}까지` : ""}`} />
                   ))}
                 </section>
-                {rest.length > 0 && <p className="ihead">보호자 답 기다림 {rest.length}</p>}
+                {rest.length > 0 && <p className="ihead">기다리는 글 {rest.length}</p>}
               </>
             )}
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
-                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state={todo(i, tab)} mine={tab === "needs_review" && i.kind !== "director_report"}
-                    meta={[own(i)?.who ?? `${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")}
-                    note={moved(i) && <span className="rst">{moved(i)}</span>} />
+                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state={moved(i) || todo(i, tab)} mine={tab === "needs_review" && i.kind !== "director_report"}
+                    meta={[own(i)?.who ?? `${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")} />
                 ))}
               </section>
             )}
@@ -191,7 +189,7 @@ export default function InboxV2() {
           <section className="card rlist" aria-label="AI가 바로 안내한 글">
             <button type="button" className="rrow" aria-expanded={openAns} onClick={() => setOpenAns((v) => !v)}>
               <SymbolMark className="size-8 flex-none" />
-              <span className="rmain"><span className="rst">권한 밖 문의라 정해진 안내를 보냈어요</span><b>AI가 바로 안내했어요 {answered.length}</b></span>
+              <span className="rmain"><b>AI가 바로 안내했어요 {answered.length}</b></span>
               <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             {openAns && answered.map((r) => (
