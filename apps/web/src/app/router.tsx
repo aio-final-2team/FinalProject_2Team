@@ -168,6 +168,7 @@ export const router = createBrowserRouter([
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "reviews", element: <Navigate to="/teacher/checks" replace /> }, /* 12/22 검토함은 홈 → 확인을 기다리는 일(팀 화면은 old/reviews) */
       { path: "checks", element: <V2Frame><ChecksV2 /></V2Frame> },
+      { path: "checks/:reviewId", element: <V2Frame><ChecksV2 /></V2Frame> },
       { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
       { path: "notes/:noteId", element: <NoteRouteResolver /> },
       { path: "old/notes/:noteId", element: <NoteDetail /> },

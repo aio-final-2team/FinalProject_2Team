@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import { Back } from "./Icons";
 import ReviewsV2 from "./ReviewsV2";
 
@@ -7,13 +7,14 @@ import ReviewsV2 from "./ReviewsV2";
  * 홈 'AI가 준비해 뒀어요' 아래 'AI가 확인을 기다리고 있어요'에서 들어온다. 보호자 글은 받은함에만 둔다.
  */
 export default function ChecksV2() {
+  const { reviewId } = useParams();
   return (
     <>
       <header className="hd sm">
         <div className="f1">
-          <Link to="/teacher/home" className="back"><Back />홈</Link>
-          <h1>확인을 기다리는 일</h1>
-          <p className="sub">AI가 혼자 정하지 못한 일이에요. 확인해 주시면 이어서 처리해요.</p>
+          <Link to={reviewId ? "/teacher/checks" : "/teacher/home"} className="back"><Back />{reviewId ? "확인을 기다리는 일" : "홈"}</Link>
+          <h1>{reviewId ? "확인할 일" : "확인을 기다리는 일"}</h1>
+          {!reviewId && <p className="sub">확인할 항목을 선택해 주세요.</p>}
         </div>
       </header>
       <main className="main" style={{ paddingTop: 4 }}><ReviewsV2 /></main>

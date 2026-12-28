@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -47,22 +47,6 @@ function useAgo(at: number) {
   const s = Math.max(0, Math.round((now - at) / 1000));
   return s < 10 ? "방금 확인" : s < 60 ? `${s}초 전 확인` : `${Math.round(s / 60)}분 전 확인`;
 }
-/* 숫자가 늘어난 줄만 한 번 스치게 */
-function useGrew(rows: Row[]) {
-  const prev = useRef<Record<string, number>>({});
-  const grew = new Set<string>();
-  for (const r of rows) if (prev.current[r.key] !== undefined && r.n > prev.current[r.key]) grew.add(r.key);
-  useEffect(() => { prev.current = Object.fromEntries(rows.map((r) => [r.key, r.n])); });
-  return grew;
-}
-
-/* 12/23 성주: 홈은 유치온 한 목소리. 실시간 느낌: 유치온이 할 일 줄을 차례로 훑어본다(한 줄씩 옅게 밝아짐) */
-function useScan(n: number) {
-  const [i, setI] = useState(0);
-  useEffect(() => { if (n < 2) return; const t = setInterval(() => setI((v) => v + 1), 2400); return () => clearInterval(t); }, [n]);
-  return n ? i % n : -1;
-}
-
 export function AgentSummary() {
   const cls = useClassId();
   const { today } = thisWeek();
@@ -97,7 +81,7 @@ export function AgentSummary() {
     { key: "etc", tab: "ask", place: "확인", n: wait("etc"), to: "/teacher/checks", line: "살펴봐 주실 일이 있어요" },
     /* 선생님이 모든 초안을 확인한 뒤에만 반 전체를 보낼 수 있다 */
     { key: "note-send", tab: "send", place: "알림장", n: note && !note.check ? note.left : 0, to: "/teacher/notes/check", line: "초안을 모두 확인했어요" },
-    { key: "draft", tab: "send", place: "답장", n: (cards.data ?? []).filter((id) => !held.has(id)).length, to: "/teacher/inbox", line: "읽어 보고 보내 주세요" },
+    { key: "draft", tab: "send", place: "답장", n: (cards.data ?? []).filter((id) => !held.has(id)).length, to: "/teacher/inbox", line: "초안 확인 후 보내기" },
     { key: "photo-done", tab: "done", place: "사진", n: photos.data?.sorted ?? 0, to: "/teacher/photos", line: "오늘 사진을 정리했어요" },
     { key: "answered", tab: "done", place: "안내", n: answered.data?.length ?? 0, to: "/teacher/inbox", line: "권한 밖 문의에 바로 안내했어요" },
   ] as Row[]).filter((r) => r.n > 0);
@@ -108,11 +92,9 @@ export function AgentSummary() {
   const shown = of(tab);
   const all = [...qs, review, answered];
   const ago = useAgo(Math.max(...qs.map((q) => q.dataUpdatedAt)));
-  const grew = useGrew(rows);
   const fetching = qs.some((q) => q.isFetching);
   const failed = all.filter((q) => q.isError && q.data === undefined);
   const loading = all.some((q) => q.isLoading);
-  const scan = useScan(shown.length);
   return (
     <section className="card flush" aria-label="AI 현황">
       <div className="row" style={{ gap: 8, padding: "12px 16px 4px", alignItems: "center" }}>
@@ -133,8 +115,8 @@ export function AgentSummary() {
             })}
           </div>
           <div className="list" key={tab}>
-            {shown.map((r, k) => (
-              <Link key={r.key} to={r.to} className={`li arow${grew.has(r.key) ? " sweep" : ""}${k === scan ? " scan" : ""}`} style={{ minHeight: 44, gap: 10 }}>
+            {shown.map((r) => (
+              <Link key={r.key} to={r.to} className="li arow" style={{ minHeight: 44, gap: 10 }}>
                 <b className="cap" style={{ flex: "none", width: 56, fontSize: 13, fontWeight: 700, color: "var(--ink2)", whiteSpace: "nowrap" }}>{r.place}</b>
                 <p className="m f1" style={{ minWidth: 0, margin: "8px 0", lineHeight: 1.4, ...(tab === "ask" ? { color: "var(--blue-ink)", fontWeight: 600 } : {}) }}>{r.line}</p>
                 <span className={`acount${tab === "ask" ? " f" : ""}`} aria-label={`${r.n}건`}><span key={r.n} className="num">{r.n}</span></span>

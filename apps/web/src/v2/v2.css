@@ -504,21 +504,19 @@ html.v2-call [data-bottom-bar]{display:none}
 .v2 .holdbox b{display:block;color:var(--ink);font-size:15px}
 .v2 .uband{border-radius:12px;padding:9px 12px;font-size:14px;font-weight:700;color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
 @media (prefers-reduced-motion:reduce){.v2 .mmenu{animation:none}.v2 .judge{transition:none}}
-/* 12/23 홈 AI 현황 실시간 느낌: 숫자 배지(넘김), 늘어난 줄 스침, 일하는 중 점 세 개·흐르는 막대. 움직임 줄이기면 숫자만 바뀜 */
+/* 홈 AI 현황: 숫자 배지와 처리 중 상태만 움직인다. 목록 배경은 고정한다. */
 .v2 .acount{min-width:22px;height:22px;padding:0 7px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:800;overflow:hidden;flex:none;background:var(--tint);color:var(--blue-ink);transition:background .25s,color .25s}
 .v2 .acount.f{background:var(--blue-fill);color:#fff}
 .v2 .acount span{display:block;animation:v2-up .25s ease-out}
 @keyframes v2-up{from{transform:translateY(100%);opacity:0}to{transform:none;opacity:1}}
 .v2 .arow{position:relative;overflow:hidden;animation:v2-row .3s ease-out}
 @keyframes v2-row{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.v2 .arow.sweep::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(47,91,234,.14),transparent);animation:v2-sweep .9s ease-out forwards}
-@keyframes v2-sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 .v2 .dots i{display:inline-block;width:3px;height:3px;border-radius:50%;background:var(--lav);margin-left:3px;vertical-align:middle;animation:v2-dot 1.2s infinite}
 .v2 .dots i:nth-child(2){animation-delay:.2s}.v2 .dots i:nth-child(3){animation-delay:.4s}
 @keyframes v2-dot{0%,80%,100%{opacity:.2}40%{opacity:1}}
 .v2 .flow{position:absolute;left:16px;right:16px;bottom:0;height:2px;background:linear-gradient(90deg,transparent,var(--lav),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:v2-flow 1.6s linear infinite}
 @keyframes v2-flow{from{background-position:-40% 0}to{background-position:140% 0}}
-@media (prefers-reduced-motion:reduce){.v2 .acount span,.v2 .arow,.v2 .arow.sweep::after,.v2 .dots i,.v2 .flow{animation:none}.v2 .flow{display:none}}
+@media (prefers-reduced-motion:reduce){.v2 .acount span,.v2 .arow,.v2 .dots i,.v2 .flow{animation:none}.v2 .flow{display:none}}
 /* ⋯ 메뉴가 열리면 머리를 대화·진행 단계 위로(PC 나눠 보기에선 머리와 본문이 각각 움직임 층을 가짐) */
 .v2 .hd:has(.mmenu){position:relative;z-index:30}
 /* 12/23 포인트 서체 넓히기(11/26 A안): 제목에 더해 짧은 라벨(탭 이름, 묶음 제목, 카드·시트 제목, 칩, AI 이름)도 둥근미소. 본문·숫자·시간·보호자 글은 Pretendard 그대로 */
@@ -581,8 +579,6 @@ html.v2-call [data-bottom-bar]{display:none}
 @keyframes ldot{0%{box-shadow:0 0 0 0 rgba(47,91,234,.45)}70%{box-shadow:0 0 0 7px rgba(47,91,234,0)}100%{box-shadow:0 0 0 0 rgba(47,91,234,0)}}
 @keyframes lspin{to{transform:rotate(360deg)}}
 .v2 .arow{transition:background-color var(--t3) var(--ease)}
-.v2 .arow.scan{background-color:var(--rowon)}
-@media (prefers-reduced-motion:reduce){.v2 .arow.scan{background-color:transparent}}
 /* 12/23 사진 이름표·날짜 배지 */
 .v2 .ptag{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:20px;line-height:20px;padding:0 7px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:-.01em;box-shadow:0 1px 3px rgba(11,31,58,.18)}
 .v2 .ptag.name{background:rgba(255,255,255,.94);color:var(--navy)}
@@ -680,7 +676,7 @@ html[data-vnav="tab"] .v2:not(.split)>.scr>:is(.hd,.main){animation:cs-fade .22s
 .v2 .atabs b{display:flex;align-items:baseline;gap:3px;font-family:var(--disp);font-weight:800;font-size:22px;line-height:1;transition:font-size var(--t2) var(--ease)}
 .v2 .atabs b span{display:inline-block}
 .v2 .atabs small{font-size:12px;font-weight:700}
-.v2 .atabs .on{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue-ink);font-size:14px}
+.v2 .atabs .on{background:var(--card);box-shadow:inset 0 0 0 2px var(--blue);color:var(--blue-ink);font-size:14px}
 .v2 .atabs .on b{font-size:38px}
 .v2 .atabs .on small{font-size:15px}
 .v2 .atabs button:active{transform:scale(.98)}
