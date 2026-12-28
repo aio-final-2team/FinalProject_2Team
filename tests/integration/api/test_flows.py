@@ -303,7 +303,8 @@ def test_rule_owner_only_and_decision(client, teacher, teacher_other, director, 
     assert response.status_code == 200 and response.json()["rule"]["status"] == "active"
 
 
-@pytest.mark.parametrize("path", ["/cards", "/cards/00000000-0000-4000-8000-000000000802", "/overview", "/documents"])
+# 자료 목록(/documents)은 학부모에게도 열려 있어요(우리 아이가 볼 수 있는 통신문·식단표만, test_calendar.py에서 따로 봐요)
+@pytest.mark.parametrize("path", ["/cards", "/cards/00000000-0000-4000-8000-000000000802", "/overview"])
 def test_parent_cannot_read_staff_routes(client, parent, path):
     err(client.get(BASE + path, headers=parent), 403, "FORBIDDEN_ROLE")
 

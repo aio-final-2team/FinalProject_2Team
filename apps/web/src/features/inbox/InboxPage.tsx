@@ -65,13 +65,14 @@ function Row({ c, active, to, role }: { c: Card; active: boolean; to: string; ro
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex items-baseline justify-between gap-2">
           <b className="text-[14.5px]">{head}</b>
-          <span className="shrink-0 text-[12px] text-ink2 tabular-nums">{ago(c.createdAt)}</span>
+          <span className="shrink-0 text-[12px] text-ink2 tabular-nums">{c.dueAt && c.inboxFilter !== "done" ? ago(c.dueAt) : ""}</span>
         </span>
         <span className="text-[13px] text-ink2">
           {role === "director" && <span className="mr-1 font-semibold text-ink">{c.className} ·</span>}
           {c.childName && <span className="mr-1 font-semibold text-ink">{c.childName} ·</span>}
           {c.risk === "judge" ? "판단 필요 · " : ""}{c.kind === "rule_proposal" ? "규칙 제안" : TYPE_LABEL[c.type]}
           {c.intent && c.kind !== "rule_proposal" && <> · {INTENT_LABEL[c.intent]}</>}
+          {c.kind === "rule_proposal" && " · 같은 이유로 세 번 이상 거절해서 제안했어요"}
           {showOriginal && <> · "{c.original}"</>}
         </span>
         {flags.length > 0 && (
@@ -191,6 +192,8 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
   const counts = data?.counts ?? Object.fromEntries(INBOX_FILTERS.map((f) => [f.key, 0]));
   /* 원장 현황의 '처리 기한 지남'은 대기 중 목록에서 기한이 지난 것만 보여 준다(?delayed=1) */
   const lateOnly = filter === "review" && params.get("delayed") === "1";
+  /* 12/24 QA: 보고 수를 지금 고른 탭·종류에서만 세서, 다른 탭에서는 보고가 있어도 0건으로 나왔다. 늘 확인 필요 전체에서 센다 */
+  const reports = (useCards("review", "all").data?.items ?? []).filter((c) => c.escalated).length;
   const list = (data?.items ?? [])
     .filter((c) => !lateOnly || c.delayed)
     .sort((a, b) => (filter === "review" ? reviewRank(a) - reviewRank(b) : 0) || +new Date(a.createdAt) - +new Date(b.createdAt));
@@ -212,9 +215,9 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
           sub={
             <>
               {role === "teacher" ? "보호자 글" : "원 전체"} · {dateLabel(todayKST())}
-              {role === "director" && counts.review > 0 && (
+              {role === "director" && reports > 0 && (
                 <>
-                  <br />원장 보고 <b className="text-ink">{data?.items.filter((c) => c.escalated).length ?? 0}건</b>을 먼저 봐 주세요
+                  <br />원장 보고 <b className="text-ink">{reports}건</b>을 먼저 봐 주세요
                 </>
               )}
             </>
@@ -241,7 +244,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
                 className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium transition-[transform,background] duration-200 active:scale-95 ${filter === f.key ? "bg-ink text-card" : "bg-card text-ink hover:bg-fill2"}`}
               >
                 {f.label}
-                <span className="ml-1 tabular-nums opacity-60">{counts[f.key]}</span>
+                <span className="ml-1 tabular-nums">{counts[f.key]}</span>
               </button>
             ))}
           </div>
@@ -255,7 +258,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
                 className={`inline-flex h-9 items-center rounded-md px-2.5 text-footnote transition-colors active:scale-95 ${type === t.key ? "bg-fill font-bold text-ink" : "font-medium text-ink2"}`}
               >
                 {t.label}
-                <span className="ml-1 tabular-nums opacity-60">{data?.typeCounts[t.key] ?? 0}</span>
+                <span className="ml-1 tabular-nums">{data?.typeCounts[t.key] ?? 0}</span>
               </button>
             ))}
           </div>

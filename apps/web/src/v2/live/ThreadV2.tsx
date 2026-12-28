@@ -1,17 +1,21 @@
 import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useAiAnswered } from "@/api/requests";
-import { useMyConsultation, useReviewList } from "@/api/reviews";
+import { useMyConsultation, useReviewList, useStaffReviews, type StaffReview } from "@/api/reviews";
+import { ACTION } from "./ReviewsV2";
 import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionLabel } from "@/api/cards";
 import { ApiError, api } from "@/api/client";
-import { draftReasons, editOnly } from "./cardState";
+import { draftReasons, editOnly, inboxReply, replyCard, reviewActions } from "./cardState";
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
-import { AiNote, OnState, Who } from "./OnState";
+import { AiNote, Fail, LoadFail, Who } from "./OnState";
+import { hm, mdText } from "./when";
+import { useToast } from "@/components/Toast";
+import { REASON_LABEL, useRuleDecision } from "@/api/memory";
 import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type SheetKind } from "./ThreadActions";
 
 /**
@@ -23,7 +27,7 @@ import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type She
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; passed_over?: boolean; next_card_id?: string | null };
-  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; parent_confirmed_at?: string | null } | null;
+  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
@@ -35,8 +39,9 @@ type Detail = {
   /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다(고르지 않았으면 대면) */
   requested_mode?: "in_person" | "video" | null;
   timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string } | null; created_at: string }[]; // API EventView
+  rule?: { id: string; reason_code: string; rule_text: string; status: string } | null;
 };
-const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
+const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
 const STEP: Record<string, string> = { created: "보호자 글 받음", classified: `${AGENT.reply}가 종류를 나눔`, drafted: `${AGENT.reply}가 원 자료로 초안 작성`, checked: `${AGENT.checker}가 날짜·대상·출처 검사`, approved: "선생님 승인", sent: "보호자에게 보냄" };
 type Step = Detail["timeline"][number];
 /* created는 보호자 글이 온 때와 카드를 만든 때 둘 다 온다. 카드가 붙어 있으면 받은함에 올린 것이다 */
@@ -47,9 +52,14 @@ const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? 
 const sentDone0 = (st: string) => ["approved", "sent", "sent_or_booked", "done", "completed"].includes(st);
 const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };
 const WHO: Record<string, string> = { reply_draft: AGENT.reply, needs_info: AGENT.reply, daily_note: AGENT.note, consult_slots: AGENT.schedule };
-const hm = (iso?: string) => {
+/* 12/24 QA: 어제 글인데 "08:40"만 나왔다. 오늘이 아니면 날짜를 붙인다 */
+const kstDay = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+const when = (iso?: string) => {
   const t = iso ? Date.parse(iso) : NaN;
-  return Number.isNaN(t) ? "" : new Date(t + 9 * 3600_000).toISOString().slice(11, 16);
+  if (Number.isNaN(t)) return "";
+  const day = kstDay(t);
+  if (day === kstDay(Date.now())) return hm(iso);
+  return `${day === kstDay(Date.now() - 86400_000) ? "어제" : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} ${hm(iso)}`;
 };
 
 const slotText = (start: string, end: string) => {
@@ -84,11 +94,49 @@ function ConsultSoFar({ d }: { d: Detail }) {
       )}
       {wish && (
         <div>
-          <p className="hl">보호자가 맞는 시간이 없다고 했어요 · {hm(wish.at)}</p>
+          <p className="hl">보호자가 맞는 시간이 없다고 했어요 · {when(wish.at)}</p>
           <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>“{wish.text}”</p>
         </div>
       )}
     </section>
+  );
+}
+
+function RuleProposal({ d, back }: { d: Detail; back: { to: string; label: string } }) {
+  const decide = useRuleDecision();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const [error, setError] = useState("");
+  const rule = d.rule;
+  const act = async (decision: "activate" | "decline") => {
+    if (!rule || decide.isPending) return;
+    setError("");
+    try {
+      await decide.mutateAsync({ ruleId: rule.id, decision });
+      await qc.invalidateQueries({ queryKey: ["v2-inbox"] });
+      nav(back.to);
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 409 ? "이미 처리한 제안이에요. 받은함에서 새로 확인해 주세요." : "처리하지 못했어요. 다시 눌러 주세요.");
+    }
+  };
+  return (
+    <>
+      <header className="hd sm"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>답변 규칙 제안</h1></div></header>
+      <main className="main">
+        {rule ? (
+          <section className="card" style={{ gap: 14 }}>
+            <div><p className="hl">AI가 제안한 규칙</p><p className="fn">같은 이유로 여러 번 거절한 답변을 바탕으로 만들었어요.</p></div>
+            <div><p className="cap">{REASON_LABEL[rule.reason_code] ?? rule.reason_code}</p><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{rule.rule_text}</p></div>
+            <p className="fn">켜면 AI가 비슷한 답변을 만들 때 참고해요.</p>
+            {error && <p className="fn" role="alert">{error}</p>}
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn gray f1" disabled={decide.isPending} onClick={() => void act("decline")}>거절</button>
+              <button type="button" className="btn pri f1" disabled={decide.isPending} onClick={() => void act("activate")}>{decide.isPending ? "처리하는 중" : "규칙 켜기"}</button>
+            </div>
+          </section>
+        ) : <section className="card"><p className="fn">규칙 내용을 불러오지 못했어요. 받은함에서 다시 열어 주세요.</p></section>}
+      </main>
+    </>
   );
 }
 
@@ -98,18 +146,14 @@ export default function ThreadV2() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["v2-card", cardId], queryFn: () => api<Detail>(`/api/v1/cards/${cardId}`) });
   const [edit, setEdit] = useState<string | null>(null);
-  const [sent, setSent] = useState<string>();
+  const [sent, setSent] = useState(false);
+  const toast = useToast();
   const [sendError, setSendError] = useState("");
   const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState<number>();
   const [typing, setTyping] = useState(false);
-  /* 12/23 상태별 행동: 이유 시트, 보류 날짜(카드 상세엔 없어 보류 목록에서 찾음) */
+  /* 12/23 상태별 행동: 이유 시트 */
   const [sheet, setSheet] = useState<SheetKind | null>(null);
-  const holdQ = useQuery({
-    queryKey: ["v2-hold-list"],
-    queryFn: () => api<{ items: { id: string; hold_until: string | null }[] }>("/api/v1/cards?filter=on_hold&size=100").then((r) => r.items),
-    enabled: q.data?.card.status === "on_hold",
-  });
   /* 아래 입력창 높이만큼 대화 아래 여백을 둔다(입력창이 글 길이로 늘어남) */
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(120);
@@ -117,11 +161,11 @@ export default function ThreadV2() {
     const el = barRef.current; if (!el) return;
     const ro = new ResizeObserver(() => setBarH(el.offsetHeight)); ro.observe(el); return () => ro.disconnect();
   });
-  const fromAi = useSearchParams()[0].get("from") === "ai";
-  const back = fromAi ? { to: "/teacher/checks", label: "확인을 기다리는 일" } : { to: "/teacher/inbox", label: "받은함" };
+  const back = { to: "/teacher/inbox", label: "받은함" };
   const d = q.data;
   const choosing = !!d?.parent_choices?.length;
-  const reviews = useReviewList(fromAi || choosing ? undefined : false);
+  const reviews = useReviewList(choosing || (d?.card.kind === "reply_draft" && d.timeline.some((t) => t.action === "held")) ? undefined : false); /* AI가 멈춘 적이 있는 답장은 그 까닭과 다시 점검 길을 보인다 */
+  const { decide } = useStaffReviews();
   const mine = useMyConsultation(choosing ? cardId : undefined, d?.card.version);
   const review = reviews.data?.find((r) => r.target.card_id === cardId);
   /* 원장 보고 카드만 남은 글 가운데 AI가 정해진 안내를 이미 보낸 것(서버 answered_by=agent) */
@@ -136,15 +180,15 @@ export default function ThreadV2() {
   if (!d) return (
     <>
       <header className="hd sm"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1> </h1></div></header>
-      {q.isError && <main className="main"><OnState mood="error" title="글을 열지 못했어요" sub="잠시 뒤 다시 열어 주세요. 계속되면 받은함에서 다시 골라 주세요.">
-        <button type="button" className="btn" onClick={() => q.refetch()}>다시 열기</button>
-      </OnState></main>}
+      {q.isError && <main className="main"><LoadFail title="글을 불러오지 못했어요" onRetry={() => void q.refetch()} /></main>}
     </>
   );
   /* 보호자 글이 없는 카드(반 알림장 확인·규칙 제안)는 답장할 글이 아니다. 처리하는 화면으로 보낸다 */
   if (d.card.kind === "daily_note") return <Navigate to="/teacher/notes/check" replace />;
-  if (d.card.kind === "rule_proposal") return <Navigate to={`/teacher/old/inbox/${cardId}`} replace />;
+  if (d.card.kind === "rule_proposal") return <RuleProposal d={d} back={back} />;
   const child = d.request?.child_name ?? "";
+  /* 서버는 저장한 번호순으로 준다. 보낸 시각과 어긋나면 답장이 보호자 글 위에 떠서 시각순으로 놓는다 */
+  const msgs = [...d.messages].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
   const originalDraft = d.card.draft.text ?? "";
   const draft = edit ?? originalDraft;
   const changed = edit !== null && edit !== originalDraft;
@@ -153,13 +197,14 @@ export default function ThreadV2() {
   const picked = slot ?? choices[0]?.slot_id;
   /* 받은함·홈의 목록과 숫자는 30초 동안 옛것을 쓰므로, 처리한 뒤에는 모두 새로 읽는다 */
   const refresh = () => { void qc.invalidateQueries(); };
-  const done = (m: string) => { setSent(m); refresh(); setTimeout(() => nav(back.to), 1200); };
+  /* 잘 됐다는 안내는 화면이 바뀌어도 위에 남는다(12/25). 기다리지 않고 바로 돌아간다 */
+  const done = (title: string, sub?: string, to = back.to) => { setSent(true); toast({ kind: "ok", title, sub }); refresh(); nav(to); };
   /* 409면 최신 글을 새로 불러온다(쓰던 답장은 그대로 둔다). 새로 고치라는 말만 하면 옛 판으로 계속 막힌다 */
   const failed = (error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.status === 409) {
       refresh();
       setSendError(error.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 내용을 보고 다시 눌러 주세요." : `${error.message} 최신 내용을 새로 불러왔어요.`);
-    } else setSendError(error instanceof Error ? error.message : fallback);
+    } else setSendError(error instanceof ApiError && error.status < 500 && error.message ? error.message : fallback); /* 서버가 멈췄거나 인터넷이 끊기면 무엇이 안 됐는지로 알린다 */
   };
   const send = async () => {
     if (busy) return;
@@ -168,7 +213,7 @@ export default function ThreadV2() {
       await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: changed ? "edit_approve" : "approve", ...(changed ? { edited_content: { text: draft } } : {}) }) });
       done("보호자에게 보냈어요");
     } catch (error) {
-      failed(error, "보내지 못했어요. 다시 시도해 주세요.");
+      failed(error, "보내지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
   };
   const book = async () => {
@@ -178,18 +223,17 @@ export default function ThreadV2() {
       await api(`/api/v1/cards/${cardId}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
       /* 12/22 확정하면 그 상담 화면으로 이어진다(들어가기·늦어짐·녹음은 거기서) */
       const rid = d.request?.id;
-      if (rid) { refresh(); setSent("상담 시간을 확정했어요. 상담 화면으로 갈게요"); setTimeout(() => nav(`/teacher/consults/${rid}`), 1200); }
-      else done("상담 시간을 확정했어요");
+      done("상담 시간을 확정했어요", undefined, rid ? `/teacher/consults/${rid}` : undefined);
     } catch (error) {
-      failed(error, "상담 시간을 확정하지 못했어요. 다시 시도해 주세요.");
+      failed(error, "상담 시간을 확정하지 못했어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
   };
-  const DONE: Partial<Record<SheetKind, (b: ActionBody) => string>> = {
-    hold: (b) => `보류했어요 · ${b.until ? dayText(b.until) : ""}에 다시 볼게요`,
-    dismiss: () => "거절했어요. 고른 이유가 보호자에게 갔어요",
-    consult_dismiss: () => "상담을 거절했어요. 고른 이유가 보호자에게 갔어요",
-    reject_time: () => `${AGENT.schedule}가 다른 시간을 다시 고르고 있어요`,
-    complete: () => "처리 완료했어요",
+  const DONE: Partial<Record<SheetKind, (b: ActionBody) => [string, string?]>> = {
+    hold: (b) => ["보류했어요", b.until ? `${dayText(b.until)}에 다시 볼게요` : undefined],
+    dismiss: () => ["거절했어요", "고른 이유가 보호자에게 갔어요"],
+    consult_dismiss: () => ["상담을 거절했어요", "고른 이유가 보호자에게 갔어요"],
+    reject_time: () => ["고른 시간을 거절했어요", `${AGENT.schedule}가 다른 시간을 고르고 있어요`],
+    complete: () => ["처리 완료했어요"],
   };
   /* 시트에서 고른 행동. 실패는 시트가 보여 주므로 여기서 잡지 않는다 */
   const submit = async (b: ActionBody) => {
@@ -197,7 +241,7 @@ export default function ThreadV2() {
     setSheet(null);
     refresh();
     const msg = DONE[b.kind]?.(b);
-    if (msg) done(msg);
+    if (msg) done(...msg);
   };
   /* 시트 없이 바로 하는 행동(일반으로·재개·원장님께 보고·이유 없이 처리 완료) */
   const quick = async (path: "reclassify" | "decisions", body: object, ok?: string) => {
@@ -208,8 +252,16 @@ export default function ThreadV2() {
       refresh();
       if (ok) done(ok);
     } catch (error) {
-      failed(error, "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      failed(error, "처리하지 못했어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
+  };
+  /* AI가 부탁한 확인도 이 글에서 끝낸다(12/28 성주: 한 가지 일은 한 화면에서만) */
+  const check = (r: StaffReview, action: "confirm" | "recheck") => {
+    setSendError("");
+    decide.mutate({ id: r.id, version: r.version, action, consultCard: cardId }, {
+      onSuccess: () => { toast({ kind: "ok", title: ACTION[action].done }); refresh(); },
+      onError: (error) => failed(error, "처리하지 못했어요. 다시 눌러 주세요."),
+    });
   };
   /* 온 줄: AI가 한 일 한 줄(맨 위 확인할 것 라벨은 붙이지 않는다, 12/21) */
   /* 12/22 성주: 온 줄 = 무엇을 했나(근거) + 무엇을 확인할까(있으면) + 선생님이 할 일. 이유는 구체적인 것부터(초안 위험 이유 → 검사 문제 → 검토 이유) */
@@ -228,10 +280,10 @@ export default function ThreadV2() {
   /* 원장님께 올린 글은 지시가 와야 답장도 상담 확정도 된다(그 전엔 서버가 막는다) */
   const held = !closed && !reported && d.request?.status === "escalated";
   /* 원장님이 담당을 다른 선생님께 넘긴 글은 그 선생님만 처리한다(서버 규칙, my_turn). 반 글이라 보이기만 한다 */
+  /* #773: 원비·환불처럼 원장님이 직접 답하는 글은 서버가 담당의 역할(assignee.role)로 알려 준다 */
   const directorOwns = !closed && !reported && !held && d.card.assignee?.role === "director";
-  const handed = !closed && !reported && !held && d.card.my_turn === false
-    ? d.card.assignee?.display_name ?? "다른 선생님" : "";
-  /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 버튼은 '확인을 기다리는 일'에만 있다 */
+  const handed = directorOwns || (!closed && !reported && !held && d.card.my_turn === false) ? d.card.assignee?.display_name ?? "다른 선생님" : "";
+  /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 단추도 이 글에 있다 */
   const open = !closed && !reported && !held && !handed && choosing;
   /* 상담 시간은 지금 담당 선생님만, 보류가 풀린 뒤에만 확정할 수 있다(서버 규칙) */
   const notMine = open && mine.data === null;
@@ -253,18 +305,20 @@ export default function ThreadV2() {
   const onHold = !closed && !reported && !handed && d.card.status === "on_hold" && d.request?.status === "on_hold";
   /* 그 밖에 보류됐거나 담당이 아직 없는 답장도 보낼 수 없다(서버 규칙: 카드가 확인 필요일 때만) */
   const stopped = !closed && !reported && !held && !handed && !judge && !onHold && d.card.kind === "reply_draft" && ["on_hold", "unassigned"].includes(d.card.status) ? d.card.status : undefined;
+  /* 도구 장애처럼 다시 점검해야 풀리는 글은 고쳐 써도 서버가 보내기를 막는다(409). 입력창 대신 다시 점검으로 안내한다 */
+  const stuck = !closed && !reported && !held && !handed && !judge && !onHold && !stopped && !!review && replyCard(review) && !inboxReply(review);
   /* 보류·거절·원장님께 보고·시간 거절은 확인 필요인 글에만 된다(서버 규칙) */
   const decidable = ["pending", "in_review"].includes(d.card.status) && ["awaiting_review", "needs_info"].includes(d.request?.status ?? "");
-  const holdUntil = holdQ.data?.find((x) => x.id === cardId)?.hold_until ?? null;
+  const holdUntil = d.request?.hold_until ?? null;
   const readAt = d.request?.parent_confirmed_at ?? null;
   /* 처리 완료(complete)는 보낸 민원 답장과, AI가 일부만 답해 나머지를 알려 드리기로 하고 그대로 보낸 문의 답장(partial)에만 된다(서버 규칙 wrap_up_left) */
   const promised = d.request?.type === "inquiry" && !!d.card.draft.partial;
   /* 보호자가 이어 써서 물러난 글은 마무리가 안 된다(서버 규칙). 단추 대신 새 카드로 보낸다 */
   const moved = !!d.card.passed_over && d.card.status === "done" && (d.request?.type === "complaint" || promised) && d.request?.status !== "completed";
-  const wrap = !moved && !consultType && !handed && (d.request?.type === "complaint" || promised) && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
+  const wrap = !moved && !consultType && !handed && d.card.assignee?.role !== "director" && (d.request?.type === "complaint" || promised) && d.request?.status === "sent_or_booked" && reply && d.card.status === "done";
   const urgent = risk === "urgent";
   const escalated = d.request?.status === "escalated";
-  const afterRead = !!readAt && d.messages.some((m) => m.sender_role === "parent" && m.created_at > readAt);
+  const afterRead = !!readAt && msgs.some((m) => m.sender_role === "parent" && m.created_at > readAt);
   const who0 = (closed && consultType && !reply) || choices.length || waitingParent ? AGENT.schedule : review && !d.card.draft.risk_reason && !extra ? WHO[review.kind] ?? AGENT.reply : AGENT.reply;
   /* 원장님 지시는 선생님만 보는 근거라 AI가 보고 쓴 자료 수에서 뺀다 */
   const n = d.evidence.filter((e) => e.location !== "원장님 지시").length;
@@ -283,12 +337,13 @@ export default function ThreadV2() {
     : paused ? "보류해 둔 상담이에요"
     : toCheck ? (toCheck.allowed_actions.length ? "시간을 확정하기 전에 확인할 것이 있어요" : "다른 담당자의 확인을 기다리고 있어요")
     : choices.length ? "상담 시간을 하나 골라 확정해 주세요"
+    : stuck ? (review?.allowed_actions.length ? "AI에게 다시 점검을 맡겨 주세요" : "AI가 다시 점검하고 있어요")
     : !originalDraft ? "답장을 직접 써 주세요"
     : flagged ? "보내기 전에 확인할 것이 있어요"
     : review ? reasonText(review).replace(/[.。]\s*$/, "")
     : "초안을 확인하고 보내 주세요";
-  const ask = moved ? "보호자가 이어 써서 새 카드에서 이어 답해요" : judge ? "일반인지 긴급인지 정해 주세요" : onHold ? "보류한 글이에요" : wrap ? (readAt ? `보호자가 ${hm(readAt)}에 답을 읽었어요` : "보호자가 아직 답을 읽지 않았어요") : ask0;
-  const why0 = toCheck ? reasonText(toCheck) : closed || reported || held || directorOwns || handed || waitingParent || choices.length ? ""
+  const ask = moved ? "보호자가 이어 써서 새 카드에서 이어 답해요" : judge ? "일반인지 긴급인지 정해 주세요" : onHold ? "보류한 글이에요" : wrap ? (readAt ? `보호자가 ${when(readAt)}에 답을 읽었어요` : "보호자가 아직 답을 읽지 않았어요") : ask0;
+  const why0 = toCheck ? reasonText(toCheck) : closed || reported || held || handed || waitingParent || choices.length ? ""
     : !originalDraft ? warnText || (flags.no_evidence && d.card.check_result ? "원 자료에서 답을 찾지 못해 초안을 쓰지 않았어요." : "") : flagged ? warnText : "";
   /* 긴급인지 못 정한 까닭은 서버가 준 것(위험 이유·검사 지적·경고)을 모두 보인다 */
   const why = judge ? (warnText || "글만으로는 긴급인지 알기 어려워요.")
@@ -308,6 +363,7 @@ export default function ThreadV2() {
     : paused ? "보류가 끝나면 여기에서 시간을 확정할 수 있어요."
     : toCheck ? "확인을 마치면 여기에서 시간을 확정할 수 있어요."
     : choices.length ? `보호자가 고른 시간 ${choices.length}개예요. 고른 뒤 아래 확정을 눌러 주세요.`
+    : stuck ? "다시 점검을 마치면 여기에서 답장을 보낼 수 있어요."
     : mustEdit ? `${limit === "unchecked" ? "검사를 통과하지 못한" : "근거가 모자란"} 초안이에요. 고쳐 쓴 글만 보호자에게 보낼 수 있어요.`
     : originalDraft ? "아래 입력창에서 바로 고칠 수 있고, 보내기를 눌러야 보호자에게 가요."
     : "아래 입력창에 쓰고 보내기를 누르면 보호자에게 가요.";
@@ -322,8 +378,10 @@ export default function ThreadV2() {
       { label: escalated || urgent ? "원장님께 보고됨" : "원장님께 보고", disabled: escalated || urgent, onClick: () => quick("decisions", { decision: "escalate" }, "원장님께 보고했어요") },
       { label: "거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet(consultType ? "consult_dismiss" as const : "dismiss" as const) },
     ];
-  const did = judge || wrap || held ? "" : originalDraft ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
-  const first = d.messages[0]?.created_at;
+  /* 보내면 서버가 초안 칸을 보낸 글로 바꾼다. 그래서 끝난 글에서 자료가 없으면 선생님이 직접 쓴 글인지 알 수 없어 초안이라고 하지 않는다 */
+  const did = judge || wrap || held || (closed && !n) ? "" : originalDraft ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
+  /* 받은 때는 접수 시각이다. 글 목록의 첫 글로 보면 답장이 먼저 올 때 보낸 시각이 받은 시각으로 나온다 */
+  const first = d.request?.created_at ?? msgs.find((m) => m.sender_role === "parent")?.created_at ?? msgs[0]?.created_at;
   /* 12/22 학부모 상세처럼 맨 위 4단계 + 시각. 시각은 처리 기록(timeline)에서 */
   const consult = choices.length > 0 || d.request?.type === "consultation";
   const STEPS = told ? ["접수", "AI 안내", "보냄"] : consult ? ["접수", "시간 후보", "보호자 선택", dropped ? "취소됨" : "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
@@ -333,16 +391,23 @@ export default function ThreadV2() {
   const last = (is: (t: Step) => boolean) => d.timeline.filter(is).at(-1)?.created_at;
   const at = (k: string) => last((t) => t.action === k);
   const step = told ? STEPS.length : nowStep;
-  const toldAt = told ? d.messages.filter((m) => m.sender_type === "agent").at(-1)?.created_at : undefined;
+  const toldAt = told ? msgs.filter((m) => m.sender_type === "agent").at(-1)?.created_at : undefined;
   const stepAt = told ? [first, toldAt, toldAt] : consult ? [first, at("info_requested"), last(chose), dropped ? last((t) => ["cancelled", "dismissed", "rejected"].includes(t.action)) : at("booked")]
     : [first, at("drafted"), at("approved"), at("sent")];
+  /* 단순 답장은 안내 카드와 입력창이 같은 일을 두 번 설명하지 않게 입력창에 모은다. 판단·근거·경고가 있으면 AI 안내를 유지한다. */
+  const compactDraft = reply && ask === "초안을 확인하고 보내 주세요" && !why && !memo && !directed && !d.evidence.length;
   return (
     <>
       <header className="hd sm">
         <div className="f1">
           <Link to={back.to} className="back"><Back />{back.label}</Link>
           <h1>{child && <>{child}<span className="dot">·</span></>}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
-          {first && <p className="sub num">{hm(first)}에 받은 글</p>}
+          {first && <p className="sub num">{when(first)}에 받은 글</p>}
+          {/* 알림장에 온 답장이면 어느 날 알림장인지 알려 주고 그 아이 알림장으로 간다(FB-033-3). 글이 길어도 보이게 제목 아래에 둔다 */}
+          {d.request?.source_note && (
+            <Link to={`/teacher/notes/${d.request.source_note.note_id}?date=${d.request.source_note.note_date}`} state={{ back: { to: `/teacher/inbox/${cardId}`, label: "받은 글" } }}
+              className="row num" style={{ gap: 4, minHeight: 40, width: "fit-content", color: "var(--blue)", fontSize: 14, fontWeight: 700 }}>{mdText(d.request.source_note.note_date)} 알림장에 온 답장<span className="chev"><Chev /></span></Link>
+          )}
         </div>
         <MoreMenu items={menu} />
       </header>
@@ -352,26 +417,26 @@ export default function ThreadV2() {
         <ol className="stepbar" aria-label="진행 단계" style={{ gridTemplateColumns: `repeat(${STEPS.length},1fr)` }}>
           {STEPS.map((n, i) => (
             <li key={n} className={i < step ? "d" : i === step ? "n" : ""}>
-              <i />{n}{i < step && stepAt[i] && <time>{hm(stepAt[i])}</time>}
+              <i />{n}{i < step && stepAt[i] && <time>{when(stepAt[i])}</time>}
             </li>
           ))}
         </ol>
-        {d.messages.map((m, k) => {
+        {msgs.map((m, k) => {
           const parent = m.sender_role === "parent";
           const agent = m.sender_type === "agent";
           const side = (x?: typeof m) => (x ? (x.sender_role === "parent" ? "p" : x.sender_type === "agent" ? "a" : "t") : "");
-          const last = side(d.messages[k + 1]) !== side(m);
-          const firstOf = side(d.messages[k - 1]) !== side(m);
+          const last = side(msgs[k + 1]) !== side(m);
+          const firstOf = side(msgs[k - 1]) !== side(m);
           return (
             <Fragment key={m.id}>
               {firstOf && <Who side={side(m) as "p" | "t" | "a"} child={child} />}
               <div className={`bub ${parent ? "in" : agent ? "auto" : "me"}`} style={{ whiteSpace: "pre-wrap", ...(last ? {} : { marginBottom: -6 }) }}>{m.body}</div>
-              {last && <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{hm(m.created_at)}</p>}
+              {last && <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{when(m.created_at)}</p>}
             </Fragment>
           );
         })}
         <ConsultSoFar d={d} />
-        <AiNote who={who}>
+        {!compactDraft && <AiNote who={who}>
           {directed && <span className="l2" style={{ display: "block", whiteSpace: "pre-wrap" }}><b>원장님 지시</b><br />{directed}</span>}
           <p className="ask">{ask}</p>
           {/* 12/23 성주 C안: 멈춘 이유와 AI 메모를 한 상자에. 검사를 거치지 않은 글이라 '확인 전'을 붙이고, 선생님만 본다(답장 칸에 넣지 않음) */}
@@ -392,9 +457,10 @@ export default function ThreadV2() {
               ))}
             </div>
           )}
+          {review && !closed && !reported && !held && !handed && replyCard(review) && review.allowed_actions.includes("recheck") && !stuck && <button type="button" className="row" style={{ gap: 4, minHeight: 44, width: "fit-content", color: "var(--blue-ink)", fontSize: 14, fontWeight: 700 }} disabled={decide.isPending} onClick={() => check(review, "recheck")}>{ACTION.recheck.label}</button>}
           {hint && <span className={memo ? "l2 src" : "l2 hint"}>{hint}</span>}
           {(did || (reply && d.evidence.length > 0)) && <span className="l2 src">{did}{d.evidence.length > 0 && <EvidenceChips items={d.evidence} />}</span>}
-        </AiNote>
+        </AiNote>}
         {consult && sentDone && d.request?.id && (
           <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>
             <span className="f1"><span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>{dropped ? "취소한 상담 보기" : booked ? "확정된 상담 보기" : "상담 보기"}</span><span className="fn" style={{ display: "block" }}>{dropped ? "취소한 이유를 볼 수 있어요" : !booked ? "지금 어디까지 왔는지 볼 수 있어요" : "화상 들어가기, 늦어짐 알리기, 녹음 올리기는 상담 화면에서 해요"}</span></span><Chev />
@@ -404,14 +470,13 @@ export default function ThreadV2() {
           <details style={{ marginTop: 2 }}>
             <summary className="fn" style={{ listStyle: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 2, minHeight: 32, fontWeight: 600 }}>처리 과정 {d.timeline.length}단계<span className="chev" style={{ display: "inline-flex" }}><Chev /></span></summary>
             <div className="card flush list" style={{ marginTop: 6 }}>
-              {d.timeline.map((t, i) => <div key={t.id ?? i} className="li" style={{ minHeight: 40 }}><span className="cap num" style={{ width: 44 }}>{hm(t.created_at)}</span><p className="m" style={{ color: "var(--ink)" }}>{stepText(t)}</p></div>)}
+              {d.timeline.map((t, i) => <div key={t.id ?? i} className="li" style={{ minHeight: 40 }}><span className="cap num" style={{ minWidth: 44, flex: "none" }}>{when(t.created_at)}</span><p className="m" style={{ color: "var(--ink)" }}>{stepText(t)}</p></div>)}
             </div>
           </details>
         )}
       </main>
       <div className="bbar" ref={barRef}>
-        {sendError && <p role="alert" className="why" style={{ color: "#B42318", fontWeight: 700, marginBottom: 6 }}>{sendError}</p>}
-        {sent ? <p className="why" style={{ color: "var(--ok)", fontWeight: 700 }}>{sent}</p> : moved ? (
+        {sent ? null : moved ? (
           d.card.next_card_id
             ? <Link to={`/teacher/inbox/${d.card.next_card_id}`} className="b1">새 카드 보기</Link>
             : <p className="why" style={{ fontWeight: 700 }}>새 글을 정리하고 있어요</p>
@@ -436,6 +501,10 @@ export default function ThreadV2() {
           </div>
         ) : onHold ? (
           <button type="button" className="b1" disabled={busy} onClick={() => quick("decisions", { decision: "resume" })}>{busy ? "여는 중" : "지금 다시 보기"}</button>
+        ) : stuck ? (
+          review?.allowed_actions.includes("recheck")
+            ? <button type="button" className="b1" disabled={decide.isPending || reviews.isFetching} onClick={() => check(review, "recheck")}>{ACTION.recheck.label}</button>
+            : <p className="why" style={{ fontWeight: 700 }}>다시 점검이 끝나면 답장을 보낼 수 있어요</p>
         ) : stopped ? (
           <p className="why" style={{ fontWeight: 700 }}>{stopped === "on_hold" ? "보류가 끝나기를 기다리고 있어요" : "담당이 정해지기를 기다리고 있어요"}</p>
         ) : waitingParent ? (
@@ -444,7 +513,7 @@ export default function ThreadV2() {
           <p className="why" style={{ fontWeight: 700 }}>{paused ? "보류가 끝나기를 기다리고 있어요" : "내가 담당하는 상담이 아니에요"}</p>
         ) : toCheck ? (
           toCheck.allowed_actions.length
-            ? <Link to="/teacher/checks" className="b1">확인하러 가기</Link>
+            ? <div className="row" style={{ gap: 8 }}>{(["recheck", "confirm"] as const).filter((a) => reviewActions(toCheck).includes(a)).map((a) => <button key={a} type="button" className={a === "confirm" || reviewActions(toCheck).length === 1 ? "b1" : "btn gray"} style={{ flex: 1, height: 52 }} disabled={decide.isPending || reviews.isFetching} onClick={() => check(toCheck, a)}>{ACTION[a].label}</button>)}</div>
             : <p className="why" style={{ fontWeight: 700 }}>다른 담당자의 확인을 기다리고 있어요</p>
         ) : choices.length ? (
           <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy || reviews.isLoading || mine.isLoading} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
@@ -455,6 +524,7 @@ export default function ThreadV2() {
               {originalDraft && <span className="chip ai">{changed ? "AI 초안 · 고침" : "AI 초안"}</span>}
               {changed && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => setEdit(null)}>처음 초안으로</button>}
             </div>}
+            {compactDraft && <p className="fn" style={{ margin: "0 0 6px" }}>{did} 내용을 확인하고 보내 주세요.</p>}
             <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
               <textarea
                 aria-label="답장 내용"
@@ -473,6 +543,7 @@ export default function ThreadV2() {
             </div>
           </div>
         )}
+        {sendError && <Fail>{sendError}</Fail>}
       </div>
     </>
   );
