@@ -272,5 +272,5 @@ export default function InboxV2() {
 
 /** 빈 화면 공통(12/18 설계 7번): 온 캐릭터, 굵은 한 줄, 다음에 생길 일 한 줄 */
 export function Empty({ title, sub, mood }: { title: string; sub?: string; mood?: OnMood }) {
-  return <OnState mood={mood ?? (title.endsWith("못했어요") ? "error" : "empty")} title={title} sub={sub} />;
+  return <OnState mood={mood ?? "empty"} title={title} sub={sub} />;
 }

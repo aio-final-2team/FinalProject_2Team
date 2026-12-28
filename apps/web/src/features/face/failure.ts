@@ -54,3 +54,8 @@ export function failureLine(reason: FailureReason | undefined, used: number, tot
     default: return "얼굴이 잘 안 보인 사진이 많아요. 밝은 곳에서 다시 찍어 주세요";
   }
 }
+
+export function cameraFailure(error: unknown) {
+  const denied = error instanceof DOMException && error.name === "NotAllowedError";
+  return { denied, message: denied ? "카메라를 허용해야 등록할 수 있어요" : "카메라를 확인하고 다시 시작해 주세요" };
+}
