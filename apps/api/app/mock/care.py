@@ -13,6 +13,11 @@ def view(req):
     return {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
 
 
+def relation_of(child_id, guardian_id):
+    key = (child_id, guardian_id)
+    return store.state().guardian_relations.get(key) or seed.GUARDIAN_RELATIONS.get(key, "other")
+
+
 def guardians(user, child_id):
     child = store.state().children.get(child_id)
     if child is None or child.org_id != user.org_id:
@@ -23,7 +28,7 @@ def guardians(user, child_id):
     else:
         store.classroom_in_scope(user, child.classroom_id)
     return {"items": sorted([{"id": u.id, "display_name": u.display_name,
-                              "relation": seed.GUARDIAN_RELATIONS.get((child_id, u.id), "other")}
+                              "relation": relation_of(child_id, u.id)}
                              for u in store.state().users.values() if u.id in child.guardian_ids
                              and u.org_id == child.org_id and u.is_active and u.role == "parent"],
                             key=lambda u: (u["display_name"], str(u["id"])))}
@@ -34,7 +39,7 @@ def validate_guardian(user, child_id, guardian_id):
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
     guardian = store.state().users[guardian_id]
     return {"pickup_guardian_id": str(guardian_id), "pickup_name": guardian.display_name,
-            "pickup_relation": seed.GUARDIAN_RELATIONS.get((child_id, guardian_id), "other")}
+            "pickup_relation": relation_of(child_id, guardian_id)}
 
 
 def decision(user, request_id, body):
