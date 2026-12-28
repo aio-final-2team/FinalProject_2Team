@@ -1,3 +1,4 @@
+import { AppFeel } from "./live/AppFeel";
 import { Suspense, lazy, useEffect } from "react";
 import { NoClass, useClassId } from "./live/media";
 import meta from "./screens/meta.json";
@@ -28,6 +29,7 @@ export function V2Frame({ children, cls = "scr", needsClass = false }: { childre
   return (
     <div className="v2 v2-in">
       <div className={cls}>{noClass ? <main className="main"><NoClass /></main> : children}</div>
+      <AppFeel />
     </div>
   );
 }
@@ -42,6 +44,7 @@ export function V2Screen({ name }: { name: string }) {
           <Screen />
         </Suspense>
       </div>
+      <AppFeel />
     </div>
   );
 }
