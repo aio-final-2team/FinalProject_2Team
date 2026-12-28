@@ -52,7 +52,6 @@ const KakaoCallback = lazy(() => import("@/features/account/KakaoCallback").then
 const SetupPage = lazy(() => import("@/features/account/SetupPage").then((m) => ({ default: m.SetupPage })));
 const SignupFlow = lazy(() => import("@/features/account/SignupFlow").then((m) => ({ default: m.SignupFlow })));
 const StartPage = lazy(() => import("@/features/account/StartPage").then((m) => ({ default: m.StartPage })));
-const V2App = lazy(() => import("@/v2/V2App").then((m) => ({ default: m.V2App })));
 const V2Frame = lazy(() => import("@/v2/V2Screen").then((m) => ({ default: m.V2Frame })));
 const V2Screen = lazy(() => import("@/v2/V2Screen").then((m) => ({ default: m.V2Screen })));
 const DocumentV2 = lazy(() => import("@/v2/live/DocumentV2"));
@@ -77,7 +76,7 @@ const RequestsP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ de
 const RequestP2 = lazy(() => import("@/v2/parent/RequestsV2").then((m) => ({ default: m.RequestDetailV2 })));
 const InboxSplit = lazy(() => import("@/v2/live/InboxSplit"));
 const AiAnsweredV2 = lazy(() => import("@/v2/live/AiAnsweredV2"));
-const ChecksV2 = lazy(() => import("@/v2/live/ChecksV2"));
+const ReviewRedirect = lazy(() => import("@/v2/live/ReviewsV2").then((m) => ({ default: m.ReviewRedirect })));
 const FacesV2 = lazy(() => import("@/v2/live/FacesV2"));
 const PhotosV2 = lazy(() => import("@/v2/live/PhotosV2"));
 const FeedV2 = lazy(() => import("@/v2/live/FeedV2"));
@@ -101,7 +100,6 @@ const MemoryV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m
 const NotificationsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NotificationsV2 })));
 const NotifySettingsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NotifySettingsV2 })));
 const PastList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.PastList })));
-const RevisionV2 = lazy(() => import("@/v2/live/RevisionV2"));
 const SentList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentList })));
 const SentOne = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentOne })));
 const ParentConsultationsPage = lazy(() => import("@/features/parent/ParentFeaturePages").then((m) => ({ default: m.ParentConsultationsPage })));
@@ -113,9 +111,6 @@ function RootEntry() {
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
-  /* 12/18 캔버스 v2 새 뼈대(기존 화면과 분리). 데이터 연결 전 가짜 내용 */
-  { path: "/t2", element: <V2App />, errorElement: <RouteError /> },
-  { path: "/t2/:screen", element: <V2App />, errorElement: <RouteError /> },
   { path: "/", element: <RootEntry /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
   /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */
@@ -168,11 +163,12 @@ export const router = createBrowserRouter([
       { path: "notes/history", element: <V2Frame needsClass><SentList /></V2Frame> },
       { path: "notes/history/:childId", element: <V2Frame needsClass><SentOne /></V2Frame> },
       { path: "notes/past", element: <V2Frame needsClass><PastList /></V2Frame> },
-      { path: "notes/revisions/:reviewId", element: <V2Frame needsClass><RevisionV2 /></V2Frame> }, /* 12/23 알림장 정정 후보 */
+      { path: "notes/revisions/:reviewId", element: <Navigate to="/teacher/notes" replace /> },
       { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame needsClass><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
-      { path: "reviews", element: <Navigate to="/teacher/checks" replace /> }, /* 12/22 검토함은 홈 → 확인을 기다리는 일(팀 화면은 old/reviews) */
-      { path: "checks", element: <V2Frame><ChecksV2 /></V2Frame> },
+      { path: "reviews", element: <V2Frame><ReviewRedirect /></V2Frame> }, /* 12/28 모아 보는 페이지는 없앴다. 옛 주소는 그 일을 하는 곳으로 */
+      { path: "checks", element: <V2Frame><ReviewRedirect /></V2Frame> },
+      { path: "checks/:reviewId", element: <V2Frame><ReviewRedirect /></V2Frame> },
       { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
       { path: "notes/:noteId", element: <NoteRouteResolver /> },
       { path: "old/notes/:noteId", element: <NoteDetail /> },

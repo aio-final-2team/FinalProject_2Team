@@ -33,6 +33,8 @@ export type Card = {
   /** 카드 목록·상세 응답이 주는 현재 담당자 */
   assignee?: { id: string; name: string; role?: "teacher" | "director" };
   createdAt: string;
+  /** 처리 기한. 서버가 정하지 않은 글은 비어 있다 */
+  dueAt?: string;
   original: string;
   summary?: string;
   draft?: string;

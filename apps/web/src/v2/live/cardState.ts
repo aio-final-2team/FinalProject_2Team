@@ -1,3 +1,4 @@
+import type { StaffReview } from "@/api/reviews";
 import { WARNING } from "@/domain/cardWarnings";
 
 /** 답장 초안을 지금 보내도 되는지. 받은함 글과 AI에게 묻기가 같은 답을 내야 해서 한곳에 둔다 */
@@ -29,3 +30,26 @@ export function editOnly(d: DraftCard): "unchecked" | "gap" | undefined {
   const held = d.timeline.some((t) => t.action === "held" && t.detail?.code === "H3" && !freed.has(t.detail.hold_id));
   return held && (draft.conflict || (draft.no_evidence && !draft.partial)) ? "gap" : undefined;
 }
+
+/** 받은함에 카드가 있는 답장 확인. 받은함 숫자가 이미 세므로 홈 메뉴 숫자에서는 뺀다 */
+export const replyCard = (r: StaffReview) => !!r.target.card_id && ["reply_draft", "needs_info"].includes(r.kind) && ["inquiry", "complaint", "consultation"].includes(r.target.work_type);
+
+/**
+ * AI가 멈추고 확인을 부탁한 답장 가운데 받은함의 그 글에서 끝낼 수 있는 것(12/28).
+ * 근거가 모자란 글(H3)은 고쳐 보내면, 긴급인지 못 정한 문의·민원(H6)은 글에서 정하면 서버가 확인도 함께 닫는다(cards.py _lock_items).
+ * 도구 장애(H2) 같은 다른 보류는 보내기가 막혀(409) '다시 점검'으로만 풀린다. 같은 글에서 답장 칸 대신 다시 점검 단추를 보인다.
+ */
+export function inboxReply(r: StaffReview) {
+  const w = r.target.work_type;
+  return replyCard(r) && (r.reason.match(/\bH\d\b/g) ?? []).every((c) => c === "H3" || (c === "H6" && w !== "consultation"));
+}
+
+/**
+ * 화면에 보일 단추. 확인만 하면 끝나는 일에는 다시 점검을 두지 않는다(12/28 성주).
+ * 확인으로 풀리지 않는 보류(H6 말고 모두)가 있으면 다시 점검이 유일한 길이라 남긴다(서버 review_actions.py can_release_risk).
+ */
+export const reviewActions = (r: Pick<StaffReview, "allowed_actions" | "reason">) =>
+  r.allowed_actions.includes("confirm") && (r.reason.match(/\bH\d\b/g) ?? []).every((c) => c === "H6") ? r.allowed_actions.filter((x) => x !== "recheck") : r.allowed_actions;
+
+/** 한 건이면 그 일, 여러 건이면 "하늘 외 2건". 이름은 서버가 준 것만 쓰고, 없으면 건수로 적는다 */
+export const lineOf = (one: string, name: string | null | undefined, n: number, many: string) => (n === 1 ? one : name ? `${name} 외 ${n - 1}건` : `${many} ${n}건`);

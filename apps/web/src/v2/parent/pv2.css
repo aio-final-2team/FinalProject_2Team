@@ -352,7 +352,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .ipost-n{font-size:12px;font-weight:700;color:#fff;background:rgba(11,31,58,.6);padding:2px 8px;border-radius:10px}
 .pv2 .ipost-ph{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:color-mix(in srgb,var(--ink) 5%,var(--surface))}
 .pv2 .ipost-ph::-webkit-scrollbar{display:none}
-.pv2 .ipost-slot{flex:none;width:100%;max-height:72dvh;scroll-snap-align:center;display:block}
+.pv2 .ipost-slot{flex:none;width:100%;aspect-ratio:4/3;max-height:72dvh;scroll-snap-align:center;display:block}
 .pv2 .ipost-img{width:100%;height:100%;object-fit:contain;display:block}
 .pv2 .ipost-dots{display:flex;justify-content:center;gap:4px;padding-top:8px}
 .pv2 .ipost-dots span{width:6px;height:6px;border-radius:3px;background:var(--line)}

@@ -2,19 +2,19 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { careDay, useCareRequests, type CareItem } from "@/api/care";
+import { careDay, careToCheck, useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
-import { careOrder, careTimeOf, careWhen } from "./CareV2";
+import { careOrder } from "./CareV2";
 import { Chev } from "./Icons";
 import { Face, NoClass, dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
-import { isLate } from "./careClock";
+import { LoadFailLine } from "./OnState";
 
 /**
  * 우리 반 홈의 데이터 부분(12/18 설계 1번).
  * - 머리말: 반 이름(세션 classrooms) · 오늘 날짜. 출석은 팀 API에 없어서 쓰지 않는다.
- * - 오늘 케어: GET /care-requests 중 남은 일, 시간 순 3개.
+ * - 오늘 케어: GET /care-requests 중 남은 투약·하원 건수만 요약. 시간대별 목록은 상세 화면.
  * - 아이들: GET /classrooms/{id}/children. 챙길 일(투약·하원·상담)이 있는 아이가 앞, 두 줄(10명)까지, 'N명 ›'으로 전체.
  */
 const TYPE = { medication: "투약", pickup: "하원" } as const;
@@ -38,25 +38,35 @@ export function HomeCare() {
   const open = openCare(care.data);
   if (!cls) return <NoClass />; /* 맡은 반이 없으면 케어·아이들 대신 한 줄로 */
 
-  return (
-    <section className="card">
-      <div className="sh"><h2>오늘 케어</h2><Link to="/teacher/care" className="lk">{open.length ? `전체 ${open.length}` : "오늘 케어 보기"}<Chev /></Link></div>
-      {care.isError && <div className="row" role="alert"><p className="fn">최신 요청을 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void care.refetch()}>다시 불러오기</button></div>}
-      {!open.length && !care.isError && <p className="fn">{care.isPending ? "요청을 불러오고 있어요." : "지금 챙길 투약·귀가 요청이 없어요."}</p>}
-      {open.length > 0 && <div className="care">
-        {open.slice(0, 3).map((c, i) => (
-          <div key={c.id} className={i === 0 ? "on" : ""}><b style={careWhen(c).length > 6 ? { fontSize: 14 } : undefined}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
-        ))}
-      </div>}
-    </section>
+  /* 할 일이 없으면 한 줄로 줄인다(#740). 없다는 말은 꼭 남긴다: 칸이 사라지면 없는 것인지 못 불러온 것인지 알 수 없다 */
+  const had = (care.data ?? []).some((c) => careDay(c) === thisWeek().today);
+  if (!open.length && !care.isError) return (
+    <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn f1">{care.isPending ? "불러오고 있어요" : had ? "남은 요청 없음" : "오늘 요청 없음"}</p><span className="chev"><Chev /></span></Link>
   );
+
+  if (care.isError) return <section className="card"><div className="sh"><h2>오늘 케어</h2></div><LoadFailLine text="최신 요청을 불러오지 못했어요" onRetry={() => void care.refetch()} /></section>;
+  const medication = open.filter((c) => c.type === "medication").length;
+  const pickup = open.length - medication;
+  const check = open.filter((c) => careToCheck(c, thisWeek().today)).length;
+  return <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn num f1">투약 {medication}건 · 하원 {pickup}건</p>{check > 0 && <span className="acount f" aria-label={`확인할 요청 ${check}건`}><span className="num">{check}</span></span>}<span className="chev"><Chev /></span></Link>;
 }
 
 type CardItem = { child_id: string | null; request_type: string | null; is_urgent: boolean };
+const homeCards = async (filter: string) => {
+  const path = `/api/v1/cards?filter=${filter}&size=100`;
+  const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
+  const items = [...first.items];
+  for (let page = 2; items.length < first.total; page++) {
+    const next = await api<{ items: CardItem[]; total: number }>(`${path}&page=${page}`);
+    if (!next.items.length) throw new Error("아이별 할 일을 모두 불러오지 못했어요.");
+    items.push(...next.items);
+  }
+  return items;
+};
 export function HomeKids() {
   const kids = useKids();
   const care = useCareRequests(useClassId());
-  const cards = useQuery({ queryKey: ["v2-home-cards"], queryFn: () => Promise.all(["needs_review", "in_progress"].map((f) => api<{ items: CardItem[] }>(`/api/v1/cards?filter=${f}&size=100`).then((r) => r.items))).then((x) => x.flat()) });
+  const cards = useQuery({ queryKey: ["v2-home-cards"], queryFn: () => Promise.all(["needs_review", "in_progress"].map(homeCards)).then((x) => x.flat()) });
   const notes = useTodayNotes();
   const [all, setAll] = useState(false);
   /* 12/21: 챙길 일이 있는 아이를 앞으로. 한 아이에 여러 일이 있으면 더 급한 것(rank 작은 것) 하나만 표시
@@ -72,6 +82,7 @@ export function HomeKids() {
   }
   const list = [...(kids.data ?? [])].sort((a, b) => (tag.get(a.id)?.rank ?? 9) - (tag.get(b.id)?.rank ?? 9));
   const shown = all ? list : list.slice(0, 10);
+  if (kids.isError && !kids.data) return <section className="card"><div className="sh"><h2>아이들</h2></div><LoadFailLine text="아이 목록을 불러오지 못했어요" onRetry={() => void kids.refetch()} /></section>;
   if (!shown.length) return kids.isSuccess ? <section className="card"><div className="sh"><h2>아이들</h2></div><p className="fn">원장님이 아이를 등록하면 여기에 보여요.</p></section> : null;
 
   return (
@@ -92,6 +103,7 @@ export function HomeKids() {
           );
         })}
       </div>
+      {(cards.isError || care.isError || notes.isError) && <LoadFailLine text="아이별 할 일 일부를 불러오지 못했어요" onRetry={() => { if (cards.isError) void cards.refetch(); if (care.isError) void care.refetch(); if (notes.isError) void notes.refetch(); }} />}
     </section>
   );
 }
