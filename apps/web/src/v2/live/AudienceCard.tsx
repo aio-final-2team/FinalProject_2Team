@@ -9,6 +9,8 @@ import { Fail } from "./OnState";
 const label = (t: AudienceTarget, a: Audience) =>
   t.kind === "all" ? "원 전체" : t.kind === "age" ? (t.ages ?? []).map((n) => `만 ${n}세 반`).join("·")
     : (t.classroom_ids ?? []).map((id) => a.classrooms.find((c) => c.id === id)?.name ?? "반").join("·");
+/* 표 칸 안 줄바꿈(`<br>`)은 화면에서만 줄로 보인다. 저장·비교하는 문장 글은 그대로다 */
+const shown = (t: string) => t.replace(/<br\s*\/?>/gi, "\n");
 const same = (x: AudienceTarget | null, y: AudienceTarget | null) => JSON.stringify(x) === JSON.stringify(y);
 const OPTIONS: { v: string; t: AudienceTarget | null; name: string }[] = [
   { v: "none", t: null, name: "정해지지 않음" }, { v: "all", t: { kind: "all" }, name: "원 전체" },
@@ -63,7 +65,7 @@ export default function AudienceCard({ id, classroomIds = [], autoSuggest = fals
       {!lines.length && <p className="m">{suggest.isPending ? "AI가 대상을 살피는 중이에요" : "대상이 한정된 문장이 아직 없어요. AI에게 살펴 달라고 할 수 있어요."}</p>}
       {lines.map((l) => (
         <div key={`${l.i}|${l.text}`} style={{ display: "grid", gap: 6, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
-          <p className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>{l.text}</p>
+          <p className="m" style={{ color: "var(--ink)", wordBreak: "keep-all", whiteSpace: "pre-line" }}>{shown(l.text)}</p>
           {l.reason && l.reason !== l.text && <p className="cap" style={{ wordBreak: "keep-all" }}>AI가 본 근거 · {l.reason}</p>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
             <span className="cap" style={{ fontWeight: 700, color: l.confirmed ? "var(--ink)" : "var(--blue-ink)" }}>
@@ -81,7 +83,7 @@ export default function AudienceCard({ id, classroomIds = [], autoSuggest = fals
       ))}
       {more && others.map((o) => (
         <div key={`${o.i}|${o.text}`} style={{ display: "grid", gap: 6, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
-          <p className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>{o.text}</p>
+          <p className="m" style={{ color: "var(--ink)", wordBreak: "keep-all", whiteSpace: "pre-line" }}>{shown(o.text)}</p>
           <select aria-label="이 문장의 대상 고르기" className="srch" style={{ height: 36, padding: "0 10px", flex: "none", justifySelf: "start" }} disabled={save.isPending}
             value="none" onChange={(e) => pick(o, e.target.value)}>
             {[...OPTIONS, ...rooms].map((x) => <option key={x.v} value={x.v}>{x.v === "none" ? "정해지지 않음" : x.name}</option>)}

@@ -145,16 +145,16 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
       <NotesHeader back={redo ? { to: "/teacher/notes/check", label: "알림장 확인" } : undefined} />
       <main className="main bb">
         <NoteSteps at={0} />
-        <AiLine who={AGENT.note}>오늘 사진에서 고른 반 활동과 아이별 관찰 기록, 보호자 요청 처리 내용을 바탕으로 초안을 써요. 등록된 오늘 식단은 알림장에 자동으로 들어가요.</AiLine>
-        {items.length > 0 && <AiLine who={AGENT.photo}>{blurry ? `흐린 사진 ${blurry}장을 빼고, ` : ""}오늘 사진 {items.length}장을 모아 두었어요.</AiLine>}
+        <AiLine>오늘 사진과 관찰 기록, 보호자 요청을 모아 알림장 초안을 준비해요. 등록된 오늘 식단도 들어가요.</AiLine>
         {/* 숫자 칸 3개(B안, 12/21): 누르는 곳이 아니라 오늘 모인 양만 보여 준다 */}
         <section className="card">
-          <div className="sh"><h2>오늘 모인 자료</h2></div>
+          <div className="sh"><h2>오늘 모인 자료</h2><span className="fn" style={{ fontSize: 12 }}>사진 · {AGENT.photo}</span></div>
           <div className="row" style={{ alignItems: "flex-start" }}>
             <Stat n={items.length} unit="장" label="사진" />
             <Stat n={recs.length} unit="개" label={`관찰 기록 · ${recorded.size}명`} />
             <Stat n={todayCare.length} unit="건" label="보호자 요청" />
           </div>
+          {blurry > 0 && <p className="fn">흐린 사진 {blurry}장은 제외했어요.</p>}
         </section>
         {kids.length > 0 && noRec.length > 0 && (
           <section className="card tight">

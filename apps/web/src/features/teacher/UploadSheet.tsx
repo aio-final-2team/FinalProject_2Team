@@ -5,6 +5,7 @@ import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
+import { MAX_DOC_TITLE, titleFromFile } from "@/domain/docTitle";
 import { dateLabel } from "@/domain/notes";
 
 const TYPES = ["notice", "menu", "schedule", "policy"] as const;
@@ -22,6 +23,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
   const [uploaded, setUploaded] = useState<string>();
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
   const [type, setType] = useState<(typeof TYPES)[number]>("notice");
   const [vis, setVis] = useState("all");
   const [from, setFrom] = useState("");
@@ -33,13 +35,13 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
     if (/\.hwp$/i.test(f.name)) return setErr("한글에서 hwpx나 PDF로 저장해 올려 주세요");
     if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx)·글(md, txt) 파일만 올릴 수 있어요");
-    setErr(""); setHeld(null); setFile(f);
+    setErr(""); setHeld(null); setFile(f); setTitle(titleFromFile(f.name));
   };
   const close = () => { setFile(null); setErr(""); setHeld(null); setUploaded(undefined); onClose(); };
   const submit = () =>
     file &&
     up.mutate(
-      { file, doc_type: type, visibility: vis, classroom_ids: classroomId ? [classroomId] : [], effective_from: from },
+      { file, display_title: title.trim(), doc_type: type, visibility: vis, classroom_ids: classroomId ? [classroomId] : [], effective_from: from },
       {
         onSuccess: (d) => {
           if (d.status === "conflict_pending") {
@@ -89,6 +91,13 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
         {file ? file.name : "자료 파일 고르기"}
         <input type="file" accept={DOC_FILE_TYPES} className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
+      {file && (
+        <label className="grid gap-1.5">
+          <span className="text-footnote font-semibold">제목</span>
+          <input value={title} maxLength={MAX_DOC_TITLE} onChange={(e) => setTitle(e.target.value)} placeholder="예: 재롱잔치 안내" className="h-12 rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
+          <span className="text-footnote text-ink2">{title.trim() ? "선생님·원장님·학부모 화면에 이 제목으로 보여요" : "제목을 적으면 올릴 수 있어요"}</span>
+        </label>
+      )}
       <div className="grid gap-2" role="radiogroup" aria-label="자료 종류">
         <span className="text-footnote font-semibold">종류</span>
         <div className="flex flex-wrap gap-2">
@@ -109,7 +118,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
       {err && <p role="alert" className="text-footnote font-medium text-danger">{err}</p>}
       <div className="grid grid-cols-[1fr_2fr] gap-2">
         <SubButton tone="gray" className="h-[52px]" onClick={close}>닫기</SubButton>
-        <PrimaryButton loading={up.isPending} disabled={!file || !from} onClick={submit}>올리기</PrimaryButton>
+        <PrimaryButton loading={up.isPending} disabled={!file || !title.trim() || !from} onClick={submit}>올리기</PrimaryButton>
       </div>
     </Sheet>
   );

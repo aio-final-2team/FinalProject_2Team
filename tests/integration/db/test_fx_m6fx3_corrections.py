@@ -62,7 +62,7 @@ def test_legacy_repeated_document_response_and_replay(seeded_db, monkeypatch, la
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
     body = f"- 숲체험: 2026-12-23(수)\n- 숲체험: {last}"
     doc, created = upload(body)
-    expected = dict(id=doc["id"], title="[TEST] 안내.txt", doc_type="notice", visibility="all",
+    expected = dict(id=doc["id"], title="[TEST] 안내.txt", display_title="[TEST] 안내", doc_type="notice", visibility="all",
                     classroom_ids=[ROOM], effective_from=TODAY, effective_to=None, status="active",
                     ingest_status="succeeded", supersedes_id=None, chunk_count=1, conflicts=[], error=None)
     assert created and ingest.view(doc) == expected

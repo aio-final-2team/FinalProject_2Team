@@ -6,7 +6,8 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
-from app.api.schemas.base import BaseModel
+from app.api.schemas.base import BaseModel, NulFreeString
+from app.core.constants import MAX_DISPLAY_TITLE
 
 from app.core.note_activities import ActivityItem, activities_text
 from app.core.schedule import KST
@@ -223,3 +224,10 @@ class ConsultationDelayIn(BaseModel):
 class ConsultationCancelIn(BaseModel):
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)]
     reschedule: bool = False
+
+
+DisplayTitle = Annotated[NulFreeString, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_DISPLAY_TITLE)]
+
+
+class DocumentPatchIn(BaseModel):
+    display_title: DisplayTitle

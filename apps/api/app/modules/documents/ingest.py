@@ -33,10 +33,11 @@ from agents.guardrails.injection import suspicious_chunk
 from . import conflicts, embedding
 from .calendar import carry_events, sync_reminders
 from .conflicts import find_conflicts
+from .public_title import new_display_title, public_title
 from .parsing import NO_HEADING_LOCATION, Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
 
 log = logging.getLogger(__name__)
-FIELDS = ("id", "title", "doc_type", "visibility", "classroom_ids", "effective_from", "effective_to",
+FIELDS = ("id", "title", "display_title", "doc_type", "visibility", "classroom_ids", "effective_from", "effective_to",
           "status", "ingest_status", "supersedes_id", "chunk_count")
 
 _ROW = """
@@ -78,8 +79,6 @@ def view(row, *, include_chunks=False, parent=False) -> dict:
     item = {key: row[key] for key in FIELDS}
     item["effective_from"] = row["effective_from"] or row["created_at"].astimezone(KST).date()
     if parent:
-        from .public_title import public_title
-
         item["title"] = public_title(row["doc_type"], item["effective_from"])
     item["classroom_ids"] = list(row["classroom_ids"] or [])
     item["conflicts"] = (row["job_check"] or {}).get("conflicts", [])
@@ -96,9 +95,11 @@ def view(row, *, include_chunks=False, parent=False) -> dict:
     return item
 
 
-def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_from, replaces_document_id):
+def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_from, replaces_document_id,
+           display_title=None):
     """접수만 한다. 같은 기관에 같은 내용이 이미 있으면 그 문서를 돌려준다(created=False, 200)."""
     digest = hashlib.sha256(data).hexdigest()
+    display_title = new_display_title(display_title, filename)
     classroom_ids = list(dict.fromkeys(classroom_ids))
     old = in_scope(user, replaces_document_id) if replaces_document_id is not None else None
     with transaction() as connection:
@@ -110,12 +111,12 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
             if old is not None and old["status"] != "active":
                 raise ApiError(409, "INVALID_TRANSITION")
             existing = connection.scalar(text("""
-                INSERT INTO documents (org_id, title, doc_type, visibility, source, effective_from, status,
+                INSERT INTO documents (org_id, title, display_title, doc_type, visibility, source, effective_from, status,
                                        ingest_status, supersedes_id, uploaded_by, content_sha256, is_virtual)
-                VALUES (:org, :title, :doc_type, :visibility, 'uploaded', :effective_from, 'active',
+                VALUES (:org, :title, :display, :doc_type, :visibility, 'uploaded', :effective_from, 'active',
                         'running', NULL, :user, :sha, true)
                 ON CONFLICT (org_id, content_sha256) DO NOTHING RETURNING id
-            """), {"org": user.org_id, "title": filename, "doc_type": doc_type, "visibility": visibility,
+            """), {"org": user.org_id, "title": filename, "display": display_title, "doc_type": doc_type, "visibility": visibility,
                    "effective_from": effective_from, "user": user.id, "sha": digest})
             created = existing is not None
             if created:
@@ -137,15 +138,26 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
             # 두 요청이 같이 failed를 읽어도 먼저 running으로 바꾼 쪽만 다시 적재한다.
             with transaction() as connection:
                 created = connection.scalar(text("""
-                    UPDATE documents SET title=:title, ingest_status='running'
+                    UPDATE documents SET title=:title, display_title=:display, ingest_status='running'
                     WHERE id=:id AND org_id=:org AND ingest_status='failed' RETURNING id
-                """), {"title": filename, "id": existing, "org": user.org_id}) is not None
+                """), {"title": filename, "display": display_title, "id": existing, "org": user.org_id}) is not None
     if created:
         run_ingest(existing, data, replaces_document_id, prior_type=old["doc_type"] if old else None)
         embedding.index_document(existing)
     with transaction() as connection:
         row = _row(connection, user.org_id, existing)
     return row, created
+
+
+def rename(user, document_id, display_title):
+    """공통 제목만 고친다. 파일 이름(title)과 본문은 그대로다. 고칠 수 있는 사람은 문장별 대상 확인과 같다."""
+    from .audience import _allowed
+
+    _allowed(user, document_id)
+    with transaction() as connection:
+        connection.execute(text("UPDATE documents SET display_title=:title WHERE id=:id AND org_id=:org"),
+                           {"title": display_title, "id": document_id, "org": user.org_id})
+        return _row(connection, user.org_id, document_id)
 
 
 def _parsed_from_upload(row, data: bytes) -> ParsedDocument:

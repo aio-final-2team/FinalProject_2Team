@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "@/api/client";
 import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
+import { MAX_DOC_TITLE, titleFromFile } from "@/domain/docTitle";
 import { dateLabel } from "@/domain/notes";
 import { useSheetBack } from "@/components/useSheetBack";
 import AudienceCard from "./AudienceCard";
@@ -35,6 +36,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
   useSheetBack(true, onClose);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
   const [type, setType] = useState<(typeof TYPES)[number]>("notice");
   const [vis, setVis] = useState("all");
   /* 서버가 꼭 받는 날짜다(effective_from). 오늘로 채워 두면 확인하지 않고 올리기 쉬워 비워 두고 고르게 한다 */
@@ -49,10 +51,10 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
     if (/\.hwp$/i.test(f.name)) return setErr("한글에서 hwpx나 PDF로 저장해 올려 주세요");
     if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx)·글(md, txt) 파일만 올릴 수 있어요");
-    setErr(""); setHeld(null); setFile(f);
+    setErr(""); setHeld(null); setFile(f); setTitle(titleFromFile(f.name));
   };
   const submit = () => file && up.mutate(
-    { file, doc_type: type, visibility: vis, classroom_ids: classroomId ? [classroomId] : [], effective_from: from },
+    { file, display_title: title.trim(), doc_type: type, visibility: vis, classroom_ids: classroomId ? [classroomId] : [], effective_from: from },
     {
       onSuccess: (d) => {
         if (d.status === "conflict_pending") { setHeld(d); setFile(null); return; }
@@ -100,6 +102,13 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
         <button type="button" onClick={() => input.current?.click()} style={{ flex: "none", height: 56, borderRadius: 14, border: "2px dashed var(--btn2)", background: "var(--card)", color: "var(--blue-ink)", fontWeight: 700, fontSize: 15 }}>
           {file ? file.name : "+ 자료 파일 고르기 (PDF, 워드, 한글 hwpx, 글)"}
         </button>
+        {file && (
+          <label style={{ display: "grid", gap: 8 }}>
+            <span className="cap" style={{ fontWeight: 700 }}>제목</span>
+            <input value={title} maxLength={MAX_DOC_TITLE} onChange={(e) => setTitle(e.target.value)} placeholder="예: 재롱잔치 안내" className="srch" style={{ flex: "none", height: 48, padding: "0 14px", color: "var(--ink)", fontSize: 15 }} />
+            <span className="cap">{title.trim() ? "선생님·원장님·학부모 화면에 이 제목으로 보여요." : "제목을 적으면 올릴 수 있어요."}</span>
+          </label>
+        )}
         <Choice label="종류" items={TYPES.map((t) => [t, DOC_TYPE_LABEL[t]] as [typeof t, string])} value={type} onPick={setType} />
         <Choice label="누가 볼 수 있나요" items={Object.entries(VISIBILITY_LABEL) as [string, string][]} value={vis} onPick={setVis} />
         <label style={{ display: "grid", gap: 8 }}>
@@ -107,7 +116,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="srch" style={{ flex: "none", height: 48, padding: "0 14px", color: "var(--ink)", fontSize: 15 }} />
         </label>
         {file && !from && <p className="cap">적용 시작일을 고르면 올릴 수 있어요.</p>}
-        <button type="button" className="b1" style={{ flex: "none" }} disabled={!file || !from || up.isPending} onClick={submit}>{up.isPending ? "올리는 중이에요" : "올리기"}</button>
+        <button type="button" className="b1" style={{ flex: "none" }} disabled={!file || !title.trim() || !from || up.isPending} onClick={submit}>{up.isPending ? "올리는 중이에요" : "올리기"}</button>
         {err && <Fail>{err}</Fail>}
           </>
         )}

@@ -504,6 +504,7 @@ class DocumentView(BaseModel):
     menu_review: dict | None = None
     id: UUID
     title: str
+    display_title: str | None
     doc_type: str
     visibility: str
     classroom_ids: list[UUID]
