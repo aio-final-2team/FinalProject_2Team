@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useAiAnswered, useRequest } from "@/api/requests";
 import { useCardsOf, useFollowups, useMyConsultation, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
-import { ACTION } from "./ReviewsV2";
+import { ACTION, STAYS } from "./ReviewsV2";
 import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionLabel } from "@/api/cards";
@@ -181,7 +181,7 @@ export default function ThreadV2() {
   const d = q.data;
   const choosing = !!d?.parent_choices?.length;
   const reviews = useReviewList(choosing || (d?.card.kind === "reply_draft" && d.timeline.some((t) => t.action === "held")) ? undefined : false); /* AI가 멈춘 적이 있는 답장은 그 까닭과 다시 점검 길을 보인다 */
-  const { decide } = useStaffReviews();
+  const { list: reviewList, decide } = useStaffReviews();
   const mine = useMyConsultation(choosing ? cardId : undefined, d?.card.version);
   const review = reviews.data?.find((r) => r.target.card_id === cardId);
   const mixed = useFollowups().byCard.get(cardId) ?? []; /* 이 글에 섞인 다른 부탁(12/28 성주: 한 글에서 끝낸다) */
@@ -284,7 +284,12 @@ export default function ThreadV2() {
   const check = (r: StaffReview, action: ReviewAction, ok = ACTION[action].done) => {
     setSendError("");
     decide.mutate({ id: r.id, version: r.version, action, consultCard: cardId }, {
-      onSuccess: () => { toast({ kind: "ok", title: ok }); refresh(); },
+      onSuccess: async () => {
+        /* 확인으로 풀리지 않은 일은 목록에 남는다. 다시 읽은 목록을 보고 말한다 */
+        const again = ok === ACTION.confirm.done ? await reviewList.refetch() : undefined;
+        toast({ kind: "ok", title: again?.isSuccess && again.data.some((x) => x.id === r.id) ? STAYS : ok });
+        refresh();
+      },
       onError: (error) => failed(error, "처리하지 못했어요. 다시 눌러 주세요."),
     });
   };
