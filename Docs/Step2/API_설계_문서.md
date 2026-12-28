@@ -508,7 +508,7 @@ X-Request-ID: 6b0f1c2e-9a7d-4c1e-8f3a-2d5b7e9c1a40
 
 ### 3.2 요청 상세·스트림 — `GET /api/v1/requests/{request_id}`, `GET …/stream`
 
-요청 목록과 상세에서 현재 상태가 rejected이면 `resolution`은 취소(cancelled) 또는 거절(rejected)이에요. 다시 예약하는 중에는 취소 이력이 있어도 이 칸이 없어요. 상세 `timeline[].stage`는 received·review·answered·closed예요. 표시 이름과 시각은 label·at에 있어요. 교직원에게만 실제 안내 메시지에 `messages[].scope_notice_kind`를 더해요. 값은 fee, payment, others_privacy, other_family, other_teacher, harmful_request 중 하나예요. 안내 이력과 메시지를 연결할 수 없으면 생략해요.
+요청 목록·상세와 돌봄 목록에서 현재 상태가 rejected이면 `resolution`은 취소(cancelled) 또는 거절(rejected)이에요. 다시 예약하는 중에는 취소 이력이 있어도 이 칸이 없어요. 상세 `timeline[].stage`는 received·review·answered·closed예요. 표시 이름과 시각은 label·at에 있어요. 교직원에게만 실제 안내 메시지에 `messages[].scope_notice_kind`를 더해요. 값은 fee, payment, others_privacy, other_family, other_teacher, harmful_request 중 하나예요. 안내 이력과 메시지를 연결할 수 없으면 생략해요.
 
 투약·귀가 요청도 다른 요청처럼 자기 요청 목록·상세·대화·스트림에서 읽는다. 다만 실제 확인·완료와 등록 인계자 계약은 3.27에 따로 있고, 투약·귀가 요청에 민원용 confirm을 부르면 409다.
 

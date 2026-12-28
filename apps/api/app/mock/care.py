@@ -112,12 +112,13 @@ def listing(user, classroom_id, status, page, size, sort):
                 and r.classroom_id in classes and r.type in CARE_REQUEST_TYPES
                 and (classroom_id is None or r.classroom_id == classroom_id)
                 and (status is None or r.status == status)]
-        from app.api.labels import staff_label
+        from app.api.labels import resolution, staff_label
         rows.sort(key=lambda r: (getattr(r, sort.lstrip("-")), str(r.id)), reverse=sort.startswith("-"))
         return {"items": [{"id": r.id, "type": r.type, "title": r.title, "status": r.status,
                            "child_id": r.child_id, "child_name": store.state().children[r.child_id].display_name,
                            "status_label": staff_label(r.status, r.type,
-                                                       cancelled_by_parent=current["cancelled_by_parent"]), "created_at": r.created_at, "updated_at": r.updated_at,
+                                                       cancelled_by_parent=current["cancelled_by_parent"]),
+                           "resolution": resolution(r.status, current["cancelled_by_parent"], False), "created_at": r.created_at, "updated_at": r.updated_at,
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
                            "sort_minute": sort_minute(current.get("pickup_time" if r.type == "pickup" else "medication_time")),

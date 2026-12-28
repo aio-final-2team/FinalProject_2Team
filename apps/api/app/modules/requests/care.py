@@ -140,7 +140,7 @@ def update(user, request_id, body):
 
 
 def listing(user, classroom_id, status, page, size, sort):
-    from app.api.labels import staff_label
+    from app.api.labels import resolution, staff_label
 
     with transaction() as connection:
         if classroom_id:
@@ -162,6 +162,7 @@ def listing(user, classroom_id, status, page, size, sort):
         return {"items": [{**{k: r[k] for k in ("id", "type", "title", "status", "created_at", "updated_at", "child_id", "child_name")},
                            "status_label": staff_label(r["status"], r["type"],
                                                        cancelled_by_parent=current["cancelled_by_parent"]),
+                           "resolution": resolution(r["status"], current["cancelled_by_parent"], False),
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
                            "sort_minute": sort_minute(current.get("pickup_time" if r["type"] == "pickup" else "medication_time")),
