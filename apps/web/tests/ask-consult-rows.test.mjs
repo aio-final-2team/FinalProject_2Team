@@ -11,6 +11,7 @@ const { default: AskV2 } = await fixture(`export { default } from '@/v2/live/Ask
   '@/api/reviews': 'export const useFollowups = () => ({ mixed: globalThis.__asks, cardOf: (r) => globalThis.__of[r.id], loading: false });',
   '@/api/staff': 'export const useStaffAsk = () => ({});',
   '@/app/session': 'export const useSession = () => ({ user: { id: "t" } });',
+  '@/v2/live/ActionCards': 'export const ActionCards = () => null;',
   '@/v2/live/AskV2.css': '',
   '@/v2/live/Icons': 'export const Chev = () => null; export const Send = Chev;',
   '@/v2/live/OnState': 'export const Facts = () => null;',

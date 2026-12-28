@@ -607,6 +607,7 @@ def test_failed_slot_search_goes_to_teacher(seeded_db, db_client, scenario, monk
 
     monkeypatch.setattr(schedule, "available", fail)
     monkeypatch.setattr(schedule, "consult_slots", fail)
+    monkeypatch.setattr(requests, "_slot_candidates", fail)
     rid = scenario[0]([("consultation", "[TEST] 오늘 오후에 상담하고 싶어요.")], urgency="normal", risk_level="normal")
     (card,), told, status = inbox(seeded_db, db_client, rid)
     assert (card["kind"], told, status) == ("reply_draft", [seed.TEACHER], "awaiting_review")

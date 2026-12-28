@@ -71,9 +71,9 @@ export const useClassId = () => useSession().user?.classroom_ids?.[0] ?? "";
 export function NoClass() {
   return <OnState title="맡은 반이 없어요" sub="원장님이 반을 정하면 우리 반 아이·알림장·사진·케어가 여기에 보여요." />;
 }
-/** 우리 반 아이 목록(API: 반 아이들) */
-export function useKids(enabled = true) {
-  const cls = useClassId();
+/** 우리 반 아이 목록(API: 반 아이들). of: 담임 반이 아닌 반을 볼 때 */
+export function useKids(enabled = true, of?: string) {
+  const own = useClassId(), cls = of ?? own;
   return useQuery({ enabled: enabled && !!cls, queryKey: ["v2-kids", cls], queryFn: () => api<{ items: Kid[] }>(`/api/v1/classrooms/${cls}/children`).then((r) => r.items), staleTime: 5 * 60_000 });
 }
 /** 이름 → 사진(캔버스 글에 이름만 있을 때) */
