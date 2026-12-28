@@ -44,7 +44,8 @@ def test_old_harm_still_reaches_human(p, level):
     assert any(r.needed == "human" for r in result.reports)
     p.reply.draft_answer.assert_not_called()
     fields = p.requests.save_classification.call_args.args[3]
-    assert fields["risk_level"] == "urgent" and "risk_reason" not in fields
+    assert fields["risk_level"] == "urgent"
+    assert fields["risk_reason"] == "아이가 다쳤거나 아프다는 내용이 있어요."
 
 
 def test_optional_worker_also_has_a_dialogue_limit(p):
