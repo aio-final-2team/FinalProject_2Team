@@ -108,10 +108,11 @@ def _aligned(line, pos, lines, token):
 
 
 def dish(name, marks, line, *, when="", label="", lines=()):
-    if "○○" in name or not name.strip() or "|" in name or "\n" in name:
+    if "○○" in name or not any(c.isalpha() for c in name) or "|" in name or "\n" in name:
         raise ValueError("음식 이름")
     # 번호가 바로 이 음식에 붙어 있는지 확인한다. 다른 칸의 번호를 빌려올 수 없다.
-    pattern = re.escape(name) + r"[ \t,]*" + re.escape(marks) + r"(?![①-⑳\d]|\s*\(\d)"
+    # 표시를 덜 옮겼으면 막는다. '스파게티, ②⑤'에서 ②⑤를 빼고 이름만 적은 것도 걸린다.
+    pattern = re.escape(name) + r"[ \t,]*" + re.escape(marks) + r"(?!\d|[ \t,]*[①-⑳]|\s*\(\d)"
     if not any(_aligned(line, m.start(), lines, when) and _aligned(line, m.start(), lines, label)
                for m in re.finditer(pattern, line)):
         raise ValueError("음식 원문 확인")
@@ -169,11 +170,12 @@ def check(data, positions, reading, closed=(), left=()):
         sources.append(positions[n])
     results, covered = {}, set()
     periods = []
-    for first, last, meals in reading.periods:
+    for period in reading.periods:
+        first, last = period.first, period.last
         if abs((first - start).days) > 366 or not 0 <= (last - first).days <= 62:
             issues.append("적용일·기간 확인")
             continue
-        periods.append((list(days(first, last, closed)), meals))
+        periods.append((list(days(first, last, closed)), period.meals))
         covered.update((first, last))
     for r in reading.rows:
         line = lines.get(r.line, "")
@@ -204,6 +206,9 @@ def check(data, positions, reading, closed=(), left=()):
             for meal in meals:
                 results.setdefault((day, meal), dict(day=day, meal=meal, status="unread", legend=legend,
                                                      dishes=[], evidence=dict(reason="등원일 빈칸")))
+    if not legend and (left or "legend" in reading.kinds):
+        for item in results.values():  # 풀이를 못 읽은 자료는 번호가 없는 것을 근거로 쓰지 않는다
+            item["evidence"]["legend_unread"] = True
     # (5.6.13)처럼 날짜 꼴인 알레르기 번호는 그 음식에 옮겨 적었으면 다룬 글자다.
     marks = defaultdict(str)
     for r in reading.rows:

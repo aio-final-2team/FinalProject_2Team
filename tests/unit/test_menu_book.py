@@ -28,6 +28,14 @@ def test_exact_source_and_marks():
     assert row["evidence"]["lines"][0]["chunk"] == 5 and guide["legend"]["2"] == "우유"
     assert read(foods=[["백김치", "②"]])[0]["status"] == "unread"
     assert read(foods=[["김밥", ""]])[0]["status"] == "unread"
+    # 풀이가 있다면서 옮기지 못한 자료는 '번호가 없다'를 근거로 쓰지 않게 표시해 둔다.
+    assert "legend_unread" not in row["evidence"]
+    assert read(kinds=("menu", "legend"))[0]["evidence"]["legend_unread"]
+    # 이름과 번호 사이에 쉼표가 있어도 번호는 앞 음식의 것이다. 번호를 빼거나 음식처럼 따로 적으면 받지 않는다.
+    comma = TABLE.replace("백김치9", "찹쌀떡, ②⑤")
+    assert read(comma, foods=[["찹쌀떡", "②⑤"]])[0]["dishes"][0]["numbers"] == [2, 5]
+    assert read(comma, foods=[["찹쌀떡", ""], ["②⑤", ""]])[0]["status"] == "unread"
+    assert read(comma, foods=[["찹쌀떡", ""]])[0]["status"] == "unread"
     assert read(day="2026-12-15")[0]["status"] == "unread"
     for name in ("우유", "계란"):
         meal, marker = read(legend=[[9, name, 4], [2, "우유", 4]])
@@ -44,7 +52,7 @@ def test_sideways_header_and_omission():
 
 def test_weekday_calendar_and_closed_day():
     rows = read("12/14~12/23\n|구분|월|\n|점심|국수|", when="월", foods=[["국수", ""]],
-                periods=[["2026-12-14", "2026-12-23", ["점심"]]], closed=[(date(2026, 12, 16), None)])
+                periods=[dict(first="2026-12-14", last="2026-12-23", meals=["점심"])], closed=[(date(2026, 12, 16), None)])
     assert {r["day"].day for r in rows if r["status"] == "pending"} == {14, 21}
     assert {r["day"].day for r in rows if r["status"] == "unread"} == {15, 17, 18, 22, 23}
 
@@ -133,7 +141,7 @@ def test_instruction_like_paragraph_is_left_out_and_its_day_waits_for_a_person()
 
 def test_wrong_period_does_not_remove_a_valid_meal():
     for start, end in [("2026-12-14", "2027-06-30"), ("2020-01-01", "2020-01-02")]:
-        meal, issue = read(periods=[[start, end, ["점심"]]])
+        meal, issue = read(periods=[dict(first=start, last=end, meals=["점심"])])
         assert meal["status"] == "pending" and issue["status"] == "unread"
 
 

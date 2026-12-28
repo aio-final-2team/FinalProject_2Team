@@ -27,11 +27,18 @@ class Row(BaseModel):
     foods: list[tuple[Word, Marks]] = Field(max_length=40)
 
 
+class Period(BaseModel):
+    """대괄호를 겹쳐 적게 하면 닫다가 어긋나는 답이 있어서 이름 붙은 칸으로 받는다."""
+    first: date
+    last: date
+    meals: list[Meal]
+
+
 class Reading(BaseModel):
     kinds: list[Literal["menu", "legend", "event", "closed"]] = Field(max_length=4)
     rows: list[Row] = Field(max_length=310)
     legend: list[tuple[Number, Word, StrictInt]] = Field(max_length=99)
-    periods: list[tuple[date, date, list[Meal]]] = Field(max_length=12)
+    periods: list[Period] = Field(max_length=12)
     other_dates: list[Ref] = Field(max_length=500)
 
 

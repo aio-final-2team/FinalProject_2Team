@@ -107,6 +107,29 @@ def test_timeout_becomes_one_unread_task(db_client, seeded_db, scheduled, monkey
         assert [x["id"] for x in tasks] == [seed.MENU]
 
 
+def test_misshapen_answers_leave_a_check_for_teacher_and_director(db_client, seeded_db, monkeypatch):
+    """[TEST] AI 답의 꼴이 두 번 다 어긋나도 자료는 남고, 담임과 원장 화면에 확인할 일로 떠요."""
+    from agents import menu_book as reader
+
+    asked = []
+
+    def ask(site, system, data, about, **options):
+        asked.append(data)
+        return dict(kinds=["menu"], rows=[], legend=[], periods=["],"], other_dates=[])
+
+    monkeypatch.setattr(answer, "graph_enabled", lambda: True)
+    monkeypatch.setattr(reader, "ask", ask)
+    doc = upload(db_client).json()["document"]["id"]
+    assert len(asked) == 2 and asked[1]["wrong_cells"][0][0] == "periods.0"
+    tasks = db_client.get(BASE + "/overview", headers=headers(seed.DIRECTOR)).json()["menu_tasks"]["documents"]
+    assert [task["id"] for task in tasks] == [doc]
+    for key, scope in ((seed.TEACHER, {"classroom_id": str(seed.CLASS_STAR)}), (seed.PARENT, {"child_id": str(seed.CHILD)})):
+        day = db_client.get(BASE + "/meals", headers=headers(key), params={"from": MON, "to": MON, **scope}).json()["items"][0]
+        assert day["missing"] == ["점심"] and not day["meals"]
+    detail = db_client.get(BASE + "/documents/" + doc, headers=headers(seed.DIRECTOR)).json()["document"]["menu_review"]
+    assert [row["status"] for row in detail["rows"]] == ["unread"] and detail["editable"]
+
+
 def lunch(day, name):
     return dict(day=day, meal="점심", status="pending" if name else "unread", legend={}, evidence={},
                 dishes=[dict(name=name, marks="", numbers=[])] if name else [])
