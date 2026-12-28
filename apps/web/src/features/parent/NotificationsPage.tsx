@@ -11,7 +11,7 @@ import { term } from "@/domain/wording";
 
 /**
  * 학부모 알림 (API 11). 선생님 알림과 같은 모양: 오늘·지난 알림으로 나누고 안 읽은 것이 위(12/03 시안 A).
- * 무슨 알림인지 회색 이름표로 먼저 보여 준다: 알림장 · 요청 · 투약·귀가 · 버스. 원 소식 새 글 알림은 서버에 없다.
+ * 무슨 알림인지 회색 이름표로 먼저 보여 준다: 알림장 · 요청 · 투약·하원 · 버스. 원 소식 새 글 알림은 서버에 없다.
  */
 export function NotificationsPage() {
   const nav = useNavigate();
@@ -26,7 +26,7 @@ export function NotificationsPage() {
     if (n.subject_type === "daily_note" || n.kind === "note_sent" || n.kind === "note_corrected") return "알림장";
     if (n.kind === "bus_arriving") return "버스";
     const t = typeOf(n);
-    if (n.kind.startsWith("care_") || t === "medication" || t === "pickup") return "투약·귀가";
+    if (n.kind.startsWith("care_") || t === "medication" || t === "pickup") return "투약·하원";
     return n.request_id ? "요청" : undefined;
   };
 
@@ -68,7 +68,7 @@ export function NotificationsPage() {
                       <span className="min-w-0 flex-1">
                         {tag && <span className="inline-flex h-5 items-center rounded-sm bg-fill px-1.5 text-caption font-bold text-ink2">{tag}</span>}
                         <b className={`mt-1 block text-callout ${n.read_at ? "font-medium text-ink2" : "font-semibold"}`}>{term(n.title)}</b>
-                        {(titleOf(n) || n.body) && <span className="block truncate text-footnote text-ink2">{[titleOf(n), n.body && term(n.body)].filter(Boolean).join(" · ")}</span>}
+                        {(titleOf(n) || n.body) && <span className={`block text-footnote text-ink2 ${n.kind === "care_undone" ? "whitespace-pre-line break-words" : "truncate"}`}>{[titleOf(n), n.body && term(n.body)].filter(Boolean).join(" · ")}</span>}
                       </span>
                       <time className="shrink-0 text-caption tabular-nums text-ink2">{timeOf(n)}</time>
                     </button>

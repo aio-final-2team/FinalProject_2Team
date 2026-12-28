@@ -9,6 +9,7 @@ import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { ListRow } from "./ListRow";
 import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
+import { hm, mdText } from "./when";
 
 /**
  * 받은함(v2). 12/22 성주: 캔버스 V2T12 그대로.
@@ -16,7 +17,7 @@ import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
  * → 맨 아래 'AI가 바로 안내했어요'(끝남 탭 묶음). AI 확인 요청은 12/22 홈으로(/teacher/checks). 기한·보낸 분은 쓰지 않는다(12/18).
  * 데이터: GET /cards?filter=needs_review|in_progress|done (CardItem). 20건씩, 'N건 더 보기'.
  */
-type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_name: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
+type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_name: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
 /* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
 /* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
 const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.kind === "daily_note" ? "알림장 확인" : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : i.status === "done" ? "마무리하기" : "답장 확인");
@@ -28,6 +29,11 @@ const ownWork: Record<string, { who: string; to: (id: string) => string }> = {
 const own = (i: CardItem) => ownWork[i.kind ?? ""];
 const href = (i: CardItem) => own(i)?.to(i.id) ?? `/teacher/inbox/${i.id}`;
 const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
+/* #787: 받은함 시각은 서버가 준 값만 표시한다. 끝남 순서는 서버 목록 그대로 둔다. */
+const cardTimes = (i: CardItem, done = false) => [
+  i.received_at ? `받음 ${mdText(i.received_at)} ${hm(i.received_at)}` : "",
+  done && i.finished_at ? `끝남 ${mdText(i.finished_at)} ${hm(i.finished_at)}` : "",
+].filter(Boolean).join(" · ");
 type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
 const RECLASS = ["inquiry", "complaint"];
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
@@ -132,6 +138,7 @@ export default function InboxV2() {
                 <div className="f1" style={{ minWidth: 0 }}>
                   <p className="d" style={{ fontSize: 13 }}>긴급 · {who(i)} · {KIND[i.request_type ?? ""] ?? "문의"}</p>
                   <p className="w" style={{ fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.title}</p>
+                  {cardTimes(i) && <p className="d num" style={{ fontSize: 12 }}>{cardTimes(i)}</p>}
                 </div>
                 <span style={{ color: "#fff" }}><Chev /></span>
               </Link>
@@ -145,6 +152,7 @@ export default function InboxV2() {
                     <Link to={`/teacher/inbox/${j.id}`} onPointerEnter={warm(j.id)} onFocus={warm(j.id)} style={{ display: "flex", flexDirection: "column", gap: 4, color: "inherit", textDecoration: "none" }}>
                       <span className="t">{who(j)} · {KIND[j.request_type ?? ""] ?? "문의"}</span>
                       <b>{j.title}</b>
+                      {cardTimes(j) && <span className="cap num">{cardTimes(j)}</span>}
                       <span className="jwhy">유치온 AI: {why[k]?.data?.card.draft.risk_reason?.trim() || "글만으로는 긴급인지 알기 어려워요."}</span>
                     </Link>
                     {/* 서버는 문의·민원만 다시 분류한다(RECLASSIFY_TYPES). 상담은 글을 열어 확인을 먼저 남긴다 */}
@@ -163,7 +171,8 @@ export default function InboxV2() {
                 <section className="card rlist">
                   {holds.map((i) => (
                     <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state="보류"
-                      meta={`${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}${i.hold_until ? ` · ${dayText(i.hold_until)}까지` : ""}`} />
+                      meta={`${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}${i.hold_until ? ` · ${dayText(i.hold_until)}까지` : ""}`}
+                      note={cardTimes(i) && <span className="cap num">{cardTimes(i)}</span>} />
                   ))}
                 </section>
                 {rest.length > 0 && <p className="ihead">기다리는 글 {rest.length}</p>}
@@ -173,7 +182,8 @@ export default function InboxV2() {
               <section className="card rlist">
                 {rest.map((i) => (
                   <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state={moved(i) || todo(i, tab)} mine={tab === "needs_review" && i.kind !== "director_report"}
-                    meta={[own(i)?.who ?? `${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")} />
+                    meta={[own(i)?.who ?? `${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")}
+                    note={cardTimes(i, tab === "done") && <span className="cap num">{cardTimes(i, tab === "done")}</span>} />
                 ))}
               </section>
             )}

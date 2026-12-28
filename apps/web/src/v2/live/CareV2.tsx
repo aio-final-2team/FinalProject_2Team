@@ -235,7 +235,7 @@ function RejectBox({ kind, busy, why, setWhy, onCancel, onDone }: { kind: "medic
   );
 }
 
-/** 완료 되돌리기: 이유를 적고(서버 필수, 1000자) 한 번 더 확인한 뒤 보낸다. 되돌려도 보호자에게 알림은 가지 않고(notifications), 보낸 알림장도 그대로다(daily_notes.care_changed) */
+/** 완료 되돌리기: 이유를 적고(서버 필수, 1000자) 한 번 더 확인한다. #788 배포 후 보호자에게 care_undone 알림이 가고, 보낸 알림장은 그대로다. */
 function UndoBox({ kind, busy, why, setWhy, onCancel, onDone }: Parameters<typeof RejectBox>[0]) {
   const [ask, setAsk] = useState(false);
   const what = kind === "medication" ? "투약 완료" : "인계 완료";
@@ -243,7 +243,7 @@ function UndoBox({ kind, busy, why, setWhy, onCancel, onDone }: Parameters<typeo
     <>
       <p className="hl">{what}를 되돌릴까요?</p>
       <p className="fn" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>이유: {why.trim()}</p>
-      <p className="cap">다시 할 일로 돌아가요. 보호자에게 알림은 가지 않고, 이미 보낸 알림장은 바뀌지 않아요.</p>
+      <p className="cap">다시 할 일로 돌아가요. 되돌린 이유가 보호자에게 알림으로 가고, 이미 보낸 알림장은 바뀌지 않아요.</p>
       <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setAsk(false)}>이유 고치기</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={() => onDone(why.trim())}>{busy ? "되돌리는 중" : "되돌리기"}</button></div>
     </>
   ) : (
