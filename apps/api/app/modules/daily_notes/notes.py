@@ -554,13 +554,19 @@ def send(user, body):
         if entry["draft_status"] != "succeeded":
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=[])
         values["input"] = entry["id"]
+        batch = batch_view(connection, entry["id"], user.org_id)
+        allowed_children = {str(child["child_id"]) for child in batch["children"]}
+        skipped = {str(child_id) for child_id in getattr(body, "skip_child_ids", [])}
+        if skipped - allowed_children:
+            raise ApiError(422, "VALIDATION_FAILED", child_id=next(iter(skipped - allowed_children)))
         selected = connection.execute(text("""
-            SELECT * FROM daily_notes WHERE org_id=:org AND input_id=:input AND status<>'sent' ORDER BY id FOR UPDATE
-        """), values).mappings().all()
+            SELECT * FROM daily_notes WHERE org_id=:org AND input_id=:input AND status<>'sent'
+              AND NOT (child_id=ANY(CAST(:skip AS uuid[]))) ORDER BY id FOR UPDATE
+        """), {**values, "skip": list(skipped)}).mappings().all()
         blocked = [{"note_id": n["id"], "child_id": n["child_id"], "open_checks": n["open_checks"]}
                    for n in selected if n["status"] != "ready" or n["open_checks"]]
         blocked.extend({"note_id": None, "child_id": c["child_id"], "status": "missing", "open_checks": []}
-                       for c in batch_view(connection, entry["id"], user.org_id)["children"] if c["status"] == "missing")
+                       for c in batch["children"] if c["status"] == "missing" and str(c["child_id"]) not in skipped)
         if blocked:
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=blocked)
         for note in selected:

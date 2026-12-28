@@ -442,12 +442,19 @@ def send(user, body):
                       and i.classroom_id == body.classroom_id and i.note_date == body.note_date), None)
         if entry is not None and entry.draft_status != "succeeded":
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=[])
+        batch = batch_view(entry.id, user.org_id) if entry else None
+        allowed_children = {str(child["child_id"]) for child in batch["children"]} if batch else set()
+        skipped = {str(child_id) for child_id in getattr(body, "skip_child_ids", [])}
+        if skipped - allowed_children:
+            raise ApiError(422, "VALIDATION_FAILED", child_id=next(iter(skipped - allowed_children)))
         selected = [n for n in store.state().notes.values() if n.org_id == user.org_id and n.note_date == body.note_date
-                    and store.state().note_inputs[n.input_id].classroom_id == body.classroom_id and n.status != "sent"]
-        blocked = [{"note_id": n.id, "child_id": n.child_id, "open_checks": n.open_checks} for n in selected if n.status != "ready"]
-        if entry:
+                    and store.state().note_inputs[n.input_id].classroom_id == body.classroom_id and n.status != "sent"
+                    and str(n.child_id) not in skipped]
+        blocked = [{"note_id": n.id, "child_id": n.child_id, "open_checks": n.open_checks}
+                   for n in selected if n.status != "ready" or n.open_checks]
+        if batch:
             blocked.extend({"note_id": None, "child_id": c["child_id"], "status": "missing", "open_checks": []}
-                           for c in batch_view(entry.id, user.org_id)["children"] if c["status"] == "missing")
+                           for c in batch["children"] if c["status"] == "missing" and str(c["child_id"]) not in skipped)
         if blocked:
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=blocked)
         for note in selected:

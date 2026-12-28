@@ -540,6 +540,48 @@ def test_batch_card_shows_missing_child_and_regenerate_only_creates_unprotected_
     assert batch_card(client, teacher, done=True)["version"] == done["version"]
 
 
+def test_send_can_skip_missing_child_and_leaves_batch_open(client, teacher, note_flow_backend):
+    schema = client.get("/openapi.json").json()["components"]["schemas"]["NoteSendIn"]
+    assert "skip_child_ids" in schema["properties"] and "skip_child_ids" not in schema.get("required", [])
+    if note_flow_backend == "mock":
+        store.state().children[seed.CHILD].classroom_id = seed.CLASS_SUN
+    else:
+        from app.core.db import transaction
+        with transaction() as connection:
+            connection.execute(text("UPDATE children SET classroom_id=:class WHERE id=:child"),
+                               {"class": seed.CLASS_SUN, "child": seed.CHILD})
+
+    draft(client, teacher, activities="[TEST] 빼고 보내기 시험")
+    confirm_all(client, teacher, note_list(client, teacher).json()["items"])
+    child_id = uuid4()
+    if note_flow_backend == "mock":
+        store.state().children[child_id] = store.Child(child_id, seed.ORG, seed.CLASS_STAR, "[TEST] 초안 없는 아이", [])
+    else:
+        with transaction() as connection:
+            connection.execute(text("""
+                INSERT INTO children (id,org_id,classroom_id,display_name)
+                VALUES (:id,:org,:class,'[TEST] 초안 없는 아이')
+            """), {"id": child_id, "org": seed.ORG, "class": seed.CLASS_STAR})
+
+    blocked = client.post(BASE + "/daily-notes/send", headers=teacher, json=batch())
+    err(blocked, 409, "NOTE_BATCH_BLOCKED")
+    empty = client.post(BASE + "/daily-notes/send", headers=teacher,
+                        json={**batch(), "skip_child_ids": []})
+    err(empty, 409, "NOTE_BATCH_BLOCKED")
+    err(client.post(BASE + "/daily-notes/send", headers=teacher,
+                    json={**batch(), "skip_child_ids": [str(seed.CHILD_OTHER)]}), 422, "VALIDATION_FAILED")
+
+    sent = client.post(BASE + "/daily-notes/send", headers=teacher,
+                       json={**batch(), "skip_child_ids": [str(child_id)]})
+    assert sent.status_code == 200 and sent.json() == {"sent_count": 19}
+    items = note_list(client, teacher).json()["items"]
+    assert len(items) == 19 and all(note["status"] == "sent" for note in items)
+    card = batch_card(client, teacher)
+    assert card["status"] != "done"
+    child = next(child for child in card["note_batch"]["children"] if child["child_id"] == str(child_id))
+    assert child["status"] == "missing" and child["note_id"] is None
+
+
 @pytest.mark.parametrize("status,label", [("queued", "만드는 중"), ("running", "만드는 중"),
                                          ("failed", "만들기 실패 · 다시 만들기"), ("succeeded", "확인 필요")])
 def test_batch_card_reports_job_status_in_list_and_detail(client, teacher, note_flow_backend, status, label):

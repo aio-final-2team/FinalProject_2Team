@@ -126,6 +126,10 @@ class NoteBatchIn(BaseModel):
         return value
 
 
+class NoteSendIn(NoteBatchIn):
+    skip_child_ids: list[UUID] = Field(default_factory=list, max_length=100)
+
+
 class ChildMemoIn(BaseModel):
     child_id: UUID
     memo: str = Field(min_length=1, max_length=500)

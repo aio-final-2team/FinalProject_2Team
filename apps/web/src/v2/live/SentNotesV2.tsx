@@ -193,7 +193,9 @@ function KidNoteRows({ list, date, common }: { list: Note[]; date: string; commo
                     <div key={n.id}>
                       <button type="button" className="li" aria-expanded={on} onClick={() => setOpen(on ? null : n.id)} style={{ width: "100%", textAlign: "left" }}>
                         <Face name={k?.display_name ?? "?"} photo={k?.profile_photo} />
-                        <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p><p className="m num">{m}</p></div>
+                        <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p><p className="m num">{m}</p>
+                          {n.supplies_checked_at && <p className="cap" style={{ color: "var(--blue)", marginTop: 2 }}>준비물 챙김</p>}
+                        </div>
                         {(n.replies?.length ?? 0) > 0 && <span className="chip blue">답장 {(n.replies?.length ?? 0)}</span>}
                         <span className="chev" style={{ transform: on ? "rotate(90deg)" : undefined }}><Chev /></span>
                       </button>
@@ -239,8 +241,8 @@ export function PastList() {
       <main className="main">
         <p className="gt" style={{ fontSize: 16 }}>오늘</p>
         <section className="card flush"><div className="list"><PastRow date={today} today /></div></section>
-        <p className="gt" style={{ fontSize: 16 }}>지난 알림장 <span className="cap" style={{ fontWeight: 400 }}>최근 5일</span></p>
-        <section className="card flush"><div className="list">{weekdaysBefore(today, 5).map((d) => <PastRow key={d} date={d} />)}</div></section>
+        <p className="gt" style={{ fontSize: 16 }}>지난 알림장 <span className="cap" style={{ fontWeight: 400 }}>최근 2주</span></p>
+        <section className="card flush"><div className="list">{weekdaysBefore(today, 10).map((d) => <PastRow key={d} date={d} />)}</div></section>
       </main>
     </>
   );
