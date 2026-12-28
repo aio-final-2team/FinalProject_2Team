@@ -39,7 +39,7 @@ def open_day(monkeypatch):
         assert not db.holding() and "알레르기" not in str(data)
         if site == "음식 이름 읽기":
             assert set(data) == {"items", "foods"}
-            return {"items": [dict(item=item, foods=[]) for item in data["items"]]}
+            return {"foods": [dict(food=f["food"], items=[]) for f in data["foods"]]}
         assert site == "품목 잇기" and set(data) == {"item", "names"}
         return {"names": ["난류"], "beyond": False} if data["item"] == "달걀" else {"names": [], "beyond": True}
 

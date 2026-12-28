@@ -479,7 +479,7 @@ def 알레르기_물음(app):
         conn.execute(text("""UPDATE memories SET structured='{"category":"알레르기","items":["견과류","새우"]}'
             WHERE org_id=:org AND kind='care_note' AND content=:note"""), dict(org=ORG, note=NOTE))
     app.answers.update({"품목 잇기": dict(names=["땅콩", "호두", "잣"], beyond=True), "음식 추천": dict(picks=[0]),
-                        "음식 이름 읽기": dict(items=[dict(item="새우", foods=[0])])})
+                        "음식 이름 읽기": dict(foods=[dict(food=0, items=["새우"])])})
     menu_questions.refresh(ORG)
 
 

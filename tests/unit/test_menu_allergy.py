@@ -68,13 +68,16 @@ def test_an_item_is_linked_with_only_the_word_and_strict_shape():
 
 
 def test_food_names_are_read_with_their_marks_and_strict_shape():
-    foods, good = [("장조림", "대두, 쇠고기"), ("쌀밥", "")], {"item": "난류", "foods": [0, 0]}
-    model = Model({"items": [good]})
-    assert asks.doubt(["난류"], foods, model=model) == {("난류", foods[0])} and "대두, 쇠고기" in model.seen[0]
-    for wrong in ([], [good, good], [good | {"item": "새우"}], [good | {"foods": [2]}], [good | {"foods": [True]}],
-                  [good | {"foods": None}], ["난류"], None):
-        with pytest.raises(ValueError):
-            asks.doubt(["난류"], foods, model=Model({"items": wrong}))
+    foods, good = [("장조림", "대두, 쇠고기"), ("쌀밥", "")], [{"food": 0, "items": ["난류"]}, {"food": 1, "items": []}]
+    model = Model({"foods": good})
+    assert asks.doubt(["난류"], foods, model=model) == {foods[0]: {"난류"}, foods[1]: set()}
+    assert len(model.seen) == 1 and "대두, 쇠고기" in model.seen[0]
+    for wrong in ([], [good[0], *good], [good[0] | {"items": ["새우"]}, good[1]], [good[0] | {"food": 2}, good[1]],
+                  [good[0] | {"items": None}, good[1]], ["난류", good[1]]):  # 어긋난 음식만 한 번 더 묻고, 그래도 어긋나면 빠져요
+        model = Model({"foods": wrong})
+        assert asks.doubt(["난류"], foods, model=model) == {foods[1]: set() for _ in wrong}
+        assert len(model.seen) == 2 and "장조림" in model.seen[1] and ("쌀밥" in model.seen[1]) == (not wrong)
+    assert asks.doubt(["난류"], foods, model=Model({"foods": None})) == {}
 
 
 @pytest.fixture
@@ -90,7 +93,7 @@ def kept(monkeypatch):
 def test_separate_answers_are_joined_and_never_asked_again(monkeypatch, kept):
     rows = {("견과류", "강정", ("밀",), FEW), ("난류", "장조림", ("쇠고기",), ALL), ("난류", "쌀밥", (), ALL), ("난류", "빵", ("난류",), ALL)}
     links = [({"호두"}, True), ({"땅콩"}, False), ({"잣"}, False)]
-    reads = [set(), {("난류", ("장조림", "쇠고기"))}]
+    reads = [{("장조림", "쇠고기"): picks, ("쌀밥", ""): set()} for picks in (set(), {"난류"})]
     monkeypatch.setattr(asks, "link", lambda word, model: links.pop())
     monkeypatch.setattr(asks, "doubt", lambda items, foods, model: reads.pop()
                         if (items, foods) == (["난류"], [("쌀밥", ""), ("장조림", "쇠고기")]) else 1 / 0)  # 번호로 가린 음식은 안 보내요
@@ -100,9 +103,10 @@ def test_separate_answers_are_joined_and_never_asked_again(monkeypatch, kept):
     assert not links and not reads and asks.learn(rows) == found
 
 
-def test_one_failed_answer_keeps_nothing_and_leaves_the_food_to_a_person(monkeypatch, kept):
-    row, answers = ("난류", "쌀밥", (), ALL), [False, True]
-    monkeypatch.setattr(asks, "doubt", lambda *args, **options: set() if answers.pop() else 1 / 0)
+@pytest.mark.parametrize("second", [{}, None])
+def test_one_failed_answer_keeps_nothing_and_leaves_the_food_to_a_person(monkeypatch, kept, second):
+    row, answers = ("난류", "쌀밥", (), ALL), [second, {("쌀밥", ""): set()}]  # 둘째 읽기에서 음식이 빠지거나 부르기에 실패해요
+    monkeypatch.setattr(asks, "doubt", lambda *args, **options: 1 / 0 if (found := answers.pop()) is None else found)
     assert asks.learn({row}) == kept == {} and asks.verdict(*row, {})[0] == "unread"
 
 

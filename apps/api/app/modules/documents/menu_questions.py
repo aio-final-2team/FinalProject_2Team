@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 PROMPTS = Path(agents.__file__).with_name("prompts")
 NAMES = tuple(menu_book.DEFAULT_NAMES.values())
 UNKNOWN = ((), True)
-FOODS_AT_ONCE = 60
+FOODS_AT_ONCE = 30
 
 
 def safe(value, names):
@@ -55,14 +55,21 @@ def link(word, *, model=None):
 
 
 def doubt(items, foods, *, model=None):
-    """이름으로 보면 그 품목이 들어 있을 수 있는데 표시에는 없는 (품목, 음식). 올린 사람에게 묻는 데만 쓴다."""
-    rows = ask("음식 이름 읽기", (PROMPTS / "menu_names.md").read_text(), {"items": items, "foods": [
-        {"food": n, "name": name, "marks": marks} for n, (name, marks) in enumerate(foods)]}, MASKED, model=model).get("items")
-    if (not isinstance(rows, list) or not all(isinstance(r, dict) and isinstance(r.get("foods"), list) for r in rows)
-            or sorted(str(r.get("item")) for r in rows) != sorted(items)
-            or any(type(n) is not int or not 0 <= n < len(foods) for r in rows for n in r["foods"])):
-        raise ValueError("음식 이름 읽기 모양")
-    return {(r["item"], foods[n]) for r in rows for n in r["foods"]}
+    """음식마다 이름으로 보면 들어 있을 수 있는 품목. 올린 사람에게 묻는 데만 쓴다.
+    빠뜨리거나 모양이 어긋난 음식만 한 번 더 묻는다. 그래도 못 읽은 음식은 결과에 없다."""
+    found = {}
+    for _ in range(2):
+        left = {n: food for n, food in enumerate(foods) if food not in found}
+        if not left:
+            break
+        rows = ask("음식 이름 읽기", (PROMPTS / "menu_names.md").read_text(), {"items": items, "foods": [
+            {"food": n, "name": name, "marks": marks} for n, (name, marks) in left.items()]}, MASKED, model=model).get("foods")
+        rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+        for n, food in left.items():
+            picks = [r.get("items") for r in rows if r.get("food") == n]
+            if len(picks) == 1 and isinstance(picks[0], list) and all(item in items for item in picks[0]):
+                found[food] = set(picks[0])
+    return found
 
 
 def suggest(item, foods, *, model=None):
@@ -123,11 +130,13 @@ def learn(pairs, *, ai=True, model=None):
         mine = {(item, food) for item, food in left if food in part}
         items = sorted({item for item, _ in mine})
         try:
-            found = doubt(items, part, model=model) | doubt(items, part, model=model)
+            first, second = doubt(items, part, model=model), doubt(items, part, model=model)
         except Exception as error:
             log.warning("음식 이름 읽기 실패 error_type=%s", type(error).__name__)
             continue
-        reads = {(item, *food): (item, food) in found for item, food in mine}
+        reads = {(item, *food): item in first[food] | second[food] for item, food in mine if food in first and food in second}
+        if len(reads) < len(mine):
+            log.warning("음식 이름 읽기 빠짐 count=%s", len(mine) - len(reads))
         _keep({}, reads)
         known |= reads
     return known

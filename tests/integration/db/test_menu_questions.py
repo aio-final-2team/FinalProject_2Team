@@ -46,7 +46,7 @@ def asked(seeded_db, monkeypatch):
         if site == "음식 추천":
             return {"picks": [n for n, name in data["foods"] if name == "과일화채"]}
         if site == "음식 이름 읽기":
-            return {"items": [dict(item=i, foods=[f["food"] for f in data["foods"] if "말이" in f["name"]]) for i in data["items"]]}
+            return {"foods": [dict(food=f["food"], items=data["items"] if "말이" in f["name"] else []) for f in data["foods"]]}
         return {"names": ["난류"], "beyond": False} if data["item"] == "달걀" else {"names": [], "beyond": True}
 
     monkeypatch.setattr(answer, "graph_enabled", lambda: True)
