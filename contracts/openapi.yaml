@@ -8977,12 +8977,18 @@ components:
             - unknown
           - type: 'null'
           title: Answer
+        absent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Absent
       type: object
       required:
       - day
       - meal
       - name
       - answer
+      - absent
       title: AskedFoodView
     AssignmentResult:
       properties:

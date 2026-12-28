@@ -48,8 +48,14 @@ def upgrade():
         CREATE TABLE menu_item_links (
             item text PRIMARY KEY,
             names jsonb NOT NULL CHECK (jsonb_typeof(names)='array'),
-            beyond boolean NOT NULL,
-            words jsonb NOT NULL CHECK (jsonb_typeof(words)='array')
+            beyond boolean NOT NULL
+        );
+        CREATE TABLE menu_name_reads (
+            item text NOT NULL,
+            dish text NOT NULL,
+            marks text NOT NULL,
+            doubt boolean NOT NULL,
+            PRIMARY KEY (item,dish,marks)
         );
         CREATE TABLE menu_answers (
             org_id uuid NOT NULL,
@@ -68,7 +74,7 @@ def upgrade():
 
 
 def downgrade():
-    op.execute("DROP TABLE menu_answers, menu_item_links, menu_book")
+    op.execute("DROP TABLE menu_answers, menu_name_reads, menu_item_links, menu_book")
     op.execute("DELETE FROM agent_dispatch WHERE source_kind='menu_read'")
     op.execute("""ALTER TABLE agent_dispatch DROP CONSTRAINT dispatch_room_or_document,
                   ALTER COLUMN classroom_id SET NOT NULL""")

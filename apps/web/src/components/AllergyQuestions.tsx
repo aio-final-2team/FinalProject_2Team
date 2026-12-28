@@ -14,6 +14,7 @@ const start = (q: MenuQuestion): Pick => ({
 /** 같은 이름의 음식은 한 줄로 묶어요. 추천은 위에 두고 표시만 해요. 미리 고르거나 접어 두면 안 본 음식이 '없음'으로 저장돼요. */
 function Item({ q, value, onChange }: { q: MenuQuestion; value: Pick; onChange: (v: Pick) => void }) {
   const names = [...new Set(q.foods.map(f => f.name))];
+  const absent = names.length === 1 && q.foods[0].absent;
   const last = (name: string) => Number(!q.suggested.includes(name));
   const row = (name: string) => {
     const days = q.foods.filter(f => f.name === name);
@@ -22,7 +23,7 @@ function Item({ q, value, onChange }: { q: MenuQuestion; value: Pick; onChange: 
         <input type="checkbox" checked={value.names.includes(name)} onChange={e => onChange({ unknown: false,
           names: e.target.checked ? [...value.names, name] : value.names.filter(n => n !== name) })} />
         <span className="min-w-0 flex-1 break-words">{name}
-          <span className="block text-footnote text-ink2">{fmtDate(days[0].day)} {days[0].meal}{days.length > 1 && ` 외 ${days.length - 1}번`}</span>
+          <span className="block text-footnote text-ink2">{fmtDate(days[0].day)} {days[0].meal}{days.length > 1 && ` 외 ${days.length - 1}번`}{!absent && days[0].absent && ` · ${days[0].absent}가 안 적혀 있어요`}</span>
         </span>
         {q.suggested.includes(name) && <span className="shrink-0 rounded-full bg-tint text-footnote font-semibold text-accent-ink" style={{ padding: "2px 8px" }}>추천</span>}
       </label>
@@ -31,7 +32,7 @@ function Item({ q, value, onChange }: { q: MenuQuestion; value: Pick; onChange: 
   return (
     <fieldset className="min-w-0 rounded-md bg-fill" style={{ padding: 14 }}>
       <legend className="sr-only">{q.item} 들어간 음식</legend>
-      <b className="block" style={{ marginBottom: 4 }}>‘{q.item}’ 들어간 음식을 골라 주세요</b>
+      <b className="block break-keep" style={{ marginBottom: 4 }}>{absent ? `${names[0]}에 ${absent}가 안 적혀 있어요. ‘${q.item}’ 들어가나요?` : `‘${q.item}’ 들어간 음식을 골라 주세요`}</b>
       {names.sort((a, b) => last(a) - last(b)).map(row)}
       <label className="flex items-center gap-2 text-ink2" style={{ minHeight: 44 }}>
         <input type="checkbox" checked={value.unknown} onChange={e => onChange({ names: [], unknown: e.target.checked })} />모르겠어요

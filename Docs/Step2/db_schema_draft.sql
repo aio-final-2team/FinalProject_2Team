@@ -1567,8 +1567,16 @@ CREATE INDEX menu_book_day ON menu_book(org_id,day);
 CREATE TABLE menu_item_links (
     item text PRIMARY KEY,
     names jsonb NOT NULL CHECK (jsonb_typeof(names)='array'),
-    beyond boolean NOT NULL,
-    words jsonb NOT NULL CHECK (jsonb_typeof(words)='array')
+    beyond boolean NOT NULL
+);
+
+-- 음식 이름으로는 그 품목이 들었을 만한데 표시가 없는지 읽어 둔 답(0074). 같은 글은 다시 읽지 않아요.
+CREATE TABLE menu_name_reads (
+    item text NOT NULL,
+    dish text NOT NULL,
+    marks text NOT NULL,
+    doubt boolean NOT NULL,
+    PRIMARY KEY (item,dish,marks)
 );
 
 -- 번호로 알 수 없는 음식을 식단 올린 사람에게 물은 추천과 답(0074).

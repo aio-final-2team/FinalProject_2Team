@@ -1,5 +1,6 @@
 """[TEST] 번호로 알 수 있는 것은 코드가 맞추고, 알 수 없는 것만 사람에게 물어요."""
 
+from contextlib import nullcontext
 from datetime import date
 
 import pytest
@@ -12,9 +13,10 @@ from app.modules.documents.menu_book import DEFAULT_NAMES, select_day
 DAY = date(2026, 12, 18)
 ALL = tuple(DEFAULT_NAMES.values())
 FEW = ("난류", "우유", "땅콩", "대두", "밀", "새우", "호두(견과류)")
-LINKED = {"달걀": (("난류",), False, ("달걀", "계란")), "계란": (("난류",), False, ("계란",)), "난류": (("난류",), False, ("계란",)),
-          "견과류": (("땅콩", "호두", "잣"), True, ("견과",)), "호두": (("호두",), False, ("호두",)), "새우": (("새우",), False, ()),
-          "키위": ((), True, ("키위",)), "닭": (("닭고기",), False, ("닭", "치킨"))}
+KNOWN = {"달걀": (("난류",), False), "계란": (("난류",), False), "견과류": (("땅콩", "호두", "잣"), True),
+         "키위": ((), True), "닭": (("닭고기",), False),
+         ("달걀", "빵", "우유"): False, ("달걀", "사과", ""): False, ("새우", "사과", ""): False,
+         ("달걀", "장조림", "대두, 쇠고기"): True, ("새우", "새우전", "밀"): True}  # 품목 잇기와, 이름을 읽은 답
 
 
 class Model:
@@ -43,25 +45,65 @@ class Model:
     ("달걀", "빵", [], (), "ask"),  # 끼니에 번호가 하나도 없거나 풀이를 못 읽었어요
     ("달걀", "빵", [None], ALL, "ask"),  # 번호의 뜻을 몰라요
     ("닭", "찜닭", ["대두", "밀"], FEW, "ask"),  # 자료의 풀이에 닭고기가 없어요
-    ("새우", "새우전", ["밀"], ALL, "ask"),  # 이름에 있는데 번호가 빠졌어요
-    ("닭", "치킨 너겟", ["밀"], ALL, "ask"),  # 다르게 부르는 말로 있어도 물어요
+    ("새우", "새우전", ["밀"], ALL, "ask"),  # 이름으로는 들었는데 번호가 빠졌어요
+    ("달걀", "장조림", ["쇠고기", "대두"], ALL, "ask"),
     ("새우", "사과", [], ALL, "clear"),
-    ("우유", "사과", [], ALL, "ask"),  # 기본 이름이어도 부르는 말을 아직 모르면 물어요
+    ("우유", "사과", [], ALL, "unread"),  # AI가 아직 이름을 못 읽었으면 조용히 넘기지 않아요
+    ("달걀", "빵", ["밀"], ALL, "unread"),  # 번호가 바뀌면 새로 읽어요
     ("모르는말", "빵", ["우유"], ALL, "ask"),  # 이어 두지 못한 품목
 ])
 def test_numbers_decide_and_only_what_they_cannot_tell_is_asked(item, dish, labels, listed, expected):
-    assert asks.verdict(item, dish, labels, listed, LINKED)[0] == expected
+    kind, label = asks.verdict(item, dish, labels, listed, KNOWN)
+    assert kind == expected and (kind != "ask" or label in {"장조림": ("난류",), "새우전": ("새우",)}.get(dish, (None,)))
 
 
-def test_item_words_are_linked_with_only_the_word_and_strict_shape():
-    model = Model({"names": ["난류"], "beyond": False, "words": ["계란", "달걀 말이", "계란"]})
-    assert asks.link("달걀", model=model) == (("난류",), False, ("계란", "달걀말이"))
+def test_an_item_is_linked_with_only_the_word_and_strict_shape():
+    model = Model({"names": ["난류"], "beyond": False})
+    assert asks.link("달걀", model=model) == ({"난류"}, False)
     assert len(model.seen) == 1 and "달걀" in model.seen[0]
-    good = {"names": ["난류"], "beyond": False, "words": []}
-    for wrong in ({"names": ["계란"]}, {"names": []}, {"beyond": 0}, {"names": "난류"}, {"words": "계란"}, {"words": [""]}):
+    for wrong in ({"names": ["계란"]}, {"names": []}, {"beyond": 0}, {"names": "난류"}, {"names": list(ALL)}):
         with pytest.raises(ValueError):
-            asks.link("달걀", model=Model(good | wrong))
-    assert asks.to_link(["달걀", "우유"], ["우유", "호두(견과류)", "계란", None]) == {"달걀", "우유", "계란"}
+            asks.link("달걀", model=Model({"names": ["난류"], "beyond": False} | wrong))
+    assert asks.to_link([("달걀", "빵", ("우유", None), ("호두(견과류)", "계란")), ("우유", "빵", (), ())]) == {"달걀", "계란"}
+
+
+def test_food_names_are_read_with_their_marks_and_strict_shape():
+    foods, good = [("장조림", "대두, 쇠고기"), ("쌀밥", "")], {"item": "난류", "foods": [0, 0]}
+    model = Model({"items": [good]})
+    assert asks.doubt(["난류"], foods, model=model) == {("난류", foods[0])} and "대두, 쇠고기" in model.seen[0]
+    for wrong in ([], [good, good], [good | {"item": "새우"}], [good | {"foods": [2]}], [good | {"foods": [True]}],
+                  [good | {"foods": None}], ["난류"], None):
+        with pytest.raises(ValueError):
+            asks.doubt(["난류"], foods, model=Model({"items": wrong}))
+
+
+@pytest.fixture
+def kept(monkeypatch):
+    """DB 대신 여기에 남겨요."""
+    store = {}
+    monkeypatch.setattr(asks, "transaction", nullcontext)
+    monkeypatch.setattr(asks, "_known", lambda conn, pairs: dict(store))
+    monkeypatch.setattr(asks, "_keep", lambda links, reads: store.update({**links, **reads}))
+    return store
+
+
+def test_separate_answers_are_joined_and_never_asked_again(monkeypatch, kept):
+    rows = {("견과류", "강정", ("밀",), FEW), ("난류", "장조림", ("쇠고기",), ALL), ("난류", "쌀밥", (), ALL), ("난류", "빵", ("난류",), ALL)}
+    links = [({"호두"}, True), ({"땅콩"}, False), ({"잣"}, False)]
+    reads = [set(), {("난류", ("장조림", "쇠고기"))}]
+    monkeypatch.setattr(asks, "link", lambda word, model: links.pop())
+    monkeypatch.setattr(asks, "doubt", lambda items, foods, model: reads.pop()
+                        if (items, foods) == (["난류"], [("쌀밥", ""), ("장조림", "쇠고기")]) else 1 / 0)  # 번호로 가린 음식은 안 보내요
+    found = asks.learn(rows)
+    assert found == kept == {"견과류": (("땅콩", "호두", "잣"), True),
+                             ("난류", "장조림", "쇠고기"): True, ("난류", "쌀밥", ""): False}
+    assert not links and not reads and asks.learn(rows) == found
+
+
+def test_one_failed_answer_keeps_nothing_and_leaves_the_food_to_a_person(monkeypatch, kept):
+    row, answers = ("난류", "쌀밥", (), ALL), [False, True]
+    monkeypatch.setattr(asks, "doubt", lambda *args, **options: set() if answers.pop() else 1 / 0)
+    assert asks.learn({row}) == kept == {} and asks.verdict(*row, {})[0] == "unread"
 
 
 def test_suggestion_only_picks_from_the_given_foods():
@@ -86,7 +128,7 @@ def pair(item, dish, labels=(), listed=ALL, answer=None):
     (pair("키위", "과일화채"), allergy.LOOKUP_ERROR)])
 def test_day_check_uses_numbers_first_then_the_uploaders_answer(row, expected):
     inputs = {"first": ((row,), ""), "second": ((row,), "")}
-    found = allergy.checks(inputs, LINKED, inputs)
+    found = allergy.checks(inputs, KNOWN, inputs)
     assert set(found) == ({"first", "second"} if expected else set())
     assert len({check["id"] for check in found.values()}) == len(found)
     assert all(check["problem"].endswith(expected) and OpenCheck.model_validate(check).kind == "sensitive"
@@ -95,12 +137,12 @@ def test_day_check_uses_numbers_first_then_the_uploaders_answer(row, expected):
 
 def test_changed_menu_or_failed_link_is_left_to_the_teacher(monkeypatch):
     before = {"id": ((pair("달걀", "빵", [(2, "우유")]),), "")}
-    assert "바뀌었어요" in allergy.checks(before, LINKED, {"id": ((pair("달걀", "국수"),), "")})["id"]["problem"]
-    assert not allergy.checks(before, LINKED, {})
+    assert "바뀌었어요" in allergy.checks(before, KNOWN, {"id": ((pair("달걀", "국수"),), "")})["id"]["problem"]
+    assert not allergy.checks(before, KNOWN, {})
 
     def broken(*args, **kwargs):
         raise TimeoutError()
-    monkeypatch.setattr(allergy.documents, "allergy_links", broken)
+    monkeypatch.setattr(allergy.documents, "learn_allergies", broken)
     assert allergy.compare(before) == {} and allergy.compare({"id": ((), "품목 확인 필요")}) == {}
     assert allergy.LOOKUP_ERROR in allergy.checks(before, {}, before)["id"]["problem"]
 
@@ -111,8 +153,8 @@ def test_names_and_contacts_are_never_compared():
 
 def test_a_meal_without_any_number_says_nothing_about_ingredients():
     bare, marked = dict(numbers=[]), dict(numbers=[2])
-    assert asks.listed(dict(listed={"우유", "난류"}, dishes=[bare, marked])) == ("난류", "우유")
-    assert asks.listed(dict(listed={"우유", "난류"}, dishes=[bare])) == ()
+    assert asks.listed(dict(listed={"우유": "2", "난류": "1"}, dishes=[bare, marked])) == ("난류", "우유")
+    assert asks.listed(dict(listed={"우유": "2"}, dishes=[bare])) == ()
 
 
 def meal(legend, dish="백김치", meal="점심", scoped=False, status="pending"):
@@ -136,7 +178,7 @@ def test_foods_named_in_the_legend_are_the_only_ones_a_missing_number_speaks_for
                  legend={"9": "땅콩", "5": "대두"}, evidence={"standalone": True})
 
     def listed(*rows):
-        return select_day(list(rows), DAY)[0][0]["listed"]
+        return set(select_day(list(rows), DAY)[0][0]["listed"])
 
     assert {"새우", "잣"} <= listed(meal({})) and "키위" not in listed(meal({}))  # 풀이가 없으면 기본 19가지
     assert listed(meal({"9": "호두"})) == {"호두"} and listed(meal({"9": "호두"}), guide) == {"호두", "대두"}

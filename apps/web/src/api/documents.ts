@@ -16,7 +16,7 @@ export type MenuRow = {
   evidence: { reason?: string; lines?: { when: string; label: string; quote: string }[]; unused?: {token: string}[] };
 };
 export type MenuQuestion = { item: string; suggested: string[];
-  foods: { day: string; meal: string; name: string; answer: "yes" | "no" | "unknown" | null }[] };
+  foods: { day: string; meal: string; name: string; absent: string | null; answer: "yes" | "no" | "unknown" | null }[] };
 /** questions가 null이면 서버가 알레르기 물음을 준비하는 중이에요 */
 export type MenuReview = { state: "reading" | "empty" | "ready"; rows: MenuRow[]; editable: boolean;
   alternatives?: (Pick<MenuRow, "id" | "day" | "meal" | "dishes" | "legend"> & { title: string })[]; questions?: MenuQuestion[] | null };

@@ -11,7 +11,7 @@ from app.modules.orchestration.interfaces import Scope
 
 from . import menu_questions, public_sources, search, tools
 from .documents import store_public
-from .menu_questions import links as allergy_links, listed, safe, verdict as allergy_verdict  # noqa: F401
+from .menu_questions import circled, learn as learn_allergies, listed, safe, verdict as allergy_verdict  # noqa: F401
 
 
 def _chunks(conn, org_id, scope, types, **options):

@@ -36,10 +36,12 @@ def open_day(monkeypatch):
     monkeypatch.setattr(menu_allergy, "school_day", lambda day, closed: not any(s <= day <= (e or s) for s, e in closed))
 
     def ask(site, system, data, about, **kwargs):
-        assert not db.holding() and site == "품목 잇기"
-        assert set(data) == {"item", "names"} and "알레르기" not in str(data)
-        return {"names": ["난류"], "beyond": False, "words": ["계란"]} if data["item"] == "달걀" else {
-            "names": [], "beyond": True, "words": []}
+        assert not db.holding() and "알레르기" not in str(data)
+        if site == "음식 이름 읽기":
+            assert set(data) == {"items", "foods"}
+            return {"items": [dict(item=item, foods=[]) for item in data["items"]]}
+        assert site == "품목 잇기" and set(data) == {"item", "names"}
+        return {"names": ["난류"], "beyond": False} if data["item"] == "달걀" else {"names": [], "beyond": True}
 
     monkeypatch.setattr(menu_questions, "ask", ask)
     monkeypatch.setattr(menu_allergy, "settings", replace(config.settings, daily_note_writer="graph"))
@@ -129,16 +131,18 @@ def test_uncategorized_memo_waits_for_its_items(db_client, teacher, seeded_db, m
         ("오전 간식", "복숭아", "복숭아"), ("점심", "복숭아", "미역국")}
 
 
-def test_other_meals_are_checked_and_a_linked_word_is_asked_once(db_client, teacher, seeded_db, monkeypatch):
+def test_other_meals_are_checked_and_an_answered_word_is_asked_once(db_client, teacher, seeded_db, monkeypatch):
     put_menu(seeded_db, "미역국", 5)
     put_menu(seeded_db, "빵", 1, meal="오전 간식")
     remember(seeded_db, "달걀 알레르기")
     draft(db_client, teacher)
     assert "오전 간식 ‘빵’에 ①난류" in flagged(notes(db_client, teacher))[CHILD]["problem"]
     with seeded_db.connect() as conn:
-        assert conn.execute(text("SELECT * FROM menu_item_links")).one() == ("달걀", ["난류"], False, ["계란"])
+        assert conn.execute(text("SELECT * FROM menu_item_links")).one() == ("달걀", ["난류"], False)
+        assert conn.execute(text("SELECT * FROM menu_name_reads")).one() == ("달걀", "미역국", "대두", False)
     monkeypatch.setattr(menu_questions, "ask", lambda *args, **kwargs: 1 / 0)
-    assert menu_questions.links(["달걀", "우유"], ["호두"]) == {"달걀": (("난류",), False, ("계란",))}
+    again = {("달걀", dish, ("대두",), tuple(menu_questions.NAMES)) for dish in ("미역국", "두부")}
+    assert menu_questions.learn(again) == {"달걀": (("난류",), False), ("달걀", "미역국", "대두"): False}
 
 
 @pytest.mark.parametrize("case", ["absent", "unread", "unknown", "changed", "timeout"])

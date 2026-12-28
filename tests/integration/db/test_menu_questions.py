@@ -45,8 +45,9 @@ def asked(seeded_db, monkeypatch):
         sent.append((site, data))
         if site == "음식 추천":
             return {"picks": [n for n, name in data["foods"] if name == "과일화채"]}
-        return {"names": ["난류"], "beyond": False, "words": ["계란"]} if data["item"] == "달걀" else {
-            "names": [], "beyond": True, "words": []}
+        if site == "음식 이름 읽기":
+            return {"items": [dict(item=i, foods=[f["food"] for f in data["foods"] if "말이" in f["name"]]) for i in data["items"]]}
+        return {"names": ["난류"], "beyond": False} if data["item"] == "달걀" else {"names": [], "beyond": True}
 
     monkeypatch.setattr(answer, "graph_enabled", lambda: True)
     monkeypatch.setattr(menu_questions, "ask", ask)
@@ -102,11 +103,25 @@ def test_new_memo_adds_its_item_and_only_changed_food_is_asked_again(db_client, 
     assert waiting(db_client) == [(str(seed.MENU), 1)]
     book(seeded_db, lunch(0, ("과일화채", []), ("미역국", [5])), lunch(1, ("잡채", [5])))
     kiwi = review(db_client)["questions"][1]
-    assert {(f["day"], f["name"]): f["answer"] for f in kiwi["foods"]} == {
+    assert {(f["day"], f["name"]): f["answer"] for f in kiwi["foods"] if f["absent"] is None} == {
         (str(day()), "과일화채"): "no", (str(day()), "미역국"): "no", (str(day(1)), "잡채"): None}
     assert waiting(db_client) == [(str(seed.MENU), 2)]
     stale = dict(kiwi, foods=[dict(kiwi["foods"][0], name="없는 음식")])
     assert reply(db_client, stale, lambda name: "no").status_code == 409
+
+
+def test_a_food_whose_number_was_left_out_is_asked_with_that_number(db_client, seeded_db, asked):
+    remember(seeded_db, "달걀 알레르기", items=["달걀"])
+    book(seeded_db, lunch(0, ("김말이", [5]), ("미역국", [5])), lunch(1, ("미역국", [5])))
+    menu_questions.refresh(seed.ORG)
+    [egg] = [q for q in review(db_client)["questions"] if q["item"] == "달걀"]
+    assert [(f["name"], f["absent"]) for f in egg["foods"]] == [("김말이", "난류 번호(①)")]
+    read = [data for site, data in asked if site == "음식 이름 읽기"]
+    assert len(read) == 2 and read[0] == read[1] and len(read[0]["foods"]) == 2  # 겹친 음식은 하나로, 두 번 따로 읽어요
+    menu_questions.sweep()
+    assert [data for site, data in asked if site == "음식 이름 읽기"] == read
+    draft(db_client, auth(seed.TEACHER))
+    assert "직접 확인해 주세요" in flagged(notes(db_client, auth(seed.TEACHER)))[CHILD]["problem"]
 
 
 def test_only_the_uploader_and_director_see_items_and_never_whose(db_client, seeded_db, asked):
@@ -114,7 +129,7 @@ def test_only_the_uploader_and_director_see_items_and_never_whose(db_client, see
     payload = review(db_client)
     names = [c["display_name"] for c in (seed.CHILDREN if hasattr(seed, "CHILDREN") else [])] + ["하늘", "별빛반", "키위 알레르기"]
     assert not any(name in str(payload["questions"]) for name in names)
-    assert all(set(data) <= {"item", "names", "foods"} and not any(name in str(data) for name in names) for _, data in asked)
+    assert all(set(data) <= {"item", "names", "foods", "items"} and not any(name in str(data) for name in names) for _, data in asked)
     assert review(db_client, seed.TEACHER)["questions"] == []
     question = payload["questions"][0]
     assert reply(db_client, question, lambda name: "no", seed.TEACHER).status_code == 403

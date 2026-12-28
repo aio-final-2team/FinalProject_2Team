@@ -45,6 +45,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "알림장 검사": ("agents/graphs/daily_note.py", "review"),
     "준비물 쓰기": ("agents/supplies.py", "polish"),
     "품목 잇기": (API + "modules/documents/menu_questions.py", "link"),
+    "음식 이름 읽기": (API + "modules/documents/menu_questions.py", "doubt"),
     "음식 추천": (API + "modules/documents/menu_questions.py", "suggest"),
     "원 자료 옮기기": ("agents/menu_book.py", "read"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
@@ -467,16 +468,18 @@ def 자료_올리기(app):
 
 
 # 식단을 올린 사람에게 묻기 전에, 품목과 음식 이름만 보내 추천을 골라요.
-@route(품목_잇기=FOOD_ONLY, 음식_추천=FOOD_ONLY)
+@route(품목_잇기=FOOD_ONLY, 음식_이름_읽기=FOOD_ONLY, 음식_추천=FOOD_ONLY)
 def 알레르기_물음(app):
     from app.modules.documents import menu_questions
     from tests.integration.db.test_daily_notes_runner import booked_lunch
 
     with transaction() as conn:
         booked_lunch(conn, seed.MENU, datetime.now(KST).date(), "멸치볶음")
-        conn.execute(text("""UPDATE memories SET structured='{"category":"알레르기","items":["견과류"]}'
+        conn.execute(text("UPDATE menu_book SET dishes=jsonb_set(dishes,'{0,numbers}','[5]') WHERE org_id=:org"), dict(org=ORG))
+        conn.execute(text("""UPDATE memories SET structured='{"category":"알레르기","items":["견과류","새우"]}'
             WHERE org_id=:org AND kind='care_note' AND content=:note"""), dict(org=ORG, note=NOTE))
-    app.answers.update({"품목 잇기": dict(names=["땅콩", "호두", "잣"], beyond=True, words=["견과"]), "음식 추천": dict(picks=[0])})
+    app.answers.update({"품목 잇기": dict(names=["땅콩", "호두", "잣"], beyond=True), "음식 추천": dict(picks=[0]),
+                        "음식 이름 읽기": dict(items=[dict(item="새우", foods=[0])])})
     menu_questions.refresh(ORG)
 
 

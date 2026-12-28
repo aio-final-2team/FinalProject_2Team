@@ -557,6 +557,7 @@ class AskedFood(BaseModel):
 
 
 class AskedFoodView(AskedFood):
+    absent: str | None  # 이름으로는 들어 있을 만한데 안 적힌 번호
     answer: Literal["yes", "no", "unknown"] | None
 
 

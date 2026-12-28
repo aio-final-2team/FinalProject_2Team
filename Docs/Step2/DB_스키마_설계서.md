@@ -2308,7 +2308,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 - 같은 자료·날짜·끼니는 한 줄이에요(UNIQUE, NULL도 같은 값으로 봄).
 - 자료 읽기 배정(`agent_dispatch`의 `menu_read`)은 자료 한 판에 하나이고 반이 없어요. 다른 배정은 지금처럼 반이 꼭 있어야 해요(`dispatch_room_or_document`).
 - 원 삭제·QA 초기화(`DELETE_ORDER`의 `org_events` 앞)에서 함께 지우고, QA 초기화는 시연 원의 장부를 복사해요.
-- 0074 downgrade는 아래 두 표까지 세 표와 자료 읽기 배정을 지워요.
+- 0074 downgrade는 아래 세 표까지 네 표와 자료 읽기 배정을 지워요.
 
 **알레르기 품목 잇기 `menu_item_links`** — 보호자가 적은 품목이나 자료가 다르게 적은 풀이 이름을 19가지 식품에 이어 둔 것이에요. 이름의 뜻은 어느 원에서나 같아서 이름 하나에 한 번만 AI에 묻고 모든 원이 같이 써요. 어느 원, 어느 아이의 품목인지는 담지 않아요.
 
@@ -2317,7 +2317,15 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | `item` | text | PK | 품목이나 풀이에 적힌 이름 글자 |
 | `names` | jsonb | 배열 | 19가지 가운데 이 이름이 가리키는 것 |
 | `beyond` | boolean | NOT NULL | 19가지 밖의 식품도 가리키는지. true면 번호만으로 알 수 없어요 |
-| `words` | jsonb | 배열 | 이 품목이 음식 이름에 나올 때 쓰는 말. 이름에 있는데 번호가 없으면 올린 사람에게 물어요 |
+
+**음식 이름 읽기 `menu_name_reads`** — 이름으로 보면 그 품목이 들어 있을 만한데 번호가 안 적힌 음식인지 AI가 읽어 둔 답이에요. 품목·음식 이름·표시가 모두 같으면 다시 읽지 않아요. 어느 원, 어느 아이의 품목인지는 담지 않아요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `item` | text | PK 1 | 품목 글자 |
+| `dish` | text | PK 2 | 음식 이름 |
+| `marks` | text | PK 3 | 그 음식에 적힌 번호의 풀이 이름. 번호가 바뀌면 새로 읽어요 |
+| `doubt` | boolean | NOT NULL | true면 올린 사람에게 물어요. 줄이 없으면 아직 못 읽은 것이라 그때도 물어요 |
 
 **알레르기 물음의 답 `menu_answers`** — 식단을 올린 사람에게 보인 추천과 그 답이에요. 물음 자체는 저장하지 않고 볼 때마다 셈해요.
 
@@ -2409,7 +2417,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.58 | 2026-12-28 | [제안] 0071에서 알림 종류 `care_undone`(투약·귀가 완료 되돌림 → 요청한 보호자)을 더해요. 표·열 수는 그대로예요. head가 0071이 돼요 | 태웅 |
 | v0.59 | 2026-12-28 | [제안] 0072에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0072가 돼요 | 태웅 |
 | v0.60 | 2026-12-29 | 0073에서 반 글 요약 `class_missed_reads.summary`의 CHECK를 "세 줄"에서 "한 줄 이상"으로 풀어요. 내리면 세 줄이 아닌 요약만 비우고 읽음 시각은 남겨요(표·FK·컬럼 수 그대로). head가 0073이 돼요 | 태웅 |
-| v0.61 | 2026-12-29 | [제안] 0074에서 식단 장부 `menu_book`(11열·FK 2)과 알레르기 품목 잇기 `menu_item_links`(4열), 물음의 답 `menu_answers`(7열·FK 2)를 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 74·FK 166·컬럼 722). head가 0074이 돼요 | 태웅 |
+| v0.61 | 2026-12-29 | [제안] 0074에서 식단 장부 `menu_book`(11열·FK 2)과 알레르기 품목 잇기 `menu_item_links`(3열), 음식 이름 읽기 `menu_name_reads`(4열), 물음의 답 `menu_answers`(7열·FK 2)를 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 75·FK 166·컬럼 725). head가 0074이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
