@@ -98,3 +98,19 @@ def test_notice_without_card_is_not_counted_missing(seeded_db, scenario):
     assert (row.done["steps_used"], row.done["tool_mode"], row.done["manual"]) == (0, "skipped", False)
     assert (summary["missing_count"], summary["handoff_count"], summary["completed_count"]) == (0, 0, 1)
     assert not questions and body not in str((row.assigned, row.done, summary))
+
+
+@pytest.mark.parametrize("risk", ["normal", "urgent"])
+def test_ride_beside_an_urgent_report_still_reaches_care(seeded_db, scenario, risk):
+    """귀가 부탁까지 긴급으로 분류돼도 원장 보고와 따로 오늘 케어에 올라간다."""
+    create, _, _, _ = scenario
+    hurt, ride = ("inquiry", "[TEST] 어제 다쳤던 데는 다 나았어요."), ("pickup", "오늘 할머니가 4시에 데리러 가요.")
+    report = dict(items([hurt])[0], urgency="urgent", risk_level="urgent", risk_category="child_safety")
+    rid = create([hurt, ride], proposal=[report, dict(items([ride])[0], urgency=risk, risk_level=risk)],
+                 urgency="urgent", risk_level="urgent", risk_category="child_safety")
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == "escalated"
+        care = conn.execute(text("""SELECT r.type,r.status,m.body FROM events e
+            JOIN requests r ON r.id::text=e.detail->>'care_split_request_id'
+            JOIN request_messages m ON m.request_id=r.id WHERE e.request_id=:id"""), dict(id=rid)).all()
+    assert [(row.type, row.status, row.body) for row in care] == [("pickup", "received", ride[1])]
