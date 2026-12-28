@@ -49,7 +49,7 @@ def test_approvals_trigger_and_unique_constraint_block_invalid_direct_sql(db_cli
         assert failure.value.orig.diag.constraint_name == "approvals_card_id_card_version_key"
 
 
-def test_notification_failure_rolls_back_decision_message_status_and_event(db_client, seeded_db, monkeypatch):
+def test_notification_failure_rolls_back_decision_message_status_and_event(db_client, seeded_db, monkeypatch, ai_draft):
     from app.modules.requests import events
 
     rid, cid = create(db_client)
@@ -76,7 +76,7 @@ def test_notification_failure_rolls_back_decision_message_status_and_event(db_cl
         )
 
 
-def test_view_migration_roundtrip_preserves_rows_and_complaint_inbox(db_client, seeded_db, alembic_config):
+def test_view_migration_roundtrip_preserves_rows_and_complaint_inbox(db_client, seeded_db, alembic_config, ai_draft):
     rid, cid = create(db_client)
     response = db_client.post(
         f"{BASE}/cards/{cid}/decisions", headers=auth(seed.TEACHER), json={"version": 1, "decision": "approve"}
@@ -315,7 +315,7 @@ def test_invalid_reassignment_target_is_404_and_does_not_change_card(db_client, 
         )
 
 
-def test_decision_waits_for_other_connection_request_lock(db_client, seeded_db, monkeypatch):
+def test_decision_waits_for_other_connection_request_lock(db_client, seeded_db, monkeypatch, ai_draft):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
     from app.modules.cards import cards
@@ -342,7 +342,7 @@ def test_decision_waits_for_other_connection_request_lock(db_client, seeded_db, 
     assert response.status_code == 200, response.text
 
 
-def test_overlapping_approve_and_hold_only_commit_one_decision(db_client, seeded_db, monkeypatch):
+def test_overlapping_approve_and_hold_only_commit_one_decision(db_client, seeded_db, monkeypatch, ai_draft):
     from concurrent.futures import ThreadPoolExecutor, wait
     from threading import Event
     from app.modules.cards import cards
@@ -386,7 +386,7 @@ def test_overlapping_approve_and_hold_only_commit_one_decision(db_client, seeded
         assert connection.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": rid}) == "sent_or_booked"
 
 
-def test_permission_denied_event_commits_while_decision_holds_request_and_card_locks(db_client, seeded_db, monkeypatch):
+def test_permission_denied_event_commits_while_decision_holds_request_and_card_locks(db_client, seeded_db, monkeypatch, ai_draft):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
     from app.modules.cards import cards
@@ -420,7 +420,7 @@ def test_permission_denied_event_commits_while_decision_holds_request_and_card_l
     assert response.status_code == 200, response.text
 
 
-def test_legacy_graph_failure_replays_delivery_only(db_client, seeded_db, monkeypatch):
+def test_legacy_graph_failure_replays_delivery_only(db_client, seeded_db, monkeypatch, ai_draft):
     from dataclasses import replace
     from app.core import config
     from app.modules.requests import graph_agent

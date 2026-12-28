@@ -18,7 +18,7 @@ from app.core import config, users
 from app.core.schedule import KST
 
 
-def test_graph_agent_stores_thread_and_does_not_duplicate_card(db_client, seeded_db, monkeypatch):
+def test_graph_agent_stores_thread_and_does_not_duplicate_card(db_client, seeded_db, monkeypatch, ai_draft):
     request_id, _ = graph_request(db_client, monkeypatch)
     with seeded_db.connect() as connection:
         before = connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id"), {"id": request_id})
@@ -82,7 +82,7 @@ def response_observer(sent):
 
 
 @pytest.mark.parametrize("decision", ["reject", "approve", "edit_approve", "complete", "dismiss"])
-def test_card_decision_sends_response_before_slow_graph_resume(db_client, seeded_db, monkeypatch, decision):
+def test_card_decision_sends_response_before_slow_graph_resume(db_client, seeded_db, monkeypatch, decision, ai_draft):
     kind = "consultation" if decision == "dismiss" else "complaint"
     request_id, parent = graph_request(db_client, monkeypatch, kind)
     card = card_for(seeded_db, request_id, "consult_slots" if kind == "consultation" else "reply_draft")
@@ -159,7 +159,7 @@ def test_card_booking_graph_resume_timing(db_client, seeded_db, monkeypatch, bac
 
 
 @pytest.mark.parametrize("decision", ["reject", "approve"])
-def test_card_decision_without_background_resumes_synchronously(db_client, seeded_db, monkeypatch, decision):
+def test_card_decision_without_background_resumes_synchronously(db_client, seeded_db, monkeypatch, decision, ai_draft):
     from app.api.schemas.actions import DecisionIn
     from app.modules.cards import cards
 
@@ -173,7 +173,7 @@ def test_card_decision_without_background_resumes_synchronously(db_client, seede
     assert result["card"]["status"] == ("rejected" if decision == "reject" else "done")
 
 
-def test_resume_failure_keeps_approval_and_sweeper_recovers(db_client, seeded_db, monkeypatch):
+def test_resume_failure_keeps_approval_and_sweeper_recovers(db_client, seeded_db, monkeypatch, ai_draft):
     request_id, _ = graph_request(db_client, monkeypatch)
     card = card_for(seeded_db, request_id, "reply_draft")
     with seeded_db.connect() as connection:
@@ -211,7 +211,7 @@ def test_reject_attaches_next_card_without_duplicate(db_client, seeded_db, monke
         assert connection.scalar(text("SELECT count(*) FROM approvals WHERE card_id=:id"), {"id": first["id"]}) == 1
 
 
-def test_hold_and_resume_keep_graph_waiting(db_client, seeded_db, monkeypatch):
+def test_hold_and_resume_keep_graph_waiting(db_client, seeded_db, monkeypatch, ai_draft):
     from datetime import date, timedelta
 
     request_id, _ = graph_request(db_client, monkeypatch)
@@ -327,7 +327,7 @@ def test_session_lock_is_released_after_error(db_client, seeded_db, monkeypatch)
     assert graph_agent.run_request(request_id) is not None  # 잠금이 남았다면 여기서 멈춘다
 
 
-def test_concurrent_double_approval_sends_once_and_resumes_after_commit(db_client, seeded_db, monkeypatch):
+def test_concurrent_double_approval_sends_once_and_resumes_after_commit(db_client, seeded_db, monkeypatch, ai_draft):
     request_id, _ = graph_request(db_client, monkeypatch)
     card = card_for(seeded_db, request_id, "reply_draft")
     committed_at_resume = []

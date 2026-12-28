@@ -15,7 +15,7 @@ from tests.integration.db.test_memory_learning import approve
 from tests.integration.api.test_memory_parent import CARE, PREF
 
 
-def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch):
+def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch, ai_draft):
     monkeypatch.setenv('LLM_MODEL_MEMORY','fake-memory')
     calls=[]
     def extract(system, user):
@@ -55,7 +55,7 @@ def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch):
     assert all('care_notes' not in sent and CARE['content'] not in str(sent) for _,sent in seen[-2:])
 
 
-def test_memory_parent_disabled_and_failure_use_fallback_without_changing_request(db_client, monkeypatch):
+def test_memory_parent_disabled_and_failure_use_fallback_without_changing_request(db_client, monkeypatch, ai_draft):
     """[TEST] 모델 없음·실패 대역: 낱말 후보를 같은 선으로 저장하고, 요청 상태는 그대로예요."""
     monkeypatch.setenv('LLM_MODEL_MEMORY','')
     monkeypatch.setattr("agents.ask.OpenAIModel",lambda role: (_ for _ in ()).throw(RuntimeError('[TEST] fail')))
@@ -75,7 +75,7 @@ def test_memory_parent_disabled_and_failure_use_fallback_without_changing_reques
         assert c.scalar(text('SELECT status FROM requests WHERE id=:id'),{'id':card['request_id']})=='sent_or_booked'
 
 
-def test_memory_parent_model_is_asked_without_keywords_and_may_answer_none(db_client, monkeypatch):
+def test_memory_parent_model_is_asked_without_keywords_and_may_answer_none(db_client, monkeypatch, ai_draft):
     """[TEST] 낱말이 없어도 동의가 있으면 기억 AI에 묻고, AI가 0개라 하면 대역 낱말로 덮지 않아요."""
     monkeypatch.setenv('LLM_MODEL_MEMORY','fake-memory')
     calls=[]
@@ -146,7 +146,7 @@ def test_consultation_time_ai_value_reaches_slot_search(seeded_db,monkeypatch):
     assert texts==['[TEST] 목요일 느지막이 뵙고 싶어요.'] and seen[-1]=={'weekdays':[3],'part_of_day':'pm'}
 
 
-def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_client, monkeypatch):
+def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_client, monkeypatch, ai_draft):
     from tests.integration.api.test_memory_parent import NEW_PREF
     from app.modules.consultations import slots
     monkeypatch.setenv("LLM_MODEL_MEMORY", "fake-memory")

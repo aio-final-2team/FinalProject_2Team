@@ -55,7 +55,7 @@ def install_memory(monkeypatch, result):
     return Model
 
 
-def test_edit_approve_learns_then_next_inquiry_writer_reads(db_client, seeded_db, monkeypatch):
+def test_edit_approve_learns_then_next_inquiry_writer_reads(db_client, seeded_db, monkeypatch, ai_draft):
     monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
     model = install_memory(monkeypatch, {"tones": [TONE]})
     card, _, _ = create_card(db_client, "[TEST] 준비물 알려 주세요")
