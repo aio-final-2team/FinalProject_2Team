@@ -177,7 +177,7 @@ export default function ThreadV2() {
   const [typing, setTyping] = useState(false);
   /* 12/23 상태별 행동: 이유 시트 */
   const [sheet, setSheet] = useState<SheetKind | null>(null);
-  /* 답장에 사진 붙이기: 고르는 시트와, 이 글에서 앨범으로 보낸 장수 */
+  /* 답장하면서 앨범에 사진 보내기: 고르는 시트와, 이 글에서 앨범으로 보낸 장수 */
   const [photos, setPhotos] = useState(false);
   const [album, setAlbum] = useState({ card: "", n: 0 });
   /* 아래 입력창 높이만큼 대화 아래 여백을 둔다(입력창이 글 길이로 늘어남) */
@@ -560,8 +560,8 @@ export default function ThreadV2() {
           /* 12/22: 답장은 메신저처럼 아래 입력창에서. AI 초안이 미리 채워져 있고 바로 고쳐 보낸다 */
           <>
           {SHOW_OPTIONAL_FEATURES && d.request?.child_id && d.request.classroom_id && <div className="row" style={{ gap: 10 }}>
-            <button type="button" className="btn gray sm" style={{ flex: "none" }} onClick={() => setPhotos(true)}>사진 붙이기</button>
-            {album.card === cardId && <p className="fn num" role="status">사진 {album.n}장을 앨범에 보냈어요</p>}
+            <button type="button" className="btn gray sm" style={{ flex: "none" }} onClick={() => setPhotos(true)}>사진 골라 앨범에 보내기</button>
+            {album.card === cardId && <p className="fn num f1" role="status">사진 {album.n}장을 앨범에 보냈어요. 답장은 아직 보내지 않았어요</p>}
             {photos && <Suspense fallback={null}><ReplyPhotos cls={d.request.classroom_id} child={d.request.child_id} childName={child} onClose={() => setPhotos(false)} onLeave={() => { if (changed) keepEdit(cardId, draft); }} onSent={(n) => { setPhotos(false); setAlbum({ card: cardId, n }); }} /></Suspense>}
           </div>}
           <div className={`composer${typing ? " on" : ""}`}>
