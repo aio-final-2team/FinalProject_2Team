@@ -92,7 +92,7 @@ def test_new_input_only_replaces_covered_child(db_client, seeded_db, teacher, mo
 
 def test_child_new_input_replaces_only_its_review_in_class_batch(db_client, seeded_db, teacher, monkeypatch):
     design(monkeypatch, "a")
-    conflicting_supplies_notice(seeded_db)
+    conflicting_supplies_notice(seeded_db, monkeypatch)
     response = draft(db_client, teacher, supplies="내일 별빛축제 수건")
     assert response.status_code == 202, response.text
     key = response.json()["input_id"]

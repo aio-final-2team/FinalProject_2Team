@@ -131,15 +131,15 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
     save({ content: { items: nextItems }, resolved_checks: [c.id] }, "문장을 뺐어요", () => setItems(nextItems));
   };
   const keep = (c: OpenCheck) => save({ resolved_checks: [c.id] }, "확인할 곳을 해결했어요");
-  /* 짚은 줄을 고치기 상태로 열고 입력칸에 커서를 둔다(#407 '답 한 줄 쓰기' 동작). 아이 메모 줄이 빠졌으면 빈 줄을 하나 연다 */
-  const canEdit = (c: OpenCheck) => c.item_key === "child" || items.some((it) => it.key === c.item_key);
+  /* 짚은 줄을 고치기 상태로 열고 입력칸에 커서를 둔다(#407 '답 한 줄 쓰기' 동작). 아이 메모나 준비물 줄이 빠졌으면 빈 줄을 하나 연다 */
+  const canEdit = (c: OpenCheck) => c.item_key === "child" || c.item_key === "supplies" || items.some((it) => it.key === c.item_key);
   const editLine = (c: OpenCheck) => {
     let list = items;
     let i = items.findIndex((it) => it.key === c.item_key);
     if (i < 0) {
-      if (c.item_key !== "child") return;
-      i = Math.min(1, items.length);
-      list = [...items.slice(0, i), { key: "child", label: "아이 메모", value: "", source: { type: "teacher_input" } }, ...items.slice(i)];
+      if (c.item_key !== "child" && c.item_key !== "supplies") return;
+      i = c.item_key === "child" ? Math.min(1, items.length) : items.length;
+      list = [...items.slice(0, i), { key: c.item_key, label: c.item_key === "child" ? "아이 메모" : "준비물", value: "", source: { type: "teacher_input" } }, ...items.slice(i)];
       setItems(list);
       setAdded(true);
     }

@@ -1377,7 +1377,7 @@ HTTP/1.1 200 OK
 | `activity_items[].confirmed` | 생성 본문 | boolean | 항목마다 필수 | 불가 | 전부 true여야 함 | false가 하나라도 있으면 422 ACTIVITY_UNCONFIRMED |
 | `activity_items[].cover_photo_id` | 생성 본문 | UUID 또는 null | 선택 | 생략·null 가능 | 같은 원·반·날짜의 removed 아닌 class_photos, 서로 다른 대표 사진 최대 3장 | 입력의 모든 아이 알림장에 공통으로 붙음. 같은 사진을 재사용하면 첫 활동 제목이 caption |
 | `activity_items[].photo_ids` | 생성 본문 | UUID[] | 선택 | 빈 목록 가능 | 생략하면 [] | 후보 사진 연결 정보로 저장, 대표 사진·파일 권한은 cover_photo_id로 결정 |
-| `supplies` | 생성 본문 | string | 필수 | 빈 문자열 가능 | 최대 2,000자 | 준비물이 없어도 칸은 보냄 |
+| `supplies` | 생성 본문 | string | 필수 | 빈 문자열 가능 | 최대 2,000자 | 준비물이 없어도 칸은 보냄. 비우면 다음 등원일 가정통신문에서 찾고, "없음"이면 줄을 만들지 않음. 쓴 글은 통신문과 어긋나도 줄에 그대로 남고 `open_checks`에 `date_check`가 붙음 |
 | `child_memos[]` | 생성 본문 | object[] | 선택 | 빈 목록 가능 | 생략하면 [] | 아이별 메모 |
 | `child_memos[].child_id` | 생성 본문 | string(UUID) | 항목마다 필수 | 불가 | 그 반 아이, 중복 불가 | 다른 반·다른 기관 아이거나 없는 아이면 422이고, details.child_id에 그 ID가 온다 |
 | `child_memos[].memo` | 생성 본문 | string | 항목마다 필수 | 빈 문자열 불가 | 1~500자 | 모의 생성은 원문을 그대로 child 줄에 넣고, 공백뿐이면 줄을 만들지 않는다 |

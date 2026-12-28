@@ -23,7 +23,7 @@ from agents.ask import About, Door
 from agents.dates import RELATIVE, date_facts, resolve
 from agents.graphs import note_audit, note_gather
 from agents.guardrails.sensitive import is_reference_key, mask_nested
-from agents.llm import JsonModel, ModelError, feature, keep_trace
+from agents.llm import JsonModel, ModelError, feature, keep_trace, twice
 from agents.situation import lines as situation_lines, pick as pick_situation
 from agents.memory.usage import note_child
 from app.core.schedule import KST, school_day
@@ -381,16 +381,6 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
             return result(child, common, own, found, trace, "handoff", "return_limit")
         trace.append({"step": "return", "attempt": attempt, "kinds": [f["kind"] for f in issues]})
     raise AssertionError("unreachable")
-
-
-def twice(call):
-    """답 모양이 틀렸을 때만 1번 더 묻는다(T14 6장). 전송 오류 재시도는 llm.py(API 설계 6.2)가 이미 했다."""
-    try:
-        return call()
-    except ModelError as error:
-        if not error.format:
-            raise
-        return call()
 
 
 def masked(value):

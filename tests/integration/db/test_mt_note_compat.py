@@ -36,8 +36,8 @@ def test_local_activity_has_counts_without_model_metrics(photo_teacher, seeded_d
 
 
 @pytest.mark.parametrize("edit", [True, False])
-def test_resolution_and_status_history(db_client, teacher, seeded_db, edit):
-    conflicting_supplies_notice(seeded_db)
+def test_resolution_and_status_history(db_client, teacher, seeded_db, edit, monkeypatch):
+    conflicting_supplies_notice(seeded_db, monkeypatch)
     key = draft(db_client, teacher, activities=PRIVATE, supplies="내일 별빛축제 수건").json()["input_id"]
     items = listed(db_client, teacher)
     note = next(n for n in items if n["open_checks"])
@@ -55,16 +55,15 @@ def test_resolution_and_status_history(db_client, teacher, seeded_db, edit):
         confirm_all(db_client, teacher, [n for n in items if n["id"] != note["id"]])
         assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).json() == {"sent_count": 20}
         saved = stored("db", note["id"])
-        assert saved["content"]["items"][:-1] == saved_content(content)["items"]
-        supplies = saved["content"]["items"][-1]
-        assert (supplies["key"], supplies["value"]) == ("supplies", "내일 별빛축제 수건")
-        assert [i for i in saved["ai_original"]["items"] if i["key"] != "supplies"] == saved_content(note["content"])["items"]
+        assert saved["content"]["items"] == saved_content(content)["items"]
+        assert "내일 별빛축제 수건" in [i["value"] for i in saved["content"]["items"] if i["key"] == "supplies"]
+        assert saved["ai_original"]["items"] == saved_content(note["content"])["items"]
         expected = ["daily_note_drafted", "daily_note_edited", "daily_note_confirmed", "daily_note_sent"]
     else:
         for confirm in (True, False):
             assert db_client.patch(path, headers=teacher, json={"confirm": confirm}).status_code == 200
-        # 확인하면 빼 둔 준비물이 돌아와 내용이 바뀌므로 수정 이력도 남아요.
-        expected = ["daily_note_drafted", "daily_note_edited", "checked", "daily_note_confirmed", "returned"]
+        # 준비물은 처음부터 남아 있어 확인만 하면 내용이 바뀌지 않아요.
+        expected = ["daily_note_drafted", "checked", "daily_note_confirmed", "returned"]
 
     history = events("db", note["id"])
     assert PRIVATE not in str(history)

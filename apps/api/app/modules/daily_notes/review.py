@@ -1,7 +1,6 @@
 """마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
 
 import json
-import re
 from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid5
@@ -9,9 +8,6 @@ from uuid import UUID, uuid5
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from agents import dates
-from agents.compare.design_a.ports import DATE, event_check
-from agents.graphs.daily_note import NO_SUPPLIES
 from app.core import users
 from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
@@ -21,7 +17,6 @@ from app.modules.accounts.onboarding import _roster_classroom
 from app.modules.cards import commands
 from app.modules.daily_notes.events import run_state
 from app.modules.documents import ports as documents
-from app.modules.documents.tools import MAX_QUERY
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
@@ -106,105 +101,9 @@ def update_batch(conn, card, **fields):
     commands.update_card(conn, card["org_id"], card["id"], card["version"], {"draft": draft})
 
 
-def supplies_check(conn, scope, day, supplies):
-    def lookup(query):
-        rows = [r for r in documents._chunks(conn, scope.org_id, scope, ["notice", "schedule"])
-                if (doc := documents.document_row(conn, scope.org_id, r["document_id"]))
-                and doc["visibility"] in ("parents", "all")]
-        ranked = documents.rank_chunks(rows, query, day, len(rows))
-        selected = {r["chunk_id"] for r in ranked if r["score"] == ranked[0]["score"]}
-        return [dict(r, id=r["chunk_id"]) for r in rows if r["chunk_id"] in selected]
-    return teacher_supplies_check(day, supplies, lookup)
-
-
-# 준비물 문장에 흔히 붙는 부탁 말·흔한 명사는 같은 행사인지 가르는 데 쓰지 않아요.
-SUPPLY_COMMON = frozenset({"주세", "보내", "가져", "가져와", "챙겨", "챙겨와", "준비", "준비해", "넣어", "입혀", "신겨",
-                           "부탁", "이름", "행사", "활동", "준비물", "오늘", "내일"})
-# 한 줄에 "12/18(금) 재롱잔치를 합니다. 흰 양말을 챙깁니다."처럼 여러 문장이 있으면 날짜가 든 문장만 행사 문장이에요.
-SENTENCE_END = re.compile(r"(?<=[가-힣)])[.!?]\s+")
-
-
-def teacher_supplies_check(day, supplies, lookup):
-    """교사 원문을 보존하고 대조할 문서와 날짜가 부딪힐 때만 확인해요."""
-    if supplies.strip() in NO_SUPPLIES:
-        return None
-    for line in supplies.splitlines():
-        if not line.strip():
-            continue
-        query = dates.RELATIVE.sub("", DATE.sub("", line)).strip()
-        if not query or len(query) > MAX_QUERY:
-            continue
-        rows = lookup(query)
-        checks = [event_check([dict(row, content=part)], " ".join(shared), day)
-                  for row in rows for text_line in row["content"].splitlines()
-                  for part in SENTENCE_END.split(text_line)
-                  if (shared := [word for word in documents.query_terms(query)
-                                 if word not in SUPPLY_COMMON and word in part])]
-        facts = {key: [fact for check in checks for fact in check[key]] for key in ("facts", "conflicts")}
-        given = event_check([dict(id=0, source="daily_note", note_date=day, content=line)], query, day)
-        expected = {f["date"] for f in given["facts"]}
-        actual = {f["date"] for f in facts["facts"]}
-        if not actual and not facts["conflicts"]:
-            continue
-        # 날짜를 쓴 문장은 같은 행사 줄 중 그 날짜가 있으면 맞아요. 날짜가 없으면 행사 날짜가 하나여야 해요.
-        if facts["conflicts"] or given["conflicts"] or (not expected & actual if expected else len(actual) != 1):
-            return Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
-                        tuple(r["id"] for r in rows))
-    return None
-
-
-def supplies_lines(conn, scope, day, supplies, *, lock=False):
-    """빈 입력은 다음 등원일의 확정 안내 원문으로 채우고 저장 때도 같은 조회를 쓴다."""
-    if supplies.strip() in NO_SUPPLIES and supplies.strip():
-        return [], None
-    if supplies.strip():
-        hold = supplies_check(conn, scope, day, supplies)
-        return ([] if hold else [dict(
-            key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]), hold
-    following = next_attendance(day, documents.closed_spans(conn, scope.org_id))
-    return notice_supplies(documents.note_materials(conn, scope.org_id, scope, following, lock=lock), following)
-
-
 def next_attendance(day, closed=()):
     """다음 등원일이에요. 원 쉬는 날 판단은 schedule.school_day 하나만 써요."""
     return next_school_day(day, closed)
-
-
-# 통신문 원문이 굵은 글씨 표시(**·__)를 달고 있어도 학부모 알림장에는 글자만 보여요. 날짜·요일 대조는 원문 줄 그대로 해요.
-EMPHASIS = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
-
-
-def plain_line(line):
-    return EMPHASIS.sub(r"\2", line)
-
-
-def notice_supplies(materials, following):
-    grouped = {}
-    sources = [dict(row, id=row["chunk_id"]) for row in materials]
-    for row in materials:
-        if row["source"] == "notice":
-            grouped.setdefault(row["document_id"], []).append(row)
-    lines = []
-    for key, chunks in grouped.items():
-        selected, active = [], False
-        for row in chunks:
-            for line in row["content"].splitlines():
-                if not line.strip() or line.lstrip().startswith("#") or line.strip() == row["document_title"]:
-                    continue
-                facts = event_check([dict(row, id=row["chunk_id"])], line, following)
-                if facts["facts"] or facts["conflicts"]:
-                    active = any(f["date"] == str(following) for f in facts["facts"])
-                    if active:
-                        checked = event_check(sources, DATE.sub("", line).strip(), following)
-                        if checked["conflicts"]:
-                            return [], Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
-                                            tuple(r["chunk_id"] for r in chunks))
-                if active:
-                    selected.append(plain_line(line.strip()))
-        if selected:
-            lines.append(dict(key="supplies", label="준비물", value="\n".join(selected),
-                              source=dict(type="document", document_id=str(key), document_title=chunks[0]["document_title"])))
-    return lines, None
 
 
 def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, draft: CardDraft) -> UUID:

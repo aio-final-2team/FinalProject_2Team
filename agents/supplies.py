@@ -1,40 +1,81 @@
-"""알림장 '준비물' 줄을 보호자가 바로 알아듣는 글로 다듬어요. 입력 한 번에 원문 줄마다 한 번만 불러요.
+"""알림장 '준비물' 줄을 반마다 한 번 정해요.
 
-선생님이 쓴 줄은 문장으로만 다듬고, 통신문 줄은 보호자가 챙길 것과 그 물건에 딸린 안내만 남겨요.
-코드는 사실만 지켜요. 답의 숫자는 모두 원문에 있어야 하고, 선생님 줄은 원문의 숫자도 모두 남아야 해요(개수까지).
-실패하면 ValueError나 ModelError를 올려요. 원문을 그대로 쓸지 정하는 건 부른 쪽이에요.
+선생님이 썼으면 그 글을 남긴 채 통신문과 어긋나는지 보고, 비워 두었으면 통신문 전체에서 다음 등원일 것을 찾아요.
+뜻은 AI가 정해요. 코드는 원문만 대조해요. 선생님 글은 글자 그대로 들어 있어야 하고, 통신문 글의 숫자는 근거 줄에 있어야 해요.
+답을 못 받으면 ModelError나 ValueError를 올려요. 원문을 어떻게 남길지는 부른 쪽이 정해요.
 """
 
 import re
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 from agents.ask import ask
-from agents.llm import feature
+from agents.dates import calendar, dated
+from agents.llm import ModelError, feature, row_number, twice
 
 PROMPT = Path(__file__).parent / "prompts" / "supplies.md"
-NUMBER = re.compile(r"\d+")
+MAX_CHARS = 60_000  # 비용 상한. 넘으면 중간을 자르지 않고 실패로 돌려 선생님이 봐요
 
 
 def numbers(text):
-    """같은 숫자가 몇 번 나오는지까지 세요. 원문의 "3개"를 한 번 더 붙이면 새 수량이에요."""
-    return Counter(int(n) for n in NUMBER.findall(text))
+    return Counter(int(n) for n in re.findall(r"\d+", text))
+
+
+def squeeze(text):
+    return re.sub(r"\s+", "", text)
 
 
 @feature("준비물 쓰기")
-def polish(kind, value, about, *, model=None):
-    """다듬은 글을 돌려줘요. 통신문에 챙길 것이 없으면 None이에요."""
-    if kind not in ("teacher_input", "document"):
-        raise ValueError("준비물 출처가 달라요")
-    reply = ask("준비물 쓰기", PROMPT.read_text(encoding="utf-8"), {"kind": kind, "text": value}, about, model=model)
-    text = reply.get("text") if isinstance(reply, dict) else None
-    if not isinstance(text, str):
-        raise ValueError("준비물 답 모양이 달라요")
-    if kind == "document" and reply.get("needed") is False:
-        return None
-    text = text.strip()
-    if not text or kind == "document" and reply.get("needed") is not True:
-        raise ValueError("준비물 답이 비었어요")
-    if not numbers(text) <= numbers(value) or kind == "teacher_input" and numbers(value) - numbers(text):
-        raise ValueError("준비물 숫자가 원문과 달라요")
-    return text
+def read(material, about, *, model=None):
+    """줄마다 {value, conflict, quotes, document_id, document_title}을 돌려줘요. conflict가 None이면 AI도 모른다는 뜻이에요."""
+    sources, documents = [], []  # sources[번호-1] = (문서, 원문 줄)
+    for doc in material["documents"]:
+        rows = [text for line in doc["content"].splitlines() if (text := re.sub(r"\*\*|__", "", line).strip())]  # 굵은 글씨 표시는 뺀다
+        first = len(sources) + 1
+        sources += [(doc, text) for text in rows]
+        documents.append({"title": doc["title"], "kind": "가정통신문" if doc["source"] == "notice" else "일정표",
+                          "from": doc["effective_from"], **({"audience": doc["audience"]} if doc.get("audience") else {}),
+                          "lines": [{"no": no, "text": text} for no, text in enumerate(rows, first)]})
+    if sum(len(text) for _, text in sources) > MAX_CHARS:
+        raise ValueError("통신문이 길어 한 번에 읽지 못했어요")
+    teacher = [text for line in material["teacher"].splitlines() if (text := line.strip())]
+    data = {"kind": "teacher_input" if teacher else "document", "note_day": dated(date.fromisoformat(material["day"])),
+            "next_day": dated(date.fromisoformat(material["following"])),
+            "calendar": calendar(material["day"], material["closed_spans"]), "documents": documents,
+            **({"teacher_lines": [{"no": no, "text": text} for no, text in enumerate(teacher, 1)]} if teacher else {})}
+    system = PROMPT.read_text(encoding="utf-8")
+
+    def answer():
+        reply = ask("준비물 쓰기", system, data, about, model=model)
+        return _teacher(reply, teacher, sources)
+
+    return twice(answer)
+
+
+def _rows(reply, key):
+    rows = reply.get(key) if isinstance(reply, dict) else None
+    if not isinstance(rows, list) or any(not isinstance(row, dict) or not isinstance(row.get("conflict", ""), bool | None)
+                                         or not isinstance(row.get("text"), str) or not isinstance(row.get("evidence"), list)
+                                         for row in rows):
+        raise ModelError("준비물 답 모양이 달라요", format=True)
+    return rows
+
+
+def _quotes(row, sources):
+    found = dict.fromkeys(row_number(no) for no in row["evidence"])
+    return [sources[no - 1] for no in found if no in range(1, len(sources) + 1)]
+
+
+def _teacher(reply, teacher, sources):
+    rows = {row_number(row.get("no")): row for row in _rows(reply, "lines")}
+    if len(rows) != len(reply["lines"]) or set(rows) != set(range(1, len(teacher) + 1)):
+        raise ModelError("준비물 줄이 빠졌어요", format=True)
+    result = []
+    for no, written in enumerate(teacher, 1):
+        row, text = rows[no], rows[no]["text"].strip()
+        # 선생님 글이 그대로 들어 있고 숫자를 더하지 않았을 때만 다듬은 글을 쓴다.
+        kept = squeeze(written).rstrip(".!?~") in squeeze(text) and numbers(text) == numbers(written)
+        result.append(dict(value=text if kept else written, conflict=row["conflict"],
+                           quotes=[line for _, line in _quotes(row, sources)]))
+    return result
