@@ -10,17 +10,13 @@ test('사진 날짜는 유효한 과거 날짜만 선택해요', async () => {
   assert.equal(photoDate('2026-11-30', today), '2026-11-30');
 });
 
-test('실패 사진 알림은 본문 날짜로 활동 사진을 열어요', async () => {
+test('실패 사진 알림은 서버가 준 활동 날짜로 열고, 알림 글에서 날짜를 짐작하지 않아요', async () => {
   const { failedPhotoPath } = await fixture(`export {failedPhotoPath} from '@/features/notes/photos/photoDate';`);
-  assert.equal(failedPhotoPath({body:'11월 30일 사진 2장을 정리하지 못했어요.',deliver_after:'2026-12-01T09:00:00+09:00'}), '/teacher/photos?date=2026-11-30');
-  assert.equal(failedPhotoPath({body:'12월 31일 사진 1장을 정리하지 못했어요.',deliver_after:'2027-01-02T09:00:00+09:00'}), '/teacher/photos?date=2026-12-31');
-  assert.equal(failedPhotoPath({body:null,deliver_after:'2026-12-01T09:00:00+09:00'}), '/teacher/photos');
-});
-
-test('실패 안내 문장은 서버 알림 본문과 맞아요', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('../../api/app/modules/photos/class_photos.py', import.meta.url), 'utf8');
-  assert.match(source, /월 \{taken_on\.day\}일 사진/);
+  const at = '2027-01-02T09:00:00+09:00';
+  assert.equal(failedPhotoPath({body:'어제 올린 12월 2일 사진',photo_date:'2026-12-02',deliver_after:at}), '/teacher/photos?date=2026-12-02');
+  assert.equal(failedPhotoPath({body:'1월 1일 사진 2장을 정리하지 못했어요.',photo_date:'2025-12-31',deliver_after:at}), '/teacher/photos?date=2025-12-31');
+  for (const photo_date of [undefined, null, '2027-01-03', '2026-02-30'])
+    assert.equal(failedPhotoPath({body:'11월 30일 사진 2장을 정리하지 못했어요.',photo_date,deliver_after:at}), '/teacher/photos');
 });
 
 test('v2 사진 실패 알림과 다른 알림의 이동 경로를 확인해요', async () => {
@@ -39,7 +35,7 @@ test('v2 사진 실패 알림과 다른 알림의 이동 경로를 확인해요'
     '@/v2/live/Icons': `export const Back=()=>null; export const Check=()=>null; export const Chev=()=>null; export const Pill=Chev;`,
     '@/v2/live/media': `export const ALLERGY_RE=/.^/; export const dayLong=()=>''; export const dayShort=()=>''; export const Face=()=>null; export const MealImg=()=>null; export const thisWeek=()=>({today:'2026-12-01'}); export const useAllergyNames=()=>({}); export const useClassId=()=>''; export const useKids=()=>({}); export const useMealPhotos=()=>({}); export const useWeekMenu=()=>({});`,
   });
-  assert.equal(notificationPath({kind:'class_photo_failed',body:'11월 30일 사진 2장을 정리하지 못했어요.',deliver_after:'2026-12-01T09:00:00+09:00'}), '/teacher/photos?date=2026-11-30');
+  assert.equal(notificationPath({kind:'class_photo_failed',photo_date:'2026-11-30',deliver_after:'2026-12-01T09:00:00+09:00'}), '/teacher/photos?date=2026-11-30');
   assert.equal(notificationPath({kind:'care_requested'}), '/teacher/care');
   assert.equal(notificationPath({kind:'cancelled'}), '/teacher/care');
   assert.equal(notificationPath({kind:'consultation_ending',request_id:'r1'}), '/teacher/consults/r1');

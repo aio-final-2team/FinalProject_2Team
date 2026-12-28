@@ -22,8 +22,8 @@ LOADING = "검토 상태를 확인하고 있어요"
 RELOAD = "검토 상태 다시 불러오기"
 
 
-def review(rid=RID, card=CARD, reason="H6 · uncertain", *, readonly=False):
-    return dict(id=rid, version=1, kind="consult_slots", reason=reason,
+def review(rid=RID, card=CARD, reason="H6 · uncertain", *, readonly=False, codes=("H6",), risk="uncertain"):
+    return dict(id=rid, version=1, kind="consult_slots", reason=reason, hold_codes=list(codes), risk_level=risk,
                 target=dict(card_id=card, work_type="consultation", source_kind="request", source_id=str(uuid4())),
                 allowed_actions=[] if readonly else ["confirm", "recheck"])
 
@@ -236,13 +236,14 @@ def test_consultation_links_and_title(scene):
     assert title != detail.get_by_role("heading").inner_text() and OTHER in link.get_attribute("href")
 
 
-@pytest.mark.parametrize(("reason", "label"), [
-    ("H6 · uncertain", REASON), ("H4 · 사진 공개 동의 확인 필요", "사진 공개 동의"),
-    ("H99 · [TEST] 내부 값", "선생님 확인이 필요해요"), ("[TEST] 임의 값", "선생님 확인이 필요해요"),
+@pytest.mark.parametrize(("reason", "codes", "label"), [
+    ("H6 · uncertain", ["H6"], REASON), ("H4 · 사진 공개 동의 확인 필요", ["H4"], "사진 공개 동의"),
+    ("[TEST] H5 검사 통과 후 멈춤", ["H2"], "AI가 작업을 마치지 못했어요"),
+    ("H99 · [TEST] 내부 값", ["H99"], "선생님 확인이 필요해요"), ("[TEST] 임의 값", [], "선생님 확인이 필요해요"),
 ])
-def test_review_reason_table(scene, reason, label):
+def test_review_reason_table(scene, reason, codes, label):
     page, start, reviews, *_ = scene
-    reviews.append(review(reason=reason))
+    reviews.append(review(reason=reason, codes=codes))
     start("teacher")
     for part in (page.get_by_role("article"), page.get_by_role("region", name="검토 목록")):
         message = part.inner_text()

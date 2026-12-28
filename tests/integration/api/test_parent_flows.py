@@ -61,7 +61,7 @@ def test_consultation_no_time_fits_sends_wish(tour, client, parent, teacher, con
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
-def test_complaint_answer_parent_confirms_and_writes_more(tour, client, parent, teacher, consultation_backend):
+def test_complaint_answer_parent_confirms_and_writes_more(tour, client, parent, teacher, consultation_backend, ai_draft):
     page, seen = tour
     rid, cid = make_card(client, parent, teacher)
     assert decision(client, teacher, cid).status_code == 200

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
+import { isOwnPost, useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -18,6 +18,7 @@ import { MeetupsV2 } from "./MeetupsV2";
 import PhotoZoom from "./PhotoZoom";
 import { PostActions } from "./PostActions";
 import { Ic } from "./ParentV2Layout";
+import { isTodayKST } from "../live/when";
 import { useChild, when } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
@@ -57,11 +58,11 @@ export default function FeedV2() {
   const room = child?.classroom_name ?? "우리 반";
   const name = child ? nameI(child.display_name) : "우리 아이";
   const myPhotos = (album.data ?? []).filter((p) => !p.media_type || p.media_type.startsWith("image/"));
-  const today = myPhotos.filter((p) => when(p.created_at).startsWith("오늘")).length;
+  const today = myPhotos.filter((p) => isTodayKST(p.created_at)).length;
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
     ? (hood.data?.items ?? []).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
-    : (posts.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: p.author_id === user?.id, who: p.author_id === user?.id ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
+    : (posts.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
   [tab, hood.data, posts.data, user?.id, room]);
   const q = tab === "neighborhood" ? hood : posts;
   /* 보고 있는 동안 새로 온 글만 위에서 들어온다. 칸을 처음 열 때 있던 글은 그대로 */
@@ -125,7 +126,7 @@ function OrgPost({ row }: { row: Row }) {
   return (
     <article className="ipost opost">
       <div className="ipost-h">
-        <span className="av sm c3" aria-hidden>{row.who === "나" ? "나" : "원"}</span>
+        <span className="av sm c3" aria-hidden>{row.mine ? "나" : "원"}</span>
         <div className="grow"><b>{row.who}</b><span>{when(row.at)}</span></div>
       </div>
       {text && <p className={`opost-t${more || !long ? "" : " clamp"}`}>{text}</p>}

@@ -18,7 +18,7 @@ import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
  * → 맨 아래 'AI가 바로 안내했어요'(끝남 탭 묶음). 알림장 확인은 알림장에만 둔다(12/28). 기한·보낸 분은 쓰지 않는다(12/18).
  * 데이터: GET /cards?filter=needs_review|in_progress|done (CardItem). 20건씩, 'N건 더 보기'.
  */
-type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_name?: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
+type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_id?: string | null; child_name?: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
 /* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
 /* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
 const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : i.status === "done" ? "마무리하기" : "답장 확인");
@@ -183,7 +183,7 @@ export default function InboxV2() {
             {goOn.length > 0 && (
               <section className="card rlist" aria-label="이어 갈 부탁이 남은 글">
                 {goOn.map((i) => (
-                  <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state={`${mixedNames(mixed.byCard.get(i.id))[0]} 이어 가기`} mine meta={`${who(i)} · ${kinds(i)}`} />
+                  <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={`${mixedNames(mixed.byCard.get(i.id))[0]} 이어 가기`} mine meta={`${who(i)} · ${kinds(i)}`} />
                 ))}
               </section>
             )}
@@ -213,7 +213,7 @@ export default function InboxV2() {
                 <p className="ihead">판단할 답장 {answers.length}</p>
                 <section className="card rlist">
                   {answers.map((i) => (
-                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state="판단 필요" mine
+                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state="판단 필요" mine
                       meta={`${who(i)} · ${kinds(i)}`} />
                   ))}
                 </section>
@@ -225,7 +225,7 @@ export default function InboxV2() {
                 <p className="ihead">보류한 글 {holds.length}</p>
                 <section className="card rlist">
                   {holds.map((i) => (
-                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state="보류"
+                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state="보류"
                       meta={`${who(i)} · ${kinds(i)}${i.hold_until ? ` · ${dayText(i.hold_until)}까지` : ""}`} />
                   ))}
                 </section>
@@ -236,7 +236,7 @@ export default function InboxV2() {
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
-                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state={moved(i) || (tab === "needs_review" && stuck.has(i.id) ? "다시 점검" : todo(i, tab))} mine={tab === "needs_review" && i.kind !== "director_report"}
+                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={moved(i) || (tab === "needs_review" && stuck.has(i.id) ? "다시 점검" : todo(i, tab))} mine={tab === "needs_review" && i.kind !== "director_report"}
                     meta={[own(i)?.who ?? `${who(i)} · ${kinds(i)}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")} />
                 ))}
               </section>
@@ -257,7 +257,7 @@ export default function InboxV2() {
               <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             {openAns && answered.map((r) => (
-              <ListRow key={r.id} to={`/teacher/inbox/ai/${r.id}`} name={r.child_name} title={r.title ?? "제목 없음"} state="안내함"
+              <ListRow key={r.id} to={`/teacher/inbox/ai/${r.id}`} name={r.child_name} childId={r.child_id} title={r.title ?? "제목 없음"} state="안내함"
                 meta={`${r.child_name ? `${r.child_name} 보호자` : "보호자"} · ${TYPE_LABEL[r.type] ?? "문의"}`} />
             ))}
           </section>
@@ -275,5 +275,5 @@ export default function InboxV2() {
 
 /** 빈 화면 공통(12/18 설계 7번): 온 캐릭터, 굵은 한 줄, 다음에 생길 일 한 줄 */
 export function Empty({ title, sub, mood }: { title: string; sub?: string; mood?: OnMood }) {
-  return <OnState mood={mood ?? (title.endsWith("못했어요") ? "error" : "empty")} title={title} sub={sub} />;
+  return <OnState mood={mood ?? "empty"} title={title} sub={sub} />;
 }

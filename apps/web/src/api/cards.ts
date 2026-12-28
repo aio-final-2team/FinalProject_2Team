@@ -20,7 +20,7 @@ export type CardItem = {
   classroom: { id: string; name: string } | null; assignee: Person | null;
   due_at: string | null; is_delayed: boolean; hold_until: string | null;
   /** 요청이 있는 카드에서만 온다. 서버가 아직 안 주면 없다 */
-  child_name?: string | null; requester_name?: string | null;
+  child_id?: string | null; child_name?: string | null; requester_name?: string | null;
   /** 슈퍼바이저 에이전트가 정한 요청 의도(알림 notice·부탁 ask). 투약·귀가는 늘 ask, 값이 없으면 표시 안 함 */
   intent?: RequestIntent | null;
 };
@@ -70,7 +70,7 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
   id: item.id, version: item.version, kind: item.kind, inboxFilter: filter, delayed: item.is_delayed,
   requestId: item.request_id ?? "-", type: requestType(item.request_type), status: statusFromItem(item, filter), risk: risk(item.risk_level),
   urgentReason: riskLabel(item.risk_category), ...cardHeading(item), guardianName: item.requester_name ?? "보호자",
-  className: item.classroom?.name ?? "", classroomId: item.classroom?.id, createdAt: item.due_at ?? new Date().toISOString(), dueAt: item.due_at ?? undefined, original: item.title, sources: [],
+  className: item.classroom?.name ?? "", classroomId: item.classroom?.id, createdAt: item.due_at ?? new Date().toISOString(), dueAt: item.due_at ?? undefined, original: "", sources: [],
   check: item.check ? { passed: item.check.passed, note: item.check.issue_count ? `확인 항목 ${item.check.issue_count}개` : undefined } : undefined,
   repeatCount: item.repeat_count ?? undefined, escalated: item.risk_level === "urgent" || item.kind === "director_report",
   assignee: item.assignee ? { id: item.assignee.id, name: item.assignee.display_name, role: item.assignee.role } : undefined,
@@ -84,7 +84,7 @@ const AGENT_NAME = new Map(Object.entries({ ...AGENT, document: AGENT.reply, cod
 /** 학부모가 하는 동작. 서버는 행위자 종류를 user로만 주어서, 동작으로 학부모와 교직원을 가른다 */
 const PARENT_ACTIONS = new Set(["created", "message_added", "cancelled", "care_updated", "parent_confirmed", "slots_chosen"]);
 const actorName = (actor: string, agent: string | null, action: string) =>
-  agent || actor === "agent" ? AGENT_NAME.get(agent ?? "") ?? "에이전트"
+  actor === "agent" ? AGENT_NAME.get(agent ?? "") ?? "에이전트"
     : actor === "user" ? (PARENT_ACTIONS.has(action) ? "학부모" : "교직원") : "시스템";
 /** 처리 이력의 action 코드를 교직원이 읽는 말로 바꾼다. 모르는 코드는 내부 용어를 그대로 보이지 않는다 */
 const ACTION_LABEL: Record<string, string> = { created: "접수", classified: "분류", assigned: "담당 배정", drafted: "초안 작성", checked: "검사", approved: "승인", sent: "보내기", rejected: "거절", dismissed: "거절", held: "보류", resumed: "재개", escalated: "원장 보고", completed: "처리 완료", risk_reclassified: "위험 분류 변경", message_added: "글 추가", cancelled: "취소", care_updated: "입력 수정", info_requested: "보호자에게 확인 요청", booked: "상담 확정", instructed: "원장 지시", returned: "다시 확인할 글로 돌림", parent_confirmed: "보호자가 답을 확인", out_of_scope_answered: "정해진 안내를 보냄", slot_conflict_reproposed: "겹친 시간을 빼고 다시 제안", slot_hold_expired: "고른 시간의 기한이 지남", tool_failed: "처리 중 오류", consultation_reminded: "상담 알림", consultation_delay_reported: "상담 늦어짐 알림", consultation_mode_changed: "상담 방식 바꿈" };
@@ -112,7 +112,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
   const req = data.request;
   const sources: Source[] = data.evidence.map((e) => ({ doc: e.document_title, where: e.location ?? "", effective: e.effective_from ?? "", old: !e.is_current }));
   const slots: Slot[] | undefined = data.parent_choices.length ? data.parent_choices.map((s) => ({ id: String(s.slot_id), at: formatPeriod(s.period), mode: data.requested_mode === "video" ? "화상" : "대면", picked: true })) : undefined;
-  const history: HistoryItem[] = data.timeline.map((e) => ({ at: e.created_at, who: actorName(e.actor_type, e.agent_name, e.action), what: actionLabel(e.action) }));
+  const history: HistoryItem[] = data.timeline.map((e) => ({ actorType: e.actor_type, at: e.created_at, who: actorName(e.actor_type, e.agent_name, e.action), what: actionLabel(e.action) }));
   const draft = typeof data.card.draft.text === "string" ? data.card.draft.text : undefined;
   return {
     id: data.card.id, version: data.card.version, kind: data.card.kind, requestId: req?.id ?? "-", sourceNote: req?.source_note ?? undefined, type: requestType(req?.type),
@@ -202,8 +202,6 @@ function issueText(i: unknown): string {
   return t && o.field ? `${o.field}: ${t}` : t;
 }
 
-/** 반려 이유 칩 → API 이유 코드 (문서 4.1). 칩에 없는 이유는 other + reason_text */
-const REASON_CODE: Record<string, string> = { "개인정보 요청": "privacy", "원 운영 범위 밖": "policy", "연장반 당번": "slot_unavailable" };
 type ActionResponse = { card?: { id?: string; status?: string; version?: number } };
 
 /** 카드 행동을 API 계약의 기능별 엔드포인트와 요청 본문으로 변환한다. */
@@ -230,7 +228,7 @@ export function useCardAction(id: string, _role: Role) {
       const decision = body.action === "approve_send" ? (body.draft ? "edit_approve" : "approve") : body.action === "reject" ? "dismiss" : body.action === "reject_time" ? "reject" : body.action;
       const payload: Record<string, unknown> = { version, decision };
       if (body.action === "approve_send" && body.draft) payload.edited_content = { text: body.draft };
-      if (body.action === "reject" || body.action === "reject_time") Object.assign(payload, { reason_code: REASON_CODE[body.reason] ?? "other", reason_text: body.reason });
+      if (body.action === "reject" || body.action === "reject_time") Object.assign(payload, { reason_code: body.reasonCode, reason_text: body.reason });
       if (body.action === "hold") Object.assign(payload, { reason_text: body.reason, hold_until: body.until });
       if (body.action === "complete" && body.reason) payload.reason_text = body.reason;
       return api<ActionResponse>(`/api/v1/cards/${id}/decisions`, { method: "POST", body: JSON.stringify(payload) });

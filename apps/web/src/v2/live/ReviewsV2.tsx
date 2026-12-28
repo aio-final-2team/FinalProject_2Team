@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import { useCardsOf, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
-import { original, reasonText } from "@/features/reviews/ReviewsPage";
+import { holdMessages, original, reasonText } from "@/features/reviews/ReviewsPage";
 import { MissingHint } from "@/features/notes/MissingFields";
 import { Chev } from "./Icons";
 import { LoadFail } from "./OnState";
@@ -31,9 +31,9 @@ export const heading = (r: StaffReview) => {
 export const reviewLine = (r: StaffReview, type?: string | null) => {
   /* 후속 요청을 만들 수 있다는 것은 글의 종류와 다른 부탁이 섞였다는 뜻이다(서버 followup_allowed) */
   if (r.allowed_actions.includes("create_followup")) return `${r.child_name || "보호자"} ${togetherLine(type, r.target.work_type)}`;
-  if (r.target.work_type === "daily_note" && /\bH5\b/.test(r.reason)) return "쓸 기록이 없어요";
-  const why = r.child_name ? "" : reasonText({ reason: r.reason }).split(". ")[0].replace(/\.$/, "");
-  return why && why !== "선생님 확인이 필요해요" ? why : `${heading(r).replace(" · ", " ")} 확인`;
+  if (r.target.work_type === "daily_note" && r.hold_codes?.includes("H5")) return "쓸 기록이 없어요";
+  const why = !r.child_name && holdMessages(r)[0];
+  return why ? why.replace(/\.$/, "") : `${heading(r).replace(" · ", " ")} 확인`;
 };
 const workLink = (r: StaffReview) => original("teacher", r)?.to ?? null;
 
