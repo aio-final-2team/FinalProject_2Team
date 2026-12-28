@@ -30,8 +30,8 @@ export type Card = {
   className: string;
   /** 카드 목록이 주는 반 id(원장이 반을 고를 때 쓴다) */
   classroomId?: string;
-  /** 목록 응답이 주는 담당자(상세 응답에는 없다) */
-  assignee?: { id: string; name: string };
+  /** 카드 목록·상세 응답이 주는 현재 담당자 */
+  assignee?: { id: string; name: string; role?: "teacher" | "director" };
   createdAt: string;
   /** 처리 기한. 서버가 정하지 않은 글은 비어 있다 */
   dueAt?: string;

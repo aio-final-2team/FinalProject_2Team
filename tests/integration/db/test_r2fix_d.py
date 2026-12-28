@@ -125,7 +125,7 @@ def test_recheck_replaces_gap_with_evidence(db_client, seeded_db, monkeypatch, o
 
 
 def test_director_instruction_opens_manual_reply(db_client, seeded_db):
-    rid, tasks = queued("[TEST] 원비 결제해 주세요")
+    rid, tasks = queued("[TEST] 다른 가정의 민원 내용을 알려 주세요?")
     anyio.run(tasks)
     report, = cards_of(seeded_db, rid)
     assert report["kind"] == "director_report"

@@ -234,7 +234,7 @@ export default function ThreadV2() {
   /* #773: 원비·환불처럼 원장님이 직접 답하는 글은 서버가 담당의 역할(assignee.role)로 알려 준다 */
   const directorOwns = !closed && !reported && !held && d.card.assignee?.role === "director";
   const handed = directorOwns || (!closed && !reported && !held && d.card.my_turn === false) ? d.card.assignee?.display_name ?? "다른 선생님" : "";
-    /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 버튼은 '확인을 기다리는 일'에만 있다 */
+  /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 버튼은 '확인을 기다리는 일'에만 있다 */
   const open = !closed && !reported && !held && !handed && choosing;
   /* 상담 시간은 지금 담당 선생님만, 보류가 풀린 뒤에만 확정할 수 있다(서버 규칙) */
   const notMine = open && mine.data === null;
@@ -434,8 +434,10 @@ export default function ThreadV2() {
           <p className="why" style={{ fontWeight: 700 }}>{told ? "답할 일이 없는 글이에요" : "원장님 확인을 기다리고 있어요"}</p>
         ) : held ? (
           <p className="why" style={{ fontWeight: 700 }}>원장님 지시를 기다리고 있어요</p>
+        ) : directorOwns ? (
+          <p className="why" style={{ fontWeight: 700 }}>원장님이 답하는 글이에요</p>
         ) : handed ? (
-          <p className="why" style={{ fontWeight: 700 }}>{directorOwns ? "원장님" : `${handed.replace(/ ?선생님$/, "")} 선생님`}이 답하는 글이에요</p>
+          <p className="why" style={{ fontWeight: 700 }}>{handed.replace(/ ?선생님$/, "")} 선생님이 답하는 글이에요</p>
         ) : judge ? (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <button type="button" className="btn" style={{ height: 52, fontSize: 17 }} disabled={busy} onClick={() => quick("reclassify", { risk_level: "normal", reason: "담임 판단" })}>일반으로</button>

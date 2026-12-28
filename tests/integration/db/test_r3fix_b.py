@@ -37,7 +37,7 @@ def read_as_plain(engine, rid, card_id):
 
 @pytest.mark.parametrize("initial,latest,count", [
     pytest.param(QUESTION, QUESTION, 2, id="teacher_escalate"),  # 보고했던 질문도 자기 카드로 남아요
-    pytest.param("[TEST] 원비 결제해 주세요?", "식단? 준비물?", 2, id="payment"),
+    pytest.param("[TEST] 다른 가정의 민원 내용을 알려 주세요?", "식단? 준비물?", 2, id="other_family"),
 ])
 def test_followup_after_report_allows_reply(db_client, seeded_db, design_a, evidence, initial, latest, count):
     upload("[TEST] 식단은 비빔밥, 준비물은 물통")
