@@ -1,0 +1,216 @@
+"""[TEST] 두 판에 같은 자료를 넣는다. DB·서버·발송이 필요 없다."""
+
+import argparse
+from collections import Counter, defaultdict
+from datetime import date
+from hashlib import sha256
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+from time import monotonic
+
+HERE = Path(__file__).resolve().parent
+
+
+def dumps(value):
+    return json.dumps(value, ensure_ascii=False, default=str)
+
+
+def checked_cases():
+    for line in (HERE / "FREEZE.sha256").read_text().splitlines():
+        digest, name = line.split()
+        if sha256((HERE / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"고정 파일이 달라요 {name}")
+    return json.loads((HERE / "cases.json").read_text())
+
+
+def prepare(folder, ref, cases):
+    """배포 이미지에 Node가 없어도 비교할 수 있게 웹 대역 출력과 원본 함수를 보관한다."""
+    folder.mkdir(parents=True, exist_ok=True)
+    commit = subprocess.check_output(["git", "rev-parse", "--verify", ref+"^{commit}"], text=True).strip()
+    for name, path in {"meals.ts": "apps/web/src/api/meals.ts", "media.tsx": "apps/web/src/v2/live/media.tsx",
+                       "old_note.py": "agents/graphs/daily_note.py",
+                       "old_allergy.py": "apps/api/app/modules/daily_notes/menu_allergy.py"}.items():
+        (folder / name).write_bytes(subprocess.check_output(["git", "show", commit+":"+path]))
+    data = [dict(id=c["id"], input=c["input"]) for c in cases if c["type"] == "menu"]
+    outputs = [subprocess.check_output(["node", "--no-warnings", str(HERE / "old_web.mjs"), str(folder)],
+                                       input=dumps(data), text=True) for _ in range(3)]
+    if len(set(outputs)) != 1:
+        raise ValueError("비교판의 웹 결과가 달라요")
+    (folder / "old_web.json").write_text(outputs[0])
+    (folder / "old_ref").write_text(commit)
+    (folder / "freeze").write_bytes((HERE / "FREEZE.sha256").read_bytes())
+    print("[TEST] Node parseMenu, weekMeals, useAllergyNames", len(data), "x 3", commit)
+
+
+def module(path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def old_read(c, old, note, web):
+    v = c["input"]
+    if c["type"] == "allergy":
+        food = ", ".join(v["dishes"])
+        guide = " ".join(chr(0x245f+int(k))+label for k, label in v["legend"].items())
+        meals = old.day_meals("| 날짜 | 점심 |\n|---|---|\n| 12/18 | "+food+" |\n"+guide, date(2026, 12, 18))
+        hits = old.matches([v["note"]], meals)
+        return dict(alert=bool(hits), hits=[h[1] for h in hits], manual=False)
+    out, lines = [], {}
+    if v["doc_type"] == "menu":
+        for stamp in sorted({r[0] for r in c["answer"]["rows"]+c["answer"]["missing"]}):
+            day = date.fromisoformat(stamp)
+            lines[stamp] = dict(pattern=note.menu_day(stamp), text=note.meal_text(v["body"], stamp))
+            for meal, name, nums in old.day_meals(v["body"], day):
+                out.append([stamp, meal, name, sorted(nums)])
+    legacy = web[c["id"]]
+    return dict(rows=out, note=lines, web=legacy, missing=[],
+                legend={str(ord(k)-0x245f): val for k, val in legacy["names"].items()})
+
+
+def new_read(c, stats, offline):
+    from app.modules.documents import menu_book, menu_check
+    from app.modules.daily_notes import menu_allergy
+
+    v = c["input"]
+    if c["type"] == "allergy":
+        pairs = [(item, name, [v["legend"].get(str(n), menu_book.DEFAULT_NAMES.get(n)) for n in nums])
+                 for item in v["items"] for name, nums in v["foods"]]
+        if offline:
+            return dict(alert=False, manual=True, hits=[], offline=True)
+        answers = menu_allergy.judge(pairs)
+        hits = sorted({p[1] for p, hit in zip(pairs, answers, strict=True) if hit})
+        return dict(alert=bool(hits), manual=False, hits=hits, decisions=list(zip(pairs, answers, strict=True)))
+    start = date.fromisoformat(v["from"])
+    if offline:
+        data, _ = menu_check.source(v["title"], start, [(0, v["body"])])
+        stats.update(parts=len(list(menu_check.batches(data))), lines=len(data["lines"]),
+                     chars=sum(len(s) for _, s in data["lines"]))
+        return dict(rows=[], missing=[], legend={}, offline=True)
+    rows = menu_check.extract(v["title"], start, [(0, v["body"])], stats=stats)
+    guide = next((r["legend"] for r in rows if r["day"] is None), {})
+    for r in rows:
+        r.update(scoped=False, title=v["title"], document_id=1, effective_from=start, effective_to=None)
+    out = []
+    for day in sorted({r["day"] for r in rows if r["day"]}):
+        meals, _ = menu_book.select_day(rows, day)
+        out.extend([day.isoformat(), m["meal"], d["name"], d["numbers"]] for m in meals for d in m["dishes"])
+    return dict(rows=out, legend=guide, missing=[[str(r["day"]), r["meal"]] for r in rows if r["status"]=="unread"],
+                statuses=[r["status"] for r in rows], raw=rows)
+
+
+def score(c, result):
+    answer = c["answer"]
+    counters = Counter()
+    if c["type"] == "allergy":
+        expected = {name for (name, _), dish in zip(c["input"]["foods"], c["input"]["dishes"], strict=True)
+                    if dish in answer["targets"]}
+        got = set(result["hits"])
+        missed = expected - got
+        counters["manual"] = int(result["manual"])
+        counters["missed_allergy"] = int(bool(missed) and not result["manual"])
+        counters["wrong_alert"] = int(bool(got - expected))
+        counters["direct_no"] = int(answer["direct"] and any(
+            p[1] in expected and not hit and (p[0] in p[1] or p[0] in p[2]) for p,hit in result.get("decisions",[])))
+        counters["correct"] = int(expected == got and not result["manual"])
+        return counters
+    def row(d, m, name, nums):
+        return d, "".join(m.split()), "".join(name.split()), tuple(sorted(nums))
+    gold = Counter(row(d,m,n,nums) for (d,m,_), items in zip(answer["rows"], answer["items"], strict=True)
+                   for n,nums in items)
+    got = Counter(row(*x) for x in result["rows"])
+    for i, key in enumerate(("date", "meal", "food"), 1):
+        expected = Counter(x[:i] for x in gold.elements())
+        found = Counter(x[:i] for x in got.elements())
+        if i < 3:
+            expected, found = Counter(set(expected)), Counter(set(found))
+        counters[key+"_missing"] = sum((expected-found).values())
+        counters[key+"_extra"] = sum((found-expected).values())
+    absent, extra = gold-got, got-gold
+    counters["wrong_pair"] = sum(n for (d,m,food,_),n in extra.items()
+                                 if any(name == food and (d,m)!=(x,y) for x,y,name,_ in absent))
+    counters["marks_missing"] = sum(len(nums)*n for (*_,nums),n in absent.items())
+    counters["marks_extra"] = sum(len(nums)*n for (*_,nums),n in extra.items())
+    counters["wrong_legend"] = sum(answer["legend"].get(k) != val for k,val in result["legend"].items())
+    counters["legend_missing"] = len(answer["legend"].keys()-result["legend"].keys())
+    counters["unread_days"] = len({x[0] for x in absent})
+    missing = {(d,m) for d,m,_ in answer["missing"]}
+    outstanding = {tuple(pair) for pair in result["missing"]}
+    counters["unreported_gap"] = len(missing-outstanding)
+    counters["unexpected_task"] = int(not gold and not missing and not answer["legend"] and bool(outstanding))
+    counters["wrong_answer"] = int(bool(extra or counters["wrong_legend"]))
+    counters["correct"] = int(gold == got and result["legend"] == answer["legend"] and not missing-outstanding
+                               and not counters["unexpected_task"] and not result.get("error"))
+    return counters
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--old", type=Path, required=True)
+    parser.add_argument("--prepare-old", metavar="GIT_REF")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--new-ref")
+    parser.add_argument("--ids", nargs="+")
+    parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--offline", action="store_true")
+    args = parser.parse_args()
+    cases = checked_cases()
+    if args.prepare_old:
+        return prepare(args.old, args.prepare_old, cases)
+    if not args.out or not args.new_ref or args.rounds < 1 or args.out.resolve().is_relative_to("/dev"):
+        parser.error("--new-ref와 새 출력 파일 --out 및 양수 횟수가 필요해요.")
+    if (args.old / "freeze").read_bytes() != (HERE / "FREEZE.sha256").read_bytes():
+        parser.error("비교 자료와 고정 문항 해시가 달라요.")
+    if args.ids:
+        cases = [c for c in cases if c["id"] in args.ids]
+        if len(cases) != len(set(args.ids)):
+            parser.error("문항 번호 확인")
+    from app.core import ai_runs
+    from agents.llm import model_name
+    ai_runs.record = lambda **kwargs: None
+    old = module(args.old / "old_allergy.py")
+    note = module(args.old / "old_note.py")
+    web = json.loads((args.old / "old_web.json").read_text())
+    summary, variants = defaultdict(Counter), defaultdict(set)
+    header = dict(freeze=(HERE / "FREEZE.sha256").read_text(), old=(args.old / "old_ref").read_text(),
+                  new=args.new_ref, models=[model_name(s) for s in ("DOCUMENT","CHECKER")],
+                  offline=args.offline, cases=len(cases), rounds=args.rounds)
+    with args.out.open("x") as file:
+        file.write('{"meta":'+dumps(header)+',"observations":[')
+        first = True
+        for i,c in enumerate(cases):
+            for repeat in range(args.rounds):
+                for version in (("old","new") if (i+repeat)%2==0 else ("new","old")):
+                    stats, started = {}, monotonic()
+                    try:
+                        result = old_read(c, old, note, web) if version=="old" else new_read(c, stats, args.offline)
+                    except Exception as error:
+                        if version=="old" or args.offline or isinstance(error,(ImportError,NameError,AttributeError)):
+                            raise
+                        result = dict(rows=[], missing=[["None",""]], legend={}, hits=[], manual=True,
+                                      error=type(error).__name__)
+                    stats["elapsed"] = round(monotonic()-started,3)
+                    stats["limit"] = int(stats.get("chars",0)>48000 or stats.get("lines",0)>1500
+                                         or any(t>=45 for t in stats.get("seconds",[])))
+                    metrics = {} if args.offline else score(c, result)
+                    for group in ("all",c["type"],c["type"]+"/"+c["group"]):
+                        summary[version+"/"+group].update(dict(metrics, observations=1, limit=stats["limit"],
+                                                               errors=int("error" in result)))
+                    variants[version,c["id"]].add(dumps([result.get(k) for k in ("rows","legend","missing","hits","error")]))
+                    item = dict(id=c["id"], group=c["group"], version=version, repeat=repeat+1,
+                                stats=stats, metrics=metrics, output=result)
+                    file.write(("" if first else ",")+"\n"+dumps(item))
+                    first = False
+                    file.flush()
+        unstable = [list(k) for k,v in variants.items() if len(v)>1]
+        file.write('],"unstable":'+dumps(unstable)+',"summary":'+dumps(summary)+'}\n')
+    print("[TEST]", dumps(header), dumps(summary["new/all"]))
+
+
+if __name__ == "__main__":
+    main()
