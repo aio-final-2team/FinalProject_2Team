@@ -13,9 +13,9 @@ import { COMMON_KEYS } from "./SentNotesV2";
 /**
  * 오늘 알림장 · ④ 확인(v2, 캔버스 V2T07Check). 12/18 설계 5·6번.
  * 데이터: GET /daily-notes?date&classroom_id (status needs_check, open_checks[], content.items[] NoteLine).
- * 확인할 아이는 접힌 목록에서 골라 펼친다.
+ * 모든 아이의 초안을 접힌 목록에서 골라 읽고 확인한다.
  * 처리: PATCH /daily-notes/{id} — 그대로 확정(resolved_checks + confirm) 또는 고친 문장(content)으로 확정.
- * 모두 끝나면 공통 알림장 미리보기와 발송 버튼을 보여 준다.
+ * 모두 선생님이 확인하면 반 전체 미리보기와 일괄 발송 버튼을 보여 준다.
  */
 type Check = { id: string; item_key?: string; kind?: string; problem: string; action?: string | null; sentence?: string | null; request_id?: string | null };
 type Note = Omit<TodayNote, "open_checks"> & { open_checks: Check[] };
@@ -40,18 +40,10 @@ export default function NoteCheckV2() {
   const queryKey = notesQueryOptions(cls, today).queryKey;
   if (!q.isError && notes.length === 0) return <Navigate to="/teacher/notes" replace />;
   if (notes.some((n) => n.status === "sent")) return <Navigate to="/teacher/notes/sent" replace />;
-  const left = notes.filter((n) => n.status === "needs_check" && n.open_checks.length > 0);
+  const left = notes.filter((n) => n.status !== "ready");
   const cur = left.find((n) => n.id === pick);
   const recorded = notes.filter((n) => n.content.items.some((line) => line.key === "child")).length;
-  const commonOnly = notes.filter((n) =>
-    (n.status === "draft" || n.status === "ready") && n.open_checks.length === 0 &&
-    n.content.items.every((line) => COMMON_KEYS.includes(line.key))
-  ).length;
-  const results = [
-    { label: "검사 통과", count: notes.length - left.length - commonOnly },
-    { label: "먼저 확인", count: left.length },
-    { label: "반 활동만", count: commonOnly },
-  ];
+  const commonOnly = notes.filter((n) => n.content.items.every((line) => COMMON_KEYS.includes(line.key))).length;
   const kid = (id: string) => kids.data?.find((k) => k.id === id);
   /* 알림장 저장은 그대로 두고, 기록이 실패하면 알려서 다시 남기게 한다 */
   const keepRecord = async (r: { childId: string; body: string }) => {
@@ -176,20 +168,13 @@ export default function NoteCheckV2() {
         {q.isError && <LoadFail title="알림장을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {left.length > 0 && (
           <>
-            <h2 className="gt">먼저 확인할 아이 <span className="s-now num">{left.length}명</span></h2>
+            <h2 className="gt">확인할 알림장 <span className="s-now num">{left.length}명</span></h2>
             <section className="card" aria-labelledby="note-preparation-results">
               <h3 id="note-preparation-results" className="hl">초안 준비 결과</h3>
               <p className="cap" style={{ fontSize: 14, lineHeight: 1.5 }}>
-                {recorded ? `아이별 기록을 ${recorded}명 알림장에 반영했어요.` : "아이별 관찰 기록을 반영한 초안이 없어요."} {AGENT.checker}가 확인이 필요한 문장을 골랐어요.
+                {recorded ? `아이별 기록을 ${recorded}명 알림장에 반영했어요.` : "아이별 관찰 기록을 반영한 초안이 없어요."} {commonOnly ? `${commonOnly}명은 반 공통 내용만 있어요. ` : ""}아이별 내용을 모두 읽고 확인해 주세요.
               </p>
-              <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
-                {results.map(({ label, count }) => (
-                  <div key={label} style={{ padding: "10px 4px", borderRadius: 10, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", textAlign: "center" }}>
-                    <dt className="cap">{label}</dt>
-                    <dd className="hl dp num" style={{ margin: "3px 0 0", fontSize: 20 }}>{count}명</dd>
-                  </div>
-                ))}
-              </dl>
+              <p className="cap num">확인 완료 {notes.length - left.length}명 · 남음 {left.length}명</p>
             </section>
             <section className="card flush" aria-label="아이별 확인 사유"><div className="list">
               {left.map((n) => (
@@ -201,12 +186,12 @@ export default function NoteCheckV2() {
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         <span className="t">{kid(n.child_id)?.display_name ?? "아이"}</span>
                         {/* 투약·귀가 확인은 시스템이 보호자 요청으로 만든 것이라 체크 에이전트로 부르지 않는다 */}
-                        {n.open_checks[0].item_key === "medication" || n.open_checks[0].item_key === "pickup"
+                        {n.open_checks[0]?.item_key === "medication" || n.open_checks[0]?.item_key === "pickup"
                           ? <span className="chip">{n.open_checks[0].item_key === "pickup" ? "하원 요청" : "투약 요청"}</span>
-                          : <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />{AGENT.checker}</span>}
+                          : n.open_checks.length > 0 ? <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />{AGENT.checker}</span> : <span className="chip">초안</span>}
                       </div>
                       <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>
-                        {n.open_checks[0].problem}{n.open_checks.length > 1 && <span className="cap"> 외 {n.open_checks.length - 1}건</span>}
+                        {n.open_checks[0]?.problem ?? "내용을 읽고 확인해 주세요."}{n.open_checks.length > 1 && <span className="cap"> 외 {n.open_checks.length - 1}건</span>}
                       </p>
                     </div>
                     <span className="row s-now" style={{ flexShrink: 0, gap: 3, fontSize: 13 }}>
@@ -220,7 +205,7 @@ export default function NoteCheckV2() {
             </div></section>
           </>
         )}
-        {ready && <p className="cap num" role="status" style={{ fontWeight: 700, padding: "0 4px" }}>{AGENT.checker}가 {total}명 초안을 모두 확인했어요.</p>}
+        {ready && <p className="cap num" role="status" style={{ fontWeight: 700, padding: "0 4px" }}>선생님이 {total}명 알림장을 모두 확인했어요.</p>}
         {ready && <SendPreview notes={q.data ?? []} />}
       </main>
     </>

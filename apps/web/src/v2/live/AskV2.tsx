@@ -23,7 +23,20 @@ type Task = "today" | "left" | "notes" | "consult";
 type Turn = { id: number; q: string; log?: string; tasks?: Task[]; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean };
 type CardItem = { id: string; kind: string; request_type?: string | null; child_name?: string | null; title: string; is_urgent?: boolean };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
-type Note = { id: string; child_id: string; status: string; version: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
+type Note = { id: string; child_id: string; status: string; version?: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
+type NotePage = { items: Note[]; total: number; page: number; size: number };
+const loadNotes = async (cls: string, today: string) => {
+  const path = `/api/v1/daily-notes?date=${today}&classroom_id=${cls}&size=100`;
+  const first = await api<NotePage>(`${path}&page=1`);
+  const notes = [...first.items];
+  for (let page = 2; notes.length < first.total; page++) {
+    const next = await api<NotePage>(`${path}&page=${page}`);
+    if (next.total !== first.total || next.page !== page || !next.items.length) throw new Error("알림장 목록을 모두 불러오지 못했어요.");
+    notes.push(...next.items);
+  }
+  if (notes.length !== first.total || new Set(notes.map((n) => n.id)).size !== notes.length) throw new Error("알림장 목록이 바뀌었어요.");
+  return notes;
+};
 type Cal = { date: string; title: string; conflict?: boolean };
 type Mood = "idle" | "think" | "talk" | "happy";
 
@@ -64,7 +77,7 @@ function useToday(tasks: Task[]) {
   const cls = useClassId();
   const { today } = thisWeek();
   const cards = useQuery({ enabled: tasks.some((t) => t === "left" || t === "consult"), queryKey: ["ask-cards"], queryFn: () => api<{ items: CardItem[] }>("/api/v1/cards?filter=needs_review&size=100").then((r) => r.items) });
-  const notes = useQuery({ enabled: tasks.includes("notes"), queryKey: ["ask-notes", cls, today], queryFn: () => api<{ items: Note[] }>(`/api/v1/daily-notes?date=${today}&classroom_id=${cls}&size=100`).then((r) => r.items) });
+  const notes = useQuery({ enabled: tasks.includes("notes"), queryKey: ["ask-notes", cls, today], queryFn: () => loadNotes(cls, today) });
   const cal = useQuery({ enabled: tasks.includes("today"), queryKey: ["ask-cal", today], queryFn: () => api<{ items: Cal[] }>(`/api/v1/calendar?from=${today}&to=${today}`).then((r) => r.items) });
   return { cards, notes, cal };
 }
@@ -468,8 +481,9 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
   const [editValues, setEditValues] = useState<string[]>([]);
   const name = (id: string) => kids.data?.find((k) => k.id === id)?.display_name ?? "아이";
   const all = notes.data ?? [];
-  const check = all.filter((n) => n.status === "needs_check" && n.open_checks.length);
+  const check = all.filter((n) => n.status !== "ready" && n.status !== "sent");
   const ready = all.filter((n) => n.status === "ready").length;
+  const allReady = all.length > 0 && ready === all.length;
   const refresh = () => qc.invalidateQueries();
   const fix = async (n: Note, edited?: string[]) => {
     setBusy(n.id); setErr("");
@@ -484,22 +498,29 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
   const send = async () => {
     setBusy("send"); setErr("");
     try {
+      const latest = await loadNotes(cls, today);
+      const seen = new Map(all.map((n) => [n.id, n.version]));
+      if (latest.length !== all.length || latest.some((n) => !seen.has(n.id) || seen.get(n.id) !== n.version || n.status !== "ready" || n.open_checks.length)) {
+        throw new Error("알림장이 바뀌었거나 확인하지 않은 초안이 있어요. 모두 확인한 뒤 다시 보내 주세요.");
+      }
       const r = await api<{ sent_count: number }>("/api/v1/daily-notes/send", { method: "POST", body: JSON.stringify({ classroom_id: cls, note_date: today }) });
+      if (!r.sent_count) throw new Error("보낸 알림장이 없어요. 최신 상태를 확인해 주세요.");
       await refresh();
       setAsk(false);
       onDone(`알림장 ${r.sent_count}명을 보냈어요.`, true);
-    } catch (e) { setErr(stale(e, refresh) ?? "보내지 못했어요. 다시 눌러 주세요."); } finally { setBusy(""); }
+    } catch (e) { setErr(stale(e, refresh) ?? (e instanceof Error && !(e instanceof ApiError) ? e.message : "보내지 못했어요. 다시 눌러 주세요.")); } finally { setBusy(""); }
   };
   if (notes.isLoading) return <p className="fn">알림장을 불러오고 있어요…</p>;
   if (notes.isError) return <LoadFailLine text="알림장을 불러오지 못했어요" onRetry={() => void notes.refetch()} />;
   return (
     <>
-      <p className="fn">{check.length ? `${check.length}명은 확인이 필요해요. 확인이 끝나면 아래에서 보낼 수 있어요.` : ready ? `${ready}명 알림장을 보낼 준비가 됐어요.` : "확인할 알림장이 없어요."}</p>
+      <p className="fn">{check.length ? `${check.length}명의 초안과 내용을 확인해 주세요. 모두 확인하면 반 전체에 보낼 수 있어요.` : allReady ? `${ready}명 알림장을 모두 확인했어요.` : "확인할 알림장이 없어요."}</p>
       {check.map((n) => {
         const c = n.open_checks[0]; /* 확인을 누르면 이 아이 것이 모두 끝나므로 확인할 것을 모두 보인다 */
         return (
           <section key={n.id} className="card in" style={{ gap: 8, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
             <b style={{ fontSize: 15 }}>{name(n.child_id)}</b>
+            {!editing && n.content?.items.map((line, i) => <p key={`${line.key}${i}`} style={{ fontSize: 14, lineHeight: 1.5 }}><b>{line.label}</b> {line.value}</p>)}
             {n.open_checks.map((x) => (
               <Fragment key={x.id}>
                 <p style={{ fontSize: 14, lineHeight: 1.5 }}>{x.problem}</p>
@@ -518,22 +539,22 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
             ) : (
               <div className="row" style={{ gap: 6 }}>
                 <button type="button" className="btn gray f1" style={{ ...sm, background: "var(--card)" }} disabled={!!busy} onClick={() => { if (!n.content?.items.length) { setErr("알림장 본문을 불러오지 못해 고칠 수 없어요."); return; } setErr(""); setEditing(n.id); setEditValues(n.content.items.map((line) => line.value)); }}>직접 고치기</button>
-                <button type="button" className="btn pri" style={{ ...sm, flex: 2 }} disabled={!!busy} onClick={() => fix(n)}>{busy === n.id ? "저장하고 있어요" : c.action ?? "확인했어요"}</button>
+                <button type="button" className="btn pri" style={{ ...sm, flex: 2 }} disabled={!!busy || !n.content?.items.length} onClick={() => fix(n)}>{busy === n.id ? "저장하고 있어요" : c?.action ?? "확인했어요"}</button>
               </div>
             )}
           </section>
         );
       })}
-      {ready > 0 && !check.length && (ask ? (
+      {allReady && (ask ? (
         <div className="card in" style={{ gap: 8, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
-          <p style={{ fontSize: 15, fontWeight: 700 }}>{ready}명에게 알림장을 보낼까요?</p>
+          <p style={{ fontSize: 15, fontWeight: 700 }}>확인한 {ready}명의 알림장을 반 전체에 보낼까요?</p>
           <p className="fn">보낸 뒤에는 보호자 앱에 바로 보여요.</p>
           <div className="row" style={{ gap: 6 }}>
             <button type="button" className="btn gray f1" style={{ ...sm, background: "var(--card)" }} onClick={() => setAsk(false)}>취소</button>
             <button type="button" className="btn pri" style={{ ...sm, flex: 2 }} disabled={!!busy} onClick={send}>{busy === "send" ? "보내고 있어요" : "보내기"}</button>
           </div>
         </div>
-      ) : <button type="button" className="btn pri" style={{ height: 48 }} onClick={() => setAsk(true)}>알림장 {ready}명 보내기</button>)}
+      ) : <button type="button" className="btn pri" style={{ height: 48 }} onClick={() => setAsk(true)}>알림장 {ready}명 일괄 발송</button>)}
       {err && <Fail>{err}</Fail>}
     </>
   );

@@ -429,31 +429,23 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
     },
   });
   const [ask, setAsk] = useState<TodayNote[] | null>(null);
-  /* 서버는 아직 보내지 않은 것만 보낸다(daily_notes.send). 이번에 나갈 수도 그렇게 센다 */
-  const left = notes.filter((n) => n.status !== "sent").length;
+  const count = notes.length;
   const send = useMutation({
     onMutate: () => setErr(""),
     /* seen: 확인 창을 열 때 본 알림장. 창을 연 사이 바뀌었으면 보내지 않는다 */
     mutationFn: async (seen: TodayNote[]) => {
-      // 검사에 통과한 draft도 서버에서 ready로 확인한 뒤에만 보낼 수 있다.
       const latest = await fetchNotes(cls, today);
       const previewedVersions = new Map(seen.map((n) => [n.id, n.version]));
       if (latest.length !== seen.length || latest.some((n) =>
-        previewedVersions.get(n.id) !== n.version || n.open_checks.length > 0 || n.status === "needs_check"
+        !previewedVersions.has(n.id) || previewedVersions.get(n.id) !== n.version || n.open_checks.length > 0 || n.status !== "ready"
       )) {
-        throw new Error("알림장이 바뀌었어요. 최신 내용을 확인하고 다시 보내 주세요.");
-      }
-      for (const note of latest.filter((n) => n.status === "draft")) {
-        await api(`/api/v1/daily-notes/${note.id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ version: note.version, confirm: true }),
-        });
+        throw new Error("알림장이 바뀌었거나 확인하지 않은 초안이 있어요. 모두 확인한 뒤 다시 보내 주세요.");
       }
       const result = await api<{ sent_count: number }>("/api/v1/daily-notes/send", {
         method: "POST",
         body: JSON.stringify({ classroom_id: cls, note_date: today }),
       });
-      if (!result.sent_count && latest.some((n) => n.status !== "sent")) throw new Error("이번에 보낸 알림장이 없어요. 최신 상태를 확인해 주세요.");
+      if (!result.sent_count) throw new Error("보낸 알림장이 없어요. 최신 상태를 확인해 주세요.");
       return result.sent_count;
     },
     onSuccess: (sentCount) => {
@@ -520,8 +512,8 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
       </details>
       {editErr && <Fail>{editErr}</Fail>}
       <div className="bbar">
-        <button type="button" className="b1" disabled={send.isPending || !!editing || !left} onClick={() => { setErr(""); setAsk(notes); }}>
-          {send.isPending ? "보내는 중" : left ? `${left}명에게 보내기` : "모두 보냈어요"}
+        <button type="button" className="b1" disabled={send.isPending || !!editing || !count || notes.some((n) => n.status !== "ready")} onClick={() => { setErr(""); setAsk(notes); }}>
+          {send.isPending ? "보내는 중" : `${count}명에게 일괄 발송`}
         </button>
         {err && <Fail>{err}</Fail>}
       </div>
@@ -532,10 +524,10 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
 
 /** 보내기 전 확인. 여러 가정에 나가고 거둘 수 없어서 한 번 더 묻는다(#740) */
 function SendAsk({ notes, busy, onClose, onSend }: { notes: TodayNote[]; busy: boolean; onClose: () => void; onSend: () => void }) {
-  const left = notes.filter((n) => n.status !== "sent").length;
+  const count = notes.length;
   return (
     <Sheet label="알림장 보내기 확인" onClose={onClose}>
-      <p className="hl dp num" style={{ fontSize: 19, lineHeight: "26px" }}>아이 {left}명의 알림장을 보낼까요?</p>
+      <p className="hl dp num" style={{ fontSize: 19, lineHeight: "26px" }}>확인한 아이 {count}명의 알림장을 반 전체에 보낼까요?</p>
       <p className="fn">보낸 알림장은 거둘 수 없어요. 고칠 내용이 있으면 보낸 뒤에 정정할 수 있어요.</p>
       <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={onClose}>취소</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={onSend}>{busy ? "보내는 중" : "보내기"}</button></div>
     </Sheet>
