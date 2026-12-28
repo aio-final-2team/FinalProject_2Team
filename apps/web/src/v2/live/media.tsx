@@ -1,34 +1,17 @@
 import { useSheetDrag } from "./useSheetDrag";
 import { useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { useDocuments, type Doc } from "@/api/documents";
 import { usePhotoUrl } from "@/api/feed";
-import { weekMeals } from "@/api/meals";
+import { useMeals } from "@/api/meals";
 import type { MealPhoto } from "@/api/mealPhotos";
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useSession } from "@/app/session";
 import { useSheetBack } from "@/components/useSheetBack";
 import { OnState } from "./OnState";
 
-/**
- * v2 화면이 쓰는 사진·식단 연결부. 팀 서버 API 그대로 부른다:
- * 식단표 = 자료(API 29) 본문 표, 급식 참고 사진 = API 76(목록)·77(파일), 아이 사진 = 아이 정보의 profile_photo(API 75).
- * 12/21 목데이터를 지우고 팀 서버 응답을 그대로 쓴다(Docker 빌드가 apps/web 밖 시드 파일을 읽지 못해서).
- */
-export function useWeekMenu(from: string, to: string) {
-  const docs = useDocuments(true);
-  const picked = (docs.data ?? []).filter((d) => d.doc_type === "menu" && d.status === "active" && d.effective_from <= to && (!d.effective_to || d.effective_to >= from));
-  const details = useQueries({
-    queries: picked.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${d.id}`).then((r) => r.document), staleTime: 5 * 60_000 })),
-  });
-  return {
-    data: weekMeals(details.flatMap((q) => q.data ? [q.data] : []), from, to),
-    isLoading: docs.isLoading || details.some((q) => q.isLoading),
-    isError: docs.isError || details.some((q) => q.isError),
-    refetch: () => Promise.all([docs.refetch(), ...details.filter((q) => q.isError).map((q) => q.refetch())]),
-  };
-}
+/** 식단은 날짜별 장부, 급식 사진은 기존 사진 API에서 받아요. */
+export const useWeekMenu = useMeals;
 
 export const useMealPhotos = (from: string, to: string) =>
   useQuery({ queryKey: ["meal-photos", from, to], queryFn: () => api<{ items: MealPhoto[] }>(`/api/v1/meal-photos?from=${from}&to=${to}`).then((r) => r.items), staleTime: 60 * 60_000 });
@@ -81,17 +64,6 @@ export function useKidPhotos() {
   const q = useKids();
   return (name: string) => q.data?.find((k) => k.display_name === name)?.profile_photo;
 }
-
-/** 알레르기 번호 풀이: 식단 안내 자료(MN-ALLERGY)의 "①난류 ②우유 …" 줄을 읽는다 */
-export function useAllergyNames() {
-  const docs = useDocuments();
-  const doc = (docs.data ?? []).find((d) => d.doc_type === "menu" && d.title.includes("알레르기"));
-  const q = useQuery({ queryKey: ["document", doc?.id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${doc!.id}`).then((r) => r.document), enabled: !!doc, staleTime: 60 * 60_000 });
-  const map: Record<string, string> = {};
-  for (const c of q.data?.chunks ?? []) for (const m of c.content.matchAll(/([\u2460-\u2473])\s*([^\s\u2460-\u2473,·]+)/g)) map[m[1]] = m[2];
-  return map;
-}
-export const ALLERGY_RE = /[\u2460-\u2473]/g;
 
 /** 오늘(한국 시간)과 이번 주 월~금 */
 export function thisWeek() {
