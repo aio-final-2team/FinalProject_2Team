@@ -3,7 +3,7 @@ import { setTheme, useTheme } from "@/app/theme";
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDocument } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
 import { useSession } from "@/app/session";
@@ -38,6 +38,7 @@ export function AllV2() {
       { name: "원", rows: [
         { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "선생님이 확인한 원 일정" },
         { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
+        { to: "/parent/all/docs", ic: "news", t: "가정통신문·식단표", d: "원에서 보낸 안내문과 식단" },
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "내 AI 기억", d: "유치온 친구가 기억하는 내용" },
@@ -211,15 +212,16 @@ export function ScheduleV2() {
 export function NoticeV2() {
   const { id } = useParams();
   const q = useDocument(id);
+  const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "목록" } : { to: "/parent/schedule", label: "원 일정" };
   const d = q.data;
   return (
     <>
-      <BackTop to="/parent/schedule" label="원 일정" title={d?.title ?? "통신문"} />
+      <BackTop {...back} title={d?.title ?? "통신문"} />
       <main className="body">
         {q.isPending ? <div className="skel" /> : q.isError || !d ? (
           <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
         ) : (
-          <section className="card" style={{ display: "grid", gap: 12, padding: 16 }}>
+          <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
             <h2 className="sec" style={{ margin: 0 }}>{d.title}</h2>
             {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={c.content} />)}
           </section>
