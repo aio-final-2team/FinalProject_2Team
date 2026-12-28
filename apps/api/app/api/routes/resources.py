@@ -12,7 +12,8 @@ from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionRes
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
-                                  MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse, MenuConfirmation)
+                                  MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse,
+                                  MealDays, MenuConfirmation, MenuReviewResponse)
 from app.api.schemas.base import NulFreeString
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
@@ -228,7 +229,7 @@ def rename_document(document_id: UUID, body: DocumentPatchIn,
     return {"document": backend.documents.view(backend.documents.rename(user, document_id, body.display_title))}
 
 
-@router.get("/meals", responses=errors(401, 403, 404, 422), summary="기간별 식단과 확인할 끼니")
+@router.get("/meals", response_model=MealDays, response_model_exclude_unset=True, responses=errors(401, 403, 404, 422), summary="기간별 식단과 확인할 끼니")
 def meals(date_from: Date = Query(alias="from"), date_to: Date = Query(alias="to"),
           child_id: UUID | None = None, classroom_id: UUID | None = None,
           user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
@@ -238,7 +239,8 @@ def meals(date_from: Date = Query(alias="from"), date_to: Date = Query(alias="to
     return listing(user, date_from, date_to, child_id, classroom_id)
 
 
-@router.put("/documents/{document_id}/menu", responses=errors(401, 403, 404, 409, 422), summary="식단 원문 대조와 확인")
+@router.put("/documents/{document_id}/menu", response_model=MenuReviewResponse,
+            responses=errors(401, 403, 404, 409, 422), summary="식단 원문 대조와 확인")
 def confirm_menu(document_id: UUID, body: MenuConfirmation,
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
     if config.settings.data_backend == "mock":

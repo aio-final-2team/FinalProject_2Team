@@ -29,7 +29,7 @@ def enqueue(conn, org, doc):
 
 def materials(conn, org, doc):
     row = conn.execute(text("""
-        SELECT title,coalesce(effective_from,(created_at AT TIME ZONE 'Asia/Seoul')::date) AS start
+        SELECT coalesce(display_title,title) AS title,coalesce(effective_from,(created_at AT TIME ZONE 'Asia/Seoul')::date) AS start
         FROM documents WHERE org_id=:org AND id=:doc AND status IN ('active','conflict_pending')
           AND ingest_status='succeeded' AND source IN ('uploaded','virtual')
     """), dict(org=org, doc=doc)).mappings().one_or_none()

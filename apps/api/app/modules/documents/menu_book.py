@@ -20,7 +20,7 @@ USABLE = ("pending", "confirmed")
 
 def fetch(conn, org, room, first, last, *, staff=False):
     return conn.execute(text("""
-        SELECT b.*,d.title,d.effective_from,d.effective_to,
+        SELECT b.*,coalesce(d.display_title,d.title) AS title,d.effective_from,d.effective_to,
                EXISTS (SELECT FROM document_classrooms c WHERE (c.org_id,c.document_id)=(d.org_id,d.id)) AS scoped
         FROM menu_book b JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
         WHERE b.org_id=:org AND (b.day BETWEEN :first AND :last OR (b.day IS NULL AND b.legend <> '{}'::jsonb))
@@ -121,9 +121,9 @@ def listing(user, first, last, child, room):
 def overview(conn, org, today=None):
     today = today or datetime.now(KST).date()
     tasks = [dict(row) for row in conn.execute(text("""
-        SELECT DISTINCT d.id,d.title FROM menu_book b JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
+        SELECT DISTINCT d.id,coalesce(d.display_title,d.title) AS title FROM menu_book b JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
         WHERE b.org_id=:org AND d.status='active' AND b.status IN ('unread','conflict')
-        ORDER BY d.title,d.id LIMIT 50
+        ORDER BY 2,1 LIMIT 50
     """), dict(org=org)).mappings()]
     missing = set()
     if today.weekday() >= 4:

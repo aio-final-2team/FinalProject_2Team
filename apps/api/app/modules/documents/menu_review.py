@@ -24,7 +24,7 @@ def _rows(conn, org, doc):
 def _alternatives(conn, doc):
     # 같은 공개 범위·같은 반 집합에만 선택을 적용한다. 다른 반의 원문은 보여 주지 않는다.
     return [dict(r) for r in conn.execute(text("""
-        SELECT x.id,x.day,x.meal,x.dishes,x.legend,d.title FROM menu_book b
+        SELECT x.id,x.day,x.meal,x.dishes,x.legend,coalesce(d.display_title,d.title) AS title FROM menu_book b
         JOIN menu_book x ON (x.org_id,x.day,x.meal)=(b.org_id,b.day,b.meal)
         JOIN documents d ON (d.org_id,d.id)=(x.org_id,x.document_id)
         WHERE b.org_id=:org AND b.document_id=:doc AND b.status<>'replaced' AND x.document_id<>:doc

@@ -4043,6 +4043,137 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/meals:
+    get:
+      tags:
+      - 알림장·자료
+      summary: 기간별 식단과 확인할 끼니
+      operationId: meals_api_v1_meals_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: From
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: To
+      - name: child_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      - name: classroom_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealDays'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/documents/{document_id}/menu:
+    put:
+      tags:
+      - 알림장·자료
+      summary: 식단 원문 대조와 확인
+      operationId: confirm_menu_api_v1_documents__document_id__menu_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuConfirmation'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuReviewResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/documents/{document_id}/audience:
     get:
       tags:
@@ -9023,6 +9154,25 @@ components:
       - visibility
       - effective_from
       title: Body_upload_document_api_v1_documents_post
+    BookedDish:
+      properties:
+        name:
+          type: string
+          title: Name
+        marks:
+          type: string
+          title: Marks
+        numbers:
+          items:
+            type: integer
+          type: array
+          title: Numbers
+      type: object
+      required:
+      - name
+      - marks
+      - numbers
+      title: BookedDish
     BookingIn:
       properties:
         version:
@@ -11455,6 +11605,10 @@ components:
       title: DocumentDetailResponse
     DocumentDetailView:
       properties:
+        menu_review:
+          anyOf:
+          - $ref: '#/components/schemas/MenuReview'
+          - type: 'null'
         id:
           type: string
           format: uuid
@@ -11586,6 +11740,10 @@ components:
       title: DocumentResponse
     DocumentView:
       properties:
+        menu_review:
+          anyOf:
+          - $ref: '#/components/schemas/MenuReview'
+          - type: 'null'
         id:
           type: string
           format: uuid
@@ -12709,6 +12867,70 @@ components:
       required:
       - user
       title: MeOut
+    MealDay:
+      properties:
+        date:
+          type: string
+          format: date
+          title: Date
+        meals:
+          items:
+            $ref: '#/components/schemas/MealView'
+          type: array
+          title: Meals
+        missing:
+          items:
+            type: string
+          type: array
+          title: Missing
+      type: object
+      required:
+      - date
+      - meals
+      - missing
+      title: MealDay
+    MealDays:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MealDay'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: MealDays
+    MealDish:
+      properties:
+        name:
+          type: string
+          title: Name
+        marks:
+          type: string
+          title: Marks
+        numbers:
+          items:
+            type: integer
+          type: array
+          title: Numbers
+        names:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Names
+        uncertain:
+          type: boolean
+          title: Uncertain
+      type: object
+      required:
+      - name
+      - marks
+      - numbers
+      - names
+      - uncertain
+      title: MealDish
     MealPhoto:
       properties:
         meal_date:
@@ -12739,6 +12961,29 @@ components:
       required:
       - items
       title: MealPhotoList
+    MealView:
+      properties:
+        meal:
+          type: string
+          title: Meal
+        dishes:
+          items:
+            $ref: '#/components/schemas/MealDish'
+          type: array
+          title: Dishes
+        status:
+          anyOf:
+          - type: string
+            enum:
+            - pending
+            - confirmed
+          - type: 'null'
+          title: Status
+      type: object
+      required:
+      - meal
+      - dishes
+      title: MealView
     MeetupIn:
       properties:
         title:
@@ -13073,6 +13318,275 @@ components:
       - title
       - source
       title: MemoryView
+    MenuAlternative:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        day:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Day
+        meal:
+          type: string
+          title: Meal
+        dishes:
+          items:
+            $ref: '#/components/schemas/BookedDish'
+          type: array
+          title: Dishes
+        legend:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Legend
+        title:
+          type: string
+          title: Title
+      type: object
+      required:
+      - id
+      - day
+      - meal
+      - dishes
+      - legend
+      - title
+      title: MenuAlternative
+    MenuConfirmation:
+      properties:
+        version:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 320
+          minItems: 1
+          title: Version
+        rows:
+          items:
+            $ref: '#/components/schemas/MenuCorrection'
+          type: array
+          maxItems: 310
+          title: Rows
+        legend:
+          items:
+            prefixItems:
+            - type: integer
+            - type: string
+            type: array
+            maxItems: 2
+            minItems: 2
+          type: array
+          maxItems: 99
+          title: Legend
+        no_menu:
+          type: boolean
+          title: No Menu
+          default: false
+        replace:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 400
+          title: Replace
+      type: object
+      required:
+      - version
+      - rows
+      - legend
+      title: MenuConfirmation
+    MenuCorrection:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Id
+        day:
+          type: string
+          format: date
+          title: Day
+        meal:
+          type: string
+          enum:
+          - 아침
+          - 오전 간식
+          - 점심
+          - 오후 간식
+          - 저녁
+          title: Meal
+        when:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: When
+        label:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Label
+        foods:
+          items:
+            prefixItems:
+            - type: string
+            - type: string
+            type: array
+            maxItems: 2
+            minItems: 2
+          type: array
+          maxItems: 40
+          minItems: 1
+          title: Foods
+      type: object
+      required:
+      - day
+      - meal
+      - when
+      - label
+      - foods
+      title: MenuCorrection
+    MenuReview:
+      properties:
+        state:
+          type: string
+          enum:
+          - reading
+          - empty
+          - ready
+          title: State
+        rows:
+          items:
+            $ref: '#/components/schemas/MenuRow'
+          type: array
+          title: Rows
+        editable:
+          type: boolean
+          title: Editable
+        alternatives:
+          items:
+            $ref: '#/components/schemas/MenuAlternative'
+          type: array
+          title: Alternatives
+          default: []
+      type: object
+      required:
+      - state
+      - rows
+      - editable
+      title: MenuReview
+    MenuReviewResponse:
+      properties:
+        menu_review:
+          anyOf:
+          - $ref: '#/components/schemas/MenuReview'
+          - type: 'null'
+      type: object
+      required:
+      - menu_review
+      title: MenuReviewResponse
+    MenuRow:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        day:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Day
+        meal:
+          type: string
+          title: Meal
+        dishes:
+          items:
+            $ref: '#/components/schemas/BookedDish'
+          type: array
+          title: Dishes
+        legend:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Legend
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          - unread
+          - conflict
+          - empty
+          title: Status
+        evidence:
+          additionalProperties: true
+          type: object
+          title: Evidence
+        confirmed_by:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Confirmed By
+        confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Confirmed At
+      type: object
+      required:
+      - id
+      - day
+      - meal
+      - dishes
+      - legend
+      - status
+      - evidence
+      - confirmed_by
+      - confirmed_at
+      title: MenuRow
+    MenuTask:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+      type: object
+      required:
+      - id
+      - title
+      title: MenuTask
+    MenuTasks:
+      properties:
+        documents:
+          items:
+            $ref: '#/components/schemas/MenuTask'
+          type: array
+          title: Documents
+        missing:
+          items:
+            type: string
+            format: date
+          type: array
+          title: Missing
+      type: object
+      required:
+      - documents
+      - missing
+      title: MenuTasks
     MessageIn:
       properties:
         body:
@@ -14268,6 +14782,10 @@ components:
       title: OpenCheck
     Overview:
       properties:
+        menu_tasks:
+          anyOf:
+          - $ref: '#/components/schemas/MenuTasks'
+          - type: 'null'
         unassigned:
           type: integer
           title: Unassigned
@@ -15783,6 +16301,7 @@ components:
           - consult_prep
           - consult_summary
           - event_check
+          - menu_read
           - inquiry
           - complaint
           - correction

@@ -324,8 +324,18 @@ class EvalView(BaseModel):
     started_at: datetime
 
 
+class MenuTask(BaseModel):
+    id: UUID
+    title: str
+
+
+class MenuTasks(BaseModel):
+    documents: list[MenuTask]
+    missing: list[date]
+
+
 class Overview(BaseModel):
-    menu_tasks: dict | None = None
+    menu_tasks: MenuTasks | None = None
     unassigned: int
     waiting: int
     delayed: int
@@ -500,8 +510,67 @@ class SendResponse(BaseModel):
     sent_count: int
 
 
+class BookedDish(BaseModel):
+    name: str
+    marks: str
+    numbers: list[int]
+
+
+class MenuAlternative(BaseModel):
+    id: UUID
+    day: date | None
+    meal: str
+    dishes: list[BookedDish]
+    legend: dict[str, str | None]
+    title: str
+
+
+class MenuRow(BaseModel):
+    id: UUID
+    day: date | None
+    meal: str
+    dishes: list[BookedDish]
+    legend: dict[str, str | None]
+    status: Literal["pending", "confirmed", "unread", "conflict", "empty"]
+    evidence: dict
+    confirmed_by: UUID | None
+    confirmed_at: datetime | None
+
+
+class MenuReview(BaseModel):
+    state: Literal["reading", "empty", "ready"]
+    rows: list[MenuRow]
+    editable: bool
+    alternatives: list[MenuAlternative] = []
+
+
+class MenuReviewResponse(BaseModel):
+    menu_review: MenuReview | None
+
+
+class MealDish(BookedDish):
+    names: dict[str, str | None]
+    uncertain: bool
+
+
+class MealView(BaseModel):
+    meal: str
+    dishes: list[MealDish]
+    status: Literal["pending", "confirmed"] | None = None
+
+
+class MealDay(BaseModel):
+    date: date
+    meals: list[MealView]
+    missing: list[str]
+
+
+class MealDays(BaseModel):
+    items: list[MealDay]
+
+
 class DocumentView(BaseModel):
-    menu_review: dict | None = None
+    menu_review: MenuReview | None = None
     id: UUID
     title: str
     display_title: str | None
