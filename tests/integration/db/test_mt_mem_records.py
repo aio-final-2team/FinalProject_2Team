@@ -138,7 +138,7 @@ def test_tone_limit_also_records_deletion_without_erasing_original(seeded_db):
     from app.core.constants import TONE_LIMIT
     with seeded_db.begin() as c:
         ids = [memory(c, 'tone') for _ in range(TONE_LIMIT+1)]
-        memories.save_tones(c, users.get_user(seed.TEACHER), dict(id=None,version=1), [], [])
+        memories.save_tones(c, users.get_user(seed.TEACHER), dict(id=None,version=1), [])
         detail = c.scalar(text("SELECT detail FROM events WHERE action='memory_deleted'"))
         assert detail['kind']=='tone' and detail['reason_code']=='tone_limit'
         assert c.scalar(text('SELECT content FROM memories WHERE id=:id'), dict(id=ids[0])) == PRIVATE

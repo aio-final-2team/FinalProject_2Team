@@ -82,6 +82,31 @@ def test_edit_approve_learns_then_next_inquiry_writer_reads(db_client, seeded_db
     assert seen[0]["memories"] == [TONE]
 
 
+@pytest.mark.parametrize("reply, kept", [({"unsafe": False}, True), ({"unsafe": True}, False),
+                                         (TimeoutError("[TEST]"), False)])
+def test_only_suspect_tone_is_checked_before_saving(db_client, monkeypatch, reply, kept):
+    """[TEST] 건강 단서가 있는 말투만 DB 연결 밖에서 다시 묻고, 확인 못 하면 그 후보만 남기지 않아요."""
+    model = install_memory(monkeypatch, {"tones": [TONE, {"kind": "tone", "content": "약 이야기는 두 문장으로 써요."}]})
+    learn, asked = model.json, []
+
+    def answer(self, system, user):
+        value = json.loads(user)
+        if "candidate" not in value:
+            return learn(self, system, user)
+        asked.append((value["kind"], value["candidate"]))
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    monkeypatch.setattr(model, "json", answer)
+    monkeypatch.setattr(model, "__init__", lambda self, role, **options: None)
+    card, _, _ = create_card(db_client, "[TEST] 준비물 알려 주세요")
+    approve(db_client, card)
+    assert asked == [("tone", "약 이야기는 두 문장으로 써요.")]
+    with transaction() as connection:
+        saved = set(connection.scalars(text("SELECT content FROM memories WHERE kind='tone'")))
+    assert saved == {TONE["content"]} | ({"약 이야기는 두 문장으로 써요."} if kept else set())
+
+
 def test_memory_disabled_does_not_fall_back_to_default(db_client, monkeypatch):
     monkeypatch.setenv("LLM_MODEL_MEMORY", "")
     monkeypatch.setenv("LLM_MODEL_DEFAULT", "must-not-call")
@@ -106,14 +131,14 @@ def test_daily_note_payload_and_owner_scope(db_client, monkeypatch):
     user = users.get_user(seed.TEACHER)
     other = users.get_user(seed.TEACHER_OTHER)
     with transaction() as connection:
-        memories.save_tones(connection, user, {"id": None, "version": 1}, [TONE], [])
+        memories.save_tones(connection, user, {"id": None, "version": 1}, [TONE["content"]])
         memories.save_tones(connection, other, {"id": None, "version": 1},
-                            [{"kind": "tone", "content": "[TEST] 다른 담임 말투"}], [])
+                            ["[TEST] 다른 담임 말투"])
         org = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
         foreign = connection.scalar(text("""INSERT INTO users(org_id,role,login_id,password_hash,display_name)
             VALUES (:org,'teacher','[TEST]foreign','unused','[TEST]담임') RETURNING id"""), {"org": org})
         memories.save_tones(connection, SimpleNamespace(org_id=org, id=foreign), {"id": None, "version": 1},
-                            [{"kind": "tone", "content": "[TEST] 다른 원 말투"}], [])
+                            ["[TEST] 다른 원 말투"])
         entry = {"id": "[TEST]", "org_id": seed.ORG, "classroom_id": seed.CLASS_STAR, "author_id": seed.TEACHER,
                  "note_date": datetime.now(KST).date(), "child_memos": [], "activities": "[TEST] 놀이", "supplies": ""}
         payload = _payload(connection, entry)

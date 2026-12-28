@@ -9,7 +9,7 @@ from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT,
                                 SAVED_ANSWER_MIN_SIMILARITY)
 from app.core.errors import ApiError
-from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
+from app.core.memory_rules import (mask_child_names, validate_rule_json, parent_candidates, memory_page,
                                     fallback_parent_candidates)
 from app.mock import store
 from app.mock.records import Memory, Rule
@@ -141,10 +141,10 @@ def save_parent_candidates(req, candidates, names, existing=()):
                 store.state().notifications[notice.id] = notice
 
 
-def save_tones(user, card, candidates, names):
+def save_tones(user, card, contents):
     # 모의는 저장만 흉내 내고 모델로 후보를 만들지 않아요.
     with store._lock:
-        for content in tone_contents(candidates, names):
+        for content in contents:
             if any(m.org_id == user.org_id and m.owner_id == user.id and m.kind == "tone"
                    and m.deleted_at is None and m.content == content for m in store.state().memories.values()):
                 continue

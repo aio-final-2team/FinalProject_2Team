@@ -52,10 +52,10 @@ def load_tones(connection, org_id, owner_id, *, prompt_limits=False):
     return [{k:v for k,v in r.items() if k in ("kind","content")} for r in projected]
 
 
-def save_tones(connection, user, card, candidates, names):
+def save_tones(connection, user, card, contents):
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"tone:{user.org_id}:{user.id}"})
-    for content in tone_contents(candidates, names):
+    for content in contents:
         connection.execute(text("""
             INSERT INTO memories(org_id,owner_id,kind,content,structured,source_card_id)
             SELECT :org,:owner,'tone',:content,CAST(:data AS jsonb),:card
@@ -106,8 +106,9 @@ def after_approval(user, card, req, decision, content):
                     or item.get("kind") != "tone" or not isinstance(item.get("content"), str)
                     for item in result["tones"])):
             raise ValueError("말투 후보 형식 오류")
+        contents = list(tone_contents(result["tones"], names, review=safe_candidate))
         with transaction() as connection:
-            save_tones(connection, user, card, result["tones"], names)
+            save_tones(connection, user, card, contents)
     except Exception as error:
         memory_failed(card, "extract_tone", error=error)
 

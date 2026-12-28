@@ -21,7 +21,8 @@ FALLBACK_REPEAT = r"선호|항상|보통|평소|매번|평일|매주"
 RULE_KEYS = ("after", "before", "weekdays")
 
 
-def tone_contents(candidates, names):
+def tone_contents(candidates, names, *, review=None):
+    """말투인지는 기억 AI가 정해요. 이름을 가리고, 건강·가정사 단서가 있는 후보만 한 번 더 물어요."""
     for candidate in candidates:
         if not isinstance(candidate, dict) or candidate.get("kind") != "tone":
             continue
@@ -29,8 +30,9 @@ def tone_contents(candidates, names):
         if not isinstance(content, str):
             continue
         content = mask_child_names(content.strip(), names)
-        if (not content or len(content) > TONE_MAX_LENGTH or SENSITIVE.search(content)
-                or re.search(r"\d|[\r\n]|[.!?。！？].*\S", content)):
+        if not content or len(content) > TONE_MAX_LENGTH or SENSITIVE.search(content):
+            continue
+        if has_private_words(content) and (review is None or not review("tone", content)):
             continue
         yield content
 

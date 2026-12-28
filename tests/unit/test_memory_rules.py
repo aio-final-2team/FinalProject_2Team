@@ -172,3 +172,20 @@ def test_preference_about_care_needs_a_separate_decision():
         found = list(parent_candidates([item], content, [], review=lambda *args: seen.append(args) or allowed))
         assert seen == [("preference", content)]
         assert found == ([item] if allowed else [])
+
+
+@pytest.mark.parametrize("content", ["이모지를 1개만 써요", "첫 줄에 인사를 넣어요. 끝에 감사 인사를 해요",
+                                     "안내는 줄을 나눠\n짧게 써요"])
+def test_tone_keeps_counts_and_two_sentence_guides(content):
+    from app.core.memory_rules import tone_contents
+    assert list(tone_contents([dict(kind="tone", content=content)], [])) == [content]
+
+
+def test_tone_with_health_words_waits_for_the_second_look():
+    from app.core.memory_rules import tone_contents
+    items = [dict(kind="tone", content=c) for c in ("약 이야기는 두 문장으로 써요", "천식 치료로 쉬었다고 써요", "짧게 써요")]
+    asked = []
+    found = list(tone_contents(items, [], review=lambda kind, content: asked.append((kind, content)) or "약" in content))
+    assert found == ["약 이야기는 두 문장으로 써요", "짧게 써요"]
+    assert asked == [("tone", items[0]["content"]), ("tone", items[1]["content"])]
+    assert list(tone_contents(items, [])) == ["짧게 써요"]
