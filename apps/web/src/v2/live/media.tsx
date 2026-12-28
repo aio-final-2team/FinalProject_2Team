@@ -47,7 +47,9 @@ export function Face({ name, photo, size = 36 }: { name: string; photo?: Profile
   return q.data ? <img src={q.data} alt="" className="av" style={{ ...box, objectFit: "cover", padding: 0 }} /> : <span className="av" style={box}>{name[0]}</span>;
 }
 
-export type Kid = { id: string; display_name: string; profile_photo?: ProfilePhoto };
+/** 보호자가 확인한 돌봄 메모(#768). 새것부터 온다. 예전 서버에는 칸이 없다 */
+export type CareNote = { id: number; category?: string | null; content: string; confirmed_at?: string | null };
+export type Kid = { id: string; display_name: string; profile_photo?: ProfilePhoto; care_notes?: CareNote[] | null };
 /** 담임 반 id(세션). 맡은 반이 없는 선생님(보조 교사)은 "" — 반 자료를 부르지 않고 NoClass를 보여 준다.
     12/24 QA: 예전엔 없는 반 번호로 불러 화면마다 다른 오류("불러오지 못했어요"·"담임 반만 볼 수 있어요")가 떴다 */
 export const useClassId = () => useSession().user?.classroom_ids?.[0] ?? "";
