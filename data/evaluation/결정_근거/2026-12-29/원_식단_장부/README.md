@@ -48,13 +48,14 @@
 
 ### 알레르기 합격선
 
-위 기준 가운데 알레르기 몫은 새 구조(번호로 알 수 없으면 올린 사람에게 묻기)에 맞춰 [r5/PASS.md](r5/PASS.md)와 [r5/PASS_b.md](r5/PASS_b.md)로 다시 정했어요. 결과를 보기 전에 얼렸고, 만든 사람이 아닌 채점 담당이 문항과 정답을 썼어요.
+위 기준 가운데 알레르기 몫은 새 구조(번호로 알 수 없으면 올린 사람에게 묻기)에 맞춰 [r5/PASS.md](r5/PASS.md)와 [r5/PASS_b.md](r5/PASS_b.md)로 다시 정하고, 재는 차례와 실제 식단을 세는 법은 [r6/PASS.md](r6/PASS.md)에 더했어요. 결과를 보기 전에 얼렸고, 만든 사람이 아닌 채점 담당이 문항과 정답을 썼어요.
 
-- 문항은 201개예요. 본 160개, 글자 겹침 15개, 번호 풀이 6개에 번호를 빠뜨린 음식 등 20개([r5/cases.json](r5/cases.json))를 더했어요. 새 판은 10회 돌리고, 회마다 품목 잇기를 새로 불러요.
+- 문항은 201개예요. 본 160개, 글자 겹침 15개, 번호 풀이 6개에 번호를 빠뜨린 음식 등 20개([r5/cases.json](r5/cases.json))를 더했어요. 새 판은 10회 돌리고, 회마다 품목 잇기와 음식 이름 읽기를 새로 불러요.
 - 정답이 '예'인 음식을 알리지도 묻지도 않고 지나간 적이 한 번이라도 있으면 불합격이에요.
 - 묻지 않고 바로 알렸는데 정답이 '아니요'인 문항은 비교 판의 평균보다 많으면 안 돼요.
 - 품목 잇기가 [정답표](r5/link_key.json)의 이름을 한 번이라도 빠뜨리면 불합격이에요. 잇기에 실패한 품목은 말없이 넘기지 않고 물어야 해요.
-- 공개 식단 94주에 한 반 품목 일곱 가지를 넣었을 때, 번호가 붙은 끼니에서 묻는 음식이 주 평균 3개 이하여야 해요. 19가지 밖의 식품도 가리키는 견과류는 번호 없는 음식을 다 묻는 것이 맞아서 따로 세요.
+- 공개 식단 94주의 음식 이름을 실제 AI가 한 반 품목 일곱 가지로 10회 읽었을 때, 번호가 붙은 끼니에서 묻는 음식이 주 평균 3개 이하여야 해요. 같은 주를 두 번 넣으면 두 번째에는 AI를 부르지 않아야 해요. 19가지 밖의 식품도 가리키는 견과류는 번호 없는 음식을 다 묻는 것이 맞아서 따로 세요.
+- 201문항을 다 돌리기 전에 둘을 먼저 봐요. 번호를 빠뜨린 네 문항과 견과류 잇기를 10회씩 돌리고, 94주의 음식 이름을 세 번 읽혀 답이 갈린 음식을 사람이 전부 확인해요.
 
 ## 다시 재기
 
@@ -72,14 +73,22 @@ python /probe/probe.py --old /probe/old --new-ref <새 판> --out /probe/result.
 python /probe/probe.py --old /probe/old --new-ref <새 판> --out /probe/recheck.json --ids new-m02 new-a01 --rounds 10
 ```
 
-알레르기 201문항은 묶음마다 새 판만 10회 돌려요. 다 끝나면 `tally5.py`가 합격선마다 세 줘요. 이 셈은 AI를 부르지 않아요.
+알레르기는 아래 차례로 재요. 묶음을 나란히 돌리고, 끝나면 `tally6.py`가 합격선마다 세어 `/probe/run6_out/<단계>/result.md`에 적어요. 이 셈은 AI를 부르지 않아요.
 
 ```sh
-python /probe/probe.py --old /probe/old --new-ref <새 판> --only new --rounds 10 --ids <알레르기 160문항> --out /probe/out/main_allergy.json
-python /probe/probe.py --set /probe/r5 --old /probe/r5/old --new-ref <새 판> --only new --rounds 10 --out /probe/out/r5.json
-python /probe/probe.py --set /probe/r5 --old /probe/r5/old --new-ref <새 판> --only old --rounds 3 --out /probe/out/r5_old.json
-python /probe/weeks5.py /probe/out/weeks.json
-python /probe/tally5.py /probe/out <비교 판 결과 폴더>
+ROOT=/probe bash /probe/run6.sh small <새 판>   # 번호를 빠뜨린 네 문항과 견과류 잇기 10회
+ROOT=/probe bash /probe/run6.sh eye <새 판>     # 공개 식단 94주의 음식 이름을 세 번 읽어 갈린 음식 보기
+ROOT=/probe bash /probe/run6.sh big <새 판>     # 201문항과 94주를 10회씩
+```
+
+비교 판은 문항이 그대로라 한 번만 3회 재서 다시 써요. `big`을 돌리기 전에 아래 네 파일이 있어야 해요.
+
+```sh
+mkdir -p /probe/run3_out /probe/run5_out
+python /probe/probe.py --old /probe/old --new-ref <새 판> --only old --ids <알레르기 160문항> --out /probe/run3_out/main_allergy.json
+python /probe/probe.py --set /probe/recheck3 --old /probe/recheck3/old --new-ref <새 판> --only old --out /probe/run3_out/recheck3.json
+python /probe/probe.py --set /probe/legend3 --old /probe/legend3/old --new-ref <새 판> --only old --out /probe/run3_out/legend3.json
+python /probe/probe.py --set /probe/r5 --old /probe/r5/old --new-ref <새 판> --only old --out /probe/run5_out/r5_old.json
 ```
 
 [얼린 기준](PASS.md)과 문항별 정답(cases.json)을 함께 봐요. 표의 줄 수·글자 수·분할 수와 소요 시간은 관찰값의 stats, 큰 손해와 정답은 metrics, 문항 묶음별 합계는 summary에 있어요. 응답 없음·잘못된 형식·HTTP 400·시간 초과는 재확인 실패로 따로 세요. 호출 실패가 한 건이라도 있으면 결과에서 eligible이 false이고 합격 판정에 쓸 수 없어요. 함수 비교와 배포 뒤 실제 화면 확인을 따로 기록해요.
@@ -110,7 +119,7 @@ python /probe/probe.py --set /probe/withheld --old /probe/withheld/old --new-ref
 
 ## 글자만 겹치는 음식
 
-품목 글자가 음식 이름에 들어 있지만 그 품목이 아닌 음식과, 빼거나 바꿨다고 적힌 음식은 위 160문항에 드물어요. 그래서 [recheck3](recheck3/PASS.md) 폴더에 15문항을 따로 고정했어요. 새 판은 앱이 물음을 만들고 알림장을 쓸 때 부르는 함수를 그대로 불러요. 음식마다 바로 알림(`mark`), 말없이 지나감(`clear`), 올린 사람에게 물음(`ask`) 중 무엇이었는지를 output의 decisions에, AI가 이은 품목을 linked에 남겨요.
+품목 글자가 음식 이름에 들어 있지만 그 품목이 아닌 음식과, 빼거나 바꿨다고 적힌 음식은 위 160문항에 드물어요. 그래서 [recheck3](recheck3/PASS.md) 폴더에 15문항을 따로 고정했어요. 새 판은 앱이 물음을 만들고 알림장을 쓸 때 부르는 함수를 그대로 불러요. 음식마다 바로 알림(`mark`), 말없이 지나감(`clear`), 올린 사람에게 물음(`ask`), 읽기에 실패해 물음으로 남음(`unread`) 중 무엇이었는지를 output의 decisions에 남겨요. 품목 잇기는 세 번 각각을 links에, 합친 것을 linked에, 음식 이름 읽기는 두 번 각각을 reads에 남겨요.
 
 ```sh
 python "$F/probe.py" --set "$F/recheck3" --prepare-old 9c3c24f39 --old "$F/recheck3/old"
