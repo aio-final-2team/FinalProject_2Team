@@ -1,4 +1,5 @@
 """그날 식단에 아이의 알레르기 음식이 있으면 담임 확인을 만들어요. 번호와 낱말만 맞추고 AI는 부르지 않아요.
+여는 날 그날 식단을 하나도 못 찾으면, 맞춰 보지 못했다는 확인을 알레르기 메모가 있는 아이에게 둬요.
 
 번호 1~19: 경기도교육청 「2026 유치원 급식 기본방향」 서식 6-1 '식품의약품안전처 고시 알레르기 유발 식품(19종)'
 https://www.goe.go.kr/resource/goe/na/bbs_2675/2026/02/f2a9fb60-b57a-4cca-ab87-48210dd1ccf8.pdf (2026-12-23 확인)
@@ -11,6 +12,8 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
+from app.core.schedule import school_day
+from app.modules.documents.ports import closed_spans
 from app.modules.memories.memories import load_allergy_notes
 
 log = logging.getLogger(__name__)
@@ -104,31 +107,62 @@ def check(notes, meals):
                         "실제로 무엇을 먹었는지 확인해 주세요. 식단표의 번호·음식 이름과 돌봄 메모만 맞춰 봤어요.")
 
 
+def unread():
+    """여는 날인데 그날 식단을 하나도 못 찾았어요. 식단표 모양을 못 읽었거나 그날 식단표가 아직 없어요.
+    안 걸린 것과 못 본 것을 담임이 가를 수 있게 따로 둬요."""
+    return dict(id=str(uuid4()), item_key="child", kind="sensitive", sentence=None, request_id=None,
+                problem="알레르기 메모가 있는 아이예요. 식단표에서 오늘 식단을 찾지 못해 알레르기 음식은 맞춰 보지 못했어요. "
+                        "오늘 먹은 음식을 직접 확인해 주세요.")
+
+
+def _day_rows(connection, entry):
+    """그날 끼니별 음식과, 하나도 없을 때 그 까닭(no_menu·closed·unread)이에요. unread만 담임에게 보여요."""
+    day = entry["note_date"]
+    menus = connection.scalars(text("""
+        SELECT string_agg(c.content, E'\n' ORDER BY c.chunk_index)
+        FROM documents d JOIN document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
+        WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND d.ingest_status='succeeded'
+          AND d.visibility IN ('parents','all') AND coalesce(d.effective_from,:day)<=:day
+          AND coalesce(d.effective_to,:day)>=:day
+          AND (NOT EXISTS (SELECT FROM document_classrooms r WHERE (r.document_id,r.org_id)=(d.id,d.org_id))
+               OR EXISTS (SELECT FROM document_classrooms r
+                          WHERE (r.document_id,r.org_id,r.classroom_id)=(d.id,d.org_id,:room)))
+        GROUP BY d.id ORDER BY d.effective_from DESC NULLS LAST, d.created_at DESC, d.id
+    """), dict(org=entry["org_id"], room=entry["classroom_id"], day=day)).all()
+    if not menus:
+        return [], "no_menu"  # 식단표를 안 올리는 원이에요.
+    meals = {}  # 끼니마다 가장 최근 식단표 하나만 써요. 점심표와 오전 간식표는 따로 있어요.
+    for body in menus:
+        fresh = [row for row in day_meals(body, day) if row[0] not in meals]
+        for row in fresh:
+            meals.setdefault(row[0], []).append(row)
+    if meals:
+        return [row for part in meals.values() for row in part], None
+    # 쉬는 날은 급식이 없어요. 식단표는 있는데 여는 날 줄을 못 찾았으면 못 읽었거나 그날 식단표가 아직 없는 거예요.
+    return [], "unread" if school_day(day, closed_spans(connection, entry["org_id"])) else "closed"
+
+
 def checks(connection, entry, child_ids):
-    """아이별 확인. 식단이나 메모를 못 읽어도 알림장 작성은 막지 않고 로그에 남겨요."""
+    """아이별 확인. 식단이나 메모를 못 읽어도 알림장 작성은 막지 않아요.
+    식단표가 있고 여는 날인데 그날 식단을 하나도 못 찾으면, 알레르기 메모가 있는 아이에게 '못 찾음' 확인을 둬요.
+    그날 줄을 읽었는데 한 끼만 빠진 경우는 여기서 알 수 없어요. 원 장부 식단 표가 올릴 때 가려요."""
     try:
         with connection.begin_nested():
-            menus = connection.scalars(text("""
-                SELECT string_agg(c.content, E'\n' ORDER BY c.chunk_index)
-                FROM documents d JOIN document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
-                WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND d.ingest_status='succeeded'
-                  AND d.visibility IN ('parents','all') AND coalesce(d.effective_from,:day)<=:day
-                  AND coalesce(d.effective_to,:day)>=:day
-                  AND (NOT EXISTS (SELECT FROM document_classrooms r WHERE (r.document_id,r.org_id)=(d.id,d.org_id))
-                       OR EXISTS (SELECT FROM document_classrooms r
-                                  WHERE (r.document_id,r.org_id,r.classroom_id)=(d.id,d.org_id,:room)))
-                GROUP BY d.id ORDER BY d.effective_from DESC NULLS LAST, d.created_at DESC, d.id
-            """), dict(org=entry["org_id"], room=entry["classroom_id"], day=entry["note_date"])).all()
-            meals = {}  # 끼니마다 가장 최근 식단표 하나만 써요. 점심표와 오전 간식표는 따로 있어요.
-            for body in menus:
-                fresh = [row for row in day_meals(body, entry["note_date"]) if row[0] not in meals]
-                for row in fresh:
-                    meals.setdefault(row[0], []).append(row)
-            if not meals:
-                log.warning("식단 알레르기 확인 못 함 input_id=%s reason=no_menu", entry["id"])
-            rows = [row for part in meals.values() for row in part]
-            return {child: found for child in child_ids if rows and (found := check(
-                load_allergy_notes(connection, entry["org_id"], child, entry["author_id"]), rows))}
+            rows, reason = _day_rows(connection, entry)
     except Exception as error:  # noqa: BLE001 - 글 내용이 섞일 수 있어 오류 종류만 남겨요
         log.error("식단 알레르기 확인 실패 input_id=%s error_type=%s", entry["id"], type(error).__name__)
+        rows, reason = [], "unread"
+    if not rows:
+        log.warning("식단 알레르기 확인 못 함 input_id=%s reason=%s", entry["id"], reason)
+        if reason != "unread":
+            return {}
+    try:
+        with connection.begin_nested():
+            notes = {child: memo for child in child_ids
+                     if (memo := load_allergy_notes(connection, entry["org_id"], child, entry["author_id"]))}
+    except Exception as error:  # noqa: BLE001 - 메모 글이 섞일 수 있어 오류 종류만 남겨요
+        log.error("식단 알레르기 확인 실패 input_id=%s error_type=%s", entry["id"], type(error).__name__)
         return {}
+    if not rows:
+        return {child: unread() for child in notes}
+    return {child: found for child, memo in notes.items() if (found := check(memo, rows))}

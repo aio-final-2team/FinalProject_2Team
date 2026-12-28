@@ -884,7 +884,7 @@ def test_legacy_pickup_time_is_null_without_extracting_body_or_changing_note(
     assert request["care"]["pickup_time"] is None
     legacy = {**request, "care": {k: v for k, v in request["care"].items() if k != "pickup_time"}}
     assert care_lines([request]) == care_lines([legacy])
-    assert care_lines([request])[0]["value"] == body
+    assert care_lines([request])[0]["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요."
 
 
 @pytest.mark.parametrize("changed", [False, True])
