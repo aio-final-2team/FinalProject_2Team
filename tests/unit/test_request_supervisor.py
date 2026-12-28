@@ -54,7 +54,7 @@ def test_inquiry_and_consultation_accept_model_risk_like_complaint(monkeypatch, 
                        "risk_category": "child_safety", "child_info": None})
     got = validate_proposal(request_type, "식단 문의", classify_request(request_type, "식단 문의", model))
     assert got == {"topic_key": "meal", "urgency": "urgent", "risk_level": "urgent", "risk_category": "child_safety",
-                   "out_of_scope_kind": None, "intent": "ask"}
+                   "risk_reason": "아이 안전이 걱정되는 내용이 있어요.", "out_of_scope_kind": None, "intent": "ask"}
 
 
 def test_urgent_risk_without_category_becomes_uncertain():
@@ -155,17 +155,21 @@ def test_child_harm_line_raises_model_risk(level):
     got = validate_proposal("complaint", "[TEST] 아이가 친구에게 맞고 왔어요", {"topic_key": "peer_conflict",
                             "risk_level": level, "risk_reason": "[TEST] 이유"})
     assert (got["risk_level"], got["risk_category"], got["urgency"]) == ("urgent", "child_safety", "urgent")
-    assert "risk_reason" not in got
+    assert got["risk_reason"] == "아이가 다쳤거나 아프다는 내용이 있어요."
 
 
-def test_risk_reason_is_one_masked_line_only_for_uncertain():
+def test_risk_reason_is_one_masked_line_for_urgent_and_uncertain():
     reason = "  [TEST] 교직원을   탓하는지\n애매해요 010-1234-5678 " + "가" * 100
     got = validate_proposal("complaint", "[TEST] 급식 민원", {"risk_level": "uncertain", "risk_reason": reason})
     assert got["risk_reason"].startswith("[TEST] 교직원을 탓하는지 애매해요 [전화번호] 가")
     assert len(got["risk_reason"]) == 80 and "\n" not in got["risk_reason"]
-    for level in ("normal", "urgent"):
-        assert "risk_reason" not in validate_proposal("complaint", "[TEST] 급식 민원", {
-            "risk_level": level, "risk_category": "staff_attack", "risk_reason": "[TEST] 이유"})
+    normal = validate_proposal("complaint", "[TEST] 급식 민원", {
+        "risk_level": "normal", "risk_category": "staff_attack", "risk_reason": "[TEST] 이유"})
+    assert "risk_reason" not in normal
+    urgent = validate_proposal("complaint", "[TEST] 급식 민원", {
+        "risk_level": "urgent", "risk_category": "staff_attack", "risk_reason": reason})
+    assert urgent["risk_reason"].startswith("[TEST] 교직원을 탓하는지 애매해요 [전화번호]")
+    assert len(urgent["risk_reason"]) == 80 and "\n" not in urgent["risk_reason"]
     assert "risk_reason" not in validate_proposal("complaint", "[TEST] 급식 민원", {"risk_level": "uncertain", "risk_reason": 3})
 
 

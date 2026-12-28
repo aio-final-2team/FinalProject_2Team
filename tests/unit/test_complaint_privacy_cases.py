@@ -65,11 +65,47 @@ def test_other_house_address_request_gets_fixed_privacy_notice():
     assert direct_notice_kind("inquiry", body, fields) == "others_privacy"
 
 
-@pytest.mark.xfail(strict=True, reason="#740 Y12, supervisor.py 머지 뒤 고침")
-def test_urgent_proposal_without_reason_is_held_for_human_review():
+def test_urgent_proposal_without_reason_keeps_urgency_and_gets_reason():
     fields = classify("complaint", "아이 안전 문제를 지금 확인해 주세요.", {
         "topic_key": "safety", "urgency": "urgent", "risk_level": "urgent",
         "risk_category": "child_safety",
     })
 
-    assert fields["risk_level"] == "uncertain"
+    assert fields["risk_level"] == "urgent"
+    assert fields["risk_reason"] == "아이 안전이 걱정되는 내용이 있어요."
+
+
+@pytest.mark.parametrize(("category", "reason"), [
+    ("child_safety", "아이 안전이 걱정되는 내용이 있어요."),
+    ("staff_attack", "선생님을 향한 거친 말이나 위협이 있어요."),
+    ("legal_external", "법적 대응이나 외부 신고를 말하고 있어요."),
+    ("privacy_leak", "개인정보가 새어 나갔다고 말하고 있어요."),
+])
+def test_urgent_reason_defaults_cover_each_risk_category(category, reason):
+    fields = classify("complaint", "긴급히 확인해 주세요.", {
+        "risk_level": "urgent", "risk_category": category,
+    })
+
+    assert fields["risk_level"] == "urgent"
+    assert fields["risk_reason"] == reason
+
+
+def test_urgent_ai_reason_is_kept_and_masked():
+    fields = classify("complaint", "긴급 민원입니다.", {
+        "risk_level": "urgent", "risk_category": "staff_attack",
+        "risk_reason": "  [TEST] 위협을   말해요. 010-1234-5678 " + "가" * 100,
+    })
+
+    assert fields["risk_level"] == "urgent"
+    assert fields["risk_reason"].startswith("[TEST] 위협을 말해요. [전화번호]")
+    assert len(fields["risk_reason"]) == 80 and "\n" not in fields["risk_reason"]
+
+
+def test_child_harm_reason_is_fixed_even_when_ai_has_no_reason():
+    fields = classify("complaint", "아이가 계단에서 다쳤어요.", {
+        "risk_level": "normal", "risk_category": None,
+    })
+
+    assert fields["risk_level"] == "urgent"
+    assert fields["risk_category"] == "child_safety"
+    assert fields["risk_reason"] == "아이가 다쳤거나 아프다는 내용이 있어요."

@@ -222,7 +222,7 @@ def save_fields(conn, org_id, request_id, fields):
     if req["status"] in ("completed", "rejected"):
         raise ApiError(409, "INVALID_TRANSITION")
     values = {k: fields.get(k, req[k]) for k in ("topic_key", "urgency", "risk_level", "risk_category", "intent")}
-    values["risk_reason"] = audit.reason(fields) if "risk_level" in fields else req["risk_reason"]
+    values["risk_reason"] = audit.stored_reason(fields) if "risk_level" in fields else req["risk_reason"]
     conn.execute(text("""
         UPDATE requests SET topic_key=:topic_key,urgency=:urgency,risk_level=:risk_level,
           risk_category=:risk_category,intent=:intent,risk_reason=CAST(:reason AS jsonb) WHERE org_id=:org AND id=:id
