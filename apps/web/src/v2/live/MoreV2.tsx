@@ -596,18 +596,18 @@ export function NoticesV2() {
   const { from: mon } = thisWeek();
   const SPANS = [["next", "앞으로 적용"], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["older", "그 전"]] as const;
   const spanOf = (d: string) => (d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : "older");
-  const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && (d.status === "active" || d.status === "conflict_pending"))
+  const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && d.status === "active")
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
-  const held = list.filter((d) => d.status === "conflict_pending");
-  const shown = list.filter((d) => d.status === "active" && (kind === "all" || d.doc_type === kind));
+  const asking = list.filter((d) => d.open_conflicts);
+  const shown = list.filter((d) => kind === "all" || d.doc_type === kind);
   return (
     <>
       <Head title={director ? "올린 자료" : "가정통신문"} {...(director && { back: "현황", to: "/director/overview" })} right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
       <main className="main">
-        {held.length > 0 && (
-          <Group title="게시 보류">
+        {asking.length > 0 && (
+          <Group title="다른 자료와 다르게 적힌 자료">
             <section className="card flush"><div className="list">
-              {held.map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
+              {asking.map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
             </div></section>
           </Group>
         )}

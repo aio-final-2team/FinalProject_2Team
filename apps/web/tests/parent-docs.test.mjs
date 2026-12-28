@@ -16,7 +16,7 @@ const { list, notice, all } = await fixture(`
 `, {
   '@/api/documents': `export const DOC_TYPE_LABEL = { notice: '가정통신문', menu: '식단표' };
     export const useDocuments = () => globalThis.docs;
-    export const useDocument = () => ({ data: { title: '식단표 · 1/4', display_title: '[TEST] 1월 식단표', doc_type: 'menu', effective_from: '2027-01-04', chunks: [] } });`,
+    export const useDocument = () => ({ data: { title: '식단표 · 1/4', display_title: '[TEST] 1월 식단표', doc_type: 'menu', effective_from: '2027-01-04', chunks: [], ...globalThis.opened } });`,
   '@/app/session': 'export const useSession = () => ({});',
   '@/app/theme': 'export const useTheme = () => ({}); export const setTheme = () => {};',
   '@/app/usePushOpen': 'export const usePushOpen = () => {};',
@@ -24,7 +24,7 @@ const { list, notice, all } = await fixture(`
   '@/api/staff': `export const kstDate = () => '2026-12-28'; export const kstDay = kstDate; export const useCalendar = () => ({ data: [] });`,
   '@/config/features': 'export const SHOW_OPTIONAL_FEATURES = false;',
   '@/components/Brand': 'export const Buddy = () => null;',
-  '@/components/Markdown': 'export const Markdown = () => null;',
+  '@/components/Markdown': 'export const Markdown = ({ text }) => <p>{text}</p>;',
   '@/v2/parent/ParentV2Layout': `export const Ic = {}; export const Av = () => null;
     export const BackTop = ({ to, label, title, sub }) => <header><a href={to}>{label}</a><h1>{title}</h1><p>{sub}</p></header>;`,
   '@/v2/parent/WeekMeals': 'export const WeekMeals = () => null;',
@@ -62,4 +62,10 @@ test('원문의 뒤로는 목록에서 왔을 때만 목록으로, 그 밖에는
 test("'전체 > 원'의 원 소식 다음에 줄이 있고 그 주소가 열려요", () => {
   assert.match(all(), /원 소식.*href="\/parent\/all\/docs".*가정통신문·식단표/);
   assert.match(readFileSync('src/app/router.tsx', 'utf8'), /path: "all\/docs", element: <DocsP2 \/>/);
+});
+
+test('원에서 확인 중인 줄에는 그 값 옆에 표시하고, 다른 줄은 그대로 보여 줘요', () => {
+  globalThis.opened = { chunks: [{ index: 0, content: '재롱잔치 안내\n12월 17일에 해요\n12월 21일에 쉬어요' }], checking: [{ index: 0, line: 2, value: '12월 17일' }] };
+  assert.match(notice('/parent/notice/m1'), /확인하고 있는 내용이 있어요.*12월 17일\(확인 중\)에 해요\n12월 21일에 쉬어요/s);
+  globalThis.opened = undefined;
 });

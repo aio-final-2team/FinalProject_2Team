@@ -4,7 +4,7 @@ import { setTheme, useTheme } from "@/app/theme";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { useDocument } from "@/api/documents";
+import { useDocument, type Chunk, type Doc } from "@/api/documents";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { Markdown } from "@/components/Markdown";
 import { useSession } from "@/app/session";
@@ -204,6 +204,11 @@ export function ScheduleV2() {
   );
 }
 
+/** 원에서 확인 중인 줄의 그 값 뒤에 '확인 중'을 붙인다. 이름을 가린 줄이라 값을 못 찾으면 줄 끝에 붙인다 */
+const markChecking = (c: Chunk, checking: Doc["checking"] = []) => c.content.split("\n").map((text, i) => checking
+  .filter((at) => at.index === c.index && at.line === i + 1)
+  .reduce((line, { value }) => (line.includes(value) ? line.replace(value, () => `${value}(확인 중)`) : `${line} (확인 중)`), text)).join("\n");
+
 /** 원 일정의 출처 통신문 원문(12/24). 데이터는 GET /documents/{id}: 보호자가 볼 수 있는 사용 중 자료만 서버가 준다 */
 export function NoticeV2() {
   const { id } = useParams();
@@ -219,7 +224,8 @@ export function NoticeV2() {
         ) : (
           <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
             <h2 className="sec" style={{ margin: 0 }}>{docTitle(d)}</h2>
-            {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={c.content} />)}
+            {!!d.checking?.length && <p className="small" role="note" style={{ margin: 0 }}>원에서 확인하고 있는 내용이 있어요. 아래에 '확인 중'이라고 적힌 곳이에요.</p>}
+            {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={markChecking(c, d.checking)} />)}
           </section>
         )}
       </main>
