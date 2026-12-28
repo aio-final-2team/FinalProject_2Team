@@ -88,3 +88,9 @@ def notice_kinds(agent_ids, events):
         if mid in agent_ids and isinstance(kind, str) and (kind == "fee" or kind in OUT_OF_SCOPE_MESSAGES):
             result[mid] = kind
     return result
+
+
+def resolution(status, cancelled_by_parent, consult_cancelled):
+    if status == "rejected":
+        return "cancelled" if cancelled_by_parent or consult_cancelled else "rejected"
+    return None

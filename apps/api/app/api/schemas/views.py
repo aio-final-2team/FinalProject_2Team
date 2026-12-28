@@ -17,6 +17,8 @@ INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분
 
 
 class RequestItem(BaseModel):
+    resolution: Literal["cancelled", "rejected"] | None = Field(
+        default=None, exclude_if=lambda value: value is None, description="현재 요청의 취소 또는 거절 결과")
     id: UUID
     type: RequestType
     title: str | None
