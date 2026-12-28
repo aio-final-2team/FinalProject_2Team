@@ -1137,7 +1137,7 @@ CREATE TABLE class_meetup_rsvps (
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
 );
 
--- 보호자가 놓친 글을 열면 마지막 읽음과 세 줄 요약을 보관해요.
+-- 보호자가 놓친 글을 열면 마지막 읽음과 짧은 요약을 보관해요.
 
 CREATE TABLE class_missed_reads (
     org_id uuid NOT NULL,
@@ -1145,7 +1145,7 @@ CREATE TABLE class_missed_reads (
     guardian_id uuid NOT NULL,
     read_at timestamptz,
     cache_key text NOT NULL DEFAULT '',
-    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) = 3),
+    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) > 0),
     PRIMARY KEY (classroom_id,guardian_id),
     FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)

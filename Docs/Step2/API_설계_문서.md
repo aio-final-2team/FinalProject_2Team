@@ -2628,24 +2628,24 @@ Content-Type: application/json
 
 ### 3.54 [제안] 놓친 얘기 — API 106~107
 
-보호자가 반에서 못 본 얘기를 열면 마지막 읽음 뒤의 글 개수와 세 줄 요약, 원 일정과 겹치는 모임을 받아요. 읽었다고 표시하는 버튼을 누를 때만 읽음 시각을 바꾸므로, 단순히 요약을 조회해도 글을 읽은 것으로 처리하지 않아요.
+보호자가 반에서 못 본 얘기를 열면 마지막 읽음 뒤의 글 개수와 짧은 요약, 원 일정과 겹치는 모임을 받아요. 읽었다고 표시하는 버튼을 누를 때만 읽음 시각을 바꾸므로, 단순히 요약을 조회해도 글을 읽은 것으로 처리하지 않아요.
 
 | 칸 | 내용 |
 | --- | --- |
-| ① 호출 목적 | 못 본 반 칸 글을 세 줄로 읽고 원 행사와 겹치는 모임을 확인해요(FR-24). |
+| ① 호출 목적 | 못 본 반 칸 글의 요약을 읽고 원 행사와 겹치는 모임을 확인해요(FR-24). |
 | ② 요청 헤더 | `Authorization` 필수, `X-Request-ID` 권장. |
 | ③ 경로·쿼리 | 106 GET `/api/v1/classrooms/{classroom_id}/missed`, 107 POST `.../missed/read`. 반 ID는 UUID, 쿼리는 없어요. |
 | ④ 요청 본문 | 둘 다 없어요. 마지막 읽음 시각은 서버가 기록해요. |
 | ⑤ 검증·권한 | 반 모임·반 칸과 같은 현재 보호자 범위예요. 교직원·다른 반·연결이 끝난 보호자는 403, 다른 기관·없는 반은 404예요. |
 | ⑥ 정상 응답 | 106은 200 `{read_at,post_count,summary,status,conflicts}`. 107은 200 `{read_at}`이며 읽음 시각 갱신과 요약 캐시 비우기만 해요. 글이 없으면 `post_count:0,summary:[],status:"empty"`예요. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 422 VALIDATION_FAILED(UUID 형식). 요약 모델 실패도 HTTP 200이며 `status:"summary_failed"`·빈 요약과 글 개수·겹침 목록을 줘요. |
-| ⑧ 실행 규칙 | 아직 읽음이 없으면 현재 보이는 글에서, 있으면 그 시각보다 나중에 쓴 글에서 최신 50개를 뽑아 시간순으로 요약해요. 숨김·삭제·원 칸 글은 빼요. 민감정보를 가린 뒤 DOCUMENT 역할 모델을 한 번 부르고, 세 줄·빈 줄 없음·한 줄 안 줄바꿈 없음을 검사하고 출력도 가려요. 아이 이름은 유지하고 다른 집 사정을 추측하지 않도록 지시해요. 글이 0개면 모델을 부르지 않아요. 보호자·반별 글 ID 목록을 캐시 키로 써서 마지막 ID가 같아도 중간 글 삭제를 반영해요. 겹침은 읽음 뒤 열린 모임만 따로 계산하며, 모집 중은 모든 후보·확정 뒤는 확정 후보·취소는 제외해요. 원 일정은 날짜 전체로 비교해요. |
+| ⑧ 실행 규칙 | 아직 읽음이 없으면 현재 보이는 글에서, 있으면 그 시각보다 나중에 쓴 글에서 최신 50개를 뽑아 시간순으로 요약해요. 숨김·삭제·원 칸 글은 빼요. 민감정보를 가린 뒤 DOCUMENT 역할 모델을 한 번 부르고, 비어 있지 않은 목록·빈 줄 없음·한 줄 안 줄바꿈 없음을 검사하고 출력도 가려요. 아이 이름은 유지하고 다른 집 사정을 추측하지 않도록 지시해요. 글이 0개면 모델을 부르지 않아요. 보호자·반별 글 ID 목록을 캐시 키로 써서 마지막 ID가 같아도 중간 글 삭제를 반영해요. 겹침은 읽음 뒤 열린 모임만 따로 계산하며, 모집 중은 모든 후보·확정 뒤는 확정 후보·취소는 제외해요. 원 일정은 날짜 전체로 비교해요. |
 
 | 필드 | 타입·빈값 | 뜻 |
 | --- | --- | --- |
 | read_at | datetime 또는 null | 이 보호자가 이 반을 마지막으로 읽었다고 표시한 시각 |
 | post_count | integer, 0~50 | 이번 요약 범위의 반 칸 글 개수 |
-| summary | string[], 성공이면 정확히 3개 | 세 줄 요약. 글 없음·실패면 [] |
+| summary | string[], 성공이면 1개 이상 | 내용을 합쳐 보통 세 줄 이내로 요약해요. 더 길어도 자르지 않아요. 글 없음·실패면 [] |
 | status | ok·empty·summary_failed | 요약 성공·글 없음·요약 실패 |
 | conflicts[] | array | `{meetup_id,title,slot_id,start_at,end_at,events}`. 글이 없어도 모임 겹침은 있을 수 있어요 |
 | conflicts[].events[] | CalendarItem(3.35) | 원 일정의 날짜·종료일·제목·문서 출처·일정 충돌 표시. 모임 후보와 날짜가 겹친 행사예요 |
@@ -3615,7 +3615,7 @@ Beat는 1분마다 시작이 하루 이내인 확정 예약을 읽고, 그중 �
 | 반 모임 `id`·`classroom_id`·`organizer_id`·`status`·`fixed_slot_id`·`created_at` | `class_meetups`의 같은 이름 컬럼 | 0023. 반 모임 후보 ID는 상담과 달리 UUID예요 |
 | 반 모임 `slots[]` | `class_meetup_slots` | `id,start_at,end_at`, 길이 30~180분 |
 | `attendance`·`attendees`·`attendance_count` | `class_meetup_rsvps`·`users`·`children`·`child_guardians` | yes만 현재 반 관계로 이름·수 계산. no·무응답 정보 없음 |
-| 놓친 얘기 `read_at`·`summary` | `class_missed_reads` | 0024. 보호자·반별 시각·세 줄 캐시. post_count·conflicts는 조회 때 계산 |
+| 놓친 얘기 `read_at`·`summary` | `class_missed_reads` | 0030·0074. 보호자·반별 시각과 요약 캐시. post_count·conflicts는 조회 때 계산 |
 | 버스 노선·정류장 | `bus_routes`·`bus_stops`·`bus_stop_children` | 0025. 방향별 아이 정류장을 통해 현재 운행 조회 |
 | `Run`·`stop_arrivals` | `bus_runs` | 시작·끝·정류장 도착은 요약으로 보존 |
 | `BusActive` 도착 안내 | `bus_runs`·`bus_positions` | 최근 다섯 위치로 계산. 종료 때 위치 전체 삭제, 보호자 좌표·이력 응답 없음 |
