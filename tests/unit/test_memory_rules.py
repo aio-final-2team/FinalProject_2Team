@@ -222,3 +222,15 @@ def test_everyday_words_reach_the_ai_and_only_ask_for_a_second_look(body):
     item, asked = dict(kind="care_note", content=body, structured=dict(category="귀가")), []
     assert list(parent_candidates([item], body, [], review=lambda *args: asked.append(args) or True)) == [item]
     assert asked == [("care_note", body)]
+
+
+@pytest.mark.parametrize("structured", [None, {"after": None, "before": None, "weekday": None},
+                                        {"category": None, "items": []}, {"category": "일반"}])
+def test_empty_fields_from_the_ai_do_not_drop_a_request(structured):
+    """[TEST] 쓰지 않은 칸을 null로 적어도 부탁은 남아요."""
+    from app.core.memory_rules import checked_rule, parent_candidates
+    body = "보통 연락은 앱으로 주세요"
+    item = dict(kind="preference", content=body, structured=structured)
+    assert list(parent_candidates([item], body, [])) == [dict(kind="preference", content=body, structured={})]
+    rule = {"rule_text": "답은 짧게 쓴다", "rule_json": structured and {"after": None, "weekdays": None}}
+    assert checked_rule({"rule": rule}, "tone", []) == ("답은 짧게 쓴다", {"reason_code": "tone"})

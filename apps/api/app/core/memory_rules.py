@@ -125,7 +125,11 @@ def parent_candidates(candidates, body, names, existing=(), *, review=None):
                 or re.search(r"[\r\n]|[.!?。！？].*\S", content)
                 or mask_child_names(content, names) != content):
             continue
-        data = item.get("structured", {})
+        data = item.get("structured") or {}
+        if isinstance(data, dict):  # 빈 칸을 null로 적은 답은 칸을 안 쓴 것과 같아요
+            data = {key: value for key, value in data.items() if value not in (None, "", [])}
+            if item["kind"] == "preference" and data.get("category") == "일반":
+                del data["category"]
         if not isinstance(data, dict) or set(data) - {"after", "before", "weekday", "category", "items"}:
             continue
         if item["kind"] != "care_note" and ("category" in data or "items" in data):
@@ -191,12 +195,13 @@ def checked_rule(reply, reason_code, names, *, review=None):
     if rule is None:
         return None
     rule_text = rule.get("rule_text") if isinstance(rule, dict) else None
-    data = rule.get("rule_json", {}) if isinstance(rule, dict) else None
+    data = rule.get("rule_json") if isinstance(rule, dict) else None
+    data = {} if data is None else data
     if (not isinstance(rule_text, str) or not rule_text.strip() or len(rule_text.strip()) > RULE_TEXT_MAX_LENGTH
             or re.search(r"[\r\n]", rule_text) or SENSITIVE.search(rule_text)
             or mask_child_names(rule_text, names) != rule_text or not isinstance(data, dict)):
         raise ValueError("규칙 제안 형식 오류")
-    data = {key: data[key] for key in RULE_KEYS if key in data}
+    data = {key: data[key] for key in RULE_KEYS if data.get(key) is not None}
     validate_rule_json(data)
     rule_text = rule_text.strip()
     if has_private_words(rule_text) and (review is None or not review("rule", rule_text)):
