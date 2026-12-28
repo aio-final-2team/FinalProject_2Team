@@ -33,3 +33,6 @@ export function useReadNotification() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
   });
 }
+
+/** 같은 알림을 다시 받아도 한 번만 보여요. 별개 알림은 내용이 같아도 각각 읽어요. */
+export const distinctNotifications = (items: Notification[]) => [...new Map(items.map((n) => [n.id, n])).values()];
