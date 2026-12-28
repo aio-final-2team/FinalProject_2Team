@@ -67,9 +67,10 @@ export function AgentSummary() {
     judge: (judge.data?.items ?? []).filter((c) => c.kind !== "director_report" && ["inquiry", "complaint"].includes(c.request_type ?? "")).length };
   /* 12/23 성주: 문장은 상태 한 문장, 숫자는 배지에만. 슈퍼바이저는 선생님 화면에서 "유치온 AI" */
   const rows: Row[] = [
-    { who: "유치온 AI", place: "받은함", wait: n.judge, ready: 0, to: "/teacher/inbox", line: "긴급인지 정해 주실 글이 있어요" },
-    { who: AGENT.reply, place: "받은함", wait: wait(AGENT.reply), ready: n.cards, to: "/teacher/inbox",
-      line: wait(AGENT.reply) ? "판단할 답장이 있어요" : n.cards ? "답장 초안을 써 뒀어요" : "새로 쓸 답장이 없어요" },
+    { who: "유치온 AI", place: "긴급 확인", wait: n.judge, ready: 0, to: "/teacher/inbox", line: "긴급인지 정해 주실 글이 있어요" },
+    /* 아래 메뉴의 받은함 숫자는 선생님 차례 글 모두, 여기는 답장 초안만 센다. 이름이 같으면 숫자가 틀린 것처럼 보인다(12/25) */
+    { who: AGENT.reply, place: wait(AGENT.reply) ? "답장" : "답장 초안", wait: wait(AGENT.reply), ready: n.cards, to: "/teacher/inbox",
+      line: wait(AGENT.reply) ? "판단할 답장이 있어요" : n.cards ? "확인하고 보내 주세요" : "새로 쓸 답장이 없어요" },
     { who: AGENT.note, place: "알림장", wait: wait(AGENT.note), ready: n.notes, to: "/teacher/notes/check",
       line: wait(AGENT.note) ? "판단할 초안이 있어요" : n.notes ? "알림장 초안을 써 뒀어요" : "확인할 알림장이 없어요" },
     { who: AGENT.photo, place: "사진", wait: 0, ready: n.faces, working: photos.data?.working, to: "/teacher/photos/faces",
@@ -96,7 +97,7 @@ export function AgentSummary() {
         <div className="list">
           {busy.map((r, k) => (
             <Link key={r.who} to={r.to} className={`li arow${grew.has(r.who) ? " sweep" : ""}${k === scan ? " scan" : ""}`} style={{ minHeight: 44, gap: 10 }}>
-              <b className="cap" style={{ flex: "none", width: 48, fontSize: 13, fontWeight: 700, color: "var(--ink2)", whiteSpace: "nowrap" }}>{r.place}</b>
+              <b className="cap" style={{ flex: "none", width: 56, fontSize: 13, fontWeight: 700, color: "var(--ink2)", whiteSpace: "nowrap" }}>{r.place}</b>
               <p className="m f1" style={{ minWidth: 0, margin: "8px 0", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", lineHeight: 1.4, ...(r.wait ? { color: "var(--blue-ink)", fontWeight: 600 } : {}) }}>
                 {r.line}{r.working && !r.ready && <span className="dots" aria-hidden="true"><i /><i /><i /></span>}
               </p>

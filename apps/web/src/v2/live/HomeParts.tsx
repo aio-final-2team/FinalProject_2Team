@@ -10,6 +10,7 @@ import { Face, NoClass, dayLong, thisWeek, useClassId, useKids } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
 import { isLate } from "./careClock";
+import { LoadFailLine } from "./OnState";
 
 /**
  * 우리 반 홈의 데이터 부분(12/18 설계 1번).
@@ -38,11 +39,16 @@ export function HomeCare() {
   const open = openCare(care.data);
   if (!cls) return <NoClass />; /* 맡은 반이 없으면 케어·아이들 대신 한 줄로 */
 
+  /* 할 일이 없으면 한 줄로 줄인다(#740). 없다는 말은 꼭 남긴다: 칸이 사라지면 없는 것인지 못 불러온 것인지 알 수 없다 */
+  const had = (care.data ?? []).some((c) => careDay(c) === thisWeek().today);
+  if (!open.length && !care.isError) return (
+    <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn f1">{care.isPending ? "불러오고 있어요" : had ? "남은 요청 없음" : "오늘 요청 없음"}</p><span className="chev"><Chev /></span></Link>
+  );
+
   return (
     <section className="card">
       <div className="sh"><h2>오늘 케어</h2><Link to="/teacher/care" className="lk">{open.length ? `전체 ${open.length}` : "오늘 케어 보기"}<Chev /></Link></div>
-      {care.isError && <div className="row" role="alert"><p className="fn">최신 요청을 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void care.refetch()}>다시 불러오기</button></div>}
-      {!open.length && !care.isError && <p className="fn">{care.isPending ? "요청을 불러오고 있어요." : "지금 챙길 투약·귀가 요청이 없어요."}</p>}
+      {care.isError && <LoadFailLine text="최신 요청을 불러오지 못했어요" onRetry={() => void care.refetch()} />}
       {open.length > 0 && <div className="care">
         {open.slice(0, 3).map((c, i) => (
           <div key={c.id} className={i === 0 ? "on" : ""}><b style={careWhen(c).length > 6 ? { fontSize: 14 } : undefined}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>

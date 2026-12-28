@@ -16,7 +16,9 @@ import { useNotifications } from "@/api/notifications";
 import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, askMedia, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
-import { AiNote, OnLine, OnState } from "./OnState";
+import { AiNote, Fail, LoadFail, OnLine, OnState } from "./OnState";
+import { ListRow } from "./ListRow";
+import { dayWord, hm, ymd } from "./when";
 import { useSheetBack } from "@/components/useSheetBack";
 import { clearRecording, savedRecording, useCallRecorder, type RecFail } from "./callRecording";
 
@@ -25,21 +27,10 @@ const MIN = 60_000, DAY = 86_400_000;
    스케줄 에이전트는 실제로 시간 후보를 고르는 곳(받은함 consult_slots, '맞는 시간 없음' 뒤 새 후보)에만 쓴다 */
 const NOTE_AGENT = "AI";
 const SCHEDULE_AGENT = AGENT.schedule;
-const DOW = "일월화수목금토";
-const kst = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000);
-const hm = (iso: string) => { const d = kst(iso), h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${String(m).padStart(2, "0")}`; };
-const hmShort = (iso: string) => { const d = kst(iso); return `${d.getUTCHours() % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
-const hk = (iso: string) => { const d = kst(iso), m = d.getUTCMinutes(); return `${d.getUTCHours() % 12 || 12}시${m ? ` ${m}분` : ""}`; };
-const ymd = (iso: string) => kst(iso).toISOString().slice(0, 10);
-const day = (iso: string) => {
-  if (ymd(iso) === ymd(new Date().toISOString())) return "오늘";
-  if (ymd(iso) === ymd(new Date(Date.now() + DAY).toISOString())) return "내일";
-  const d = kst(iso);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${DOW[d.getUTCDay()]})`;
-};
+const day = dayWord;
 const MODE = { in_person: "대면", video: "화상" } as const;
 const modeOf = (b: Booking) => (b.mode === "video" ? "video" : "in_person");
-const when = (b: Booking) => `${day(b.period.start)} ${hm(b.period.start)} ~ ${hmShort(b.expected_end_at ?? b.period.end)}`;
+const when = (b: Booking) => `${day(b.period.start)} ${hm(b.period.start)} ~ ${hm(b.expected_end_at ?? b.period.end)}`;
 /* 늦어짐을 알린 상담은 바뀐 끝 시각까지가 상담 시간이다(서버 closes_at과 같은 기준) */
 const span = (b: Booking) => ({ s: new Date(b.period.start).getTime(), e: new Date(b.expected_end_at ?? b.period.end).getTime() });
 /** 앞 상담이 늦어져 이 상담과 겹치면 그 끝 시각(서버 consultation_alerts와 같은 조건: 앞 상담 원래 끝 ≤ 이 상담 시작 < 앞 상담 예상 끝) */
@@ -78,27 +69,13 @@ const Ico = {
 /** 아직 예약이 없는 신청이 어디까지 왔는지. 보호자가 고른 시간이 있을 때만 선생님이 확정할 수 있다 */
 function planOf(status: string, slots: Slot[]) {
   if (status === "awaiting_review" && slots.some((x) => x.status === "chosen_by_parent"))
-    return { mine: true, row: "시간을 확정해 주세요", title: "상담 시간을 확정해 주세요", sub: "받은함에서 보호자가 고른 시간 중 하나를 확정해 주세요." };
+    return { mine: true, tag: "시간 확정", title: "상담 시간을 확정해 주세요", sub: "받은함에서 보호자가 고른 시간 중 하나를 확정해 주세요." };
   if (status === "needs_info") return slots.some((x) => x.status === "proposed")
-    ? { mine: false, row: "보호자가 시간을 고르고 있어요", title: "보호자가 시간을 고르고 있어요", sub: "보호자가 고르면 받은함에서 확정할 수 있어요." }
-    : { mine: false, row: "보호자 답을 기다리고 있어요", title: "보호자 답을 기다리고 있어요", sub: "보호자가 답하면 시간 후보를 다시 골라요." };
-  if (status === "escalated") return { mine: false, row: "원장님이 확인하고 있어요", title: "원장님이 확인하고 있어요", sub: "진행 상황은 받은함에서 볼 수 있어요." };
-  if (["awaiting_review", "on_hold"].includes(status)) return { mine: true, row: "받은함에서 확인해 주세요", title: "받은함에서 확인해 주세요", sub: "아직 보호자가 고른 시간이 없어요. 글을 보고 이어서 처리해 주세요." };
-  return { mine: false, row: "시간 후보를 고르고 있어요", title: "시간 후보를 고르고 있어요", sub: "후보가 나오면 보호자가 시간을 골라요." };
-}
-
-/** 목록 한 줄(캔버스 List): 위 작은 줄(할 일이면 파랑) + 굵은 제목 */
-function Row({ to, icon, top, title, blue, ai }: { to: string; icon: React.ReactNode; top: string; title: string | null; blue?: boolean; ai?: boolean }) {
-  return (
-    <Link to={to} className="li cs-press" style={{ minHeight: 60 }}>
-      <span className={`ibx${ai ? " lav" : ""}`}>{icon}</span>
-      <span className="f1" style={{ minWidth: 0 }}>
-        <span className="num" style={{ fontSize: 13, fontWeight: blue || ai ? 700 : 500, color: ai ? "var(--lav)" : blue ? "var(--blue-ink)" : "var(--ink2)", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", lineHeight: "18px" }}>{top}</span>
-        <span style={{ display: "block", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title || "상담"}</span>
-      </span>
-      <Chev />
-    </Link>
-  );
+    ? { mine: false, tag: "보호자가 고르는 중", title: "보호자가 시간을 고르고 있어요", sub: "보호자가 고르면 받은함에서 확정할 수 있어요." }
+    : { mine: false, tag: "보호자 답 기다림", title: "보호자 답을 기다리고 있어요", sub: "보호자가 답하면 시간 후보를 다시 골라요." };
+  if (status === "escalated") return { mine: false, tag: "원장님 확인 중", title: "원장님이 확인하고 있어요", sub: "진행 상황은 받은함에서 볼 수 있어요." };
+  if (["awaiting_review", "on_hold"].includes(status)) return { mine: true, tag: "받은함에서 확인", title: "받은함에서 확인해 주세요", sub: "아직 보호자가 고른 시간이 없어요. 글을 보고 이어서 처리해 주세요." };
+  return { mine: false, tag: "후보 고르는 중", title: "시간 후보를 고르고 있어요", sub: "후보가 나오면 보호자가 시간을 골라요." };
 }
 
 type Item = ReturnType<typeof useConsults>["items"][number];
@@ -131,7 +108,8 @@ export function ConsultsV2() {
     const n = noteOf(i.booking!.id);
     if (!n || n.status === "confirmed") return []; /* 녹음 안 한 상담은 끝난 일(12/22) */
     const top = n.status === "draft" ? "기록을 확인하고 확정해 주세요" : n.status === "failed" ? (n.ai_original?.transcript ? "받아쓴 글을 보고 기록을 적어 주세요" : "녹음을 다시 올려 주세요") : "기록을 만들고 있어요";
-    return [{ i, top, ai: n.status === "pending" || n.status === "processing" }];
+    const tag = n.status === "draft" ? "기록 확인" : n.status === "failed" ? (n.ai_original?.transcript ? "기록 쓰기" : "다시 올리기") : "정리 중";
+    return [{ i, top, tag, ai: n.status === "pending" || n.status === "processing" }];
   });
   const drafts = todoRec.filter((x) => noteOf(x.i.booking!.id)?.status === "draft");
   const working = todoRec.filter((x) => x.ai);
@@ -146,7 +124,7 @@ export function ConsultsV2() {
       <Head title="상담" sub="우리 반" />
       <main className="main">
         {q.isLoading && <div className="card" style={{ height: 160 }} />}
-        {q.isError && <OnState mood="error" title="상담을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요."><button type="button" className="btn" onClick={() => q.refetch()}>다시 불러오기</button></OnState>}
+        {q.isError && <LoadFail title="상담을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {q.isSuccess && live.length === 0 && <OnState title="예정된 상담이 없어요" sub="보호자가 상담을 신청하면 받은함에 먼저 와요." />}
 
         {drafts.length > 0
@@ -158,30 +136,30 @@ export function ConsultsV2() {
         {(planning.length > 0 || todoRec.length > 0 || pushed.length > 0) && (
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>할 일{todoN > 0 && <span className="num" style={{ color: "var(--blue-ink)", marginLeft: 6 }}>{todoN}</span>}</p>
-            <div className="card flush"><div className="list">
-              {pushed.map(({ i }) => <Row key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} icon={Ico.cal} blue top={`${who(i.req.child_name)}앞 상담과 겹쳐요 · 다시 잡아 주세요`} title={i.req.title} />)}
+            <div className="card rlist">
+              {pushed.map(({ i }) => <ListRow key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}앞 상담과 겹쳐요`} title={i.req.title} state="다시 잡기" mine />)}
               {planning.map((i) => { const pref = i.req.status === "needs_info" ? preferred(i.req.id) : null, plan = planOf(i.req.status, i.slots);
-                return <Row key={i.req.id} to={`/teacher/consults/${i.req.id}`} icon={Ico.cal} blue={plan.mine} top={`${who(i.req.child_name)}${pref ? `원하는 때: ${pref}` : plan.row}`} title={i.req.title} />; })}
-              {todoRec.map(({ i, top, ai }) => <Row key={i.req.id} to={`/teacher/consults/${i.req.id}`} icon={ai ? Ico.doc : Ico.mic} ai={ai} blue top={`${who(i.req.child_name)}${top}`} title={i.req.title} />)}
-            </div></div>
+                return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${i.req.child_name ? `${i.req.child_name} 보호자 · ` : ""}${pref ? `원하는 때: ${pref}` : "상담 신청"}`} title={i.req.title} state={plan.tag} mine={plan.mine} />; })}
+              {todoRec.map(({ i, top, tag, ai }) => <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)} · ${top}`} title={i.req.title} state={tag} mine={!ai} />)}
+            </div>
           </section>
         )}
 
         {justEnded.length > 0 && (
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>방금 끝난 상담</p>
-            <div className="card flush"><div className="list">
-              {justEnded.map((i) => { const b = i.booking!; return <Row key={i.req.id} to={`/teacher/consults/${i.req.id}`} icon={Ico.doc} top={`${who(i.req.child_name)}${hm(b.expected_end_at ?? b.period.end)}에 끝남 · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
-            </div></div>
+            <div className="card rlist">
+              {justEnded.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${hm(b.expected_end_at ?? b.period.end)}에 끝남 · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
+            </div>
           </section>
         )}
 
         {upcoming.length > 0 && (
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>예정</p>
-            <div className="card flush"><div className="list">
-              {upcoming.map((i) => { const b = i.booking!; return <Row key={i.req.id} to={`/teacher/consults/${i.req.id}`} icon={Ico.room} top={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}${modeOf(b) === "in_person" && b.room ? ` · ${b.room}` : ""}`} title={i.req.title} />; })}
-            </div></div>
+            <div className="card rlist">
+              {upcoming.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} state="확정" meta={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}${modeOf(b) === "in_person" && b.room ? ` · ${b.room}` : ""}`} title={i.req.title} />; })}
+            </div>
           </section>
         )}
 
@@ -191,9 +169,9 @@ export function ConsultsV2() {
               style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", height: 52, padding: "0 16px", fontSize: 15, fontWeight: 600, color: "var(--ink2)" }}>
               지난 상담 {past.length}건<span style={{ display: "inline-flex", transform: showPast ? "rotate(90deg)" : undefined, transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
-            <div className={`cs-fold${showPast ? " open" : ""}`} aria-hidden={!showPast} inert={!showPast}><div><div className="card flush"><div className="list">
-              {past.map((i) => { const b = i.booking!; return <Row key={i.req.id} to={`/teacher/consults/${i.req.id}`} icon={Ico.doc} top={`${who(i.req.child_name)}${day(b.period.start)} · ${MODE[modeOf(b)]}${noteOf(b.id)?.status === "confirmed" ? " · 기록 확정함" : noteOf(b.id) === null ? " · 녹음 없이 마침" : ""}`} title={i.req.title} />; })}
-            </div></div></div></div>
+            <div className={`cs-fold${showPast ? " open" : ""}`} aria-hidden={!showPast} inert={!showPast}><div><div className="card rlist">
+              {past.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(b.period.start)} · ${MODE[modeOf(b)]}`} state={noteOf(b.id)?.status === "confirmed" ? "기록 확정함" : noteOf(b.id) === null ? "녹음 없음" : undefined} title={i.req.title} />; })}
+            </div></div></div>
           </>
         )}
         {q.isSuccess && live.length > 0 && <p className="fn" style={{ textAlign: "center" }}>보호자가 상담을 신청하면 받은함에 먼저 와요</p>}
@@ -206,12 +184,12 @@ export function ConsultsV2() {
 function Hero({ i, now }: { i: Item; now: number }) {
   const b = i.booking!, { s, e } = span(b), video = modeOf(b) === "video";
   const during = now >= s && now <= e;
-  const line = during ? "지금 상담 시간이에요" : video ? (now >= s - 10 * MIN ? "지금 들어갈 수 있어요" : `${hk(new Date(s - 10 * MIN).toISOString())}부터 들어갈 수 있어요`) : b.room ? `${b.room}에서 만나요` : "대면 상담이에요";
+  const line = during ? "지금 상담 시간이에요" : video ? (now >= s - 10 * MIN ? "지금 들어갈 수 있어요" : `${hm(new Date(s - 10 * MIN).toISOString())}부터 들어갈 수 있어요`) : b.room ? `${b.room}에서 만나요` : "대면 상담이에요";
   const cta = video ? (now >= s - 10 * MIN ? "화상 상담 열기" : "들어가기 전에 확인하기") : "상담 보기";
   return (
     <Link to={`/teacher/consults/${i.req.id}`} className="cs-press" style={{ display: "flex", flexDirection: "column", gap: 6, padding: 16, borderRadius: 18, background: "var(--blue-fill)", color: "#fff", boxShadow: "0 8px 20px rgba(47,91,234,.26)" }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span className="num" style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.92 }}>오늘 {hm(b.period.start)} ~ {hmShort(b.expected_end_at ?? b.period.end)}</span>
+        <span className="num" style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.92 }}>오늘 {hm(b.period.start)} ~ {hm(b.expected_end_at ?? b.period.end)}</span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, height: 24, padding: "0 9px", borderRadius: 999, background: "rgba(11,31,58,.24)", fontSize: 12.5, fontWeight: 700 }}>{video && Ico.video}{MODE[modeOf(b)]}</span>
       </span>
       <span className="dp" style={{ fontWeight: 700, fontSize: 19, lineHeight: "26px" }}>{i.req.title || "상담"}</span>
@@ -240,7 +218,7 @@ export function ConsultV2() {
   if (q.isLoading) return <><Head title="상담" {...back} /><main className="main"><div className="card" style={{ height: 180 }} /></main></>;
   if (q.isError || !d) return (
     <><Head title="상담" {...back} />
-      <main className="main"><OnState mood="error" title="상담을 열지 못했어요" sub="잠시 뒤 다시 열어 주세요."><button type="button" className="btn" onClick={() => q.refetch()}>다시 열기</button></OnState></main></>
+      <main className="main"><LoadFail title="상담을 불러오지 못했어요" onRetry={() => void q.refetch()} /></main></>
   );
   const sub = (x: string) => (child ? `${child} · ${x}` : x);
   if (["rejected", "cancelled"].includes(d.request.status)) {
@@ -280,7 +258,7 @@ export function ConsultV2() {
         {left && <OnLine motion="curious">{phase === "after" ? `상담을 마쳤어요. 녹음했다면 올려 주세요. ${NOTE_AGENT}가 기록 초안을 만들어요` : "상담에서 나왔어요. 끝나고 30분까지 다시 들어갈 수 있어요"}</OnLine>}
         {until && !cancel && (
           <section className="card" style={{ gap: 8 }}>
-            <p className="hl">앞 상담이 {hk(until)}까지 이어져 이 상담과 겹쳐요</p>
+            <p className="hl">앞 상담이 {hm(until)}까지 이어져 이 상담과 겹쳐요</p>
             <p className="fn">보호자에게 대체 시간 안내가 갔어요. 시간을 다시 잡아 주세요.</p>
             <button type="button" className="btn pri" onClick={() => setCancel("reschedule")}>시간 다시 잡기</button>
           </section>
@@ -351,7 +329,7 @@ function CancelCard({ b, requestId, mode, onClose }: { b: Booking; requestId: st
           {m.isPending ? "보내는 중" : re ? "다시 잡기" : "취소하기"}</button>
       </div>
       {!ok && reason.length > 0 && <p className="fn">이유를 5자 이상 써 주세요.</p>}
-      {m.isError && <p className="fn" role="alert">{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐을 수 있어요." : "보내지 못했어요. 잠시 뒤 다시 해 주세요."}</p>}
+      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐을 수 있어요." : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
     </section>
   );
 }
@@ -381,7 +359,7 @@ function ModeSwitch({ b, requestId }: { b: Booking; requestId: string }) {
           </div>
         </div>
       )}
-      {err && <p className="fn" role="alert">{err.status === 409 ? "지금은 방식을 바꿀 수 없어요. 상담 시간이 지났을 수 있어요." : err.status === 403 ? "예약한 담임 선생님만 바꿀 수 있어요." : "바꾸지 못했어요. 잠시 뒤 다시 해 주세요."}</p>}
+      {err && <Fail>{err.status === 409 ? "지금은 방식을 바꿀 수 없어요. 상담 시간이 지났을 수 있어요." : err.status === 403 ? "예약한 담임 선생님만 바꿀 수 있어요." : "바꾸지 못했어요. 다시 눌러 주세요."}</Fail>}
     </section>
   );
 }
@@ -406,7 +384,7 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
       <div className="row" style={{ gap: 10, alignItems: "center" }}>
         <SymbolMark motion={now < opens ? "blink" : "curious"} className="size-[36px]" />
         <div className="f1">
-          <p className="hl">{again ? "끝나고 30분까지 다시 들어갈 수 있어요" : now < opens ? `${openDay}${hk(openAt)}부터 들어갈 수 있어요` : left > 0 ? `${left}분 뒤 시작해요` : "지금 상담 시간이에요"}</p>
+          <p className="hl">{again ? "끝나고 30분까지 다시 들어갈 수 있어요" : now < opens ? `${openDay}${hm(openAt)}부터 들어갈 수 있어요` : left > 0 ? `${left}분 뒤 시작해요` : "지금 상담 시간이에요"}</p>
           {!again && now < opens && <p className="fn num">{left >= 1440 ? `${Math.floor(left / 1440)}일 남았어요` : left > 60 ? `${Math.floor(left / 60)}시간 ${left % 60}분 남았어요` : `${left}분 남았어요`}</p>}
         </div>
       </div>
@@ -417,10 +395,10 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
         </div>
       )}
       <button type="button" className={`b1${now < opens ? " off" : ""}`} disabled={now < opens || join.isPending} onClick={enter}>
-        {now < opens ? `${openDay}${hmShort(openAt)}에 열려요` : join.isPending ? "들어가는 중" : again ? "다시 들어가기" : "화상 들어가기"}
+        {now < opens ? `${openDay}${hm(openAt)}에 열려요` : join.isPending ? "들어가는 중" : again ? "다시 들어가기" : "화상 들어가기"}
       </button>
-      {denied && <p className="fn" role="alert">마이크를 쓸 수 없어요. 마이크가 연결돼 있는지, 카메라·마이크 사용이 허용돼 있는지(브라우저는 주소창 왼쪽, 앱은 휴대폰 설정) 확인하고 다시 눌러 주세요.</p>}
-      {join.isError && <p className="fn" role="alert">들어가지 못했어요. 잠시 뒤 다시 해 주세요.</p>}
+      {denied && <Fail>마이크를 쓸 수 없어요. 마이크가 연결돼 있는지, 카메라·마이크 사용이 허용돼 있는지(브라우저는 주소창 왼쪽, 앱은 휴대폰 설정) 확인하고 다시 눌러 주세요.</Fail>}
+      {join.isError && <Fail>들어가지 못했어요. 다시 눌러 주세요.</Fail>}
     </section>
   );
 }
@@ -453,7 +431,7 @@ function DelayPick({ b, requestId, onClose, onDone }: { b: Booking; requestId: s
   );
   if (m.data && !onDone) return (
     <>
-      <p className="hl" role="status">{m.data.booking.expected_end_at ? `${hk(m.data.booking.expected_end_at)}까지로 알렸어요` : "늦어짐을 알렸어요"}</p>
+      <p className="hl" role="status">{m.data.booking.expected_end_at ? `${hm(m.data.booking.expected_end_at)}까지로 알렸어요` : "늦어짐을 알렸어요"}</p>
       <p className="fn">{m.data.affected_bookings > 0 ? `겹치는 다음 상담 ${m.data.affected_bookings}건의 보호자에게 알림이 갔어요. 그 상담은 시간을 다시 잡아 주세요.` : "겹치는 다음 상담은 없어요."}</p>
       <button type="button" className="btn" onClick={onClose}>닫기</button>
     </>
@@ -464,15 +442,15 @@ function DelayPick({ b, requestId, onClose, onDone }: { b: Booking; requestId: s
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
         {opts.map((iso) => (
           <button key={iso} type="button" aria-pressed={pick === iso} onClick={() => setPick(iso)} className="num cs-opt"
-            style={{ height: 44, borderRadius: 12, fontSize: 15, fontWeight: pick === iso ? 700 : 600, color: pick === iso ? "var(--blue-ink)" : "var(--ink)", background: pick === iso ? "var(--tint)" : "transparent", boxShadow: `inset 0 0 0 ${pick === iso ? 2 : 1.5}px ${pick === iso ? "var(--blue)" : "var(--line)"}` }}>{hmShort(iso)}</button>
+            style={{ height: 44, borderRadius: 12, fontSize: 15, fontWeight: pick === iso ? 700 : 600, color: pick === iso ? "var(--blue-ink)" : "var(--ink)", background: pick === iso ? "var(--tint)" : "transparent", boxShadow: `inset 0 0 0 ${pick === iso ? 2 : 1.5}px ${pick === iso ? "var(--blue)" : "var(--line)"}` }}>{hm(iso)}</button>
         ))}
       </div>
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn f1" onClick={onClose}>닫기</button>
         <button type="button" className="btn pri" style={{ flex: 2 }} disabled={m.isPending}
-          onClick={() => m.mutate({ bookingId: b.id, expectedEndAt: pick }, { onSuccess: (r) => onDone?.(r.booking.expected_end_at) })}>{m.isPending ? "알리는 중" : `${hk(pick)}으로 알리기`}</button>
+          onClick={() => m.mutate({ bookingId: b.id, expectedEndAt: pick }, { onSuccess: (r) => onDone?.(r.booking.expected_end_at) })}>{m.isPending ? "알리는 중" : `${hm(pick)}으로 알리기`}</button>
       </div>
-      {m.isError && <p className="fn" role="alert">알리지 못했어요. 상담이 시작된 뒤에만 알릴 수 있어요.</p>}
+      {m.isError && <Fail>알리지 못했어요. 상담이 시작된 뒤에만 알릴 수 있어요.</Fail>}
     </>
   );
 }
@@ -481,7 +459,7 @@ function DelayCard({ b, requestId }: { b: Booking; requestId: string }) {
   return (
     <section className="card" style={{ gap: 10 }}>
       {open ? <div className="cs-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}><DelayPick b={b} requestId={requestId} onClose={() => setOpen(false)} /></div> : (
-        <><p className="hl">{b.expected_end_at ? `${hk(b.expected_end_at)}까지 이어서 해요` : "상담이 길어지나요?"}</p><button type="button" className="btn" onClick={() => setOpen(true)}>늦어짐 알리기</button></>
+        <><p className="hl">{b.expected_end_at ? `${hm(b.expected_end_at)}까지 이어서 해요` : "상담이 길어지나요?"}</p><button type="button" className="btn" onClick={() => setOpen(true)}>늦어짐 알리기</button></>
       )}
     </section>
   );
@@ -586,12 +564,12 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
       <div style={{ padding: "calc(16px + env(safe-area-inset-top)) 16px 10px", display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={{ display: "flex", flexDirection: "column" }}>
           <b style={{ fontSize: 16 }}>{child ? `${child} 보호자` : "보호자"}</b>
-          <span className="num" style={{ fontSize: 13, color: "#C9D3E6" }}>{hm(b.period.start)} ~ {hmShort(extendedTo ?? b.period.end)} · {left > 0 ? `${left}분 남았어요` : "끝날 시간이 지났어요"}</span>
+          <span className="num" style={{ fontSize: 13, color: "#C9D3E6" }}>{hm(b.period.start)} ~ {hm(extendedTo ?? b.period.end)} · {left > 0 ? `${left}분 남았어요` : "끝날 시간이 지났어요"}</span>
         </span>
         <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 8 }}>
           {recSince && <span className="cs-in">{pill("rgba(229,72,77,.18)", "#fff", <><span className="rec-dot" aria-hidden />녹음 중 · 보호자 화면에도 표시돼요</>)}</span>}
           {extendedTo
-            ? <span className="cs-pop" key={extendedTo}>{pill("#E3EAFD", "#1E3FAE", <>{`${hk(extendedTo)}까지 이어서 상담해요`}<button type="button" onClick={() => setSheet("delay")} style={{ border: 0, background: "none", padding: 0, font: "inherit", fontWeight: 700, color: "#2449C9", textDecoration: "underline", cursor: "pointer" }}>바꾸기</button></>)}</span>
+            ? <span className="cs-pop" key={extendedTo}>{pill("#E3EAFD", "#1E3FAE", <>{`${hm(extendedTo)}까지 이어서 상담해요`}<button type="button" onClick={() => setSheet("delay")} style={{ border: 0, background: "none", padding: 0, font: "inherit", fontWeight: 700, color: "#2449C9", textDecoration: "underline", cursor: "pointer" }}>바꾸기</button></>)}</span>
             : left <= 10
               ? pill("#fff", "#0B1F3A", <>{left > 0 ? `끝나기 ${left}분 전이에요` : "끝날 시간이 지났어요"}<button type="button" onClick={() => setSheet("delay")} style={{ border: 0, background: "none", padding: 0, font: "inherit", fontWeight: 700, color: "#2449C9", textDecoration: "underline", cursor: "pointer" }}>늦어짐 알리기</button></>)
               : <button type="button" onClick={() => setSheet("delay")} style={{ height: 34, padding: "0 14px", borderRadius: 999, background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 14, fontWeight: 600 }}>늦어짐 알리기</button>}
@@ -675,7 +653,7 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
   const [sure, setSure] = useState(false);
   if (quiet && !saved && !n && !up.isPending) return null;
   if (q.isLoading) return <div className="card" style={{ height: 160 }} />;
-  if (q.isError) return <OnState mood="error" title="상담 기록을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요."><button type="button" className="btn" onClick={() => q.refetch()}>다시 불러오기</button></OnState>;
+  if (q.isError) return <LoadFail title="상담 기록을 불러오지 못했어요" onRetry={() => void q.refetch()} />;
   if (n?.status === "confirmed") return <NoteView n={n} />;
 
   const failed = n?.status === "failed";
@@ -705,7 +683,7 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
             {Ico.up}{up.isPending ? "올리는 중" : over ? "여기에 놓으세요" : "파일 고르기"}<span className="fn" style={{ fontWeight: 500 }}>mp3 · m4a · wav 1개<span className="cs-dragtip"> · 끌어다 놓아도 돼요</span></span>
             <input type="file" accept=".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/wav" hidden disabled={up.isPending} onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
-          {up.isError && <p className="fn" role="alert" style={{ marginTop: 6 }}>{upErr?.status === 409 ? "지금은 녹음을 올릴 수 없어요. 이미 올린 녹음을 정리하고 있거나 끝난 기록이 있을 수 있어요." : upErr?.status === 422 ? why(upErr, "mp3, m4a, wav 파일 하나만 올릴 수 있어요.") : "올리지 못했어요. 잠시 뒤 다시 해 주세요."}</p>}
+          {up.isError && <Fail>{upErr?.status === 409 ? "지금은 녹음을 올릴 수 없어요. 이미 올린 녹음을 정리하고 있거나 끝난 기록이 있을 수 있어요." : upErr?.status === 422 ? why(upErr, "mp3, m4a, wav 파일 하나만 올릴 수 있어요.") : "올리지 못했어요. 다시 눌러 주세요."}</Fail>}
         </section>
       )}
       {n && <section className="card flush" aria-label="상담 기록 진행"><div className="list" role={step === 2 ? "status" : undefined}>
@@ -797,7 +775,7 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
         <button type="button" className="btn pri" style={{ flex: 2 }} disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: true })}>{m.isPending ? "저장하는 중" : "확정"}</button>
       </div>
       {m.isSuccess && !m.isPending && m.data.status === "draft" && <p className="fn" role="status" style={{ textAlign: "center" }}>저장했어요. 아직 확정 전이에요.</p>}
-      {m.isError && <p className="fn" role="alert" style={{ textAlign: "center" }}>{m.error instanceof ApiError && m.error.status === 409 ? "다른 곳에서 이미 확정한 기록이에요. 화면을 다시 열어 주세요." : m.error instanceof ApiError && m.error.status === 422 ? "너무 길거나 형식이 맞지 않는 칸이 있어요. 한 줄은 1,000자, 줄은 20개까지 적을 수 있어요." : "저장하지 못했어요. 잠시 뒤 다시 해 주세요."}</p>}
+      {m.isError && <Fail>{m.error instanceof ApiError && m.error.status === 409 ? "다른 곳에서 이미 확정한 기록이에요. 화면을 다시 열어 주세요." : m.error instanceof ApiError && m.error.status === 422 ? "너무 길거나 형식이 맞지 않는 칸이 있어요. 한 줄은 1,000자, 줄은 20개까지 적을 수 있어요." : "저장하지 못했어요. 다시 눌러 주세요."}</Fail>}
     </>
   );
 }

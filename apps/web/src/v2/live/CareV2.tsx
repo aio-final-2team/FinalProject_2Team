@@ -1,4 +1,6 @@
-import { LoadFail } from "./OnState";
+import { Fail, LoadFail } from "./OnState";
+import { ListRow } from "./ListRow";
+import { hm } from "./when";
 import { useSheetDrag } from "./useSheetDrag";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -10,16 +12,15 @@ import { Face, useClassId, useKidPhotos } from "./media";
 import { Empty } from "./InboxV2";
 import { useRequest } from "@/api/requests";
 import { useSheetBack } from "@/components/useSheetBack";
-import { clockMinutes, isLate, orderMinutes } from "./careClock";
+import { isLate, orderMinutes } from "./careClock";
 
 /**
  * 오늘 케어(v2). 흐름은 팀 프로토타입 tCare: 지금 챙길 일 · 다음 예정 → 줄을 누르면 아래 시트 → 완료·반려하면 '마친 일'로.
  * 데이터: GET /care-requests(CareRequestItem), 처리: POST /requests/{id}/care-decisions(useCareDecision). 상담은 받은함에서 본다.
  * 숫자 시각을 확인할 수 없는 요청은 '지금 챙길 일'에 둔다.
  */
-export const CARE_TYPE = { medication: "투약", pickup: "하원 인계" } as const;
+export const CARE_TYPE = { medication: "투약", pickup: "하원" } as const;
 const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16);
-const hm = (iso?: string | null) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16) : "");
 export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
 /* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 시간 칸이 비었으면 '시간 확인' — 추측하지 않는다.
    하원 시간은 선택 칸이라 비어도 missing_fields에 없지만, 보호자 글에는 "5시에 데리러 가요"처럼 있을 수 있어 '없음'이라고 단정하지 않는다 */
@@ -48,27 +49,30 @@ type CareAct = (d: "confirm" | "complete" | "reject", why?: string) => void;
 export function useCareAct() {
   const decide = useCareDecision();
   const toast = useToast();
-  const act = (c: CareItem, decision: Parameters<CareAct>[0], reason_text: string | undefined, { done, stale }: { done: () => void; stale: () => void }) =>
+  const [fail, setFail] = useState("");
+  const act = (c: CareItem, decision: Parameters<CareAct>[0], reason_text: string | undefined, { done, stale }: { done: () => void; stale: () => void }) => {
+    setFail("");
     decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text }, {
-      onSuccess: done,
+      onSuccess: () => {
+        toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? "반려했어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
+        done();
+      },
       onError: (e) => {
         const conflict = e instanceof ApiError && e.status === 409;
         if (conflict) stale();
-        toast({
-          kind: "error",
-          title: conflict ? "보호자가 방금 내용을 바꿨어요" : `${{ confirm: "확인", complete: "완료", reject: "반려" }[decision]} 기록을 남기지 못했어요`,
-          sub: conflict ? "최신 내용으로 다시 불러왔어요.\n확인하고 다시 눌러 주세요" : "연결을 확인하고 다시 눌러 주세요",
-        });
+        /* 내용이 바뀐 때는 창이 닫히므로 위 안내로, 그 밖의 실패는 누른 단추 아래에 알린다 */
+        if (conflict) toast({ kind: "error", title: "보호자가 방금 내용을 바꿨어요", sub: "최신 내용으로 다시 불러왔어요.\n확인하고 다시 눌러 주세요" });
+        else setFail(`${{ confirm: "확인", complete: "완료", reject: "반려" }[decision]} 기록을 남기지 못했어요. 다시 눌러 주세요.`);
       },
     });
-  return { act, busy: decide.isPending };
+  };
+  return { act, busy: decide.isPending, fail, clear: () => setFail("") };
 }
 
 export default function CareV2() {
   const cls = useClassId();
   const q = useCareRequests(cls, false, true);
-  const { act: save, busy } = useCareAct();
-  const photoOf = useKidPhotos();
+  const { act: save, busy, fail, clear } = useCareAct();
   const [sheet, setSheet] = useState<CareItem | null>(null);
   /* 저장된 뒤 서버 목록이 다시 오기 전까지 바로 '마친 일'로 보이게(목데이터 모드에서도) */
   const [local, setLocal] = useState<Record<string, { at: string; what: string }>>({});
@@ -92,19 +96,16 @@ export default function CareV2() {
     } });
   };
   const row = (c: CareItem) => (
-    <button key={c.id} type="button" className="li" style={{ textAlign: "left", width: "100%" }} onClick={() => setSheet(c)}>
-      <span className="num s-now" style={{ width: 64, flex: "none", fontSize: careTimeOf(c) && clockMinutes(careTimeOf(c)) !== null ? 15 : 13, lineHeight: 1.3, wordBreak: "keep-all", color: careTimeOf(c) ? undefined : "var(--ink3)" }}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</span>
-      <Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={32} />
-      <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {CARE_TYPE[c.type]}</p><p className="m" style={{ overflowWrap: "anywhere" }}>{careWhat(c)}</p>{!!c.changed_fields?.length && <p className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</p>}</div>
-      {c.next_action === "confirm" ? <span className="chip blue" style={{ flex: "none" }}>확인 전</span> : c.next_action === "complete" && <span className="cap" style={{ flex: "none" }}>{c.type === "medication" ? "투약 전" : "인계 전"}</span>}
-      <span className="chev"><Chev /></span>
-    </button>
+    <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} wrap title={careWhat(c)}
+      meta={<>{c.child_name} · {CARE_TYPE[c.type]} · <span className={careTimeOf(c) ? "when" : ""}>{careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>}</>}
+      note={!!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>}
+      state={c.next_action === "confirm" ? "확인 전" : c.next_action === "complete" ? (c.type === "medication" ? "투약 전" : "인계 전") : undefined} mine />
   );
   const group = (title: string, list: CareItem[]) =>
     list.length > 0 && (
       <section>
         <p className="cap" style={{ fontWeight: 700, color: "var(--ink2)", margin: "4px 2px 8px" }}>{title}</p>
-        <div className="card flush"><div className="list">{list.map(row)}</div></div>
+        <div className="card rlist">{list.map(row)}</div>
       </section>
     );
   const c = sheet;
@@ -128,13 +129,13 @@ export default function CareV2() {
           </details>
         )}
       </main>
-      {c && <CareSheet c={c} busy={busy} onClose={() => setSheet(null)} onAct={(d, why) => act(c, d, why)} />}
+      {c && <CareSheet c={c} busy={busy} fail={fail} onClose={() => { clear(); setSheet(null); }} onAct={(d, why) => act(c, d, why)} />}
     </>
   );
 }
 
 /** 투약·하원 처리 시트. 오늘 케어와 아이 화면이 같이 쓴다(12/21) */
-export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: boolean; onClose: () => void; onAct: CareAct }) {
+export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy: boolean; fail?: string; onClose: () => void; onAct: CareAct }) {
   useSheetBack(true, onClose);
   const photoOf = useKidPhotos();
   const [reject, setReject] = useState(false);
@@ -155,7 +156,7 @@ export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: bool
             <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}{careDay(c) !== today() && ` · ${Number(careDay(c).slice(5, 7))}월 ${Number(careDay(c).slice(8, 10))}일 일`}</p>
             <section style={{ flex: "none", borderRadius: 12, padding: "10px 12px", boxShadow: "inset 0 0 0 1px var(--line)" }}>
               <p className="cap" style={{ fontWeight: 700 }}>보호자가 보낸 글</p>
-              {detail.isPending ? <p className="fn">불러오는 중이에요</p> : said.length ? said.map((t, i) => <p key={i} style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere", marginTop: 4 }}>{t}</p>)
+              {detail.isPending ? <p className="fn">불러오고 있어요</p> : said.length ? said.map((t, i) => <p key={i} style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere", marginTop: 4 }}>{t}</p>)
                 : <><p style={{ fontSize: 15, lineHeight: 1.55, overflowWrap: "anywhere", marginTop: 4 }}>{c.title}</p><button type="button" className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700, minHeight: 32 }} onClick={() => void detail.refetch()}>글 전체를 불러오지 못했어요. 다시 불러오기</button></>}
               {changed.size > 0 && <p className="cap" style={{ marginTop: 6 }}>이 글을 보낸 뒤 보호자가 칸을 고쳤어요. 고친 내용은 위 칸에 있어요.</p>}
             </section>
@@ -175,6 +176,7 @@ export function CareSheet({ c, busy, onClose, onAct }: { c: CareItem; busy: bool
                 <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={() => setReject(true)}>반려</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={() => onAct("complete")}>{c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
               </>
             )}
+            {fail && <Fail>{fail}</Fail>}
           </div>
     </>
   );

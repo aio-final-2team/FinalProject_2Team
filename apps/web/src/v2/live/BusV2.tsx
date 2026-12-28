@@ -8,7 +8,8 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { Back, Chev } from "./Icons";
-import { OnLine, OnState, LoadFail } from "./OnState";
+import { OnLine, OnState, LoadFail, Fail } from "./OnState";
+import { hm } from "./when";
 import { Sheet } from "./ThreadActions";
 
 type Stop = { id: string; name: string; stop_order: number };
@@ -20,7 +21,6 @@ type Saved = Run & { route_name: string };
 const KEY = "v2-bus-run";
 const DIR: Record<Dir, string> = { inbound: "등원", outbound: "하원" };
 const SEND_EVERY = 20_000; /* 팀 문서: 15~30초마다 */
-const hm = (iso: string) => { const d = new Date(new Date(iso).getTime() + 9 * 3_600_000); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 const ago = (t: number, now: number) => { const s = Math.max(0, Math.round((now - t) / 1000)); return s < 10 ? "방금" : s < 60 ? `${s}초 전` : `${Math.floor(s / 60)}분 전`; };
 
 export const readRun = (): Saved | null => { try { const r = JSON.parse(localStorage.getItem(KEY) ?? "null"); return r?.status === "running" ? r : null; } catch { return null; } };
@@ -104,7 +104,7 @@ export function BusV2() {
   const err403 = routes.error instanceof ApiError && routes.error.status === 403;
   return (
     <>
-      <header className="hd"><div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>통학버스 운행</h1><p className="sub">운행 중일 때만 보호자에게 남은 정류장이 보여요</p></div></header>
+      <header className="hd"><div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>통학버스</h1><p className="sub">운행 중일 때만 보호자에게 남은 정류장이 보여요</p></div></header>
       {run ? <Running run={run} routes={items} onUpdate={(r) => { saveRun(r); setRun(r); }} onEnd={finish} /> : (
         <>
           <main className="main">
@@ -141,13 +141,13 @@ export function BusV2() {
                     <section className="card buscard"><StopLine path={inOrder(chosen.stops, chosen.running?.direction ?? dir)} run={chosen.running ?? undefined} /></section>
                   </>
                 )}
-                {err && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{err}</p>}
               </>
             )}
           </main>
           {!!items.length && (
             <div className="bbar">
               <button type="button" className="b1" disabled={!chosen || !!chosen.running || busy} onClick={start}>{busy ? "시작하는 중" : chosen?.running ? "다른 선생님이 운행 중이에요" : chosen ? `${DIR[dir]} 운행 시작` : "노선을 골라 주세요"}</button>
+              {err && <Fail>{err}</Fail>}
             </div>
           )}
         </>
@@ -202,7 +202,7 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
     : sentAt ? `${ago(sentAt, now)} 위치 보냄` : "위치를 찾는 중";
   return (
     <>
-      <main className="main">
+      <main className="main" data-noswipe="">{/* 운행 중에 화면을 나가면 위치를 보내지 못한다. 실수로 밀려 나가지 않게 뒤로 단추로만 나간다 */}
         {geo === "denied" && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>설정에서 이 앱의 위치 권한을 켜 주세요. 위치가 오지 않으면 보호자에게 도착 예정이 보이지 않고, 10분 뒤 운행이 끝나요.</p>}
         <OnLine motion="scan">화면을 켜 둔 채로 두세요. 다른 화면으로 가면 위치를 보내지 않아요.</OnLine>
         <section className="card buscard">
@@ -221,8 +221,8 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
         <Sheet label="운행 끝내기" onClose={() => setAsk(false)}>
           <p className="hl" style={{ fontSize: 19 }}>운행을 끝낼까요?</p>
           <p className="fn">위치 기록은 지워지고 시작·끝·정류장 도착 시각만 남아요. 보호자 화면에서도 운행이 사라져요.</p>
-          {err && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{err}</p>}
           <button type="button" className="b1" style={{ background: "var(--navy)", marginTop: 8 }} disabled={busy} onClick={end}>{busy ? "끝내는 중" : "운행 끝내기"}</button>
+          {err && <Fail>{err}</Fail>}
           <button type="button" className="txtbtn" style={{ minHeight: 44 }} onClick={() => setAsk(false)}>닫기</button>
         </Sheet>
       )}
