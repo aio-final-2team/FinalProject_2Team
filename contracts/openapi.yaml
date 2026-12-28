@@ -3983,6 +3983,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+    patch:
+      tags:
+      - 알림장·자료
+      summary: Rename Document
+      description: 모든 화면에 보일 공통 제목을 고쳐요. 파일 이름(title)은 그대로예요. 담임은 자기 반 자료만, 원 전체 자료는
+        원장만 해요.
+      operationId: rename_document_api_v1_documents__document_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentPatchIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/documents/{document_id}/audience:
     get:
       tags:
@@ -8820,6 +8880,12 @@ components:
             format: uuid
           - type: 'null'
           title: Replaces Document Id
+        display_title:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Display Title
       type: object
       required:
       - file
@@ -11258,6 +11324,11 @@ components:
         title:
           type: string
           title: Title
+        display_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Title
         doc_type:
           type: string
           title: Doc Type
@@ -11319,6 +11390,7 @@ components:
       required:
       - id
       - title
+      - display_title
       - doc_type
       - visibility
       - classroom_ids
@@ -11355,6 +11427,17 @@ components:
       - size
       - items
       title: DocumentList
+    DocumentPatchIn:
+      properties:
+        display_title:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Display Title
+      type: object
+      required:
+      - display_title
+      title: DocumentPatchIn
     DocumentResponse:
       properties:
         document:
@@ -11372,6 +11455,11 @@ components:
         title:
           type: string
           title: Title
+        display_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Title
         doc_type:
           type: string
           title: Doc Type
@@ -11428,6 +11516,7 @@ components:
       required:
       - id
       - title
+      - display_title
       - doc_type
       - visibility
       - classroom_ids

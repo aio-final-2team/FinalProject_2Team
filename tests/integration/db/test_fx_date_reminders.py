@@ -64,7 +64,7 @@ def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design, ingest_
     teacher = users.get_user(seed.TEACHER)
     assert created and ingest.in_scope(teacher, old["id"])["status"] == "superseded"
     assert ingest.view(current) == {
-        "id": current["id"], "title": "[TEST] 행사.txt", "doc_type": "schedule", "visibility": "all",
+        "id": current["id"], "title": "[TEST] 행사.txt", "display_title": "[TEST] 행사", "doc_type": "schedule", "visibility": "all",
         "classroom_ids": [seed.CLASS_STAR], "effective_from": FRIDAY.replace(day=1), "effective_to": None,
         "status": "active", "ingest_status": "succeeded", "supersedes_id": old["id"], "chunk_count": 1,
         "conflicts": [], "error": None,

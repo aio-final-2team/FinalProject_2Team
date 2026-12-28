@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.57 · 2026-12-24 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.58 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -810,6 +810,7 @@ FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subj
 | `documents` | `content_sha256` | `text` / NOT NULL | 파일 해시. 같은 파일 두 번 올리기 막음 |
 | `documents` | `is_virtual` | `boolean` / NOT NULL, 기본값 true | 가상 자료 표시 |
 | `documents` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 올린 시각 |
+| `documents` | `display_title` | `text` / NULL 허용 | 모든 화면에 보일 공통 제목(0071). 0071 전에 올린 자료는 NULL이고 채우지 않음. 60자 상한은 API가 검사 |
 | `document_chunks` | `id` | `bigint` / PK, 자동 증가 | 조각 ID |
 | `document_chunks` | `document_id` | `uuid` / NOT NULL, FK (document_id, org_id) → documents | 원래 문서 |
 | `document_chunks` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관(경계 짝) |
@@ -2366,6 +2367,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.55 | 2026-12-24 | [제안] 0068에서 버스 노선 시간표 `bus_schedules`(1표·8열·FK 2)와 `bus_runs`의 `schedule_id`·`service_date`·`progress`(3열·FK 1)를 더해요(표 70·FK 159·컬럼 689). head가 0068이 돼요 | 태웅 |
 | v0.56 | 2026-12-24 | [제안] 0069에서 `class_photos.sent_audience`(보낼 때 정한 받는 아이, 1열)를 더해요. 이미 보낸 사진은 얼굴로 나온 아이로 채워요(표 70·FK 159·컬럼 690). head가 0069가 돼요 | 태웅 |
 | v0.57 | 2026-12-24 | [제안] 0070에서 선생님·원장이 확인한 원 일정 표 `org_events`(1표·9열·FK 3)를 더해요. 학부모 원 일정과 원 쉬는 날(휴원·방학)은 이 표만 읽어요(표 71·FK 162·컬럼 699). head가 0070이 돼요 | 태웅 |
+| v0.58 | 2026-12-28 | [제안] 0071에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0071이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

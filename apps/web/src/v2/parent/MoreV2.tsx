@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDocument } from "@/api/documents";
+import { docKind, docTitle } from "@/domain/docTitle";
 import { Markdown } from "@/components/Markdown";
 import { useSession } from "@/app/session";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
@@ -227,13 +228,13 @@ export function NoticeV2() {
   const d = q.data;
   return (
     <>
-      <BackTop {...back} title={d?.title ?? "통신문"} />
+      <BackTop {...back} title={d ? docTitle(d) : "통신문"} sub={(d && docKind(d)) ?? undefined} />
       <main className="body">
         {q.isPending ? <div className="skel" /> : q.isError || !d ? (
           <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
         ) : (
           <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
-            <h2 className="sec" style={{ margin: 0 }}>{d.title}</h2>
+            <h2 className="sec" style={{ margin: 0 }}>{docTitle(d)}</h2>
             {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={c.content} />)}
           </section>
         )}
