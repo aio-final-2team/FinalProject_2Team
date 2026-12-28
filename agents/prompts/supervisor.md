@@ -1,4 +1,4 @@
-<!-- prompt: supervisor · version: t14-v0.7 · 2026-12-29 · 미처리 위험과 투약 요청 -->
+<!-- prompt: supervisor · version: t14-v0.8 · 2026-12-29 · 미처리 위험과 독립 질문 -->
 <!-- prompt: supervisor · version: t14-v0.5.1 · 2026-12-24 · 원이 안내하는 숫자는 다른 가정 정보가 아님 -->
 <!-- prompt: supervisor · version: t14-v0.5 · 2026-12-23 · 민감한 아이 정보를 묻는지(child_info) 추가 -->
 <!-- prompt: supervisor · version: t14-v0.4.1 · 2026-12-16 · 근거: T14 에이전트 명세 3.1·4·6장, 팀 자체 30문항 v0.5, 감독 AI 주제 분류 평가 문항 -->

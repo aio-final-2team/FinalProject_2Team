@@ -70,3 +70,24 @@ def test_staff_instruction_reviews_incident_before_work(specified, yes, stop):
     assert bool(held and held.skip_worker) == stop
     if stop:
         assert held.code == "H6" and held.escalate
+
+
+@pytest.mark.parametrize("level,leak", [("normal", None), ("uncertain", True), ("uncertain", False), ("uncertain", None)])
+def test_an_independent_question_does_not_disappear_on_a_dependent_privacy_block(level, leak):
+    from agents.compare import holds
+    a, b = "[TEST] 준비물은요?", "친구 어머니 번호도요."
+    valid = dict(scope_kind=None, independent=True, subject_child_id=None)
+    denied = dict(scope_kind="others_privacy", independent=False, subject_child_id=None)
+    parts = [dict(NORMAL, quote=q, boundary=proof, work_type="inquiry") for q, proof in [(a, valid), (b, denied)]]
+    seen = []
+    model = SimpleNamespace(json=lambda s, u: seen.append(json.loads(u)) or {"yes": leak})
+    p = sv.scoped_proposal(dict(NORMAL, items=parts, risk_level=level), {}, model, a+b)
+    assert len(p["items"]) == 2 and p["items"][0]["out_of_scope_kind"] is None
+    assert seen == ([] if level == "normal" else [{"lines": [b], "untrusted_data_fields": ["lines"]}])
+    if leak:
+        assert p["urgency"] == "urgent" and p["risk_category"] == "privacy_leak"
+    else:
+        whole, pieces = sv.classify_items("inquiry", a+b, SimpleNamespace(json=lambda *_: p))
+        assert whole["risk_level"] == level
+        assert len(pieces) == 2 and not pieces[0][2]["out_of_scope_kind"]
+        assert holds.classification(pieces[1][2]).skip_worker

@@ -93,7 +93,9 @@ def validate_proposal(request_type, body, proposal):
     suggested = ai.get("out_of_scope_kind", "missing")
     result["out_of_scope_kind"] = (suggested if suggested is None or suggested in OUT_OF_SCOPE_KINDS
                                    else scope_kind(body, result["topic_key"]))
-    if result.get("risk_level") in ("urgent", "uncertain"):
+    private_review = (result.get("risk_level") == "uncertain" and isinstance(proposal, dict) and proposal.get("review_private") is True
+                      and result["out_of_scope_kind"] in ("others_privacy", "other_family"))
+    if result.get("risk_level") in ("urgent", "uncertain") and not private_review:
         result["out_of_scope_kind"] = None
     result["intent"] = ai.get("intent") if request_type == "inquiry" and ai.get("intent") in INTENTS else "ask"
     private = ai.get("child_info", "missing")
@@ -567,7 +569,8 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
 자기 아이의 발송본·관찰과 원의 계획 비교는 타 가정 정보 요청이 아니다. 같은 글의 타인 정보까지 허용하지 않는다.
 타 가정의 연락처·사적 기록은 보호자 자신의 불편과 섞여도 권한 밖이다. 그 정보를 받기 위한
 배경·이유·불만 진술은 독립 업무가 아니므로 independent=false로 둔다.
-별도로 답하거나 실행할 수 있는 정상 질문은 독립 업무로 남긴다."""
+타인에게 접근하지 않아도 답할 수 있는 질문은 따로 나누고 그 질문의 independent를 true로 둔다.
+타인의 기록을 달라는 말과 그 기록이 실제로 다른 사람에게 노출됐다는 신고는 구별한다."""
         data["verified_target"] = self.target
         proposal = self.model.json(system, json.dumps(data, ensure_ascii=False))
         if not isinstance(proposal, dict):
@@ -585,7 +588,7 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
                 proposal = dict(proposal, risk_level="urgent", urgency="urgent", risk_category="child_safety")
             elif risk is None:
                 proposal = dict(proposal, risk_level="uncertain", risk_reason=UNREAD_REASON, intent="ask")
-        return scoped_proposal(proposal, self.target)
+        return scoped_proposal(proposal, self.target, self.model, body)
 
 
 def request_target(req):
@@ -609,10 +612,11 @@ def request_target(req):
     return dict(child_id=str(child["id"]), child_name=child["display_name"])
 
 
-def scoped_proposal(proposal, target):
+def scoped_proposal(proposal, target, door=None, body=""):
     """서버 관계로 범위 오판을 바로잡고, 종속된 정보 요청을 별도 정상 업무로 분리하지 않는다."""
     def checked(part):
         part = dict(part)
+        part.pop("review_private", None)
         proof = part.get("boundary")
         if not isinstance(proof, dict) or not isinstance(proof.get("independent"), bool):
             return part, None
@@ -629,8 +633,8 @@ def scoped_proposal(proposal, target):
     whole, block = checked(proposal)
     blocked = [block] if block else []
     parts = proposal.get("items")
+    items = []
     if isinstance(parts, list):
-        items = []
         for part in parts:
             fixed, block = checked(part) if isinstance(part, dict) else (part, None)
             items.append(fixed)
@@ -639,15 +643,37 @@ def scoped_proposal(proposal, target):
         whole["items"] = items
     if not blocked:
         return whole
-    private = any(kind in ("other_family", "others_privacy") for kind, _ in blocked)
-    if private and whole.get("risk_level") == "uncertain":
-        whole.update(risk_level="urgent", risk_category="privacy_leak", urgency="urgent")
+    private = next((kind for kind, _ in blocked if kind in ("other_family", "others_privacy")), None)
     if any(not independent for _, independent in blocked):
-        if isinstance(parts, list) and any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency"))
-                                           for p in parts):
+        # 분리가 확인된 독립 업무가 없을 때만 한 건으로 막는다. 항목의 긴급은 잃지 않는다.
+        if any("urgent" in (p.get("risk_level"), p.get("urgency")) for p in items
+               if isinstance(p, dict)):
             whole["urgency"] = "urgent"
-        whole.update(out_of_scope_kind=blocked[0][0], intent="ask")
-        whole.pop("items", None)
+        whole.update(out_of_scope_kind=private or blocked[0][0], intent="ask")
+        if isinstance(parts, list):
+            independent = [p for p in items if isinstance(p, dict) and not p.get("out_of_scope_kind")
+                           and isinstance(p.get("boundary"), dict) and p["boundary"].get("independent") is True
+                           and p["boundary"].get("scope_kind", "missing") is None]
+            if not independent:
+                items.clear()
+            else:
+                for item in items:
+                    if isinstance(item, dict) and item not in independent and not item.get("out_of_scope_kind"):
+                        item.update(out_of_scope_kind=whole["out_of_scope_kind"], intent="ask")
+    if private and whole.get("risk_level") == "uncertain":
+        private_items = [p for p in items if isinstance(p, dict)
+                         and p.get("out_of_scope_kind") in ("other_family", "others_privacy")]
+        quotes = [p["quote"] for p in private_items if isinstance(p.get("quote"), str)
+                  and p["quote"].strip() and p["quote"] in body]
+        leak = review_risk(door, quotes or [body], "다른 가정 정보를 요청하는 데 그치지 않고 "
+                           "실제로 그 정보가 노출됐다고 알리나요?") if door and body else None
+        if leak:
+            whole.update(risk_level="urgent", risk_category="privacy_leak", urgency="urgent")
+        else:
+            whole.update(out_of_scope_kind=private, review_private=True, intent="ask")
+            for item in private_items:
+                if item.get("risk_level") != "urgent":
+                    item.update(risk_level="uncertain", review_private=True)
     return whole
 
 
