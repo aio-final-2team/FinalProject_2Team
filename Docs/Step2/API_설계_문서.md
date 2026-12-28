@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.36 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.40 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -1087,7 +1087,7 @@ HTTP/1.1 200 OK
 | ⑤ 검증·권한 | 담임은 현재 담당 반 카드나 본인에게 배정된 카드를, 원장은 같은 기관 전체를 본다. |
 | ⑥ 정상 응답 | 200 + items[]·counts·type_counts·total·page·size. filter를 생략하면 done을 뺀다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 만료를 반영한 뒤 긴급 우선 → due_at이 있는 카드 우선 → due_at 오름차순 → 카드 UUID 문자열 순으로 정렬한다. 완료된 카드라도 기한이 지났으면 is_delayed 값 자체는 참일 수 있다. |
+| ⑧ 실행 규칙 | 만료를 반영한 뒤 긴급 우선 → due_at이 있는 카드 우선 → due_at 오름차순 → 카드 UUID 문자열 순으로 정렬한다. [제안] `filter=done`만 `finished_at`이 최근인 것부터(같으면 카드 UUID 문자열 순) 준다. 방금 보낸 답이 맨 위에 있어야 잘 갔는지 바로 볼 수 있어서다. 완료된 카드라도 기한이 지났으면 is_delayed 값 자체는 참일 수 있다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1095,6 +1095,7 @@ HTTP/1.1 200 OK
 | `items[].id`·`kind`·`status`·`version`·`title` | 응답 | UUID·string·integer | 항상 | 불가 | 카드 종류 6개, version ≥ 1 | status는 카드 내부 값 |
 | `items[].status_label`·`request_type`·`urgency`·`is_urgent` | 응답 | string·boolean | 항상 | request_type은 `inquiry`·`consultation`·`complaint`·`medication`·`pickup`(투약·귀가는 원장 보고 카드), request_type·urgency는 null 가능 | is_urgent는 요청의 risk_level이 urgent인지 여부. 위험 등급이 없는 투약·귀가는 urgency로 봄 | 표시 이름은 요청 상태 기준 |
 | `items[].assignee`·`due_at`·`is_delayed`·`hold_until` | 응답 | object·datetime·boolean·date | 항상 | is_delayed 외 null 가능 | assignee={id, display_name, role}; role은 teacher 또는 director; due_at < 현재면 지연 | 화면용 더한 칸은 3.7 참고 |
+| `items[].received_at`·`finished_at` | 응답 | datetime | 항상 | finished_at은 null 가능 | [제안] received_at = 이 글이 받은함에 들어온 시각(카드를 만든 때). finished_at = `done`에 들어간 시각: 카드를 끝냈거나 거절했으면 카드가 닫힌 때, 아니면 요청이 완료·반려된 때. `done`이 아닌 칸의 글은 null | 화면이 '받은 시각'·'끝난 시각'을 보일 때 써요 |
 | `counts` | 응답 | object(integer) | 항상 | 불가 | 필터 6개를 모두 넣고 없으면 0 | 역할·risk_level·kind·assignee·request_type 조건 안에서, filter를 적용하기 전에 카드 수를 셈 |
 | `type_counts` | 응답 | object(integer) | 항상 | 불가 | all·complaint·consultation·inquiry | 역할·risk_level·kind·assignee·filter 조건 안에서, request_type을 적용하기 전에 셈 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
@@ -3791,3 +3792,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.34 | 2026-12-24 | [제안] 3.24 반 아이 목록에 `items[].care_notes`를 더해요. 그 반 담임과 같은 원 원장이 보호자가 확인한 돌봄 메모를 받아요(다른 반은 404). AI 입력은 그대로예요 |
 | v0.22.35 | 2026-12-25 | 3.44의 API 80은 초안이 있는 상담에 음성을 다시 올리면 앞 대본에 이어 붙여 요약을 다시 만들어요(⑧-1). 409의 `details`에 `problem`·`uploaded`를 더하고, 고친 초안·확정한 기록이 있으면 API 145의 녹음 시작을 409로 막아요. 주소와 응답 모양은 그대로예요. | 태웅 |
 | v0.22.36 | 2026-12-28 | 3.55 통학버스: 선생님이 원 일정에서 확인한 쉬는 날(휴원·방학)에는 시간표 운행이 저절로 뜨지 않고, 운행 전 보호자 화면의 다음 운행도 그날을 건너뛰어요. 지금까지는 `HOLIDAYS`와 요일만 봤어요 | 태웅 |
+| v0.22.40 | 2026-12-28 | [제안] 3.12 받은함 `items[]`에 `received_at`·`finished_at`을 더하고, `filter=done`만 끝난 시각이 최근인 것부터 줘요. 다른 칸의 순서와 주소는 그대로예요. | 태웅 |
