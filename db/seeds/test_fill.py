@@ -10,6 +10,7 @@ from app.core.consents import required_items
 from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
 from app.modules.documents import embedding
+from app.modules.memories.memories import needs_classification
 from db.seeds import qa_orgs
 from db.seeds.care_notes import seed_care_notes
 from db.seeds.documents import seed_documents
@@ -37,6 +38,7 @@ def test_care_category_and_replay_preserve_decisions(seeded_db):
         assert c.scalar(text("SELECT count(*) FROM memories WHERE structured->>'category'='알레르기' "
                              "AND confirm_status='confirmed'")) == 12
         assert c.scalar(text("SELECT count(*) FROM memories WHERE NOT structured ? 'category'")) == 15
+        assert not any(needs_classification(*row) for row in c.execute(text("SELECT structured,content FROM memories")))
         c.execute(text("UPDATE memories SET structured=jsonb_set(structured,'{category}','\"건강\"') "
                        "WHERE owner_id=:owner AND structured ? 'category'"), {"owner": seed.PARENT})
         c.execute(text("UPDATE memories SET content='', structured='{}', deleted_at=now() WHERE owner_id=:owner"),

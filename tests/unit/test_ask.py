@@ -88,7 +88,7 @@ def test_the_table_decides_model_time_limit_and_retry(monkeypatch):
     once = {"retry_delays": ()}
     assert dict(zip(SITES, made, strict=True))["상담 희망 시간"] == ("SUPERVISOR", {"timeout": 8.0, **once})
     assert {site for site, (_, options) in zip(SITES, made, strict=True) if options == once} == {
-        "투약·귀가 읽기", "권한 밖 안내 쓰기", "권한 밖 안내 검사", "놓친 얘기", "품질 채점"}
+        "투약·귀가 읽기", "권한 밖 안내 쓰기", "권한 밖 안내 검사", "놓친 얘기", "품질 채점", "돌봄 메모 분류"}
     made.clear()
     Door("투약·귀가 읽기", NO_PERSON, retry=True).json("", "{}")
     assert made == [("SUPERVISOR", {})]
