@@ -2121,7 +2121,7 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 시키는 글의 예: `{"question":"소방훈련이 17일로 바뀌었어요"}`
 
 ```json
-{"answer":"아래 내용이 맞으면 ‘이대로 하기’를 눌러 주세요.","evidence":[],"conflict":false,"actions":[{"kind":"event_move","title":"소방 훈련 날짜 바꾸기","before":[{"key":"date","label":"날짜","text":"12월 4일 (금)","value":"2026-12-04~2026-12-04"}],"after":[{"key":"date","label":"날짜","text":"12월 17일 (목)","value":"2026-12-17~2026-12-17"}],"steps":[{"method":"POST","path":"/api/v1/calendar/events","body":{"document_id":"00000000-0000-4000-8000-000000000b02","title":"소방 훈련","date":"2026-12-17","end_date":null,"closed":false,"replaces":{"event_id":"00000000-0000-4000-8000-000000000e01","date":"2026-12-04","end_date":null,"closed":false}}}],"note":"‘12월 가정통신문’에 있는 일정이에요."}]}
+{"answer":"이렇게 해 드릴까요?","evidence":[],"conflict":false,"actions":[{"kind":"event_move","title":"소방 훈련 날짜 바꾸기","before":[{"key":"date","label":"날짜","text":"12월 4일 (금)","value":"2026-12-04~2026-12-04"}],"after":[{"key":"date","label":"날짜","text":"12월 17일 (목)","value":"2026-12-17~2026-12-17"}],"steps":[{"method":"POST","path":"/api/v1/calendar/events","body":{"document_id":"00000000-0000-4000-8000-000000000b02","title":"소방 훈련","date":"2026-12-17","end_date":null,"closed":false,"replaces":{"event_id":"00000000-0000-4000-8000-000000000e01","date":"2026-12-04","end_date":null,"closed":false}}}],"note":"‘12월 가정통신문’에 있는 일정이에요."}]}
 ```
 
 ### 3.38 [제안] 재배정할 선생님 목록 — `GET /api/v1/staff/teachers`

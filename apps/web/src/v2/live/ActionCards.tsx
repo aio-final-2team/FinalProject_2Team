@@ -3,8 +3,9 @@ import { ApiError } from "@/api/client";
 import { useRunAction, type ActionCard, type ActionField } from "@/api/staff";
 
 /**
- * 말로 시킨 일의 확인 카드. 서버는 아직 아무것도 바꾸지 않았고, [이대로 하기]를 누르면 이 사람 권한으로 기존 API를 부른다.
+ * 말로 시킨 일의 확인 카드. 서버는 아직 아무것도 바꾸지 않았고, [네]를 누르면 이 사람 권한으로 기존 API를 부른다.
  * 한 번 누른 카드는 다시 못 누른다. 결과는 대화 기록에 같이 남는다(서버도 같은 카드를 두 번 받으면 한 번만 바꾼다).
+ * [다른 말]은 아니요처럼 접고 입력창으로 보낸다. 보내는 것은 없다.
  */
 export type ActionResult = { state: "running" | "done" | "stopped" | "dropped"; text: string };
 
@@ -36,7 +37,7 @@ function Line({ name, fields, other }: { name: string; fields: ActionField[]; ot
   );
 }
 
-function One({ card, result, onResult }: { card: ActionCard; result?: ActionResult; onResult: (r: ActionResult) => void }) {
+function One({ card, result, onResult, onOther }: { card: ActionCard; result?: ActionResult; onResult: (r: ActionResult) => void; onOther: () => void }) {
   const run = useRunAction();
   const pressed = useRef(false); /* 화면이 다시 그려지기 전에 연달아 누르는 것도 막는다 */
   const go = async () => {
@@ -50,6 +51,7 @@ function One({ card, result, onResult }: { card: ActionCard; result?: ActionResu
       onResult({ state: "stopped", text: why(error, card) });
     }
   };
+  const drop = () => { if (!pressed.current) onResult({ state: "dropped", text: "그만뒀어요" }); };
   return (
     <section className="card in" aria-label={card.title} style={{ width: "100%", gap: 8, padding: "14px 16px" }}>
       <h3 style={{ fontFamily: "var(--disp)", fontSize: 17, fontWeight: 700 }}>{card.title}</h3>
@@ -60,14 +62,15 @@ function One({ card, result, onResult }: { card: ActionCard; result?: ActionResu
         <p role={result.state === "stopped" ? "alert" : "status"} style={{ fontSize: 14, fontWeight: 700, color: result.state === "stopped" ? "#B3261E" : result.state === "done" ? "var(--ok)" : "var(--ink2)" }}>{result.text}</p>
       ) : (
         <div className="row" style={{ gap: 6 }}>
-          <button type="button" className="btn gray sm f1" onClick={() => { if (!pressed.current) onResult({ state: "dropped", text: "그만뒀어요" }); }}>그만두기</button>
-          <button type="button" className="btn pri sm" style={{ flex: 2 }} onClick={go}>이대로 하기</button>
+          <button type="button" className="btn pri sm f1" onClick={go}>네</button>
+          <button type="button" className="btn gray sm f1" onClick={drop}>아니요</button>
+          <button type="button" className="btn gray sm f1" onClick={() => { drop(); if (!pressed.current) onOther(); }}>다른 말</button>
         </div>
       )}
     </section>
   );
 }
 
-export function ActionCards({ cards, results, onResult }: { cards: ActionCard[]; results?: Record<number, ActionResult>; onResult: (index: number, r: ActionResult) => void }) {
-  return <>{cards.map((card, i) => <One key={i} card={card} result={results?.[i]} onResult={(r) => onResult(i, r)} />)}</>;
+export function ActionCards({ cards, results, onResult, onOther }: { cards: ActionCard[]; results?: Record<number, ActionResult>; onResult: (index: number, r: ActionResult) => void; onOther: () => void }) {
+  return <>{cards.map((card, i) => <One key={i} card={card} result={results?.[i]} onResult={(r) => onResult(i, r)} onOther={onOther} />)}</>;
 }

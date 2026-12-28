@@ -154,6 +154,7 @@ export default function AskV2() {
   const storeKey = historyKey(user?.id);
   const [turns, setTurns] = useState<Turn[]>(() => readHistory(storeKey));
   const [text, setText] = useState("");
+  const [again, setAgain] = useState(false); /* 확인 카드에서 [다른 말]을 누른 뒤, 다음 말을 보낼 때까지 */
   const seq = useRef(0);
   const loadedKey = useRef(storeKey);
   const body = useRef<HTMLDivElement>(null);
@@ -251,6 +252,7 @@ export default function AskV2() {
     const t = q.trim();
     if (!t || busy) return;
     setText("");
+    setAgain(false);
     const id = nextId();
     const task = known.find((x) => x.label === t)?.key ?? examples.find((x) => x.text === t)?.task;
     if (task) return addTurn({ id, q: t, tasks: [task] });
@@ -298,7 +300,7 @@ export default function AskV2() {
               {t.log ? <OnGroup><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
                 {t.tasks && <TaskReply tasks={t.tasks} />}
-                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} />}
+                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} onOther={() => { setAgain(true); questionInput.current?.focus(); }} />}
               </>}
             </div>
           ))}
@@ -313,7 +315,7 @@ export default function AskV2() {
         </div>
         </>}
         <div className="inp" style={{ paddingLeft: 6, paddingRight: 6, gap: 6 }}>
-          <input ref={questionInput} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="궁금한 것이나 부탁할 일을 적어 주세요" aria-label="궁금한 것이나 부탁할 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
+          <input ref={questionInput} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={again ? "어떻게 할지 다시 말해 주세요" : "궁금한 것이나 부탁할 일을 적어 주세요"} aria-label="궁금한 것이나 부탁할 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
           <button type="submit" className={`go${text.trim() && !busy ? "" : " off"}`} aria-label="보내기" disabled={busy}><Send /></button>
         </div>
       </form>
@@ -322,7 +324,7 @@ export default function AskV2() {
 }
 
 /** 묻는 말의 답: 입력 중 → 한 글자씩 → 근거 */
-function Answer({ turn, onRetry, onResult }: { turn: Turn; onRetry: (id: number) => void; onResult: (index: number, r: ActionResult) => void }) {
+function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id: number) => void; onResult: (index: number, r: ActionResult) => void; onOther: () => void }) {
   const base = useSession().role === "director" ? "/director" : "/teacher";
   const [typed, setTyped] = useState(false);
   if (turn.pending || turn.a === undefined) return <OnGroup><Dots /></OnGroup>;
@@ -331,7 +333,7 @@ function Answer({ turn, onRetry, onResult }: { turn: Turn; onRetry: (id: number)
       {turn.conflict && <span className="chip ai in">자료끼리 날짜가 달라요</span>}
       <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>
       {typed && turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
-      {typed && turn.actions && turn.actions.length > 0 && <ActionCards cards={turn.actions} results={turn.results} onResult={onResult} />}
+      {typed && turn.actions && turn.actions.length > 0 && <ActionCards cards={turn.actions} results={turn.results} onResult={onResult} onOther={onOther} />}
       {typed && turn.a.includes("‘오늘 케어’ 화면") && <Link to={`${base}/care`} className="pill chipb in">오늘 케어 열기</Link>}
       {turn.error && <button type="button" className="pill chipb in" onClick={() => onRetry(turn.id)}>다시 시도</button>}
     </OnGroup>

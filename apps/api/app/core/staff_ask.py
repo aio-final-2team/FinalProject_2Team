@@ -118,7 +118,7 @@ def record_answer(tasks, requests, allergies, named):
 # 원장 화면에는 반 화면으로 이어지는 받은함·알림장·상담 버튼이 없어서 그 카드를 고르지 않아요.
 DIRECTOR_TASKS = ("today", "care", "allergy", "attendance")
 MAX_ACTIONS = 3
-READY = "아래 내용이 맞으면 ‘이대로 하기’를 눌러 주세요."
+READY = "이렇게 해 드릴까요?"
 TOO_MANY = f"한 번에 {MAX_ACTIONS}개까지만 보여요. 나머지는 따로 말씀해 주세요."
 
 
