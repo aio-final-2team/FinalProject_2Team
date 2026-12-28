@@ -81,7 +81,7 @@ def test_friend_observation_is_cited_only_when_the_day_was_picked(seeded_db, mon
     if planned:
         assert not result.holds and draft["record_evidence"][0]["record_id"] == str(ref)
     else:  # 고정 검색은 원 자료만 찾는다. 어느 날인지 정한 사람이 없으면 아이 기록을 열지 않는다
-        assert [h.code for h in result.holds] == ["H3"] and not draft["record_evidence"]
+        assert [h.code for h in result.holds] == ["H3"] and "record_evidence" not in draft
 
 
 @pytest.mark.parametrize("child", [seed.CHILD, seed.demo_id("503")])

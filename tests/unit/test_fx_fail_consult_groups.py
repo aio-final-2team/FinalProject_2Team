@@ -19,18 +19,18 @@ def talk(*texts):
     return Dialogue([dict(id=i, body=text) for i, text in enumerate(texts, 1)], reread=True)
 
 
-@pytest.mark.parametrize("first,second,followed", [
-    ("오늘 15시에 상담 신청합니다.", "겹치면 오늘 오후 다른 시간을 알려 주세요.", 1),
-    ("상담 신청합니다.", "가능한 시간은요?", 1),
-    ("내일 오후 상담이요.", "내일 오후 부탁드려요.", 1),
-    ("내일 오전에 만나요.", "모레 오전 상담도 잡아 주세요.", 2),
-    (f"{TOMORROW} 오전 상담요.", f"{TOMORROW} 오후 상담도요.", 2),
-    (f"{TOMORROW.month}월 {TOMORROW.day}일 상담요.", f"{LATER.month}월 {LATER.day}일 상담도요.", 2),
-    ("월요일에 상담요.", "금요일에 다시 신청합니다.", 2),
-    ("내일 14시 상담요.", "내일 16시에도 가능해요.", 2),
+@pytest.mark.parametrize("first,second", [
+    ("오늘 15시에 상담 신청합니다.", "겹치면 오늘 오후 다른 시간을 알려 주세요."),
+    ("상담 신청합니다.", "가능한 시간은요?"),
+    ("내일 오후 상담이요.", "내일 오후 부탁드려요."),
+    ("내일 오전에 만나요.", "모레 오전 상담도 잡아 주세요."),
+    (f"{TOMORROW} 오전 상담요.", f"{TOMORROW} 오후 상담도요."),
+    (f"{TOMORROW.month}월 {TOMORROW.day}일 상담요.", f"{LATER.month}월 {LATER.day}일 상담도요."),
+    ("월요일에 상담요.", "금요일에 다시 신청합니다."),
+    ("내일 14시 상담요.", "내일 16시에도 가능해요."),
 ])
-def test_condition_boundaries(p, first, second, followed):
-    """한 글 안에서 AI가 나눈 상담은 늘 따로 제안해요. 이어 쓴 글이면 때가 어긋날 때만 따로 제안해요."""
+def test_condition_boundaries(p, first, second):
+    """한 글 안에서 AI가 나눈 상담은 늘 따로 제안해요. 답 전에 이어 쓴 글이면 마지막 글의 때로 한 번만 제안해요."""
     supervisor = Mock()
     supervisor.json.return_value = dict(items=[dict(work_type="consultation", quote=q) for q in (first, second)])
     run(p, "consultation", f"{first} {second}", supervisor=supervisor)
@@ -38,7 +38,7 @@ def test_condition_boundaries(p, first, second, followed):
     p.schedule.consult_slots.reset_mock()
     p.cards.save_card.reset_mock()
     run(p, "consultation", talk(first, second), supervisor=supervisor)
-    assert p.schedule.consult_slots.call_count == p.cards.save_card.call_count == followed
+    assert p.schedule.consult_slots.call_count == p.cards.save_card.call_count == 1
 
 
 @pytest.mark.parametrize("texts,cards", [
@@ -71,9 +71,9 @@ def test_model_calls_use_validated_dates(p, repeat):
         return dict(tool="write_card", args={"kind": "consult_slots", "payload": {}})
 
     worker.json.side_effect = action
-    run(p, "consultation", talk(*pieces), supervisor=supervisor, workers={"schedule": worker})
-    assert [c.args[-2] for c in p.schedule.consult_slots.call_args_list] == list(dict.fromkeys(days))
-    assert p.cards.save_card.call_count == len(set(days))
+    run(p, "consultation", " ".join(pieces), supervisor=supervisor, workers={"schedule": worker})
+    assert [c.args[-2] for c in p.schedule.consult_slots.call_args_list] == days
+    assert p.cards.save_card.call_count == 2
 
 
 @pytest.mark.parametrize("stop", ["uncertain", "urgent", "denied"])
@@ -102,7 +102,7 @@ def test_distinct_days_are_sent_to_the_owner_in_order(p):
 
 @pytest.mark.parametrize("followed", [True, False], ids=["next-message", "one-message"])
 def test_repeated_consultation_on_both_sides_of_an_inquiry(p, followed):
-    consult = "내일 오후 상담을 신청해요."
+    consult = "상담을 신청해요."
     question = "준비물은요?"
     parts = [dict(work_type="consultation", quote=consult), dict(work_type="inquiry", quote=question),
              dict(work_type="consultation", quote=consult)]
