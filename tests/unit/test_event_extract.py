@@ -192,3 +192,43 @@ def test_document_end_reaches_calendar_validation(monkeypatch):
     end = date(2027, 1, 31)
     conn = SimpleNamespace(scalars=lambda *args: SimpleNamespace(all=lambda: ["C4"]), scalar=lambda *args: end)
     assert event_jobs.materials(conn, "org", "doc") == data | dict(rooms=["C4"], end=end)
+
+
+@pytest.mark.parametrize("first,second", [
+    (event("봄방학", 1, "2027-02-15", "2월 15일", kind="closed", last="2027-02-19", last_text="2월 19일"),
+     event("다시 만나는 날", 1, "2027-02-22", "2월 22일", id=2)),
+    (event("나들이", 1, "2027-02-15", "2월 15일"), event("나들이", 1, "2027-02-22", "2월 22일", id=2)),
+    (event("산책", 1, "2027-02-15", "2월 15일"), event("책 잔치", 1, "2027-02-15", "2월 15일", id=2)),
+])
+def test_two_events_from_the_same_source_line_keep_their_dates_names_and_keys(monkeypatch, first, second):
+    body = f"{first['name']}은 {first['when']}" + (f"부터 {first['last_text']}까지" if first.get("last") else "")
+    body += f"입니다. {second['name']}은 {second['when']}입니다."
+    asked = []
+
+    def ask(site, prompt, data, about, *, model=None):
+        asked.append(data)
+        return dict(events=[first, second], event_dates=[dict(ref=n, id=1 if n == 0 or first.get("last") and n == 1 else 2)
+                                                        for n, *_ in data["date_refs"]])
+
+    monkeypatch.setattr(event_book, "ask", ask)
+    rows = event_extract.extract("[TEST] 봄 안내", date(2027, 2, 1), [(0, body)])
+    assert [(r["title"], str(r["date"]), r["end_date"] and str(r["end_date"]), r["key"], r["status"]) for r in rows] == [
+        (e["name"], e["first"], e.get("last"), (0, e["id"]), "pending") for e in (first, second)]
+    assert all(r["evidence"]["quote"] == body and r["evidence"]["chunk"] == 0 and r["evidence"]["line"] == 1 for r in rows)
+    assert len(asked) == 1
+
+
+def test_two_days_in_one_line_with_the_first_event_named_in_the_title(read):
+    body = "아이들은 2월 15일부터 2월 19일까지 집에서 쉬어요. 다시 만나는 날은 2월 22일이에요."
+    first = event("봄방학", 0, "2027-02-15", "2월 15일", when_line=1,
+                  kind="closed", last="2027-02-19", last_text="2월 19일")
+    second = event("다시 만나는 날", 1, "2027-02-22", "2월 22일", id=2)
+    rows, asked = read(body, [first, second], title="[TEST] 봄방학 안내", start=date(2027, 2, 1), yes=[0])
+    assert [(r[0], r[1], r[4]) for r in rows] == [
+        ("봄방학", "2027-02-15", "pending"), ("다시 만나는 날", "2027-02-22", "pending")]
+    assert len(asked) == 2 and "questions" in asked[1]
+
+
+def test_event_book_prompt_version():
+    assert (event_book.PROMPTS / "event_book.md").read_text().splitlines()[0] == (
+        "<!-- prompt: event_book · version: v3 · 2026-12-29 -->")
