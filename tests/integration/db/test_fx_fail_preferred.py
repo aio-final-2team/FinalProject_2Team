@@ -47,6 +47,8 @@ def test_korean_date_reaches_schedule_and_saved_proposal(seeded_db, monkeypatch,
     second = "오후 언제가 좋으세요?"
     if mode == "background":
         first = f"[TEST] 오늘 귀가할 때 이야기한 대로 {label(day)}에 상담 신청해요."
+    elif mode == "followed":  # 부탁한 뒤 새 글로 때를 알리면 같은 상담으로 잇고 새 글의 때로 찾는다
+        first, second = "[TEST] 담임을 뵙고 싶어요.", f"{label(day)} 오후가 좋아요."
     body = f"{first} {second}"
     proposal = split(dict(quote=body, work_type="consultation", slot_quote=label(day)))
     if mode == "followed":
@@ -55,7 +57,7 @@ def test_korean_date_reaches_schedule_and_saved_proposal(seeded_db, monkeypatch,
         proposal = None
     monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
     rid = request(seeded_db, first if mode == "followed" else body, kind="consultation")
-    if mode == "followed":  # 때를 정한 뒤 이어 쓴 글이면 같은 상담으로 잇는다
+    if mode == "followed":
         with seeded_db.begin() as conn:
             commands.append_message(conn, ORG, rid, seed.PARENT, second)
         run_all(seeded_db, rid, proposal)

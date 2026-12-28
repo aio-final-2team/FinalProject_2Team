@@ -34,23 +34,23 @@ def sent(monkeypatch):
     return texts
 
 
-@pytest.mark.parametrize("mode", ["quote", "two_quotes", "changed_quote", "missing_quote"])
+@pytest.mark.parametrize("mode", ["quote", "followed", "changed_quote", "missing_quote"])
 def test_only_the_wished_time_is_read_again(seeded_db, sent, mode):
     wish = f"{label(future())} 오후 3시 이후"
-    ask, more = f"{wish}에 상담하고 싶어요.", "17시 이전이면 좋겠어요."
-    body = f"{STORY} {ask}"
+    body, more = f"{STORY} {wish}에 상담하고 싶어요.", f"{wish}면 좋겠어요."
     parts = [dict(quote=body, work_type="consultation", slot_quote=wish)]
     want = wish
-    if mode == "two_quotes":
-        want = f"{wish} 17시 이전"
-        parts.append(dict(quote=more, work_type="consultation", slot_quote="17시 이전"))
+    if mode == "followed":  # 부탁한 뒤 새 글로 때를 알리면 그 구절만 읽는다
+        body = f"{STORY} 상담하고 싶어요."
+        parts = [dict(quote=body, work_type="consultation", slot_quote=None),
+                 dict(quote=more, work_type="consultation", slot_quote=wish)]
     elif mode == "changed_quote":
         parts[0]["slot_quote"], want = f"{label(future())} 저녁 7시", body  # 원문에 없는 시간은 믿지 않아요.
     elif mode == "missing_quote":
         del parts[0]["slot_quote"]
         want = body
     rid = request(seeded_db, body, kind="consultation")
-    if mode == "two_quotes":  # 이어 쓴 글의 시간은 앞 상담의 희망에 더한다
+    if mode == "followed":
         with seeded_db.begin() as conn:
             commands.append_message(conn, ORG, rid, seed.PARENT, more)
         run_all(seeded_db, rid, split(*parts))
