@@ -156,7 +156,15 @@ def _request(conn, event, *, lock=False):
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
     messages = [m for m in messages if m["id"] <= latest]
     if req["type"] == "consultation":  # 상담 요청은 답이 나가기 전이면 대화 전체를 다시 읽고, 희망 시간은 마지막 글에서만 읽는다
-        return req, supervisor.Dialogue(messages, reopened, reread=True)
+        body = supervisor.Dialogue(messages, reopened, reread=True)
+        # 따로 부탁한 둘째 상담은 그때 남긴 검토가 끝까지 맡는다. 새 글에서 다시 나눠도 또 만들지 않는다.
+        body.kept = [tuple(row) for row in conn.execute(text(f"""
+            SELECT d.evidence_start,d.evidence_end FROM agent_dispatch d
+            WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.evidence_start IS NOT NULL
+              AND {store.LATER_CONSULT} AND NOT EXISTS (SELECT FROM agent_reviews r
+                WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='director_report')
+        """), dict(org=org, id=rid, latest=latest))]
+        return req, body
     # 감독 AI가 이미 나눈 마지막 판. 항목이 하나라도 끝났으면 나눈 판이다. 시작 전에 새 글이 와서 건너뛰거나
     # 항목이 모두 새 글에 밀린 판은 아직 나누지 않은 글로 보고 다시 나눈다.
     params = dict(org=org, id=rid, latest=latest, type=req["type"])
@@ -363,6 +371,13 @@ class _Superseded(Exception):
     pass
 
 
+def _pass_over(conn, org, claim, item):
+    """새 글에 밀렸거나 접수가 끝난 항목을 닫는다. 새 판이 이어 받지 않는 둘째 상담만 담임에게 남긴다."""
+    store.complete(conn, org, claim, RoleResult(item))
+    if store.later_consult(conn, org, claim.dispatch_id):
+        cards.save_review(conn, org, claim.dispatch_id, CardDraft("consult_slots", "manual", {}))
+
+
 @draft_run("reply", "request")
 def _extra_reply(event, item, sources):
     """추가 답변도 보호자 범위와 해당 업무의 자료 제한을 적용하고 검토안만 반환한다."""
@@ -496,7 +511,8 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
         old = [None for _, span, _ in pieces if span in carried]
         grouped, preferences, wanted = consultation_items(
             initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
-            [*old, *(proposal.get("items") or ())], messages=supervisor.parent_spans(body), carried=carried)
+            [*old, *(proposal.get("items") or ())], messages=supervisor.parent_spans(body), carried=carried,
+            kept=getattr(body, "kept", ()))
         items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
         return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
                 *({new: found[old] for new, old in zip(items, grouped, strict=True) if old in found}
@@ -594,7 +610,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
 
             req, _ = _request(conn, self.event, lock=True)
             if not req:
-                store.complete(conn, org, claim, RoleResult(result.item))
+                _pass_over(conn, org, claim, result.item)
                 raise _Superseded
             verify = redraft.recheck_reply if result.item.work_type == req["type"] else _verified
             ready = _failed_to_teacher(result, req["type"])
@@ -812,9 +828,10 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     elif (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         result = stopped(result, stop)
                     else:
-                        # 다시 보내도 끝내지 못한 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
+                        # 다시 보내도 끝내지 못한 상담과 따로 부탁한 둘째 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
                         if req and (item.work_type in ("inquiry", "complaint")
-                                    or item.work_type == "consultation" and reason == "card_missing" and not stop):
+                                    or item.work_type == "consultation" and not stop
+                                    and (reason == "card_missing" or store.later_consult(conn, org, key))):
                             result = _to_teacher(item, req["type"], HANDOFF_FACTS[reason])
                         else:
                             result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
@@ -1117,7 +1134,7 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             if row["seq"] is None:
                 store.register_items(conn, org, claim, ())
             else:
-                store.complete(conn, org, claim, RoleResult(_item(row)))
+                _pass_over(conn, org, claim, _item(row))
             return
         if event.source_kind == "event_check" and not handoff:
             return _run_events(conn, event, claim, row)

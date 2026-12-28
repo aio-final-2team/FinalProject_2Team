@@ -19,6 +19,11 @@ def talk(*texts):
     return Dialogue([dict(id=i, body=text) for i, text in enumerate(texts, 1)], reread=True)
 
 
+def offers(p):
+    """찾은 상담 수, 보호자에게 보일 시간 카드 수, 담임에게 남은 검토 수예요."""
+    return p.schedule.consult_slots.call_count, p.cards.save_card.call_count, p.cards.save_review.call_count
+
+
 @pytest.mark.parametrize("first,second", [
     ("오늘 15시에 상담 신청합니다.", "겹치면 오늘 오후 다른 시간을 알려 주세요."),
     ("상담 신청합니다.", "가능한 시간은요?"),
@@ -30,11 +35,13 @@ def talk(*texts):
     ("내일 14시 상담요.", "내일 16시에도 가능해요."),
 ])
 def test_condition_boundaries(p, first, second):
-    """한 글 안에서 AI가 나눈 상담은 늘 따로 제안해요. 답 전에 이어 쓴 글이면 마지막 글의 때로 한 번만 제안해요."""
+    """한 글 안에서 AI가 나눈 상담은 늘 따로 찾아요. 시간 카드는 첫 상담만 만들고 둘째는 이어 갈 검토로 남겨요.
+
+    답 전에 이어 쓴 글이면 마지막 글의 때로 한 번만 제안해요."""
     supervisor = Mock()
     supervisor.json.return_value = dict(items=[dict(work_type="consultation", quote=q) for q in (first, second)])
     run(p, "consultation", f"{first} {second}", supervisor=supervisor)
-    assert p.schedule.consult_slots.call_count == p.cards.save_card.call_count == 2
+    assert offers(p) == (2, 1, 2)
     p.schedule.consult_slots.reset_mock()
     p.cards.save_card.reset_mock()
     run(p, "consultation", talk(first, second), supervisor=supervisor)
@@ -54,7 +61,7 @@ def test_separate_consultations_without_a_time_are_not_folded(p, texts, cards):
     supervisor.json.return_value = dict(items=[
         dict(work_type="consultation", quote=q, slot_quote="내일 오후" if "내일" in q else None) for q in quotes])
     run(p, "consultation", talk(*texts), supervisor=supervisor)
-    assert p.schedule.consult_slots.call_count == p.cards.save_card.call_count == cards
+    assert offers(p) == (cards, 1, cards)
 
 
 @pytest.mark.parametrize("repeat", [True, False])
@@ -73,7 +80,7 @@ def test_model_calls_use_validated_dates(p, repeat):
     worker.json.side_effect = action
     run(p, "consultation", " ".join(pieces), supervisor=supervisor, workers={"schedule": worker})
     assert [c.args[-2] for c in p.schedule.consult_slots.call_args_list] == days
-    assert p.cards.save_card.call_count == 2
+    assert offers(p) == (2, 1, 2)
 
 
 @pytest.mark.parametrize("stop", ["uncertain", "urgent", "denied"])
@@ -110,7 +117,7 @@ def test_repeated_consultation_on_both_sides_of_an_inquiry(p, followed):
     supervisor.json.return_value = dict(items=parts)
     body = talk(consult, f"{question} {consult}") if followed else f"{consult} {question} {consult}"
     run(p, "consultation", body, supervisor=supervisor)
-    assert p.schedule.consult_slots.call_count == p.cards.save_card.call_count == (1 if followed else 2)
+    assert (p.schedule.consult_slots.call_count, p.cards.save_card.call_count) == (1 if followed else 2, 1)
     assert p.reply.draft_answer.call_count == 1
     assert p.reply.draft_answer.call_args.args[1].evidence_span == (len(consult) + 1, len(consult) + 1 + len(question))
 

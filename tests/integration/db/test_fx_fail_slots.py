@@ -99,7 +99,7 @@ def test_same_condition_in_new_parent_message_is_a_new_input(seeded_db, schedule
         assert len(commands.messages(conn, ORG, rid)) == 2
 
 
-def test_two_distinct_dates_keep_separate_real_candidates(seeded_db, monkeypatch, schedule):
+def test_two_distinct_dates_are_offered_in_their_own_requests(seeded_db, monkeypatch, schedule):
     from datetime import timedelta
 
     from app.core.schedule import KST, working_day
@@ -122,10 +122,16 @@ def test_two_distinct_dates_keep_separate_real_candidates(seeded_db, monkeypatch
     assert [call.args[-2] for call in schedule.call_args_list] == [day, later]
     with seeded_db.connect() as conn:
         one, two = links(conn, rid)
-        assert one.card_id != two.card_id
-        for row, expected in ((one, day), (two, later)):
+        assert one.card_id and not two.card_id
+        key = conn.scalar(text("SELECT id FROM agent_dispatch WHERE incident_id=:id AND seq=2"), dict(id=rid))
+    with seeded_db.begin() as conn:  # 다른 날 상담은 담임이 이어 가면 자기 요청에서 그날 시간을 보인다
+        again = commands.create_followup(conn, ORG, key, seed.TEACHER)
+    run(seeded_db, again, split(second, kind="consultation"))
+    with seeded_db.connect() as conn:
+        for request_id, expected in ((rid, day), (again, later)):
             times = conn.scalars(text("""
-                SELECT lower(period) FROM consultation_slots WHERE card_id=:id AND status='proposed'
-            """), dict(id=row.card_id)).all()
+                SELECT lower(s.period) FROM consultation_slots s JOIN cards c ON c.id=s.card_id
+                WHERE c.request_id=:id AND s.status='proposed'
+            """), dict(id=request_id)).all()
             assert 1 <= len(times) <= 3 and {t.astimezone(KST).date() for t in times} == {expected}
-        assert not conn.scalar(text("SELECT 1 FROM consultation_bookings WHERE request_id=:id"), dict(id=rid))
+        assert not conn.scalar(text("SELECT 1 FROM consultation_bookings"))

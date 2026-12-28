@@ -120,6 +120,18 @@ test('섞인 상담 부탁은 답장 자리를 그대로 두고 그 글에서 �
   } finally { globalThis.__mixed = undefined; }
 });
 
+test('상담 글에 상담 부탁이 하나 더 있으면 제목은 한 번만 적고 둘째를 이어 가요', () => {
+  globalThis.__mixed = [['card-1', [ask]]];
+  try {
+    const payload = reply(); payload.request.type = 'consultation'; payload.card.kind = 'consult_slots';
+    const html = renderThread(payload);
+    assert.equal(html.match(/상담 부탁이 하나 더 있어요/g).length, 1);
+    assert.match(html.match(/<h1>(.*?)<\/h1>/)[1].replace(/<[^>]+>/g, ''), /^[^·]*·?상담$/);
+    assert.doesNotMatch(html, /상담과 상담/);
+    assert.match(html, />상담으로 이어 가기</);
+  } finally { globalThis.__mixed = undefined; }
+});
+
 test('이어 간 뒤에는 만든 상담 글로 가고, 글을 못 찾으면 상담 화면으로 가요', () => {
   const payload = reply();
   payload.timeline = [{ id: 1, action: 'assigned', actor_type: 'system', detail: { followup_request_id: 'request-2' }, created_at: '2026-12-28T09:00:00+09:00' }];

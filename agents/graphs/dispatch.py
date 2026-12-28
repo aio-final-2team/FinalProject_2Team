@@ -119,8 +119,11 @@ def _save(ports, event, claim, result, inputs):
         drafts = result.cards
         if result.needs_info and not any(d.kind == "needs_info" for d in drafts):
             drafts += (CardDraft("needs_info", item.work_type, {"text": "\n".join(result.needs_info)}),)
+        # 상담 접수의 카드는 한 장이다. 따로 부탁한 둘째 상담은 선생님이 자기 접수로 이어 갈 검토만 남긴다.
+        main = item.work_type == event.request_type and not (
+            item.work_type == "consultation" and item.seq > 1 and ports.store.later_consult(*args))
         for draft in drafts:
-            public = item.work_type == event.request_type and draft.kind in ("reply_draft", "consult_slots")
+            public = main and draft.kind in ("reply_draft", "consult_slots")
             card = ports.cards.save_card(*args, draft) if public else None
             ports.cards.save_review(*args, draft, card_id=card)
         reasons = [mask_sensitive(r.reason) for r in result.reports if r.needed == "human"]
@@ -187,7 +190,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
             initial = handoff_items(incident, initial, masked, latest, planner)
         initial, preferences, wanted = consultation_items(
             initial, masked, incident.scope.today, latest, planner.items if planner else (),
-            messages=spans)
+            messages=spans, kept=getattr(body, "kept", ()))
         inputs = dict(inputs, slot_preferences=preferences, slot_wanted=wanted, parent_messages=spans)
     next_seq = len(pieces) + 1
     bundles = list(_reply_groups(initial, latest))

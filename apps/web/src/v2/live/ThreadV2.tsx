@@ -9,7 +9,7 @@ import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionLabel } from "@/api/cards";
 import { ApiError, api } from "@/api/client";
-import { MIXED, draftReasons, editOnly, inboxReply, mixedNames, replyCard, reviewActions, togetherLine } from "./cardState";
+import { MIXED, allNames, draftReasons, editOnly, inboxReply, mixedNames, replyCard, reviewActions, togetherLine } from "./cardState";
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
 import { Facts, OnCard, OnSay, Fail, LoadFail, Who } from "./OnState";
@@ -433,7 +433,7 @@ export default function ThreadV2() {
       <header className="hd sm">
         <div className="f1">
           <Link to={back.to} className="back" style={from && { display: "inline-flex" }}><Back />{back.label}</Link>
-          <h1>{child && <>{child}<span className="dot">·</span></>}{KIND[d.request?.type ?? ""] ?? "문의"}{mixedNames(mixed).map((n) => <Fragment key={n}><span className="dot">·</span>{n}</Fragment>)}</h1>
+          <h1>{child && <>{child}<span className="dot">·</span></>}{allNames(KIND[d.request?.type ?? ""] ?? "문의", mixed).map((n, i) => <Fragment key={n}>{i > 0 && <span className="dot">·</span>}{n}</Fragment>)}</h1>
           {first && <p className="sub num">{when(first)}에 받은 글</p>}
           {/* 알림장에 온 답장이면 어느 날 알림장인지 알려 주고 그 아이 알림장으로 간다(FB-033-3). 글이 길어도 보이게 제목 아래에 둔다 */}
           {d.request?.source_note && (

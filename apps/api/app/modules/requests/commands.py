@@ -300,8 +300,9 @@ def confirm(conn, req, user):
         record(conn, req, "parent_confirmed", actor_type="user", actor_id=user.id)
 
 
-def followup_allowed(request_type, work_type):
-    return request_type is not None and work_type in ("inquiry", "consultation") and work_type != request_type
+def followup_allowed(request_type, work_type, later=False):
+    """later는 상담 접수에서 따로 부탁한 둘째 상담이다(store.LATER_CONSULT)."""
+    return request_type is not None and work_type in ("inquiry", "consultation") and (work_type != request_type or later)
 
 
 def followup_body(dialogue, item):
@@ -328,7 +329,8 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
         raise ApiError(409, "INVALID_TRANSITION")
     req = get_request(conn, org_id, UUID(item["source_id"]), lock=True)
     item = store.get_dispatch(conn, org_id, dispatch_id, lock=True)
-    if (not followup_allowed(req["type"], item["work_type"])
+    later = store.later_consult(conn, org_id, dispatch_id)
+    if (not followup_allowed(req["type"], item["work_type"], later)
             or (req["child_id"], req["classroom_id"]) != (item["child_id"], item["classroom_id"])):
         raise ApiError(409, "INVALID_TRANSITION")
     parent = _user(conn, org_id, req["requester_id"], "parent")
@@ -338,7 +340,8 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
         return item["followup_request_id"]
     dialogue = messages(conn, org_id, req["id"])
     # 교사 회신은 입력 판을 올리지 않는다. 접수 뒤 추가된 회신은 근거 범위에서도 제외한다.
-    while dialogue and dialogue[-1]["sender_role"] != "parent":
+    # 둘째 상담은 새 글이 이어 받지 않는다. 그 부탁이 있던 글까지만 본다.
+    while dialogue and (dialogue[-1]["sender_role"] != "parent" or later and dialogue[-1]["id"] > item["input_version"]):
         dialogue.pop()
     if not dialogue or dialogue[-1]["id"] != item["input_version"]:
         raise ApiError(409, "INVALID_TRANSITION")

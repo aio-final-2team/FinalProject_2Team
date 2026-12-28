@@ -101,8 +101,8 @@ def test_two_consultations_in_one_message_both_reach_the_teacher(seeded_db, kind
         rows = sorted((row for row in dispatches(conn, rid) if row["seq"] is not None), key=lambda row: row["seq"])
         reviews = [review for row in rows for review in cards.reviews(conn, ORG, row["id"])]
         assert [(review["kind"], review["status"]) for review in reviews] == [("consult_slots", "pending")] * 2
-        if kind == "consultation":
-            assert len({review["card_id"] for review in reviews}) == 2
-        else:  # 다른 종류로 접수한 글이면 담임이 부탁마다 상담 요청을 하나씩 만든다
-            made = [commands.create_followup(conn, ORG, row["id"], seed.TEACHER) for row in rows]
-            assert [commands.messages(conn, ORG, key)[0]["body"] for key in made] == parts
+        # 상담으로 접수한 글이면 첫 상담은 바로 시간을 고른다. 나머지는 담임이 부탁마다 상담 요청을 하나씩 만든다.
+        assert [bool(review["card_id"]) for review in reviews] == [kind == "consultation", False]
+        left = rows[1:] if kind == "consultation" else rows
+        made = [commands.create_followup(conn, ORG, row["id"], seed.TEACHER) for row in left]
+        assert [commands.messages(conn, ORG, key)[0]["body"] for key in made] == parts[-len(left):]

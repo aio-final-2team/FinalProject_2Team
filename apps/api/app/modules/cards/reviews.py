@@ -12,6 +12,7 @@ from app.modules.cards import audit as review_audit
 from app.core import scope, users
 from app.core.errors import ApiError
 from app.modules.cards import ports
+from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft
 
 
@@ -86,7 +87,8 @@ def reserve(conn, org_id, dispatch_id, draft):
     _references(conn, item, draft, child)
     assignee = item["teacher_id"]
     question = req and item["work_type"] == req["type"] == "consultation" and (
-        draft.kind == "needs_info" or (draft.kind == "consult_slots" and draft.purpose == "manual"))
+        draft.kind == "needs_info" or (draft.kind == "consult_slots" and draft.purpose == "manual")
+    ) and not store.later_consult(conn, org_id, dispatch_id)
     if question:
         assignee = req["assignee_id"]
     elif (req and req["type"] in ("inquiry", "complaint") and item["work_type"] == req["type"]
@@ -182,7 +184,8 @@ def save_review(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDr
                 raise ApiError(404, "NOT_FOUND")
             link(conn, org_id, row, card)
         elif req and not row["card_id"] and (
-            (draft.kind == "needs_info" and item["work_type"] == req["type"] == "consultation")
+            (draft.kind == "needs_info" and item["work_type"] == req["type"] == "consultation"
+             and not store.later_consult(conn, org_id, dispatch_id))
             or (draft.kind == "director_report" and draft.purpose == "human" and row["assignee_id"])
         ):
             from app.modules.cards.commands import _create
