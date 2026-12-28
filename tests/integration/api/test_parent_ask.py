@@ -170,6 +170,8 @@ def test_only_flagged_part_is_rechecked(decision, expected):
     class Model:
         def json(self, system, user):
             seen.append(json.loads(user))
+            if "lines" in seen[-1]:
+                assert "JSON" in system
             if len(seen) == 1:
                 return {"risk_level": "normal", "look": [{"what": "photos"}]}
             return {"yes": decision}
@@ -191,6 +193,7 @@ def test_recheck_shares_total_deadline(monkeypatch):
     class Model:
         def json(self, system, user):
             if "lines" in json.loads(user):
+                assert "JSON" in system
                 gate.wait(1)
                 return {"yes": False}
             return {"risk_level": "normal", "look": [{"what": "photos"}]}
