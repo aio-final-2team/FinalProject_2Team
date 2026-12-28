@@ -75,6 +75,14 @@ export function OverviewPage() {
               </span>
               <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
             </button>
+            <Link to="/director/notices" className="mt-3 flex items-center gap-3 rounded-lg bg-card p-3 shadow-card active:scale-[.99]">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-tint text-accent-ink"><Icon name="document" className="size-5" /></span>
+              <span className="min-w-0 flex-1">
+                <b className="block text-headline">올린 자료</b>
+                <span className="text-footnote text-ink2">올린 통신문, 식단표, 일정, 운영 규정을 다시 봐요</span>
+              </span>
+              <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+            </Link>
             <UploadSheet open={up} onClose={() => setUp(false)} />
 
             <Link to="/director/care" className="mt-3 flex items-center gap-3 rounded-lg bg-card p-3 shadow-card active:scale-[.99]">
