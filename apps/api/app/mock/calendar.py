@@ -7,7 +7,7 @@ from app.core.errors import ApiError
 from app.mock import notification_settings, store
 from app.mock.documents import chunks
 from app.mock.records import Notification
-from app.core.calendar import carried, confirmed_item, items, parsed_document, reminders
+from app.core.calendar import carried, check_closed_day, confirmed_item, items, parsed_document, reminders
 
 
 def _documents(org):
@@ -56,6 +56,7 @@ def confirm(user, body):
         key = (body["document_id"], body["date"], body["title"])
         event = next((e for e in state.org_events.values() if e["org_id"] == user.org_id
                       and (e["document_id"], e["date"], e["title"]) == key), None)
+        check_closed_day(user, body["closed"], bool(event and event["closed"]))
         if event is None:
             event = {"id": uuid4(), "org_id": user.org_id, **{k: body[k] for k in ("document_id", "title", "date")}}
             state.org_events[event["id"]] = event
@@ -71,6 +72,7 @@ def remove(user, event_id):
         if event is None or event["org_id"] != user.org_id:
             store.deny(user)
         in_scope(user, event["document_id"])
+        check_closed_day(user, event["closed"])
         del store.state().org_events[event_id]
 
 
