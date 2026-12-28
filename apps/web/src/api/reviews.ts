@@ -14,6 +14,9 @@ export type StaffReview = {
   reason: string;
   hold_codes?: string[];
   risk_level?: string;
+  /** 받은함의 그 글에서 끝낼 수 있는지, 확인을 누르면 끝나는지. 서버가 정하고, 없으면 아니라고 본다 */
+  can_resolve_in_inbox?: boolean;
+  confirm_resolves?: boolean;
   reason_note?: string | null;
   missing_fields?: MissingField[];
   /** 상담 준비로 모은 자료. 예약 담임에게만 온다 */

@@ -375,7 +375,7 @@ export default function ThreadV2() {
     : directorOwns ? "원장님이 직접 답하는 글이에요"
     : handed ? `원장님이 담당을 바꿨어요. ${handed.replace(/ ?선생님$/, "")} 선생님이 답하는 글이에요.`
     : judge || onHold ? ""
-    : stuck ? (canRecheck ? "" : "AI가 다시 점검하고 있어요. 끝나면 답장을 보낼 수 있어요.")
+    : stuck ? (canRecheck ? "" : "확인을 기다리고 있어요. 끝나면 답장을 보낼 수 있어요.")
     : stopped ? (stopped === "on_hold" ? "보류해 둔 글이에요. 보류가 풀리면 답장을 보낼 수 있어요." : "원장님이 담당을 정하면 그 선생님이 답장을 보낼 수 있어요")
     : waitingParent ? "보호자가 시간을 고르면 여기에서 확정할 수 있어요"
     : notMine ? "지금 담당인 선생님만 시간을 확정할 수 있어요. 담당은 원장님이 바꿀 수 있어요."

@@ -42,8 +42,8 @@ test("홈 줄에 '그 밖'과 '오늘 케어'가 없어요", () => {
 
 test('확인만 하면 되는 일에는 다시 점검이 없고, 확인으로 안 풀리는 일에는 남아요', () => {
   const both = ['confirm', 'recheck'];
-  assert.deepEqual(reviewActions({ allowed_actions: both, reason: '상담 준비' }), ['confirm']);
-  assert.deepEqual(reviewActions({ allowed_actions: both, reason: 'H6 · 위험 판단 불확실' }), ['confirm']);
-  assert.deepEqual(reviewActions({ allowed_actions: both, reason: 'H5 · 빈 마감' }), both);
-  assert.deepEqual(reviewActions({ allowed_actions: ['recheck'], reason: 'H2 · 도구 장애' }), ['recheck']);
+  assert.deepEqual(reviewActions({ allowed_actions: both, confirm_resolves: true, reason: 'H5 안내를 읽었어요' }), ['confirm']);
+  assert.deepEqual(reviewActions({ allowed_actions: both, reason: '상담 준비' }), both);
+  assert.deepEqual(reviewActions({ allowed_actions: both, confirm_resolves: false, reason: 'H6 · 위험 판단 불확실' }), both);
+  assert.deepEqual(reviewActions({ allowed_actions: ['recheck'], confirm_resolves: true }), ['recheck']);
 });

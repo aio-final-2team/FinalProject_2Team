@@ -16916,6 +16916,17 @@ components:
           - type: string
           - type: 'null'
           title: Risk Level
+        can_resolve_in_inbox:
+          type: boolean
+          title: Can Resolve In Inbox
+          description: 받은함의 그 글에서 답장·위험 정하기로 끝낼 수 있으면 true. 같은 카드의 보류를 모두 봐요. 없으면
+            false예요
+          default: false
+        confirm_resolves:
+          type: boolean
+          title: Confirm Resolves
+          description: confirm을 누르면 이 검토가 끝나면 true. 없으면 false예요
+          default: false
         target:
           $ref: '#/components/schemas/ReviewTarget'
         allowed_actions:

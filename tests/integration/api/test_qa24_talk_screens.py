@@ -316,7 +316,7 @@ def test_followup_comes_before_confirm_in_the_new_checks(thread):
     """확인을 먼저 누르면 후속 요청을 만들 수 없다. 만들 수 있는 동안에는 그 단추가 앞이고 그 까닭도 보인다."""
     row = dict(id=str(uuid4()), version=1, kind="reply_draft", reason="검토해 주세요", child_name="하늘", request_preview="[TEST] 문의와 상담",
                target=dict(card_id=None, work_type="inquiry", source_kind="request", source_id=str(uuid4())),
-               allowed_actions=["confirm", "recheck", "create_followup"])
+               allowed_actions=["confirm", "recheck", "create_followup"], confirm_resolves=True)
     sheet = open_review(thread(card(), "/teacher/notices"), row)
     sheet.get_by_text("확인만 하면 후속 요청을 만들 수 없어요.", exact=True).wait_for()
     names = [x for x in sheet.locator(".btn").all_text_contents() if x in ("후속 요청 만들기", "확인하고 계속")]

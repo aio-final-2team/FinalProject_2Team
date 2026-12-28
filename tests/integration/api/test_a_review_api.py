@@ -96,7 +96,7 @@ def test_filter_before_page(client, teacher):
     for page, rid in enumerate((second, first), 1):
         data = client.get(URL, headers=teacher, params=dict(kind="needs_info", size=1, page=page)).json()
         assert data["total"] == 2 and data["items"][0]["id"] == str(rid)
-        assert set(data["items"][0]) == {"id", "version", "kind", "reason", "target", "allowed_actions", "child_name", "request_preview", "event_check", "reason_note"}
+        assert set(data["items"][0]) == {"id", "version", "kind", "reason", "target", "allowed_actions", "child_name", "request_preview", "event_check", "reason_note", "confirm_resolves"}
     assert client.get(URL, headers=teacher, params=dict(classroom_id=str(seed.CLASS_SUN))).json()["total"] == 0
 
 
@@ -130,6 +130,7 @@ def test_confirm_twice_keeps_h4_and_release_never_sends(client, teacher, mode):
     item, = client.get(URL, headers=teacher).json()["items"]
     assert item["hold_codes"] == ["H4"]
     assert item["version"] == 2 and "H4" in item["reason"] and item["allowed_actions"] == ["recheck"]
+    assert "confirm_resolves" not in item
     if mode == "db":
         with transaction() as conn:
             hold = conn.scalar(text("SELECT id FROM agent_holds WHERE code='H4' AND released_at IS NULL"))

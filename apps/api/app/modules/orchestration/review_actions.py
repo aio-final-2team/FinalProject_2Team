@@ -11,6 +11,7 @@ from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
+from app.core.request_rules import RECLASSIFY_TYPES, my_turn
 from app.modules.consultations import notes, preparation
 from app.modules.cards import audit as review_audit
 from app.modules.documents.ports import other_child_names
@@ -85,6 +86,25 @@ def can_release_risk(user, row):
             and row["request_type"] == row["work_type"] and row["work_type"] in ("consultation", *CARE_REQUEST_TYPES))
 
 
+def confirm_resolves(user, row):
+    """지금 확인을 누르면 이 검토가 끝나나요. 확인으로 풀리지 않는 보류가 남으면 아니에요."""
+    return "confirm" in actions(user, row) and (not row["holds"] or can_release_risk(user, row))
+
+
+def can_resolve_in_inbox(user, row):
+    """받은함의 그 글에서 끝낼 수 있는 답장인가요. 보내기는 같은 카드에 걸린 보류를 모두 보니(cards._lock_items) 여기서도 모두 봐요."""
+    card = row.get("card")
+    if (not card or not actions(user, row) or row["status"] == "unassigned"
+            or row["kind"] not in ("reply_draft", "needs_info")
+            or row["work_type"] not in ("inquiry", "complaint", "consultation")
+            or card["open"] or not my_turn(user, card["assignee_id"])
+            or card["status"] not in ("pending", "in_review", "on_hold")):
+        return False
+    can_reclassify = (row["request_type"] in RECLASSIFY_TYPES and card["status"] != "on_hold"
+                      and row["request_status"] in ("awaiting_review", "escalated"))
+    return {*card["holds"]} <= ({"H3", "H6"} if can_reclassify else {"H3"})
+
+
 def active(row):
     if row["status"] not in ("pending", "in_review", "unassigned", "on_hold") or row["stale"]:
         return False
@@ -133,6 +153,7 @@ def view(user, row):
                                  else row.get("request_preview")), event_check=event,
                 target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row),
                 hold_codes=sorted(row["holds"]), risk_level=row.get("risk_level"),
+                can_resolve_in_inbox=can_resolve_in_inbox(user, row), confirm_resolves=confirm_resolves(user, row),
                 reason_note=reason_note(row))
 
 
@@ -179,6 +200,18 @@ _ROWS = """
 """
 
 
+def _cards(conn, org_id, ids):
+    """카드의 지금 담당·상태와, 그 카드에 이어진 모든 배정의 풀리지 않은 보류예요."""
+    return {row["id"]: row for row in conn.execute(text("""
+        SELECT k.id,k.status,k.assignee_id,bool_or(d.status='open') AS open,
+               array_remove(array_agg(DISTINCT h.code),NULL) AS holds
+        FROM cards k JOIN agent_reviews r ON (r.org_id,r.card_id)=(k.org_id,k.id)
+        JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+        LEFT JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id) AND h.released_at IS NULL
+        WHERE k.org_id=:org AND k.id=ANY(:ids) GROUP BY k.id
+    """), dict(org=org_id, ids=ids)).mappings()} if ids else {}
+
+
 def _history(conn, user, ids):
     history = {}
     if not ids:
@@ -199,6 +232,7 @@ def request_preview(body, start=None, end=None):
 
 def _prepare(row, decisions, req):
     row["request_type"] = req["type"] if req else None
+    row["request_status"] = req["status"] if req else None
     row["risk_level"] = req.get("risk_level") if req else None
     row["request_preview"] = request_preview(req["body"], row.get("evidence_start"), row.get("evidence_end")) if req else None
     if row["source_kind"] == "request" and not req:
@@ -238,6 +272,7 @@ def listing(user, kind, classroom_id, page, size):
                       and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")
                       and _current_target(conn, r)]
         history = _history(conn, user, [str(r["id"]) for r in candidates])
+        cards = _cards(conn, user.org_id, [r["card_id"] for r in candidates if r["card_id"]])
         # shortcut: 접수 주인에 여러 ID 조회가 생기면 원본별 단건 조회를 교체한다.
         requests = {}
 
@@ -245,7 +280,7 @@ def listing(user, kind, classroom_id, page, size):
             key = row["source_kind"], row["source_id"]
             if key not in requests:
                 requests[key] = _request(conn, row)
-            result = _prepare(dict(row), history.get(str(row["id"]), []), requests[key])
+            result = _prepare(dict(row, card=cards.get(row["card_id"])), history.get(str(row["id"]), []), requests[key])
             if active(result) and row["child_id"] and row["work_type"] == row["purpose"] == "consult_prep":
                 try:
                     memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id, conn), UUID(row["source_id"]))
