@@ -199,7 +199,7 @@ def test_urgent_inquiry_can_be_lowered_by_teacher_and_director(client, parent, t
 
 @pytest.mark.parametrize("body,risk,title", [
     ("[TEST] 아이가 다쳤어요. 상담하고 싶어요", "urgent", "긴급 상담"),
-    ("[TEST] 판단 필요 상담이에요", "uncertain", "AI 판단 불확실 상담"),
+    ("[TEST] 판단 필요 상담이에요", "uncertain", "분류 확인이 필요한 상담"),
 ])
 def test_risky_consultation_keeps_slot_flow_and_adds_director_report(
     client, parent, teacher, director, complaint_backend, monkeypatch, body, risk, title
