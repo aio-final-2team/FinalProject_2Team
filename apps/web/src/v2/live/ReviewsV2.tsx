@@ -11,7 +11,7 @@ import { Empty } from "./InboxV2";
 /**
  * 확인을 기다리는 일 목록(12/21 받은함 탭 → 12/22 홈 'AI가 확인을 기다리고 있어요'로 옮김). 데이터·버튼은 팀 검토함과 같다(GET /staff/reviews, POST decisions).
  * 받은함 '보호자 요청' 탭 = 보호자가 보낸 것, 'AI 요청' 탭 = AI가 사람 확인을 넘긴 것. 여기서 누르는 버튼은 보호자에게 아무것도 보내지 않는다.
- * 한 줄 = 업무 · 사유. 정정 후보는 누르면 바로 정정 화면으로, 그 밖의 일은 펼쳐서 확인한다.
+ * 한 줄 = 업무 · 사유. 확인할 일을 펼쳐서 처리한다.
  */
 export default function ReviewsV2() {
   const { list, decide } = useStaffReviews();
@@ -46,8 +46,7 @@ export default function ReviewsV2() {
         <div className="list">
           {rows.map((r) => {
             const on = open === r.id;
-            const rev = r.target.source_kind === "daily_note_revision"; /* 12/23 알림장 정정 후보: 판단은 정정 화면에서 */
-            const go = rev ? null : original("teacher", r);
+            const go = original("teacher", r);
             const eventLine = r.event_check?.conflicts.map((conflict) => {
               if (conflict.kind === "weekday" && conflict.date && conflict.written && conflict.weekday) {
                 return `${conflict.date}: 통신문에는 ${conflict.written}요일, 실제는 ${conflict.weekday}요일이에요.`;
@@ -59,24 +58,19 @@ export default function ReviewsV2() {
             }).filter(Boolean).join(" · ");
             const rowContent = <>
               <div className="f1" style={{ minWidth: 0 }}>
-                <p className="t">{rev ? `${r.child_name ?? ""} 알림장 정정`.trim() : r.child_name ? `${r.child_name} 보호자` : title(r, undefined)}</p>
+                <p className="t">{r.child_name ? `${r.child_name} 보호자` : title(r, undefined)}</p>
                 {r.request_preview && <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4 }}>{r.request_preview}</p>}
-                <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{rev ? "보낸 알림장 정정안을 확인해 주세요"
-                  : r.kind === "daily_note" && /^H3\b/.test(r.reason) ? [r.reason_note?.trim() ? reasonText({ reason: "", reason_note: r.reason_note }) : "", "알림장 초안의 준비물과 행사 날짜를 확인해 주세요."].filter(Boolean).join(" ")
+                <p className="m" style={{ color: r.request_preview ? "var(--ink2)" : "var(--ink)", fontSize: 14, marginTop: 4 }}>{r.kind === "daily_note" && /^H3\b/.test(r.reason) ? [r.reason_note?.trim() ? reasonText({ reason: "", reason_note: r.reason_note }) : "", "알림장 초안의 준비물과 행사 날짜를 확인해 주세요."].filter(Boolean).join(" ")
                   : reasonText(r)}</p>
                 {r.event_check && <p className="cap" style={{ marginTop: 4 }}>{r.event_check.document_title}{eventLine ? ` · ${eventLine}` : " · 날짜 확인 필요"}</p>}
               </div>
               {!r.allowed_actions.length && <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink3)", whiteSpace: "nowrap", marginTop: 3 }}>다른 담당</span>}
-              {(!rev || !!r.allowed_actions.length) && <span className="chev" style={{ marginTop: 2, transform: on && !rev ? "rotate(90deg)" : undefined }}><Chev /></span>}
+              <span className="chev" style={{ marginTop: 2, transform: on ? "rotate(90deg)" : undefined }}><Chev /></span>
             </>;
             return (
               <div key={r.id}>
-                {rev
-                  ? r.allowed_actions.length
-                    ? <Link to={`/teacher/notes/revisions/${r.id}`} className="li" style={{ width: "100%", alignItems: "flex-start", paddingBlock: 12, color: "inherit", textDecoration: "none" }}>{rowContent}</Link>
-                    : <div className="li" style={{ alignItems: "flex-start", paddingBlock: 12 }}>{rowContent}</div>
-                  : <button type="button" className="li" aria-expanded={on} onClick={() => setOpen(on ? undefined : r.id)} style={{ width: "100%", alignItems: "flex-start", paddingBlock: 12, textAlign: "left" }}>{rowContent}</button>}
-                {!rev && on && (
+                <button type="button" className="li" aria-expanded={on} onClick={() => setOpen(on ? undefined : r.id)} style={{ width: "100%", alignItems: "flex-start", paddingBlock: 12, textAlign: "left" }}>{rowContent}</button>
+                {on && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 16px 14px" }}>
                     {r.target.work_type === "consult_prep" && <MissingHint fields={r.missing_fields} consultation />}
                     {r.preparation && ([["이전 상담", r.preparation.summaries], ["요즘 관찰", r.preparation.observations]] as const).map(([name, rows]) => rows.length > 0 && (

@@ -7,6 +7,7 @@ import { calendarQuery } from "@/api/staff";
 import { api, ApiError } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { useNotes as useClassNotes } from "@/api/notes";
+import { CorrectSheet } from "@/features/notes/CorrectSheet";
 import { COMMON_KEYS, type DailyNote, type NoteReply } from "@/domain/notes";
 import { dayLong, Face, thisWeek, useClassId, useKids } from "./media";
 import { PAGE, SPAN, daysBefore, spanOf } from "./pastDays";
@@ -253,9 +254,11 @@ export function SentOne() {
   const [q] = useSearchParams();
   const { today } = thisWeek();
   const day = q.get("date") ?? today;
+  const cls = useClassId();
   const name = useKids().data?.find((k) => k.id === childId)?.display_name ?? "";
   const notes = useNotes(day);
   const note = notes.data?.find((n) => n.child_id === childId);
+  const [correcting, setCorrecting] = useState<string | null>(null);
   const sentAt = note?.sent_at ? new Date(Date.parse(note.sent_at) + 9 * 3600_000).toISOString().slice(11, 16) : null;
   return (
     <>
@@ -270,6 +273,10 @@ export function SentOne() {
             <NotePreview note={note} />
             <SuppliesCheck note={note} />
             {!!note.replies?.length && <Replies list={note.replies} name={name} />}
+            {note.status === "sent" && (
+              <button type="button" className="btn gray" onClick={() => setCorrecting(note.id)}>보낸 내용 정정하기</button>
+            )}
+            {note.id === correcting && <CorrectSheet note={note} open onClose={() => setCorrecting(null)} cid={cls} date={day} />}
           </>
         )}
       </main>

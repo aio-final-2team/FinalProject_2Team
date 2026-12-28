@@ -24,7 +24,7 @@ const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_la
 /* 보호자 글이 아닌 카드(반 알림장 확인·AI가 제안한 답변 규칙)는 처리하는 화면으로 바로 간다. 답장 칸을 열면 보낼 수 없다 */
 const ownWork: Record<string, { who: string; to: (id: string) => string }> = {
   daily_note: { who: "우리 반 · 알림장", to: () => "/teacher/notes/check" },
-  rule_proposal: { who: "AI · 답변 규칙 제안", to: (id) => `/teacher/old/inbox/${id}` },
+  rule_proposal: { who: "AI · 답변 규칙 제안", to: (id) => `/teacher/inbox/${id}` },
 };
 const own = (i: CardItem) => ownWork[i.kind ?? ""];
 const href = (i: CardItem) => own(i)?.to(i.id) ?? `/teacher/inbox/${i.id}`;

@@ -14,6 +14,7 @@ import { EvidenceChips, type Evidence } from "./media";
 import { AiNote, Fail, LoadFail, Who } from "./OnState";
 import { hm, mdText } from "./when";
 import { useToast } from "@/components/Toast";
+import { REASON_LABEL, useRuleDecision } from "@/api/memory";
 import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type SheetKind } from "./ThreadActions";
 
 /**
@@ -37,6 +38,7 @@ type Detail = {
   /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다(고르지 않았으면 대면) */
   requested_mode?: "in_person" | "video" | null;
   timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string } | null; created_at: string }[]; // API EventView
+  rule?: { id: string; reason_code: string; rule_text: string; status: string } | null;
 };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
 const STEP: Record<string, string> = { created: "보호자 글 받음", classified: `${AGENT.reply}가 종류를 나눔`, drafted: `${AGENT.reply}가 원 자료로 초안 작성`, checked: `${AGENT.checker}가 날짜·대상·출처 검사`, approved: "선생님 승인", sent: "보호자에게 보냄" };
@@ -99,6 +101,44 @@ function ConsultSoFar({ d }: { d: Detail }) {
   );
 }
 
+function RuleProposal({ d, back }: { d: Detail; back: { to: string; label: string } }) {
+  const decide = useRuleDecision();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const [error, setError] = useState("");
+  const rule = d.rule;
+  const act = async (decision: "activate" | "decline") => {
+    if (!rule || decide.isPending) return;
+    setError("");
+    try {
+      await decide.mutateAsync({ ruleId: rule.id, decision });
+      await qc.invalidateQueries({ queryKey: ["v2-inbox"] });
+      nav(back.to);
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 409 ? "이미 처리한 제안이에요. 받은함에서 새로 확인해 주세요." : "처리하지 못했어요. 다시 눌러 주세요.");
+    }
+  };
+  return (
+    <>
+      <header className="hd sm"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>답변 규칙 제안</h1></div></header>
+      <main className="main">
+        {rule ? (
+          <section className="card" style={{ gap: 14 }}>
+            <div><p className="hl">AI가 제안한 규칙</p><p className="fn">같은 이유로 여러 번 거절한 답변을 바탕으로 만들었어요.</p></div>
+            <div><p className="cap">{REASON_LABEL[rule.reason_code] ?? rule.reason_code}</p><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{rule.rule_text}</p></div>
+            <p className="fn">켜면 AI가 비슷한 답변을 만들 때 참고해요.</p>
+            {error && <p className="fn" role="alert">{error}</p>}
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn gray f1" disabled={decide.isPending} onClick={() => void act("decline")}>거절</button>
+              <button type="button" className="btn pri f1" disabled={decide.isPending} onClick={() => void act("activate")}>{decide.isPending ? "처리하는 중" : "규칙 켜기"}</button>
+            </div>
+          </section>
+        ) : <section className="card"><p className="fn">규칙 내용을 불러오지 못했어요. 받은함에서 다시 열어 주세요.</p></section>}
+      </main>
+    </>
+  );
+}
+
 export default function ThreadV2() {
   const { cardId = "" } = useParams();
   const nav = useNavigate();
@@ -144,7 +184,7 @@ export default function ThreadV2() {
   );
   /* 보호자 글이 없는 카드(반 알림장 확인·규칙 제안)는 답장할 글이 아니다. 처리하는 화면으로 보낸다 */
   if (d.card.kind === "daily_note") return <Navigate to="/teacher/notes/check" replace />;
-  if (d.card.kind === "rule_proposal") return <Navigate to={`/teacher/old/inbox/${cardId}`} replace />;
+  if (d.card.kind === "rule_proposal") return <RuleProposal d={d} back={back} />;
   const child = d.request?.child_name ?? "";
   /* 서버는 저장한 번호순으로 준다. 보낸 시각과 어긋나면 답장이 보호자 글 위에 떠서 시각순으로 놓는다 */
   const msgs = [...d.messages].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
