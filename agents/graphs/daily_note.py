@@ -43,14 +43,6 @@ REQUEST_KEY = {"medication": "medication", "pickup": "pickup", "inquiry": "inqui
 # 돌봄 요청 종류·투약 칸은 app.core.constants와 같은 값이다(에이전트는 앱 코드를 가져오지 않는다. 같은지는 단위 시험이 본다)
 CARE_REQUEST_TYPES = ("medication", "pickup")
 MEDICATION_FIELDS = ("medication_name", "medication_dose", "medication_time")
-CARE_WORDS = {"medication": ("투약", "약", "먹여", "시럽"), "pickup": ("귀가", "하원", "인계")}
-KOREAN_PARTICLES = ("으로부터", "에게서", "한테서", "으로", "에서", "에게", "한테", "까지", "부터",
-                    "처럼", "보다", "하고", "은", "는", "이", "가", "을", "를", "도", "만", "에", "의", "로", "랑", "과", "와", "께서", "께")
-# 돌봄 구절에서 관찰로 세지 않는 말. '안'·'못'은 약을 못 먹인 일일 수 있어 넣지 않는다.
-CARE_FILLERS = frozenset("오늘 내일 어제 오전 오후 아침 점심 저녁 낮 식전 식후 전 뒤 후 때 쯤 잘 좀 조금 다 모두 꼭 ml cc mg "
-                         "하고 함 해요 줌 옴".split())
-CARE_ACTIONS = ("먹", "투약", "복용", "부탁", "주세", "주셨", "데리", "데려", "오세", "오셔", "오신",
-                "오셨", "와서", "가세", "가요", "하세", "했", "완료", "줬", "왔", "갔", "바랍")
 NO_SUPPLIES = {"", "없음"}
 CLOSED_DAY_ID = "closed-day-"
 
@@ -59,6 +51,7 @@ CLOSED_DAY_ID = "closed-day-"
 PROBLEM = {
     "draft_failed": "이 아이 초안을 만들지 못했어요.",
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
+    "care_memo_unsure": "메모에 투약·귀가 말고 알릴 내용이 있는지 확인하지 못했어요.",
     "return_limit": "AI가 두 번 고쳐도 남은 문제가 있어요.",
     "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
     "return_limit_held": "선생님 메모를 알림장에 옮기지 않았어요.",
@@ -82,6 +75,7 @@ PROBLEM = {
 ACTION = {
     "draft_failed": "다시 만들거나 직접 써 주세요.",
     "check_failed": "직접 읽고 확인해 주세요.",
+    "care_memo_unsure": "메모를 보고 알릴 내용이 있으면 직접 써 주세요.",
     "return_limit": "직접 확인해 주세요.",
     "return_limit_memo": "메모를 보고 직접 넣어 주세요.",
     "return_limit_held": "보호자에게 알릴 내용이면 직접 써 주세요.",
@@ -376,7 +370,7 @@ def draft_child(payload, child, common, writer, checker, *, toolbox=None, gather
         return result(child, common, care, found, trace, "needs_check" if found else "done")
 
     issues: list[dict] = []
-    checker_saw_other = False
+    beyond_care = False  # 메모에 투약·귀가 처리 말고 알릴 내용이 있다고 한 번이라도 읽었는지
     for attempt in range(MAX_RETURNS + 1):
         try:
             own = twice(lambda: write(writer, payload, child, issues, found_data)) + care
@@ -406,23 +400,24 @@ def draft_child(payload, child, common, writer, checker, *, toolbox=None, gather
         found += name_checks(own, child, payload, ask if review_result == "ok" else unread)
         missing_memo = memo_left_out(memo, own, found)
         care_memo = missing_memo and has_care_line(own)
-        memo_has_other_code = memo_beyond_care(memo, child.get("requests") or [])
-        checker_saw_other = checker_saw_other or memo_has_other
-        if care_memo and not memo_has_other and not memo_has_other_code:
-            missing_memo = False
+        beyond_care = beyond_care or memo_has_other
+        if care_memo and not beyond_care:
+            # 처리뿐이라는 답은 한 번 더 확인한다. 둘 다 아니라고 할 때만 돌봄 줄만 남긴다.
+            answers = ask("care_memo", sentences(memo))
+            beyond_care = True in answers
+            missing_memo = beyond_care
+            if not beyond_care and None in answers:
+                found.append(new_check("child", "check_failed", why="care_memo_unsure"))
         found = unique(found)
         # 검사 AI가 까닭이 있는 확인(가정사·다친 일 등)을 남겼는데 한 번 다시 써도 아이 줄이 비면 일부러 비운 것으로 보고 그만 쓴다.
         # 선생님이 모르고 지나치지 않게, 메모가 알림장에 안 들어갔다는 것은 꼭 함께 알린다.
         held = missing_memo and attempt >= 1 and any(f["item_key"] == "child" and f["kind"] in MODEL_KINDS - RETURN_KINDS for f in found)
-        if care_memo and memo_has_other_code and not checker_saw_other and attempt >= 1 and not held:
-            missing_memo = False
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
             issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
-                      "memo_has_other": memo_has_other, "memo_has_other_code": memo_has_other_code,
-                      "memo_code_only": care_memo and memo_has_other_code and not checker_saw_other,
+                      "memo_has_other": memo_has_other, "beyond_care": beyond_care,
                       "repeats_child": len(repeated),
                       "checks": [{"kind": f["kind"], "item_key": f["item_key"],
                                   "request_id": f.get("request_id")} for f in found]})
@@ -629,55 +624,6 @@ def code_checks(own: list[dict], child: dict, found_data=None) -> list[dict]:
 
 def has_care_line(own: list[dict]) -> bool:
     return any(line["key"] in CARE_REQUEST_TYPES and (line.get("source") or {}).get("type") == "request" for line in own)
-
-
-def memo_beyond_care(memo: str, requests: list[dict]) -> bool:
-    """메모 구절에 투약·귀가 요청으로 설명되지 않는 낱말이 남는지 본다. 애매하면 남은 것으로 본다."""
-    anchors, explained = set(), set()
-    for req in requests:
-        if req.get("type") not in CARE_REQUEST_TYPES:
-            continue
-        care = req.get("care") or {}
-        medication = req["type"] == "medication"
-        who = ("medication_name",) if medication else ("pickup_name", "pickup_relation")
-        fields = MEDICATION_FIELDS if medication else (*who, "pickup_time", "result_line")
-        anchors.update(CARE_WORDS[req["type"]])
-        for field in who:
-            anchors.update(_memo_tokens(care.get(field)))
-        explained.update(_memo_tokens(req.get("text")))
-        for field in fields:
-            explained.update(_memo_tokens(care.get(field)))
-
-    # 2.5ml처럼 숫자 사이에 있는 점에서는 나누지 않는다.
-    for phrase in re.split(r"[\r\n,;，、；/／!?！？。]+|(?<!\d)\.|\.(?!\d)", memo or ""):
-        tokens = _memo_tokens(phrase)
-        left = tokens - explained
-        if any(_is_anchor(token, anchors) for token in tokens):
-            left = {token for token in left if not token.startswith(CARE_ACTIONS) and not _is_anchor(token, anchors)}
-        if left:
-            return True
-    return False
-
-
-def _is_anchor(token: str, anchors: set[str]) -> bool:
-    """'하원해요'는 '하원'으로 보되, '약속'을 '약'으로 보지 않는다."""
-    return token in anchors or any(len(anchor) > 1 and token.startswith(anchor) for anchor in anchors)
-
-
-def _memo_tokens(value) -> set[str]:
-    """때·정도 낱말과 숫자로 시작하는 말은 빼고 한 글자 낱말도 남긴다."""
-    tokens = set()
-    source = value.lower() if isinstance(value, str) else ""
-    for token in re.findall(r"\d+(?:[.:]\d+)*[a-z가-힣]*|[a-z가-힣]+", source):
-        if token[0].isdigit() or token in CARE_FILLERS:
-            continue
-        particle = next((p for p in KOREAN_PARTICLES if token.endswith(p) and len(token) > len(p)), "")
-        stem = token.removesuffix(particle)
-        if len(stem) >= 2 or stem in CARE_WORDS["medication"]:
-            token = stem
-        if token not in CARE_FILLERS:
-            tokens.add(token)
-    return tokens
 
 
 def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
