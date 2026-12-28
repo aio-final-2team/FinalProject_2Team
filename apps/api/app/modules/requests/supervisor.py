@@ -87,6 +87,47 @@ def validate_proposal(request_type, body, proposal):
     return result
 
 
+def fee_to_director(kind, fields):
+    """A에서 원비·환불 요청은 긴급이 아닐 때 원장 직접 답장으로 돌린다."""
+    if (kind not in ("inquiry", "consultation", "complaint")
+            or fields.get("urgency") == "urgent" or fields.get("risk_level") == "urgent"
+            or fields.get("by_hand") == "urgent"
+            or fields.get("out_of_scope_kind") not in (None, "payment")
+            or not (fields.get("topic_key") == "fee" or fields.get("out_of_scope_kind") == "payment")):
+        return fields
+    if kind == "consultation":
+        return {**fields, "out_of_scope_kind": None, "intent": "ask", "fee_report": True}
+    return {**fields, "by_hand": "fee", "out_of_scope_kind": None, "intent": "ask"}
+
+
+def route_fees(kind, whole, items):
+    """긴급이 없는 분류에만 원비·환불 담당 규칙을 적용한다."""
+    fields = (whole, *(item_fields for _, _, item_fields in items))
+    if any(value.get("urgency") == "urgent" or value.get("risk_level") == "urgent" for value in fields):
+        return whole, items
+    return fee_to_director(kind, whole), [
+        (job, span, fee_to_director(job, item_fields)) for job, span, item_fields in items
+    ]
+
+
+def drop_old_fee(kind, whole, fields, body):
+    """이전 보호자 글의 payment 분류가 새 글로 번지지 않게 전체 분류만 새 글 기준으로 되돌린다."""
+    start = getattr(body, "latest_start", 0)
+    if not start:
+        return
+    if whole.get("urgency") == "urgent" or whole.get("risk_level") == "urgent":
+        return
+    if any(value.get("out_of_scope_kind") == "payment" or value.get("topic_key") == "fee" for value in fields):
+        return
+    fresh = validate_proposal(kind, body[start:], {})
+    if fresh.get("out_of_scope_kind") == "payment" or fresh.get("topic_key") == "fee":
+        return
+    if whole.get("out_of_scope_kind") == "payment":
+        whole["out_of_scope_kind"] = fresh.get("out_of_scope_kind")
+    if whole.get("topic_key") == "fee":
+        whole["topic_key"] = fresh.get("topic_key")
+
+
 def covered(text, parts):
     """AI가 나눈 항목들의 인용이 글을 빠짐없이 덮는지 본다."""
     return bool(parts) and "".join("".join(str(p.get("quote")) for p in parts).split()) == "".join(text.split())
@@ -156,10 +197,16 @@ def with_carried(kind, body, whole, pieces):
     # 긴급이면 권한 밖 글은 글 전체를 맡은 긴급 보고에서 본다. 보고를 두 장 만들지 않는다
     carried = [old for old in carried if whole.get("urgency") != "urgent" or not old[2].get("out_of_scope_kind")]
     if whole.get("urgency") == "urgent":
+        for fields in (whole, *(fields for _, _, fields in pieces)):
+            if fields.get("by_hand") == "fee":
+                fields.pop("by_hand")
+            fields.pop("fee_report", None)
         others = [(job, span, fields) for job, span, fields in pieces if job != kind and not fields["out_of_scope_kind"]]
         others += [(job, span, _inherited(job, body[slice(*span)], flags, whole, unfinished))
                    for job, span, flags, unfinished in carried if job not in (kind, *RECLASSIFY_TYPES)]
-        return [(kind, (0, len(body)), whole), *((job, span, dict(f, by_hand="urgent", intent="ask")) for job, span, f in others)]
+        return [(kind, (0, len(body)), whole), *((job, span, dict(
+            {key: value for key, value in fields.items() if key != "fee_report"},
+            by_hand="urgent", intent="ask")) for job, span, fields in others)]
     first = body.latest_start
     kept = [(job, (max(start, first), end), _moved(fields, max(0, first - start))) for job, (start, end), fields in pieces if end > first]
     if any(job == kind for job, *_ in carried):  # 고른 종류의 카드는 이어 받은 질문이 맡는다. 새 글에 그 종류가 없다는 카드는 더 만들지 않는다
@@ -192,7 +239,7 @@ def _inherited(job, text, flags, whole, unfinished=False):
                   risk_category=whole.get("risk_category"), out_of_scope_kind=None, intent="ask")
     if job == "inquiry":
         fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
-    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand") if k in flags})
+    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand", "fee_report") if k in flags})
     if unfinished:
         fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "formal") if k in flags})
         own = flags.get("risk_level") or "normal"
@@ -296,20 +343,25 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
                 for _, _, fields in pieces:
                     if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
                         fields["risk_level"] = "uncertain"
+                drop_old_fee(kind, whole,
+                             [fields for _, (left, right), fields in pieces if right > latest], body)
                 if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in pieces):
-                    return whole, [(kind, (0, len(body)), whole)]
+                    return route_fees(kind, whole, [(kind, (0, len(body)), whole)])
                 pieces = unanswered(kind, body, pieces)
                 whole["intent"] = "ask" if any(f["intent"] == "ask" for _, _, f in pieces) else "notice"
-                return whole, pieces
+                return route_fees(kind, whole, pieces)
     # 인사뿐이라 할 일이 없거나 인용이 글과 어긋나도, 이미 나눈 앞 글은 다시 할 일로 만들지 않는다.
     start = latest if kind in RECLASSIFY_TYPES else getattr(body, "answered", 0) if proposal else 0
     if start and not proposal and whole["out_of_scope_kind"]:  # AI가 없을 때도 권한 밖인지는 새 글만 본다. 앞 글은 이미 보고했다
         whole["out_of_scope_kind"] = checked(kind, body[start:], {})["out_of_scope_kind"]
     if kind == "inquiry" and not proposal and not model and body.count("?", start) > 1:
         edges = [start, *(i + 1 for i, ch in enumerate(body[start:], start) if ch == "?"), len(body)]
-        return whole, [(kind, (a, b), checked(kind, body[a:b], {}))
-                       for a, b in zip(edges, edges[1:]) if body[a:b].strip()]
-    return whole, [(kind, (start, len(body)), whole)]
+        fallback = [(kind, (a, b), checked(kind, body[a:b], {}))
+                    for a, b in zip(edges, edges[1:]) if body[a:b].strip()]
+        drop_old_fee(kind, whole, [fields for _, (left, right), fields in fallback if right > start], body)
+        return route_fees(kind, whole, fallback)
+    drop_old_fee(kind, whole, parts if proposal else [], body)
+    return route_fees(kind, whole, [(kind, (start, len(body)), whole)])
 
 
 class Dialogue(str):

@@ -104,5 +104,7 @@ def child(user, child_id):
                  for (cid, direction), stop_id in state.bus_stop_children.items() if cid == child_id
                  for r in state.bus_routes.values() if stop_id in {s["id"] for s in r["stops"]}
                  for t in seed.BUS_SCHEDULES if (t["route_id"], t["direction"]) == (r["id"], direction)]
-        ride = rules.next_ride(rides)
+        from app.mock.calendar import closed_spans
+
+        ride = rules.next_ride(rides, closed_spans(user.org_id))
         return rules.waiting(state.bus_routes[ride["route_id"]]["stops"] if ride else [], ride)

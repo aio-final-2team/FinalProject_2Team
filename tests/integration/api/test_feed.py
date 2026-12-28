@@ -5,7 +5,7 @@ import re
 from io import BytesIO
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import timedelta
 from pathlib import Path
 from threading import Barrier
@@ -1592,6 +1592,24 @@ def test_bus_running_only_child_view_and_numeric_eta_speed_fallback(client, pare
     assert rules.due(fixed, path, [sample], path[0]["id"])  # 첫 수신이 도착 순간이어도 한 번 알려요.
 
 
+def close_org(mode, start, end):
+    # 선생님이 원 일정에서 확인한 쉬는 날이에요(POST /calendar/events closed=true가 남기는 행).
+    doc = store.Document(id=uuid4(), org_id=seed.ORG, title="[TEST] 겨울방학 안내", doc_type="notice", visibility="all",
+                         content_sha256=str(uuid4()), effective_from=start, created_at=store.now())
+    event = {"id": uuid4(), "org_id": seed.ORG, "document_id": doc.id, "title": "겨울방학", "date": start,
+             "end_date": end, "closed": True, "confirmed_by": seed.TEACHER}
+    if mode == "mock":
+        store.state().documents[doc.id] = doc
+        store.state().org_events[event["id"]] = event
+        return
+    values = asdict(doc)
+    with transaction() as c:
+        c.execute(text("INSERT INTO documents (" + ",".join(values) + ") VALUES (" + ",".join(":" + k for k in values) + ")"),
+                  values)
+        c.execute(text("INSERT INTO org_events(id,org_id,document_id,title,date,end_date,closed,confirmed_by) "
+                       "VALUES (:id,:org_id,:document_id,:title,:date,:end_date,:closed,:confirmed_by)"), event)
+
+
 def test_bus_waiting_view_names_the_stops_of_the_next_scheduled_run(client, parent, parent_other, teacher, bus_backend, monkeypatch):
     from dataclasses import replace
     from datetime import datetime
@@ -1612,6 +1630,9 @@ def test_bus_waiting_view_names_the_stops_of_the_next_scheduled_run(client, pare
     with monkeypatch.context() as m:
         m.setattr(rules, "settings", replace(rules.settings, holidays=(datetime(2026, 12, 23).date(),)))
         assert view(23, 12, 0) == inbound  # 휴원일에는 오늘 하원이 없어요
+    close_org(mode, datetime(2026, 12, 22).date(), datetime(2026, 12, 23).date())
+    assert view(23, 12, 0) == inbound  # 선생님이 확인한 방학 날에도 오늘 하원이 없어요
+    assert view(22, 8, 30) == inbound  # 방학 첫날 등원 시각이 지나도 하원이 아니라 방학 뒤 첫 등원(12/24)을 기다려요
     err(client.get(url, headers=parent_other), 403, "FORBIDDEN")
     err(client.get(url, headers=teacher), 403, "FORBIDDEN")
     stranger = uuid4()
