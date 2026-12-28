@@ -211,3 +211,14 @@ def test_rejection_reason_drops_only_unsafe_sentences(reason, kept, checked):
     asked = []
     found = rejection_content("tone", reason, ["하늘"], review=lambda kind, line: asked.append(line) or "전화로" in line)
     assert found == kept and asked == checked
+
+
+@pytest.mark.parametrize("body", ["약속 시간은 문자로 알려 주세요", "평소 의사소통은 앱으로 해 주세요",
+                                  "통원버스 시간은 전날 문자로 주세요", "팬케이크 시럽은 빼 주세요"])
+def test_everyday_words_reach_the_ai_and_only_ask_for_a_second_look(body):
+    """[TEST] 진료 말과 글자가 같은 일상어는 가리면 부탁이 사라져요. 보내고, 고른 구절만 다시 물어요."""
+    from app.core.memory_rules import masked_parent, parent_candidates
+    assert masked_parent(body, []) == body
+    item, asked = dict(kind="care_note", content=body, structured=dict(category="귀가")), []
+    assert list(parent_candidates([item], body, [], review=lambda *args: asked.append(args) or True)) == [item]
+    assert asked == [("care_note", body)]
