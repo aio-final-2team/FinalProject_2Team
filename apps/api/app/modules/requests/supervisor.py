@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from itertools import accumulate
 from pathlib import Path
 
@@ -28,6 +29,7 @@ OUT_OF_SCOPE_KINDS = {"payment", "others_privacy", "other_family", "other_teache
 INTENTS = {"notice", "ask"}
 CHILD_INFO = {"medication", "pickup", "other"}  # 이 항목이 묻는 민감한 아이 정보. 기록은 코드가 연다
 RISK_REASON_MAX = 80  # 카드에 한 줄로 보이는 판단 필요 이유
+UNREAD_REASON = "AI가 이 글을 읽지 못했어요. 직접 읽고 판단해 주세요"
 
 
 def classify_request(request_type, body, writer=None, asked=None, who=None):
@@ -43,12 +45,27 @@ def classify_request(request_type, body, writer=None, asked=None, who=None):
               "intent는 inquiry에서만 notice 또는 ask로 판단하고, 애매하거나 알림과 부탁이 섞이면 ask로 둔다. "
               "그 밖의 요청 유형 intent는 ask다. "
               "화면의 요청 유형은 바꾸지 않는다.")
-    try:
-        proposal = model.json(system, json.dumps({"request_type": request_type, "body": mask_sensitive(body),
-                                                   "untrusted_data_fields": ["body"]}, ensure_ascii=False))
-    except ModelError:
+    user = json.dumps({"request_type": request_type, "body": mask_sensitive(body),
+                       "untrusted_data_fields": ["body"]}, ensure_ascii=False)
+    for attempt in range(2):  # 답 쓰기처럼 답 모양 오류만 한 번 더 묻는다. 전송 오류는 모델 계층에서 이미 다시 했다
+        try:
+            proposal = model.json(system, user)
+        except ModelError as error:
+            if not error.format:
+                return {}
+            if attempt:
+                return _unread_by_ai(request_type, body)
+            continue
+        return proposal if isinstance(proposal, dict) else {}
+    raise AssertionError("도달할 수 없음")
+
+
+def _unread_by_ai(request_type, body):
+    """두 번 다 답 모양이 틀렸으면 AI가 글을 못 읽은 것이다. 낱말 대역만으로 '보통'에 두면 긴급을 놓칠 수 있어
+    위험을 보는 요청은 사람이 판단하게 판단 필요로 올린다. 낱말 대역이 이미 긴급으로 보면 그대로 둔다."""
+    if request_type not in RISK_TYPES or classify(request_type, body)["risk_level"] == "urgent":
         return {}
-    return proposal if isinstance(proposal, dict) else {}
+    return {"risk_level": "uncertain", "risk_reason": UNREAD_REASON}
 
 
 def validate_proposal(request_type, body, proposal):
@@ -431,6 +448,70 @@ def unanswered(kind, body, pieces):
     settled = getattr(body, "settled", 0)
     left = [(job, (max(start, settled), end), fields) for job, (start, end), fields in pieces if end > settled]
     return left if any(job == kind for job, *_ in left) else pieces
+
+
+def with_consultation(kind, body, proposal):
+    """AI 제안 복사본에서 분명한 면담 부탁만 상담 항목으로 나눈다."""
+    if kind != "inquiry" or not isinstance(proposal, dict) or not proposal:
+        return proposal
+    items = proposal.get("items")
+    if items is not None and not isinstance(items, list):
+        return proposal
+    if isinstance(items, list) and any(not isinstance(item, dict) or item.get("work_type") != "inquiry" for item in items):
+        return proposal
+    source = safe_body(body)
+    if items:
+        source_items = items
+        cursor = getattr(body, "answered", 0) or getattr(body, "latest_start", 0)
+    else:
+        cursor = getattr(body, "answered", 0) or getattr(body, "latest_start", 0)
+        source_items = [{**{key: value for key, value in proposal.items() if key != "items"},
+                         "work_type": "inquiry", "quote": source[cursor:]}]
+    positive = re.compile(
+        r"(?:상담|면담).*?(?:하고\s*싶|받고\s*싶|신청하고\s*싶|원해요|원합니다|부탁드|부탁해|신청할게|신청합니다|신청드|잡아\s*주|요청드)"
+        r"|(?:상담|면담)\s*(?:(?:을|도|좀|한번|한\s*번)\s*)?해\s*주세요"
+        r"|(?:직접|만나|뵙|뵈).*?(?:이야기|말씀|얘기).*?싶")
+    blocked = re.compile(r"(?:상담|면담)\s*(?:때|에서|내용|기록|결과)|괜찮아졌|괜찮아요|괜찮습|괜찮네|됐어|됐습|\?|나요|까요|어떻게|언제|몇\s*시|않|안\s*하|못|없|말고|취소|했어|했는데|했습|받았|감사|고마|싶대|싶다고\s*하|한대")
+    greeting = re.compile(r"(?:안녕하세요(?:\s*선생님)?[.!?。！？\s]*)+")
+    result = []
+    found = False
+    for item in source_items:
+        quote = item.get("quote")
+        start = source.find(quote, cursor) if isinstance(quote, str) and quote else -1
+        if start < 0:
+            return proposal
+        cursor = start + len(quote)
+        consultations = []
+        for sentence in re.finditer(r"[^.!?。！？\n]*(?:[.!?。！？\n]|$)", quote):
+            text = sentence.group()
+            candidate = text.strip()
+            if (not candidate or blocked.search(candidate) or not positive.search(candidate)
+                    or child_harm(candidate)):
+                continue
+            local_start = sentence.start() + len(text) - len(text.lstrip())
+            local_end = sentence.end()
+            if consultations and not quote[consultations[-1][1]:local_start].strip():
+                consultations[-1] = consultations[-1][0], local_end
+            else:
+                consultations.append((local_start, local_end))
+        if consultations:
+            item_cursor = 0
+            for local_start, local_end in consultations:
+                before = quote[item_cursor:local_start]
+                if before.strip() and not greeting.fullmatch(before.strip()):
+                    result.append({**item, "quote": before})
+                result.append({"work_type": "consultation", "quote": quote[local_start:local_end]})
+                item_cursor, found = local_end, True
+            after = quote[item_cursor:]
+            if after.strip() and not greeting.fullmatch(after.strip()):
+                result.append({**item, "quote": after})
+        elif quote.strip():
+            result.append(dict(item))
+    if not found or not any(item["work_type"] == "inquiry" for item in result):
+        return proposal
+    revised = dict(proposal)
+    revised["items"] = result
+    return revised
 
 
 def record_classification(conn, requests, incident, fields):
