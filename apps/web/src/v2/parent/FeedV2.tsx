@@ -18,6 +18,7 @@ import { MeetupsV2 } from "./MeetupsV2";
 import PhotoZoom from "./PhotoZoom";
 import { PostActions } from "./PostActions";
 import { Ic } from "./ParentV2Layout";
+import { isTodayKST } from "../live/when";
 import { useChild, when } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
@@ -57,7 +58,7 @@ export default function FeedV2() {
   const room = child?.classroom_name ?? "우리 반";
   const name = child ? nameI(child.display_name) : "우리 아이";
   const myPhotos = (album.data ?? []).filter((p) => !p.media_type || p.media_type.startsWith("image/"));
-  const today = myPhotos.filter((p) => when(p.created_at).startsWith("오늘")).length;
+  const today = myPhotos.filter((p) => isTodayKST(p.created_at)).length;
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
     ? (hood.data?.items ?? []).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))

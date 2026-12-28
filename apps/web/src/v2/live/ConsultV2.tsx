@@ -18,7 +18,7 @@ import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { Fail, LoadFail, LoadFailLine, OnLine, OnSay, OnState } from "./OnState";
 import { ListRow } from "./ListRow";
-import { dayWord, hm, ymd } from "./when";
+import { dayWord, hm, isTodayKST, ymd } from "./when";
 import { useSheetBack } from "@/components/useSheetBack";
 import { clearRecording, savedRecording, useCallRecorder, type RecFail } from "./callRecording";
 
@@ -93,7 +93,7 @@ export function ConsultsV2() {
   const past = booked.filter((i) => span(i.booking!).e + 30 * MIN <= now).sort((a, b) => span(b.booking!).s - span(a.booking!).s);
   /* 12/24 QA: 끝난 상담이 30분 동안 맨 위 카드와 '예정'에 남아 다음 상담을 가렸다. 아직 안 끝난 것 가운데 가장 가까운 상담을 위에 두고, 끝난 것은 '방금 끝난 상담'으로 나눈다 */
   const ended = (i: Item) => span(i.booking!).e <= now;
-  const hero = open.find((i) => !ended(i) && day(i.booking!.period.start) === "오늘");
+  const hero = open.find((i) => !ended(i) && isTodayKST(i.booking!.period.start, now));
   const justEnded = open.filter(ended);
   const upcoming = open.filter((i) => i !== hero && !ended(i));
   const planning = live.filter((i) => !i.booking && !i.loading && !i.failed && i.req.status !== "completed");
@@ -385,7 +385,7 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
   const enter = async () => { setDenied(false); if (!(await askMedia())) { setDenied(true); return; } join.mutate(b.id, { onSuccess: onJoin }); };
   const left = Math.ceil((s - now) / MIN);
   /* 오늘이 아니면 날짜를 앞에 붙인다. 시각만 적으면 오늘 그때 열리는 줄 안다 */
-  const openAt = new Date(opens).toISOString(), openDay = day(openAt) === "오늘" ? "" : `${day(openAt)} `;
+  const openAt = new Date(opens).toISOString(), openDay = isTodayKST(openAt, now) ? "" : `${day(openAt)} `;
   if (err?.status === 403) return <OnState mood="error" title="이 상담에는 들어갈 수 없어요" sub="예약한 담임 선생님만 들어갈 수 있어요." />;
   if (err?.status === 409) return <OnState mood="error" title="지금은 들어갈 수 없어요" sub="시간이 지났거나 대면으로 바뀌었을 수 있어요.">
     <button type="button" className="btn" onClick={() => { join.reset(); void qc.invalidateQueries({ queryKey: ["request"] }); }}>상담 다시 확인하기</button></OnState>;
