@@ -37,7 +37,7 @@ export type Slot = { id: number; period: { start: string; end: string }; room: s
 export type Cancellation = { id: number; period: { start: string; end: string }; reason: string; cancelled_by: "teacher" | "parent"; cancelled_at: string; rescheduled: boolean };
 export type RequestDetail = {
   request: RequestSummary & { body?: string; missing_fields: string[]; parent_confirmed_at: string | null; created_at: string };
-  messages: { id: number; sender_type: "user" | "agent" | "system"; sender_role?: "parent" | "teacher" | "director" | null; body: string; created_at: string }[];
+  messages: { id: number; scope_notice_kind?: string; sender_type: "user" | "agent" | "system"; sender_role?: "parent" | "teacher" | "director" | null; body: string; created_at: string }[];
   timeline: { label: string; at: string }[];
   /** 돌봄 메모 확인 대기(서버 #377). 서버가 아직 안 주면 없다 */
   memory_candidates?: { id: number; child_name: string; content: string }[];
