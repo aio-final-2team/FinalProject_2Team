@@ -20,13 +20,13 @@ from datetime import date, datetime
 from pathlib import Path
 
 from agents.ask import About, Door
-from agents.dates import date_facts
+from agents.dates import RELATIVE, date_facts, resolve
 from agents.graphs import note_audit, note_gather
 from agents.guardrails.sensitive import is_reference_key, mask_nested
 from agents.llm import JsonModel, ModelError, feature, keep_trace
 from agents.situation import lines as situation_lines, pick as pick_situation
 from agents.memory.usage import note_child
-from app.core.schedule import KST
+from app.core.schedule import KST, school_day
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 log = logging.getLogger(__name__)
@@ -247,6 +247,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
             note = result(child, common, care, checks, trace, "handoff", "draft_failed")
+        closed_day_guard(payload, note)
         if done is not None:
             done.append(note)
         return note
@@ -271,6 +272,31 @@ def common_lines(payload: dict) -> dict:
         lines["meal"] = {"key": "meal", "label": "식사", "value": meal,
                          "source": {"type": "document", "document_id": menu["document_id"], "document_title": menu["title"]}}
     return lines
+
+
+def closed_day_guard(payload: dict, note: dict) -> dict:
+    """문장의 상대 날짜가 쉬는 날이면 해당 문장을 날짜 확인 항목으로 묶는다."""
+    base = date.fromisoformat(str(payload["note_date"]))
+    spans = [(date.fromisoformat(start) if isinstance(start, str) else start,
+              date.fromisoformat(end) if isinstance(end, str) else end)
+             for start, end in payload.get("closed_spans", [])]
+    checks = note["open_checks"]
+    for line in note["content"]["items"]:
+        if line["key"] not in ("day", "child", "supplies"):
+            continue
+        closed_date = next((when for match in RELATIVE.finditer(line["value"])
+                            if (when := resolve(match.group(), base)) > base and not school_day(when, spans)), None)
+        if closed_date is None:
+            continue
+        if any(c["kind"] == "date_check" and c["item_key"] == line["key"]
+               and c.get("sentence") == line["value"] for c in checks):
+            continue
+        checks.append({"id": f"closed-day-{len(checks) + 1}", "item_key": line["key"], "kind": "date_check",
+                       "problem": f"{closed_date.month}/{closed_date.day}는 원이 쉬는 날이에요. 날짜를 확인해 주세요.",
+                       "action": "날짜가 맞는지 확인하고 문장을 고쳐 주세요.", "sentence": line["value"]})
+    if checks and note.get("end") == "done":
+        note["end"] = "needs_check"
+    return note
 
 
 def menu_day(note_date) -> str:
@@ -440,7 +466,8 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     today = datetime.now(KST).date()
     room = _room(payload)
     facts = date_facts(payload["note_date"], child.get("memo") or "", [],
-                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today)
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today,
+                       next_school_day=payload.get("next_school_day"), closed_spans=payload.get("closed_spans"))
     user_data = {
         "note_date": payload["note_date"], "classroom": room.get("name"),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
@@ -596,7 +623,8 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
     note_date = payload["note_date"]
     today = datetime.now(KST).date()
     facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
-                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today)
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today,
+                       next_school_day=payload.get("next_school_day"), closed_spans=payload.get("closed_spans"))
     user_data = {
         "note_date": note_day_label(note_date),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
