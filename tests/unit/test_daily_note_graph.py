@@ -6,7 +6,7 @@ import pytest
 from agents.graphs.daily_note import MAX_RETURNS, care_lines, closed_day_guard, draft_daily_notes
 from agents.llm import ModelError
 
-MENU = {"document_id": "doc-menu", "title": "11월 3주 식단표", "text": "점심: 카레라이스"}
+MENU = {"day": "2026-11-18", "document_id": "doc-menu", "title": "11월 3주 식단표", "text": "점심: 카레라이스"}
 
 
 def payload(children, supplies="없음", menu=MENU):
@@ -627,30 +627,18 @@ def test_concurrent_run_keeps_child_order_and_same_result():
     assert 1 < model.peak <= 4
 
 
-WEEK = """# 11월 3주 식단표 (11/16~11/20)
-
-| 날짜 | 점심 | 오후 간식 |
-| --- | --- | --- |
-| 11-17(화) | 차조밥, 콩나물국 | 고구마 |
-| 11-18(수) | 카레라이스②⑥, 계란국① | 사과 |
-"""
-
-
 def test_meal_line_uses_only_that_day_row():
-    from agents.graphs.daily_note import meal_text
+    from agents.graphs.daily_note import menu_for_day
 
-    assert meal_text(WEEK, "2026-11-18") == "점심: 카레라이스②⑥, 계란국① / 오후 간식: 사과"
-    assert meal_text(WEEK, "2026-11-20") == ""  # 표에 그날 줄이 없으면(방학·휴원) 표 원문을 싣지 않는다
-    for written in ("11/18(수)", "11월 18일", "2026-11-18"):
-        assert meal_text(WEEK.replace("11-18(수)", written), "2026-11-18").startswith("점심: 카레라이스")
-    assert meal_text(WEEK.replace("11-18(수)", "11/1"), "2026-11-18") == ""
-    assert meal_text("점심: 카레라이스", "2026-11-18") == "점심: 카레라이스"
+    assert menu_for_day(payload([])) == "점심: 카레라이스"
+    assert menu_for_day(dict(payload([]), note_date="2026-11-20")) is None
+    assert menu_for_day(payload([], menu=None)) is None
 
 
 def test_day_missing_from_menu_table_leaves_meal_out_for_parents_and_models():
     """12/24처럼 식단표에 없는 날, 표 원문이 반 전체 알림장 '식사' 칸에 통째로 들어가던 것."""
     writer, checker = Script({"child": "블록 놀이를 했어요.", "requests": []}), Script(OK)
-    day = {**payload([kid("a", "민지", "블록 놀이")], menu={**MENU, "text": WEEK}), "note_date": "2026-11-20"}
+    day = {**payload([kid("a", "민지", "블록 놀이")], menu=MENU), "note_date": "2026-11-20"}
     [note] = draft_daily_notes(day, writer, checker, workers=1)
     assert keys(note) == ["day", "child"]
     sent = json.dumps(writer.users + checker.users, ensure_ascii=False)
@@ -836,7 +824,7 @@ def test_stub_and_graph_have_same_common_lines_with_fake_models():
     from app.modules.daily_notes import stub_writer
 
     for supplies in ("[TEST] 앞치마", "없음", "", "  없음  "):
-        for menu in (None, {**MENU, "text": WEEK}):
+        for menu in (None, MENU):
             data = payload([kid("a", "가온", "[TEST] 블록 놀이")], supplies=supplies, menu=menu)
             graph = draft_daily_notes(data, Script({"child": "[TEST] 블록 놀이", "requests": []}), Script(OK))[0]
             stub = stub_writer.write(data)[0]

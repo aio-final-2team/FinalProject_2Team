@@ -3,7 +3,7 @@
 import json
 import re
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from uuid import UUID, uuid5
 
 from sqlalchemy import text
@@ -11,7 +11,7 @@ from sqlalchemy.engine import Connection
 
 from agents import dates
 from agents.compare.design_a.ports import DATE, event_check
-from agents.graphs.daily_note import NO_SUPPLIES, menu_row
+from agents.graphs.daily_note import NO_SUPPLIES
 from app.core import users
 from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
@@ -104,22 +104,6 @@ def release_supplies(conn, user, input_id):
 def update_batch(conn, card, **fields):
     draft = {**card["draft"], **fields}
     commands.update_card(conn, card["org_id"], card["id"], card["version"], {"draft": draft})
-
-
-def menu(conn, scope, day):
-    # 검색 순위로 자르지 않고 해당 일자의 행이 있는 학부모 공개 식단을 먼저 고른다.
-    chunks = {}
-    for row in documents._chunks(conn, scope.org_id, replace(scope, today=day), ["menu"]):
-        chunks.setdefault(row["document_id"], []).append(row["content"])
-    candidates = {}
-    for key, lines in chunks.items():
-        doc = documents.document_row(conn, scope.org_id, key)
-        if not doc or doc["visibility"] not in ("parents", "all") or (doc["effective_from"] or day) > day:
-            continue
-        body = "\n".join(lines)
-        rank = (menu_row(body, str(day)) is not None, doc["effective_from"] or date.min, doc["created_at"], key)
-        candidates[rank] = dict(document_id=key, title=doc["title"], text=body)
-    return candidates[max(candidates)] if candidates else None
 
 
 def supplies_check(conn, scope, day, supplies):

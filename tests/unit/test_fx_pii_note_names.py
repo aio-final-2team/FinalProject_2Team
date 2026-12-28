@@ -74,7 +74,7 @@ def test_runner_stub_preserves_local_result_check_and_source(monkeypatch):
         runner.settings, daily_note_writer="app.modules.daily_notes.stub_writer:write"))
     child = dict(child_id=str(uuid4()), display_name="가온", memo="[TEST] 가온이와 나래가 놀았어요.", requests=[])
     payload = dict(note_date="2026-12-17", activities="블록 놀이", supplies="", children=[child],
-                   roster_names=["가온", "나래"], menu=dict(document_id="나래", title="식단표", text="밥"))
+                   roster_names=["가온", "나래"], menu=dict(day="2026-12-17", document_id="나래", title="식단표", text="밥"))
     [note] = runner._write(payload, "run", toolbox_for=None)
     assert any(check["kind"] == "other_child" for check in note["open_checks"])
     assert "나래" in str(note["open_checks"])

@@ -89,8 +89,8 @@ def note_menu(conn, org, room, day):
         return None
     parts = [m["meal"] + ": " + ", ".join(d["name"] + d["marks"] for d in m["dishes"]) for m in meals]
     main = next((m for m in meals if m["meal"] == "점심"), meals[0])
-    return dict(document_id=main["document_id"], title=main["title"], text=" / ".join(parts),
-                sources=[dict(meal=m["meal"], document_id=m["document_id"]) for m in meals])
+    return dict(day=day.isoformat(), document_id=str(main["document_id"]), title=main["title"], text=" / ".join(parts),
+                sources=[dict(meal=m["meal"], document_id=str(m["document_id"])) for m in meals])
 
 
 def listing(user, first, last, child, room):
