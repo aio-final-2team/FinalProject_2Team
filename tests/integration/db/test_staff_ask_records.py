@@ -89,4 +89,3 @@ def test_other_class_child_medication_question_discloses_no_record_or_name_to_ai
     assert result["answer"] == "물어보신 아이는 지금 맡은 반에 없어요. 다른 반 아이의 요청은 볼 수 없으니 담당 선생님께 확인해 주세요."
     assert "약 요청 내용" not in result["answer"] and "호두 알레르기" not in result["answer"]
     assert all("바다" not in call and "호두 알레르기" not in call for call in CareToolModel.calls)
-
