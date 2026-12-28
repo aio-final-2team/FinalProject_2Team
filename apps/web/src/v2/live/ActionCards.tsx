@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef } from "react";
 import { ApiError } from "@/api/client";
 import { useRunAction, type ActionCard, type ActionField } from "@/api/staff";
 
@@ -38,10 +38,10 @@ function Line({ name, fields, other }: { name: string; fields: ActionField[]; ot
 
 function One({ card, result, onResult }: { card: ActionCard; result?: ActionResult; onResult: (r: ActionResult) => void }) {
   const run = useRunAction();
-  const [pressed, setPressed] = useState(false); /* 저장이 그려지기 전에 연달아 누르는 것도 막는다 */
+  const pressed = useRef(false); /* 화면이 다시 그려지기 전에 연달아 누르는 것도 막는다 */
   const go = async () => {
-    if (pressed || result) return;
-    setPressed(true);
+    if (pressed.current || result) return;
+    pressed.current = true;
     onResult({ state: "running", text: "하고 있어요" });
     try {
       await run.mutateAsync(card);
@@ -60,8 +60,8 @@ function One({ card, result, onResult }: { card: ActionCard; result?: ActionResu
         <p role={result.state === "stopped" ? "alert" : "status"} style={{ fontSize: 14, fontWeight: 700, color: result.state === "stopped" ? "#B3261E" : result.state === "done" ? "var(--ok)" : "var(--ink2)" }}>{result.text}</p>
       ) : (
         <div className="row" style={{ gap: 6 }}>
-          <button type="button" className="btn gray sm f1" disabled={pressed} onClick={() => onResult({ state: "dropped", text: "그만뒀어요" })}>그만두기</button>
-          <button type="button" className="btn pri sm" style={{ flex: 2 }} disabled={pressed} onClick={go}>이대로 하기</button>
+          <button type="button" className="btn gray sm f1" onClick={() => { if (!pressed.current) onResult({ state: "dropped", text: "그만뒀어요" }); }}>그만두기</button>
+          <button type="button" className="btn pri sm" style={{ flex: 2 }} onClick={go}>이대로 하기</button>
         </div>
       )}
     </section>
