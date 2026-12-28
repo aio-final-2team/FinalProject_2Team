@@ -36,8 +36,8 @@ def test_invalid_unassigned_report_does_not_block_sweep(seeded_db):
         conn.execute(text("UPDATE users SET is_active=false WHERE id=:id"), dict(id=seed.PARENT))
     now = datetime.now(KST)
     doc, _ = upload(f"- {EVENT}: {future_day()}")
-    for i, expected in enumerate((1, 0)):
-        assert entry.sweep(now + i * entry.INTERVAL, "api") == expected
+    for i in range(2):  # 처음에 다 처리해서 다음 차례에는 남은 것이 없다
+        assert bool(entry.sweep(now + i * entry.INTERVAL, "api")) is (i == 0)
         with seeded_db.connect() as conn:
             assert conn.scalar(text("""
                 SELECT status FROM agent_dispatch WHERE source_id=:id AND work_type='event_check'

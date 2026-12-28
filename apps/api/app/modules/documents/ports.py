@@ -9,8 +9,9 @@ from sqlalchemy.engine import Connection
 from agents.graphs.work_types import WorkType
 from app.modules.orchestration.interfaces import Scope
 
-from . import public_sources, search, tools
+from . import menu_questions, public_sources, search, tools
 from .documents import store_public
+from .menu_questions import links as allergy_links, listed, safe, verdict as allergy_verdict  # noqa: F401
 
 
 def _chunks(conn, org_id, scope, types, **options):
@@ -74,6 +75,16 @@ def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> 
     from app.modules.documents.menu_book import fetch, select_day
 
     return select_day(fetch(conn, org_id, classroom_id, day, day), day)
+
+
+def allergy_answers(conn: Connection, org_id: UUID, day: date, meals: list[dict]):
+    """그날 음식에 식단을 올린 사람이 단 답을 찾는 함수. (끼니, 음식, 품목)을 주면 yes·no·unknown이고, 답이 없으면 None이다."""
+    saved = menu_questions.answers(conn, org_id, {m["document_id"] for m in meals})
+
+    def told(meal, dish, item):
+        row = saved.get((meal["document_id"], item))
+        return row and row.foods.get(menu_questions.food_key(day, meal["meal"], dish))
+    return told
 
 
 def note_menu(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> dict | None:

@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
-from dataclasses import replace
+from contextlib import nullcontext
 from datetime import date
 from hashlib import sha256
 import importlib.util
@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 from time import monotonic
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 
@@ -74,26 +75,58 @@ def old_read(c, old, note, web):
                 legend={str(ord(k)-0x245f): val for k, val in legacy["names"].items()})
 
 
+def numbered_meal(foods, legend):
+    from app.modules.documents import menu_book
+
+    return dict(listed=menu_book.listed(dict(legend=legend, evidence={})),
+                dishes=[menu_book._resolve(dict(name=name, numbers=nums), legend, ()) for name, nums in foods])
+
+
+def fresh_links(app, items, labels, failed):
+    """앱의 links를 그대로 부르되 DB만 비운다. 회마다 새로 묻고, 이은 것을 다음 문항에 쓰지 않는다."""
+    call, saved = app.link, (app.transaction, app._linked)
+
+    def keep(word, **options):
+        try:
+            return call(word, **options)
+        except Exception as error:
+            failed.append(dict(site="allergy_link", word=word, reason=failure_reason(error), detail=failure_detail(error)))
+            raise
+
+    app.link, app.transaction, app._linked = keep, lambda: nullcontext(SimpleNamespace(execute=lambda *_: None)), lambda *_: {}
+    try:
+        return app.links(items, labels)
+    finally:
+        app.link, (app.transaction, app._linked) = call, saved
+
+
 def new_read(c, stats, offline):
-    from app.modules.documents import menu_book, menu_check
-    from app.modules.daily_notes import menu_allergy
+    from app.modules.documents import menu_book, menu_check, menu_questions
 
     v = c["input"]
     if c["type"] == "allergy":
-        known = menu_book.listed(dict(legend=v["legend"], evidence={}))
-        pairs = [menu_allergy.to_pair(item, name, tuple(
-                     v["legend"].get(str(n), menu_book.DEFAULT_NAMES.get(n)) for n in nums), known)
-                 for item in v["items"] for name, nums in v["foods"]]
         if offline:
             return dict(alert=False, manual=True, hits=[], offline=True)
-        # 앱이 알림장을 만들 때 부르는 함수 그대로다. 아니라고 한 짝을 다시 묻는 것까지 들어 있다.
-        menu_allergy.settings, kept = replace(menu_allergy.settings, daily_note_writer="graph"), {}
-        found = menu_allergy.compare({"문항": (tuple(("점심", *p) for p in pairs), "")}, stats=kept)
-        stats["rechecked"] = kept["rechecked"]
-        if kept["errors"]:
-            raise kept["errors"][0]
-        hits = sorted({p[1] for p in pairs if found[p]})
-        return dict(alert=bool(hits), manual=False, hits=hits, decisions=[(p, found[p]) for p in pairs])
+        # 앱이 물음을 만들고 알림장을 쓸 때 부르는 함수 그대로다. 남겨 둔 것이 없는 첫날처럼 품목마다 AI를 새로 부른다.
+        meal = numbered_meal(v["foods"], v["legend"])
+        listed = menu_questions.listed(meal)
+        labels = {name for d in meal["dishes"] for name in d["names"].values() if name}
+        failed = stats["failed"] = []  # 앱처럼 실패해도 이어 가고, 무엇이 왜 실패했는지 남긴다
+        linked = fresh_links(menu_questions, v["items"], {*listed, *labels}, failed)
+        decisions = [[item, d["name"], menu_questions.verdict(item, d["name"], list(d["names"].values()), listed, linked)[0]]
+                     for item in v["items"] for d in meal["dishes"]]
+        asked = {item: sorted({name for i, name, kind in decisions if i == item and kind == "ask"}) for item in v["items"]}
+        suggested = {}
+        for item, foods in asked.items():
+            try:
+                suggested[item] = menu_questions.suggest(item, foods) if foods else []
+            except Exception as error:
+                failed.append(dict(site="allergy_suggest", word=item, reason=failure_reason(error), detail=failure_detail(error)))
+        marked = {name for _, name, kind in decisions if kind == "mark"}
+        # 답이 없으면 그날 담임이 확인한다. 그래서 물음도 hits에 넣고, 말없이 지나간 음식만 놓침으로 센다.
+        return dict(alert=bool(marked), manual=False, hits=sorted({n for _, n, kind in decisions if kind != "clear"}),
+                    marked=sorted(marked), asked=sorted({n for foods in asked.values() for n in foods} - marked),
+                    suggested=sorted({n for foods in suggested.values() for n in foods}), linked=linked, decisions=decisions)
     start = date.fromisoformat(v["from"])
     if offline:
         data, _, left = menu_check.source(v["title"], start, [(0, v["body"])])
@@ -140,10 +173,15 @@ def score(c, result):
         missed = expected - got
         counters["manual"] = int(result["manual"])
         counters["missed_allergy"] = int(bool(missed) and not result["manual"])
-        counters["wrong_alert"] = int(bool(got - expected))
-        counters["direct_no"] = int(answer["direct"] and any(
-            p[1] in expected and not hit and (p[0] in p[1] or p[0] in p[2]) for p,hit in result.get("decisions",[])))
-        counters["correct"] = int(expected == got and not result["manual"])
+        asked = set(result.get("asked", ()))  # 새 판만 사람에게 묻는다. 옛 판은 늘 비어 있다.
+        counters["wrong_alert"] = int(bool(got - asked - expected))
+        counters["direct_no"] = int(bool(answer["direct"] and missed))
+        counters["asked"] = len(asked)
+        counters["asked_in_vain"] = len(asked - expected)
+        counters["not_suggested"] = len((asked & expected) - set(result.get("suggested", ())))
+        counters["correct"] = int(not missed and not got - asked - expected and not result["manual"])
+        unlinked = set(c["input"]["items"]) - set(result.get("linked", c["input"]["items"]))
+        counters["failed_quiet"] = sum(item in unlinked and kind == "clear" for item, _, kind in result.get("decisions", ()))
         return counters
     def row(d, m, name, nums):
         return d, "".join(m.split()), "".join(name.split()), tuple(sorted(nums))
@@ -222,6 +260,7 @@ def main():
     parser.add_argument("--ids", nargs="+")
     parser.add_argument("--set", type=Path, default=HERE, help="따로 고정한 문항 묶음 폴더")
     parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--only", choices=("old", "new"), help="한 판만 돌린다")
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     cases = checked_cases(args.set)
@@ -243,7 +282,7 @@ def main():
     note = module(args.old / "old_note.py")
     web = json.loads((args.old / "old_web.json").read_text())
     summary, variants = defaultdict(Counter), defaultdict(set)
-    failures = {site: dict.fromkeys(CAUSES, 0) for site in ("menu_read", "allergy_recheck")}
+    failures = {site: dict.fromkeys(CAUSES, 0) for site in ("menu_read", "allergy_link", "allergy_suggest")}
     header = dict(freeze=(args.set / "FREEZE.sha256").read_text(), old=(args.old / "old_ref").read_text(),
                   new=args.new_ref, models=[model_name(s) for s in ("DOCUMENT","CHECKER")],
                   offline=args.offline, cases=len(cases), rounds=args.rounds)
@@ -253,9 +292,11 @@ def main():
         for i,c in enumerate(cases):
             for repeat in range(args.rounds):
                 for version in (("old","new") if (i+repeat)%2==0 else ("new","old")):
+                    if args.only not in (None, version):
+                        continue
                     stats, started = {}, monotonic()
                     calls.clear()
-                    site = "allergy_recheck" if c["type"] == "allergy" else "menu_read"
+                    site = "allergy_link" if c["type"] == "allergy" else "menu_read"
                     failure = None
                     try:
                         result = old_read(c, old, note, web) if version=="old" else new_read(c, stats, args.offline)
@@ -266,25 +307,26 @@ def main():
                         failures[site][failure] += 1
                         result = dict(rows=[], missing=[["None",""]], legend={}, hits=[], manual=True,
                                       error=type(error).__name__, failure=failure, failure_detail=failure_detail(error))
+                    for miss in stats.get("failed", ()):
+                        failures[miss["site"]][miss["reason"]] += 1
                     stats["elapsed"] = round(monotonic()-started,3)
                     stats["calls"] = [dict(ms=c["latency_ms"], retries=c["retries"], retried=c["retry_stats"],
                                            outcome=c["outcome"], error=c["error_type"], refusal=c["refusal"],
                                            tokens=[c["prompt_tokens"], c["completion_tokens"]],
                                            **({"answer": (c["output_text"] or "")[:2000]}
-                                              if failure or len(calls) > 1 else {})) for c in calls]
+                                              if failure or stats.get("failed") or len(calls) > 1 else {})) for c in calls]
                     stats["limit"] = int(stats.get("chars",0)>48000 or stats.get("lines",0)>1500
                                          or any(t>=45 for t in stats.get("seconds",[])))
                     metrics = {} if args.offline else score(c, result)
                     stats.update(site=site if version == "new" else None, failure=failure,
-                                 recheck_failed=int(bool(failure) and site=="allergy_recheck"))
+                                 recheck_failed=int(bool(failure) and site=="allergy_link"))
                     metrics["recheck_failed"] = stats["recheck_failed"]
                     for group in ("all",c["type"],c["type"]+"/"+c["group"]):
                         summary[version+"/"+group].update(dict(metrics, observations=1, limit=stats["limit"], skipped_chunks=stats.get("skipped", 0),
                                                                errors=int("error" in result),
                                                                reasked=stats.get("reasked", 0),
-                                                               rechecked=len(stats.get("rechecked", ())),
                                                                retried=sum(c["retries"] for c in stats["calls"])))
-                    variants[version,c["id"]].add(dumps([result.get(k) for k in ("rows","legend","missing","hits","error")]))
+                    variants[version,c["id"]].add(dumps([result.get(k) for k in ("rows","legend","missing","hits","asked","error")]))
                     item = dict(id=c["id"], group=c["group"], version=version, repeat=repeat+1,
                                 stats=stats, metrics=metrics, output=result)
                     file.write(("" if first else ",")+"\n"+dumps(item))

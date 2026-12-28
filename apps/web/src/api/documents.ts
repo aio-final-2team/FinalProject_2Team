@@ -15,8 +15,11 @@ export type MenuRow = {
   dishes: { name: string; marks: string }[];
   evidence: { reason?: string; lines?: { when: string; label: string; quote: string }[]; unused?: {token: string}[] };
 };
+export type MenuQuestion = { item: string; suggested: string[];
+  foods: { day: string; meal: string; name: string; answer: "yes" | "no" | "unknown" | null }[] };
+/** questions가 null이면 서버가 알레르기 물음을 준비하는 중이에요 */
 export type MenuReview = { state: "reading" | "empty" | "ready"; rows: MenuRow[]; editable: boolean;
-  alternatives?: (Pick<MenuRow, "id" | "day" | "meal" | "dishes" | "legend"> & { title: string })[] };
+  alternatives?: (Pick<MenuRow, "id" | "day" | "meal" | "dishes" | "legend"> & { title: string })[]; questions?: MenuQuestion[] | null };
 export type Doc = { menu_review?: MenuReview | null; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
@@ -26,7 +29,7 @@ export const useDocuments = (refresh = false) => useQuery({
   queryFn: () => api<{ items: Doc[] }>("/api/v1/documents?size=100&sort=-created_at").then((r) => r.items),
   refetchInterval: refresh ? 30_000 : false,
 });
-export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => q.state.data?.menu_review?.state === "reading" ? 2000 : false });
+export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => { const r = q.state.data?.menu_review; return r?.state === "reading" ? 2000 : r?.questions === null ? 5000 : false; } });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };
 /** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx, 2MiB 이하. .hwp는 서버가 hwpx·PDF로 저장해 달라고 돌려보낸다 */
