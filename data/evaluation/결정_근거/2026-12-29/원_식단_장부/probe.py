@@ -149,6 +149,26 @@ def score(c, result):
     return counters
 
 
+CAUSES = ("no_response", "bad_format", "http_400", "timeout", "other")
+
+
+def failure_reason(error):
+    """외부 응답 내용은 남기지 않고 원인만 기록한다."""
+    nested = error.__cause__ or error
+    if getattr(nested, "status_code", None) == 400 or type(nested).__name__ == "BadRequestError":
+        return "http_400"
+    if isinstance(nested, TimeoutError) or "timeout" in type(nested).__name__.lower():
+        return "timeout"
+    if (isinstance(nested, (ConnectionError, IndexError)) or
+            isinstance(nested, json.JSONDecodeError) and not nested.doc.strip() or
+            isinstance(nested, TypeError) and "NoneType" in str(nested) or
+            "응답 없음" in str(error) or type(nested).__name__ == "APIConnectionError"):
+        return "no_response"
+    if getattr(error, "format", False) or isinstance(error, (TypeError, ValueError)):
+        return "bad_format"
+    return "other"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--old", type=Path, required=True)
@@ -177,6 +197,7 @@ def main():
     note = module(args.old / "old_note.py")
     web = json.loads((args.old / "old_web.json").read_text())
     summary, variants = defaultdict(Counter), defaultdict(set)
+    failures = {site: dict.fromkeys(CAUSES, 0) for site in ("menu_read", "allergy_recheck")}
     header = dict(freeze=(HERE / "FREEZE.sha256").read_text(), old=(args.old / "old_ref").read_text(),
                   new=args.new_ref, models=[model_name(s) for s in ("DOCUMENT","CHECKER")],
                   offline=args.offline, cases=len(cases), rounds=args.rounds)
@@ -187,17 +208,24 @@ def main():
             for repeat in range(args.rounds):
                 for version in (("old","new") if (i+repeat)%2==0 else ("new","old")):
                     stats, started = {}, monotonic()
+                    site = "allergy_recheck" if c["type"] == "allergy" else "menu_read"
+                    failure = None
                     try:
                         result = old_read(c, old, note, web) if version=="old" else new_read(c, stats, args.offline)
                     except Exception as error:
                         if version=="old" or args.offline or isinstance(error,(ImportError,NameError,AttributeError)):
                             raise
+                        failure = failure_reason(error)
+                        failures[site][failure] += 1
                         result = dict(rows=[], missing=[["None",""]], legend={}, hits=[], manual=True,
-                                      error=type(error).__name__)
+                                      error=type(error).__name__, failure=failure)
                     stats["elapsed"] = round(monotonic()-started,3)
                     stats["limit"] = int(stats.get("chars",0)>48000 or stats.get("lines",0)>1500
                                          or any(t>=45 for t in stats.get("seconds",[])))
                     metrics = {} if args.offline else score(c, result)
+                    stats.update(site=site if version == "new" else None, failure=failure,
+                                 recheck_failed=int(bool(failure) and site=="allergy_recheck"))
+                    metrics["recheck_failed"] = stats["recheck_failed"]
                     for group in ("all",c["type"],c["type"]+"/"+c["group"]):
                         summary[version+"/"+group].update(dict(metrics, observations=1, limit=stats["limit"],
                                                                errors=int("error" in result)))
@@ -208,8 +236,11 @@ def main():
                     first = False
                     file.flush()
         unstable = [list(k) for k,v in variants.items() if len(v)>1]
-        file.write('],"unstable":'+dumps(unstable)+',"summary":'+dumps(summary)+'}\n')
-    print("[TEST]", dumps(header), dumps(summary["new/all"]))
+        eligible = not args.offline and not any(sum(counts.values()) for counts in failures.values())
+        summary["failures"] = failures
+        summary["eligible"] = eligible
+        file.write('],"eligible":'+dumps(eligible)+',"unstable":'+dumps(unstable)+',"summary":'+dumps(summary)+'}\n')
+    print("[TEST]", dumps(header), dumps(summary["new/all"]), dumps(failures), "eligible", eligible)
 
 
 if __name__ == "__main__":
