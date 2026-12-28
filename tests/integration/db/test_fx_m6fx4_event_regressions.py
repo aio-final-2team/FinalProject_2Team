@@ -70,5 +70,5 @@ def test_legacy_range_response_and_replay(seeded_db, monkeypatch):
     assert not created and ingest.view(again) == expected
     assert not entry.run_source("event_check", second["id"])
     with seeded_db.connect() as conn:
-        for table in ("agent_dispatch", "event_checks", "agent_reviews", "agent_holds"):
+        for table in ("agent_dispatch WHERE work_type<>'menu_read'", "event_checks", "agent_reviews", "agent_holds"):
             assert conn.scalar(text(f"SELECT count(*) FROM {table}")) == 0

@@ -133,6 +133,11 @@ def test_missing_or_changed_data_requires_teacher(db_client, teacher, seeded_db,
     assert set(found) == {CHILD} and "확인" in found[CHILD]["problem"]
     if case == "unknown":
         assert "품목 확인 필요" in found[CHILD]["problem"]
+    if case == "changed":  # 바뀐 식사로 나가고, 담임이 고친 것으로 세지 않아요.
+        with seeded_db.connect() as conn:
+            rows = conn.execute(text("SELECT content->'items', ai_original->'items' FROM daily_notes")).all()
+        assert rows and all(now == drafted and any("우유" in i["value"] for i in now if i["key"] == "meal")
+                            for now, drafted in rows)
 
 
 def test_closed_day_skips_allergy_call(db_client, teacher, seeded_db):
