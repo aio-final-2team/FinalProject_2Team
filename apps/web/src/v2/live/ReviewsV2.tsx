@@ -21,6 +21,8 @@ export const ACTION: Record<ReviewAction, { label: string; done: string }> = {
   recheck: { label: "AI에게 다시 점검 요청", done: "AI에게 다시 점검하도록 요청했어요." },
   create_followup: { label: "후속 요청 만들기", done: "후속 요청을 만들었어요." },
 };
+/** 확인을 남겨도 다른 보류가 남은 일은 목록에서 빠지지 않는다(서버 규칙). 끝난 것처럼 말하지 않는다 */
+export const STAYS = "확인했어요. 아직 풀리지 않은 것이 있어 남아 있어요. 원래 화면에서 이어서 처리해 주세요.";
 export const heading = (r: StaffReview) => {
   const work = r.kind === "consult_slots" ? "상담 시간" : WORK[r.target.work_type] ?? "확인할 일";
   return r.child_name ? r.child_name + " · " + work : work;
@@ -152,7 +154,8 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
           <p key={i} className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{line}</p>)}</div>
       ))}
       {go && <Link to={go} className="btn gray">{label.endsWith("보기") ? label : label + " 열기"} <Chev /></Link>}
-      {last === item.id && done && <p className="fn" role="status">{done}</p>}
+      {/* 다시 읽는 중에는 남았는지 모르니 말하지 않는다 */}
+      {last === item.id && done && !(done === ACTION.confirm.done && list.isFetching) && <p className="fn" role="status">{done === ACTION.confirm.done ? STAYS : done}</p>}
       {actions.length > 0 ? (
         <div className="row" style={{ gap: 8 }}>
           {actions.map((a, i) => (
