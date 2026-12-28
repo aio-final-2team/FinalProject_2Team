@@ -55,6 +55,14 @@ def _out(note):
         shown["status"] = step
     elif "adding" in (note["ai_original"] or {}):
         shown["failure_reason"] = MORE_FAILED
+    # 옛 기록의 failure_reason에는 예외 이름도 있어요. 남아 있는 결과만 보고 공개 안내를 만들어요.
+    if shown.get("failure_reason") and shown["status"] in ("failed", "draft"):
+        if shown.get("content"):
+            shown["failure_message"] = MORE_NO_SUMMARY if _heard(note) else MORE_FAILED
+        elif (shown["ai_original"] or {}).get("transcript"):
+            shown["failure_message"] = NO_SUMMARY
+        else:
+            shown["failure_message"] = "녹음을 정리하지 못했어요. 동의와 녹음 파일을 확인한 뒤 다시 올려 주세요."
     return ConsultationNoteOut.model_validate(shown).model_dump()
 
 
