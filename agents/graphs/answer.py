@@ -12,8 +12,8 @@ from agents.ask import Door
 from agents.llm import ModelError, feature
 from agents.situation import lines as situation_lines
 from agents.graphs.answer_audit import request_model
-from agents.graphs.missed_reads import RULE as MISSED_RULE, missed_reads
-from agents.guardrails.injection import suspicious_chunk
+from agents.graphs.missed_reads import RULE as MISSED_RULE, missed, missed_reads
+from agents.guardrails.injection import WITHHELD, suspicious_chunk, without_commands
 from agents.graphs.search_audit import gathered
 from agents.guardrails.sensitive import PHONE, SENSITIVE, mask_nested, mask_sensitive
 
@@ -51,8 +51,9 @@ WRITE_FORMAT += "\n입력의 asked_on은 이 질문을 받은 날이다. 질문�
 
 
 def note_chunk(note_id, note_date, content):
-    quote = "\n".join(line["value"] for line in content.get("items", []) if isinstance(line.get("value"), str))
-    if not quote.strip() or suspicious_chunk(quote):
+    quote = without_commands("\n".join(
+        without_commands(line["value"]) for line in content.get("items", []) if isinstance(line.get("value"), str)))
+    if not quote.strip():
         return None
     day = date.fromisoformat(str(note_date))
     return {"chunk_id": None, "source": "daily_note", "note_id": str(note_id), "note_date": str(day),
@@ -62,8 +63,8 @@ def note_chunk(note_id, note_date, content):
 def record_chunk(record_id, record_date, body):
     """담임 관찰 기록은 보호자에게 바로 안 보이는 메모라, 담임이 검토하는 초안의 근거로만 써요.
     선생님이 쓴 글이라 알림장 그래프처럼 민감정보 형식을 가려서 넘겨요(T55 G-5)."""
-    quote = mask_sensitive(body or "").strip()
-    if not quote or suspicious_chunk(quote):
+    quote = without_commands(mask_sensitive(body or "").strip())
+    if not quote:
         return None
     day = date.fromisoformat(str(record_date))
     return {"chunk_id": None, "source": "daily_record", "record_id": str(record_id), "record_date": str(day),
@@ -71,8 +72,8 @@ def record_chunk(record_id, record_date, body):
 
 
 def activity_chunk(photo_id, activity_date, body):
-    quote = mask_sensitive(body or "").strip()
-    if not quote or suspicious_chunk(quote):
+    quote = without_commands(mask_sensitive(body or "").strip())
+    if not quote:
         return None
     day = date.fromisoformat(str(activity_date))
     return {"chunk_id": None, "source": "photo_activity", "photo_id": str(photo_id), "activity_date": str(day),
@@ -96,7 +97,10 @@ def without_care(chunks):
 
 
 def _model_candidates(candidates):
-    """공식 자료는 원문을 유지하고 보호자·선생님이 쓴 개인 근거만 가린다."""
+    """공식 자료는 원문을 유지하고 보호자·선생님이 쓴 개인 근거만 가린다. 뺀 문단이 있는 자료는 읽지 못한 자료로 적는다."""
+    for chunk in candidates:
+        if WITHHELD in chunk["content"]:
+            missed(f"{chunk.get('title') or chunk.get('document_title')}의 한 문단(시키는 말처럼 보여 뺐어요)")
     return [mask_nested(chunk) if isinstance(chunk.get("source"), str) and chunk["source"] in PERSONAL else chunk
             for chunk in candidates]
 
@@ -345,7 +349,7 @@ def _verified_evidence(items, by_id, *, strict=False):
         key = _evidence_key(item)
         chunk = by_id.get(key)
         quote = item.get("quote")
-        if not chunk or not isinstance(quote, str) or not quote.strip() or not _quoted(quote, chunk["content"]):
+        if not chunk or not isinstance(quote, str) or not quote.strip() or WITHHELD in quote or not _quoted(quote, chunk["content"]):
             valid = False
             continue
         if key in seen:
@@ -570,7 +574,7 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         result = {**result, **(meta or {})}
         result.pop("asked", None)  # 검사 AI에게만 넘기는 값이라 카드에 싣지 않는다
         if names := missed_reads.get():
-            note = f"불러오지 못한 자료가 있어요: {', '.join(names)}. {result.get('teacher_note', '')}"
+            note = f"읽지 못한 자료가 있어요: {', '.join(names)}. {result.get('teacher_note', '')}"
             result["teacher_note"] = note.strip()[:NOTE_MAX]
         return with_care(result, care) if care else result
 

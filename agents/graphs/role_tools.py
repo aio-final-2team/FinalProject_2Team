@@ -7,7 +7,7 @@ from agents.compare import holds
 from agents.graphs.missed_reads import FORECAST, LAW, MissedRead, missed, missed_reads
 from agents.graphs.role_policy import check_tool
 from agents.graphs.work_types import ROUTES
-from agents.guardrails.injection import suspicious_chunk
+from agents.guardrails.injection import suspicious_value
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.modules.orchestration import flow_audit
 from app.core.constants import MEDICATION_FIELDS
@@ -150,7 +150,7 @@ def _personal_refs(ports, conn, event, name, day):
     key, stamp = PERSONAL[source]
     return [{"source": source, key: row[key], stamp: str(day)}
             for row in getattr(owner, name)(conn, org, s, day)
-            if row.get("source") == source and row.get(stamp) == str(day) and not suspicious_chunk(str(row))]
+            if row.get("source") == source and row.get(stamp) == str(day) and not suspicious_value(row)]
 
 
 def _response(value, expected):
@@ -245,8 +245,8 @@ class Toolbox:
             # 성공한 날짜 조회만 요약한다. 도구 오류와 개인 원문은 보내지 않는다.
             self.empty_reads.append(dict(tool=name, date=args.get("date") or str(self.incident.scope.today)))
         if isinstance(value, list):
-            value = [row for row in value if not suspicious_chunk(str(row))]
-        value = None if suspicious_chunk(str(value)) else mask_nested(value, phones=name in ("documents", "forecast", "law_article"))
+            value = [row for row in value if not suspicious_value(row)]
+        value = None if suspicious_value(value) else mask_nested(value, phones=name in ("documents", "forecast", "law_article"))
         if name in CHILD_TOOLS and job == "inquiry" and value == []:
             # 조회를 마쳤으나 비어 있으면 기본 검색으로 오늘의 다른 기록을 끌어오지 않는다.
             self.sources.append(dict(tool=name, date=args.get("date"), count=0))

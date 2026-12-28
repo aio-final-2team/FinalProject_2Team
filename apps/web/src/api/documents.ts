@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-/** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 보안 검사에서 걸려 검색·답변에서 빠지는 조각 */
+/** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 시키는 말처럼 보이는 문단이 있는 조각. 그 문단만 검색·답변에서 빠진다 */
 export type Chunk = { index: number; location: string | null; content: string; suspicious: boolean };
 export type DocConflict = {
   label?: string;

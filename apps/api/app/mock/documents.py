@@ -236,13 +236,13 @@ def evidence(card, parent=False):
 
 def search_chunks(docs, chunks, kind, query, *, top_k=8):
     from app.modules.documents.search import score, terms
-    from agents.guardrails.injection import suspicious_chunk
+    from agents.guardrails.injection import without_commands
 
     found = []
     for c in chunks:
-        doc = docs[c.document_id]
-        value = score(terms(query), doc.title, c.location or "", c.content)
-        if doc.doc_type == kind and value > 0 and not suspicious_chunk(c.content):
+        doc, content = docs[c.document_id], without_commands(c.content)
+        value = score(terms(query), doc.title, c.location or "", content)
+        if doc.doc_type == kind and value > 0:
             found.append({"chunk_id": c.id, "document_title": doc.title, "location": c.location or "본문",
-                          "effective_from": doc.effective_from, "content": c.content, "score": value})
+                          "effective_from": doc.effective_from, "content": content, "score": value})
     return sorted(found, key=lambda c: (-c["score"], c["chunk_id"]))[:top_k]

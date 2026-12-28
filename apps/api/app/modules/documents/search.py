@@ -21,7 +21,7 @@ from agents.graphs.missed_reads import MEANING, missed, missed_reads
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
-from agents.guardrails.injection import suspicious_chunk
+from agents.guardrails.injection import without_commands
 from . import audience, embedding
 
 DOC_TYPES = ("notice", "schedule", "menu", "policy", "consult_timetable")
@@ -124,7 +124,8 @@ def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=No
     params = dict(ids=ids, org=org_id, types=list(types), today=today, parent=parent, allowed_classes=allowed_classes,
                   classroom=str(classroom_id) if classroom_id else None, vector=vector, version=embedding.VERSION)
     rows = connection.execute(text(sql + (" FOR SHARE OF d, ch" if lock else "")), params).mappings().all()
-    rows = [row for row in rows if not suspicious_chunk(row["content"])]
+    # 시키는 말처럼 보이는 문단만 뺀다. 조각은 남겨서, 이 조각이 답의 재료로 뽑히면 뺀 문단이 있다고 담임에게 알린다.
+    rows = [dict(row, content=without_commands(row["content"])) for row in rows]
     # 사람이 확인한 문장별 대상이 있으면 이 아이에게 해당하는지를 코드가 사실로 붙인다. 조각은 빼지 않는다.
     return audience.annotate(connection, org_id, classroom_id, rows)
 
