@@ -9,6 +9,7 @@ import { fixture } from './render.mjs';
 const { default: AskV2, cardsIn, noteBefore } = await fixture(`export { default, cardsIn, noteBefore } from '@/v2/live/AskV2';`, {
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => new Promise(() => {});',
   '@/api/staff': 'export const useStaffAsk = () => ({});',
+  '@/api/reviews': 'export const useFollowups = () => ({ mixed: [], cardOf: () => undefined, loading: false });',
   '@/app/session': 'export const useSession = () => ({ user: { id: "t" } });',
   '@/components/useSheetBack': 'export const useSheetBack = () => {};',
   '@/v2/live/AskV2.css': '',

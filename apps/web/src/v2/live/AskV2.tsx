@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { useFollowups } from "@/api/reviews";
 import { useStaffAsk } from "@/api/staff";
 import { useSession } from "@/app/session";
 import { Chev, Send } from "./Icons";
@@ -71,14 +72,15 @@ export const cardsIn = (answer: string): Task[] => {
 };
 const who = (c: CardItem) => c.child_name || "반 전체";
 const isConsult = (c: CardItem) => c.kind === "consult_slots" || c.kind === "consult_summary" || c.request_type === "consultation" || c.request_type === "consult";
-const COUNT = ["", "한", "두", "세", "네"];
+const KIND: Record<string, string> = { inquiry: "문의", complaint: "민원", consultation: "상담" };
+const BACK = { back: { to: "/teacher/ask", label: "AI에게 묻기" } }; /* 글에서 뒤로 가면 이 대화로 돌아온다 */
 const still = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, still() ? 0 : ms));
 
 function useToday(tasks: Task[]) {
   const cls = useClassId();
   const { today } = thisWeek();
-  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], queryFn: async () => {
+  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], refetchOnMount: "always", queryFn: async () => {
     const path = "/api/v1/cards?filter=needs_review&size=100";
     const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
     const items = [...first.items];
@@ -173,11 +175,36 @@ export default function AskV2() {
       form.style.removeProperty("--ask-keyboard-offset");
     };
   }, []);
+  /* 글을 열기 전에 보던 자리. 답 카드를 다시 불러오는 동안 높이가 바뀌므로, 손을 대기 전까지 그 답을 같은 높이에 맞춘다 */
+  const atKey = `${storeKey}.at`;
+  const [saved] = useState(() => { try { return JSON.parse(sessionStorage.getItem(atKey) ?? "null") as { id: string; top: number } | null; } catch { return null; } });
+  const seen = useRef(saved);
+  const count = useRef(turns.length);
+  const toSeen = () => {
+    const el = seen.current && body.current?.querySelector(`[data-turn="${seen.current.id}"]`);
+    if (!el || !seen.current) return false;
+    const main = el.closest(".main") as HTMLElement | null;
+    const scroller = main && main.scrollHeight > main.clientHeight + 1 && getComputedStyle(main).overflowY !== "visible" ? main : document.scrollingElement;
+    if (scroller) scroller.scrollTop += el.getBoundingClientRect().top - seen.current.top;
+    return true;
+  };
+  useEffect(() => {
+    try { sessionStorage.removeItem(atKey); } catch { /* 저장소를 못 쓰면 맨 아래를 보인다 */ }
+    const stop = () => { seen.current = null; };
+    const on = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    on.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    return () => on.forEach((e) => window.removeEventListener(e, stop));
+  }, [atKey]);
+  const keep = (e: React.MouseEvent) => {
+    const turn = (e.target as HTMLElement).closest("a") && (e.target as HTMLElement).closest<HTMLElement>("[data-turn]");
+    if (turn) try { sessionStorage.setItem(atKey, JSON.stringify({ id: turn.dataset.turn, top: turn.getBoundingClientRect().top })); } catch { /* 저장을 못 하면 맨 아래로 돌아온다 */ }
+  };
   /* 답이 자라는 동안 맨 아래를 따라간다(위로 올려 읽는 중이면 따라가지 않음) */
   useEffect(() => {
     const el = body.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
+      if (toSeen()) return;
       const sc = el.closest(".main") as HTMLElement | null;
       const near = !sc || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 220;
       if (near && sc) sc.scrollTop = sc.scrollHeight;
@@ -188,7 +215,10 @@ export default function AskV2() {
   }, []);
   useEffect(() => {
     if (!turns.length) return;
+    if (count.current !== turns.length) seen.current = null; /* 새로 물으면 맨 아래 답을 따라간다 */
+    count.current = turns.length;
     const frame = requestAnimationFrame(() => {
+      if (toSeen()) return;
       const scroller = body.current?.closest(".main") as HTMLElement | null;
       if (scroller) scroller.scrollTop = scroller.scrollHeight;
       else end.current?.scrollIntoView({ behavior: "auto", block: "end" });
@@ -244,7 +274,7 @@ export default function AskV2() {
     <>
       <header className="hd"><div className="f1"><h1>AI에게 묻기</h1></div><div className="acts">{turns.length > 0 && <button type="button" className="pill" disabled={busy} onClick={() => setTurns([])}>대화 지우기</button>}</div></header>
       <main className="main ask" style={{ gap: 14, paddingBottom: 170 }}>
-        <div ref={body} className="col" style={{ gap: 14 }}>
+        <div ref={body} className="col" style={{ gap: 14 }} onClickCapture={keep}>
           <section aria-label="AI 질문 안내" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "4px 2px 0" }}>
             <div className="row" style={{ gap: 12, alignItems: "center" }}>
               <OnFace size={48} mood="idle" />
@@ -262,7 +292,7 @@ export default function AskV2() {
             </div>
           )}
           {turns.map((t) => (
-            <div key={t.id} className="col" style={{ gap: 10 }}>
+            <div key={t.id} data-turn={t.id} className="col" style={{ gap: 10 }}>
               {t.log ? <OnGroup mood="happy"><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
                 {t.tasks && <TaskReply tasks={t.tasks} />}
@@ -302,16 +332,19 @@ function Answer({ turn, onRetry }: { turn: Turn; onRetry: (id: number) => void }
   );
 }
 
-type Result = { key: string; title: string; line: string; go: string; to: string; empty?: boolean };
+type Row = { id: string; title: string; line: string; to: string };
+/** todo = 선생님이 확인할 일. rows = 여러 건일 때 한 건씩 바로 여는 줄 */
+type Result = { key: string; title: string; line: string; go: string; to: string; empty?: boolean; todo?: boolean; rows?: Row[] };
 
 /**
  * 맡긴 일 답. 조회 중에는 실제 요청 상태를 보여 주고, 조회가 끝난 뒤 결과 카드를 보여 준다.
  */
 function TaskReply({ tasks }: { tasks: Task[] }) {
   const { cards, notes, cal } = useToday(tasks);
+  const mixed = useFollowups(tasks.includes("consult"));
   const kids = useKids(tasks.includes("notes"));
-  const ready = !((tasks.includes("consult") && cards.isFetching) || (tasks.includes("notes") && (notes.isFetching || kids.isFetching)) || (tasks.includes("today") && cal.isFetching));
-  const failed = (tasks.includes("consult") && cards.isError) || (tasks.includes("notes") && (notes.isError || kids.isError)) || (tasks.includes("today") && cal.isError);
+  const ready = !((tasks.includes("consult") && (cards.isFetching || mixed.loading)) || (tasks.includes("notes") && (notes.isFetching || kids.isFetching)) || (tasks.includes("today") && cal.isFetching));
+  const failed = (tasks.includes("consult") && (cards.isError || mixed.failed)) || (tasks.includes("notes") && (notes.isError || kids.isError)) || (tasks.includes("today") && cal.isError);
   const possessive = (name: string) => {
     const last = name.charCodeAt(name.length - 1) - 0xac00;
     const hasFinal = last >= 0 && last <= 11171 && last % 28 !== 0;
@@ -338,24 +371,31 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
         const line = names.length === check
           ? `${names.slice(0, 2).map(possessive).join(", ")}${names.length > 2 ? ` 외 ${names.length - 2}명` : ""} 초안 확인이 필요해요.`
           : `${check}명 초안 확인이 필요해요.`;
-        return { key: t, title: "알림장", line, go: "알림장 확인하기", to: "/teacher/notes/check" };
+        return { key: t, title: "알림장", line, go: "알림장 확인하기", to: "/teacher/notes/check", todo: true };
       }
       return { key: t, title: "알림장", line: sent === all.length ? `${all.length}명 모두 보냈어요` : `${all.length}명분 초안 준비 완료${check ? ` · ${check}명 확인 필요` : ""}`, go: sent === all.length ? "보낸 알림장 보기" : "알림장 확인하기", to: sent === all.length ? "/teacher/notes/sent" : "/teacher/notes/check" };
     }
-    const items = (cards.data ?? []).filter(isConsult);
-    const first = items[0];
-    const summary = first?.kind === "consult_summary";
-    return { key: t, title: first ? `${who(first)} 상담${items.length > 1 ? ` 외 ${items.length - 1}건` : ""}` : "상담", line: first ? (summary ? "최근 관찰기록 정리 완료" : first.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요") : "지금 확인할 상담 요청은 없어요", go: first ? "받은함에서 확인하기" : "상담 열기", to: !first ? "/teacher/consults" : items.length === 1 ? `/teacher/inbox/${first.id}` : "/teacher/inbox", empty: !first };
+    /* 상담 글과, 다른 글에 섞인 상담 부탁. 처리는 그 글에서 하므로 건마다 그 글을 연다 */
+    const items: Row[] = [
+      ...(cards.data ?? []).filter(isConsult).map((c) => ({ id: c.id, title: `${who(c)} 상담`, to: `/teacher/inbox/${c.id}`, line: c.kind === "consult_summary" ? "최근 관찰기록 정리 완료" : c.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요" })),
+      ...mixed.mixed.filter((r) => r.target.work_type === "consultation").map((r) => {
+        const c = mixed.cardOf(r);
+        return { id: r.id, title: `${r.child_name || "보호자"} 상담`, line: `${KIND[c?.request_type ?? ""] ?? "보호자"} 글에 상담 부탁이 섞여 있어요`, to: c ? `/teacher/inbox/${c.id}` : `/teacher/home?review=${r.id}` };
+      }),
+    ];
+    if (!items.length) return { key: t, title: "상담", line: "지금 확인할 상담 요청은 없어요", go: "상담 열기", to: "/teacher/consults", empty: true };
+    if (items.length === 1) return { key: t, ...items[0], go: "글 열기", todo: true };
+    return { key: t, title: `상담 ${items.length}건`, line: "", rows: items.slice(0, 3), go: items.length > 3 ? "받은함에서 더 보기" : "", to: "/teacher/inbox", todo: true };
   };
   const results = ready && !failed ? tasks.map(make) : [];
   const steps = tasks.map((task) => task === "today" ? { name: "원 일정", what: "오늘 일정 조회", done: cal.isSuccess && !cal.isFetching }
     : task === "notes" ? { name: "알림장", what: "오늘 초안 조회", done: notes.isSuccess && !notes.isFetching }
-      : task === "consult" ? { name: "상담", what: "상담 요청 조회", done: cards.isSuccess && !cards.isFetching }
+      : task === "consult" ? { name: "상담", what: "상담 요청 조회", done: cards.isSuccess && !cards.isFetching && !mixed.loading }
         : { name: "받은함", what: "가는 길 확인", done: true });
-  const real = results.filter((r) => !r.empty).length;
-  const last = real ? `선생님, ${results.length > 1 ? `${COUNT[real] ?? real} 가지 업무를` : "업무를"} 준비했어요.` : "선생님, 지금 준비할 업무는 없어요.";
+  /* 찾아서 보여 준 것뿐이라 준비했다거나 처리했다고 말하지 않는다 */
+  const last = results.some((r) => r.todo) ? "선생님, 확인할 일이 있어요." : results.some((r) => !r.empty) ? "선생님, 찾은 내용이에요." : "선생님, 지금 확인할 일은 없어요.";
 
-  if (failed) return <OnGroup mood="idle"><div className="col" style={{ alignItems: "flex-start", gap: 8 }}><div className="bub ans in" role="alert">업무를 불러오지 못했어요.</div><button type="button" className="pill chipb" onClick={() => { if (tasks.includes("consult")) void cards.refetch(); if (tasks.includes("notes")) { void notes.refetch(); void kids.refetch(); } if (tasks.includes("today")) void cal.refetch(); }}>다시 불러오기</button></div></OnGroup>;
+  if (failed) return <OnGroup mood="idle"><div className="col" style={{ alignItems: "flex-start", gap: 8 }}><div className="bub ans in" role="alert">업무를 불러오지 못했어요.</div><button type="button" className="pill chipb" onClick={() => { if (tasks.includes("consult")) { void cards.refetch(); mixed.refetch(); } if (tasks.includes("notes")) { void notes.refetch(); void kids.refetch(); } if (tasks.includes("today")) void cal.refetch(); }}>다시 불러오기</button></div></OnGroup>;
   const mood: Mood = ready ? "happy" : "think";
   return (
     <OnGroup mood={mood}>
@@ -381,10 +421,16 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
           <h3 style={{ fontFamily: "var(--disp)", fontSize: 17, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
             {r.title}
           </h3>
-          <p style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{r.line}</p>
-          <Link to={r.to} className="chipb" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, marginTop: 6, minHeight: 36, padding: "0 14px", borderRadius: 18, background: r.empty ? "var(--card)" : "var(--tint)", color: r.empty ? "var(--ink)" : "var(--blue-ink)", fontSize: 14, fontWeight: 700 }}>
+          {r.line && <p style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{r.line}</p>}
+          {r.rows && <div className="list">{r.rows.map((x) => (
+            <Link key={x.id} to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+              <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700 }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>
+              <span className="chev"><Chev /></span>
+            </Link>
+          ))}</div>}
+          {r.go && <Link to={r.to} state={r.to.startsWith("/teacher/inbox/") ? BACK : undefined} className="chipb" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, marginTop: 6, minHeight: 36, padding: "0 14px", borderRadius: 18, background: r.empty ? "var(--card)" : "var(--tint)", color: r.empty ? "var(--ink)" : "var(--blue-ink)", fontSize: 14, fontWeight: 700 }}>
             {r.go}<span style={{ display: "inline-flex", width: 10 }}><Chev /></span>
-          </Link>
+          </Link>}
         </section>
       ))}
     </OnGroup>

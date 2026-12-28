@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
-import { useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
+import { useCardsOf, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
 import { original, reasonText } from "@/features/reviews/ReviewsPage";
 import { MissingHint } from "@/features/notes/MissingFields";
 import { Chev } from "./Icons";
@@ -42,9 +42,11 @@ export function ReviewRedirect() {
   const { state } = useLocation();
   const id = reviewId ?? (state as { reviewId?: string } | null)?.reviewId;
   const list = useReviewList(id ? undefined : false);
-  if (id && list.isPending) return <p className="fn">불러오고 있어요.</p>;
   const r = list.data?.find((x) => x.id === id);
-  const card = r?.target.card_id;
+  const mixed = r?.allowed_actions.includes("create_followup") ? r.target.source_id : undefined;
+  const cards = useCardsOf(mixed ? [mixed] : []);
+  if (id && (list.isPending || (mixed && cards.isLoading))) return <p className="fn">불러오고 있어요.</p>;
+  const card = r?.target.card_id ?? (mixed && cards.data?.get(mixed)?.id);
   const to = !r ? "/teacher/home" : card ? (r.kind === "daily_note" ? "/teacher/notes/check" : `/teacher/inbox/${card}`) : `/teacher/home?review=${r.id}`;
   return <Navigate to={to} replace />;
 }

@@ -51,5 +51,9 @@ export function inboxReply(r: StaffReview) {
 export const reviewActions = (r: Pick<StaffReview, "allowed_actions" | "reason">) =>
   r.allowed_actions.includes("confirm") && (r.reason.match(/\bH\d\b/g) ?? []).every((c) => c === "H6") ? r.allowed_actions.filter((x) => x !== "recheck") : r.allowed_actions;
 
+/** 섞인 부탁의 이름. 서버가 이어 갈 수 있게 해 주는 것은 문의와 상담뿐이다(followup_allowed) */
+export const MIXED: Record<string, string> = { inquiry: "문의", consultation: "상담" };
+export const mixedNames = (list?: StaffReview[]) => [...new Set((list ?? []).map((r) => MIXED[r.target.work_type]).filter(Boolean))];
+
 /** 한 건이면 그 일, 여러 건이면 "하늘 외 2건". 이름은 서버가 준 것만 쓰고, 없으면 건수로 적는다 */
 export const lineOf = (one: string, name: string | null | undefined, n: number, many: string) => (n === 1 ? one : name ? `${name} 외 ${n - 1}건` : `${many} ${n}건`);

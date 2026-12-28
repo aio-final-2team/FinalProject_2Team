@@ -1,15 +1,15 @@
 import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { useAiAnswered } from "@/api/requests";
-import { useMyConsultation, useReviewList, useStaffReviews, type StaffReview } from "@/api/reviews";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { useAiAnswered, useRequest } from "@/api/requests";
+import { useCardsOf, useFollowups, useMyConsultation, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
 import { ACTION } from "./ReviewsV2";
 import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionLabel } from "@/api/cards";
 import { ApiError, api } from "@/api/client";
-import { draftReasons, editOnly, inboxReply, replyCard, reviewActions } from "./cardState";
+import { MIXED, draftReasons, editOnly, inboxReply, mixedNames, replyCard, reviewActions } from "./cardState";
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
 import { AiNote, Fail, LoadFail, Who } from "./OnState";
@@ -68,6 +68,18 @@ const slotText = (start: string, end: string) => {
 };
 
 const by = (c: Cancellation) => (c.cancelled_by === "parent" ? "보호자가" : "선생님이");
+
+/** 이어 간 부탁으로 가는 길. 새 요청 번호는 서버가 이 글의 처리 과정에 남긴다. 받은함에 글이 생기기 전이면 상담 화면으로, 갈 곳이 없으면 말만 남긴다 */
+function Continued({ id, state }: { id: string; state?: unknown }) {
+  const type = useRequest(id).data?.request.type;
+  const card = useCardsOf([id]).data?.get(id);
+  if (!type) return null;
+  const name = MIXED[type] ?? "새", to = card ? `/teacher/inbox/${card.id}` : type === "consultation" ? `/teacher/consults/${id}` : "";
+  const title = `${name} 요청을 만들었어요`;
+  return to
+    ? <Link to={to} state={state} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}><span className="f1"><span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>{title}</span><span className="fn" style={{ display: "block" }}>{name} 글 보기</span></span><Chev /></Link>
+    : <p className="card" style={{ padding: "12px 14px", fontWeight: 700, fontSize: 15 }}>{title}</p>;
+}
 
 /* 12/24 QA: 상담 카드만 봐도 앞뒤 사정을 알게 한다. 이어서 보낸 앞 신청 글과 그때 취소한 이유,
    시간 바꾸기의 원래 시간·이유, '맞는 시간이 없어요'로 적은 글. 없으면 그리지 않는다 */
@@ -161,13 +173,16 @@ export default function ThreadV2() {
     const el = barRef.current; if (!el) return;
     const ro = new ResizeObserver(() => setBarH(el.offsetHeight)); ro.observe(el); return () => ro.disconnect();
   });
-  const back = { to: "/teacher/inbox", label: "받은함" };
+  /* 채팅에서 열었으면 채팅으로 돌아간다. 답을 보낸 뒤에도 같다 */
+  const from = (useLocation().state as { back?: { to: string; label: string } } | null)?.back;
+  const back = from ?? { to: "/teacher/inbox", label: "받은함" };
   const d = q.data;
   const choosing = !!d?.parent_choices?.length;
   const reviews = useReviewList(choosing || (d?.card.kind === "reply_draft" && d.timeline.some((t) => t.action === "held")) ? undefined : false); /* AI가 멈춘 적이 있는 답장은 그 까닭과 다시 점검 길을 보인다 */
   const { decide } = useStaffReviews();
   const mine = useMyConsultation(choosing ? cardId : undefined, d?.card.version);
   const review = reviews.data?.find((r) => r.target.card_id === cardId);
+  const mixed = useFollowups().byCard.get(cardId) ?? []; /* 이 글에 섞인 다른 부탁(12/28 성주: 한 글에서 끝낸다) */
   /* 원장 보고 카드만 남은 글 가운데 AI가 정해진 안내를 이미 보낸 것(서버 answered_by=agent) */
   const answered = useAiAnswered(d?.card.kind === "director_report").data;
   /* 12/22: 메신저처럼 처음 열면 맨 아래(최근 글과 AI 요청)가 보이게 */
@@ -198,7 +213,7 @@ export default function ThreadV2() {
   /* 받은함·홈의 목록과 숫자는 30초 동안 옛것을 쓰므로, 처리한 뒤에는 모두 새로 읽는다 */
   const refresh = () => { void qc.invalidateQueries(); };
   /* 잘 됐다는 안내는 화면이 바뀌어도 위에 남는다(12/25). 기다리지 않고 바로 돌아간다 */
-  const done = (title: string, sub?: string, to = back.to) => { setSent(true); toast({ kind: "ok", title, sub }); refresh(); nav(to); };
+  const done = (title: string, sub?: string, to = back.to) => { setSent(true); toast({ kind: "ok", title, sub }); refresh(); nav(to, to !== back.to && from ? { state: { back: from } } : undefined); };
   /* 409면 최신 글을 새로 불러온다(쓰던 답장은 그대로 둔다). 새로 고치라는 말만 하면 옛 판으로 계속 막힌다 */
   const failed = (error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.status === 409) {
@@ -211,7 +226,7 @@ export default function ThreadV2() {
     setBusy(true); setSendError("");
     try {
       await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: changed ? "edit_approve" : "approve", ...(changed ? { edited_content: { text: draft } } : {}) }) });
-      done("보호자에게 보냈어요");
+      done("보호자에게 보냈어요", mixed.length ? "이 글에 이어 갈 일이 남아 있어요" : undefined);
     } catch (error) {
       failed(error, "보내지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
@@ -256,10 +271,10 @@ export default function ThreadV2() {
     } finally { setBusy(false); }
   };
   /* AI가 부탁한 확인도 이 글에서 끝낸다(12/28 성주: 한 가지 일은 한 화면에서만) */
-  const check = (r: StaffReview, action: "confirm" | "recheck") => {
+  const check = (r: StaffReview, action: ReviewAction, ok = ACTION[action].done) => {
     setSendError("");
     decide.mutate({ id: r.id, version: r.version, action, consultCard: cardId }, {
-      onSuccess: () => { toast({ kind: "ok", title: ACTION[action].done }); refresh(); },
+      onSuccess: () => { toast({ kind: "ok", title: ok }); refresh(); },
       onError: (error) => failed(error, "처리하지 못했어요. 다시 눌러 주세요."),
     });
   };
@@ -395,13 +410,14 @@ export default function ThreadV2() {
   const stepAt = told ? [first, toldAt, toldAt] : consult ? [first, at("info_requested"), last(chose), dropped ? last((t) => ["cancelled", "dismissed", "rejected"].includes(t.action)) : at("booked")]
     : [first, at("drafted"), at("approved"), at("sent")];
   /* 단순 답장은 안내 카드와 입력창이 같은 일을 두 번 설명하지 않게 입력창에 모은다. 판단·근거·경고가 있으면 AI 안내를 유지한다. */
+  const followed = [...new Set(d.timeline.flatMap((t) => { const id = (t.detail as { followup_request_id?: unknown } | null)?.followup_request_id; return typeof id === "string" && id !== d.request?.id ? [id] : []; }))];
   const compactDraft = reply && ask === "초안을 확인하고 보내 주세요" && !why && !memo && !directed && !d.evidence.length;
   return (
     <>
       <header className="hd sm">
         <div className="f1">
-          <Link to={back.to} className="back"><Back />{back.label}</Link>
-          <h1>{child && <>{child}<span className="dot">·</span></>}{KIND[d.request?.type ?? ""] ?? "문의"}</h1>
+          <Link to={back.to} className="back" style={from && { display: "inline-flex" }}><Back />{back.label}</Link>
+          <h1>{child && <>{child}<span className="dot">·</span></>}{KIND[d.request?.type ?? ""] ?? "문의"}{mixedNames(mixed).map((n) => <Fragment key={n}><span className="dot">·</span>{n}</Fragment>)}</h1>
           {first && <p className="sub num">{when(first)}에 받은 글</p>}
           {/* 알림장에 온 답장이면 어느 날 알림장인지 알려 주고 그 아이 알림장으로 간다(FB-033-3). 글이 길어도 보이게 제목 아래에 둔다 */}
           {d.request?.source_note && (
@@ -461,6 +477,20 @@ export default function ThreadV2() {
           {hint && <span className={memo ? "l2 src" : "l2 hint"}>{hint}</span>}
           {(did || (reply && d.evidence.length > 0)) && <span className="l2 src">{did}{d.evidence.length > 0 && <EvidenceChips items={d.evidence} />}</span>}
         </AiNote>}
+        {mixed.map((r) => {
+          const name = MIXED[r.target.work_type], ask = r.target.work_type === "consultation";
+          return (
+            <AiNote key={r.id} who={ask ? AGENT.schedule : AGENT.reply}>
+              <p className="ask">{ask ? "상담 부탁도 있어요" : "문의도 있어요"}</p>
+              {r.request_preview && <span className="l2" style={{ overflowWrap: "anywhere" }}>“{r.request_preview}{r.request_preview.length >= 40 ? "…" : ""}”</span>}
+              <div className="row" style={{ gap: 8, marginTop: 4 }}>
+                <button type="button" className="btn sm pri" disabled={decide.isPending} onClick={() => check(r, "create_followup", `${name} 요청을 만들었어요`)}>{name}{ask ? "으로" : "로"} 이어 가기</button>
+                <button type="button" className="btn sm gray" disabled={decide.isPending} onClick={() => check(r, "confirm", "이어 가지 않기로 했어요")}>이어 가지 않기</button>
+              </div>
+            </AiNote>
+          );
+        })}
+        {followed.map((id) => <Continued key={id} id={id} state={from && { back: from }} />)}
         {consult && sentDone && d.request?.id && (
           <Link to={`/teacher/consults/${d.request.id}`} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "12px 14px" }}>
             <span className="f1"><span style={{ display: "block", fontWeight: 700, fontSize: 15 }}>{dropped ? "취소한 상담 보기" : booked ? "확정된 상담 보기" : "상담 보기"}</span><span className="fn" style={{ display: "block" }}>{dropped ? "취소한 이유를 볼 수 있어요" : !booked ? "지금 어디까지 왔는지 볼 수 있어요" : "화상 들어가기, 늦어짐 알리기, 녹음 올리기는 상담 화면에서 해요"}</span></span><Chev />
@@ -485,7 +515,7 @@ export default function ThreadV2() {
             ? <button type="button" className="b1" disabled={busy} onClick={() => quick("decisions", { decision: "complete" }, "처리 완료했어요")}>{busy ? "처리하는 중" : "처리 완료"}</button>
             : <button type="button" className="btn" style={{ width: "100%", height: 52, fontSize: 17 }} onClick={() => setSheet("complete")}>이유 남기고 처리 완료</button>
         ) : closed ? (
-          <p className="why" style={{ fontWeight: 700 }}>처리가 끝난 글이에요</p>
+          <p className="why" style={{ fontWeight: 700 }}>{mixed.length ? "위에 이어 갈 일이 남아 있어요" : "처리가 끝난 글이에요"}</p>
         ) : reported ? (
           <p className="why" style={{ fontWeight: 700 }}>{told ? "답할 일이 없는 글이에요" : "원장님 확인을 기다리고 있어요"}</p>
         ) : held ? (

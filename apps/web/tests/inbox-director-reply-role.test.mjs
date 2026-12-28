@@ -28,11 +28,13 @@ const { CardDetail, ThreadV2 } = await fixture(`
   '@/api/stream': `export const useLiveStream = () => ({ data: null, isFetching: false });`,
   '@/app/session': `export const useSession = () => ({ user: globalThis.__refundUser });`,
   '@/api/reviews': `
+    export const useCardsOf = () => ({ data: globalThis.__made });
+    export const useFollowups = () => ({ byCard: new Map(globalThis.__mixed ?? []) });
     export const useStaffReviews = () => ({ decide: {} });
     export const useMyConsultation = () => ({ data: null, isFetching: false, isError: false, isSuccess: true });
     export const useReviewList = () => ({ data: [], isFetching: false, isError: false, isSuccess: true });
   `,
-  '@/api/requests': `export const useAiAnswered = () => ({ data: [], isFetching: false });`,
+  '@/api/requests': `export const useRequest = (id) => ({ data: { request: { id, type: 'consultation' } } }); export const useAiAnswered = () => ({ data: [], isFetching: false });`,
   '@/api/memory': `export const REASON_LABEL = {}; export const useRuleDecision = () => ({ mutate: () => {}, isPending: false });`,
   '@/components/Button': `export const Button = ({ children, onClick, disabled, ...props }) => <button onClick={onClick} disabled={disabled} {...props}>{children}</button>;`,
   '@/components/Icon': `export const Icon = () => null;`,
@@ -94,4 +96,34 @@ test('담임이 원장 담당 글을 열면 원장 문구만 보이고 답장·�
   assert.doesNotMatch(html, />일반으로</);
   assert.doesNotMatch(html, />긴급으로</);
   assert.match(html, /답장은 원장님이 보내요\./);
+});
+
+const reply = () => { const d = detail({ assigneeId: 'teacher-1', assigneeRole: 'teacher' }); d.card.my_turn = true; return d; };
+const ask = { id: 'review-1', request_preview: '상담도 받고 싶어요.', target: { work_type: 'consultation', source_id: 'request-1' } };
+
+test('섞인 상담 부탁은 답장 자리를 그대로 두고 그 글에서 이어 가요', () => {
+  globalThis.__mixed = [['card-1', [ask]]];
+  try {
+    const html = renderThread(reply());
+    assert.match(html, /<textarea/);
+    assert.match(html, /상담 부탁도 있어요/);
+    assert.match(html, /상담도 받고 싶어요\./);
+    assert.match(html, />상담으로 이어 가기</);
+    /* 답장을 먼저 보낸 글에도 남아 있다 */
+    const sent = reply(); sent.card.status = 'sent'; sent.request.status = 'completed';
+    assert.match(renderThread(sent), />상담으로 이어 가기</);
+  } finally { globalThis.__mixed = undefined; }
+});
+
+test('이어 간 뒤에는 만든 상담 글로 가고, 글을 못 찾으면 상담 화면으로 가요', () => {
+  const payload = reply();
+  payload.timeline = [{ id: 1, action: 'assigned', actor_type: 'system', detail: { followup_request_id: 'request-2' }, created_at: '2026-12-28T09:00:00+09:00' }];
+  globalThis.__made = new Map([['request-2', { id: 'card-2' }]]);
+  try {
+    const html = renderThread(payload);
+    assert.match(html, /상담 요청을 만들었어요/);
+    assert.match(html, /href="\/teacher\/inbox\/card-2"/);
+    assert.doesNotMatch(html, /상담으로 이어 가기/);
+  } finally { globalThis.__made = undefined; }
+  assert.match(renderThread(payload), /href="\/teacher\/consults\/request-2"/);
 });

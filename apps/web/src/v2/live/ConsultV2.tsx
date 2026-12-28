@@ -8,7 +8,7 @@
 import { AGENT } from "@/domain/agentNames";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useConsultDelay, type Cancellation, type Slot } from "@/api/requests";
@@ -210,7 +210,8 @@ export function ConsultV2() {
   const [cancel, setCancel] = useState<"cancel" | "reschedule" | null>(null);
   const [preset, setPreset] = useState(false); /* 앞 상담이 길어져서 다시 잡을 때만 이유를 미리 채운다 */
   const preferred = usePreferred();
-  const back = { back: "상담", to: "/teacher/consults" };
+  const from = (useLocation().state as { back?: { to: string; label: string } } | null)?.back; /* 채팅에서 연 글의 시간을 확정하고 왔으면 채팅으로 */
+  const back = from ? { back: from.label, to: from.to } : { back: "상담", to: "/teacher/consults" };
   const d = q.data;
   const child = d?.request.child_name ?? null;
   const b = (d?.consultation?.booking ?? null) as Booking | null;
