@@ -509,7 +509,7 @@ def detail(user, request_id):
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1
         """), values).mappings().one_or_none() if req["status"] == "rejected" else None
         sources = connection.execute(text("""
-            SELECT d.title AS document_title,ch.location,d.effective_from
+            SELECT d.title AS document_title,d.doc_type,ch.location,d.effective_from
             FROM cards c JOIN card_evidence e ON (e.card_id,e.org_id)=(c.id,c.org_id)
             JOIN document_chunks ch ON (ch.id,ch.org_id)=(e.chunk_id,e.org_id)
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
@@ -520,6 +520,11 @@ def detail(user, request_id):
                    OR (split_part(d.title,' ',1)<>'' AND strpos(coalesce(c.draft->>'text',''),split_part(d.title,' ',1))>0))
             ORDER BY c.created_at,c.id,e.rank,ch.id
         """), values).mappings().all() if req["status"] in ("sent_or_booked", "completed") else []
+        if parent:
+            from app.modules.documents.public_title import public_title
+
+            sources = [dict(row, document_title=public_title(row["doc_type"], row["effective_from"]))
+                       for row in sources]
         care_state = care.view(connection, req) if req["type"] in CARE_REQUEST_TYPES else None
         if care_state:
             req["missing_fields"] = care_state["missing_fields"]

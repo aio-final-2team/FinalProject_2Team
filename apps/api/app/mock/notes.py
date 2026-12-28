@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 from datetime import datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.core.photos import profile_view
 from app.core.errors import ApiError
@@ -392,10 +392,23 @@ def correct(user, note_id, body):
         return {"note": view(note)}
 
 
-def view(note):
+def view(note, user=None):
     result = {k: deepcopy(getattr(note, k)) for k in ("id", "child_id", "note_date", "status", "content", "open_checks", "confirmed_at", "sent_at", "version", "corrected_at")}
     result["content"] = note_content(note.content, {str(r.id): r.__dict__ for r in store.state().requests.values()
                                                   if r.org_id == note.org_id and r.child_id == note.child_id})
+    if user and user.role == "parent":
+        from app.modules.documents.public_title import public_title
+
+        for item in result["content"].get("items", []):
+            source = item.get("source", {})
+            document_id = source.get("document_id")
+            try:
+                document_id = UUID(str(document_id)) if source.get("type") == "document" and document_id else None
+            except (TypeError, ValueError):
+                document_id = None
+            doc = store.state().documents.get(document_id)
+            if doc and doc.org_id == note.org_id and doc.visibility in ("parents", "all"):
+                source["document_title"] = public_title(doc.doc_type, doc.effective_from)
     result["supplies_checked_at"] = note.supplies_checked_at
     entry = store.state().note_inputs[note.input_id]
     result["photos"] = note_activities.note_photos(entry.activity_items, class_photos.cover_photos(note.org_id),
@@ -435,7 +448,7 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
     with store._lock:
         items = sorted(visible(user, note_date, classroom_id), key=lambda n: n.created_at,
                        reverse=sort.startswith("-"))
-        return {"items": [{**view(n), "input_id": n.input_id} for n in items[(page-1)*size:page*size]],
+        return {"items": [{**view(n, user=user), "input_id": n.input_id} for n in items[(page-1)*size:page*size]],
                 "total": len(items), "page": page, "size": size,
                 "pending_medication_count": pending_medications(user, note_date, classroom_id)}
 

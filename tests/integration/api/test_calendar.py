@@ -179,9 +179,14 @@ def test_parent_sees_only_confirmed_events_and_can_open_source(client, parent, t
     assert client.get(BASE + "/calendar", headers=parent, params=PERIOD).json()["items"] == []
     event = confirm(client, director, first, "겨울방학", "2026-12-24", end_date="2027-01-03", closed=True)
     assert (event["confirmed"], event["closed"], event["document_id"], event["end_date"]) == (True, True, first, "2027-01-03")
-    for actor in (parent, teacher):
+    from app.modules.documents.public_title import public_title
+    public_document_title = public_title("notice", date(2026, 11, 1))
+    parent_event = event | {"document_title": public_document_title,
+                           "sources": [{**source, "document_title": public_document_title}
+                                       for source in event["sources"]]}
+    for actor, expected in ((parent, parent_event), (teacher, event)):
         rows = [r for r in client.get(BASE + "/calendar", headers=actor, params=PERIOD).json()["items"] if r["title"] == "겨울방학"]
-        assert rows == [event]  # 엇갈리던 12/26 후보는 확인한 일정으로 정해져 사라져요
+        assert rows == [expected]  # 학부모에겐 공개 제목, 교직원에겐 원래 제목을 줘요
     opened = client.get(f"{BASE}/documents/{first}", headers=parent)
     assert opened.status_code == 200 and opened.json()["document"]["id"] == first, opened.text
     err(client.get(f"{BASE}/documents/{staff_only}", headers=parent), 404, "NOT_FOUND")

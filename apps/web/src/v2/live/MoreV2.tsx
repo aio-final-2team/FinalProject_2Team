@@ -248,6 +248,11 @@ export function CalendarV2() {
                   {e.confirmed ? (
                     <div className="row" style={{ gap: 6 }}>
                       <span className="chip">{e.closed ? "쉬는 날" : "확인함"}</span>
+                      {/* 선생님이 방학·휴원을 보통 일정으로 확인했으면 원장님이 취소하지 않고 바로 바꿔요 */}
+                      {!e.closed && canClose && (
+                        <button type="button" className="btn gray sm" disabled={confirm.isPending}
+                          onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed: true } })}>쉬는 날로</button>
+                      )}
                       {(!e.closed || canClose) && <button type="button" className="btn gray sm" disabled={confirm.isPending} onClick={() => e.event_id && confirm.mutate({ remove: e.event_id })}>취소</button>}
                     </div>
                   ) : (

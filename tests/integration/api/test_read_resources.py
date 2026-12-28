@@ -175,7 +175,9 @@ def test_sources_require_sent_request_approval_and_parent_visibility(
                     INSERT INTO approvals (card_id,org_id,card_version,decided_by,decision)
                     VALUES (:id,:org,1,:teacher,'approve')
                 """), values)
-    for actor, titles in ((parent, ["가상 식단표"]), (teacher, ["가상 식단표", "가상 행사 안내"])):
+    from tests.integration.api.helpers import document_public_title
+    parent_title = document_public_title(seed.MENU, read_backend)
+    for actor, titles in ((parent, [parent_title]), (teacher, ["가상 식단표", "가상 행사 안내"])):
         response = client.get(f"{BASE}/requests/{seed.REQUEST_COUGH}", headers=actor)
         assert response.status_code == 200, response.text
         sources = response.json()["sources"]
@@ -299,6 +301,24 @@ def test_document_detail_chunks_mark_suspicious_content_and_keep_staff_scope(
         err(client.get(f"{BASE}/documents/{hidden.json()['document']['id']}", headers=parent), 404, "NOT_FOUND")
     err(client.get(f"{BASE}/documents/{doc['id']}", headers=teacher_other), 404, "NOT_FOUND")
     err(client.get(f"{BASE}/documents/{doc['id']}"), 401, "UNAUTHENTICATED")
+
+
+def test_parent_document_detail_uses_public_title_and_teacher_keeps_filename(
+        client, teacher, parent, read_backend):
+    filename = "[TEST] notice-source.txt"
+    uploaded = client.post(BASE + "/documents", headers=teacher, data={
+        "doc_type": "notice", "visibility": "all", "effective_from": store.now().date().isoformat(),
+        "classroom_ids[]": str(seed.CLASS_STAR)},
+        files={"file": (filename, "## [TEST] 통신문 본문\n[TEST] 안내 내용".encode(), "text/plain")})
+    assert uploaded.status_code == 202, uploaded.text
+    document_id = uploaded.json()["document"]["id"]
+
+    teacher_detail = client.get(f"{BASE}/documents/{document_id}", headers=teacher).json()["document"]
+    parent_detail = client.get(f"{BASE}/documents/{document_id}", headers=parent).json()["document"]
+
+    assert teacher_detail["title"] == filename
+    assert parent_detail["title"] == f"가정통신문 · {store.now().date().month}/{store.now().date().day}"
+    assert filename not in parent_detail["title"]
 
 
 @pytest.mark.parametrize("query", [{"page": 0}, {"size": 0}, {"size": 101}, {"sort": "title"}])

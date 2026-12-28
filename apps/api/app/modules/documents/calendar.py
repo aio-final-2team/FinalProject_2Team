@@ -35,7 +35,8 @@ def sync_reminders(connection, org, documents):
         """), [dict(row, org=org) for row in plan.values()])
 
 
-EVENTS = """SELECT e.id,e.org_id,e.title,e.date,e.end_date,e.closed,e.document_id,d.title AS document_title,d.visibility,
+EVENTS = """SELECT e.id,e.org_id,e.title,e.date,e.end_date,e.closed,e.document_id,d.title AS document_title,
+    d.doc_type,d.effective_from,d.visibility,
     ARRAY(SELECT dc.classroom_id FROM document_classrooms dc WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id)) AS classroom_ids
     FROM org_events e JOIN documents d ON (d.id,d.org_id)=(e.document_id,e.org_id) WHERE e.org_id=:org"""
 
