@@ -11,7 +11,7 @@ import { CorrectSheet } from "@/features/notes/CorrectSheet";
 import { COMMON_KEYS, type DailyNote, type NoteReply } from "@/domain/notes";
 import { dayLong, Face, thisWeek, useClassId, useKids } from "./media";
 import { AddAfterSend } from "./RevisionV2";
-import { PAGE, SPAN, openDaysBefore, spanOf } from "./pastDays";
+import { PAGE, SPAN, daysBefore, spanOf } from "./pastDays";
 import { hm, mdText } from "./when";
 
 /**
@@ -202,9 +202,10 @@ function KidNoteRows({ list, date, common }: { list: Note[]; date: string; commo
                 })}</>;
 }
 
-export function PastRow({ date, today }: { date: string; today?: boolean }) {
+export function PastRow({ date, today, closed }: { date: string; today?: boolean; closed?: boolean }) {
   const q = useNotes(date);
   const { search } = useLocation();
+  if (closed && !q.data?.some((x) => x.sent_at) && !(q.isError && !q.data)) return null; /* 쉬는 날은 보낸 알림장이 있을 때만 보인다 */
   if (q.isLoading) return <div className="li"><p className="m">{dayLong(date)} · 불러오는 중</p></div>;
   if (q.isError && !q.data) return <button type="button" className="li" onClick={() => void q.refetch()}>{dayLong(date)} · 다시 불러오기</button>;
   const n = q.data ?? [];
@@ -231,7 +232,7 @@ export function PastList() {
   const cal = useQueries({ queries: spans.map((i) => calendarQuery(minus(today, (i + 1) * SPAN), minus(today, i * SPAN + 1))) });
   const wait = cal.findIndex((c) => c.isPending);
   const read = wait < 0 ? spans.length : wait;
-  const days = openDaysBefore(today, asked, read * SPAN, new Set(cal.slice(0, read).flatMap((c) => c.data?.closed_days ?? [])));
+  const days = daysBefore(today, asked, read * SPAN, new Set(cal.slice(0, read).flatMap((c) => c.data?.closed_days ?? [])));
   const more = () => setQ((p) => { p.set("n", String(asked + PAGE)); return p; }, { replace: true });
   const fromAll = q.get("from") === "all"; /* 전체 메뉴에서 들어오면 전체로 돌아간다(12/21: 오늘 알림장과 따로) */
   return (
@@ -241,7 +242,7 @@ export function PastList() {
         <p className="gt" style={{ fontSize: 16 }}>오늘</p>
         <section className="card flush"><div className="list"><PastRow date={today} today /></div></section>
         <p className="gt" style={{ fontSize: 16 }}>지난 알림장</p>
-        {days.length > 0 && <section className="card flush"><div className="list">{days.map((d) => <PastRow key={d} date={d} />)}</div></section>}
+        {days.length > 0 && <section className="card flush"><div className="list">{days.map((d) => <PastRow key={d.date} {...d} />)}</div></section>}
         {wait >= 0 ? <p className="cap" role="status">불러오고 있어요</p> : asked < 60 && <button type="button" className="btn gray" onClick={more}>더 보기</button>}
       </main>
     </>

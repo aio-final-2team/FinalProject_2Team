@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "@/api/client";
 import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
-import { dateLabel, todayKST } from "@/domain/notes";
+import { dateLabel } from "@/domain/notes";
 import { useSheetBack } from "@/components/useSheetBack";
 import AudienceCard from "./AudienceCard";
 import { Fail } from "./OnState";
@@ -36,7 +36,8 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
   const [file, setFile] = useState<File | null>(null);
   const [type, setType] = useState<(typeof TYPES)[number]>("notice");
   const [vis, setVis] = useState("all");
-  const [from, setFrom] = useState(todayKST());
+  /* 서버가 꼭 받는 날짜다(effective_from). 오늘로 채워 두면 확인하지 않고 올리기 쉬워 비워 두고 고르게 한다 */
+  const [from, setFrom] = useState("");
   const [err, setErr] = useState("");
   const [held, setHeld] = useState<Doc | null>(null);
   const [uploaded, setUploaded] = useState<Doc | null>(null);
@@ -103,6 +104,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
           <span className="cap" style={{ fontWeight: 700 }}>적용 시작일</span>
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="srch" style={{ flex: "none", height: 48, padding: "0 14px", color: "var(--ink)", fontSize: 15 }} />
         </label>
+        {file && !from && <p className="cap">적용 시작일을 고르면 올릴 수 있어요.</p>}
         <button type="button" className="b1" style={{ flex: "none" }} disabled={!file || !from || up.isPending} onClick={submit}>{up.isPending ? "올리는 중이에요" : "올리기"}</button>
         {err && <Fail>{err}</Fail>}
           </>

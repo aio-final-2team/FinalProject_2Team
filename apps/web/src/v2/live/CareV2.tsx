@@ -1,3 +1,4 @@
+import { RELATION_LABEL } from "@/api/account";
 import { Fail, LoadFail } from "./OnState";
 import { ListRow } from "./ListRow";
 import { hm } from "./when";
@@ -30,9 +31,11 @@ const SLOT: [RegExp, number][] = [[/아침|등원/, 480], [/오전/, 600], [/점
 export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = orderMinutes(t); if (m !== null) return m; const s = t && SLOT.find(([r]) => r.test(t)); return s ? s[1] + 1 : t ? 1500 : -1; };
 /* 12/24 QA: 제목(title)은 보호자가 처음 보낸 글의 첫 줄 40자라 뒷부분이 잘리고, 나중에 고친 양·시각이 반영되지 않는다.
    서버가 준 칸(보호자가 고치면 바뀐다)을 그대로 보이고, 칸이 다 비었을 때만 제목을 쓴다 */
+/* 등록된 보호자는 서버가 관계를 정해진 값(mother·other)으로 주고, 직접 적은 분은 적은 말 그대로 준다. 학부모 화면과 같은 이름표를 쓴다 */
+const relationOf = (x?: string | null) => (RELATION_LABEL as Record<string, string>)[x?.trim() ?? ""] ?? x?.trim() ?? "";
 export const careWhat = (c: CareItem) => {
   const v = (x?: string | null) => x?.trim() || "";
-  if (c.type === "pickup") return [v(c.pickup_name), v(c.pickup_relation)].filter(Boolean).join(" · ") || c.title;
+  if (c.type === "pickup") return [v(c.pickup_name), relationOf(c.pickup_relation)].filter(Boolean).join(" · ") || c.title;
   /* 약 이름이나 양 한쪽만 비면 빈 쪽을 알린다. '5ml'만 보이면 무슨 약인지 모른 채 지나칠 수 있다. 둘 다 비면 보호자 글(제목)을 보인다 */
   if (!v(c.medication_name) && !v(c.medication_dose)) return c.title;
   return `${v(c.medication_name) || "약 이름 비어 있음"} · ${v(c.medication_dose) || "양 비어 있음"}`;
@@ -207,7 +210,7 @@ function CareFacts({ c, changed }: { c: CareItem; changed: Set<string> }) {
       {FIELDS[c.type].map(([key, label]) => (
         <div key={key} style={{ display: "contents" }}>
           <dt style={{ color: "var(--ink2)" }}>{label}</dt>
-          <dd style={{ margin: 0, fontWeight: 700, overflowWrap: "anywhere", color: c[key]?.trim() ? undefined : "var(--ink3)" }}>{c[key]?.trim() || "비어 있어요"}{changed.has(key) && <span className="chip blue" style={{ marginLeft: 6 }}>고침</span>}</dd>
+          <dd style={{ margin: 0, fontWeight: 700, overflowWrap: "anywhere", color: c[key]?.trim() ? undefined : "var(--ink3)" }}>{(key === "pickup_relation" ? relationOf(c[key]) : c[key]?.trim()) || "비어 있어요"}{changed.has(key) && <span className="chip blue" style={{ marginLeft: 6 }}>고침</span>}</dd>
         </div>
       ))}
     </dl>
