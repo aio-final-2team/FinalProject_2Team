@@ -332,8 +332,8 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 150 | PUT | `/api/v1/documents/{document_id}/audience` | 같음 | [제안] 문장별 대상 확인·고치기·확인 풀기 | 200 | FR-04 | 3.71 | 제안 | — | 화면 연결됨 |
 | 151 | PUT | `/api/v1/push/devices` | JWT(학부모·담임·원장) | [제안] 이 기기로 휴대폰 알림 받기(FCM 토큰 등록·옮기기) | 204 | FR-12 | 3.72 | 제안 | — | 성주: 앱 시작·로그인 뒤 |
 | 152 | POST | `/api/v1/push/devices/remove` | JWT(자기 것) | [제안] 이 기기로 휴대폰 알림 그만 받기 | 204 | FR-12 | 3.72 | 제안 | — | 성주: 로그아웃 전 |
-| 153 | POST | `/api/v1/calendar/events` | 담임·원장(그 자료를 볼 수 있는 사람) | [제안] 자료를 보고 원 일정 확인하기(쉬는 날 표시) | 201 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
-| 154 | DELETE | `/api/v1/calendar/events/{event_id}` | 같음 | [제안] 확인한 원 일정 취소 | 204 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
+| 153 | POST | `/api/v1/calendar/events` | 담임·원장(그 자료를 볼 수 있는 사람). 쉬는 날은 원장만 | [제안] 자료를 보고 원 일정 확인하기(쉬는 날 표시) | 201 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
+| 154 | DELETE | `/api/v1/calendar/events/{event_id}` | 같음(쉬는 날 취소는 원장만) | [제안] 확인한 원 일정 취소 | 204 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
 
 알림장 MVP의 ○는 `origin/taewoong-fb020-rehearsal:tools/rehearse_daily_note.py`의 실제 호출이다. `/me`·알림 읽음·다시 만들기는 그 리허설이 부르지 않아 ○를 붙이지 않는다. 팀 확인 남음은 코드 기본값(`LLM_MODEL_SUPERVISOR` 비움, `ANSWER_WRITER=stub`, `DAILY_NOTE_WRITER=app.modules.daily_notes.stub_writer:write`)과 WBS T43(할일), 2.1의 화면 미확인 범위를 뜻한다. 권한 밖 문의의 고정 안내는 DB·모의 두 모드에서 학부모 대화에 바로 남긴다(3.1·5.7). 이 표시가 API 미구현이나 팀 서버의 현재 스위치 값을 뜻하지는 않는다.
 
@@ -2033,9 +2033,9 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ② 요청 헤더 | Authorization 필수, X-Request-ID 권장. |
 | ③ 경로·쿼리 | GET은 from·to 둘 다 필수(YYYY-MM-DD). DELETE는 경로 event_id(UUID). |
 | ④ 요청 본문 | POST `{document_id, title(1~100자), date, end_date(없으면 null), closed(기본 false)}`. closed=true는 휴원·방학처럼 원이 쉬는 날이다. |
-| ⑤ 검증·권한 | 자기 기관만. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료(대상 반이 없는 자료는 모두)를 본다. 학부모에게 staff 자료는 제외한다. 목록에서 범위 밖은 조용히 뺀다. POST·DELETE는 담임·원장만(학부모 403 FORBIDDEN_ROLE)이고, 그 자료를 볼 수 없으면 404 NOT_FOUND다. |
+| ⑤ 검증·권한 | 자기 기관만. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료(대상 반이 없는 자료는 모두)를 본다. 학부모에게 staff 자료는 제외한다. 목록에서 범위 밖은 조용히 뺀다. POST·DELETE는 담임·원장만(학부모 403 FORBIDDEN_ROLE)이고, 그 자료를 볼 수 없으면 404 NOT_FOUND다. 원이 쉬는 날(closed=true)은 모든 반의 상담 후보·다음 등원일·통학버스를 바꿔서 원장만 정하고 취소한다(12/28). 담임이 쉬는 날을 새로 확인하거나, 보통 일정을 쉬는 날로 바꾸거나, 쉬는 날을 보통 일정으로 바꾸거나 지우면 403 FORBIDDEN_ROLE이다. 보통 일정은 담임도 확인·취소한다. |
 | ⑥ 정상 응답 | GET 200 `{items:[…], closed_days:[date]}`. POST 201 items[] 한 항목. DELETE 204. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 학부모의 POST·DELETE, 담임의 쉬는 날 확인·바꾸기·취소는 403 FORBIDDEN_ROLE. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. |
 | ⑧ 실행 규칙 | 학부모에겐 확인한 일정만 준다. 교직원에겐 그 위에 status=active·ingest_status=succeeded인 schedule·notice에서 extract_facts로 찾은 후보(confirmed=false)를 더한다. 확인한 일정과 같은 날·같은 이름 후보, 날짜가 엇갈리던 같은 이름 후보는 뺀다(사람이 정했으므로). 같은 자료·날짜·이름으로 다시 POST하면 끝날·쉬는 날만 고친다. 자료를 새 판으로 바꾸면 새 판에 같은 날짜(끝날 포함)·이름 줄이 있는 확인한 일정만 새 판으로 옮기고, 나머지는 목록과 쉬는 날에서 빠져 다시 확인한다(반 자료로 바뀌면 쉬는 날은 옮기지 않는다). AI·임베딩은 부르지 않는다. |
 
 | 방향 | 칸 | 형식·의미 |
@@ -3792,4 +3792,5 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.35 | 2026-12-25 | 3.44의 API 80은 초안이 있는 상담에 음성을 다시 올리면 앞 대본에 이어 붙여 요약을 다시 만들어요(⑧-1). 409의 `details`에 `problem`·`uploaded`를 더하고, 고친 초안·확정한 기록이 있으면 API 145의 녹음 시작을 409로 막아요. 주소와 응답 모양은 그대로예요. | 태웅 |
 | v0.22.36 | 2026-12-28 | 3.55 통학버스: 선생님이 원 일정에서 확인한 쉬는 날(휴원·방학)에는 시간표 운행이 저절로 뜨지 않고, 운행 전 보호자 화면의 다음 운행도 그날을 건너뛰어요. 지금까지는 `HOLIDAYS`와 요일만 봤어요 | 태웅 |
 | v0.22.37 | 2026-12-28 | 3.23 자료 상세를 학부모가 열면(원 일정 출처) 칸 모양은 같고 `conflicts`는 [], `error`는 null이에요. 충돌 목록에 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어서예요. ⑤에 학부모 범위를 적었어요 | 태웅 |
+| v0.22.38 | 2026-12-28 | 3.35 원 쉬는 날(closed=true)은 원장만 정하고 취소해요. 담임이 쉬는 날을 새로 확인하거나 보통 일정과 서로 바꾸거나 지우면 403 FORBIDDEN_ROLE이에요. 보통 일정은 그대로 담임도 확인·취소해요 | 태웅 |
 | v0.22.42 | 2026-12-28 | 3.22 자료 올리기: PDF·DOCX·HWPX의 표를 칸 그대로 마크다운 표로 읽어요(전에는 글자만 이어 붙여 달력·시간표의 칸이 풀렸어요). API 주소·응답 모양·DB는 그대로이고 조각(`chunks[].content`)의 글 모양만 바뀌어요. 글 뽑기는 `to_markdown` 한 곳이에요 | 태웅 |

@@ -188,4 +188,3 @@ def test_checker_failure_never_returns_unchecked_document_answer(monkeypatch):
     assert "땅콩 알레르기" in result["answer"]
     assert result["answer"].endswith("자료는 지금 확인하지 못했어요. 잠시 뒤 다시 물어봐 주세요.")
     assert result["evidence"] == []
-

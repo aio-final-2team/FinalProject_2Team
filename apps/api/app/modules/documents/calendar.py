@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.calendar import carried, confirmed_item, items, reminders
+from app.core.calendar import carried, check_closed_day, confirmed_item, items, reminders
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -81,6 +81,11 @@ def confirm(user, body):
         # 쉬는 날은 원 전체가 쉬는 날이라 원 전체 자료로만 정해요. 반 자료로 정하면 다른 반 상담 후보·등원일까지 빠져요.
         raise ApiError(422, "VALIDATION_FAILED", "쉬는 날은 원 전체 자료로만 정할 수 있어요.", field="closed")
     with transaction() as connection:
+        was_closed = connection.scalar(text("""
+            SELECT closed FROM org_events WHERE org_id=:org AND document_id=:document_id AND date=:date AND title=:title
+            FOR UPDATE
+        """), body | {"org": user.org_id})
+        check_closed_day(user, body["closed"], bool(was_closed))
         event_id = connection.scalar(text("""
             INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,confirmed_by)
             VALUES (:org,:document_id,:title,:date,:end_date,:closed,:user)
@@ -97,10 +102,11 @@ def remove(user, event_id):
     from app.modules.documents.ingest import in_scope
 
     with transaction() as connection:
-        document_id = connection.scalar(text("SELECT document_id FROM org_events WHERE id=:id AND org_id=:org"),
-                                        {"id": event_id, "org": user.org_id})
-    if document_id is None:
+        event = connection.execute(text("SELECT document_id,closed FROM org_events WHERE id=:id AND org_id=:org"),
+                                   {"id": event_id, "org": user.org_id}).mappings().one_or_none()
+    if event is None:
         scope._checked(user, None, False, "org_event", event_id)
-    in_scope(user, document_id)
+    in_scope(user, event["document_id"])
+    check_closed_day(user, event["closed"])
     with transaction() as connection:
         connection.execute(text("DELETE FROM org_events WHERE id=:id AND org_id=:org"), {"id": event_id, "org": user.org_id})
