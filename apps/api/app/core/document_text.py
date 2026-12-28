@@ -20,6 +20,7 @@ from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
 from app.modules.documents.parsing import DocumentFormatError
 
 SAVE_AS_MESSAGE = "한글에서 hwpx나 PDF로 저장해 올려 주세요"
+MAX_TABLE_CELLS = 100_000
 
 
 def extract_text(filename: str, data: bytes) -> str:
@@ -85,8 +86,29 @@ def _hwpx(archive) -> str:
     return "\n".join(lines).strip("\n")
 
 
-def _hwpx_lines(parent, in_cell=False) -> list[str]:
-    """문단(p)마다 글 한 줄. 문단 안에 걸린 표는 그 줄 뒤에 표로, 글 상자 같은 다른 개체 안의 문단은 줄로 둔다."""
+_HWPX_SPACING = {"lineBreak": "\n", "tab": "\t", "nbSpace": " ", "fwSpace": " "}
+
+
+def _hwpx_text(node) -> str:
+    """글자 사이에 낀 줄바꿈·탭·빈칸 요소도 글로 읽는다. 버리면 앞뒤 낱말이 붙는다."""
+    parts = [node.text or ""]
+    for child in node:
+        parts += [_HWPX_SPACING.get(_local(child)) or _hwpx_text(child), child.tail or ""]
+    return "".join(parts)
+
+
+def _outer_lists(node):
+    """개체 안의 글 묶음(subList) 가운데 가장 바깥 것만. 그 안의 묶음은 _hwpx_lines가 내려가며 읽는다."""
+    for child in node:
+        if _local(child) == "subList":
+            yield child
+        else:
+            yield from _outer_lists(child)
+
+
+def _hwpx_lines(parent, aside=None) -> list[str]:
+    """문단(p)마다 글 한 줄. 문단 안에 걸린 표는 그 줄 뒤에 표로, 글 상자 같은 다른 개체 안의 문단은 줄로 둔다.
+    aside는 표 안에서만 있는 목록이다. 칸에 걸린 머리말·꼬리말은 칸 글이 아니라서 여기 모아 표 뒤에 둔다."""
     lines = []
     for paragraph in (node for node in parent if _local(node) == "p"):
         text, after = [], []
@@ -94,27 +116,33 @@ def _hwpx_lines(parent, in_cell=False) -> list[str]:
             for child in run:
                 tag = _local(child)
                 if tag == "t":
-                    text.append("".join(child.itertext()))
+                    text.append(_hwpx_text(child))
                 elif tag == "tbl":
-                    after.extend(_hwpx_table(child, in_cell))
+                    after.extend(_hwpx_table(child, aside))
                 else:
-                    for inner in (node for node in child.iter() if _local(node) == "subList"):
-                        after.extend(_hwpx_lines(inner, in_cell))
+                    running = aside is not None and any(_local(node) in {"header", "footer"} for node in child)
+                    for inner in _outer_lists(child):
+                        (aside if running else after).extend(_hwpx_lines(inner, None if running else aside))
         if "".join(text) or not after:  # 표만 걸린 빈 문단은 줄을 따로 두지 않는다.
             lines.append("".join(text))
         lines.extend(after)
     return lines
 
 
-def _hwpx_table(table, in_cell) -> list[str]:
-    cells = []
+def _hwpx_table(table, aside) -> list[str]:
+    cells, below = [], [] if aside is None else aside
     for row_index, row in enumerate(node for node in table if _local(node) == "tr"):
         for col_index, cell in enumerate(node for node in row if _local(node) == "tc"):
             address = next((node for node in cell if _local(node) == "cellAddr"), None)
             at = ((int(address.get("rowAddr")), int(address.get("colAddr"))) if address is not None
                   else (row_index, col_index))
             body = next((node for node in cell if _local(node) == "subList"), None)
-            cells.append((at, _hwpx_lines(body, True) if body is not None else []))
+            cells.append((at, _hwpx_lines(body, below) if body is not None else []))
+    return _place_cells(cells, aside is not None) + (below if aside is None else [])
+
+
+def _place_cells(cells, in_cell) -> list[str]:
+    """((행, 열), 글 줄 목록)들을 제자리에 놓는다. .hwpx와 .hwp가 같이 쓴다."""
     if in_cell:  # 칸 안의 표는 줄마다 칸을 쉼표로 이어 칸 글에 넣는다.
         rows = {}
         for (row, _), lines in sorted(cells):
@@ -122,6 +150,8 @@ def _hwpx_table(table, in_cell) -> list[str]:
         return [", ".join(cell for cell in row if cell) for row in rows.values()]
     height = max((row for (row, _), _ in cells), default=-1) + 1
     width = max((col for (_, col), _ in cells), default=-1) + 1
+    if height * width > MAX_TABLE_CELLS:  # 칸 주소는 파일에 적힌 값이라 망가진 파일은 터무니없이 클 수 있다.
+        raise DocumentFormatError(DOCUMENT_SIZE_MESSAGE)
     grid = [[""] * width for _ in range(height)]
     for (row, col), lines in cells:
         grid[row][col] = _cell(lines)

@@ -6,7 +6,9 @@ from docx import Document
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
+from app.core.constants import DOCUMENT_SIZE_MESSAGE
 from app.core.document_text import extract_text
+from app.modules.documents.parsing import DocumentFormatError
 from tests.document_formats import archive_bytes
 
 
@@ -73,3 +75,52 @@ def test_pdf_ruled_table_keeps_columns():
     assert "| Mon | Tue | Wed |" in text.splitlines()
     assert "| 5<br>holiday | 6<br>rice<br>soup |  |" in text.splitlines()
 
+
+
+def section(body):
+    return archive_bytes({"Contents/section0.xml":
+                          f'<hs:sec xmlns:hs="urn:section" xmlns:hp="urn:paragraph">{body}</hs:sec>'})
+
+
+def cell(row, col, inner):
+    return (f'<hp:tc><hp:subList>{inner}</hp:subList><hp:cellAddr colAddr="{col}" rowAddr="{row}"/>'
+            f'<hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>')
+
+
+def test_hwpx_line_break_and_tab_inside_text_keep_words_apart():
+    # 한글은 칸 안 강제 줄바꿈·탭을 글자(t) 안의 요소로 저장한다. 버리면 "수수밥청국장"처럼 붙는다.
+    inner = "<hp:p><hp:run><hp:t>수수밥<hp:lineBreak/>청국장<hp:tab/>(5.6)</hp:t></hp:run></hp:p>"
+    table = f'<hp:tbl><hp:tr>{cell(0, 0, "<hp:p><hp:run><hp:t>목</hp:t></hp:run></hp:p>")}{cell(0, 1, "<hp:p><hp:run><hp:t>금</hp:t></hp:run></hp:p>")}</hp:tr>' \
+            f'<hp:tr>{cell(1, 0, inner)}{cell(1, 1, "<hp:p><hp:run><hp:t>쌀밥</hp:t></hp:run></hp:p>")}</hp:tr></hp:tbl>'
+    data = section(f"<hp:p><hp:run><hp:t>[TEST] 오전<hp:tab/>안내</hp:t></hp:run></hp:p><hp:p><hp:run>{table}</hp:run></hp:p>")
+    assert extract_text("[TEST] 식단.hwpx", data).splitlines() == [
+        "[TEST] 오전\t안내", "", "| 목 | 금 |", "| --- | --- |", "| 수수밥<br>청국장 (5.6) | 쌀밥 |"]
+
+
+def test_hwpx_table_inside_text_box_is_written_once():
+    table = (f'<hp:tbl><hp:tr>{cell(0, 0, "<hp:p><hp:run><hp:t>반</hp:t></hp:run></hp:p>")}'
+             f'{cell(0, 1, "<hp:p><hp:run><hp:t>시각</hp:t></hp:run></hp:p>")}</hp:tr>'
+             f'<hp:tr>{cell(1, 0, "<hp:p><hp:run><hp:t>별빛반</hp:t></hp:run></hp:p>")}'
+             f'{cell(1, 1, "<hp:p><hp:run><hp:t>8:50</hp:t></hp:run></hp:p>")}</hp:tr></hp:tbl>')
+    box = f"<hp:rect><hp:drawText><hp:subList><hp:p><hp:run>{table}</hp:run></hp:p></hp:subList></hp:drawText></hp:rect>"
+    text = extract_text("[TEST] 버스.hwpx", section(f"<hp:p><hp:run><hp:t>[TEST] 등원 버스</hp:t>{box}</hp:run></hp:p>"))
+    assert text.count("별빛반") == 1 and "| 별빛반 | 8:50 |" in text
+
+
+def test_hwpx_footer_hung_on_a_cell_goes_after_the_table():
+    # 쪽마다 찍는 꼬리말이 표 칸 안 문단에 걸려 저장된 파일이 있다(공개 식단표). 칸 글이 아니라 표 뒤 글이다.
+    footer = "<hp:ctrl><hp:footer><hp:subList><hp:p><hp:run><hp:t>[TEST] 원 이름 꼬리말</hp:t></hp:run></hp:p></hp:subList></hp:footer></hp:ctrl>"
+    first = f"<hp:p><hp:run>{footer}<hp:t>월</hp:t></hp:run></hp:p>"
+    table = f'<hp:tbl><hp:tr>{cell(0, 0, first)}{cell(0, 1, "<hp:p><hp:run><hp:t>화</hp:t></hp:run></hp:p>")}</hp:tr></hp:tbl>'
+    lines = extract_text("[TEST] 식단.hwpx", section(f"<hp:p><hp:run>{table}</hp:run></hp:p>")).splitlines()
+    assert lines[:3] == ["| 월 | 화 |", "| --- | --- |", ""] and "[TEST] 원 이름 꼬리말" in lines[3:]
+
+
+def test_hwpx_absurd_cell_address_is_refused():
+    table = f'<hp:tbl><hp:tr>{cell(0, 0, "<hp:p><hp:run><hp:t>a</hp:t></hp:run></hp:p>")}{cell(99999, 99999, "<hp:p><hp:run><hp:t>b</hp:t></hp:run></hp:p>")}</hp:tr></hp:tbl>'
+    try:
+        extract_text("[TEST] 깨진.hwpx", section(f"<hp:p><hp:run>{table}</hp:run></hp:p>"))
+    except DocumentFormatError as error:
+        assert str(error) == DOCUMENT_SIZE_MESSAGE
+    else:
+        raise AssertionError("터무니없는 칸 주소는 막아야 해요")
