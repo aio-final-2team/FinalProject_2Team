@@ -140,14 +140,27 @@ def test_consultation_cancelled_notification_opens_that_consultation(day, client
 
 def test_home_counts_only_reply_drafts_as_reply_drafts(day):
     """홈 'AI 현황'의 답장 초안 수는 답장 초안 카드만 센다(상담 시간·규칙 제안 카드는 답장이 아니다)."""
-    page, open_page, writes = day
-    asked = []
-
-    def cards(route):
-        asked.append(route.request.url)
-        return route.fallback()
-
-    page.route("http://localhost/api/v1/cards?filter=needs_review*", cards)
+    page, open_page, _ = day
+    items = [dict(id=str(uuid4()), kind=kind, request_type=type_, child_name="하늘", is_urgent=False)
+             for kind, type_ in (("reply_draft", "inquiry"), ("consult_slots", "consultation"), ("rule_proposal", None))]
+    page.route("http://localhost/api/v1/cards?filter=needs_review*", lambda r: r.fulfill(json=dict(
+        items=items, total=len(items), page=1, size=100, counts={})))
     open_page("teacher", "/teacher/home")
-    page.wait_for_timeout(1500)
-    assert any("kind=reply_draft" in url and "size=100" in url for url in asked), asked
+    summary = page.get_by_role("region", name="AI 현황")
+    summary.get_by_role("button", name="보내기만").click()
+    row = summary.get_by_role("link", name="하늘 문의 답장 보내기")
+    row.wait_for()
+    assert row.get_by_label("1건").count() == 1 and row.get_attribute("href") == f"/teacher/inbox/{items[0]['id']}"
+
+
+def test_inbox_badge_is_never_negative(day):
+    """알림장 초안을 막 만들어 반 알림장 수만 먼저 새로 읽혀도 받은함 숫자가 '-1'이 되지 않는다."""
+    page, open_page, _ = day
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.route("http://localhost/api/v1/cards?*", lambda r: r.fulfill(json=dict(
+        items=[], total=int("kind=daily_note" in r.request.url), page=1, size=100, counts={})))
+    with page.expect_response("**/cards?filter=needs_review&kind=daily_note*"):
+        open_page("teacher", "/teacher/home")
+    menu = page.get_by_role("navigation", name="주 메뉴")
+    menu.get_by_role("link", name="알림장").get_by_text("1", exact=True).wait_for()  # 반 알림장 수를 읽었다
+    assert menu.get_by_role("link", name="받은함").inner_text().strip() == "받은함"
