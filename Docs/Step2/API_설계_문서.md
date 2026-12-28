@@ -1047,6 +1047,7 @@ HTTP/1.1 201 Created
 | `items[].body`·`request_id`·`subject_type`·`subject_id` | 목록 응답 | string·UUID | 항상 | null 가능 | 알림장 알림은 subject_type=`daily_note`, 얼굴 확인 알림은 `feed_photo`·사진 UUID(3.52) | 내용과 연결 대상 |
 | `items[].child_name` | 목록 응답 | string | 항상 | null 가능 | 요청·알림장·아이 사진에 매인 알림이면 그 아이 이름, 아니면 null. 받는 사람이 지금 그 요청이나 아이를 볼 수 없으면 null이다. 앱 안 목록에만 있고 폰 푸시 글(제목·본문)에는 넣지 않는다 | 아이가 둘 이상인 집에서 어느 아이 소식인지 |
 | `items[].request_type`·`request_title` | 목록 응답 | string | 항상 | null 가능 | 요청에 매인 알림이면 그 요청 종류(inquiry 등)와 보호자 글 첫 줄(요청 제목), 아니면 null. 받는 사람이 지금 그 요청을 볼 수 없으면(담임 기간이 끝나고 카드도 넘긴 선생님) null이다. 앱 안 목록에만 있고 폰 푸시 글에는 넣지 않는다 | 알림만 보고도 어느 글의 일인지 |
+| `items[].photo_date` | 목록 응답 | string(date) | class_photo_failed만 | 생략 가능 | 정리하지 못한 사진의 활동 날짜(YYYY-MM-DD). 알림을 만든 이력에서 읽고, 이력을 찾지 못하면 생략한다. 읽음 응답에는 없다 | 그날 사진 화면으로 바로 연다 |
 | `items[].read_at`·`deliver_after` | 목록 응답 | datetime | 항상 | read_at만 null 가능 | 한국 시간 포함 | 읽은 시각과 노출 시각; 읽음 응답의 notification도 같은 모양 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
 

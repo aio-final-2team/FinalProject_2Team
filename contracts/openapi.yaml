@@ -14149,6 +14149,13 @@ components:
           - type: 'null'
           title: Request Title
           description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요
+        photo_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Photo Date
+          description: 정리하지 못한 사진의 활동 날짜. class_photo_failed 목록에만 있어요
       type: object
       required:
       - id
@@ -14564,13 +14571,6 @@ components:
         display_name:
           type: string
           title: Display Name
-      type: object
-      required:
-      - id
-      - display_name
-      title: PickupGuardian
-    PickupGuardiansOut:
-      properties:
         relation:
           type: string
           enum:
@@ -14580,11 +14580,18 @@ components:
           - other
           title: Relation
           description: 아이와의 관계. 이름이 같은 인계자를 가를 때 써요
+      type: object
+      required:
+      - id
+      - display_name
+      - relation
+      title: PickupGuardian
+    PickupGuardiansOut:
+      properties:
         items:
           items:
             $ref: '#/components/schemas/PickupGuardian'
           type: array
-      - relation
           title: Items
       type: object
       required:

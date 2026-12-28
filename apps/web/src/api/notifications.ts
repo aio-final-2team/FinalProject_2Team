@@ -17,6 +17,8 @@ export type Notification = {
   /** 요청에 매인 알림이면 그 종류와 보호자 글 첫 줄(앱 안 목록에만 있다) */
   request_type?: string | null;
   request_title?: string | null;
+  /** 정리하지 못한 사진의 활동 날짜(class_photo_failed 목록에만 있다) */
+  photo_date?: string | null;
 };
 
 export const useNotifications = () =>
