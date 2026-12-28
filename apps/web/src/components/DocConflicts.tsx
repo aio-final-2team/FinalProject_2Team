@@ -26,7 +26,7 @@ function Question({ doc, c }: { doc: Doc; c: DocConflict }) {
     <section className="grid rounded-lg bg-card text-callout text-ink" style={box} aria-label={`${c.label} 맞는 쪽 고르기`}>
       <b className="text-headline">{c.label} · 자료마다 다르게 적혀 있어요</b>
       {(["new", "old"] as const).map((side) => (
-        <div key={side} className="grid gap-2 rounded-md bg-fill p-3">
+        <div key={side} className="grid gap-2 rounded-md bg-fill" style={{ padding: 12 }}>
           {c.lines?.filter((line) => line.side === side).map((line, i) => (
             <p key={i} className="break-words">
               <span className="block text-footnote text-ink2">{side === "new" ? "새 자료" : "원래 자료"} · {line.document_title}</span>

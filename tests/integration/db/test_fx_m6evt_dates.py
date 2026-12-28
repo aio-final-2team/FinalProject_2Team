@@ -1,13 +1,12 @@
 """[TEST] 통신문 날짜 불일치는 담임에게 확인한다."""
 from dataclasses import replace
-from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
 
-from app.core import config, users
+from app.core import config
 from app.mock import seed
-from app.modules.documents import calendar, ingest, ports
+from app.modules.documents import ingest, ports
 from app.modules.orchestration import entry
 from tests.integration.db.test_a_sources import ROOM, STAFF, TODAY, upload
 from tests.integration.db.test_fx_m6evt_events import rows
