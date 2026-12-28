@@ -116,7 +116,7 @@ export function AiLine({ who, children }: { who?: string; children: React.ReactN
 }
 
 /** 근거 두 모양을 함께 받는다: 카드 상세 EvidenceView(document_title·effective_from·quote), /staff/ask StaffEvidence(title·effective_date, 인용 없음) */
-export type Evidence = { document_id?: string; document_title?: string; title?: string; location?: string | null; effective_from?: string | null; effective_date?: string | null; quote?: string | null };
+export type Evidence = { source_kind?: "document" | "director_instruction"; document_id?: string; document_title?: string; title?: string; location?: string | null; effective_from?: string | null; effective_date?: string | null; quote?: string | null };
 const evTitle = (e: Evidence) => e.document_title ?? e.title ?? "원 자료";
 const evDate = (e: Evidence) => e.effective_from ?? e.effective_date ?? null;
 /** 근거 칩: 누르면 원 자료의 그 부분이 아래 시트로 열린다(노션 AI·Perplexity 출처 미리보기) */

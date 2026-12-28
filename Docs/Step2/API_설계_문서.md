@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.49 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.50 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -838,6 +838,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `card.check_result { passed, issues, attempt }` | 객체 또는 null | 검사 결과가 있을 때 | passed는 boolean, attempt는 검사 횟수(integer), issues는 아래 모양의 목록이며 없으면 []. 요청 백엔드는 그래프가 준 검사 결과와 부가 칸(memory_unavailable 등)을 그대로 저장한다 | `cards.check_result` |
 | `card.check_result.issues[] { field, problem }` | object[] | 검사 지적이 있을 때 | field는 검사 항목(string: 출처·날짜·대상·누락·민감정보), problem은 사람이 읽는 설명(string). 예: `[{"field":"출처","problem":"자료 답변을 확인하지 못했어요."}]` | `cards.check_result->'issues'` |
 | `evidence[].is_current` | boolean | 근거가 있을 때 | 근거 문서가 지금 판이면 참. 옛 판(`superseded`)이거나 충돌 확인 대기(`conflict_pending`)이거나 적용 기간이 지난 문서면 거짓. 초안 근거의 같은 chunk_id는 저장 전에 첫 인용·점수만 남기고 순서대로 rank를 매긴다 | `documents.status`·`effective_to` |
+| `evidence[].source_kind` | string | 근거가 있을 때 | `document`(원 자료 인용) 또는 `director_instruction`(선생님에게만 보이는 원장님 지시). 화면은 `document`만 세어 "원 자료 N개"라고 적어요 |
 | `warnings[]` | string[] | 항상(없으면 빈 목록) | 화면 경고. `stale_evidence`(옛 판 근거가 있음) · `no_evidence`(근거 없음) · `law_unchecked`(법령 확인 못 함) · `check_unavailable`(검사 못 함) · `notify_failed`(교직원 알림을 못 만듦) | `evidence[].is_current`, 자료 AI 결과(`cards.draft`), `cards.check_result` |
 | `parent_choices[] { slot_id, period, room, chosen_at, hold_expires_at }` | 목록 | 상담 후보 카드 | 학부모가 체크한 시간. `hold_expires_at` = `chosen_at` + 24시간 | `consultation_slots`(`chosen_by_parent`) |
 | `rule { id, reason_code, rule_text, status }` | 객체 | `kind = rule_proposal` | 개인 규칙 제안 내용. 켜기·거절은 20번 API | `cards.subject_id` → `memory_rules` |
@@ -3840,3 +3841,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.43 | 2026-12-28 | [제안] 3.53 반 모임: 지난 모임(정한 시간이 지났거나 후보가 모두 지남)에는 참석 응답을 받지 않고, 지난 후보로 시간을 정하지 못해요(409 INVALID_TRANSITION). 응답 모양은 그대로예요 | 태웅 |
 | v0.22.48 | 2026-12-28 | 3.37 교직원 AI에게 묻기 응답에 `actions`(말로 시킨 일의 확인 카드 다섯 종류)를 더해요. 카드가 부르는 기존 API에 선택 칸만 더해요: 3.35 POST `replaces`·DELETE `if_date`·`if_end_date`·`if_closed`와 409 `EVENT_CHANGED`, 3.32·3.33 POST `once`. 칸을 안 보내면 지금과 같아요. 새 표·마이그레이션은 없어요 | 태웅 |
 | v0.22.49 | 2026-12-28 | [제안] 자료 공통 제목 `display_title`: 3.22 올리기에 선택 칸, 3.23 목록·상세에 칸을 더하고 고치기 API 155(`PATCH /documents/{document_id}`)를 더해요. 0072 전에 올린 자료는 null이에요. 학부모 목록의 `title`에 나가던 파일 이름도 상세와 같은 '가정통신문 · 12/28'로 바꿨어요(#790과 같은 처리). 다른 칸은 그대로예요 | 태웅 |
+| v0.22.50 | 2026-12-29 | [제안] 화면이 글을 되짚던 값을 응답 칸으로 더해요. 3.2 `messages[].scope_notice_kind`·`timeline[].stage`, 3.2·3.9·3.27 `resolution`, 3.7 `evidence[].source_kind`, 3.11 `photo_date`, 3.27 `sort_minute`·인계자 `relation`, 3.33 `quick_options`, 3.37 `task_keys`·`display_answer`·`show_care_link`, 3.45 `failure_message`, 3.67 `hold_codes`·`risk_level`·`can_resolve_in_inbox`·`confirm_resolves`예요. 있던 칸은 그대로예요. 3.54 반 글 요약은 한 줄 이상이면 돼요(DB 0073) | 태웅 |

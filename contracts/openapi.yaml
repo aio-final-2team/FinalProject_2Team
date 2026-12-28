@@ -12029,6 +12029,14 @@ components:
         is_current:
           type: boolean
           title: Is Current
+        source_kind:
+          type: string
+          enum:
+          - document
+          - director_instruction
+          title: Source Kind
+          description: 원 자료 인용인지, 선생님에게만 보이는 원장님 지시인지
+          default: document
       type: object
       required:
       - document_title

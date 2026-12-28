@@ -203,6 +203,8 @@ class CardView(CardState):
 class EvidenceView(SourceOut):
     quote: str
     is_current: bool
+    source_kind: Literal["document", "director_instruction"] = Field(
+        default="document", description="원 자료 인용인지, 선생님에게만 보이는 원장님 지시인지")
 
 
 class ParentChoice(BaseModel):
