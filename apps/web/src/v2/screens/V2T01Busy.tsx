@@ -1,4 +1,4 @@
-/* 캔버스 v2 아트보드 V2T01Busy (선생님 홈 11:50 바쁜 날) 를 그대로 옮긴 화면. 12/18 성주: 캔버스에 최대한 맞추기, 데이터는 나중에 연결 */
+/* 캔버스 v2 아트보드 V2T01Busy (선생님 홈 11:50 바쁜 날) 를 옮긴 선생님 홈. 내용은 모두 서버에서 받는다 */
 import { Link } from "react-router";
 import { AgentSummary, UrgentCard } from "../live/AgentSummary";
 import { BusBand } from "../live/BusV2";

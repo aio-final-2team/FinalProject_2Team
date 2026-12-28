@@ -5,8 +5,8 @@ import meta from "./screens/meta.json";
 import "./v2.css";
 
 /**
- * 기존 선생님 틀(StaffLayout: 유치온 로고·왼쪽 메뉴·아래 탭 바) 안에 캔버스 v2 화면 하나를 넣는다.
- * 캔버스의 아래 탭은 그리지 않는다(틀의 탭 바를 쓴다). 내용은 아직 가짜, 데이터 연결은 다음 단계.
+ * 기존 선생님 틀(StaffLayout: 유치온 로고·왼쪽 메뉴·아래 탭 바) 안에 캔버스 v2 화면 하나를 넣는다(홈과 전체).
+ * 캔버스의 아래 탭은 그리지 않는다(틀의 탭 바를 쓴다). 파일을 이름으로 찾으니 screens의 파일 이름을 바꾸면 화면이 빈다.
  */
 type Meta = Record<string, { cls: string }>;
 const files = import.meta.glob("./screens/V2T*.tsx");

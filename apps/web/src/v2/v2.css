@@ -1,4 +1,4 @@
-/* 캔버스 v2(claude.ai 아티팩트 WigQXqdXRWLDjXS77qqyDP) v2.css를 .v2 안으로 가둔 사본. 12/18 성주: 캔버스에 최대한 맞추기. 기존 앱 스타일과 섞이지 않게 /t2 화면에서만 쓴다 */
+/* 캔버스 v2(claude.ai 아티팩트 WigQXqdXRWLDjXS77qqyDP) v2.css를 .v2 안으로 가둔 사본. 12/18 성주: 캔버스에 최대한 맞추기. 기존 앱 스타일과 섞이지 않게 .v2 안에서만 쓴다 */
 .v2{--page:#EEF2FD;--card:#FFFFFF;--ink:#0B1F3A;--ink2:#4E5B74;--ink3:#4E5B74;
 --sep:rgba(11,31,58,.09);/* 면 색 규칙(12/21): 바탕(--page) 위에는 흰 면(--card)만 놓는다. 회색 상자(--fill·--fill2)는 흰 카드·시트 안에서만. 보조 버튼은 --btn2 */
 --fill:#F1F4FA;--fill2:#E6EBF6;--btn2:#DCE3FA;--line:rgba(11,31,58,.16);
