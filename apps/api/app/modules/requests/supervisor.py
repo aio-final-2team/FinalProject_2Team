@@ -613,6 +613,7 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
                       out_of_scope_kind=None, intent="ask")
         if quote and set(seen) != {"normal"}:
             return urgent
+        said = bool(fresh)
         if quote and not any(quote in line or line in quote for line in fresh):
             fresh = [*fresh, quote]
         if "urgent" in seen or not (fresh or prior):
@@ -623,6 +624,8 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
                                "마지막 글이 별도 질문이거나 일이 끝난 경우는 아니요다.")
         else:
             risk = review_risk(self.model, fresh, NEW_HARM, context={"text": body})
+        if risk is None and said:
+            return proposal  # 다시 묻기에 실패하면 코드가 다친 말로 올린다(needs_harm_report). 이력에도 AI가 아니라 코드가 올린 것으로 남는다
         if risk or fresh and risk is None:
             return urgent
         if risk is None:
