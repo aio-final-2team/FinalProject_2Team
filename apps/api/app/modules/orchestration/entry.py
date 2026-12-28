@@ -374,8 +374,8 @@ def _extra_reply(event, item, sources):
         if not reply_service.current_input(conn, req, event.input_version) or req["urgency"] == "urgent":
             return reply_service.SkippedReply(item)
         whole, body = dict(req), supervisor.safe_body(req["body"])[slice(*item.evidence_span)]
-        req.update(body=body, type=item.work_type)
-        if (private := answer.child_info.get()) and event.scope.child_id:
+        req.update(body=body, type="complaint" if event.request_type == "complaint" else item.work_type)
+        if req["type"] == "inquiry" and (private := answer.child_info.get()) and event.scope.child_id:
             return reply_service._card(item, event.scope, req, private_reply.reply(conn, event.scope, req, *private, sources))
         reply_service.read_earlier(conn, event, item, whole)
         candidates = reply_service._candidates(conn, event.scope, req, sources)
@@ -506,7 +506,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
         with self.transaction() as conn:
             if supervisor.record_classification(conn, self.ports.requests, event, whole):
-                next(self.plan[i] for i, (job, _, _) in enumerate(pieces, 1) if job == event.request_type)["repeat"] = True
+                primary = next((i for i, (job, _, _) in enumerate(pieces, 1) if job == event.request_type), 1)
+                self.plan[primary]["repeat"] = True
             keys = self.register(conn, event.org_id, self.root, items)
             inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences,
                           slot_wanted=slot_wanted)

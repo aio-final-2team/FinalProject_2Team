@@ -79,15 +79,15 @@ def test_by_hand_items_keep_their_own_source_without_ai_steps(seeded_db, scenari
     proposal = [dict(items([first])[0]), dict(items([ride])[0], **AI)]
     rid = create([(chosen, first[1]), ride], proposal=proposal)
     rows, summary = recorded(seeded_db, rid)
-    assert [r.work_type for r in rows] == (["complaint", "pickup"] if chosen == "complaint" else ["medication", "pickup", "inquiry"])
+    assert [r.work_type for r in rows] == (["complaint", "pickup"] if chosen == "complaint" else ["medication", "pickup"])
     sources = {r.work_type: r.assigned["classification_sources"] for r in rows}
     assert sources["pickup"]["topic_key"] == "ai"
     assert all(s["topic_key"] == "fallback" for job, s in sources.items() if job != "pickup" and "topic_key" in s)
     by_hand = [r for r in rows if r.assigned["flags"].get("by_hand")]
-    assert [r.work_type for r in by_hand] == (["pickup"] if chosen == "complaint" else ["inquiry"])
+    assert [r.work_type for r in by_hand] == (["pickup"] if chosen == "complaint" else [])
     assert all((r.done["steps_used"], r.done["tool_mode"]) == (0, "skipped") for r in by_hand)
     assert len(calls) == 1 and not questions
-    assert summary["expected_count"] == len(rows) and summary["missing_count"] == 0 and summary["handoff_count"] == 1
+    assert summary["expected_count"] == len(rows) and summary["missing_count"] == 0 and summary["handoff_count"] == int(chosen == "complaint")
 
 
 def test_notice_without_card_is_not_counted_missing(seeded_db, scenario):

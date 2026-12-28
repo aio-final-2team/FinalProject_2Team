@@ -205,6 +205,8 @@ class Toolbox:
                 args = {key: value for key, value in args.items() if key != "child_id"}
             try:
                 check_tool("reply", self.item.work_type, name, args)
+                if self.incident.request_type == "complaint":
+                    check_tool("reply", "complaint", name, args)
                 if name == "documents":
                     _doc_args(args, DOC_TYPES)
                 elif name == "law_article":

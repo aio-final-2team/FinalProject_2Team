@@ -35,7 +35,7 @@ def mixed_items(kind, body, proposal):
 
     인사말·이음말이 인용에서 빠져도 이웃한 업무에 붙여 원문을 잃지 않는다. 긴급은 글 전체를 한 항목으로 먼저 보고하고
     함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다. 고른 종류의 업무가 글에 없어도 접수 종류는 바꾸지 않고,
-    글에 있는 업무를 따로 남긴다. by_hand는 AI를 부르지 않고 담임에게 맡기는 까닭이다.
+    글에 있는 업무만 남긴다. by_hand는 AI를 부르지 않고 담임에게 맡기는 까닭이다.
     """
     whole = supervisor.validate_proposal(kind, body, proposal)
     parts = proposal.get("items")
@@ -111,11 +111,18 @@ def mixed_items(kind, body, proposal):
         if any(f["out_of_scope_kind"] for _, _, f in items):
             return whole, []
         whole["intent"] = "ask"
-        # 문의와 민원은 둘 다 답장 한 장으로 답한다. 고른 종류의 카드에서 답을 쓰고 글의 종류는 확인 항목으로만 남긴다.
+        # 선택한 종류는 접수에 보존한다. 실제 돌봄 양식과 원장 담당은 기존 처리 경로를 지킨다.
         answer_items = [(job, span, fields) for job, span, fields in items
                         if kind in RECLASSIFY_TYPES and job in RECLASSIFY_TYPES]
         answers = [span for _, span, _ in answer_items]
         fee_answer = bool(answers) and any(fields.get("by_hand") == "fee" for _, _, fields in answer_items)
+        if kind not in CARE_REQUEST_TYPES and not any(f.get("by_hand") == "fee" for _, _, f in items):
+            if not answers:
+                # 후속 업무만 있는 접수는 review_pending이 검토 대기로 옮긴다.
+                return whole, items
+            # 문의와 민원은 같은 회신 카드다. 중복 검토안을 만들지 않고 접수 권한으로 한 번만 쓴다.
+            other = [piece for piece in items if piece[0] not in RECLASSIFY_TYPES]
+            return whole, [*other, (kind, (answers[0][0], answers[-1][1]), whole)]
         items = [(job, span, dict(f, by_hand="answered") if answers and job in RECLASSIFY_TYPES else f)
                  for job, span, f in items]
         span = (answers[0][0], answers[-1][1]) if answers else (first, len(body))
