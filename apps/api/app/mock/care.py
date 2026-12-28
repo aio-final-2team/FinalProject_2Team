@@ -22,7 +22,8 @@ def guardians(user, child_id):
             store.deny(user)
     else:
         store.classroom_in_scope(user, child.classroom_id)
-    return {"items": sorted([{"id": u.id, "display_name": u.display_name}
+    return {"items": sorted([{"id": u.id, "display_name": u.display_name,
+                              "relation": seed.GUARDIAN_RELATIONS.get((child_id, u.id), "other")}
                              for u in store.state().users.values() if u.id in child.guardian_ids
                              and u.org_id == child.org_id and u.is_active and u.role == "parent"],
                             key=lambda u: (u["display_name"], str(u["id"])))}

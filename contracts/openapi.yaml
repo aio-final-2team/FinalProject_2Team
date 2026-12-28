@@ -14571,10 +14571,20 @@ components:
       title: PickupGuardian
     PickupGuardiansOut:
       properties:
+        relation:
+          type: string
+          enum:
+          - mother
+          - father
+          - grandparent
+          - other
+          title: Relation
+          description: 아이와의 관계. 이름이 같은 인계자를 가를 때 써요
         items:
           items:
             $ref: '#/components/schemas/PickupGuardian'
           type: array
+      - relation
           title: Items
       type: object
       required:

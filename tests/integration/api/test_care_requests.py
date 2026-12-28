@@ -203,6 +203,8 @@ def test_care_scope_staff_queue_and_guardian_list(client, parent, parent_other, 
         result = client.get(path, headers=actor)
         assert result.status_code == 200, result.text
         assert [g["id"] for g in result.json()["items"]] == [str(seed.PARENT)]
+        assert set(result.json()["items"][0]) == {"id", "display_name", "relation"}
+        assert result.json()["items"][0]["relation"] == seed.GUARDIAN_RELATIONS[(seed.CHILD, seed.PARENT)]
     for actor in (parent_other, teacher_other):
         err(client.get(path, headers=actor), 404, "NOT_FOUND")
         err(client.get(f"{BASE}/requests/{rid}", headers=actor), 404, "NOT_FOUND")

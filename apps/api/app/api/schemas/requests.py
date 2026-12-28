@@ -95,6 +95,7 @@ class CareUpdateIn(BaseModel):
 class PickupGuardian(BaseModel):
     id: UUID
     display_name: str
+    relation: Literal["mother", "father", "grandparent", "other"] = Field(description="아이와의 관계. 이름이 같은 인계자를 가를 때 써요")
 
 
 class PickupGuardiansOut(BaseModel):
