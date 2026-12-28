@@ -15,7 +15,7 @@ const { draw } = await fixture(`import ReplyPhotos from '@/v2/live/ReplyPhotos';
   '@/api/reviews': 'export const useCardsOf = () => ({}), useFollowups = () => ({byCard:new Map()}), useMyConsultation = useCardsOf, useReviewList = useCardsOf, useStaffReviews = () => ({decide:{}});',
   '@/components/Icon': 'export const Icon = () => null;', '@/api/feed': 'export const useCreatePost = () => ({}), usePhotoUrl = useCreatePost;',
   '@/components/Brand': 'export const SymbolMark = () => null, Buddy = SymbolMark, BuddyMotion = SymbolMark, Wordmark = SymbolMark, MainLogo = SymbolMark;', '@/components/Toast': 'export const useToast = () => () => {};',
-  '@/features/reviews/ReviewsPage': `export const reasonText = () => '';`, '@/v2/live/ReviewsV2': 'export const ACTION = {};',
+  '@/features/reviews/ReviewsPage': `export const reasonText = () => '';`, '@/v2/live/ReviewsV2': 'export const ACTION = {}, STAYS = "";',
   '@/v2/live/media': `export const EvidenceChips = () => null, KidGrid = EvidenceChips, dayLong = (d) => d, thisWeek = () => ({today:'2026-12-28'}), useClassId = () => 'star',
     useKids = () => ({ data: [['a','하람'],['b','로아'],['c','다온']].map(([id,display_name]) => ({id,display_name})) });`,
   '@/v2/live/ThreadActions': `export const Sheet = ({children}) => <div>{children}</div>, MoreMenu = () => null, ReasonSheet = MoreMenu, dayText = () => '', submitAction = dayText;`,
