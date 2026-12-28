@@ -89,8 +89,9 @@ function TabLine({ r, to, showWhen, note, label, sel, onPick }: { r: RequestSumm
 }
 
 /** 요청 한 줄(12/25, 선생님 화면과 같은 모양): 윗줄 작은 글자에 누구·종류·시각, 아랫줄 굵게 무슨 일(두 줄까지), 오른쪽에 상태 하나.
-    상태 글이 길면 오른쪽 칸 안에서 줄을 바꾼다. 자르지 않는다 */
-export function ReqLine({ r, to, showWhen = true, note, label, title, sel, onPick, tab }: { r: RequestSummary; to?: string; showWhen?: boolean; note?: string; label?: string; title?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void; tab?: boolean }) {
+    상태 글이 길면 오른쪽 칸 안에서 줄을 바꾼다. 자르지 않는다.
+    calm(12/28 성주): 제목이 이미 "할 일"인 목록에서는 "시간을 골라 주세요" 같은 안내를 눈에 보이지 않게 둔다. 안내는 들어간 화면이 한다 */
+export function ReqLine({ r, to, showWhen = true, note, label, title, sel, onPick, tab, calm }: { r: RequestSummary; to?: string; showWhen?: boolean; note?: string; label?: string; title?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void; tab?: boolean; calm?: boolean }) {
   if (tab) return <TabLine r={r} to={to} showWhen={showWhen} note={note} label={label} sel={sel} onPick={onPick} />;
   const kind = statusKind(r);
   const type = TYPE_LABEL[r.type] ?? "";
@@ -102,7 +103,7 @@ export function ReqLine({ r, to, showWhen = true, note, label, title, sel, onPic
         <span className="rtop"><KidName r={r} /><span>{[type, at].filter(Boolean).join(" · ")}</span></span>
         <b>{title ?? noMd(reqTitle(r.title) ?? `${type} 요청`)}</b>
       </span>
-      <span className={`rside${kind === "me" ? " me" : ""}`}>{statusText(r, label)}</span>
+      <span className={calm && kind === "me" ? "sr-only" : `rside${kind === "me" ? " me" : ""}`}>{statusText(r, label)}</span>
       {Ic.chev}
     </Link>
   );
@@ -165,7 +166,7 @@ function TodoRow({ rs }: { rs: RequestSummary[] }) {
   const r = rs[0];
   const many = rs.length > 1;
   const to = !many ? `/parent/requests/${r.id}` : r.type === "consultation" ? "/parent/consultations" : "/parent/requests";
-  return <ReqLine r={r} to={to} title={many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : undefined} showWhen={!many} />;
+  return <ReqLine r={r} to={to} title={many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : undefined} showWhen={!many} calm />;
 }
 
 /** 오늘 하원·투약 칸: 보호자가 쓴 내용 그대로와 상태. 없으면 '없어요'와 바로 쓰는 버튼(묻고 전하기의 보내기 전 확인 칸이 바로 열린다) */

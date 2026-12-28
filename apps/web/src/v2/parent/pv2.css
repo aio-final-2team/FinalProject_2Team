@@ -959,7 +959,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .field :is(input,textarea):focus-visible{outline:0}
 .pv2 .field:focus-within{box-shadow:0 0 0 2px var(--now)}
 /* 팀 부품의 회색 채움 버튼은 흰 바탕 + 테두리로(회색 채움 금지) */
-.pv2 button[class*="bg-fill"]:not([class*="bg-fill-"]){background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line)}
+.pv2 button[class*="bg-fill"]:not([class*="bg-fill-"]):not(.bg-brand-fill){background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line)}
 /* 12/23 대화 위계: 선생님 말 = 본문(흰 카드·이름), 버디 = 안내(옅은 파랑·작게), 내 말 = 파랑 채움 */
 .pv2 .thread [data-teacher]>span:first-child{font-size:13px;color:var(--ink);display:flex;align-items:center;gap:6px}
 .pv2 .thread [data-teacher]>span:first-child::before{content:"선";width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;background:var(--now)}
