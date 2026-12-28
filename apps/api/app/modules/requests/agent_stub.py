@@ -238,9 +238,6 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                 if answer:
                     draft.update(_answer_fields(answer))
                     check = answer.get("check_result")
-            else:
-                draft["text"] = "(모의 초안) 말씀해 주셔서 감사합니다. 확인해서 다시 안내드릴게요."
-                check = {"passed": True, "issues": [], "attempt": 1}
         if req["risk_level"] != "urgent" and check is None and not draft.get("text"):
             # 초안도 검사 결과도 없이 넘어가는 카드예요. 빈 칸만 가지 않게 코드가 아는 사실을 적어요(긴급은 화면이 위험 종류를 보여 줘요).
             check = {"passed": False, "issues": [{"field": "출처", "problem": WRITE_FAILED}], "attempt": 0}

@@ -30,8 +30,11 @@ test('드문 확인은 서버가 준 종류와 이유로 무슨 일인지 적어
   assert.equal(both('complaint', 'consultation'), '나래 민원과 상담이 함께 왔어요');
   assert.equal(both('consultation', 'inquiry'), '나래 상담과 문의가 함께 왔어요');
   assert.equal(both('consultation', 'consultation'), '나래 상담 부탁이 하나 더 있어요');
-  assert.equal(reviewLine(review('daily_note', { reason: 'H5 · 빈 마감' })), '쓸 기록이 없어요');
+  assert.equal(reviewLine(review('daily_note', { reason: '문구 변경', hold_codes: ['H5'] })), '쓸 기록이 없어요');
   assert.equal(reviewLine(review('photo')), '사진 확인');
+  assert.equal(reviewLine(review('daily_note', { reason: 'H5 검사 통과 후 H2', hold_codes: ['H2'] })),
+    'AI가 작업을 마치지 못했어요. 다시 점검해 주세요');
+  assert.equal(reviewLine(review('photo', { reason: '[TEST] 비공개 010-0000-0000' })), '사진 확인');
 });
 
 test("홈 줄에 '그 밖'과 '오늘 케어'가 없어요", () => {
@@ -40,8 +43,8 @@ test("홈 줄에 '그 밖'과 '오늘 케어'가 없어요", () => {
 
 test('확인만 하면 되는 일에는 다시 점검이 없고, 확인으로 안 풀리는 일에는 남아요', () => {
   const both = ['confirm', 'recheck'];
-  assert.deepEqual(reviewActions({ allowed_actions: both, reason: '상담 준비' }), ['confirm']);
-  assert.deepEqual(reviewActions({ allowed_actions: both, reason: 'H6 · 위험 판단 불확실' }), ['confirm']);
-  assert.deepEqual(reviewActions({ allowed_actions: both, reason: 'H5 · 빈 마감' }), both);
-  assert.deepEqual(reviewActions({ allowed_actions: ['recheck'], reason: 'H2 · 도구 장애' }), ['recheck']);
+  assert.deepEqual(reviewActions({ allowed_actions: both, confirm_resolves: true, reason: 'H5 안내를 읽었어요' }), ['confirm']);
+  assert.deepEqual(reviewActions({ allowed_actions: both, reason: '상담 준비' }), both);
+  assert.deepEqual(reviewActions({ allowed_actions: both, confirm_resolves: false, reason: 'H6 · 위험 판단 불확실' }), both);
+  assert.deepEqual(reviewActions({ allowed_actions: ['recheck'], confirm_resolves: true }), ['recheck']);
 });

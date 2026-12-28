@@ -20,7 +20,7 @@ const { list, notice, all } = await fixture(`
   '@/app/session': 'export const useSession = () => ({});',
   '@/app/theme': 'export const useTheme = () => ({}); export const setTheme = () => {};',
   '@/app/usePushOpen': 'export const usePushOpen = () => {};',
-  '@/api/notifications': 'export const useNotifications = () => ({}); export const useReadNotification = () => ({});',
+  '@/api/notifications': 'export const distinctNotifications = items => items; export const useNotifications = () => ({}); export const useReadNotification = () => ({});',
   '@/api/staff': `export const kstDate = () => '2026-12-28'; export const kstDay = kstDate; export const useCalendar = () => ({ data: [] });`,
   '@/config/features': 'export const SHOW_OPTIONAL_FEATURES = false;',
   '@/components/Brand': 'export const Buddy = () => null;',

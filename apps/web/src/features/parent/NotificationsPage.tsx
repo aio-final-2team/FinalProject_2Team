@@ -7,7 +7,6 @@ import { KIND_ICON } from "@/components/NotificationRow";
 import { ScreenTop } from "@/components/ScreenTop";
 import { QueryState } from "@/components/QueryState";
 import { todayKST } from "@/domain/notes";
-import { term } from "@/domain/wording";
 
 /**
  * 학부모 알림 (API 11). 선생님 알림과 같은 모양: 오늘·지난 알림으로 나누고 안 읽은 것이 위(12/03 시안 A).
@@ -67,8 +66,8 @@ export function NotificationsPage() {
                       <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-fill text-ink"><Icon name={n.kind === "bus_arriving" ? "bus" : KIND_ICON[n.kind] ?? "inbox"} className="size-[18px]" /></span>
                       <span className="min-w-0 flex-1">
                         {tag && <span className="inline-flex h-5 items-center rounded-sm bg-fill px-1.5 text-caption font-bold text-ink2">{tag}</span>}
-                        <b className={`mt-1 block text-callout ${n.read_at ? "font-medium text-ink2" : "font-semibold"}`}>{term(n.title)}</b>
-                        {(titleOf(n) || n.body) && <span className={`block text-footnote text-ink2 ${n.kind === "care_undone" ? "whitespace-pre-line break-words" : "truncate"}`}>{[titleOf(n), n.body && term(n.body)].filter(Boolean).join(" · ")}</span>}
+                        <b className={`mt-1 block text-callout ${n.read_at ? "font-medium text-ink2" : "font-semibold"}`}>{n.title}</b>
+                        {(titleOf(n) || n.body) && <span className={`block text-footnote text-ink2 ${n.kind === "care_undone" ? "whitespace-pre-line break-words" : "truncate"}`}>{[titleOf(n), n.body].filter(Boolean).join(" · ")}</span>}
                       </span>
                       <time className="shrink-0 text-caption tabular-nums text-ink2">{timeOf(n)}</time>
                     </button>

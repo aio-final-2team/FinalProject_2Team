@@ -16,6 +16,11 @@ def held(engine, kind="inquiry", code=HoldCode.ANSWER_GAP):
     return rid, cid, hid
 
 
+def listed(client, cid):
+    items = client.get(BASE + "/staff/reviews", headers=auth(seed.TEACHER)).json()["items"]
+    return next(r for r in items if r["target"]["card_id"] == str(cid))
+
+
 def test_manual_reply_releases_gap_and_parent_sees_sent_reply(db_client, seeded_db):
     rid, cid, hid = held(seeded_db)
     answer = "[TEST] 선생님이 직접 확인한 답이에요."
@@ -26,6 +31,38 @@ def test_manual_reply_releases_gap_and_parent_sees_sent_reply(db_client, seeded_
     assert detail["messages"][-1]["body"] == answer
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT released_by FROM agent_holds WHERE id=:id"), dict(id=hid)) == seed.TEACHER
+
+
+@pytest.mark.parametrize("kind,code,here", [("inquiry", HoldCode.ANSWER_GAP, True), ("complaint", HoldCode.ANSWER_GAP, True),
+                                            ("inquiry", HoldCode.RISK, True), ("inquiry", HoldCode.TOOL_FAILURE, False)])
+def test_review_list_says_whether_the_inbox_can_finish_the_reply(db_client, seeded_db, kind, code, here):
+    """W-4: 목록이 알려 준 값과 실제로 누른 결과가 같아요. 사유 글에 적힌 코드는 보지 않아요."""
+    rid, cid, hid = held(seeded_db, kind, code)
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE agent_holds SET reason='[TEST] H2 · H9 도구 장애' WHERE id=:id"), dict(id=hid))
+    item = listed(db_client, cid)
+    assert item.get("can_resolve_in_inbox", False) is here
+    assert "confirm_resolves" not in item  # 확인만으로는 보류가 풀리지 않아요
+    if code == HoldCode.RISK:
+        response = db_client.post(f"{BASE}/cards/{cid}/reclassify", headers=auth(seed.TEACHER),
+                                  json=dict(version=1, risk_level="normal", reason="[TEST] 담임 판단"))
+    else:
+        response = decide(db_client, cid, "edit_approve", edited_content={"text": "[TEST] 직접 쓴 답"})
+    assert response.status_code == (200 if here else 409), response.text
+
+
+def test_a_hold_on_another_dispatch_of_the_same_card_blocks_the_inbox(db_client, seeded_db):
+    """같은 카드의 다른 배정에 도구 장애가 있으면 보내기가 막혀요. 근거 부족만 있는 쪽에도 못 끝낸다고 알려요."""
+    _, (cid, _), (key, other) = prepare(seeded_db, count=2)
+    with seeded_db.begin() as conn:
+        store.add_hold(conn, ORG, key, Hold(HoldCode.ANSWER_GAP, "[TEST] 근거 없음"))
+        store.add_hold(conn, ORG, other, Hold(HoldCode.TOOL_FAILURE, "[TEST] 도구 장애"))
+        conn.execute(text("UPDATE agent_reviews SET card_id=:card WHERE dispatch_id=:key"), dict(card=cid, key=other))
+    rows = [r for r in db_client.get(BASE + "/staff/reviews", headers=auth(seed.TEACHER)).json()["items"]
+            if r["target"]["card_id"] == str(cid)]
+    assert sorted(r["hold_codes"] for r in rows) == [["H2"], ["H3"]]
+    assert not any("can_resolve_in_inbox" in r for r in rows)
+    assert decide(db_client, cid, "edit_approve", edited_content={"text": "[TEST] 직접 쓴 답"}).status_code == 409
 
 
 def test_gap_does_not_block_escalation(db_client, seeded_db):

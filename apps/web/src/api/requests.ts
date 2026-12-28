@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RequestIntent } from "@/domain/status";
+import type { Relation } from "./account";
 import { ApiError, api, uuid } from "./client";
 import { useLiveStream } from "./stream";
 
@@ -9,9 +10,10 @@ export type RequestType = "inquiry" | "consultation" | "complaint" | "medication
 /** 투약·귀가 구조화 입력 (문서 3.27). 빠진 칸은 막지 않고 선생님이 다시 물어본다 */
 export type CareInput = { medication_name?: string; medication_dose?: string; medication_time?: string; pickup_name?: string; pickup_relation?: string; pickup_guardian_id?: string; pickup_time?: string };
 
-/** 등록된 인계자 목록 (API 34): 그 아이에 연결된 보호자 계정. 연락처는 오지 않는다 */
+/** 등록된 인계자 목록 (API 34): 그 아이에 연결된 보호자 계정과 아이와의 관계. 연락처는 오지 않는다 */
+export type PickupGuardian = { id: string; display_name: string; relation?: Relation };
 export const usePickupGuardians = (childId?: string) =>
-  useQuery({ queryKey: ["pickup-guardians", childId], enabled: !!childId, queryFn: () => api<{ items: { id: string; display_name: string }[] }>(`/api/v1/children/${childId}/pickup-guardians`).then((r) => r.items) });
+  useQuery({ queryKey: ["pickup-guardians", childId], enabled: !!childId, queryFn: () => api<{ items: PickupGuardian[] }>(`/api/v1/children/${childId}/pickup-guardians`).then((r) => r.items) });
 export type CareView = Omit<CareInput, "pickup_time"> & { pickup_time?: string | null; version: number; unregistered_pickup: boolean; missing_fields: string[]; confirmed_at: string | null; completed_at: string | null; result_line?: string | null; care_date?: string | null; undone?: { reason_text: string; at: string } | null };
 export type RequestSummary = {
   id: string;
@@ -19,6 +21,7 @@ export type RequestSummary = {
   title: string | null;
   status: string;
   status_label: string;
+  resolution?: "cancelled" | "rejected";
   updated_at: string;
   next_action: string | null;
   hold_until: string | null;
@@ -37,8 +40,8 @@ export type Slot = { id: number; period: { start: string; end: string }; room: s
 export type Cancellation = { id: number; period: { start: string; end: string }; reason: string; cancelled_by: "teacher" | "parent"; cancelled_at: string; rescheduled: boolean };
 export type RequestDetail = {
   request: RequestSummary & { body?: string; missing_fields: string[]; parent_confirmed_at: string | null; created_at: string };
-  messages: { id: number; sender_type: "user" | "agent" | "system"; sender_role?: "parent" | "teacher" | "director" | null; body: string; created_at: string }[];
-  timeline: { label: string; at: string }[];
+  messages: { id: number; scope_notice_kind?: string; sender_type: "user" | "agent" | "system"; sender_role?: "parent" | "teacher" | "director" | null; body: string; created_at: string }[];
+  timeline: { label: string; at: string; stage?: "received" | "review" | "answered" | "closed" | null }[];
   /** 돌봄 메모 확인 대기(서버 #377). 서버가 아직 안 주면 없다 */
   memory_candidates?: { id: number; child_name: string; content: string }[];
   consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null } | null; cancellations?: Cancellation[] } | null;

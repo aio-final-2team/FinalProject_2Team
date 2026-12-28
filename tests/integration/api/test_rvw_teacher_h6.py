@@ -68,9 +68,9 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
     card_url = f"{BASE}/cards/{cid}"
     inbox = f"/teacher/inbox/{cid}"
 
-    def check_private():
+    def check_private(*more):
         screen = page.locator("body").inner_text()
-        for value in ("H6", "uncertain", body.split("\n")[1], fake_supervisor.REASON):
+        for value in ("H6", "uncertain", *more):
             assert value not in screen
 
     def forward(route):
@@ -98,30 +98,24 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
         page.get_by_role("button", name="선생님으로").click()
     assert login.value.status == 200
     page.wait_for_url("**/teacher/home")
-    if mode == "db" or width == 1280:
-        # 받은함에서 먼저 열면 확정 버튼 대신 확인할 곳을 알려 준다.
-        page.goto("http://localhost" + inbox)
-        page.get_by_text("시간을 확정하기 전에 확인할 것이 있어요", exact=True).wait_for()
-        page.get_by_text(REASON, exact=True).wait_for()
-        assert not page.get_by_role("button", name="이 시간으로 확정").count()
-        capture("0-thread")
-        page.get_by_role("link", name="확인하러 가기").click()
-    else:
-        summary = page.get_by_role("region", name="AI 현황")
-        # 판단 필요 상담은 긴급인지 정할 글로 세지 않고, 스케줄 에이전트의 확인할 일로 센다
-        assert not summary.get_by_role("link", name=re.compile("긴급인지 정해 주실 글")).count()
-        summary.get_by_role("link", name=re.compile("판단할 상담 시간이 있어요")).click()
-    page.wait_for_url("**/teacher/checks")
-    row = page.get_by_role("button", name=REASON)
+    summary = page.get_by_role("region", name="AI 현황")
+    row = summary.get_by_role("link", name=re.compile("상담 시간, 확인하고 정하기"))
     row.wait_for()
-    check_private()
+    # 판단 필요 상담은 긴급인지 정할 글로 세지 않고, 확인하고 시간을 정할 상담으로 센다
+    assert not summary.get_by_text("긴급인지 정하기", exact=False).count()
+    check_private(body.split("\n")[1], fake_supervisor.REASON)  # 받은함 목록에는 판단 이유를 일부러 보인다
     row.click()
+    page.wait_for_url("**" + inbox)
+    # 확인하기 전에는 확정 버튼 대신 확인할 까닭과 확인 버튼이 나온다.
+    page.get_by_text(f"시간을 확정하기 전에 확인할 것이 있어요. {REASON}", exact=False).wait_for()
+    assert not page.get_by_role("button", name="이 시간으로 확정").count()
+    check_private()
     capture("1-review")
     before = len(reads)
     with page.expect_response("**/staff/reviews/*/decisions") as decision:
-        page.get_by_role("button", name="검토 확인").click()
+        page.get_by_role("button", name="확인하고 계속").click()
     assert decision.value.status == 200
-    page.get_by_text("검토를 확인했어요", exact=True).wait_for()
+    page.get_by_text("확인했어요. 이어서 처리할 수 있어요.", exact=True).wait_for()
     assert len(reads) > before and "page=1&size=100" in reads
     assert len(writes) == 1
     method, path, payload = writes[0]
@@ -138,8 +132,7 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
     else:
         assert body not in str(store.state().agent_reviews[UUID(path.split("/")[-2])]["decisions"])
 
-    page.get_by_role("link", name="상담 이어서 보기").click()
-    page.wait_for_url("http://localhost" + inbox)
+    # 같은 글에서 바로 시간을 확정한다.
     page.get_by_role("radio").wait_for()
     confirm = page.get_by_role("button", name="이 시간으로 확정", exact=True)
     confirm.wait_for()
@@ -148,7 +141,7 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
     with page.expect_response("**/cards/*/bookings") as booked:
         confirm.click()
     assert booked.value.status == 200
-    page.get_by_text("상담 시간을 확정했어요. 상담 화면으로 갈게요", exact=True).wait_for()
+    page.get_by_text("상담 시간을 확정했어요", exact=True).wait_for()
     assert writes[1:] == [("POST", card_url + "/bookings", {"version": card["version"], "slot_id": slot["id"]})]
     result = client.get(url, headers=parent).json()
     assert result["request"]["status_label"] == "예약 확정"

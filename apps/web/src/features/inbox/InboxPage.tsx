@@ -1,3 +1,4 @@
+import { showText } from "@/domain/wording";
 import { useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { useCards, type TypeFilter } from "@/api/cards";
@@ -43,9 +44,8 @@ function weightOf(c: Card) {
 function Row({ c, active, to, role }: { c: Card; active: boolean; to: string; role: Exclude<Role, "parent"> }) {
   const w = weightOf(c);
   /* 제목은 한 번만 보여 준다. 접수 원문은 제목에 이미 담겨 있으면 다시 쓰지 않는다 */
-  const norm = (t: string) => t.replace(/[\s"'“”.…]/g, "");
   const head = c.risk === "urgent" ? (c.urgentReason ?? c.title) : c.title;
-  const showOriginal = !!c.original && !norm(c.original).startsWith(norm(c.title)) && !norm(c.title).startsWith(norm(c.original));
+  const showOriginal = showText(c.original, head);
   const flags: { t: string; tone: "action" | "answered" | "done" | "wait" | "urgent" }[] = [];
   if (c.risk === "urgent") flags.push({ t: "초안 없음", tone: "urgent" });
   if (c.risk === "judge") flags.push({ t: "분류 확인 필요", tone: "action" });

@@ -52,4 +52,4 @@ def test_reply_opens_after_director_instruction(web, client, seeded_db):
     with page.expect_response(lambda r: r.url.endswith("/decisions")) as sent:
         bar.get_by_role("button", name="보내기", exact=True).click()
     assert sent.value.status == 200
-    bar.get_by_text("보호자에게 보냈어요").wait_for()
+    page.get_by_text("보호자에게 보냈어요", exact=True).wait_for()

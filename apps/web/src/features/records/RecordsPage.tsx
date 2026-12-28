@@ -3,8 +3,6 @@ import { AGENT } from "@/domain/agentNames";
 import { useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useNotes } from "@/api/notes";
-import { useQueries } from "@tanstack/react-query";
-import { api } from "@/api/client";
 import { useCalendar } from "@/api/staff";
 import { useNextMeal } from "@/api/meals";
 import type { QuickGroup } from "./RecordSheet";
@@ -31,10 +29,10 @@ export function RecordsPage() {
   const cid = user?.classroom_ids[0];
   const date = todayKST();
   const kids = useChildren(cid);
-  const { records, addMany, edit, remove, query: recordsQ } = useRecords(cid, date);
+  const { records, common, addMany, edit, remove, query: recordsQ } = useRecords(cid, date);
   const notes = useNotes(cid, date);
   const nav = useNavigate();
-  const groups = useQuickGroups(cid, date, (kids.data ?? []).map((k) => k.display_name));
+  const groups = useQuickGroups(date, common);
   const toast = useToast();
   const requestedChild = useLocation().state?.childId;
   const [open, setOpen] = useState<string | null>(() => typeof requestedChild === "string" ? requestedChild : null);
@@ -106,28 +104,10 @@ export function RecordsPage() {
 }
 
 const PLAIN = /(밥|김치|국|우유|과일|물)$/;
-/** YYYY-MM-DD에서 n일 더하기(달력 날짜 기준) */
-const addDays = (d: string, n: number) => {
-  const t = new Date(`${d}T00:00:00Z`);
-  t.setUTCDate(t.getUTCDate() + n);
-  return t.toISOString().slice(0, 10);
-};
-/**
- * 빠른 기록 버튼(12/02 흐름 다듬기 2C). 위에 '오늘'(원 일정 행사·식단·시간대), 아래에 '자주 쓴 기록'(최근 7일 내 기록에서 많이 쓴 것).
- * 새 API 없이 원 일정 API·식단표 자료·기록 API(날짜별)를 읽는다. 지금 시간에 맞는 칩이 앞에 온다.
- */
-function useQuickGroups(cid: string | undefined, date: string, names: string[] = []): QuickGroup[] {
+/** 반 전체의 자유 글은 다른 아이의 빠른 기록으로 재사용하지 않아요. */
+function useQuickGroups(date: string, common: string[]): QuickGroup[] {
   const cal = useCalendar(date, date).data ?? [];
   const meal = useNextMeal(date).data;
-  const days = Array.from({ length: 7 }, (_, i) => addDays(date, -(i + 1)));
-  const past = useQueries({
-    queries: days.map((d) => ({
-      queryKey: ["records-raw", cid, d],
-      enabled: !!cid,
-      staleTime: 10 * 60_000,
-      queryFn: () => api<{ items: { body: string }[] }>(`/api/v1/classrooms/${cid}/records?date=${d}`).then((r) => r.items),
-    })),
-  });
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Seoul" }).format(new Date()));
   const events = cal.filter((e) => e.date <= date && (e.end_date ?? e.date) >= date).slice(0, 2).map((e) => `${e.title} 잘 참여함`);
   const lunch = meal?.today ? meal.lunch : undefined;
@@ -135,18 +115,10 @@ function useQuickGroups(cid: string | undefined, date: string, names: string[] =
   const food = lunch ? [...(dish ? [`${dish} 잘 먹음`] : []), "점심 다 먹음", "점심 반 남김"] : [];
   const afternoon = ["낮잠 푹 잠", "낮잠 짧음", ...(meal?.today && meal.snack ? ["간식 잘 먹음"] : [])];
   const today = hour < 11 ? [...events, ...food] : hour < 14 ? [...food, ...events] : [...afternoon, ...food, ...events];
-  const counts = new Map<string, number>();
-  past.forEach((q) => (q.data ?? []).forEach((r) => r.body.split(", ").forEach((t) => { const k = t.trim(); if (k && k.length <= 20) counts.set(k, (counts.get(k) ?? 0) + 1); })));
-  /* 반 전체 기록에서 오므로, 우리 반 아이 이름이 들어간 말은 다른 아이 시트에 추천하지 않는다(12/07 성주) */
-  const often = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((k) => !today.includes(k) && !names.some((n) => n && k.includes(n))).slice(0, 6);
-  const out: QuickGroup[] = [];
-  /* 근거 칩: 실제로 쓰인 것만 */
-  const todayItems = [...new Set(today)].slice(0, 5);
-  const usedAfternoon = hour >= 14 && todayItems.some((x) => afternoon.includes(x) && x !== "간식 잘 먹음");
-  const usedMeal = todayItems.some((x) => food.includes(x) || x === "간식 잘 먹음");
-  const usedEvent = todayItems.some((x) => events.includes(x));
-  const todaySources = [usedEvent && "원 일정", usedMeal && "식단표", usedAfternoon && "지금 시간"].filter(Boolean) as string[];
-  if (todayItems.length) out.push({ title: "오늘", items: todayItems, sources: todaySources });
-  if (often.length) out.push({ title: "자주 쓴 기록", items: often, sources: ["최근 7일 반 기록"] });
-  return out;
+  const groups: QuickGroup[] = [];
+  const items = [...new Set(today)].slice(0, 5);
+  if (items.length) groups.push({ title: "오늘", items });
+  const choices = common.filter((item) => !items.includes(item));
+  if (choices.length) groups.push({ title: "공통 기록", items: choices });
+  return groups;
 }
