@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
 import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type RequestDetail, reqTitle } from "@/api/requests";
 import { ApiError } from "@/api/client";
+import { RELATION_LABEL } from "@/api/account";
 import { carePatch, careSaved, type CareKey } from "./careEdit";
 import { ConsultSlots } from "./ConsultSlots";
 import { PrimaryButton } from "@/components/Dock";
@@ -27,7 +28,7 @@ const LABEL_STEP: Record<string, number> = {
   "투약 완료": 3, "인계 완료": 3, "완료": 3, "처리할 수 없는 요청이에요": 3, "취소함": 3, "상담 취소됨": 3,
 };
 /* 등록 보호자를 고르면 서버가 관계를 코드로 준다(mother·father·grandparent·other). 직접 적은 관계는 그대로 */
-const RELATION: Record<string, string> = { mother: "엄마", father: "아빠", grandparent: "조부모", other: "보호자" };
+const RELATION: Record<string, string> = RELATION_LABEL;
 const hm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 /** 받침이 있으면 '으로'(상담·민원·투약), 없으면 '로'(문의·귀가) */
 const ro = (word: string) => { const c = word.charCodeAt(word.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
