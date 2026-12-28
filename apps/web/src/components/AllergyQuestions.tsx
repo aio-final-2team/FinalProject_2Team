@@ -22,7 +22,7 @@ function Item({ q, value, onChange }: { q: MenuQuestion; value: Pick; onChange: 
       <label key={name} className="flex items-center gap-2" style={{ minHeight: 44 }}>
         <input type="checkbox" checked={value.names.includes(name)} onChange={e => onChange({ unknown: false,
           names: e.target.checked ? [...value.names, name] : value.names.filter(n => n !== name) })} />
-        <span className="min-w-0 flex-1 break-words">{name}
+        <span className="min-w-0 flex-1 break-words">{absent ? "들어가요" : name}
           <span className="block text-footnote text-ink2">{fmtDate(days[0].day)} {days[0].meal}{days.length > 1 && ` 외 ${days.length - 1}번`}{!absent && days[0].absent && ` · ${days[0].absent}가 안 적혀 있어요`}</span>
         </span>
         {q.suggested.includes(name) && <span className="shrink-0 rounded-full bg-tint text-footnote font-semibold text-accent-ink" style={{ padding: "2px 8px" }}>추천</span>}

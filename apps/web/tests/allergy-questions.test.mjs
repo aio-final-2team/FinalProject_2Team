@@ -15,7 +15,7 @@ const food = (name, absent = null) => ({ day: '2026-12-29', meal: '점심', name
 
 test('[TEST] 번호가 빠진 음식은 무슨 번호가 없는지 바로 알려 주고 물어요', () => {
   const ask = (...foods) => html([{ item: '난류', suggested: [], foods: foods.map(name => food(name, '난류 번호(①)')) }]);
-  assert.match(ask('메추리알장조림'), /메추리알장조림에 난류 번호\(①\)가 안 적혀 있어요\. ‘난류’ 들어가나요\?/);
+  assert.match(ask('메추리알장조림'), /메추리알장조림에 난류 번호\(①\)가 안 적혀 있어요\. ‘난류’ 들어가나요\?.*들어가요/);
   assert.equal(ask('메추리알장조림', '달걀말이').match(/ · 난류 번호\(①\)가 안 적혀 있어요/g).length, 2);
 });
 
