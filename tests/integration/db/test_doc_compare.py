@@ -300,8 +300,10 @@ def test_backfill_releases_held_documents_in_upload_order(db_client, seeded_db, 
     with seeded_db.begin() as conn:
         conn.execute(text("DELETE FROM agent_dispatch"))
         conn.execute(text("UPDATE documents SET status='conflict_pending' WHERE id=:id"), dict(id=second))
-    assert backfill(seed.ORG)["released"] == 1 and show(db_client, second)["status"] == "conflict_pending"
-    counts = backfill(seed.ORG, apply=True)
+    looked = backfill()  # 원마다 건수만 보고 아무것도 안 바꾼다
+    assert looked[seed.ORG]["released"] == 1 and looked[seed.ORG]["waiting"] == looked[seed.ORG]["total"]
+    assert show(db_client, second)["status"] == "conflict_pending" and not reader
+    counts = backfill(seed.ORG, apply=True)[seed.ORG]
     assert counts["done"] == counts["total"] and show(db_client, second)["status"] == "active"
     assert [c["other_document_id"] for c in show(db_client, second)["conflicts"]] == [first]
-    assert backfill(seed.ORG, apply=True)["existing"] == counts["total"]
+    assert backfill(seed.ORG, apply=True)[seed.ORG]["existing"] == counts["total"] and not backfill()[seed.ORG]["waiting"]
