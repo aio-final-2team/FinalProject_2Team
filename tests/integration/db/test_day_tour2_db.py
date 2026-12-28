@@ -63,9 +63,15 @@ def test_teacher_child_care_notice_and_feed(web, client, width):
     page.goto("http://localhost/teacher/notices")
     page.get_by_role("button", name="자료 올리기").click()
     body = "# [TEST] 12월 소풍 안내\n\n12월 30일(화)에 가까운 공원으로 소풍을 가요. 준비물은 도시락과 물병이에요.\n".encode()
-    page.get_by_label("글 파일 고르기").set_input_files({"name": "공지.md", "mimeType": "text/markdown", "buffer": body})
+    page.get_by_label("자료 파일 고르기").set_input_files({"name": "공지.md", "mimeType": "text/markdown", "buffer": body})
+    page.get_by_label("적용 시작일").fill("2026-12-28")
+    title = page.get_by_role("dialog").get_by_label("제목")
+    assert title.input_value() == "공지"  # 파일 이름으로 미리 채워요
+    title.fill("[TEST] 소풍 안내")
     page.get_by_role("dialog").get_by_role("button", name="올리기", exact=True).click()
     page.get_by_text("로 올렸어요").first.wait_for()
+    page.get_by_role("button", name="완료").click()
+    page.locator("a.li", has_text="[TEST] 소풍 안내").wait_for()
     # 4) 원 소식·전체·말투 기억이 열리는지
     for path in ("/teacher/feed", "/teacher/all", "/teacher/memory", "/teacher/calendar"):
         page.goto("http://localhost" + path)

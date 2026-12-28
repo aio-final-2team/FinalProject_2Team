@@ -1,10 +1,10 @@
 import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useAiAnswered, useRequest } from "@/api/requests";
 import { useCardsOf, useFollowups, useMyConsultation, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
-import { ACTION } from "./ReviewsV2";
+import { ACTION, STAYS } from "./ReviewsV2";
 import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionLabel } from "@/api/cards";
@@ -15,8 +15,11 @@ import { EvidenceChips, type Evidence } from "./media";
 import { Facts, OnCard, OnSay, Fail, LoadFail, Who } from "./OnState";
 import { hm, mdText } from "./when";
 import { useToast } from "@/components/Toast";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { REASON_LABEL, useRuleDecision } from "@/api/memory";
 import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type SheetKind } from "./ThreadActions";
+
+const ReplyPhotos = lazy(() => import("./ReplyPhotos"));
 
 /**
  * 받은함 글 한 건(v2). 데이터는 카드 상세 API 그대로(card.draft.text·check_result·evidence·messages·timeline).
@@ -27,7 +30,7 @@ import { MoreMenu, ReasonSheet, dayText, submitAction, type ActionBody, type She
  */
 type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; passed_over?: boolean; next_card_id?: string | null };
-  request: { id?: string; type: string; status?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
+  request: { id?: string; type: string; status?: string; child_id?: string | null; classroom_id?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
@@ -38,7 +41,7 @@ type Detail = {
   previous_request?: { id: string; type: string; body: string; created_at: string; cancellations: Cancellation[] } | null;
   /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다(고르지 않았으면 대면) */
   requested_mode?: "in_person" | "video" | null;
-  timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string } | null; created_at: string }[]; // API EventView
+  timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string; handoff_reason?: string } | null; created_at: string }[]; // API EventView
   rule?: { id: string; reason_code: string; rule_text: string; status: string } | null;
 };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
@@ -47,13 +50,19 @@ type Step = Detail["timeline"][number];
 /* created는 보호자 글이 온 때와 카드를 만든 때 둘 다 온다. 카드가 붙어 있으면 받은함에 올린 것이다 */
 /* 서버는 보호자가 상담 시간을 고른 것도, 선생님이 검토를 남긴 것도 checked로 적는다. 누가 했는지로 가른다 */
 const chose = (t: Step) => t.action === "checked" && t.actor_type === "user" && !t.detail?.review_action;
-const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? "AI가 선생님 확인을 부탁함" : t.action === "checked" && t.actor_type === "user" ? (chose(t) ? "보호자가 상담 시간을 고름" : "선생님이 검토를 남김") : t.action === "created" && t.card_id ? "받은함에 올림" : STEP[t.action] ?? actionLabel(t.action);
+/* 초안 검사는 checker가 남긴 것뿐이다(서버 진행 알림과 같은 기준). 시스템이 남긴 checked는 넘김, 처리 기록이라 검사라고 쓰지 않는다 */
+const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? "AI가 선생님 확인을 부탁함" : t.action === "checked" && t.actor_type === "user" ? (chose(t) ? "보호자가 상담 시간을 고름" : "선생님이 검토를 남김") : t.action === "checked" && t.agent_name !== "checker" ? (t.detail?.handoff_reason ? "선생님 확인으로 넘김" : "처리 기록") : t.action === "created" && t.card_id ? "받은함에 올림" : STEP[t.action] ?? actionLabel(t.action);
 /** 답장 칸은 글 길이만큼 늘어난다(스크롤 대신 전부 보이게) */
 const CHECK_DRAFT = "답장 초안을 확인하고 보내 주세요";
 const sentDone0 = (st: string) => ["approved", "sent", "sent_or_booked", "done", "completed"].includes(st);
 const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };
 /* 12/24 QA: 어제 글인데 "08:40"만 나왔다. 오늘이 아니면 날짜를 붙인다 */
 const kstDay = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+/* 사진 화면에 다녀올 동안만 고쳐 쓴 답장을 맡긴다. 어느 글이든 열면 비워서 다른 글이나 나중으로 넘어가지 않는다 */
+const KEPT = "yc.v2.reply-edit.";
+const keepEdit = (id: string, text: string) => { try { sessionStorage.setItem(KEPT + id, text); } catch { /* 저장이 막히면 AI 초안부터 다시 쓴다 */ } };
+const keptEdit = (id: string) => { try { return sessionStorage.getItem(KEPT + id); } catch { return null; } };
+const dropEdits = () => { try { Object.keys(sessionStorage).filter((k) => k.startsWith(KEPT)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* 맡긴 글이 없다 */ } };
 const when = (iso?: string) => {
   const t = iso ? Date.parse(iso) : NaN;
   if (Number.isNaN(t)) return "";
@@ -159,7 +168,8 @@ export default function ThreadV2() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["v2-card", cardId], queryFn: () => api<Detail>(`/api/v1/cards/${cardId}`) });
-  const [edit, setEdit] = useState<string | null>(null);
+  const [edit, setEdit] = useState(() => keptEdit(cardId));
+  useEffect(dropEdits, []);
   const [sent, setSent] = useState(false);
   const toast = useToast();
   const [sendError, setSendError] = useState("");
@@ -168,6 +178,9 @@ export default function ThreadV2() {
   const [typing, setTyping] = useState(false);
   /* 12/23 상태별 행동: 이유 시트 */
   const [sheet, setSheet] = useState<SheetKind | null>(null);
+  /* 답장하면서 앨범에 사진 보내기: 고르는 시트와, 이 글에서 앨범으로 보낸 장수 */
+  const [photos, setPhotos] = useState(false);
+  const [album, setAlbum] = useState({ card: "", n: 0 });
   /* 아래 입력창 높이만큼 대화 아래 여백을 둔다(입력창이 글 길이로 늘어남) */
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(120);
@@ -181,7 +194,7 @@ export default function ThreadV2() {
   const d = q.data;
   const choosing = !!d?.parent_choices?.length;
   const reviews = useReviewList(choosing || (d?.card.kind === "reply_draft" && d.timeline.some((t) => t.action === "held")) ? undefined : false); /* AI가 멈춘 적이 있는 답장은 그 까닭과 다시 점검 길을 보인다 */
-  const { decide } = useStaffReviews();
+  const { list: reviewList, decide } = useStaffReviews();
   const mine = useMyConsultation(choosing ? cardId : undefined, d?.card.version);
   const review = reviews.data?.find((r) => r.target.card_id === cardId);
   const mixed = useFollowups().byCard.get(cardId) ?? []; /* 이 글에 섞인 다른 부탁(12/28 성주: 한 글에서 끝낸다) */
@@ -284,7 +297,12 @@ export default function ThreadV2() {
   const check = (r: StaffReview, action: ReviewAction, ok = ACTION[action].done) => {
     setSendError("");
     decide.mutate({ id: r.id, version: r.version, action, consultCard: cardId }, {
-      onSuccess: () => { toast({ kind: "ok", title: ok }); refresh(); },
+      onSuccess: async () => {
+        /* 확인으로 풀리지 않은 일은 목록에 남는다. 다시 읽은 목록을 보고 말한다 */
+        const again = ok === ACTION.confirm.done ? await reviewList.refetch() : undefined;
+        toast({ kind: "ok", title: again?.isSuccess && again.data.some((x) => x.id === r.id) ? STAYS : ok });
+        refresh();
+      },
       onError: (error) => failed(error, "처리하지 못했어요. 다시 눌러 주세요."),
     });
   };
@@ -546,6 +564,12 @@ export default function ThreadV2() {
           <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy || reviews.isLoading || mine.isLoading} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
         ) : (
           /* 12/22: 답장은 메신저처럼 아래 입력창에서. AI 초안이 미리 채워져 있고 바로 고쳐 보낸다 */
+          <>
+          {SHOW_OPTIONAL_FEATURES && d.request?.child_id && d.request.classroom_id && <div className="row" style={{ gap: 10 }}>
+            <button type="button" className="btn gray sm" style={{ flex: "none" }} onClick={() => setPhotos(true)}>사진 골라 앨범에 보내기</button>
+            {album.card === cardId && <p className="fn num f1" role="status">사진 {album.n}장을 앨범에 보냈어요. 답장은 아직 보내지 않았어요</p>}
+            {photos && <Suspense fallback={null}><ReplyPhotos cls={d.request.classroom_id} child={d.request.child_id} childName={child} onClose={() => setPhotos(false)} onLeave={() => { if (changed) keepEdit(cardId, draft); }} onSent={(n) => { setPhotos(false); setAlbum({ card: cardId, n }); }} /></Suspense>}
+          </div>}
           <div className={`composer${typing ? " on" : ""}`}>
             {originalDraft && <div className="row" style={{ gap: 8, marginBottom: 4 }}>
               {originalDraft && <span className="chip ai">{changed ? "AI 초안 · 고침" : "AI 초안"}</span>}
@@ -570,6 +594,7 @@ export default function ThreadV2() {
               : <button type="button" className={`b1 send${draft.trim() ? "" : " off"}`} disabled={!draft.trim() || busy} onMouseDown={(e) => e.preventDefault()} onClick={send}>{busy ? "보내는 중" : "보내기"}</button>}
             </div>
           </div>
+          </>
         )}
         {sendError && <Fail>{sendError}</Fail>}
       </div>

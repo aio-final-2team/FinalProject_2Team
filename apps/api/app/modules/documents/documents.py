@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.core.db import transaction
 from app.core.schedule import KST
+from app.modules.documents.public_title import public_title
 
 
 def store_public(connection, org_id, doc_type, title, source_url, fetched_at, location, text_body,
@@ -75,10 +76,10 @@ def _parent_documents(user, page, size, sort):
                    WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id) AND dc.classroom_id = ANY(CAST(:classes AS uuid[]))))"""
     values = {"org": user.org_id, "types": list(PARENT_DOC_TYPES), "classes": list(_classes(user)),
               "limit": size, "offset": (page-1)*size}
-    return _page(conditions, values, page, size, sort)
+    return _page(conditions, values, page, size, sort, parent=True)
 
 
-def _page(conditions, values, page, size, sort):
+def _page(conditions, values, page, size, sort, *, parent=False):
     direction = "DESC" if sort.startswith("-") else "ASC"
     with transaction() as connection:
         total = connection.scalar(text("SELECT count(*)" + conditions), values)
@@ -96,10 +97,12 @@ def _page(conditions, values, page, size, sort):
                                   values).mappings().all()
     items = []
     for row in rows:
-        item = {key: row[key] for key in ("id", "title", "doc_type", "visibility", "classroom_ids",
+        item = {key: row[key] for key in ("id", "title", "display_title", "doc_type", "visibility", "classroom_ids",
                 "effective_from", "effective_to", "status", "ingest_status", "supersedes_id", "chunk_count")}
         # DDL에서 비울 수 있는 적용일은 읽기 계약의 date에 맞춰 생성일을 기본값으로 써요.
         item["effective_from"] = row["effective_from"] or row["created_at"].astimezone(KST).date()
+        if parent:  # 상세(view)와 같이 파일 이름을 보이지 않아요
+            item["title"] = public_title(row["doc_type"], item["effective_from"])
         item["conflicts"] = []
         error = row["job_error"]
         item["error"] = ({key: error[key] for key in ("code", "message")}
@@ -109,4 +112,4 @@ def _page(conditions, values, page, size, sort):
 
 
 # 자료 올리기·상세(T20, 영민): 라우트가 backend.documents.upload·view·in_scope로 불러요
-from app.modules.documents.ingest import in_scope, upload, view  # noqa: E402,F401
+from app.modules.documents.ingest import in_scope, rename, upload, view  # noqa: E402,F401

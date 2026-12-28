@@ -9,6 +9,7 @@ import { Back, Chev, Pill } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
+import { docKind, docTitle } from "@/domain/docTitle";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
 import { calendarQuery, useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
@@ -297,7 +298,7 @@ function AddEvent({ date, canClose }: { date: string; canClose: boolean }) {
       <section className="card" style={{ gap: 8 }}>
         <select className="field" style={FIELD} aria-label="일정이 나온 자료" value={doc} onChange={(e) => setDoc(e.target.value)}>
           <option value="">일정이 나온 자료를 골라 주세요</option>
-          {docs.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+          {docs.map((d) => <option key={d.id} value={d.id}>{docTitle(d)}</option>)}
         </select>
         <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="예: 눈썰매 체험" value={title} onChange={(e) => setTitle(e.target.value)} />
         {canClose && <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>}
@@ -609,7 +610,6 @@ export function NoticesV2() {
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const held = list.filter((d) => d.status === "conflict_pending");
   const shown = list.filter((d) => d.status === "active" && (kind === "all" || d.doc_type === kind));
-  const from = (d: { effective_from: string }) => `${dayLong(d.effective_from).replace(/ \S+요일$/, "")}부터`;
   return (
     <>
       <Head title={director ? "올린 자료" : "가정통신문"} {...(director && { back: "현황", to: "/director/overview" })} right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
@@ -617,7 +617,7 @@ export function NoticesV2() {
         {held.length > 0 && (
           <Group title="게시 보류">
             <section className="card flush"><div className="list">
-              {held.map((d) => <Row key={d.id} t={d.title} m={`${DOC_TYPE_LABEL[d.doc_type]} · ${from(d)}`} to={`/${role}/class/${d.id}?from=notices`} />)}
+              {held.map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
             </div></section>
           </Group>
         )}
@@ -629,7 +629,7 @@ export function NoticesV2() {
           return rows.length ? (
             <Group key={key} title={label}>
               <section className="card flush"><div className="list">
-                {(open ? rows : rows.slice(0, 3)).map((d) => <Row key={d.id} t={d.title} m={`${kind === "all" ? `${DOC_TYPE_LABEL[d.doc_type]} · ` : ""}${from(d)}`} to={`/${role}/class/${d.id}?from=notices`} />)}
+                {(open ? rows : rows.slice(0, 3)).map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
                 {!open && rows.length > 3 && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--blue)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore((v) => [...v, key])}>{rows.length - 3}개 더 보기</button>}
               </div></section>
             </Group>

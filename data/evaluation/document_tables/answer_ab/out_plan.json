@@ -1,0 +1,290 @@
+[
+ {
+  "key": "plan",
+  "question": "목요일 준비물이 뭐예요?",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   [
+    "운동화"
+   ],
+   [
+    "물병"
+   ]
+  ],
+  "text": "목요일 준비물은 운동화와 물병이에요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "수요일 오전에는 뭐 해요?",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   [
+    "눈사람"
+   ]
+  ],
+  "text": "수요일 오전에는 바깥 놀이로 눈사람 만들기를 해요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "1월 7일 오후에는 무슨 활동을 해요?",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   [
+    "숲"
+   ]
+  ],
+  "text": "1월 7일 오후에는 숲 체험(뒷산 산책길)을 해요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "수요일 오전에는 뭐 해요?",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   [
+    "눈사람"
+   ]
+  ],
+  "text": "자료에서 확인되지 않아 선생님 확인이 필요해요.",
+  "right": false,
+  "error": null,
+  "no_evidence": true
+ },
+ {
+  "key": "plan",
+  "question": "목요일 준비물이 뭐예요?",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   [
+    "운동화"
+   ],
+   [
+    "물병"
+   ]
+  ],
+  "text": "목요일 준비물은 장갑, 운동화, 물병입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "목요일 준비물이 뭐예요?",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   [
+    "운동화"
+   ],
+   [
+    "물병"
+   ]
+  ],
+  "text": "자료에서 확인되지 않아 선생님 확인이 필요해요.",
+  "right": false,
+  "error": null,
+  "no_evidence": true
+ },
+ {
+  "key": "plan",
+  "question": "목요일 준비물이 뭐예요?",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   [
+    "운동화"
+   ],
+   [
+    "물병"
+   ]
+  ],
+  "text": "목요일 준비물은 운동화와 물병이에요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "1월 7일 오후에는 무슨 활동을 해요?",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   [
+    "숲"
+   ]
+  ],
+  "text": "1월 7일 오후에는 반에서 평소대로 놀이해요.",
+  "right": false,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "수요일 오전에는 뭐 해요?",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   [
+    "눈사람"
+   ]
+  ],
+  "text": "수요일 오전에는 바깥 놀이로 눈사람 만들기를 해요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "수요일 오전에는 뭐 해요?",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   [
+    "눈사람"
+   ]
+  ],
+  "text": "수요일 오전에는 생일잔치가 있어요.",
+  "right": false,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "1월 7일 오후에는 무슨 활동을 해요?",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   [
+    "숲"
+   ]
+  ],
+  "text": "1월 7일 오후에는 숲 체험(뒷산 산책길)을 해요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "목요일 준비물이 뭐예요?",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   [
+    "운동화"
+   ],
+   [
+    "물병"
+   ]
+  ],
+  "text": "자료에서 확인되지 않아 선생님 확인이 필요해요.",
+  "right": false,
+  "error": null,
+  "no_evidence": true
+ },
+ {
+  "key": "plan",
+  "question": "목요일 준비물이 뭐예요?",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   [
+    "운동화"
+   ],
+   [
+    "물병"
+   ]
+  ],
+  "text": "목요일 준비물은 운동화와 물병이에요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "1월 7일 오후에는 무슨 활동을 해요?",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   [
+    "숲"
+   ]
+  ],
+  "text": "1월 7일 오후에는 숲체험(뒷산 산책길)을 해요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "1월 7일 오후에는 무슨 활동을 해요?",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   [
+    "숲"
+   ]
+  ],
+  "text": "1월 7일 오후에는 숲 체험(뒷산 산책길)을 해요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "수요일 오전에는 뭐 해요?",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   [
+    "눈사람"
+   ]
+  ],
+  "text": "수요일(1/6) 오전에는 바깥 놀이로 눈사람 만들기를 해요. 준비물은 장갑이에요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "plan",
+  "question": "수요일 오전에는 뭐 해요?",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   [
+    "눈사람"
+   ]
+  ],
+  "text": "자료에서 확인되지 않아 선생님 확인이 필요해요.",
+  "right": false,
+  "error": null,
+  "no_evidence": true
+ },
+ {
+  "key": "plan",
+  "question": "1월 7일 오후에는 무슨 활동을 해요?",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   [
+    "숲"
+   ]
+  ],
+  "text": "1월 7일 오후에는 별도 활동이 적혀 있지 않아, 반에서 평소대로 놀이해요.",
+  "right": false,
+  "error": null,
+  "no_evidence": false
+ }
+]
