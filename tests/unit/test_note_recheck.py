@@ -1,8 +1,12 @@
 """[TEST] 다시 묻기: 번호마다 예·아니요·모름을 빠짐없이 받고, 이름과 겹치는 글자는 가려 보내요. 모델은 가짜예요."""
 
+import json
+from types import SimpleNamespace
+
 import pytest
 
 from agents import note_recheck
+from agents.ask import About, Door
 from agents.llm import ModelError
 
 
@@ -44,6 +48,21 @@ def test_broken_answer_is_asked_once_more_then_fails(bad):
     assert answers == [False, False] and len(sent) == 2
     with pytest.raises(ModelError):
         judge(bad)
+
+
+def test_answer_that_is_not_json_is_asked_once_more_through_the_real_door(monkeypatch):
+    """모델 이음매가 아니라 바깥 통신만 가짜예요. JSON이 아닌 답을 받은 자리에서 다시 묻기까지 이어지는지 봐요."""
+    texts, sent = ["[TEST] JSON이 아닌 글", json.dumps(rows(False))], []
+
+    def create(**request):
+        sent.append(request)
+        return SimpleNamespace(usage=None, choices=[SimpleNamespace(message=SimpleNamespace(content=texts[len(sent) - 1]))])
+
+    monkeypatch.setattr("openai.OpenAI", lambda **_: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))))
+    door = Door("알림장 검사", About(("하늘",), ("가온",)))
+    assert note_recheck.judge("other_child", ["[가림1]이 맑아요"], {"child": "가온"},
+                              lambda system, data: door.json(system, json.dumps(data, ensure_ascii=False))) == [False]
+    assert len(sent) == 2
 
 
 def test_transport_failure_is_not_asked_again():
