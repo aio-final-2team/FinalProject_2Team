@@ -4,7 +4,7 @@ import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
-import { dateLabel, todayKST } from "@/domain/notes";
+import { dateLabel } from "@/domain/notes";
 
 const TYPES = ["notice", "menu", "schedule", "policy"] as const;
 
@@ -22,7 +22,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
   const [file, setFile] = useState<File | null>(null);
   const [type, setType] = useState<(typeof TYPES)[number]>("notice");
   const [vis, setVis] = useState("all");
-  const [from, setFrom] = useState(todayKST());
+  const [from, setFrom] = useState("");
   const [err, setErr] = useState("");
   const [held, setHeld] = useState<Doc | null>(null);
 
@@ -97,6 +97,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
         <span className="text-footnote font-semibold">적용 시작일</span>
         <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-12 rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
       </label>
+      {!from && <p className="text-footnote text-ink2">언제부터 쓸 자료인지 골라 주세요</p>}
       {err && <p role="alert" className="text-footnote font-medium text-danger">{err}</p>}
       <div className="grid grid-cols-[1fr_2fr] gap-2">
         <SubButton tone="gray" className="h-[52px]" onClick={close}>닫기</SubButton>

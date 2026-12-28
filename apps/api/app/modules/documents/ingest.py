@@ -74,9 +74,13 @@ def in_scope(user, document_id):
     return scope._checked(user, row, allowed, "document", document_id)
 
 
-def view(row, *, include_chunks=False) -> dict:
+def view(row, *, include_chunks=False, parent=False) -> dict:
     item = {key: row[key] for key in FIELDS}
     item["effective_from"] = row["effective_from"] or row["created_at"].astimezone(KST).date()
+    if parent:
+        from .public_title import public_title
+
+        item["title"] = public_title(row["doc_type"], item["effective_from"])
     item["classroom_ids"] = list(row["classroom_ids"] or [])
     item["conflicts"] = (row["job_check"] or {}).get("conflicts", [])
     error = row["job_error"]

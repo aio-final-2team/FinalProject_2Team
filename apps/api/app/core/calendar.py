@@ -88,6 +88,10 @@ def items(user, documents, start, end, events=()):
     쉬는 날(closed_days)은 원 전체의 확인된 쉬는 날로 정해요."""
     classes = _classes(user)
     mine = [e for e in events if _sees(user, e, classes)]
+    if user.role == "parent":
+        from app.modules.documents.public_title import public_title
+
+        mine = [e | {"document_title": public_title(e.get("doc_type", ""), e.get("effective_from"))} for e in mine]
     confirmed = [confirmed_item(e) for e in mine if e["date"] <= end and (e["end_date"] or e["date"]) >= start]
     found = []
     for doc in documents if user.role != "parent" else ():
