@@ -30,7 +30,7 @@ const own = (i: CardItem) => ownWork[i.kind ?? ""];
 const href = (i: CardItem) => own(i)?.to(i.id) ?? `/teacher/inbox/${i.id}`;
 const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
 /* 목록 줄은 누구, 종류, 제목만(12/28 성주: 받은 시각까지 있어 글이 많다). 받은 시각은 글을 열면 제목 아래에 있다 */
-type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
+type CardList = { items: CardItem[]; total: number };
 const cardPages = async (client: QueryClient, filter: string, pages: number, size: number): Promise<CardList> => {
   const path = `/api/v1/cards?filter=${filter}&size=${size}`;
   const load = (page: number) => client.fetchQuery({ queryKey: ["v2-inbox", filter, "page", size, page], queryFn: () => api<CardList>(`${path}&page=${page}`), staleTime: 30_000 });
@@ -83,7 +83,6 @@ export default function InboxV2() {
   ] });
   /* 원장님께 올린 글(director_report)은 원장님이 정한다 — 글 화면(ThreadV2 judge)과 같은 기준. 서버도 선생님의 재분류를 막는다(403).
      같은 글이 대기 중 탭에 "원장 확인 중"으로 이미 있으므로 선생님 차례(먼저 정할 글·숫자)에서는 뺀다 */
-  const asked = (side[0].data?.items ?? []).filter((i) => i.kind === "director_report").length;
   const judges = tab === "needs_review" ? (side[0].data?.items ?? []).filter((i) => i.kind !== "director_report") : [];
   const allHolds = tab === "in_progress" ? side[1].data?.items ?? [] : [];
   const moreJudges = tab === "needs_review" && (side[0].data?.items.length ?? 0) < (side[0].data?.total ?? 0);
@@ -104,7 +103,14 @@ export default function InboxV2() {
   const replies = useQuery({ queryKey: ["v2-inbox", "replies"], queryFn: () => cardPages(qc, "needs_review&kind=reply_draft", 100, 100), enabled: !ai && tab === "needs_review" && waits.size > 0 });
   const answers = tab === "needs_review" ? (replies.data?.items ?? []).filter((i) => waits.has(i.id) && !i.is_urgent) : [];
   /* 반 알림장 확인은 알림장에서만 한다(12/28 성주). 목록과 숫자에서 같이 뺀다 */
-  const batches = useQueries({ queries: (["needs_review", "in_progress"] as const).map((k) => ({ queryKey: ["v2-inbox", "note-batches", k], queryFn: () => api<{ total: number }>(`/api/v1/cards?filter=${k}&kind=daily_note&size=1`), enabled: !ai })) });
+  const lists = useQueries({ queries: (["needs_review", "in_progress"] as const).map((k) => ({ queryKey: ["v2-inbox", "all", k], queryFn: () => cardPages(qc, k, 100, 100), enabled: !ai })) });
+  /* 탭 숫자. 따로 읽은 수끼리 빼면 한쪽만 먼저 바뀌었을 때 음수가 된다. 목록마다 뺄 글을 걸러 내고 센다 */
+  const tabCount = (k: "needs_review" | "in_progress") => {
+    const wait = k === "in_progress", left = new Set(mixed.left.map((c) => c.id));
+    const list = lists[wait ? 1 : 0].data?.items ?? [], more = side[wait ? 1 : 0].data;
+    return list.filter((c) => c.kind !== "daily_note" && !(wait && left.has(c.id))).length
+      + (more?.total ?? 0) - (more?.items ?? []).filter((c) => (wait ? left.has(c.id) : c.kind === "director_report")).length + (wait ? 0 : left.size);
+  };
   const holds = allHolds.filter((i) => !elsewhere.has(i.id));
   const [leaving, setLeaving] = useState<string[]>([]);
   const [urgentFor, setUrgentFor] = useState<CardItem | null>(null);
@@ -138,7 +144,6 @@ export default function InboxV2() {
   /* 12/22: 아이별 묶음 대신 탭 하나를 한 묶음으로(선생님 차례 · 기다리는 중 · 끝남), 서버 순서 유지 */
   const rest = tab === "done" ? items : items.filter((i) => !i.is_urgent);
     const total = q.data?.total ?? 0;
-  const counts = q.data?.counts;
   return (
     <>
       <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 글</p></div></header>
@@ -146,9 +151,7 @@ export default function InboxV2() {
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { if (tab !== t.k) { setTab(t.k); setPages(1); } }}>
             {t.label}{(() => {
-              const sc = (side[t.k === "needs_review" ? 0 : 1].data?.total ?? 0) - (t.k === "needs_review" ? asked : 0);
-              const n = t.k === "done" ? 0 : (counts?.[t.k] ?? 0) + sc - (batches[t.k === "needs_review" ? 0 : 1].data?.total ?? 0)
-                + (t.k === "needs_review" ? mixed.left.length : -mixed.left.filter((c) => c.filter !== "done").length);
+              const n = t.k === "done" ? 0 : tabCount(t.k);
               return n ? <b className="num">{n}</b> : null;
             })()}
           </button>

@@ -164,3 +164,24 @@ def test_inbox_badge_is_never_negative(day):
     menu = page.get_by_role("navigation", name="주 메뉴")
     menu.get_by_role("link", name="알림장").get_by_text("1", exact=True).wait_for()  # 반 알림장 수를 읽었다
     assert menu.get_by_role("link", name="받은함").inner_text().strip() == "받은함"
+
+
+def test_inbox_tab_counts_are_never_negative(day):
+    """반 알림장이나 이어 갈 글이 목록보다 먼저 새로 읽혀도 받은함 위쪽 탭 숫자가 음수가 되지 않는다."""
+    page, open_page, _ = day
+    review = dict(id=str(uuid4()), version=1, kind="reply_draft", reason="[TEST]", allowed_actions=["create_followup"],
+                  target=dict(work_type="consultation", source_kind="request", source_id=str(uuid4()), card_id=None))
+    letter = dict(id=str(uuid4()), kind="reply_draft", request_id=review["target"]["source_id"], request_type="inquiry", title="[TEST] 문의")
+
+    def cards(route):
+        url = route.request.url
+        moved = "filter=in_progress&page=1&size=100" in url  # 이어 갈 글을 찾는 읽기만 새 자료를 받는다
+        route.fulfill(json=dict(items=[letter] if moved else [], total=int(moved or "kind=daily_note" in url), page=1, size=100, counts={}))
+
+    page.route("http://localhost/api/v1/cards?*", cards)
+    page.route("**/staff/reviews?*", lambda r: r.fulfill(json=dict(items=[review], total=1, page=1, size=100)))
+    open_page("teacher", "/teacher/inbox")
+    tabs = page.get_by_role("tablist", name="받은함 상태").get_by_role("tab")
+    page.get_by_text("상담 이어 가기").wait_for()  # 이어 갈 글을 읽었다
+    page.wait_for_load_state("networkidle")
+    assert tabs.all_inner_texts() == ["선생님 차례\n1", "대기 중", "끝남"]
