@@ -30,7 +30,7 @@ from app.core.note_activities import activity_evidence
 from app.core.schedule import KST, next_school_day
 from app.modules.cards import commands as card_commands
 from app.modules.daily_notes import audit, menu_allergy, review
-from app.modules.documents.menu_book import note_menu
+from app.modules.documents.ports import note_menu
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox

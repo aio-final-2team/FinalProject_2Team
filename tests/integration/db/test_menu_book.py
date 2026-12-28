@@ -11,6 +11,7 @@ from app.core.auth import issue_token
 from app.maintenance.menu_book import backfill
 from app.mock import seed
 from app.modules.documents import answer, menu_book, menu_jobs, menu_check
+from app.modules.orchestration import store
 from app.modules.orchestration.entry import run_dispatch
 
 BASE = "/api/v1"
@@ -90,7 +91,7 @@ def test_backfill_ignores_non_menu_and_never_repeats(db_client, seeded_db, sched
     with seeded_db.begin() as conn:
         assert not menu_book.overview(conn, seed.ORG, MON)["documents"]
         assert menu_book.overview(conn, seed.ORG, date(2026, 12, 11))["missing"]
-        assert not menu_jobs.enqueue(conn, seed.ORG, seed.NOTICE)
+        assert not store.enqueue_menu(conn, seed.ORG, seed.NOTICE)
 
 
 def test_timeout_becomes_one_unread_task(db_client, seeded_db, scheduled, monkeypatch):
@@ -98,7 +99,7 @@ def test_timeout_becomes_one_unread_task(db_client, seeded_db, scheduled, monkey
         raise TimeoutError()
     monkeypatch.setattr(menu_check, "extract", timeout)
     with seeded_db.begin() as conn:
-        key = menu_jobs.enqueue(conn, seed.ORG, seed.MENU)
+        key = store.enqueue_menu(conn, seed.ORG, seed.MENU)
     run_dispatch(key)
     run_dispatch(key)
     with seeded_db.begin() as conn:

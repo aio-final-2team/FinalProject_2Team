@@ -12,8 +12,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.core.config import settings
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import school_day
-from app.modules.documents import menu_book
-from app.modules.documents.calendar import closed_spans
+from app.modules.documents import ports as documents
 
 log = logging.getLogger(__name__)
 LOOKUP_ERROR = "식단과 알레르기 품목을 직접 확인해 주세요."
@@ -35,12 +34,12 @@ def snapshot(conn, entry, children):
     org, day = entry["org_id"], entry["note_date"]
     try:
         with conn.begin_nested():
-            if not school_day(day, closed_spans(conn, org)):
+            if not school_day(day, documents.closed_spans(conn, org)):
                 return {}
             notes = {c: rows for c in children if (rows := _items(conn, org, c, entry["author_id"]))}
             if not notes:
                 return {}
-            meals, missing = menu_book.select_day(menu_book.fetch(conn, org, entry["classroom_id"], day, day), day)
+            meals, missing = documents.day_meals(conn, org, entry["classroom_id"], day)
             names = conn.scalars(text("""
                 SELECT display_name FROM children WHERE org_id=:org UNION SELECT name FROM classrooms WHERE org_id=:org
             """), dict(org=org)).all()

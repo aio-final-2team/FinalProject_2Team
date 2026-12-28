@@ -2,13 +2,14 @@
 
 import json
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from app.core.request_id import active_trace_id
 from app.modules.cards import audit as review_audit
 from app.modules.orchestration import flow_audit
 from app.modules.orchestration.flow_audit import summarize as summarize
@@ -61,6 +62,17 @@ def enqueue(conn: Connection, org_id: UUID, incident: Incident) -> UUID:
     if dispatch_id is None:
         raise ValueError("다른 입력에 쓰인 사건과 판이에요")
     return dispatch_id
+
+
+def enqueue_menu(conn: Connection, org_id: UUID, document_id: UUID) -> UUID | None:
+    """자료 한 판의 식단 읽기 한 건. 판은 안 바뀌어서 그 ID가 곧 사건이고, 이미 등록했으면 None이다. 반·아이·담임이 없다."""
+    kind, key = "menu_read", uuid5(document_id, "menu_read")
+    return conn.scalar(text("""
+        INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,trace_id)
+        VALUES (:org,:key,1,1,:kind,:role,:kind,:doc,:trace)
+        ON CONFLICT (org_id,incident_id,input_version,seq,work_type) DO NOTHING RETURNING id
+    """), dict(org=org_id, key=key, kind=kind, role=ROUTES[kind], doc=str(document_id),
+               trace=active_trace_id.get() or str(key)))
 
 
 def reopen_dispatch(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
