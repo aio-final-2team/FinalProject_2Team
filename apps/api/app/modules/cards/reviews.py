@@ -14,6 +14,7 @@ from app.core.errors import ApiError
 from app.modules.cards import ports
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft
+from app.modules.requests import events
 
 
 def reviews(conn: Connection, org_id: UUID, dispatch_id: UUID) -> list[dict]:
@@ -57,6 +58,22 @@ def _target(conn, org_id, dispatch_id):
     return item, req
 
 
+def close_ask(conn: Connection, req: dict, dispatch_id: UUID, why: str) -> None:
+    """보호자가 새 글에서 거두었거나(withdrawn) 바꾼(changed) 부탁을 담임 목록에서 닫는다. 그 사이 담임이 이어 갔으면 그대로 둔다.
+
+    접수는 호출자가 먼저 잠근다. '이어 가기'도 접수부터 잠그므로 둘 중 하나만 된다."""
+    org_id = req["org_id"]
+    item = ports.dispatch(conn, org_id, dispatch_id, lock=True)
+    if item["followup_request_id"] or not store.is_ask(conn, org_id, dispatch_id, still_open=True):
+        return
+    if conn.execute(text("""
+        UPDATE agent_reviews SET status='rejected',version=version+1,updated_at=clock_timestamp()
+        WHERE org_id=:org AND dispatch_id=:id AND kind<>'director_report' AND status IN ('pending','unassigned')
+    """), dict(org=org_id, id=dispatch_id)).rowcount:
+        events.record(conn, req, "checked", actor_type="agent", agent_name="supervisor",
+                      dispatch_id=str(dispatch_id), ask_closed=why)
+
+
 def _references(conn, item, draft, child):
     if draft.kind not in WRITE_KINDS[item["work_type"]] and draft.kind != "director_report":
         raise ApiError(409, "INVALID_TRANSITION")
@@ -88,7 +105,7 @@ def reserve(conn, org_id, dispatch_id, draft):
     assignee = item["teacher_id"]
     question = req and item["work_type"] == req["type"] == "consultation" and (
         draft.kind == "needs_info" or (draft.kind == "consult_slots" and draft.purpose == "manual")
-    ) and not store.later_consult(conn, org_id, dispatch_id)
+    ) and not store.is_ask(conn, org_id, dispatch_id)
     if question:
         assignee = req["assignee_id"]
     elif (req and req["type"] in ("inquiry", "complaint") and item["work_type"] == req["type"]
@@ -185,7 +202,7 @@ def save_review(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDr
             link(conn, org_id, row, card)
         elif req and not row["card_id"] and (
             (draft.kind == "needs_info" and item["work_type"] == req["type"] == "consultation"
-             and not store.later_consult(conn, org_id, dispatch_id))
+             and not store.is_ask(conn, org_id, dispatch_id))
             or (draft.kind == "director_report" and draft.purpose == "human" and row["assignee_id"])
         ):
             from app.modules.cards.commands import _create

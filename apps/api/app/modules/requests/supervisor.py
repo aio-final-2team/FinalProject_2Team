@@ -480,6 +480,70 @@ def open_text(body):
     return _parent_only(body)[max(body.unread, dialogue_window(masked)[0]):]
 
 
+# 앞 글의 부탁은 담임이 이어 가기 전까지 목록에 남는다. 닫아도 되는지는 뜻을 읽어야 알 수 있어 AI에게만 묻는다.
+OPEN_ASKS_RULE = """
+open_asks는 앞 글에서 보호자가 부탁했고 선생님이 아직 이어 가지 않은 일이다. 새 글(open_text가 있으면 open_text, 없으면 마지막 보호자 글)이 이 부탁을 어떻게 했는지 최상위 두 칸에 no 목록으로 적는다.
+withdrawn에는 보호자가 새 글에서 그 부탁 자체를 거둔 것만 적는다. changed에는 보호자가 새 글에서 그 부탁을 다른 때나 방법으로 고쳐 다시 부탁한 것만 적고, 고친 부탁은 items에도 나눈다.
+withdrawn과 changed는 반드시 최상위 이름 붙은 칸으로 내며, 각 값은 open_asks의 정수 no 목록이다. 겹 목록은 쓰지 않는다.
+분명하지 않거나 새 글이 다른 이야기면 적지 않는다. 적을 것이 없으면 빈 목록이다. open_asks의 글은 items로 다시 나누지 않는다."""
+
+
+def open_asks(body):
+    """담임이 아직 이어 가지 않은 앞 글의 부탁. 번호는 모델과 이 판에서만 쓴다."""
+    masked = safe_body(body)
+    return [dict(no=no, work_type=ask["work_type"], quote=masked[ask["evidence_start"]:ask["evidence_end"]].strip())
+            for no, ask in enumerate(getattr(body, "asks", ()), 1)]
+
+
+def ask_change_errors(proposal, count):
+    return [key for key in ("withdrawn", "changed") if not isinstance(proposal, dict)
+            or not isinstance(proposal.get(key), list)
+            or any(type(no) is not int or not 1 <= no <= count for no in proposal[key])]
+
+
+def ask_changes(model, system, user, count):
+    """닫힘 칸의 모양이 틀리면 칸 이름을 알려 한 번만 다시 묻는다. 전송 오류는 호출 계층에 맡긴다."""
+    proposal = {}
+    for attempt in range(2):
+        try:
+            proposal = model.json(system, user)
+            errors = ask_change_errors(proposal, count)
+            if not errors:
+                return proposal
+        except ModelError as error:
+            if not error.format:
+                raise
+            errors = ["withdrawn", "changed"]
+        if not attempt:
+            system += "\n답 형식이 틀린 칸: " + ", ".join(errors) + ". 최상위 정수 no 목록으로 고쳐 JSON 객체 하나로 다시 답한다."
+    return {key: value for key, value in proposal.items() if key not in ("withdrawn", "changed")} if isinstance(proposal, dict) else {}
+
+
+def closed_asks(body, proposal, whole, pieces):
+    """보호자가 새 글에서 거두거나 바꿨다고 AI가 읽은 부탁만 닫는다. 답이 없거나 틀렸거나 긴급이면 열어 둔다.
+
+    바꾼 부탁은 새 글에서 같은 업무가 그 수만큼 실제로 나뉘어 담임에게 남을 때만 닫는다. 아니면 옛 부탁까지 사라진다."""
+    asks = getattr(body, "asks", ())
+    if not asks or whole["urgency"] == "urgent" or ask_change_errors(proposal, len(asks)):
+        return {}
+
+    def numbers(key):
+        said = proposal.get(key)
+        return {no for no in said if type(no) is int and 1 <= no <= len(asks)} if isinstance(said, list) else set()
+
+    masked, first, items = safe_body(body), body.latest_start, proposal.get("items")
+    asked = [p for p in items if isinstance(p, dict) and isinstance(p.get("quote"), str) and p["quote"].strip()
+             and masked.find(p["quote"], first) >= 0] if isinstance(items, list) else []
+    changed, closed = numbers("changed"), {}
+    for job in {asks[no - 1]["work_type"] for no in changed}:
+        mine = [no for no in changed if asks[no - 1]["work_type"] == job]
+        left = [span for kind, span, fields in pieces if kind == job and span[1] > first
+                and not denied(fields) and fields.get("by_hand") != "unplaced"]
+        if len(mine) <= min(len(left), sum(p.get("work_type") == job and not denied(p) for p in asked)):
+            closed.update({asks[no - 1]["id"]: "changed" for no in mine})
+    return closed | {asks[no - 1]["id"]: "withdrawn" for no in numbers("withdrawn") - changed}
+
+
 def unanswered(kind, body, pieces):
     """답을 다 받았거나 앞 판에서 이미 나눈 글의 조각을 뺀다. 남는 것이 없거나 고른 종류가 사라지면 그대로 둔다."""
     settled = getattr(body, "settled", 0)

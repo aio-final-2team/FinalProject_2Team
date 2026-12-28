@@ -47,7 +47,7 @@ def p():
 
     ports.store.register_items.side_effect = register
     ports.store.complete.side_effect = complete
-    ports.store.later_consult.side_effect = lambda c, o, key: any(
+    ports.store.is_ask.side_effect = lambda c, o, key: any(
         i.work_type == "consultation" and i.seq < registered[key].seq for i in registered.values())
     ports.store.claim.side_effect = lambda c, o, key, until: Claim(key, 1)
     ports.reply.draft_answer.side_effect = lambda e, i, rows: RoleResult(i, (

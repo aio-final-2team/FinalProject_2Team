@@ -11,6 +11,7 @@ from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.consultations import notes, preparation
 from app.modules.cards import audit as review_audit
 from app.modules.documents.ports import other_child_names
@@ -74,18 +75,22 @@ def actions(user, row):
     if row["source_kind"] in ("daily_note_revision", "staff_instruction"):
         return [] if row["confirmed"] else ["confirm"]
     result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
-    later = row.get("later", False)
-    # 둘째 상담의 위험이 애매하면(H6) 새 접수에서 다시 가린다. 여기서 먼저 풀게 하면 부탁이 목록에서 사라진다.
-    if (user.role == "teacher" and (not row["holds"] or later and can_release_risk(user, row))
+    ask = row.get("ask", False)
+    # 부탁의 위험이 애매하면(H6) 새 접수에서 다시 가린다. 여기서 먼저 풀게 하면 부탁이 목록에서 사라진다.
+    if (user.role == "teacher" and (not row["holds"] or ask and can_release_risk(user, row))
             and not row["card_id"] and not row["followup_request_id"] and row["kind"] != "director_report"
-            and commands.followup_allowed(row["request_type"], row["work_type"], later)):
+            and commands.followup_allowed(row["request_type"], row["work_type"], ask)):
         result.append("create_followup")
     return result
 
 
 def can_release_risk(user, row):
-    return (user.role == "teacher" and row["assignee_id"] == user.id and set(row["holds"]) == {"H6"}
-            and row["request_type"] == row["work_type"] and row["work_type"] in ("consultation", *CARE_REQUEST_TYPES))
+    if user.role != "teacher" or row["assignee_id"] != user.id or set(row["holds"]) != {"H6"}:
+        return False
+    if row["request_type"] == row["work_type"]:
+        return row["work_type"] in ("consultation", *CARE_REQUEST_TYPES)
+    # 문의·민원에 섞인 상담의 위험은 답장 카드에서 접수와 함께 정한다. 새 글이 오거나 답장 카드가 없는 접수면 그 자리가 없다.
+    return row.get("ask", False) and (row.get("passed", False) or row["request_type"] not in RECLASSIFY_TYPES)
 
 
 def active(row):
@@ -158,16 +163,16 @@ def validate(user, row, body):
 
 # 검토안 편집과 사람 결정을 각각 한 판씩 센다. 새 편집판에는 이전 확인을 적용하지 않는다.
 # 아이별 마감은 그 아이의 검토만 대체하고, 반 전체 마감은 모든 아이의 검토를 대체한다.
-# 둘째 상담(later)은 새 글이 이어 받지 않는다. 새 판이 생겨도 이어 갈 때까지 남긴다.
-_LATER = f"(r.kind<>'director_report' AND {store.LATER_CONSULT})"
+# 담임이 이어 가야 하는 부탁(ask)은 새 글이 이어 받지 않는다. 새 판이 생겨도 담임이 정하거나 보호자가 거둘 때까지 남긴다.
+_ASK = f"(r.kind<>'director_report' AND {store.OPEN_ASK})"
+_PASSED = """EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
+                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version
+                   AND (d.source_kind<>'daily_note' OR n.child_id IS NULL
+                        OR n.child_id IS NOT DISTINCT FROM r.child_id))"""
 _ROWS = f"""
     SELECT r.*, c.display_name AS child_name, doc.id AS document_id, doc.title AS document_title, ec.conflicts,
            d.evidence_start,d.evidence_end, d.source_kind,d.source_id,d.work_type,d.status AS dispatch_status,d.followup_request_id,
-           {_LATER} AS later,
-           NOT {_LATER} AND EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
-                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version
-                   AND (d.source_kind<>'daily_note' OR n.child_id IS NULL
-                        OR n.child_id IS NOT DISTINCT FROM r.child_id)) AS stale,
+           {_ASK} AS ask,{_PASSED} AS passed,NOT {_ASK} AND {_PASSED} AS stale,
            (SELECT coalesce(jsonb_object_agg(h.code,jsonb_build_object('id',h.id,'reason',h.reason) ORDER BY h.code),
                             '{{}}'::jsonb) FROM agent_holds h
             WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds,
@@ -203,7 +208,7 @@ def request_preview(body, start=None, end=None):
 
 
 def _prepare(row, decisions, req, conn=None):
-    if req and row.get("later"):  # 아직 접수 전인 부탁이다. 담임이 바뀌면 지금 담임이 이어 간다
+    if req and row.get("ask"):  # 아직 접수 전인 부탁이다. 담임이 바뀌면 지금 담임이 이어 간다
         row["assignee_id"] = commands.homeroom_teacher(conn, req)
         row["status"] = "pending" if row["assignee_id"] else "unassigned"
     row["request_type"] = req["type"] if req else None
@@ -211,7 +216,7 @@ def _prepare(row, decisions, req, conn=None):
     if row["source_kind"] == "request" and not req:
         row["stale"] = True
     if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]
-                or (row["work_type"] in (None, req["type"]) and not row.get("later") and (
+                or (row["work_type"] in (None, req["type"]) and not row.get("ask") and (
                     req["status"] in ("completed", "rejected")
                     or (req["type"] in CARE_REQUEST_TYPES and req["status"] != "received")))):
         row["stale"] = True

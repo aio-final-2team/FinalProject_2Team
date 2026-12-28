@@ -158,11 +158,11 @@ def consultation_items(initial, body, today, latest, proposals, *, messages=(), 
 
     항목은 글마다 따로 나누므로, 부탁한 뒤 때를 새 글로 알리면 한 상담도 두 조각이 된다. messages는 보호자 글의 위치다.
     희망 조건은 새 글에서만 읽는다. 앞 판에서 못 끝내 이어 받은 상담(carried)만 그 글 그대로 읽는다.
-    kept는 앞 판에서 따로 남겨 둔 상담의 위치다. 그 부탁은 이미 맡았으니 다시 나눠도 뺀다.
+    kept는 앞 판에서 담임에게 따로 남긴 문의·상담의 (업무, 위치)다. 그 부탁은 이미 맡았으니 다시 나눠도 뺀다.
     항목별 희망 조건과, 희망을 AI로 읽을 때 보낼 글(뽑아 둔 구절, 없으면 그 항목의 글)을 함께 돌려준다."""
     if kept:
-        initial = {item: fields for item, fields in initial.items() if item.work_type != "consultation"
-                   or not any(a <= item.evidence_span[0] and item.evidence_span[1] <= b for a, b in kept)} or initial
+        initial = {item: fields for item, fields in initial.items() if not any(
+            item.work_type == job and a <= item.evidence_span[0] and item.evidence_span[1] <= b for job, a, b in kept)} or initial
     fragments = {item: body[item.evidence_span[0] if item.evidence_span in carried else max(item.evidence_span[0], latest):item.evidence_span[1]]
                  for item, fields in initial.items()
                  if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span

@@ -41,17 +41,19 @@ type Detail = {
   previous_request?: { id: string; type: string; body: string; created_at: string; cancellations: Cancellation[] } | null;
   /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다(고르지 않았으면 대면) */
   requested_mode?: "in_person" | "video" | null;
-  timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string; handoff_reason?: string } | null; created_at: string }[]; // API EventView
+  timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string; handoff_reason?: string; ask_closed?: "withdrawn" | "changed" } | null; created_at: string }[]; // API EventView
   rule?: { id: string; reason_code: string; rule_text: string; status: string } | null;
 };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
 const STEP: Record<string, string> = { created: "보호자 글 받음", classified: "유치온 AI가 종류를 나눔", drafted: `${AGENT.reply}가 원 자료로 초안 작성`, checked: "초안의 날짜, 대상, 출처 검사", approved: "선생님 승인", sent: "보호자에게 보냄" };
 type Step = Detail["timeline"][number];
+/* 아직 이어 가지 않은 부탁을 보호자가 새 글에서 거두거나 바꾸면 검토 목록에서 빠진다. 왜 빠졌는지 여기서 보인다 */
+const CLOSED = { withdrawn: "보호자가 거둔 부탁을 닫음", changed: "보호자가 바꾼 부탁을 닫음" };
 /* created는 보호자 글이 온 때와 카드를 만든 때 둘 다 온다. 카드가 붙어 있으면 받은함에 올린 것이다 */
 /* 서버는 보호자가 상담 시간을 고른 것도, 선생님이 검토를 남긴 것도 checked로 적는다. 누가 했는지로 가른다 */
 const chose = (t: Step) => t.action === "checked" && t.actor_type === "user" && !t.detail?.review_action;
 /* 초안 검사는 checker가 남긴 것뿐이다(서버 진행 알림과 같은 기준). 시스템이 남긴 checked는 넘김, 처리 기록이라 검사라고 쓰지 않는다 */
-const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? "AI가 선생님 확인을 부탁함" : t.action === "checked" && t.actor_type === "user" ? (chose(t) ? "보호자가 상담 시간을 고름" : "선생님이 검토를 남김") : t.action === "checked" && t.agent_name !== "checker" ? (t.detail?.handoff_reason ? "선생님 확인으로 넘김" : "처리 기록") : t.action === "created" && t.card_id ? "받은함에 올림" : STEP[t.action] ?? actionLabel(t.action);
+const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? "AI가 선생님 확인을 부탁함" : t.action === "checked" && t.actor_type === "user" ? (chose(t) ? "보호자가 상담 시간을 고름" : "선생님이 검토를 남김") : t.action === "checked" && t.agent_name !== "checker" ? (t.detail?.ask_closed ? CLOSED[t.detail.ask_closed] : t.detail?.handoff_reason ? "선생님 확인으로 넘김" : "처리 기록") : t.action === "created" && t.card_id ? "받은함에 올림" : STEP[t.action] ?? actionLabel(t.action);
 /** 답장 칸은 글 길이만큼 늘어난다(스크롤 대신 전부 보이게) */
 const CHECK_DRAFT = "답장 초안을 확인하고 보내 주세요";
 const sentDone0 = (st: string) => ["approved", "sent", "sent_or_booked", "done", "completed"].includes(st);

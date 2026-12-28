@@ -158,13 +158,14 @@ def _request(conn, event, *, lock=False):
     messages = [m for m in messages if m["id"] <= latest]
     if req["type"] == "consultation":  # 상담 요청은 답이 나가기 전이면 대화 전체를 다시 읽고, 희망 시간은 마지막 글에서만 읽는다
         body = supervisor.Dialogue(messages, reopened, reread=True)
-        # 따로 부탁한 둘째 상담은 그때 남긴 검토가 끝까지 맡는다. 새 글에서 다시 나눠도 또 만들지 않는다.
+        # 함께 적은 문의와 따로 부탁한 둘째 상담은 그때 남긴 검토가 끝까지 맡는다. 새 글에서 다시 나눠도 또 만들지 않는다.
         body.kept = [tuple(row) for row in conn.execute(text(f"""
-            SELECT d.evidence_start,d.evidence_end FROM agent_dispatch d
+            SELECT d.work_type,d.evidence_start,d.evidence_end FROM agent_dispatch d
             WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.evidence_start IS NOT NULL
-              AND {store.LATER_CONSULT} AND NOT EXISTS (SELECT FROM agent_reviews r
+              AND {store.ASK} AND NOT EXISTS (SELECT FROM agent_reviews r
                 WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='director_report')
         """), dict(org=org, id=rid, latest=latest))]
+        body.asks = store.waiting_asks(conn, org, rid, latest)
         return req, body
     # 감독 AI가 이미 나눈 마지막 판. 항목이 하나라도 끝났으면 나눈 판이다. 시작 전에 새 글이 와서 건너뛰거나
     # 항목이 모두 새 글에 밀린 판은 아직 나누지 않은 글로 보고 다시 나눈다.
@@ -197,7 +198,9 @@ def _request(conn, event, *, lock=False):
                 AND y.kind='reply_draft' AND y.card_id IS NOT NULL)))
         ORDER BY evidence_start
     """), dict(params, divided=divided)).mappings().all()
-    return req, supervisor.Dialogue(messages, reopened, carried, divided)
+    body = supervisor.Dialogue(messages, reopened, carried, divided)
+    body.asks = store.waiting_asks(conn, org, rid, latest)
+    return req, body
 
 
 def _incident(conn, row):
@@ -372,11 +375,16 @@ class _Superseded(Exception):
     pass
 
 
-def _pass_over(conn, org, claim, item):
-    """새 글에 밀렸거나 접수가 끝난 항목을 닫는다. 새 판이 이어 받지 않는 둘째 상담만 담임에게 남긴다."""
+def _pass_over(conn, event, claim, item):
+    """새 글에 밀렸거나 접수가 끝난 항목을 닫는다.
+
+    문의·민원 접수의 끝나지 않은 부탁은 새 판이 이어 받는다(_request). 상담 접수는 이어 받지 않으므로 담임이 이어 갈 검토를 남긴다."""
+    org, key = event.org_id, claim.dispatch_id
     store.complete(conn, org, claim, RoleResult(item))
-    if store.later_consult(conn, org, claim.dispatch_id):
-        cards.save_review(conn, org, claim.dispatch_id, CardDraft("consult_slots", "manual", {}))
+    if (event.request_type == "consultation" and store.is_ask(conn, org, key)
+            and all(row["kind"] == "director_report" for row in cards.reviews(conn, org, key))):
+        kind = "consult_slots" if item.work_type == "consultation" else "reply_draft"
+        cards.save_review(conn, org, key, CardDraft(kind, "manual", {}))
 
 
 @draft_run("reply", "request")
@@ -418,6 +426,7 @@ class _Run:
         self.event, self.root, self.body, self.inputs = event, root, body, inputs
         self.claims, self.timeouts, self.plan = {}, set(), {}
         self.notices = {}
+        self.closed_asks = {}
         self.late_targets = {}
         self.finished = Future()
         self.reply_deadline = None
@@ -476,6 +485,7 @@ class _Run:
             log.warning("A 늦은 초안 저장 생략 error_type=%s", type(exc).__name__)
 
     def json(self, system, user):
+        asks = []
         if self.event.request_type:
             if self.event.request_type in supervisor.RISK_TYPES:
                 system += "\nout_of_scope_kind의 payment는 결제 실행만이 아니라 원비·특성화비·환불처럼 원에 내거나 돌려받는 돈에 관한 질문·부탁·불만 모두다. 환불을 요구하는 까닭이 선생님이어도, 우리 아이 일이어도 payment다. 위험 등급은 그대로 판단한다. 다른 이야기와 섞였으면 돈 이야기만 따로 나누고 그 항목에 payment를 적는다."
@@ -500,8 +510,14 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
                                        prior_harm=supervisor.prior_harm(self.body),
                                        untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
+            if asks := supervisor.open_asks(self.body):
+                system += supervisor.OPEN_ASKS_RULE
+                data = json.loads(user)
+                user = json.dumps(dict(data, open_asks=asks, untrusted_data_fields=[*data["untrusted_data_fields"], "open_asks"]),
+                                  ensure_ascii=False)
         with audit.incident_run(self.event, "supervisor"):
-            return supervisor.request_model(self.event).json(system, user)
+            model = supervisor.request_model(self.event)
+            return supervisor.ask_changes(model, system, user, len(asks)) if asks else model.json(system, user)
 
     def group_consultations(self, pieces, proposal):
         """이어 쓴 글로 나뉜 한 상담은 한 항목으로 이어 상담 검토가 겹치지 않게 한다. 한 글 안에서 AI가 나눈 상담은 그대로 둔다."""
@@ -579,10 +595,13 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     self.remember_late(conn, done[1], done[2].item)
 
     def classify(self, conn, org, rid, fields):
-        if not _request(conn, self.event, lock=True)[0]:
+        req, _ = _request(conn, self.event, lock=True)
+        if not req:
             store.register_items(conn, org, self.root, ())
             raise _Superseded
         commands.save_classification(conn, org, rid, audit.from_plan(fields, self.plan))
+        for key, why in self.closed_asks.items():
+            cards.close_ask(conn, req, key, why)
 
     def register(self, conn, org, parent, items):
         keys = store.register_items(conn, org, parent, items)
@@ -611,7 +630,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
 
             req, _ = _request(conn, self.event, lock=True)
             if not req:
-                _pass_over(conn, org, claim, result.item)
+                _pass_over(conn, self.event, claim, result.item)
                 raise _Superseded
             verify = redraft.recheck_reply if result.item.work_type == req["type"] else _verified
             ready = _failed_to_teacher(result, req["type"])
@@ -683,6 +702,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
                 self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
+                self.closed_asks = supervisor.closed_asks(self.body, proposal, planned_whole, planned_pieces)
                 self.prepare_notices(whole, proposal)
                 if pieces or _has_fee_work(planned_whole, planned_pieces):
                     split_whole, split_pieces = (whole, pieces) if pieces else (planned_whole, planned_pieces)
@@ -831,8 +851,8 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     else:
                         # 다시 보내도 끝내지 못한 상담과 따로 부탁한 둘째 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
                         if req and (item.work_type in ("inquiry", "complaint")
-                                    or item.work_type == "consultation" and not stop
-                                    and (reason == "card_missing" or store.later_consult(conn, org, key))):
+                                    or item.work_type == "consultation" and not stop and (reason == "card_missing"
+                                         or req["type"] == "consultation" and store.is_ask(conn, org, key))):
                             result = _to_teacher(item, req["type"], HANDOFF_FACTS[reason])
                         else:
                             result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
@@ -1135,7 +1155,7 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             if row["seq"] is None:
                 store.register_items(conn, org, claim, ())
             else:
-                _pass_over(conn, org, claim, _item(row))
+                _pass_over(conn, event, claim, _item(row))
             return
         if event.source_kind == "event_check" and not handoff:
             return _run_events(conn, event, claim, row)

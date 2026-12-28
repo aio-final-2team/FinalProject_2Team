@@ -121,7 +121,7 @@ def _save(ports, event, claim, result, inputs):
             drafts += (CardDraft("needs_info", item.work_type, {"text": "\n".join(result.needs_info)}),)
         # 상담 접수의 카드는 한 장이다. 따로 부탁한 둘째 상담은 선생님이 자기 접수로 이어 갈 검토만 남긴다.
         main = item.work_type == event.request_type and not (
-            item.work_type == "consultation" and item.seq > 1 and ports.store.later_consult(*args))
+            item.work_type == "consultation" and item.seq > 1 and ports.store.is_ask(*args))
         for draft in drafts:
             public = main and draft.kind in ("reply_draft", "consult_slots")
             card = ports.cards.save_card(*args, draft) if public else None
