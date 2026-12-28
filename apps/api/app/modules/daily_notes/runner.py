@@ -160,8 +160,10 @@ def _payload(connection, entry):
     # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 모델 사본의 이름 가림에만 쓰고, 다른 아이 언급 검사는 반 명부 그대로다.
     names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), values).all()
     from app.modules.documents import ports as documents
-    following = next_school_day(entry["note_date"], documents.closed_spans(connection, entry["org_id"]))
-    payload = {"input_id": entry["id"], "note_date": entry["note_date"], "next_school_day": following, "classroom": dict(classroom),
+    closed = documents.closed_spans(connection, entry["org_id"])
+    following = next_school_day(entry["note_date"], closed)
+    payload = {"input_id": entry["id"], "note_date": entry["note_date"], "next_school_day": following,
+            "closed_spans": closed, "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"], prompt_limits=bool(target)),
             "activities": entry["activities"], "supplies": entry["supplies"],
             "activity_items": activity_evidence(entry.get("activity_items", [])),

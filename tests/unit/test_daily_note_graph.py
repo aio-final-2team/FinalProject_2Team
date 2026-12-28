@@ -3,7 +3,7 @@
 import json
 import pytest
 
-from agents.graphs.daily_note import MAX_RETURNS, care_lines, draft_daily_notes
+from agents.graphs.daily_note import MAX_RETURNS, care_lines, closed_day_guard, draft_daily_notes
 from agents.llm import ModelError
 
 MENU = {"document_id": "doc-menu", "title": "11월 3주 식단표", "text": "점심: 카레라이스"}
@@ -1089,7 +1089,8 @@ def test_request_note_sync_replaces_duplicate_lines_and_checks_by_id():
 
 def test_closed_tomorrow_requires_check_for_teacher_supplies_even_when_model_skips():
     data = {**payload([kid("a", "가온")], supplies="내일 원복 입혀 보내세요", menu=None),
-            "note_date": "2026-12-24", "next_school_day": "2026-12-28"}
+            "note_date": "2026-12-24", "next_school_day": "2026-12-28",
+            "closed_spans": [("2026-12-25", "2026-12-25")]}
     [note] = draft_daily_notes(data, Script({"child": None, "requests": []}), Script(OK), workers=1)
     assert [(c["item_key"], c["kind"]) for c in note["open_checks"]] == [("supplies", "date_check")]
     assert note["end"] == "needs_check"
@@ -1097,7 +1098,8 @@ def test_closed_tomorrow_requires_check_for_teacher_supplies_even_when_model_ski
 
 def test_closed_tomorrow_is_given_to_writer_and_checker_and_checks_child_request():
     data = {**payload([kid("a", "가온", "내일 원복 입혀 보내세요")], menu=None),
-            "note_date": "2026-12-24", "next_school_day": "2026-12-28"}
+            "note_date": "2026-12-24", "next_school_day": "2026-12-28",
+            "closed_spans": [("2026-12-25", "2026-12-25")]}
     writer = Script({"child": "내일 원복 입혀 보내세요", "requests": []})
     checker = Script(OK)
     [note] = draft_daily_notes(data, writer, checker, workers=1)
@@ -1110,6 +1112,35 @@ def test_open_tomorrow_and_closure_information_without_request_do_not_trigger_ch
     for following, text in (("2026-12-25", "내일 원복 입혀 보내세요"),
                             ("2026-12-28", "내일은 휴원이라 쉬어요")):
         data = {**payload([kid("a", "가온", text)], menu=None),
-                "note_date": "2026-12-24", "next_school_day": following}
+                "note_date": "2026-12-24", "next_school_day": following,
+                "closed_spans": [("2026-12-26", "2026-12-27")] if following == "2026-12-28" else []}
         [note] = draft_daily_notes(data, Script({"child": text, "requests": []}), Script(OK), workers=1)
         assert not any(c["kind"] == "date_check" for c in note["open_checks"])
+
+
+def test_closed_day_guard_uses_each_relative_date_not_request_words():
+    from agents.dates import date_facts
+
+    friday = "2027-01-08"
+    facts = date_facts(friday, "", [], "", "", next_school_day="2027-01-11")
+    assert any("주말" in fact for fact in facts)
+    assert not any("휴원일" in fact for fact in facts)
+    closed_monday = date_facts(friday, "", [], "", "", next_school_day="2027-01-12",
+                               closed_spans=[("2027-01-11", "2027-01-11")])
+    assert any("휴원" in fact and "2027-01-11" in fact for fact in closed_monday)
+
+    lines = [
+        {"key": "supplies", "value": "내일 도시락 싸 주세요"},
+        {"key": "supplies", "value": "내일 체육복 입고 와요"},
+        {"key": "day", "value": "내일 실내화 꼭 넣어 주세요"},
+        {"key": "supplies", "value": "내일은 휴원이고 1월 2일에 원복 입혀 보내 주세요"},
+    ]
+    note = {"content": {"items": lines}, "open_checks": [], "end": "done"}
+    closed_day_guard({"note_date": friday, "next_school_day": "2027-01-12",
+                      "closed_spans": [("2027-01-11", "2027-01-11")]}, note)
+    assert [check["sentence"] for check in note["open_checks"]] == [line["value"] for line in lines]
+
+    ordinary = {"content": {"items": [{"key": "supplies", "value": "내일 실내화"}]},
+                "open_checks": [], "end": "done"}
+    closed_day_guard({"note_date": "2027-01-05", "next_school_day": "2027-01-06"}, ordinary)
+    assert ordinary["open_checks"] == []

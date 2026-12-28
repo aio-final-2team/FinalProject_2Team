@@ -233,8 +233,9 @@ def _generate(entry, children, *, regenerated_by=None):
     memos = daily_records.with_record_memos(entry, memos)
     from app.mock.calendar import closed_spans
     from app.modules.daily_notes.review import next_attendance
+    spans = closed_spans(entry.org_id)
     payload = {"activities": entry.activities, "supplies": entry.supplies, "note_date": entry.note_date,
-               "next_school_day": next_attendance(entry.note_date, closed_spans(entry.org_id)),
+               "next_school_day": next_attendance(entry.note_date, spans), "closed_spans": spans,
                "activity_items": note_activities.activity_evidence(entry.activity_items),
                "memories": load_tones(entry.org_id, entry.author_id),
                "roster_names": [c.display_name for c in children], "children": [],
