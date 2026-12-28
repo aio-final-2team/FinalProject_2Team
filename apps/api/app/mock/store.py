@@ -218,6 +218,7 @@ class _State:
         self.notifications: dict[int, Notification] = {}
         self.documents: dict[UUID, Document] = {}
         self.document_classrooms: dict[UUID, list[UUID]] = {}
+        self.org_events: dict[UUID, dict] = {}  # 선생님·원장이 확인한 원 일정
         self.chunks: dict[int, Chunk] = {}
         self.evidence: list[Evidence] = []
         self.rules: dict[UUID, Rule] = {}

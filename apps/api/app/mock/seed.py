@@ -42,14 +42,32 @@ NEIGHBORHOOD_USER = {"id": NEIGHBORHOOD_PARENT, "role": "parent", "login_id": "n
                      "display_name": "새싹 보호자"}
 
 
+# 선생님·원장이 확인한 원 일정 시드: (출처 자료 제목, 일정 이름, 시작, 끝, 원 쉬는 날)
+DEMO_EVENTS = (
+    ("12월 월간 일정", "소방 대피 훈련", date(2026, 12, 4), None, False),
+    ("12월 월간 일정", "재롱잔치 총연습", date(2026, 12, 11), None, False),
+    ("12월 재롱잔치 초대장", "재롱잔치", date(2026, 12, 18), None, False),
+    ("크리스마스 행사 안내", "크리스마스 행사", date(2026, 12, 23), None, False),
+    ("겨울방학 안내", "겨울방학", date(2026, 12, 24), date(2027, 1, 3), True),
+    ("12월 가정통신문 — 행사 일정·휴원일·재원 신청", "성탄절 휴원", date(2026, 12, 25), None, True),
+    ("1월 가정통신문 — 개학·행사·연말정산 서류", "신정 휴원", date(2027, 1, 1), None, True),
+    ("겨울방학 안내", "개학", date(2027, 1, 4), None, False),
+    ("2027년 1~2월 일정(예정)", "겨울 놀이 한마당", date(2027, 1, 15), None, False),
+    ("2학기 학사 일정표", "수료식·졸업식", date(2027, 2, 26), None, False),
+)
+
+
 def demo_busy_blocks(on=None):
     """고정 날짜 평가 시간표는 보존하고, 시드 기준일부터 14일의 수업·당번을 채워요."""
     from app.core.schedule import KST
 
+    from app.core.schedule import school_day
+
     on = on or datetime.now(KST).date()
+    closed = [(start, end) for *_, start, end, shut in DEMO_EVENTS if shut]
     for offset in range(14):
         day = on + timedelta(days=offset)
-        if day.weekday() >= 5:
+        if not school_day(day, closed):
             continue
         for teacher in (TEACHER, TEACHER_OTHER):
             for start, end, kind in ((time(9, 30), time(12), "class"), (time(13), time(14), "duty")):

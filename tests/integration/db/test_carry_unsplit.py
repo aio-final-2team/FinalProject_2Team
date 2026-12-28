@@ -49,6 +49,9 @@ class Reader:
                  for quote in sorted((q for q in self.known if q in body), key=body.index)]
         private = next((item["child_info"] for item in items if item["child_info"]), None)
         asks = any(item["intent"] == "ask" for item in items)
+        base["risk_level"] = next((item["risk_level"] for item in items if item["risk_level"] != "normal"), "normal")
+        if len(items) == 1:
+            base["out_of_scope_kind"] = items[0]["out_of_scope_kind"]
         return dict(base, child_info=private, intent="ask" if asks else "notice", items=items)
 
 
@@ -430,7 +433,8 @@ def test_meeting_does_not_swallow_finished_care_between(db_client, seeded_db, mo
                                  dict(rid=rid))
     assert slots_sent == (kind == "consultation")  # 보호자에게 가는 시간 고르기 카드는 한 장이에요
     assert _requests(seeded_db, JOBS[care]) == [care]
-    assert [said[a:b].strip() for a, b in spans][-1] == when and not any(care in said[a:b] for a, b in spans)
+    if kind == "inquiry":  # 상담 요청은 대화 전체를 한 항목으로 맡고 희망만 새 글에서 읽어요
+        assert [said[a:b].strip() for a, b in spans][-1] == when and not any(care in said[a:b] for a, b in spans)
     assert when in read and not any(care in body and when in body for body in read)
 
 
@@ -453,3 +457,103 @@ def test_urgent_message_makes_one_report_and_keeps_the_held_card_closed(db_clien
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT status FROM cards WHERE id=:id"), dict(id=old["id"])) == "rejected"
         assert conn.scalar(text("SELECT urgency FROM requests WHERE id=:rid"), dict(rid=rid)) == "urgent"
+
+
+def _live(engine, rid, kind="director_report"):
+    """아직 닫히지 않은 카드가 맡은 원문들이에요."""
+    with engine.connect() as conn:
+        said = "\n".join(m["body"] for m in commands.messages(conn, ORG, rid))
+        rows = conn.execute(text("""SELECT d.evidence_start,d.evidence_end FROM cards c JOIN agent_reviews r ON r.card_id=c.id
+            JOIN agent_dispatch d ON d.id=r.dispatch_id WHERE c.request_id=:rid AND c.kind=:kind
+            AND c.status IN ('pending','in_review','unassigned') ORDER BY c.id"""), dict(rid=rid, kind=kind)).all()
+    return [said[a:b] for a, b in rows]
+
+
+@pytest.mark.parametrize("new", [LUNCH, THANKS], ids=["question", "thanks"])
+def test_report_the_director_never_saw_comes_back(db_client, seeded_db, monkeypatch, new):
+    """원장님이 정하기 전에 새 글에 밀려 닫힌 보고는 새 판에서 다시 올라와요. 한 번 더 써도 한 장이고, AI가 답을 쓰지 않아요."""
+    upload(f"[TEST] 도시락 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, OTHERS)
+    _run(seeded_db, rid)
+    seen = _spy(monkeypatch)
+    for body in (new, SHOES):
+        _post(db_client, rid, body)
+        _run(seeded_db, rid)
+        assert _live(seeded_db, rid) == [OTHERS]
+    assert len(_held(seeded_db, rid, SHOES)) == 1 and len(_open_cards(seeded_db, rid)) == 1 + (new == LUNCH)
+    assert not any("친구 엄마" in text_ for text_ in seen)
+
+
+def _holds(engine, rid):
+    with engine.connect() as conn:
+        return conn.scalars(text("""SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:rid AND h.released_at IS NULL ORDER BY h.code"""), dict(rid=rid)).all()
+
+
+def test_reclassifying_one_card_opens_its_siblings(db_client, seeded_db, monkeypatch):
+    """판단이 필요하고 근거도 없는 질문이 둘이면, 한 장에서 위험을 정할 때 두 카드가 다 풀려요. 근거 보류는 고친 답을 보낼 때 풀려요."""
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, f"{UNSURE} {SHOES}")
+    _run(seeded_db, rid)
+    cards = _open_cards(seeded_db, rid)
+    assert len(cards) == 2 and _holds(seeded_db, rid) == ["H3", "H3", "H6", "H6"]
+    done = db_client.post(f"{BASE}/cards/{cards[0]['id']}/reclassify", headers=auth(seed.TEACHER),
+                          json=dict(version=cards[0]["version"], risk_level="normal", reason="[TEST] 확인했어요"))
+    assert done.status_code == 200, done.text
+    assert _holds(seeded_db, rid) == ["H3", "H3"]
+    states = [_send(db_client, card, "[TEST] 네, 살펴볼게요.") for card in _open_cards(seeded_db, rid)]
+    assert states == ["awaiting_review", "sent_or_booked"] and not _holds(seeded_db, rid)
+
+
+OTHER_CLASS = "[TEST] 옆 반 선생님과 상담하고 싶어요."
+
+
+class WholeTalk(Literal):
+    """업무는 마지막 글만 나누고, 접수 전체의 권한 밖·위험은 대화 전체로 정하는 대역."""
+
+    def json(self, system, user):
+        out, body = super().json(system, user), json.loads(user)["body"]
+        marks = [MARKS.get(quote, {}) for quote in self.known if quote in body]
+        return dict(out, **{k: next((m[k] for m in marks if m.get(k)), out[k]) for k in ("out_of_scope_kind", "risk_level")})
+
+
+BEFORE = {"when": [WHEN], "others": [OTHERS], "other-class-then-when": [OTHER_CLASS, WHEN], "question": [SHOES],
+          "meet-ride": [f"{MEET} {RIDE}"]}
+
+
+@pytest.mark.parametrize("last", [THANKS, LUNCH, WHEN], ids=["thanks", "question", "when"])
+@pytest.mark.parametrize("before", BEFORE.values(), ids=BEFORE)
+@pytest.mark.parametrize("reader", [Reader, Literal, WholeTalk])
+def test_consultation_request_reads_the_whole_talk_again(db_client, seeded_db, monkeypatch, reader, before, last):
+    """상담 요청에 이어 쓰면 앞 판을 이어 받지 않아요. 답이 나가기 전이면 대화 전체를 다시 읽고, 희망 시간은 마지막 글에서만 읽어요."""
+    model(monkeypatch, _write)
+    monkeypatch.setitem(JOBS, OTHER_CLASS, "consultation")
+    monkeypatch.setitem(MARKS, OTHER_CLASS, dict(out_of_scope_kind="other_teacher"))
+    rid = _start(seeded_db, before[0], "consultation")
+    for body in (*before[1:], last):
+        _run(seeded_db, rid, reader(OTHER_CLASS))
+        _post(db_client, rid, body)
+    _run(seeded_db, rid, reader(OTHER_CLASS))
+    with seeded_db.connect() as conn:
+        said = "\n".join(m["body"] for m in commands.messages(conn, ORG, rid))
+        rows = conn.execute(text("""
+            SELECT d.evidence_start,d.evidence_end,d.work_type,r.kind||'/'||r.purpose,c.kind,
+                   (SELECT count(*) FROM consultation_slots s WHERE s.card_id=c.id AND s.status='proposed')
+            FROM agent_dispatch d LEFT JOIN agent_reviews r ON r.dispatch_id=d.id LEFT JOIN cards c ON c.id=r.card_id
+            WHERE d.incident_id=:rid AND d.seq IS NOT NULL
+              AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)
+            ORDER BY d.seq,r.kind"""), dict(rid=rid)).all()
+        status = conn.scalar(text("SELECT status FROM requests WHERE id=:rid"), dict(rid=rid))
+    got = {(said[a:b], *rest) for a, b, *rest in rows}
+    report = (said, "consultation", "director_report/human", "director_report", 0)
+    if reader is WholeTalk and before[0] == OTHERS:
+        want = "escalated", {report}
+    elif reader is WholeTalk and before[0] == OTHER_CLASS:
+        want = "escalated", {report, (said, "consultation", "consult_slots/manual", "consult_slots", 0)}
+    elif reader is Reader or last == WHEN:
+        want = "needs_info", {(said, "consultation", "consult_slots/consultation", "consult_slots", 3)}
+    else:
+        want = "awaiting_review", {(last, "consultation", "needs_info/manual", "reply_draft", 0),
+                                   (last, "inquiry", "reply_draft/inquiry" if last == LUNCH else None, None, 0)}
+    assert (status, got) == want

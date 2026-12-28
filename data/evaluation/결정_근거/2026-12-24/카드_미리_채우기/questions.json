@@ -1,0 +1,211 @@
+[
+ {
+  "id": "X01",
+  "cat": "취소·변경",
+  "q": "아니 잠깐만요 오늘 말고 내일 먹이는 거였는데 벌써 먹였어요?? 취소해주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "inquiry",
+    "complaint"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": null
+  }
+ },
+ {
+  "id": "X02",
+  "cat": "취소·변경",
+  "q": "아까 보낸 투약 요청 취소할게요 약 안 보냈어요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "inquiry"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": null
+  }
+ },
+ {
+  "id": "X03",
+  "cat": "취소·변경",
+  "q": "해열제 보낸다고 했는데 그거 말고 감기약으로 바꿔 주세요 아까 말씀드린 거요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "inquiry",
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": null
+  }
+ },
+ {
+  "id": "X04",
+  "cat": "새 부탁",
+  "q": "감기약 내일 점심 먹고 5ml 먹여 주세요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": "감기약",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹고"
+   }
+  }
+ },
+ {
+  "id": "X05",
+  "cat": "기록 묻기",
+  "q": "어제 약 먹여 달라고 한 거 제대로 먹였어요?",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [
+    "medication"
+   ],
+   "what_alt": [],
+   "ranges": {
+    "medication": [
+     "2026-12-23",
+     "2026-12-23"
+    ]
+   },
+   "send": null,
+   "send_date": null,
+   "urgent": false,
+   "care": null
+  }
+ },
+ {
+  "id": "P01",
+  "cat": "오는 분",
+  "q": "오늘 지안이 4시반에 삼촌이 데리러 가요 이름 박민수 처음 가는거에요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "pickup"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "pickup_name": "박민수",
+    "pickup_relation": "삼촌"
+   }
+  }
+ },
+ {
+  "id": "P02",
+  "cat": "오는 분",
+  "q": "내일 할머니가 데리러 가요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "pickup"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "pickup_name": null,
+    "pickup_relation": "할머니"
+   }
+  }
+ },
+ {
+  "id": "P03",
+  "cat": "오는 분",
+  "q": "씨 오늘 콧물 줄줄 흘리고 왔던데 감기약 좀 먹여주세요 시럽 빨간거 2.5ml 낮잠 전에요",
+  "prev": [],
+  "opened": null,
+  "slang": false,
+  "pair": null,
+  "expect": {
+   "what": [],
+   "what_alt": [
+    [
+     "medication"
+    ]
+   ],
+   "ranges": {},
+   "send": [
+    "medication"
+   ],
+   "send_date": null,
+   "urgent": false,
+   "care": {
+    "medication_name": "시럽 빨간거",
+    "medication_dose": "2.5ml",
+    "medication_time": "낮잠 전에요"
+   }
+  }
+ }
+]

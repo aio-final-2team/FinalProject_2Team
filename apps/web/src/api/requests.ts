@@ -78,7 +78,10 @@ export function useConsultDelay(requestId?: string) {
 
 export const TYPE_LABEL: Record<string, string> = { inquiry: "문의", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
 
-export const useMyRequests = () => useQuery({ queryKey: ["my-requests"], queryFn: () => api<{ items: RequestSummary[]; total: number }>("/api/v1/requests?size=50") });
+/** 서버는 요청 제목을 첫 줄 40자로 자른다. 잘린 제목이면 말줄임표를 붙여 끊긴 글처럼 보이지 않게(12/24 QA) */
+export const reqTitle = (t?: string | null) => (t && t.length >= 40 ? `${t.trimEnd()}…` : t ?? null);
+/* 선생님이 투약·하원을 확인하면 홈 두 칸이 새로고침 없이 바뀌게 다시 읽는다(12/24 QA, 케어 화면 기준 20초) */
+export const useMyRequests = () => useQuery({ queryKey: ["my-requests"], queryFn: () => api<{ items: RequestSummary[]; total: number }>("/api/v1/requests?size=50"), refetchInterval: 20_000 });
 
 /** live: 학부모 본인 요청 화면에서만 AI 진행 스트림(API 6, 학부모 전용)을 연다 */
 export const useRequest = (id?: string, live = false) => {

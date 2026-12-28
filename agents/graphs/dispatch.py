@@ -10,7 +10,7 @@ from itertools import groupby
 from agents.compare import holds
 from agents.graphs.answer import _evidence_key
 from agents.graphs.role_tools import CareReview, SourceClassifier, stopped
-from agents.graphs.role_worker import consultation_items, handoff_items, run_worker, wish_start
+from agents.graphs.role_worker import consultation_items, handoff_items, run_worker
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, keep_trace
@@ -236,9 +236,9 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                         skipped.add(item)
                         continue
                     start, end = item.evidence_span or (0, len(masked))
-                    # 위험 판정은 대화 전체를 보지만 희망 조건은 새 보호자 글에서만 읽는다.
+                    # 위험 판정은 대화 전체를 보지만 희망 조건은 마지막 보호자 글에서만 읽는다.
                     if item.work_type == "consultation":
-                        start = wish_start((start, end), latest)
+                        start = max(start, latest)
                     groups[ROUTES[item.work_type]].append((item, masked[start:end], fields))
                 if bundles and claim in pending and conn is not None:
                     from app.modules.documents.ports import other_child_names

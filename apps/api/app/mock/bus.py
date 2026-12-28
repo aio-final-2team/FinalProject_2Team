@@ -1,8 +1,10 @@
 """운행·위치·도착 알림을 하나의 저장소 잠금 안에서 처리해요."""
 
+from datetime import time
+
 from app.core import bus as rules
 from app.core.errors import ApiError
-from app.mock import notifications, store
+from app.mock import notifications, seed, store
 
 
 def end(state, run, reason):
@@ -97,4 +99,10 @@ def child(user, child_id):
             stops = state.bus_routes[run["route_id"]]["stops"]
             if run["org_id"] == user.org_id and run["status"] == "running" and stop_id in {s["id"] for s in stops}:
                 return rules.view(run, stops, state.bus_positions[run["id"]], stop_id)
-        return {"running": False}
+        rides = [{"route_id": r["id"], "stop_id": stop_id, "direction": direction, "weekdays": t["weekdays"],
+                  "depart_at": time.fromisoformat(t["depart_at"])}
+                 for (cid, direction), stop_id in state.bus_stop_children.items() if cid == child_id
+                 for r in state.bus_routes.values() if stop_id in {s["id"] for s in r["stops"]}
+                 for t in seed.BUS_SCHEDULES if (t["route_id"], t["direction"]) == (r["id"], direction)]
+        ride = rules.next_ride(rides)
+        return rules.waiting(state.bus_routes[ride["route_id"]]["stops"] if ride else [], ride)

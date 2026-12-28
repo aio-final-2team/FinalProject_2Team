@@ -140,9 +140,13 @@ def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_rev
 
 
 # 앞 판들에서 나눈 항목. 검토 기록이나 따로 만든 투약·귀가 요청이 있거나 답을 바라지 않는 알림이면 끝난 항목(done)이다.
+# 원장이 정하기 전에 새 글에 밀려 닫힌 보고만 있으면 끝난 것이 아니다. 아무도 보지 못했으니 새 판에서 다시 보고한다.
 _ITEMS = """
     SELECT d.*,f.flags,f.flags->>'intent'='notice' IS TRUE
-           OR EXISTS (SELECT FROM agent_reviews r WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id))
+           OR EXISTS (SELECT FROM agent_reviews r LEFT JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
+                      WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND (c.status IS DISTINCT FROM 'rejected'
+                        OR r.kind<>'director_report'
+                        OR EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id AND a.decision NOT IN ('hold','resume'))))
            OR EXISTS (SELECT FROM events e WHERE e.org_id=d.org_id AND e.request_id=:id
                         AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'care_split_request_id') AS done
     FROM agent_dispatch d LEFT JOIN LATERAL (
@@ -165,6 +169,9 @@ def _request(conn, event, *, lock=False):
     """), dict(id=rid, org=org))
     reopened = reopened_at and next((m["id"] for m in messages
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
+    messages = [m for m in messages if m["id"] <= latest]
+    if req["type"] == "consultation":  # 상담 요청은 답이 나가기 전이면 대화 전체를 다시 읽고, 희망 시간은 마지막 글에서만 읽는다
+        return req, supervisor.Dialogue(messages, reopened, reread=True)
     # 감독 AI가 이미 나눈 마지막 판. 항목이 하나라도 끝났으면 나눈 판이다. 시작 전에 새 글이 와서 건너뛰거나
     # 항목이 모두 새 글에 밀린 판은 아직 나누지 않은 글로 보고 다시 나눈다.
     params = dict(org=org, id=rid, latest=latest, type=req["type"])
@@ -196,7 +203,7 @@ def _request(conn, event, *, lock=False):
                 AND y.kind='reply_draft' AND y.card_id IS NOT NULL)))
         ORDER BY evidence_start
     """), dict(params, divided=divided)).mappings().all()
-    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest], reopened, carried, divided)
+    return req, supervisor.Dialogue(messages, reopened, carried, divided)
 
 
 def _incident(conn, row):
@@ -483,7 +490,9 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
-            if getattr(self.body, "latest_start", 0):
+            if self.event.request_type == "consultation":  # 판단은 대화 전체로 하고 항목은 마지막 글만 나눈다(_request)
+                system = system.replace("보호자 글(open_text가 있으면 open_text)의", "마지막 보호자 글의", 1)
+            if getattr(self.body, "unread", 0):
                 system += supervisor.OPEN_TEXT_RULE
                 user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
                                        untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
@@ -495,10 +504,11 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         body = self.body
         initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
         # 이어 받은 항목은 AI의 items에 없다. 그만큼 밀어 새 글의 항목과 자리를 맞춘다.
-        old = [None for _, (_, end), _ in pieces if end <= getattr(body, "latest_start", 0)]
+        carried = [span for _, span, *_ in getattr(body, "carried", ())]
+        old = [None for _, span, _ in pieces if span in carried]
         grouped, preferences, wanted = consultation_items(
             initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
-            [*old, *(proposal.get("items") or ())], merge=True)
+            [*old, *(proposal.get("items") or ())], merge=True, carried=carried)
         items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
         return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
                 *({new: found[old] for new, old in zip(items, grouped, strict=True) if old in found}

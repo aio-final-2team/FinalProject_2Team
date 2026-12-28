@@ -28,8 +28,8 @@ def bounded_classifier(classifier):
                 return proposal
 
         # 먼저 전체를 가려야 경계에서 잘린 전화·메일의 일부도 모델로 나가지 않아요.
-        view = Dialogue([{"body": safe_body(body)[start:]}])
-        view.latest_start, view.answered = (max(0, getattr(body, key, 0) - start) for key in ("latest_start", "answered"))
+        view = Dialogue([{"body": safe_body(body)[start:]}], reread=getattr(body, "reread", False))
+        view.latest_start, view.answered, view.unread = (max(0, getattr(body, key, 0) - start) for key in ("latest_start", "answered", "unread"))
         view.parent_spans = [(max(0, a - start), b - start) for a, b in parent_spans(body) if b > start]
         whole, pieces = classifier(kind, view, ObservedModel() if model else None)
         # 정규화된 대역 값을 AI 제안으로 오해하지 않게 원래 제안으로 전체를 검증해요.

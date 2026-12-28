@@ -30,7 +30,9 @@ def in_scope(user, document_id):
     doc = store.state().documents.get(document_id)
     targets = store.state().document_classrooms.get(document_id, [])
     if doc is None or doc.org_id != user.org_id or (user.role == "teacher" and targets
-            and not set(targets).intersection(store.classroom_ids_of(user.id))):
+            and not set(targets).intersection(store.classroom_ids_of(user.id))) or (user.role == "parent" and (
+            doc.status != "active" or doc.visibility == "staff" or targets and not set(targets).intersection(
+                c.classroom_id for c in store.children_of(user.id)))):
         store.deny(user)
     return doc
 
@@ -106,6 +108,9 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
             _check_events(doc, classroom_ids)
         else:
             add_chunks(doc, content)
+        if old and old.status == "superseded":
+            from app.mock.calendar import carry_events
+            carry_events(user.org_id, old.id, doc.id)
         if not failed and config.settings.agent_design == "a" and affects_calendar(doc_type, old.doc_type if old else None):
             from app.mock.calendar import sync_reminders
             sync_reminders(user.org_id)

@@ -56,10 +56,10 @@ def _lock_items(conn, card, req, decision):
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
     """), dict(org=org, ids=ids)).all()
     releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
-    # 근거가 모자라 멈춘 글(H3)도 선생님이 미뤄 두고(hold) 다시 꺼낼(resume) 수 있어요. 근거는 고친 답을 보낼 때 풀려요.
+    # 근거가 모자라 멈춘 글(H3)도 선생님이 미뤄 두고(hold) 다시 꺼내고(resume) 위험을 정할(reclassify) 수 있어요. 근거는 고친 답을 보낼 때 풀려요.
     if any(h.code != releasable.get(decision)
            and not (h.code == HoldCode.ANSWER_GAP
-                    and decision in ("edit_approve", "escalate", "instruct", "reject", "hold", "resume")) for h in holds):
+                    and decision in ("edit_approve", "escalate", "instruct", "reject", "hold", "resume", "reclassify")) for h in holds):
         raise ApiError(409, "INVALID_TRANSITION")
     # 원장 보고·지시·재초안 요청은 근거를 보완하지 않으므로 H3을 유지해요.
     return [dict(row) for row in links], [h.id for h in holds
@@ -566,7 +566,12 @@ def reclassify(user, card_id, body):
         if card["links"] and card["status"] not in ("unassigned", "pending", "in_review"):
             raise ApiError(409, "INVALID_TRANSITION")
         intake.reclassify_risk(connection, user.org_id, req["id"], req["risk_level"], req["risk_category"])
-        for hold in card["risk_holds"]:
+        # 위험은 접수 단위다. 누른 카드만 풀면 같은 접수의 다른 카드는 풀 단추가 없이 잠긴다.
+        for hold in connection.scalars(text("""
+            SELECT h.id FROM agent_holds h JOIN agent_dispatch d ON (d.org_id,d.id)=(h.org_id,h.dispatch_id)
+            WHERE d.org_id=:org AND coalesce(d.followup_request_id,d.incident_id)=:id AND h.code='H6' AND h.released_at IS NULL
+            ORDER BY h.id
+        """), dict(org=user.org_id, id=req["id"])).all():
             store.release_hold(connection, user.org_id, hold, user.id, reason="risk_reclassified")
         for related in connection.execute(
             text("SELECT id,kind FROM cards WHERE request_id=:id"), {"id": req["id"]}

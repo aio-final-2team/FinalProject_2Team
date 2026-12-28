@@ -38,25 +38,74 @@ def _dates(parsed):
     return tuple(found)
 
 
-def items(user, documents, start, end):
+def _sees(user, doc, classes):
+    """학부모는 교직원 전용 자료를 못 보고, 원장이 아니면 자기 반(담임)·아이 반(학부모) 자료와 원 전체 자료만 봐요."""
+    return doc["org_id"] == user.org_id and not (user.role == "parent" and doc["visibility"] == "staff") and not (
+        user.role != "director" and doc["classroom_ids"] and not set(classes).intersection(doc["classroom_ids"]))
+
+
+def _classes(user):
     from app import backend
 
-    classes = (backend.users.classroom_ids_of(user.id) if user.role == "teacher" else
-               [c.classroom_id for c in backend.users.children_of(user.id)] if user.role == "parent" else [])
-    result = []
-    for doc in documents:
-        if doc["org_id"] != user.org_id or doc["status"] != "active" or doc["ingest_status"] != "succeeded" \
-                or not affects_calendar(doc["doc_type"]):
-            continue
-        if (user.role == "parent" and doc["visibility"] == "staff") or (
-                user.role != "director" and doc["classroom_ids"] and not set(classes).intersection(doc["classroom_ids"])):
+    return (backend.users.classroom_ids_of(user.id) if user.role == "teacher" else
+            [c.classroom_id for c in backend.users.children_of(user.id)] if user.role == "parent" else [])
+
+
+def _name(row):
+    return re.sub(r"\s+", "", row["title"])
+
+
+def confirmed_item(event):
+    source = {"document_id": event["document_id"], "document_title": event["document_title"], "location": ""}
+    return {"date": event["date"], "end_date": event["end_date"], "title": event["title"], **source,
+            "sources": [source], "conflict": False, "conflict_dates": [], "confirmed": True,
+            "event_id": event["id"], "closed": event["closed"]}
+
+
+def carried(events, parsed):
+    """자료를 새 판으로 바꿀 때 옮길 확인한 일정이에요. 새 판에도 같은 날짜(끝날까지)·같은 이름 줄이 있는 것만 옮겨요.
+    없거나 날짜가 바뀐 것은 사람이 새 판을 보고 다시 확인해요. 쉬는 날은 원 전체 자료에만 남아요."""
+    lines = {(day, until, _name({"title": fact.label})) for fact, day, until in _dates(parsed)}
+    return [e for e in events if (e["date"], e["end_date"], _name(e)) in lines
+            and not (e["closed"] and parsed.meta.classroom_keys)]
+
+
+CLOSED_DAYS_SPAN = 366
+
+
+def closed_days(events, start, end):
+    """조회 구간 안의 원 쉬는 날이에요. 판단은 schedule.school_day 하나만 써요.
+    화면은 한두 달씩 물어요. 내부에서 전체 기간(date.min~max)으로 부를 때를 생각해 앞 1년(CLOSED_DAYS_SPAN)만 세요."""
+    if (end - start).days >= CLOSED_DAYS_SPAN:
+        end = start + timedelta(days=CLOSED_DAYS_SPAN - 1)
+    closed = [(e["date"], e["end_date"]) for e in events if e["closed"]]
+    return [start + timedelta(days=n) for n in range((end - start).days + 1)
+            if not schedule.school_day(start + timedelta(days=n), closed)]
+
+
+def items(user, documents, start, end, events=()):
+    """학부모에겐 선생님·원장이 확인한 일정만 줘요. 교직원에겐 그 위에 자료에서 찾은 확인 전 후보(confirmed=false)를 더해요.
+    쉬는 날(closed_days)은 원 전체의 확인된 쉬는 날로 정해요."""
+    classes = _classes(user)
+    mine = [e for e in events if _sees(user, e, classes)]
+    confirmed = [confirmed_item(e) for e in mine if e["date"] <= end and (e["end_date"] or e["date"]) >= start]
+    found = []
+    for doc in documents if user.role != "parent" else ():
+        if doc["status"] != "active" or doc["ingest_status"] != "succeeded" or not affects_calendar(doc["doc_type"]) \
+                or not _sees(user, doc, classes):
             continue
         for fact, day, until in _dates(parsed_document(doc)):
             if day <= end and (until or day) >= start:
-                result.append({"date": day, "end_date": until, "title": fact.label, "document_id": doc["id"],
-                               "document_title": fact.document_title, "location": fact.location})
-    result.sort(key=lambda r: (r["date"], r["title"], r["document_title"], r["location"]))
-    return {"items": merged(result)}
+                found.append({"date": day, "end_date": until, "title": fact.label, "document_id": doc["id"],
+                              "document_title": fact.document_title, "location": fact.location})
+    found.sort(key=lambda r: (r["date"], r["title"], r["document_title"], r["location"]))
+    # 확인한 일정과 같은 날·같은 이름, 또는 그 날짜와 엇갈리던 같은 이름 후보는 이미 사람이 정했으니 빼요.
+    # 다른 달에 확인한 같은 이름 행사는 이번 엇갈림을 정한 것이 아니라서 후보를 남겨요.
+    done = {(e["date"], _name(e)) for e in mine}
+    candidates = [row | {"confirmed": False, "event_id": None, "closed": False} for row in merged(found)
+                  if not any((day, _name(row)) in done for day in (row["date"], *row["conflict_dates"]))]
+    result = sorted(confirmed + candidates, key=lambda r: (r["date"], not r["confirmed"], r["title"]))
+    return {"items": result, "closed_days": closed_days(events, start, end)}
 
 
 def _times(day):
@@ -123,7 +172,7 @@ def merged(rows):
     알 수 없어서 둘 다 남기고 conflict·conflict_dates로 알려요(기준은 clashing). 비교는 조회 구간 안에 나온 일정끼리만 해요."""
     groups, starts = {}, {}
     for row in rows:
-        name = re.sub(r"\s+", "", row["title"])
+        name = _name(row)
         item = groups.setdefault((row["date"], row["end_date"], name), row | {"sources": []})
         source = {k: row[k] for k in ("document_id", "document_title", "location")}
         if source not in item["sources"]:

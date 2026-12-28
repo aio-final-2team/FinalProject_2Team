@@ -44,7 +44,7 @@ export function ConsentsPage() {
       )}
       <p className="mt-4 break-keep px-1 text-footnote text-ink2">탈퇴하면 올린 글, 사진, 얼굴 특징정보를 지웁니다.</p>
       {/* 탈퇴는 계정 관리 화면에서 한다(비밀번호 확인·소속 정리가 거기 있다). 여기서는 그리로 데려간다 */}
-      <button type="button" onClick={() => nav("/account")} className="mt-3 h-11 w-full rounded-md bg-fill text-callout font-semibold text-ink active:scale-[.98]">탈퇴하기</button>
+      <button type="button" onClick={() => nav(role === "parent" ? "/parent/all/account" : "/account")} className="mt-3 h-11 w-full rounded-md bg-fill text-callout font-semibold text-ink active:scale-[.98]">탈퇴하기</button>
     </div>
   );
 }

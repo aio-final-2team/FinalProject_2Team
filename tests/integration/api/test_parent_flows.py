@@ -265,7 +265,8 @@ def test_anon_signup_join_pending_approval_login_consents_home(tour, client, tea
     for box in page.get_by_role("button", name=re.compile("직접 선택")).all():
         box.click()
     page.get_by_role("button", name="동의하고 시작하기").click()
-    page.wait_for_url("**/parent/home")
+    page.wait_for_url("**/parent/children/*/face-enrollment")  # 얼굴 찾기에 동의하면 바로 아이 얼굴 등록으로(12/24)
+    page.goto("http://localhost/parent/home")
     page.get_by_role("heading", name=re.compile("의 오늘")).wait_for()
     if invite_backend == "mock":  # 가입·초대 자료만 DB인 조합은 홈의 반 앨범·버스를 모의 쪽이 읽어 새 아이를 몰라 404·403이 나는 시험 조합 탓이다
         assert not seen["console"], seen["console"]

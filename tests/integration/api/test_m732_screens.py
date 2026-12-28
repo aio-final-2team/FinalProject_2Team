@@ -2,8 +2,8 @@
 서버가 받는 상태에서만 열리고, 막히면 이유를 알리고 새로 불러오는지 본다."""
 
 import re
-from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
@@ -122,6 +122,53 @@ def test_first_to_decide_offers_buttons_only_where_the_server_reclassifies(scree
 
 # ── 보류·다시 보기 ──
 
+def test_hold_days_skip_a_long_break_and_wait_for_closed_days(live, client, parent, teacher):
+    # 12/24~2/20 휴원(59일) 중에 보류하면 방학이 끝난 2/22부터 골라요. 쉬는 날을 못 읽었으면 날짜를 추정하지 않고 다시 시도를 보여요.
+    page, open_page, _ = live
+    _, cid = create(client, parent, type="inquiry", body="[TEST] 준비물이 뭐예요?")
+    data = client.get(f"/api/v1/cards/{cid}", headers=teacher).json()
+    data["card"]["status"], data["request"]["status"] = "in_review", "awaiting_review"
+    page.route(re.compile(rf"/api/v1/cards/{cid}$"), lambda r: r.fulfill(json=data))
+    broken = [True]
+
+    def closed(route):
+        if broken[0]:
+            return route.fulfill(status=503, json={"error": {"code": "UNAVAILABLE", "message": "[TEST]"}})
+        query = parse_qs(urlsplit(route.request.url).query)
+        day, last, days = date.fromisoformat(query["from"][0]), date.fromisoformat(query["to"][0]), []
+        while day <= last:
+            if day.weekday() > 4 or date(2026, 12, 24) <= day <= date(2027, 2, 20):
+                days.append(str(day))
+            day += timedelta(days=1)
+        return route.fulfill(json={"items": [], "closed_days": days})
+
+    page.route(re.compile(r"/api/v1/calendar\?"), closed)
+    page.clock.set_fixed_time("2026-12-24T03:00:00Z")
+    open_page("teacher", f"/teacher/inbox/{cid}")
+    page.get_by_role("button", name="더 보기").click()
+    page.get_by_role("menuitem", name=re.compile("^보류")).click()
+    page.get_by_role("radio", name="자료를 찾고 있어요").click()
+    page.get_by_text("원 쉬는 날을 불러오지 못했어요.").wait_for()
+    days = page.get_by_role("radiogroup", name="다시 볼 날").get_by_role("radio")
+    assert not days.count() and page.get_by_role("button", name="보류하기").is_disabled()
+    broken[0] = False
+    page.get_by_role("button", name="다시 시도").click()
+    days.first.wait_for()
+    assert days.all_inner_texts() == ["다음 등원일\n2/22", "그다음 등원일\n2/23"]
+    private(page)
+
+
+def test_add_event_shows_why_the_server_refused(live, client, director):
+    page, open_page, _ = live
+    page.route(re.compile(r"/api/v1/calendar/events$"), lambda r: r.fulfill(status=422, json={
+        "error": {"code": "VALIDATION_FAILED", "message": "쉬는 날은 원 전체 자료로만 정할 수 있어요."}}))
+    open_page("teacher", "/teacher/calendar")
+    page.get_by_label("일정이 나온 자료").select_option(index=1)
+    page.get_by_label("일정 이름").fill("[TEST] 재량 휴업")
+    page.get_by_role("button", name="확인하고 더하기").click()
+    page.get_by_role("alert").filter(has_text="쉬는 날은 원 전체 자료로만 정할 수 있어요.").wait_for()
+
+
 def test_hold_then_resume_on_the_server(live, client, parent, teacher):
     page, open_page, writes = live
     rid, cid = create(client, parent, type="inquiry", body="[TEST] 내일 준비물이 뭐예요?")
@@ -132,7 +179,7 @@ def test_hold_then_resume_on_the_server(live, client, parent, teacher):
     page.get_by_role("button", name="더 보기").click()
     page.get_by_role("menuitem", name=re.compile("^보류")).click()
     page.get_by_role("radio", name="자료를 찾고 있어요").click()
-    page.get_by_role("radio", name=re.compile("^내일")).click()
+    page.get_by_role("radiogroup", name="다시 볼 날").get_by_role("radio").first.click()  # 주말·휴원이면 '내일'이 없어요
     page.get_by_role("button", name="보류하기").click()
     page.get_by_text(re.compile("^보류했어요 · ")).wait_for()
     page.wait_for_url("**/teacher/inbox")

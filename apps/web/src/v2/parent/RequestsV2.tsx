@@ -1,7 +1,7 @@
 /* 학부모 v2 · 요청 탭 = 보낸 요청의 현황 보기(P6 목록, 상세는 팀 흐름). 요청을 새로 보내는 곳은 '묻고 전하기'(12/22 성주). */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { TYPE_LABEL, useRequest, type RequestSummary } from "@/api/requests";
+import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
 import { Ic, Top } from "./ParentV2Layout";
 import { useTodayRequests, when } from "./data";
@@ -63,7 +63,7 @@ export function RequestsV2() {
                   {(more.mine ? mine : mine.slice(0, MINE_N)).map((r) => (
                     <Link key={r.id} className={`rrow${sel === r.id ? " picked" : ""}`} to={href(r)} onClick={(e) => pick(e, r)} aria-current={sel === r.id ? "true" : undefined}>
                       <span className="ric act" aria-hidden="true">{typeIcon(r.type)}</span>
-                      <span className="rmain"><span className="rwhen">{term(r.next_action!)} · {when(r.updated_at)}</span><b>{noMd(r.title ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b></span>
+                      <span className="rmain"><span className="rwhen">{term(r.next_action!)} · {when(r.updated_at)}</span><b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b></span>
                       <span className="rgo">대화 열기</span>
                     </Link>
                   ))}

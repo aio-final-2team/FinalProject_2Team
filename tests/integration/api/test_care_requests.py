@@ -1000,3 +1000,12 @@ def test_parent_stale_care_copy_describes_request_without_guessing_actor(client,
     response = client.patch(path, headers=parent, json=body)
     err(response, 409, "CARD_VERSION_CONFLICT")
     assert response.json()["error"]["message"] == "요청 내용이 바뀌었어요. 최신 내용을 확인하고 다시 고쳐 주세요."
+
+
+def test_words_never_make_a_registered_guardian(client, parent, teacher, care_backend):
+    """관계나 이름을 글·칸에서 읽은 것만으로는 등록된 분이 아니에요("엄마 친구가 가요"의 엄마). 보호자가 등록된 분을 고른 것만 등록이에요"""
+    care = lambda **f: client.get(f"{BASE}/requests/{create(client, parent, 'pickup', **f).json()['request']['id']}", headers=teacher).json()["care"]  # noqa: E731
+    for relation in ("엄마", "아빠", "할머니"):
+        assert care(pickup_guardian_id=None, pickup_relation=relation)["unregistered_pickup"] is True, relation
+    chosen = care(pickup_guardian_id=str(seed.PARENT))
+    assert chosen["unregistered_pickup"] is False and chosen["pickup_guardian_id"] == str(seed.PARENT), chosen

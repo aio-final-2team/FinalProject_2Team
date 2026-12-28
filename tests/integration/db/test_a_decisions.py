@@ -103,10 +103,9 @@ def test_reclassification_releases_only_risk_and_never_sends(db_client, seeded_d
         gap = store.add_hold(conn, ORG, key, Hold(HoldCode.ANSWER_GAP, "[TEST] 미확인"))
     url = f"{BASE}/cards/{cid}/reclassify"
     data = dict(version=1, risk_level="normal", reason="[TEST] 확인")
-    err(db_client.post(url, headers=auth(seed.TEACHER), json=data), 409, "INVALID_TRANSITION")
-    with seeded_db.begin() as conn:
-        store.release_hold(conn, ORG, gap, seed.DIRECTOR)
     assert db_client.post(url, headers=auth(seed.TEACHER), json=data).status_code == 200
+    with seeded_db.begin() as conn:  # 근거 보류는 위험을 정해도 남아요
+        store.release_hold(conn, ORG, gap, seed.DIRECTOR)
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT released_by FROM agent_holds WHERE dispatch_id=:key AND code='H6'"),
                            dict(key=key)) == seed.TEACHER
