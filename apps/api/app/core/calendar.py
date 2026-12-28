@@ -9,6 +9,7 @@ from uuid import uuid5
 from agents.dates import dated
 from agents.guardrails.injection import suspicious_chunk
 from app.core import schedule
+from app.core.errors import ApiError
 from app.core.schedule import KST, deliver_after, working_day
 from app.modules.documents.conflicts import extract_facts
 from app.modules.documents.parsing import Chunk, DocumentMeta, ParsedDocument
@@ -71,6 +72,15 @@ def carried(events, parsed):
 
 
 CLOSED_DAYS_SPAN = 366
+# 원이 쉬는 날(휴원·방학)은 모든 반의 상담 후보·다음 등원일·통학버스를 바꿔서 원장님만 정하고 취소해요(12/28).
+# 담임도 하게 되돌리려면 여기와 화면의 CLOSED_DAY_ROLES(apps/web/src/domain/calendar.ts)에 "teacher"를 더하면 돼요.
+CLOSED_DAY_ROLES = frozenset({"director"})
+
+
+def check_closed_day(user, *closed):
+    """쉬는 날을 새로 정하거나, 쉬는 날이던 일정을 보통 일정으로 바꾸거나 지울 때 원장님인지 봐요."""
+    if any(closed) and user.role not in CLOSED_DAY_ROLES:
+        raise ApiError(403, "FORBIDDEN_ROLE", "쉬는 날(휴원·방학)은 원장님만 정하거나 취소할 수 있어요.")
 
 
 def closed_days(events, start, end):
