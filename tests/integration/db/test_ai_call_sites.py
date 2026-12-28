@@ -48,6 +48,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "상담 요약": ("agents/consultations.py", "summarize"),
     "말투 기억": (API + "modules/memories/memories.py", "after_approval"),
     "보호자 기억": (API + "modules/memories/memories.py", "after_request"),
+    "돌봄 메모 분류": (API + "modules/memories/memories.py", "classify_care_note"),
     "거절 규칙": (API + "modules/memories/memories.py", "suggest_rule"),
     "놓친 얘기": (API + "core/missed.py", "summary"),
     "품질 채점": (API + "core/online_judge.py", "evaluate"),
@@ -366,6 +367,15 @@ def 기억하지_않을_글(app):
         conn.execute(text("UPDATE requests SET status='completed' WHERE id=:id"), dict(id=req["id"]))
     app.answers["보호자 기억"] = dict(candidates=[])
     memories.after_request(req["id"])
+
+
+@route(돌봄_메모_분류=Rule(("아이 이름",), sends=("돌봄 메모",)))
+def 돌봄_메모_품목(app):
+    from app.modules.memories.memories import classify_care_note
+
+    app.answers["돌봄 메모 분류"] = dict(category="알레르기", items=["견과류"])
+    assert classify_care_note(f"하늘이 {PHONE} {NOTE}", ["하늘"])["items"] == ["견과류"]
+    assert "JSON" in app.edge.calls[-1][1]
 
 
 @route(거절_규칙=Rule(("아이 이름",)))

@@ -66,6 +66,30 @@ def has_private_words(body):
     return bool(re.search(PRIVATE_WORDS, body, re.I))
 
 
+def allergy_items(values, content):
+    """메모에 적힌 품목 전체를 확인해요. 일부만 확인되면 나머지를 놓칠 수 있어 미정이에요."""
+    if not isinstance(values, list) or not 1 <= len(values) <= 12:
+        return None
+    if any(not isinstance(v, str) or not re.fullmatch(r"[가-힣a-zA-Z][가-힣a-zA-Z0-9 ·-]{0,15}", v)
+           or v.strip() != v or v not in content or SENSITIVE.search(v) for v in values):
+        return None
+    return list(dict.fromkeys(values))
+
+
+def care_fields(data, content):
+    """일반 돌봄도 판단을 마친 경우만 구분해요. 과거의 빈 분류는 미정이에요."""
+    category = data.get("category")
+    if category == "일반":
+        return {"category": None, "category_checked": True}
+    if category is None:
+        return {}
+    if category not in CARE_NOTE_CATEGORIES:
+        raise ValueError("돌봄 분류 오류")
+    if category == "알레르기":
+        return {"category": category, "items": allergy_items(data.get("items"), content)}
+    return {"category": category}
+
+
 def parent_candidates(candidates, body, names, existing=()):
     """기억 AI가 고른 후보에서 선만 지켜요. 반복인지·어떤 종류인지는 AI 판단을 따라요.
 
@@ -85,13 +109,15 @@ def parent_candidates(candidates, body, names, existing=()):
                 or mask_child_names(content, names) != content):
             continue
         data = item.get("structured", {})
-        if not isinstance(data, dict) or set(data) - {"after", "before", "weekday", "category"}:
+        if not isinstance(data, dict) or set(data) - {"after", "before", "weekday", "category", "items"}:
             continue
-        if "category" in data and (item["kind"] != "care_note" or data["category"] not in CARE_NOTE_CATEGORIES):
+        if item["kind"] != "care_note" and ("category" in data or "items" in data):
             continue
         try:
+            if item["kind"] == "care_note":
+                data = {k: v for k, v in data.items() if k not in ("category", "items")} | care_fields(data, content)
             validate_rule_json(data)
-        except ApiError:
+        except (ApiError, ValueError):
             continue
         if "weekday" in data and (type(data["weekday"]) is not int or not 0 <= data["weekday"] <= 6):
             continue

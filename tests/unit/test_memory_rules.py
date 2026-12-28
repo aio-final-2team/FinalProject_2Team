@@ -67,7 +67,9 @@ def test_parent_candidates_keep_ai_care_category(body):
     from app.core.memory_rules import parent_candidates
     for category in ("투약", "알레르기", "귀가", "건강"):
         item = {"kind": "care_note", "content": body, "structured": {"category": category}}
-        assert list(parent_candidates([item], body, [])) == [item]
+        result, = parent_candidates([item], body, [])
+        assert result["structured"] == ({"category": category, "items": None} if category == "알레르기"
+                                        else {"category": category})
 
 
 @pytest.mark.parametrize("kind, category", [("care_note", "기타"), ("care_note", ["건강"]), ("preference", "귀가")])
@@ -102,3 +104,11 @@ def test_checked_rule_rejects_names_sensitive_private_long_and_bad_json(rule):
     from app.core.memory_rules import checked_rule
     with pytest.raises((ValueError, ApiError)):
         checked_rule({"rule": rule}, "slot_unavailable", ["하늘"])
+
+
+@pytest.mark.parametrize("items, expected", [
+    (["치즈", "치즈"], ["치즈"]), (["치즈", "땅콩"], None), ("치즈", None), ([], None),
+    ([{"품목": "치즈"}], None), (["치즈 먹으면 두드러기."], None), (None, None)])
+def test_allergy_items_are_copied_or_unknown(items, expected):
+    from app.core.memory_rules import allergy_items
+    assert allergy_items(items, "우유는 괜찮은데 치즈 먹으면 두드러기.") == expected

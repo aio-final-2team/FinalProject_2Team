@@ -48,6 +48,7 @@ SITES = {
     "상담 요약": Site("DOCUMENT", "consultation"),
     "말투 기억": Site("MEMORY", "tone_memory"),
     "보호자 기억": Site("MEMORY", "memory"),
+    "돌봄 메모 분류": Site("MEMORY", "memory", retry=False),
     "거절 규칙": Site("MEMORY", "memory"),
     "놓친 얘기": Site("DOCUMENT", "missed_summary", retry=False),
     "품질 채점": Site("QUALITY", "answer_score", retry=False),

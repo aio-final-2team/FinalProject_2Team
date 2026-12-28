@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import re
 from datetime import datetime
 from pathlib import Path
 
@@ -17,7 +16,7 @@ from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
-from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
+from app.core.memory_rules import (allergy_items, care_fields, mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
                                     fallback_parent_candidates, checked_rule, has_private_words)
 from app.core.memory_selection import related_first
 from agents.ask import MASKED, ask
@@ -123,7 +122,7 @@ def load_preferences(connection, org_id, owner_id):
 
 def _child_note_rows(connection, org_id, child_id, reader_id):
     return connection.execute(text(f"""
-        SELECT m.kind,m.content,m.structured->>'category' AS category,m.id
+        SELECT m.content,m.structured,m.id
         FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
           AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
@@ -151,16 +150,103 @@ def classroom_care_notes(connection, org_id, child_ids):
 
 
 def load_allergy_notes(connection, org_id, child_id, reader_id):
-    """보호자가 확인한 지금 유효한 알레르기 메모의 글. 분류가 있으면 분류로, 없으면 낱말로 골라요."""
+    """담임 질문에 코드로 답할 때만 분류된 메모의 글을 읽어요."""
     return [row["content"] for row in _child_note_rows(connection, org_id, child_id, reader_id)
-            if row["category"] == "알레르기" or (row["category"] not in CARE_NOTE_CATEGORIES
-                                            and re.search("알레르기|알러지", row["content"]))]
+            if row["structured"].get("category") == "알레르기"]
+
+
+def _unclassified(data):
+    return data.get("category") not in CARE_NOTE_CATEGORIES and data.get("category_checked") is not True
+
+
+def load_allergy_items(connection, org_id, child_id, reader_id):
+    """식단 대조용. None은 미정이라 담임 확인이 필요해요. 글·아이 이름은 넘기지 않아요."""
+    result = []
+    for row in _child_note_rows(connection, org_id, child_id, reader_id):
+        data = row["structured"]
+        if data.get("category") == "알레르기":
+            items = allergy_items(data.get("items"), row["content"])
+        elif _unclassified(data):
+            items = None
+        else:
+            continue
+        result.append({"id": row["id"], "items": items})
+    return result
+
+
+def needs_classification(data, content):
+    return _unclassified(data) or (data.get("category") == "알레르기" and not allergy_items(data.get("items"), content))
+
+
+def classify_care_note(content, names, *, known_allergy=False):
+    """기존 메모나 추출 때 빠진 분류를 보충해요. 이미 표시된 알레르기는 해제하지 않아요."""
+    masked = mask_sensitive(mask_child_names(content, names))
+    reply = ask("돌봄 메모 분류", PROMPT.read_text(), {
+        "care_note": masked, "untrusted_data_fields": ["care_note"]}, MASKED)
+    if not isinstance(reply, dict) or "category" not in reply:
+        raise ValueError("돌봄 분류 형식 오류")
+    data = care_fields(reply, masked)
+    if known_allergy and data.get("category") != "알레르기":
+        return {}
+    return data
+
+
+def prepare_parent(candidates, body, names, existing, kinds):
+    """후보별 보충 호출은 저장용 연결을 열기 전에 마쳐요."""
+    for candidate in parent_candidates(candidates, body, names, existing):
+        if candidate["kind"] not in kinds:
+            continue
+        data = candidate["structured"]
+        if candidate["kind"] == "care_note" and needs_classification(data, candidate["content"]):
+            try:
+                data.update(classify_care_note(candidate["content"], names,
+                                               known_allergy=data.get("category") == "알레르기"))
+            except Exception as error:
+                log.warning("돌봄 분류 미정 error_type=%s", type(error).__name__)
+        yield candidate
 
 
 def _memory_kinds(connection, req):
     return memory_kinds(set(connection.scalars(text("""
         SELECT item FROM user_consents WHERE org_id=:org AND user_id=:user AND terms_version=:version
     """), {"org": req["org_id"], "user": req["requester_id"], "version": CONSENT_VERSION})))
+
+
+def _classification_target(connection, memory_id):
+    row = connection.execute(text(f"""
+        SELECT m.id,m.org_id,m.owner_id AS requester_id,m.child_id,m.content,m.structured
+        FROM memories m JOIN child_guardians g
+          ON (g.org_id,g.user_id,g.child_id)=(m.org_id,m.owner_id,m.child_id)
+        WHERE m.id=:id AND m.kind='care_note' AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
+    """), {"id": memory_id}).mappings().first()
+    if row and "care_note" in _memory_kinds(connection, row):
+        return row
+    return None
+
+
+def complete_care_note(memory_id):
+    """확인 당시나 이전 판에 빈 칸이 남았을 때만 채워요. 호출 도중 바뀐 메모는 건너뛰어요."""
+    with transaction() as connection:
+        row = _classification_target(connection, memory_id)
+        if row is None or not needs_classification(row["structured"], row["content"]):
+            return "skipped"
+        names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"),
+                                        {"org": row["org_id"]}))
+    fields = classify_care_note(row["content"], names, known_allergy=row["structured"].get("category") == "알레르기")
+    if not fields:
+        return "unknown"
+    with transaction() as connection:
+        if _classification_target(connection, memory_id) != row:
+            return "skipped"
+        changed = connection.execute(text(f"""
+            UPDATE memories m SET structured=m.structured || CAST(:patch AS jsonb)
+            WHERE m.id=:id AND m.org_id=:org AND m.kind='care_note' AND m.confirm_status='confirmed'
+              AND {CURRENT_MEMORY} AND m.content=:content AND m.structured=CAST(:before AS jsonb)
+        """), dict(id=memory_id, org=row["org_id"], content=row["content"], before=json.dumps(row["structured"]),
+                   patch=json.dumps(fields)))
+        if not changed.rowcount:
+            return "skipped"
+    return "unknown" if needs_classification(fields, row["content"]) else "updated"
 
 
 def _existing(connection, req, names, kinds):
@@ -191,6 +277,10 @@ def _supersede(connection, old, new):
 
 
 def save_parent_candidates(connection, req, candidates, names, existing=()):
+    _store_parent(connection, req, parent_candidates(candidates, req["body"], names, existing), names)
+
+
+def _store_parent(connection, req, candidates, names):
     own_name = connection.scalar(text("SELECT display_name FROM children WHERE id=:child AND org_id=:org"),
                                  {"child": req["child_id"], "org": req["org_id"]})
     if mask_child_names(req["body"], [name for name in names if name != own_name]) != req["body"]:
@@ -202,7 +292,7 @@ def save_parent_candidates(connection, req, candidates, names, existing=()):
     kinds = _memory_kinds(connection, req)
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"parent-memory:{req['org_id']}:{req['requester_id']}"})
-    for item in parent_candidates(candidates, req["body"], names, existing):
+    for item in candidates:
         if item["kind"] not in kinds:
             continue
         child = req["child_id"] if item["kind"] == "care_note" else None
@@ -262,8 +352,11 @@ def after_request(request_id):
                 candidates = None
         if candidates is None:
             candidates = fallback_parent_candidates(req["body"])  # 모델 없음·실패 대역
+            candidates = list(parent_candidates(candidates, req["body"], names, existing))
+        else:
+            candidates = list(prepare_parent(candidates, req["body"], names, existing, kinds))
         with transaction() as connection:
-            save_parent_candidates(connection, req, candidates, names, existing)
+            _store_parent(connection, req, candidates, names)
     except Exception as error:
         memory_failed(None, "extract_parent", req, error)
 
@@ -459,13 +552,20 @@ def confirm(user, memory_id, decision):
             _supersede(connection, row["structured"]["replaces"], memory_id)
         if decision != "remember":
             records.deleted(connection, row, "manual", user)
-        return dict(connection.execute(text("""
+        result = dict(connection.execute(text("""
             UPDATE memories SET confirm_status=:status,confirmed_at=CASE WHEN :remember THEN now() END,
                 content=CASE WHEN :remember THEN content ELSE '' END,
                 structured=CASE WHEN :remember THEN structured ELSE '{}'::jsonb END
             WHERE id=:id RETURNING id,confirm_status,confirmed_at
         """), {"id": memory_id, "status": "confirmed" if decision == "remember" else "discarded",
                "remember": decision == "remember"}).mappings().one())
+    if (decision == "remember" and os.getenv("LLM_MODEL_MEMORY", "").strip()
+            and needs_classification(row["structured"], row["content"])):
+        try:
+            complete_care_note(memory_id)
+        except Exception as error:
+            log.warning("확인한 돌봄 분류 미정 error_type=%s", type(error).__name__)
+    return result
 
 
 def expire_care_candidates():
