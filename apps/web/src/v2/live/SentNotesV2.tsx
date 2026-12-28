@@ -102,7 +102,7 @@ function DeliveryBand({ inputId }: { inputId: string }) {
 
 export function SentList() {
   const [q] = useSearchParams();
-  const { sentCount, past } = (useLocation().state as { sentCount?: number; past?: string } | null) ?? {}; /* past: 지난 알림장에서 펼쳐 둔 주소. 돌아가면 그만큼 다시 보인다 */
+  const { past } = (useLocation().state as { sentCount?: number; past?: string } | null) ?? {}; /* past: 지난 알림장에서 펼쳐 둔 주소. 돌아가면 그만큼 다시 보인다 */
   const { today } = thisWeek();
   const date = q.get("date") ?? today;
   const notes = useNotes(date);
@@ -123,16 +123,21 @@ export function SentList() {
     <>
       <Head back="보낸 알림장" to={`/teacher/notes/past${past ?? ""}`} title={`${dayLong(date).replace(/ [월화수목금토일]요일$/, "")} 알림장`} sub={[sent ? `${sent}명에게 보냄` : "", replied ? `답장 온 아이 ${replied}명` : ""].filter(Boolean).join(" · ")} />
       <main className="main">
-        {!!sentCount && <p className="hl" role="status">알림장을 {sentCount}명에게 보냈어요</p>}
         {deliveryInput && <DeliveryBand inputId={deliveryInput} />}
         {notes.isError && !notes.data ? (
           <LoadFail title="알림장을 불러오지 못했어요" onRetry={() => void notes.refetch()} />
         ) : !notes.isLoading && list.length === 0 && <p className="cap">이 날 알림장이 없어요</p>}
         {common && (common.content.items.length > 0 || !!common.photos?.length) && (
-          <>
-            <p className="gt" style={{ fontSize: 16 }}>반 공통 내용</p>
-            <NotePreview note={common} />
-          </>
+          <details className="card sent-common">
+            <summary className="sh">
+              <span className="f1"><strong>반 공통 내용</strong><span className="fn">{common.content.items.map((line) => line.label).join(" · ") || "사진"}</span></span>
+              <span className="chev"><Chev /></span>
+            </summary>
+            <div className="sent-common-body">
+              {common.photos?.map((photo) => <NotePhotoImg key={photo.photo_id} url={photo.file_url} alt={photo.caption ?? "활동 사진"} />)}
+              {common.content.items.map((line, i) => <Part key={line.key + i} k={line.label} v={line.value} />)}
+            </div>
+          </details>
         )}
         {list.length > 0 && (
           <>

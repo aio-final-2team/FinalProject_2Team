@@ -10,18 +10,16 @@ import { useToast } from "@/components/Toast";
 import { CHECK_LABEL, MISSING_LABEL, careDay, useCareDecision, useCareRequests, type CareItem } from "@/api/care";
 import { Back, Check, Chev } from "./Icons";
 import { Face, useClassId, useKidPhotos } from "./media";
-import { Empty } from "./InboxV2";
 import { useRequest } from "@/api/requests";
 import { useSheetBack } from "@/components/useSheetBack";
 import { isLate, orderMinutes } from "./careClock";
 
 /**
- * 오늘 케어(v2). 흐름은 팀 프로토타입 tCare: 지금 챙길 일 · 다음 예정 → 줄을 누르면 아래 시트 → 완료·반려하면 '마친 일'로.
+ * 오늘 케어(v2). 투약·하원을 나누고 시간대 순으로 보여 준다. 줄을 누르면 처리 시트를 연다.
  * 데이터: GET /care-requests(CareRequestItem), 처리: POST /requests/{id}/care-decisions(useCareDecision). 상담은 받은함에서 본다.
- * 숫자 시각을 확인할 수 없는 요청은 '지금 챙길 일'에 둔다.
+ * 숫자 시각을 확인할 수 없는 요청은 시간을 추측하지 않고 '시간 확인'에 둔다.
  */
 export const CARE_TYPE = { medication: "투약", pickup: "하원" } as const;
-const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16);
 export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
 /* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 시간 칸이 비었으면 '시간 확인' — 추측하지 않는다.
    하원 시간은 선택 칸이라 비어도 missing_fields에 없지만, 보호자 글에는 "5시에 데리러 가요"처럼 있을 수 있어 '없음'이라고 단정하지 않는다 */
@@ -29,6 +27,17 @@ export const careWhen = (c: CareItem) => careTimeOf(c)?.trim() || "시간 확인
 /* 정렬용 순서(표시는 안 함): 시각은 분, '점심 식후'처럼 글로 쓴 때는 끼니 순서, 시간을 모르면 맨 앞(먼저 확인) */
 const SLOT: [RegExp, number][] = [[/아침|등원/, 480], [/오전/, 600], [/점심/, 720], [/낮잠/, 780], [/오후/, 840], [/간식/, 900], [/하원/, 960], [/저녁/, 1080]];
 export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = orderMinutes(t); if (m !== null) return m; const s = t && SLOT.find(([r]) => r.test(t)); return s ? s[1] + 1 : t ? 1500 : -1; };
+/** 시간대는 시각이 확실하거나 보호자가 시간대를 직접 쓴 때만 붙인다. */
+export const carePeriod = (c: CareItem) => {
+  const time = careTimeOf(c);
+  const minute = orderMinutes(time);
+  if (minute !== null) return minute < 720 ? "오전" : minute < 840 ? "점심" : minute < 1080 ? "오후" : "저녁";
+  if (time && /아침|등원|오전/.test(time)) return "오전";
+  if (time && /점심/.test(time)) return "점심";
+  if (time && /낮잠|오후|간식/.test(time)) return "오후";
+  if (time && /저녁/.test(time)) return "저녁";
+  return "시간 확인";
+};
 /* 12/24 QA: 제목(title)은 보호자가 처음 보낸 글의 첫 줄 40자라 뒷부분이 잘리고, 나중에 고친 양·시각이 반영되지 않는다.
    서버가 준 칸(보호자가 고치면 바뀐다)을 그대로 보이고, 칸이 다 비었을 때만 제목을 쓴다 */
 /* 등록된 보호자는 서버가 관계를 정해진 값(mother·other)으로 주고, 직접 적은 분은 적은 말 그대로 준다. 학부모 화면과 같은 이름표를 쓴다 */
@@ -84,17 +93,10 @@ export default function CareV2() {
   /* 저장은 됐는데 목록을 다시 못 읽었을 때만 쓰는 방금 상태. 목록을 새로 읽으면(seen보다 뒤) 서버 값이 기준이다 */
   const [local, setLocal] = useState<Record<string, Pick<CareItem, "status" | "status_label" | "next_action"> & { at: string; seen: number }>>({});
   const fresh = (c: CareItem): CareItem => { const l = local[c.id]; return l && l.seen >= q.dataUpdatedAt ? { ...c, status: l.status, status_label: l.status_label, next_action: l.next_action, completed_at: l.status === "completed" ? l.at : null, updated_at: l.at } : c; };
-  const [hour, minute] = kstNow().split(":").map(Number);
-  const dueBy = hour * 60 + minute + 10;
   /* 12/24 오늘 할 일만(care_date). 다른 날 남은 일은 아이 화면에서 본다 */
   const items = (q.data ?? []).filter((c) => careDay(c) === today()).map(fresh);
   const isOpen = (c: CareItem) => (c.status === "received" || c.status === "assigned");
-  const open = items
-    .filter(isOpen)
-    .map((item) => ({ item, minutes: orderMinutes(careTimeOf(item)) }))
-    .sort((a, b) => careOrder(a.item) - careOrder(b.item));
-  const due = open.filter(({ minutes }) => minutes === null || minutes <= dueBy).map(({ item }) => item);
-  const next = open.filter(({ minutes }) => minutes !== null && minutes > dueBy).map(({ item }) => item);
+  const open = items.filter(isOpen).sort((a, b) => careOrder(a) - careOrder(b));
   const finished = items.filter((c) => !isOpen(c));
 
   const act: (c: CareItem, ...rest: Parameters<CareAct>) => void = (c, decision, reason_text) => {
@@ -109,26 +111,31 @@ export default function CareV2() {
   };
   const row = (c: CareItem) => (
     <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} wrap title={careWhat(c)}
-      meta={<>{c.child_name} · {CARE_TYPE[c.type]} · <span className={careTimeOf(c) ? "when" : ""}>{careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>}</>}
+      meta={<>{c.child_name} · <span className={careTimeOf(c) ? "when" : ""}>{careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>}</>}
       note={!!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>}
       state={c.next_action === "confirm" ? "확인 전" : c.next_action === "complete" ? (c.type === "medication" ? "투약 전" : "인계 전") : undefined} mine />
   );
-  const group = (title: string, list: CareItem[]) =>
-    list.length > 0 && (
-      <section>
-        <p className="cap" style={{ fontWeight: 700, color: "var(--ink2)", margin: "4px 2px 8px" }}>{title}</p>
-        <div className="card rlist">{list.map(row)}</div>
-      </section>
-    );
+  const careGroup = (type: CareItem["type"]) => {
+    const list = open.filter((item) => item.type === type);
+    const periods = ["시간 확인", "오전", "점심", "오후", "저녁"];
+    return <section className="care-type" aria-label={`${CARE_TYPE[type]} ${list.length}건`}>
+      <div className="sh"><h2>{CARE_TYPE[type]}</h2><span className="cap num">{list.length}건</span></div>
+      {list.length ? periods.map((period) => {
+        const rows = list.filter((item) => carePeriod(item) === period);
+        return rows.length ? <div key={period} className="care-period">
+          <p className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>{period} · {rows.length}건</p>
+          <div className="card rlist">{rows.map(row)}</div>
+        </div> : null;
+      }) : <p className="fn" style={{ padding: "4px 2px" }}>남은 요청이 없어요</p>}
+    </section>;
+  };
   const c = sheet;
   return (
     <>
-      <header className="hd"><div className="f1"><Link to="/teacher/home" className="back"><Back />홈</Link><h1>오늘 케어</h1><p className="sub">투약 · 하원</p></div></header>
+      <header className="hd"><div className="f1"><Link to="/teacher/home" className="back"><Back />홈</Link><h1>오늘 케어</h1><p className="sub">투약과 하원을 시간대별로 확인해요</p></div></header>
       <main className="main">
         {q.isError && <LoadFail title="오늘 케어를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
-        {group("지금 챙길 일", due)}
-        {group("다음 예정", next)}
-        {!q.isLoading && !q.isError && open.length === 0 && <Empty title="남은 돌봄 일정이 없어요" sub="보호자가 투약·하원을 부탁하면 여기에 보여요." />}
+        {!q.isLoading && (!q.isError || q.data) && <>{careGroup("medication")}{careGroup("pickup")}</>}
         <Link to="/teacher/inbox" className="cap" style={{ textAlign: "center" }}>상담 일정은 받은함에서 봐요 ›</Link>
         {finished.length > 0 && (
           <details className="card">

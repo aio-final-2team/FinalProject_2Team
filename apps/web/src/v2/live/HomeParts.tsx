@@ -15,7 +15,7 @@ import { LoadFailLine } from "./OnState";
 /**
  * 우리 반 홈의 데이터 부분(12/18 설계 1번).
  * - 머리말: 반 이름(세션 classrooms) · 오늘 날짜. 출석은 팀 API에 없어서 쓰지 않는다.
- * - 오늘 케어: GET /care-requests 중 남은 일, 시간 순 3개.
+ * - 오늘 케어: GET /care-requests 중 남은 일, 투약·하원별 시간 순 요약.
  * - 아이들: GET /classrooms/{id}/children. 챙길 일(투약·하원·상담)이 있는 아이가 앞, 두 줄(10명)까지, 'N명 ›'으로 전체.
  */
 const TYPE = { medication: "투약", pickup: "하원" } as const;
@@ -49,10 +49,18 @@ export function HomeCare() {
     <section className="card">
       <div className="sh"><h2>오늘 케어</h2><Link to="/teacher/care" className="lk">{open.length ? `전체 ${open.length}` : "오늘 케어 보기"}<Chev /></Link></div>
       {care.isError && <LoadFailLine text="최신 요청을 불러오지 못했어요" onRetry={() => void care.refetch()} />}
-      {open.length > 0 && <div className="care">
-        {open.slice(0, 3).map((c, i) => (
-          <div key={c.id} className={i === 0 ? "on" : ""}><b style={careWhen(c).length > 6 ? { fontSize: 14 } : undefined}>{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</b><span>{c.child_name} · {TYPE[c.type]}</span></div>
-        ))}
+      {open.length > 0 && <div className="home-care-groups">
+        {(["medication", "pickup"] as const).map((type) => {
+          const list = open.filter((c) => c.type === type);
+          return <div key={type} className="home-care-type">
+            <p className="cap"><strong>{TYPE[type]}</strong> <span className="num">{list.length}건</span></p>
+            {list.length ? list.slice(0, 2).map((c) => <p key={c.id} className="home-care-entry">
+              <span className="num">{careWhen(c)}{isLate(c, careTimeOf(c)) && <em className="late">지남</em>}</span>
+              <b>{c.child_name}</b>
+            </p>) : <p className="fn">남은 요청 없음</p>}
+            {list.length > 2 && <p className="fn num">외 {list.length - 2}건</p>}
+          </div>;
+        })}
       </div>}
     </section>
   );
