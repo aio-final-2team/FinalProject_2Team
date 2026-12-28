@@ -101,9 +101,14 @@ def test_other_days_and_other_memos_stay_quiet(db_client, teacher, seeded_db, ca
     assert "식단 알레르기 확인" not in caplog.text  # 오류로 못 본 것과 안 걸린 것을 가려요.
 
 
-def test_uncategorized_allergy_memo_and_morning_snack_table_are_used(db_client, teacher, seeded_db):
+def test_uncategorized_allergy_memo_and_morning_snack_table_are_used(db_client, teacher, seeded_db, monkeypatch):
     put_menu(seeded_db, "쌀밥, 미역국")
+    from app.maintenance.classify_care_notes import run
+
     remember(seeded_db, "복숭아 알레르기가 있어요.", category=None)
+    monkeypatch.setenv("LLM_MODEL_MEMORY", "test")
+    monkeypatch.setattr("app.modules.memories.memories.ask", lambda *args: dict(category="알레르기", items=["복숭아"]))
+    assert run(apply=True)["updated"] == 1
     today = datetime.now(KST).date()
     with seeded_db.begin() as conn:
         for number, (snack, days) in enumerate((("복숭아", 2), ("사과", 40))):

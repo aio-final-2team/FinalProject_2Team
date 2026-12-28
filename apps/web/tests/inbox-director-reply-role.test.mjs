@@ -50,6 +50,7 @@ const { CardDetail, ThreadV2 } = await fixture(`
   '@/v2/live/media': `export const EvidenceChips = () => null;`,
   '@/v2/live/OnState': `export const OnSay = ({ say, children }) => <section className="onsay"><p>{say}</p>{children}</section>; export const OnCard = ({ title, agent, children }) => <div>{title}<span>{agent}</span>{children}</div>; export const Facts = ({ rows }) => <dl>{rows.flat().join(' ')}</dl>; export const OnState = () => null; export const Who = () => null; export const LoadFail = () => null; export const Fail = ({ children }) => <p>{children}</p>;`,
   '@/v2/live/ThreadActions': `export const MoreMenu = () => null; export const ReasonSheet = () => null; export const dayText = () => ''; export const submitAction = () => {};`,
+  '@/v2/live/ReplyPhotos': `export default () => null;`,
   '@/features/reviews/ReviewsPage': `export const reasonText = () => ''; export const original = () => null;`,
 });
 
@@ -168,4 +169,19 @@ test('말풍선에는 할 일과 까닭만 두고, 막힌 까닭과 AI 메모는
   assert.match(renderThread(bad), /검사를 통과하지 못한 초안이에요/);
   const memo = reply(); memo.card.draft.teacher_note = '준비물은 도시락이에요.';
   assert.match(renderThread(memo), /확인 전이에요\. 보호자에게는 보이지 않아요/);
+});
+
+test('처리 과정은 실제로 한 일만 적어요', () => {
+  const payload = reply(), at = '2026-12-28T09:00:00+09:00';
+  payload.timeline = [
+    { id: 1, action: 'classified', actor_type: 'agent', agent_name: 'supervisor', created_at: at },
+    { id: 2, action: 'checked', actor_type: 'system', detail: { handoff_reason: 'ai_failed' }, created_at: at },
+    { id: 3, action: 'checked', actor_type: 'system', detail: {}, created_at: at },
+    { id: 4, action: 'checked', actor_type: 'agent', agent_name: 'checker', created_at: at },
+  ];
+  const html = renderThread(payload);
+  assert.match(html, /유치온 AI가 종류를 나눔/);
+  assert.match(html, /선생님 확인으로 넘김/);
+  assert.equal(html.match(/초안의 날짜, 대상, 출처 검사/g).length, 1);
+  assert.doesNotMatch(html, /체크 에이전트/);
 });

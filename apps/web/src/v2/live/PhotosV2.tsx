@@ -26,10 +26,15 @@ import { Fail } from "./OnState";
  * API: GET/POST classrooms/{id}/class-photos(PhotoDay), POST .../class-photos/publish {photo_ids ≤20}(사진에 붙은 아이 가정만),
  *      POST classrooms/{id}/posts(글+파일). 서버에 사진 시각·비슷한 사진 묶음이 없어 시간별 묶음은 넣지 않았다.
  */
-type P = { id: string; status: string; file_url: string; faces?: (ViewFace & { det?: number; decided_by?: string | null; decided_at?: string | null })[] };
+export type P = { id: string; status: string; file_url: string; faces?: (ViewFace & { det?: number; decided_by?: string | null; decided_at?: string | null })[] };
 /** 얼굴을 못 찾은 사진에 선생님이 고른 아이(서버가 얼굴 자리 없이 넣는다: 상자 0) */
 const pickedTag = (f: NonNullable<P["faces"]>[number]) => f.det === 0 && f.box.every((v) => v === 0);
 
+/** 아무도 정하지 않은 얼굴이 있는 사진. 보내면 서버가 반 모든 집으로 넓힌다 */
+export const unsettled = (p: P) => (p.faces ?? []).some((f) => !f.child_id && !f.decided_by && !f.decided_at);
+/** 이 사진들을 받는 아이. 12/24 지혜: 얼굴을 모두 알아봤으면 나온 아이 집에만, 하나라도 못 알아봤으면 반 모든 집에(서버 audience와 같은 규칙) */
+export const reachOf = (photos: P[], groups: PhotoDay["children"], kids: { id: string }[]) =>
+  new Set([...groups.filter((g) => photos.some((p) => g.photo_ids.includes(p.id))).map((g) => g.child_id), ...(photos.some(unsettled) ? kids.map((k) => k.id) : [])]);
 const isPending = (p: P) => p.status !== "published" && p.status !== "removed" && p.status !== "blurry";
 /** 12/23 가정에 아직 안 보낸 사진이 있는 날(최근 7일). 날짜 목록 API가 없어 하루씩 읽는다. 아직 안 보낸 사진이 있는 날만 칩으로, 얼굴 확인이 남은 날은 숫자를 파랑으로 */
 function PendingDays({ cls, today, sel, onPick }: { cls: string; today: string; sel: string; onPick: (d: string) => void }) {
@@ -79,7 +84,7 @@ function PastAlbum({ cls, today, skip, onOpen }: { cls: string; today: string; s
 /* row: 줄 맞춤 앨범(사진마다 원래 비율 그대로, 줄 높이만 맞춘다). 아니면 정사각 칸 안에 전체가 보이게 */
 /* 12/23 이름표 톤: name 이름(흰 바탕) · q 선생님이 할 일(파랑 채움) · ask 물어볼 것(파랑 테두리) · mute 흐림·정리 중(어두운 반투명) */
 type Tone = "name" | "q" | "ask" | "mute";
-function Thumb({ p, tag, q, on, num, dim, onClick, row }: { p: P; tag?: string; q?: Tone | boolean; on?: boolean; num?: number; dim?: boolean; onClick?: () => void; row?: boolean }) {
+export function Thumb({ p, tag, q, on, num, dim, onClick, row }: { p: P; tag?: string; q?: Tone | boolean; on?: boolean; num?: number; dim?: boolean; onClick?: () => void; row?: boolean }) {
   const url = usePhotoUrl(p.file_url);
   const [ratio, setRatio] = useState(4 / 3);
   const rowStyle = row ? { flex: `${ratio} 1 ${Math.round(ratio * 112)}px`, minWidth: 0, maxWidth: Math.round(ratio * 150) } : {};
@@ -93,7 +98,7 @@ function Thumb({ p, tag, q, on, num, dim, onClick, row }: { p: P; tag?: string; 
   return onClick ? <button type="button" onClick={onClick} style={{ position: "relative", display: "block", ...rowStyle }} aria-pressed={on}>{body}</button> : <div style={{ position: "relative", ...rowStyle }}>{body}</div>;
 }
 
-const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+export const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 /** 이름 몇 개만 보이고 나머지는 '외 N명' */
 const names3 = (a: string[]) => (a.length > 3 ? `${a.slice(0, 3).join(", ")} 외 ${a.length - 3}명` : a.join(", "));
 
@@ -207,10 +212,10 @@ export default function PhotosV2() {
   const currentStep = !items.length ? 1 : processing || review.length ? 2 : 3;
   const failed = items.filter((p) => p.status === "failed");
   const sent = items.filter((p) => p.status === "published").length;
-  const sendIds = sendable.filter((p) => !off[p.id]).map((p) => p.id);
-  /* 12/24 지혜: 얼굴을 모두 알아봤으면 나온 아이 집에만, 하나라도 못 알아봤으면 반 모든 집에(서버 audience와 같은 규칙) */
-  const wide = sendable.some((p) => sendIds.includes(p.id) && (p.faces ?? []).some((f) => !f.child_id && !f.decided_by && !f.decided_at));
-  const reach = new Set([...groups.filter((g) => g.photo_ids.some((id) => sendIds.includes(id))).map((g) => g.child_id), ...(wide ? (kids.data ?? []).map((k) => k.id) : [])]);
+  const sending = sendable.filter((p) => !off[p.id]);
+  const sendIds = sending.map((p) => p.id);
+  const wide = sending.some(unsettled);
+  const reach = reachOf(sending, groups, kids.data ?? []);
   const homes = reach.size;
   const homeNames = [...reach].map(name).filter(Boolean);
   const openSheet = (s: "home" | "feed") => { setOff({}); setSendError(""); setStage("pick"); setDone(""); setSheet(s); };

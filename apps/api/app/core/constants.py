@@ -117,18 +117,7 @@ MEMORY_REPLACEMENT_READ_LIMIT = 10
 TONE_MAX_LENGTH = 80
 SAVED_ANSWER_MIN_SIMILARITY = 0.80
 
-# 기억 모델이 없거나 실패했을 때만 쓰는 규칙 제안 대역이에요. 모델이 있으면 기억 AI가 쌓인 거절 글로
-# 규칙 문장과 rule_json을 제안해요. 대역은 자유 글에서 조건을 추측하지 않고, other는 제안하지 않아요.
 RULE_TEXT_MAX_LENGTH = 80
-REJECTION_RULE_TEXTS = {
-    "wrong_fact": "담임이 지적한 사실을 확인한 뒤 초안을 제안해 주세요.",
-    "tone": "담임이 남긴 말투 관련 거절 이유를 확인해 초안을 제안해 주세요.",
-    "missing_info": "담임이 지적한 정보와 근거를 확인한 뒤 초안을 제안해 주세요.",
-    "privacy": "개인정보 관련 거절 이유를 확인한 뒤 초안을 제안해 주세요.",
-    "policy": "담임이 지적한 원 방침을 확인한 뒤 초안을 제안해 주세요.",
-    "slot_unavailable": "담임이 남긴 상담 시간 거절 이유를 확인해 후보를 제안해 주세요.",
-    "room_unavailable": "담임이 남긴 상담실 거절 이유를 확인해 후보를 제안해 주세요.",
-}
 
 # [제안] T54 사진 업로드 제한이에요.
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
@@ -136,6 +125,7 @@ MAX_AUDIO_BYTES = 25 * 1024 * 1024
 CHILD_RECORD_KEEP_DAYS = 365  # 퇴소한 아이의 원 기록은 퇴소 1년 뒤 지워요
 CONSULTATION_DRAFT_KEEP_DAYS = 7  # 확정하지 않은 상담 음성·받아쓴 글·초안은 올린 지 7일 뒤 지워요
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
+MAX_DISPLAY_TITLE = 60  # 자료 공통 제목(documents.display_title)
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10
 MAX_CLASS_PHOTOS = 20

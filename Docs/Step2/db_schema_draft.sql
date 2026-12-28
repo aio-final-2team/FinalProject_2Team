@@ -295,7 +295,7 @@ CREATE INDEX request_messages_req_idx ON request_messages (request_id, id);
 CREATE TABLE documents (
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id          uuid NOT NULL REFERENCES organizations(id),
-    title           text NOT NULL,
+    title           text NOT NULL,         -- 올린 파일 이름. 글을 뽑을 때 확장자를 여기서 읽음
     doc_type        text NOT NULL
                     CHECK (doc_type IN ('notice', 'schedule', 'menu', 'policy',
                                         'consult_timetable', 'law', 'public_data')),
@@ -317,6 +317,7 @@ CREATE TABLE documents (
     content_sha256  text NOT NULL,
     is_virtual      boolean NOT NULL DEFAULT true,
     created_at      timestamptz NOT NULL DEFAULT now(),
+    display_title   text,                  -- 모든 화면에 보일 공통 제목(0072). 0072 전에 올린 자료는 NULL
     FOREIGN KEY (uploaded_by, org_id) REFERENCES users(id, org_id),
     FOREIGN KEY (supersedes_id, org_id) REFERENCES documents(id, org_id),
     UNIQUE (org_id, content_sha256),

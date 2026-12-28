@@ -10,7 +10,7 @@ const { page } = await fixture(`import {NoticesV2,CalendarV2} from '@/v2/live/Mo
   export const page=(name,entry='/')=>{const Screen=screens[name];return renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[entry]}><Screen/></MemoryRouter></QueryClientProvider>);}`, {
   '@/app/session': `export const useSession=()=>({role:globalThis.docs.role,user:{classroom_ids:[]}});`,
   '@/components/Toast': 'export const useToast=()=>()=>{};',
-  '@/api/documents': `export const DOC_TYPE_LABEL={notice:'가정통신문'},useDocuments=()=>({isSuccess:true,data:[globalThis.docs.doc]}),useDocument=()=>({data:globalThis.docs.doc});`,
+  '@/api/documents': `export const DOC_TYPE_LABEL={notice:'가정통신문'},useDocuments=()=>({isSuccess:true,data:[globalThis.docs.doc]}),useDocument=()=>({data:globalThis.docs.doc}),useRenameDocument=()=>({});`,
   '@/api/staff': `const date='2026-12-24',s=(document_id,document_title)=>({document_id,document_title,location:''});
     export const calendarQuery=()=>({queryKey:['calendar'],queryFn:()=>null,initialData:{items:[{...s('d1','겨울방학 안내'),date,end_date:null,title:'방학',conflict:true,conflict_dates:[date]}]}}),useConfirmEvent=()=>({});
     export const BUSY_LABEL={},kstDate=()=>'',kstDay=()=>'',kstHm=()=>'',useBusyBlocks=()=>({}),useCreateBusyBlock=()=>({}),useDeleteBusyBlock=()=>({}),useNotificationSettings=()=>({}),useSaveNotificationSettings=()=>({});`,

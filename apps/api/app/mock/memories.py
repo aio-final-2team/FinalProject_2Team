@@ -5,12 +5,12 @@ import os
 from math import sqrt
 
 from app.core.consents import memory_kinds
-from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
+from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT,
                                 SAVED_ANSWER_MIN_SIMILARITY)
 from app.core.errors import ApiError
-from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates)
+from app.core.memory_rules import (mask_child_names, validate_rule_json, parent_candidates, memory_page,
+                                    fallback_parent_candidates, rejection_content)
 from app.mock import store
 from app.mock.records import Memory, Rule
 from agents.guardrails.sensitive import mask_sensitive
@@ -141,10 +141,10 @@ def save_parent_candidates(req, candidates, names, existing=()):
                 store.state().notifications[notice.id] = notice
 
 
-def save_tones(user, card, candidates, names):
+def save_tones(user, card, contents):
     # 모의는 저장만 흉내 내고 모델로 후보를 만들지 않아요.
     with store._lock:
-        for content in tone_contents(candidates, names):
+        for content in contents:
             if any(m.org_id == user.org_id and m.owner_id == user.id and m.kind == "tone"
                    and m.deleted_at is None and m.content == content for m in store.state().memories.values()):
                 continue
@@ -184,31 +184,19 @@ def propose_rule(owner_id, reason_code, rule_text, rule_json, *, org_id):
 
 
 def remember_rejection(user, card, decision, reason_code, reason_text):
+    """모의엔 기억 AI가 없어 확인이 필요한 문장과 규칙 제안은 남기지 않아요."""
     if user.role != "teacher":
         return
     with store._lock:
-        content = mask_child_names(reason_text or "거절 이유: " + reason_code,
-                                  (c.display_name for c in store.state().children.values() if c.org_id == user.org_id))
+        content = rejection_content(reason_code, reason_text,
+                                    [c.display_name for c in store.state().children.values() if c.org_id == user.org_id])
+        if not content:
+            return
         memory = Memory(store.state().next_int(), user.org_id, user.id, "rejection_reason",
                         content, reason_code=reason_code,
                         structured={"decision": decision, "card_version": card.version},
                         source_card_id=card.id, created_at=store.now())
         store.state().memories[memory.id] = memory
-        if reason_code in REJECTION_RULE_TEXTS:
-            state = store.state()
-            for attempt in range(2):
-                saved = (dict(state.rules), dict(state.cards), list(state.events), dict(state.notifications), state._seq)
-                try:
-                    propose_rule(user.id, reason_code, REJECTION_RULE_TEXTS[reason_code],
-                                 {"reason_code": reason_code}, org_id=user.org_id)
-                    break
-                except Exception as error:
-                    state.rules, state.cards, state.events, state.notifications, state._seq = saved
-                    invalid = isinstance(error, ApiError) and error.code == "VALIDATION_FAILED"
-                    if invalid or attempt == 1:
-                        store.add_event(None, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                                        tool="propose_rule", code="VALIDATION_FAILED" if invalid else "SAVE_FAILED")
-                        break
 
 
 def classroom_care_notes(org_id, child_ids):

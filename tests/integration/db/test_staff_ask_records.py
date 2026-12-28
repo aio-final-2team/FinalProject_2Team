@@ -30,8 +30,8 @@ class CareToolModel:
 
 def add_note(child, content, status="confirmed"):
     with transaction() as connection:
-        connection.execute(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content,confirm_status)
-            VALUES (:org,:owner,:child,'care_note',:content,:status)"""),
+        connection.execute(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content,confirm_status,structured)
+            VALUES (:org,:owner,:child,'care_note',:content,:status,'{"category":"알레르기"}')"""),
             {"org": seed.ORG, "owner": seed.TEACHER, "child": child, "content": content, "status": status})
 
 

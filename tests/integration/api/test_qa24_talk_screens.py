@@ -40,14 +40,14 @@ def test_every_reason_for_an_empty_draft_is_shown(thread):
     data = card(check_result={"passed": False, "issues": [
         {"field": "출처", "problem": "[TEST] 첫째 까닭이에요."}, {"field": "날짜", "problem": "[TEST] 둘째 까닭이에요."}]})
     page = thread(data)
-    page.get_by_text("답장을 직접 써 주세요", exact=True).wait_for()
+    page.get_by_text("답장을 직접 써 주세요.").wait_for()
     body = page.locator("main").last.inner_text()
     assert "첫째 까닭" in body and "둘째 까닭" in body
 
 
 def test_missing_reason_is_not_made_up(thread):
     page = thread(card())
-    page.get_by_text("답장을 직접 써 주세요", exact=True).wait_for()
+    page.get_by_text("답장을 직접 써 주세요.").wait_for()
     assert "원 자료에서 답을 찾지 못해" not in page.locator("body").inner_text()
 
 
@@ -92,7 +92,7 @@ def test_uncertain_inquiry_is_judged_before_answering(thread):
     data = card(draft={"text": "[TEST] 초안", "risk_reason": "[TEST] 다친 일인지 분명하지 않아요."})
     data["request"]["risk_level"] = "uncertain"
     page = thread(data)
-    page.get_by_text("일반인지 긴급인지 정해 주세요", exact=True).wait_for()
+    page.get_by_text("일반인지 긴급인지 정해 주세요.").wait_for()
     assert page.get_by_text("다친 일인지 분명하지 않아요", exact=False).is_visible()
     assert not page.get_by_label("답장 내용").count()
     assert page.get_by_role("button", name="일반으로").is_visible() and page.get_by_role("button", name="긴급으로").is_visible()
@@ -103,18 +103,18 @@ def test_reported_uncertain_letter_waits_for_the_director(thread):
     data = card(draft={"text": ""})
     data["request"].update(risk_level="uncertain", status="escalated")
     page = thread(data)
-    page.get_by_text("원장님 지시를 기다리고 있어요", exact=True).first.wait_for()
+    page.get_by_text("원장님 지시를 기다리고 있어요.").wait_for()
     assert not page.get_by_label("답장 내용").count() and not page.get_by_role("button", name="일반으로").count()
 
 
 @pytest.mark.parametrize("status,request_status,words", [
-    ("on_hold", "on_hold", "보류한 글이에요"), ("on_hold", "awaiting_review", "보류해 둔 글이에요"),
-    ("unassigned", "awaiting_review", "담당 선생님을 정하고 있는 글이에요")])
+    ("on_hold", "on_hold", "보류한 글이에요."), ("on_hold", "awaiting_review", "보류해 둔 글이에요."),
+    ("unassigned", "awaiting_review", "원장님이 담당을 정하면 그 선생님이 답장을 보낼 수 있어요")])
 def test_stopped_letter_has_no_send_box(thread, status, request_status, words):
     data = card(status=status, draft={"text": "[TEST] 초안"})
     data["request"]["status"] = request_status
     page = thread(data)
-    page.get_by_text(words, exact=True).wait_for()
+    page.get_by_text(words).wait_for()
     assert not page.get_by_label("답장 내용").count()
     # 보류를 풀 수 있는 것은 글과 요청이 함께 보류일 때뿐(서버 resume 규칙)
     assert page.get_by_role("button", name="지금 다시 보기").count() == (request_status == "on_hold")
@@ -127,21 +127,35 @@ def test_cards_without_a_parent_letter_open_their_own_screen(thread):
     judges = [dict(rows[0], id=str(uuid4()), kind="reply_draft", request_type="inquiry", title=f"[TEST] 정할 글 {i}", version=1) for i in range(3)]
 
     def cards(route):
-        uncertain = "filter=uncertain" in route.request.url
-        body = dict(items=judges, total=3, counts={}) if uncertain else dict(items=rows, total=2, counts=dict(needs_review=2, uncertain=3))
-        return route.fulfill(json=body if "filter=on_hold" not in route.request.url else dict(items=[], total=0, counts={}))
+        url = route.request.url
+        items = judges if "filter=uncertain" in url else [] if "filter=needs_review" not in url else rows[:1] if "kind=daily_note" in url else rows
+        return route.fulfill(json=dict(items=items, total=len(items), counts=dict(needs_review=2, uncertain=3)))
 
     page.route(re.compile(r"/api/v1/cards\?"), cards)
-    page.route(re.compile(r"/api/v1/cards/[0-9a-f-]{36}$"), lambda r: r.fulfill(json=card()))
+    page.route(re.compile(r"/api/v1/cards/[0-9a-f-]{36}$"), lambda r: r.fulfill(json=card(
+        kind=next((x["kind"] for x in rows if r.request.url.endswith(x["id"])), "reply_draft"))))
     page.goto("http://localhost/teacher/inbox")
-    page.get_by_text("반 알림장 확인", exact=True).wait_for()
+    page.get_by_text("[TEST] 규칙", exact=True).wait_for()
     assert "답장 확인" not in page.locator("body").inner_text()
-    links = page.locator("a.rrow")
-    assert links.nth(0).get_attribute("href") == "/teacher/notes/check"
-    assert links.nth(1).get_attribute("href") == f"/teacher/old/inbox/{rows[1]['id']}"
-    # 세 탭 밖에 있던 긴급인지 정할 글은 선생님 차례 맨 위 '먼저 정할 글'로 들어오고, 탭 숫자에도 함께 센다
+    # 반 알림장 확인은 받은함에 두지 않고 알림장 확인 화면에서만 한다. 규칙 제안은 받은함에서 제 화면을 연다
+    assert not page.get_by_text("반 알림장 확인", exact=True).count()
+    assert [x.get_attribute("href") for x in page.locator("a.rrow").all()] == [f"/teacher/inbox/{rows[1]['id']}"]
+    # 세 탭 밖에 있던 긴급인지 정할 글은 선생님 차례 맨 위 '먼저 정할 글'로 들어오고, 탭 숫자에도 함께 센다(알림장 몫은 뺀다)
     page.get_by_text("먼저 정할 글 3", exact=True).wait_for()
-    assert page.get_by_role("tab", name=re.compile("선생님 차례")).inner_text().endswith("5")
+    page.get_by_role("tab", name=re.compile(r"선생님 차례\s*4$")).wait_for()
+    page.locator("a.rrow").click()
+    page.get_by_role("heading", name="답변 규칙 제안").wait_for()
+    assert not page.get_by_label("답장 내용").count()
+    page.goto(f"http://localhost/teacher/inbox/{rows[0]['id']}")
+    page.wait_for_url(re.compile("/teacher/notes"))
+
+
+def open_review(page, item, place="받은함"):
+    """처리할 화면이 따로 없는 확인은 홈 AI 현황의 줄에서 아래 창으로 연다"""
+    page.route("**/staff/reviews?*", lambda r: r.fulfill(json=dict(items=[item], total=1, page=1, size=100)))
+    page.goto("http://localhost/teacher/home")
+    page.get_by_role("region", name="AI 현황").get_by_role("button", name=re.compile(f"^{place}")).click()
+    return page.get_by_role("dialog", name="선생님 확인")
 
 
 def test_waiting_list_shows_the_written_reason(thread):
@@ -150,63 +164,47 @@ def test_waiting_list_shows_the_written_reason(thread):
                 target=dict(work_type="medication", source_kind="request", source_id="x", card_id=None,
                             daily_note_id=None, consultation_note_id=None))
     page = thread(card(), "/teacher/notices")
-    page.route("**/staff/reviews?*", lambda r: r.fulfill(json=dict(items=[item], total=1, page=1, size=100)))
-    page.goto("http://localhost/teacher/checks")
-    page.get_by_text("투약 시간 칸이 비어 있어요. 최종 결정은 담당자가 직접 해 주세요.", exact=True).wait_for()
+    open_review(page, item).get_by_text("투약 시간 칸이 비어 있어요. 최종 결정은 담당자가 직접 해 주세요.", exact=True).wait_for()
     assert "원문" not in page.locator("body").inner_text()
 
 
 @pytest.mark.parametrize("saved", ["edited", "same"])
-def test_ask_sheet_sends_only_what_the_server_accepts(thread, saved):
+def test_letter_sends_only_what_the_server_accepts(thread, saved):
     data = card(draft={"text": "[TEST] 초안"}, check_result={"passed": False, "issues": [{"field": "날짜", "problem": "[TEST] 날짜가 달라요."}]})
-    row = dict(id=CARD, kind="reply_draft", status="pending", status_label="확인 필요", child_name="하늘", request_type="inquiry",
-               title="[TEST] 문의", is_urgent=False)
-    report = dict(row, id=str(uuid4()), kind="director_report", title="[TEST] 보고")
-    page = thread(data, "/teacher/checks")
-    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(items=[row, report], total=2, counts={})))
-    page.route(re.compile(rf"/api/v1/cards/{report['id']}$"), lambda r: r.fulfill(json=dict(card(), card=dict(card()["card"], id=report["id"], kind="director_report"))))
+    report = card(id=str(uuid4()), kind="director_report")
+    page = thread(data)
+    page.route(re.compile(rf"/api/v1/cards/{report['card']['id']}$"), lambda r: r.fulfill(json=report))
     sent = []
     page.route("**/cards/*/decisions", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={}))[-1])
-    page.goto("http://localhost/teacher/ask")
-    page.get_by_role("button", name="남은 업무").first.click()
-    page.get_by_role("button", name="받은함 확인하기").click()
-    sheet = page.get_by_role("dialog")
-    sheet.get_by_role("button", name=re.compile("보고")).click()
-    sheet.get_by_text("원장님이 확인하는 글이에요.").wait_for()
-    assert not sheet.get_by_label("답장 직접 작성").count()
-    sheet.get_by_role("button", name=re.compile("문의")).click()
-    sheet.get_by_text("날짜가 달라요", exact=False).wait_for()
-    button = sheet.get_by_role("button", name=re.compile("고친 뒤 보낼 수 있어요"))
-    assert button.is_disabled()
+    page.get_by_text("날짜가 달라요", exact=False).wait_for()
+    send = page.get_by_role("button", name="보내기", exact=True)
+    page.get_by_role("button", name="초안 고쳐 쓰기").click()
+    assert not send.count() and not sent
     if saved == "edited":
-        sheet.get_by_role("button", name="고치기").click()
-        sheet.get_by_role("textbox").fill("[TEST] 고친 답")
-        sheet.get_by_role("button", name="고친 대로 보내기").click()
-        page.get_by_text("답장을 보냈어요", exact=False).first.wait_for()
+        page.get_by_label("답장 내용").fill("[TEST] 고친 답")
+        send.click()
+        page.get_by_text("보호자에게 보냈어요", exact=True).wait_for()
         assert sent == [dict(version=1, decision="edit_approve", edited_content=dict(text="[TEST] 고친 답"))]
+    page.goto(f"http://localhost/teacher/inbox/{report['card']['id']}")
+    page.get_by_text("원장님이 확인하는 글이에요", exact=False).wait_for()
+    assert not page.get_by_label("답장 내용").count() and not send.count()
 
 
-@pytest.mark.parametrize("request_", [dict(status="escalated"), dict(risk_level="uncertain")])
-def test_ask_sheet_does_not_open_a_letter_the_server_holds(thread, request_):
+@pytest.mark.parametrize("request_,words", [(dict(status="escalated"), "원장님 지시를 기다리고 있어요"),
+                                            (dict(risk_level="uncertain"), "일반인지 긴급인지 정해 주세요")])
+def test_letter_the_server_holds_cannot_be_sent(thread, request_, words):
     data = card(draft={"text": "[TEST] 초안"})
     data["request"].update(request_)
-    page = thread(data, "/teacher/checks")
-    row = dict(id=CARD, kind="reply_draft", status="pending", status_label="확인 필요", child_name="하늘", request_type="inquiry", title="[TEST] 문의")
-    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(items=[row], total=1, counts={})))
-    page.goto("http://localhost/teacher/ask")
-    page.get_by_role("button", name="남은 업무").first.click()
-    page.get_by_role("button", name="받은함 확인하기").click()
-    sheet = page.get_by_role("dialog")
-    sheet.get_by_role("button", name=re.compile("문의")).click()
-    sheet.get_by_role("link", name="열어 보기").wait_for()
-    assert not sheet.get_by_role("button", name="이대로 보내기").count()
+    page = thread(data)
+    page.get_by_text(words, exact=False).first.wait_for()
+    assert not page.get_by_label("답장 내용").count() and not page.get_by_role("button", name="보내기", exact=True).count()
 
 
-def test_ask_sheet_shows_every_note_check_and_reloads_on_conflict(thread):
+def test_note_check_shows_every_reason_and_reloads_on_conflict(thread):
     page = thread(card(), "/teacher/checks")
     child, version = str(uuid4()), [1]
     page.route("**/classrooms/*/children", lambda r: r.fulfill(json=dict(items=[dict(id=child, display_name="하늘")])))
-    page.route(re.compile(r"/api/v1/daily-notes\?"), lambda r: r.fulfill(json=dict(items=[dict(
+    page.route(re.compile(r"/api/v1/daily-notes\?"), lambda r: r.fulfill(json=dict(total=1, page=1, size=100, items=[dict(
         id=CARD, child_id=child, status="needs_check", version=version[0], content=dict(items=[]),
         open_checks=[dict(id="a", problem="[TEST] 약 먹은 시각을 확인해 주세요."), dict(id="b", problem="[TEST] 낮잠 시간이 비어 있어요.")])])))
     sent = []
@@ -214,19 +212,20 @@ def test_ask_sheet_shows_every_note_check_and_reloads_on_conflict(thread):
     def patch(r):
         sent.append(r.request.post_data_json["version"])
         version[0] = 2
-        r.fulfill(status=409, json=dict(error=dict(code="NOTE_VERSION_CONFLICT", message="[TEST] 그 사이 바뀌었어요.")))
+        r.fulfill(status=409, json=dict(error=dict(code="CARD_VERSION_CONFLICT", message="[TEST] 그 사이 바뀌었어요.")))
 
     page.route(f"**/daily-notes/{CARD}", patch)
-    page.goto("http://localhost/teacher/ask")
-    page.get_by_role("button", name="알림장 준비").first.click()
-    page.get_by_role("button", name=re.compile("알림장.*확인")).last.click()
-    sheet = page.get_by_role("dialog")
-    sheet.get_by_text("약 먹은 시각을 확인해 주세요.", exact=False).wait_for()
-    assert sheet.get_by_text("낮잠 시간이 비어 있어요.", exact=False).is_visible()
-    sheet.get_by_role("button", name="확인했어요").click()
-    sheet.get_by_text("최신 내용을 새로 불러왔어요", exact=False).wait_for()
+    page.goto("http://localhost/teacher/notes/check")
+    row = page.get_by_role("region", name="아이별 확인 사유")
+    row.get_by_text("약 먹은 시각을 확인해 주세요.", exact=False).wait_for()
+    row.get_by_role("button", name=re.compile("하늘")).click()
+    assert row.get_by_text("낮잠 시간이 비어 있어요.", exact=False).is_visible()
+    with page.expect_response(re.compile(r"/api/v1/daily-notes\?")):
+        row.get_by_role("button", name="확인했어요").click()
+    row.get_by_text("새로 불러왔어요", exact=False).wait_for()
+    page.wait_for_timeout(300)
     with page.expect_request(f"**/daily-notes/{CARD}"):
-        sheet.get_by_role("button", name="확인했어요").click()
+        row.get_by_role("button", name="확인했어요").click()
     assert sent == [1, 2]
 
 
@@ -272,34 +271,57 @@ def test_extended_consult_is_not_shown_as_finished(thread):
     page.get_by_text("지금 상담 시간이에요").wait_for()
     assert not page.get_by_text("상담을 마쳤어요").count()
     ends = datetime.now(timezone(timedelta(hours=9))) + timedelta(minutes=20)
-    assert re.search(rf"~ {ends.hour % 12 or 12}:\d\d", page.locator(".hd .sub").inner_text())
+    assert re.search(rf"~ {ends:%H}:\d\d", page.locator(".hd .sub").inner_text())
 
 
-def test_review_that_stays_after_confirming_says_so(web):
+STAYS = "확인했어요. 아직 풀리지 않은 것이 있어 남아 있어요. 원래 화면에서 이어서 처리해 주세요."
+GOES_ON = "확인했어요. 이어서 처리할 수 있어요."
+
+
+@pytest.mark.parametrize("held", [True, False])
+def test_review_that_stays_after_confirming_says_so(web, held):
     from app.modules.orchestration.interfaces import HoldCode
     from tests.integration.api.test_a_review_api import prepare
 
     page, open_page, *_ = web
-    prepare("photo", hold=HoldCode.PHOTO_CONSENT)
-    open_page("teacher", "/teacher/checks")
-    page.locator("main button[aria-expanded]").first.click()
-    page.get_by_role("button", name="검토 확인").click()
-    page.get_by_text("아직 풀리지 않은 것이 있어 목록에 남아 있어요", exact=False).wait_for()
+    prepare("photo", **(dict(hold=HoldCode.PHOTO_CONSENT) if held else {}))
+    open_page("teacher", "/teacher/home")
+    page.get_by_role("region", name="AI 현황").get_by_role("button", name=re.compile("^사진")).click()
+    sheet = page.get_by_role("dialog", name="선생님 확인")
+    sheet.get_by_role("button", name="확인하고 계속").click()
+    sheet.get_by_text(STAYS if held else GOES_ON, exact=True).wait_for()
+    assert not sheet.get_by_text(GOES_ON if held else STAYS, exact=True).count()
+
+
+@pytest.mark.parametrize("held", [True, False])
+def test_letter_says_when_the_confirmed_check_stays(thread, held):
+    data = card(kind="consult_slots", draft={})
+    data["request"]["type"] = "consultation"
+    data["parent_choices"] = [dict(slot_id=7, period=dict(start=AT.format(0), end=AT.format(1)), room="햇살방", chosen_at=AT.format(0))]
+    page = thread(data, "/teacher/notices")
+    me = page.evaluate("JSON.parse(sessionStorage.getItem('yuchion.user')).id")
+    mine = dict(id=CARD, kind="consult_slots", version=1, assignee=dict(id=me), parent_choice_count=1)
+    left = [dict(id="r1", version=1, kind="consult_slots", reason="H4", child_name="하늘", allowed_actions=["confirm", "recheck"],
+                 target=dict(work_type="consultation", source_kind="request", source_id="x", card_id=CARD))]
+    listed = lambda items: dict(items=items, total=len(items), page=1, size=100, counts={})  # noqa: E731
+    page.route("**/staff/reviews?*", lambda r: r.fulfill(json=listed(left)))
+    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=listed([mine])))
+    page.route("**/staff/reviews/r1/decisions", lambda r: (left.clear() if not held else left[0].update(version=2, allowed_actions=["recheck"]), r.fulfill(json={})))
+    page.goto(f"http://localhost/teacher/inbox/{CARD}")
+    page.get_by_role("button", name="확인하고 계속").click()
+    page.get_by_text(STAYS if held else GOES_ON, exact=True).wait_for()
 
 
 def test_followup_comes_before_confirm_in_the_new_checks(thread):
-    """'검토 확인'을 먼저 누르면 후속 요청을 만들 수 없다. 만들 수 있는 동안에는 그 단추가 앞이고 그 까닭도 보인다."""
+    """확인을 먼저 누르면 후속 요청을 만들 수 없다. 만들 수 있는 동안에는 그 단추가 앞이고 그 까닭도 보인다."""
     row = dict(id=str(uuid4()), version=1, kind="reply_draft", reason="검토해 주세요", child_name="하늘", request_preview="[TEST] 문의와 상담",
                target=dict(card_id=None, work_type="inquiry", source_kind="request", source_id=str(uuid4())),
                allowed_actions=["confirm", "recheck", "create_followup"])
-    page = thread(card(), "/teacher/home")
-    page.route(re.compile(r"/api/v1/staff/reviews"), lambda r: r.fulfill(json=dict(page=1, size=100, total=1, items=[row])))
-    page.goto("http://localhost/teacher/checks")
-    page.locator("main button[aria-expanded]").first.click()
-    page.get_by_text("확인만 하면 후속 요청은 만들 수 없어요").wait_for()
-    names = [x for x in page.locator("main .btn").all_text_contents() if x in ("후속 요청", "검토 확인")]
-    assert names == ["후속 요청", "검토 확인"]
-    assert "pri" in page.get_by_role("button", name="후속 요청", exact=True).get_attribute("class")
+    sheet = open_review(thread(card(), "/teacher/notices"), row)
+    sheet.get_by_text("확인만 하면 후속 요청을 만들 수 없어요.", exact=True).wait_for()
+    names = [x for x in sheet.locator(".btn").all_text_contents() if x in ("후속 요청 만들기", "확인하고 계속")]
+    assert names == ["후속 요청 만들기", "확인하고 계속"]
+    assert "pri" in sheet.get_by_role("button", name="후속 요청 만들기", exact=True).get_attribute("class")
 
 
 def test_teacher_sees_every_cancellation_with_time(thread):
@@ -315,7 +337,7 @@ def test_teacher_sees_every_cancellation_with_time(thread):
     box = page.get_by_label("취소·변경 기록")
     box.wait_for()
     text = box.inner_text()
-    assert "[TEST] 첫 이유" in text and "[TEST] 둘째 이유" in text and "오전 9:30" in text and "오전 10:15" in text
+    assert "[TEST] 첫 이유" in text and "[TEST] 둘째 이유" in text and "09:30" in text and "10:15" in text
     assert "보호자가 취소했어요" in text and page.get_by_text("보호자가 취소한 상담이에요").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
@@ -325,14 +347,15 @@ def test_consult_waiting_for_a_time_is_named_so_in_ask(thread):
     row = dict(id=CARD, kind="consult_slots", status="pending", status_label="확인 필요", child_name="하늘", request_type="consultation", title="[TEST] 상담")
     page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(items=[row], total=1, counts={})))
     page.goto("http://localhost/teacher/ask")
-    page.get_by_role("button", name="상담 준비").first.click()
+    page.get_by_role("button", name=re.compile("^상담 요청 확인해 줘")).click()
+    page.get_by_role("button", name="보내기", exact=True).click()
     page.get_by_text("보호자가 고른 시간을 확정해 주세요", exact=True).wait_for()
 
 
-STAGES = [("awaiting_review", ["chosen_by_parent"], "시간을 확정해 주세요"), ("awaiting_review", [], "받은함에서 확인해 주세요"),
-          ("needs_info", ["proposed"], "보호자가 시간을 고르고 있어요"), ("needs_info", [], "보호자 답을 기다리고 있어요"),
-          ("on_hold", ["proposed"], "받은함에서 확인해 주세요"), ("escalated", [], "원장님이 확인하고 있어요"),
-          ("received", [], "시간 후보를 고르고 있어요")]
+STAGES = [("awaiting_review", ["chosen_by_parent"], "시간 확정"), ("awaiting_review", [], "확인 필요"),
+          ("needs_info", ["proposed"], "보호자가 고르는 중"), ("needs_info", [], "보호자 답 기다림"),
+          ("on_hold", ["proposed"], "보류"), ("escalated", [], "원장님 확인 중"),
+          ("received", [], "후보 고르는 중")]
 
 
 def test_each_unbooked_consult_says_where_it_is(thread):
@@ -348,9 +371,9 @@ def test_each_unbooked_consult_says_where_it_is(thread):
     page.route(re.compile(r"/api/v1/requests\?type=consultation"), lambda r: r.fulfill(json=dict(items=items)))
     page.goto("http://localhost/teacher/consults")
     for n, (*_, words) in enumerate(STAGES):
-        row = page.locator("a.li", has_text=f"[TEST] 상담 {n}")
-        row.get_by_text(words).wait_for()
-    assert page.get_by_text("시간을 확정해 주세요").count() == 1
+        row = page.locator("a.rrow", has_text=f"[TEST] 상담 {n}")
+        row.get_by_text(words, exact=True).wait_for()
+    assert page.get_by_text("시간 확정", exact=True).count() == 1
     page.goto(f"http://localhost/teacher/consults/{items[5]['id']}")
     page.get_by_text("원장님이 확인하고 있어요").wait_for()
 
@@ -414,7 +437,7 @@ def test_later_video_consult_says_which_day_it_opens(thread):
     detail["consultation"]["booking"]["mode"] = "video"
     open_consult(page, rid, bid, detail, note)
     opens = datetime.now(timezone(timedelta(hours=9))) + timedelta(minutes=3 * 1440 + 20)
-    page.get_by_text(re.compile(rf"^{opens.month}월 {opens.day}일\(.\) .*부터 들어갈 수 있어요")).wait_for()
+    page.get_by_text(re.compile(rf"^{opens.month}월 {opens.day}일 \(.\) .*부터 들어갈 수 있어요")).wait_for()
     page.get_by_text("3일 남았어요", exact=True).wait_for()
 
 
@@ -434,7 +457,7 @@ def test_consult_card_shows_what_came_before(thread):
     text = box.inner_text()
     for words in ("앞서 신청한 상담 · 12월 18일 (금)", "“[TEST] 아이가 친구랑 자꾸 싸워요”", "선생님이 취소했어요 · 원래 12월 29일 (화) 16:00~16:30 · 이유: [TEST] 개학 뒤 다시 잡고 싶어요",
                   "보호자가 시간을 바꾸기로 했어요", "원래 12월 29일 (화) 16:00~16:30 · 이유: [TEST] 그날 회식이 잡혀서요",
-                  "보호자가 맞는 시간이 없다고 했어요 · 15:02", "“[TEST] 수요일 4시요 그때밖에 안돼요”"):
+                  "보호자가 맞는 시간이 없다고 했어요 · 12월 18일 15:02", "“[TEST] 수요일 4시요 그때밖에 안돼요”"):
         assert words in text, (words, text)
     page = thread(card())
     page.get_by_text("[TEST] 문의").first.wait_for()
