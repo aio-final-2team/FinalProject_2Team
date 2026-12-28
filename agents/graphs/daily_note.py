@@ -380,6 +380,12 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         # 검사 AI가 까닭이 있는 확인(가정사·다친 일 등)을 남겼는데 한 번 다시 써도 아이 줄이 비면 일부러 비운 것으로 보고 그만 쓴다.
         # 선생님이 모르고 지나치지 않게, 메모가 알림장에 안 들어갔다는 것은 꼭 함께 알린다.
         held = missing_memo and attempt >= 1 and any(f["item_key"] == "child" and f["kind"] in MODEL_KINDS - RETURN_KINDS for f in found)
+        memo_has_structured_care = any(
+            any((req.get("care") or {}).get(field) for field in MEDICATION_FIELDS + ("pickup_name", "pickup_relation", "pickup_time"))
+            for req in child.get("requests") or [] if req.get("type") in CARE_REQUEST_TYPES
+        )
+        memo_omission_unresolved = (care_memo and memo_has_other_code and not checker_saw_other and
+                                    memo_has_structured_care and attempt >= 1 and not held)
         if care_memo and memo_has_other_code and not checker_saw_other and attempt >= 1 and not held:
             missing_memo = False
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
@@ -395,9 +401,12 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         if any(f["kind"] == "check_failed" for f in found):
             return result(child, common, own, found, trace, "handoff", "check_failed")
         if not issues:
+            if memo_omission_unresolved:
+                found.append(new_check("child", "return_limit", why="return_limit_memo"))
+                return result(child, common, own, found, trace, "needs_check")
             return result(child, common, own, found, trace, "needs_check" if found else "done")
         if attempt == MAX_RETURNS or (held and len(issues) == 1):
-            why = "return_limit_held" if held else "return_limit_memo" if missing_memo else None
+            why = "return_limit_held" if held else "return_limit_memo" if missing_memo or memo_omission_unresolved else None
             found.append(new_check("child", "return_limit", why=why))
             return result(child, common, own, found, trace, "handoff", "return_limit")
         trace.append({"step": "return", "attempt": attempt, "kinds": [f["kind"] for f in issues]})

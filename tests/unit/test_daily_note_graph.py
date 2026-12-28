@@ -401,10 +401,45 @@ def test_checker_false_observation_is_recovered_or_passes_after_one_rewrite(case
         assert next(line for line in note["content"]["items"] if line["key"] == "child")["value"] == observation
     else:
         assert note["end"] != "handoff" and writer.calls == checker.calls == 2
-        assert not any(check["kind"] == "return_limit" for check in note["open_checks"])
+        assert any(check["kind"] == "return_limit"
+                   and check["problem"] == "선생님 메모 내용이 아이 줄에서 빠졌어요."
+                   and check["action"] == "메모를 보고 직접 넣어 주세요."
+                   for check in note["open_checks"])
         assert any(step.get("memo_code_only") is True for step in note["trace"] if step["step"] == "check")
     care_line = next(line for line in note["content"]["items"] if line["key"] == kind)
     assert care_line["source"]["request_id"] == "r1"
+
+
+@pytest.mark.parametrize("case", ["A", "B", "D"])
+def test_persistent_writer_omission_leaves_teacher_check(case):
+    cases = {
+        "A": ("pickup", "오늘 하원은 할머니가 하세요.", {"pickup_name": "할머니"},
+              "오늘 블록 놀이를 열심히 했어요. 할머니가 하원해요."),
+        "B": ("medication", "점심 먹고 해열제 먹여 주세요.",
+              {"medication_name": "해열제", "medication_dose": None, "medication_time": "점심 먹고"},
+              "점심을 잘 먹었어요, 해열제 1시."),
+        "D": ("medication", "점심 뒤 약 부탁.",
+              {"medication_name": "약", "medication_dose": None, "medication_time": "점심 뒤"},
+              "약 먹고 블록 놀이."),
+    }
+    kind, request_text, care, memo = cases[case]
+    request = {"request_id": "r1", "type": kind, "text": request_text, "care": care}
+    writer = Script(*([{"child": None, "requests": []}] * (MAX_RETURNS + 1)))
+    checker = Script(*([{"checks": [], "memo_has_other": False}] * (MAX_RETURNS + 1)))
+
+    [note] = draft_daily_notes(payload([kid("a", "가온", memo, [request])]), writer, checker)
+
+    returns = [step for step in note["trace"] if step["step"] == "return"]
+    assert 1 <= len(returns) <= MAX_RETURNS
+    assert writer.calls == checker.calls == 1 + len(returns)
+    assert "child" not in keys(note)
+    assert any(line["key"] == kind and line["source"].get("request_id") == "r1"
+               for line in note["content"]["items"])
+    assert any(check["item_key"] == "child" and check["kind"] == "return_limit"
+               and check["problem"] == "선생님 메모 내용이 아이 줄에서 빠졌어요."
+               and check["action"] == "메모를 보고 직접 넣어 주세요."
+               for check in note["open_checks"])
+    assert note["end"] in {"needs_check", "handoff"}
 
 
 def test_checker_true_once_with_code_suspicion_still_hands_off():
