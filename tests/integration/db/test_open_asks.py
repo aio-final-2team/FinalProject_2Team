@@ -88,8 +88,16 @@ def quiet(monkeypatch):
 
 @every_shape
 @pytest.mark.parametrize("later", [THANKS, MORE], ids=["thanks", "another-question"])
-def test_a_new_message_leaves_the_ask(seeded_db, db_client, shape, later):
+@pytest.mark.parametrize("first_reply", [False, True], ids=["before-reply", "after-reply"])
+def test_a_new_message_leaves_the_ask(seeded_db, db_client, shape, later, first_reply):
     rid, mine = ask(seeded_db, shape), shape[2]
+    if first_reply:
+        with seeded_db.begin() as conn:
+            conn.execute(text("UPDATE cards SET status='done' WHERE request_id=:id"), dict(id=rid))
+            req = commands.get_request(conn, ORG, rid, lock=True)
+            commands.set_status(conn, req, "approved", action="approved", actor_type="user", actor_id=seed.TEACHER)
+            commands.append_message(conn, ORG, rid, seed.TEACHER, "[TEST] 첫 답이에요.")
+            commands.set_status(conn, req, "sent_or_booked", action="sent", actor_type="user", actor_id=seed.TEACHER)
     assert left(db_client) == [mine]
     say(seeded_db, rid, later)
     assert left(db_client) == [mine]  # 나누는 동안에도 목록에 있다
@@ -102,21 +110,6 @@ def test_a_new_message_leaves_the_ask(seeded_db, db_client, shape, later):
     if mine != LUNCH:
         run_all(seeded_db, second, Items(mine))
         book(db_client, seeded_db, second)
-
-
-@pytest.mark.parametrize("name", ["question-and-meeting", "meeting-under-question", "complaint-and-meeting", "question-under-meeting"])
-def test_the_ask_stays_after_the_first_reply(seeded_db, db_client, name):
-    rid, mine = ask(seeded_db, SHAPES[name]), SHAPES[name][2]
-    with seeded_db.begin() as conn:
-        conn.execute(text("UPDATE cards SET status='done' WHERE request_id=:id"), dict(id=rid))
-        req = commands.get_request(conn, ORG, rid, lock=True)
-        commands.set_status(conn, req, "approved", action="approved", actor_type="user", actor_id=seed.TEACHER)
-        commands.append_message(conn, ORG, rid, seed.TEACHER, "[TEST] 첫 답이에요.")
-        commands.set_status(conn, req, "sent_or_booked", action="sent", actor_type="user", actor_id=seed.TEACHER)
-    assert left(db_client) == [mine]
-    reader = add(seeded_db, rid, THANKS)
-    assert [row["quote"] for row in reader.shown] == [mine] and left(db_client) == [mine]
-    assert bodies(seeded_db, go_on(db_client, asks(db_client)[0])) == [mine]
 
 
 @every_shape
@@ -145,10 +138,13 @@ def test_a_message_that_arrives_midway_leaves_one_ask(seeded_db, db_client, monk
 
 
 @every_shape
-def test_a_failed_reading_closes_nothing(seeded_db, db_client, shape):
+@pytest.mark.parametrize("answer", [None, "failure", [2], [[1]], [True]], ids=["no-response", "ai-failed", "unknown-no", "nested", "boolean"])
+def test_a_failed_reading_closes_nothing(seeded_db, db_client, shape, answer):
     class Broken:
         def json(self, *_):
-            raise RuntimeError("[TEST]")
+            if answer == "failure":
+                raise RuntimeError("[TEST]")
+            return Reader(OVER, withdrawn=answer).json("", "{}") if answer is not None else None
 
     rid = ask(seeded_db, shape)
     say(seeded_db, rid, OVER)
@@ -157,11 +153,13 @@ def test_a_failed_reading_closes_nothing(seeded_db, db_client, shape):
 
 
 @every_shape
-def test_a_withdrawn_ask_is_closed(seeded_db, db_client, shape):
+@pytest.mark.parametrize("reason", ["withdrawn", "changed"])
+def test_an_ai_closed_ask_returns_409(seeded_db, db_client, shape, reason):
     rid, mine = ask(seeded_db, shape), shape[2]
     row, = asks(db_client)
-    add(seeded_db, rid, OVER, withdrawn=[1], marks={OVER: dict(work_type="inquiry", intent="notice")})
-    assert mine not in left(db_client) and closed(seeded_db, rid) == ["withdrawn"]
+    later = OVER if reason == "withdrawn" else MOVED
+    add(seeded_db, rid, later, **{reason: [1]}, marks={later: dict(work_type="inquiry" if reason == "withdrawn" or mine == LUNCH else "consultation", intent="notice" if reason == "withdrawn" else "ask")})
+    assert mine not in left(db_client) and closed(seeded_db, rid) == [reason]
     late = db_client.post(f"{BASE}/staff/reviews/{row['id']}/decisions", headers=auth(seed.TEACHER),
                           json=dict(version=row["version"], action="create_followup"))
     assert late.status_code == 409, late.text
