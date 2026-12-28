@@ -148,9 +148,15 @@ def _compatible(first, second):
     return True
 
 
-def consultation_items(initial, body, today, latest, proposals, *, merge, carried=()):
-    """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다.
+def _later_message(first, second, messages):
+    """둘째 조각이 첫 조각보다 나중에 온 보호자 글에 있는지 본다."""
+    return any(first[1] <= start <= second[0] for start, _ in messages)
 
+
+def consultation_items(initial, body, today, latest, proposals, *, messages=(), carried=()):
+    """AI가 한 글 안에서 나눈 상담은 그대로 두고, 이어 쓴 글로 나뉜 상담만 때가 어긋나지 않으면 한 배정으로 잇는다.
+
+    항목은 글마다 따로 나누므로, 부탁한 뒤 때를 새 글로 알리면 한 상담도 두 조각이 된다. messages는 보호자 글의 위치다.
     희망 조건은 새 글에서만 읽는다. 앞 판에서 못 끝내 이어 받은 상담(carried)만 그 글 그대로 읽는다.
     항목별 희망 조건과, 희망을 AI로 읽을 때 보낼 글(뽑아 둔 구절, 없으면 그 항목의 글)을 함께 돌려준다."""
     fragments = {item: body[item.evidence_span[0] if item.evidence_span in carried else max(item.evidence_span[0], latest):item.evidence_span[1]]
@@ -171,7 +177,8 @@ def consultation_items(initial, body, today, latest, proposals, *, merge, carrie
         text = _slot_quote(proposals[item.seq - 1] if item.seq <= len(proposals) else None, item, part)
         # 사이에 다른 글이 끼면 합치지 않는다. 이미 끝난 투약·귀가 글이나 교사의 답까지 상담 희망으로 읽게 된다.
         near = previous and not body[previous.evidence_span[1]:item.evidence_span[0]].strip()
-        if merge and near and _compatible(preferences[previous], current):
+        later = near and _later_message(previous.evidence_span, item.evidence_span, messages)
+        if later and _compatible(preferences[previous], current):
             item = replace(previous, evidence_span=(previous.evidence_span[0], item.evidence_span[1]))
             fields = grouped.pop(previous)
             current = preferences.pop(previous) | current
@@ -262,7 +269,8 @@ def run_worker(ports, incident, assignments, inputs, model):
                     # H6 보류 항목은 앞선 일반 제안으로 대체하지 않는다.
                     if item in preferences:
                         slot_day = date.fromisoformat(args["date"]) if args.get("date") else today
-                        if any(_compatible(prev, pref) for prev in offered.get(slot_day, ())):
+                        if any(_later_message(span, item.evidence_span, inputs.get("parent_messages", ()))
+                               and _compatible(prev, pref) for span, prev in offered.get(slot_day, ())):
                             covered = True
                             break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
@@ -287,11 +295,11 @@ def run_worker(ports, incident, assignments, inputs, model):
                 flow_audit.step(calls, tools, name, error)
             history.append({"tool": name, "args": args, "result": value})
         if covered:
-            # 다른 업무가 사이에 있으면 원문 구간을 합치지 않고 이미 처리한 배정만 닫는다.
+            # 이어 쓴 글이 같은 날을 다시 말했으면 원문 구간을 합치지 않고 이미 처리한 배정만 닫는다.
             yield RoleResult(item)
             continue
         if slot_day and (box.result.cards or box.result.needs_info or any(h.code == "H2" for h in box.result.holds)):
-            offered.setdefault(slot_day, []).append(box.wish)
+            offered.setdefault(slot_day, []).append((item.evidence_span, box.wish))
         if box.result == RoleResult(item):
             box.result = RoleResult(item, reports=(Report("담당 결과 미완료"),))
         yield flow_audit.measured(box.result, model, calls, used == budget)

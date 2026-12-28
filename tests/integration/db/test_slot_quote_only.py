@@ -8,9 +8,10 @@ from sqlalchemy import text
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.consultations import slot_audit, slots
+from app.modules.requests import commands
 from tests.integration.api.helpers import BASE
 from tests.integration.api.test_consultations import book, choose
-from tests.integration.db.test_a_reply import run
+from tests.integration.db.test_a_reply import run, run_all
 from tests.integration.db.test_a_sources import ORG
 from tests.integration.db.test_consultations import auth
 from tests.integration.db.test_fx_fail_preferred import future, label
@@ -41,7 +42,7 @@ def test_only_the_wished_time_is_read_again(seeded_db, sent, mode):
     parts = [dict(quote=body, work_type="consultation", slot_quote=wish)]
     want = wish
     if mode == "two_quotes":
-        body, want = f"{body} {more}", f"{wish} 17시 이전"
+        want = f"{wish} 17시 이전"
         parts.append(dict(quote=more, work_type="consultation", slot_quote="17시 이전"))
     elif mode == "changed_quote":
         parts[0]["slot_quote"], want = f"{label(future())} 저녁 7시", body  # 원문에 없는 시간은 믿지 않아요.
@@ -49,6 +50,10 @@ def test_only_the_wished_time_is_read_again(seeded_db, sent, mode):
         del parts[0]["slot_quote"]
         want = body
     rid = request(seeded_db, body, kind="consultation")
+    if mode == "two_quotes":  # 이어 쓴 글의 시간은 앞 상담의 희망에 더한다
+        with seeded_db.begin() as conn:
+            commands.append_message(conn, ORG, rid, seed.PARENT, more)
+        run_all(seeded_db, rid, split(*parts))
     run(seeded_db, rid, split(*parts))
     assert sent == [want]
     with seeded_db.connect() as conn:

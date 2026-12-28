@@ -488,7 +488,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             return supervisor.request_model(self.event).json(system, user)
 
     def group_consultations(self, pieces, proposal):
-        """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
+        """이어 쓴 글로 나뉜 한 상담은 한 항목으로 이어 상담 검토가 겹치지 않게 한다. 한 글 안에서 AI가 나눈 상담은 그대로 둔다."""
         body = self.body
         initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
         # 이어 받은 항목은 AI의 items에 없다. 그만큼 밀어 새 글의 항목과 자리를 맞춘다.
@@ -496,7 +496,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
         old = [None for _, span, _ in pieces if span in carried]
         grouped, preferences, wanted = consultation_items(
             initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
-            [*old, *(proposal.get("items") or ())], merge=True, carried=carried)
+            [*old, *(proposal.get("items") or ())], messages=supervisor.parent_spans(body), carried=carried)
         items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
         return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
                 *({new: found[old] for new, old in zip(items, grouped, strict=True) if old in found}

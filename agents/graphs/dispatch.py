@@ -17,7 +17,7 @@ from agents.llm import ModelError, keep_trace
 from app.modules.orchestration import flow_audit
 from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, OwnerPorts, Report, RoleResult, WorkItem
-from app.modules.requests.supervisor import classify_items, record_classification, safe_body
+from app.modules.requests.supervisor import classify_items, parent_spans, record_classification, safe_body
 
 
 def _assign(model, instruction, allowed):
@@ -163,7 +163,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     if planner:
         # shortcut: 원문 인용은 저장하지 않는다. 재개 시 재분류가 지원되면 그때도 최신 글에서 다시 받는다.
         inputs = dict(inputs, care_gaps=planner.gaps, care_sources=planner.sources)
-    masked = safe_body(body)
+    masked, spans = safe_body(body), parent_spans(body)
     if incident.source_kind in ROUTES:
         triggers = (*triggers, incident.source_kind)
     if not pieces and not triggers:
@@ -187,8 +187,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
             initial = handoff_items(incident, initial, masked, latest, planner)
         initial, preferences, wanted = consultation_items(
             initial, masked, incident.scope.today, latest, planner.items if planner else (),
-            merge=(workers or {}).get("schedule") is None)
-        inputs = dict(inputs, slot_preferences=preferences, slot_wanted=wanted)
+            messages=spans)
+        inputs = dict(inputs, slot_preferences=preferences, slot_wanted=wanted, parent_messages=spans)
     next_seq = len(pieces) + 1
     bundles = list(_reply_groups(initial, latest))
     paths = {item: {ROUTES[item.work_type]} for item in initial}
