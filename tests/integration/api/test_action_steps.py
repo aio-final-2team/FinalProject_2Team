@@ -79,6 +79,14 @@ def test_changed_meanwhile_stops_with_the_current_value(client, teacher, step_ba
     assert gone.json()["error"]["details"]["current"] is None and shown(client, teacher) == []
 
 
+def test_move_does_not_overwrite_another_event_on_that_day(client, teacher, step_backend):
+    event, body = new(client, teacher, step_backend, title="[TEST] 참관 수업")
+    new(client, teacher, step_backend, title="[TEST] 참관 수업", date="2026-12-17", end_date="2026-12-18", document_id=body["document_id"])
+    before = shown(client, teacher)
+    err(client.post(EVENTS, headers=teacher, json=moved(event, body, date="2026-12-17")), 409, "EVENT_CHANGED")
+    assert shown(client, teacher) == before and len(before) == 2
+
+
 def test_move_cannot_touch_another_document_or_a_closed_day(client, teacher, director, step_backend):
     hidden = add(step_backend, "내용", targets=[seed.CLASS_SUN])
     other, other_body = new(client, director, step_backend, document_id=hidden)

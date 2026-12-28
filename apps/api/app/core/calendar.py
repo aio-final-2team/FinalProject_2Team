@@ -92,6 +92,8 @@ def check_replaced(before, old, target, body):
     if old is not None and (old["document_id"], old["title"]) != (body["document_id"], body["title"]):
         old = None
     if old is not None and same(old, before):
+        if target is not None and target["id"] != old["id"] and not same(target, body):
+            raise event_changed(target)  # 옮길 날에 다른 값의 같은 이름 일정이 이미 있으면 덮어쓰지 않아요
         return None
     if target is not None and same(target, body):
         return target

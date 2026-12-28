@@ -117,6 +117,8 @@ class ScheduleOffers(Offers):
                                  "POST", "/calendar/events", body, note))
         if (start, end, closed) == (old, old_end, event["closed"]):
             return self.ask(f"‘{event['title']}’ 일정은 이미 {span_text(old, old_end, today)}이에요.")
+        if start != old and self._already(event["title"], start):
+            return self.ask(f"‘{event['title']}’ 일정은 {day_text(start, today)}에 이미 하나 있어요. 원 일정에서 확인해 주세요.")
         body["replaces"] = {"event_id": str(event["event_id"]), "date": str(old), "end_date": old_end and str(old_end),
                             "closed": event["closed"]}
         turned = closed != event["closed"]
@@ -124,6 +126,10 @@ class ScheduleOffers(Offers):
                              f"{event['title']} " + ("쉬는 날로 정하기" if turned else "날짜 바꾸기"),
                              shown(old, old_end, event["closed"]), shown(start, end, closed),
                              "POST", "/calendar/events", body, self._from(event["document_title"])))
+
+    def _already(self, title, start):
+        return [e for e in self.events(start, start) if e["confirmed"] and e["date"] == start
+                and "".join(e["title"].split()) == "".join(title.split())]
 
     @staticmethod
     def _end(start, end):
@@ -154,8 +160,7 @@ class ScheduleOffers(Offers):
         if closed and source["document_id"] in self.class_docs:
             return self.ask(WHOLE_ONLY)
         end = self._end(start, end)
-        same = [e for e in self.events(start, start) if e["confirmed"] and e["date"] == start
-                and "".join(e["title"].split()) == "".join(title.split())]
+        same = self._already(title, start)
         if same:
             return self._change(same[0], start, end, True) if closed else self.ask(
                 f"‘{title}’ 일정은 이미 {day_text(start, self.today)}에 있어요.")
