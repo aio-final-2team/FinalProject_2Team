@@ -75,7 +75,9 @@ def judge(pairs, *, model=None):
     if len(pairs) > 120:
         raise ValueError("대조할 음식이 많아요")
     response = ask("음식 확인", PROMPT.read_text(), {"pairs": pairs}, MASKED, model=model)
-    answers = response.get("answers")
+    if response is None:
+        raise RuntimeError("음식 확인 응답 없음")
+    answers = response.get("answers") if isinstance(response, dict) else None
     if not isinstance(answers, list) or len(answers) != len(pairs) or any(type(v) is not bool for v in answers):
         raise ValueError("음식 확인 결과 모양")
     return answers
