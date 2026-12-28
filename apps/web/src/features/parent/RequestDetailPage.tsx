@@ -1,8 +1,9 @@
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
 import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type RequestDetail, reqTitle } from "@/api/requests";
 import { ApiError } from "@/api/client";
+import { carePatch, careSaved, type CareKey } from "./careEdit";
 import { ConsultSlots } from "./ConsultSlots";
 import { PrimaryButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
@@ -32,7 +33,6 @@ const hm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/S
 const ro = (word: string) => { const c = word.charCodeAt(word.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
 
 /** 투약·귀가에서 대화로 고칠 수 있는 칸과 버디가 묻는 말 */
-type CareKey = "medication_name" | "medication_time" | "medication_dose" | "pickup_name" | "pickup_relation" | "pickup_time";
 const CARE_FIELDS: Record<"medication" | "pickup", { key: CareKey; label: string; q: string; placeholder: string }[]> = {
   medication: [
     { key: "medication_name", label: "약", q: "어떤 약으로 바꿀까요?", placeholder: "예: 해열 시럽" },
@@ -92,9 +92,14 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const [log, setLog] = useState<Entry[]>([]);
   const add = (...e: Entry[]) => setLog((x) => [...x, ...e]);
   const [editing, setEditing] = useState<null | "pick" | CareKey>(null);
+  /* 오는 분을 바꾸는 중인 새 이름. 관계까지 들은 뒤 함께 보낸다(아직 보내지 않은 값) */
+  const [newName, setNewName] = useState<string | null>(null);
   /* 고친 뒤에는 "바꿀 게 있나요?" 카드를 다시 띄우지 않고 끝난 상태를 보여 준다(12/24 QA F1). 또 고치려면 아래 한 줄로 */
   const [fixed, setFixed] = useState(false);
   const [asking, setAsking] = useState<null | "cancel">(null);
+  /* 대화가 이어지면 새 말이 입력창 뒤에 가리지 않게 그 자리까지 내린다 */
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (log.length) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing]);
 
   const d = q.data;
   const r = d?.request;
@@ -115,7 +120,8 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const stepAt: (string | undefined)[] = [r?.created_at];
   for (const t of d?.timeline ?? []) { const k = LABEL_STEP[t.label]; if (k !== undefined && k > 0 && !stepAt[k]) stepAt[k] = t.at; }
   const fields = r && isCare ? CARE_FIELDS[r.type as "medication" | "pickup"] : [];
-  const editField = fields.find((f) => f.key === editing);
+  const field = fields.find((f) => f.key === editing);
+  const editField = field && newName && field.key === "pickup_relation" ? { ...field, q: `${newName} 님은 아이와 어떤 관계인가요? 답해 주시면 함께 전할게요.` } : field;
   const lastTeacher = d ? [...d.messages].reverse().find((m) => m.sender_type === "user" && m.sender_role && m.sender_role !== "parent")?.id : undefined;
 
   const doConfirm = () => confirm.mutate(undefined, { onError: () => add({ who: "buddy", text: "확인을 보내지 못했어요. 다시 눌러 주세요.", error: true }) });
@@ -128,8 +134,22 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
     const v = text.trim();
     if (!v) return;
     if (editField && care) {
-      patch.mutate({ version: care.version, [editField.key]: v }, {
-        onSuccess: () => { add({ who: "buddy", text: editField.q }, { who: "me", text: v }, { who: "buddy", text: "고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요." }); setEditing(null); setText(""); setFixed(true); },
+      if (editField.key === "pickup_name") {
+        add({ who: "buddy", text: editField.q }, { who: "me", text: v });
+        setNewName(v); setEditing("pickup_relation"); setText("");
+        return;
+      }
+      const sent = carePatch(care, editField.key, v, newName);
+      patch.mutate({ version: care.version, ...sent }, {
+        onSuccess: (res) => {
+          /* 보낸 값이 아니라 서버가 저장한 값으로 말한다 */
+          const saved = res?.care;
+          const now = saved ? fields.map((f) => [f.label, careValue(saved, f.key)]).filter(([, x]) => x).map(([l, x]) => `${l} ${x}`).join(", ") : "";
+          add({ who: "buddy", text: editField.q }, { who: "me", text: v }, careSaved(sent, saved)
+            ? { who: "buddy", text: <>고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요.<br />{now}</> }
+            : { who: "buddy", error: true, text: <>고친 내용이 그대로 저장되지 않았어요. 바뀐 내용을 선생님께 글로 남겨 주세요.{now ? <><br />지금 전해진 내용: {now}</> : null}</> });
+          setEditing(null); setNewName(null); setText(""); setFixed(true);
+        },
         onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요. 최신 내용을 보고 다시 고쳐 주세요." : "고치지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요." }),
       });
       return;
@@ -240,10 +260,13 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
             )}
             {careEditable && editing === "pick" && (
               <>
-                <Decide q="무엇을 고칠까요?"><Quick items={[...fields.map((f) => [f.key, f.label, "pick"] as [string, string, QuickTone]), ["stop", "그만둘래요", "quiet"]]} onPick={(v) => { const f = fields.find((x) => x.key === v); add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: f ? f.label : "그만둘래요" }, ...(f ? [] : [{ who: "buddy" as const, text: "그대로 둘게요." }])); setEditing(f ? f.key : null); setText(""); if (f) setTimeout(() => box.current?.focus(), 50); }} /></Decide>
+                <Decide q="무엇을 고칠까요?"><Quick items={[...fields.map((f) => [f.key, f.label, "pick"] as [string, string, QuickTone]), ["stop", "그만둘래요", "quiet"]]} onPick={(v) => { const f = fields.find((x) => x.key === v); add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: f ? f.label : "그만둘래요" }, ...(f ? [] : [{ who: "buddy" as const, text: "그대로 둘게요." }])); setEditing(f ? f.key : null); setNewName(null); setText(""); if (f) setTimeout(() => box.current?.focus(), 50); }} /></Decide>
               </>
             )}
             {careEditable && editField && <BuddyLine live>{editField.q}</BuddyLine>}
+            {careEditable && editField && newName && !patch.isPending && (
+              <button type="button" data-quick data-tone="quiet" className="mx-auto block" onClick={() => { add({ who: "buddy", text: editField.q }, { who: "me", text: "그만둘래요" }, { who: "buddy", text: "그대로 둘게요." }); setEditing(null); setNewName(null); setText(""); }}>그만둘래요</button>
+            )}
             {careEditable && asking === "cancel" && (
               <>
                 <Decide q="정말 취소할까요?" sub="선생님께 취소했다고 알려요."><Quick items={[["yes", "취소할게요", "danger"], ["no", "아니요", "quiet"]]} onPick={(v) => { if (v === "yes") doCancel(); else { add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "아니요" }, { who: "buddy", text: "그대로 둘게요." }); setAsking(null); } }} /></Decide>
@@ -278,6 +301,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
                 <div className="ml-[60px]"><Link to={`/parent/requests/new?type=${r.type}&prev=${r.id}`} className="inline-flex h-10 items-center rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">이어서 새로 말하기</Link></div>
               </>
             )}
+            <div ref={end} className="scroll-mb-[160px] lg:scroll-mb-[120px]" />
           </div>
 
           {/* 아래 고정: 민원 확인 버튼(대화 속 칩과 같은 동작) + 입력창. 고치는 중이면 입력창이 그 칸을 받는다 */}

@@ -148,7 +148,7 @@ export function usePatchCare(id: string) {
   const qc = useQueryClient();
   return useMutation({
     /* version은 상세 care.version(입력 판). 생략한 칸은 그대로 두고 null을 보내면 비운다 */
-    mutationFn: (b: { version: number } & { [K in keyof CareInput]?: string | null }) => api(`/api/v1/requests/${id}/care`, { method: "PATCH", body: JSON.stringify(b) }),
+    mutationFn: (b: { version: number } & { [K in keyof CareInput]?: string | null }) => api<{ care?: CareView }>(`/api/v1/requests/${id}/care`, { method: "PATCH", body: JSON.stringify(b) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["request", id] });
       qc.invalidateQueries({ queryKey: ["my-requests"] });
