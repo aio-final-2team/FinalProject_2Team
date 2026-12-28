@@ -49,7 +49,7 @@ export default function NoteV2() {
                 <div key={k} className="nsec">
                   <b>{label(i.key, itemLabel(i))}</b>
                   {i.key === "medication" || i.key === "pickup" ? (
-                    <div className="between"><p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p><span className="pill ok">{itemLabel(i)}</span></div>
+                    <div className="between"><p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p><span className="pill ok">{i.key === "pickup" ? "하원" : itemLabel(i)}</span></div>
                   ) : i.key === "supplies" ? (
                     <div className="between" style={{ alignItems: "flex-start" }}>
                       <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>

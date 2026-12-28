@@ -210,7 +210,7 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
 }
 
 /** 웹 오른쪽 칸(1240px 이상): 확인할 일 + 다가오는 원 일정 3개 */
-/* 12/23 원 일정 한 줄(원 일정 화면·웹 홈 같이 씀): 날짜(숫자·요일) · 제목 · 기간 · 엇갈림 안내 · 남은 날 */
+/* 12/23 원 일정 한 줄(원 일정 화면): 날짜(숫자·요일) · 제목 · 기간 · 엇갈림 안내 · 남은 날 */
 const WDK = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 function left(d: string, end?: string | null) {
@@ -237,20 +237,6 @@ export function SchedRow({ e }: { e: CalendarItem }) {
 
 /** 원 이름표가 영어로 보이지 않게: mother·father 같은 값은 보호자 관계 이름으로 */
 const rel = (r?: string) => (r ? (RELATION_LABEL as Record<string, string>)[r] ?? r : r);
-
-/** 웹 홈의 원 일정 미리보기(가까운 3개). 휴대폰 홈에는 없고 '전체 > 원 일정'에 있다 */
-export function HomeSchedule() {
-  const cal = useCalendar(kstDate(0), kstDate(30));
-  const soon = mergeEvents(cal.data ?? []).slice(0, 3);
-  return (
-    <section className="grp h-cal w-only" aria-labelledby="home-cal">
-      <div className="between"><h2 className="sec" id="home-cal">원 일정</h2><Link className="more" to="/parent/schedule">모두 보기</Link></div>
-      {soon.length ? (
-        <div className="card rlist pnotes">{soon.map((e) => <SchedRow key={`${e.date}-${e.title}`} e={e} />)}</div>
-      ) : <p className="rail-none">{cal.isPending ? "불러오는 중이에요" : cal.isError ? "일정을 불러오지 못했어요" : "앞으로 30일 안에 잡힌 일정이 없어요"}</p>}
-    </section>
-  );
-}
 
 export function WebRail() {
   const cal = useCalendar(kstDate(0), kstDate(30));

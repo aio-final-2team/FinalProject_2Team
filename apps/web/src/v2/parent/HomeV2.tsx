@@ -12,7 +12,7 @@ import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { HomeSchedule, TodayTodo } from "./Todo";
+import { TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
@@ -79,7 +79,6 @@ export default function HomeV2() {
 
             {/* 12/23 성주: 웹 홈은 오른쪽 칸 없이 홈 내용을 가로로 펼친다(분할은 요청 탭만) */}
             <TodayTodo className="home-todo" />
-            <HomeSchedule />
 
             {photosToday.length > 0 && (
               <>
