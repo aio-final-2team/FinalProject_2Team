@@ -14,7 +14,7 @@ from app.core import users
 from app.core.auth import issue_token
 from app.mock import seed
 from app.modules.daily_notes import ports as notes
-from app.modules.documents import embedding, reply_service as reply
+from app.modules.documents import embedding
 from app.modules.memories import saved_answers
 from app.modules.orchestration.interfaces import Scope
 from app.modules.requests import commands
