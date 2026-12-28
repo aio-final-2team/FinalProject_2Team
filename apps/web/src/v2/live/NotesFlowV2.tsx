@@ -430,7 +430,7 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
   });
   const send = useMutation({
     onMutate: () => setErr(""),
-    mutationFn: async () => {
+    mutationFn: async (skipChildIds: string[]) => {
       // 검사에 통과한 draft도 서버에서 ready로 확인한 뒤에만 보낼 수 있다.
       const latest = await fetchNotes(cls, today);
       const previewedVersions = new Map(notes.map((n) => [n.id, n.version]));
@@ -517,9 +517,9 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
       {editErr && <p className="cap" role="alert">{editErr}</p>}
       {err && <p className="cap" role="alert">{err}</p>}
       {!!skipChildIds.length && <button type="button" className="btn gray" disabled={send.isPending || !!editing}
-        onClick={() => send.mutate()}>이 아이들은 빼고 보내기</button>}
+        onClick={() => send.mutate(skipChildIds)}>{skipChildIds.length}명 빼고 보내기</button>}
       <div className="bbar">
-        <button type="button" className="b1" disabled={send.isPending || !!editing} onClick={() => send.mutate()}>
+        <button type="button" className="b1" disabled={send.isPending || !!editing} onClick={() => send.mutate([])}>
           {send.isPending ? "보내는 중" : `${notes.length}명에게 보내기`}
         </button>
       </div>
