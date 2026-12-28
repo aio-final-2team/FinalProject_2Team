@@ -403,8 +403,10 @@ def _verify(answer, candidates, trace, question=None, tell_rest=False):
     partial = (bool(answer.get("partial")) and facts_valid and bool(evidence) and bool(unanswered)
                and (no_evidence or conflict))
     rest = tell_rest and bool(answer.get("partial")) and facts_valid and bool(evidence) and not conflict
-    if rest:  # 찾은 사실만 보통 답으로 검사받는다
+    if rest:  # 찾은 사실만 보통 답으로 검사받는다. 못 찾은 항목은 검사하지 않으므로 질문에 적힌 말만 남긴다
         partial = no_evidence = False
+        asked = re.sub(r"\s+", "", question or "")
+        unanswered = [item for item in unanswered if re.sub(r"\s+", "", item) in asked]
     trace.append("verify")
     # 자료끼리 다르면 답으로 쓰지 않는다. 다만 두 자료가 어떻게 다른지 쓴 AI 글은 인용이 맞을 때 따로 돌려준다(교직원 질문).
     conflict_text = answer["text"].strip() if conflict and evidence else ""
