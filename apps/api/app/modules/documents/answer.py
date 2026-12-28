@@ -57,14 +57,6 @@ def _personal(req, read, days, *, legacy, until=None):
         return []
 
 
-RELATIVE_DAYS = (("그저께", 2), ("그제", 2), ("어저께", 1), ("어제", 1), ("오늘", 0))
-
-
-def asked_days(body, today):
-    """질문에 나온 오늘·어제·그제를 날짜로 바꿔요. 날짜 말이 없으면 질문 받은 날 하나예요."""
-    return sorted({today - timedelta(days=n) for word, n in RELATIVE_DAYS if word in body} or {today})
-
-
 def record_chunks(req, days):
     """요청한 보호자가 그 아이 보호자일 때 고른 날들의 담임 관찰 기록이에요. 날마다 최근 3개까지예요.
     관찰 기록은 보호자에게 바로 안 보이는 메모라, 담임이 검토하고 보내는 초안에만 쓰여요."""

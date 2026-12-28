@@ -22,7 +22,7 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-# prompt: supervisor-items · version: v0.6 · 2026-12-29 · 아이의 하루와 확인 사진 활동
+# prompt: supervisor-items · version: v0.7 · 2026-12-29 · 이어 묻는 자료의 날짜와 기간
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
@@ -68,7 +68,9 @@ inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 �
 날짜별 도구는 {INQUIRY_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
 앞 대화를 이어서 묻는다면 지금 글에 날짜 말이 없어도 앞에서 가리킨 날짜를 이어 쓴다. quote에는 현재 항목의 구절만 적는다.
 여러 날을 물으면 요청한 날마다 각각 조회하고 제외하라는 날을 섞지 않는다. 날짜 단서가 전혀 없으면 글이 온 날로 한다.
-행사일이 필요한 경우 원 일정표에서 먼저 확인한다. 날짜를 모르거나 보관 기간 밖이면 다른 날로 바꾸지 않는다. care는 기존 신청의 접수일을 쓴다.
+기간을 묻는 말의 마지막 날을 하루짜리 질문으로 바꾸지 않는다. 식단표·일정표 검색어에도 해당 날짜나 기간을 포함한다.
+행사일 확인이 먼저 필요한 예보는 그 항목의 care_sources를 비워 자료 찾기가 원의 일정을 확인하게 한다.
+날짜를 모르거나 보관 기간 밖이면 다른 날로 바꾸지 않는다. care는 기존 신청의 접수일을 쓴다.
 items의 각 객체와 최상위에 child_info를 적는다. child_info가 null이 아닌 항목도 서버가 어느 날 기록을 열지 알도록 care_sources를 적는다."""
         proposal = self.model.json(system + instruction, user)
         if isinstance(proposal, dict):
