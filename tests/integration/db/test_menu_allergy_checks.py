@@ -22,12 +22,18 @@ def teacher(db_client):
     return {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
 
 
-def put_menu(engine, lunch):
+def put_menu(engine, lunch, content=None):
     today = datetime.now(KST).date()
     with engine.begin() as conn:
         conn.execute(text("UPDATE documents SET effective_from=:day WHERE id=:id"), {"id": seed.MENU, "day": today})
         conn.execute(text("UPDATE document_chunks SET content=:content WHERE document_id=:id"), {"id": seed.MENU,
-            "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today:%m-%d}(오늘) | {lunch} |\n| {today + timedelta(days=1):%m-%d}(내일) | 땅콩조림④ |"})
+            "content": content or f"| 날짜 | 점심 |\n| --- | --- |\n| {today:%m-%d}(오늘) | {lunch} |\n| {today + timedelta(days=1):%m-%d}(내일) | 땅콩조림④ |"})
+
+
+@pytest.fixture
+def open_day(monkeypatch):
+    """주말에 돌려도 오늘을 여는 날로 봐요. 선생님이 확인한 쉬는 날은 그대로 따라요."""
+    monkeypatch.setattr(menu_allergy, "school_day", lambda day, closed: not any(s <= day <= (e or s) for s, e in closed))
 
 
 def remember(engine, content, category="알레르기", status="confirmed", extra=None):
@@ -111,8 +117,46 @@ def test_uncategorized_allergy_memo_and_morning_snack_table_are_used(db_client, 
     assert "오전 간식 '복숭아'에 복숭아가 들어 있어요." in flagged(notes(db_client, teacher))[CHILD]["problem"]
 
 
+UNREAD = "식단표에서 오늘 식단을 찾지 못해 알레르기 음식은 맞춰 보지 못했어요."
+
+
+def sideways(today):
+    """날짜가 옆으로 놓인 식단표예요. 지금 코드는 이 모양을 못 읽어요."""
+    return (f"| 구분 | {today:%m-%d}(오늘) | {today + timedelta(days=1):%m-%d}(내일) |\n| --- | --- | --- |\n"
+            "| 점심 | 쌀밥, 새우튀김⑨ | 쌀밥, 미역국 |")
+
+
+def test_unread_menu_tells_teacher_only_for_allergy_children(db_client, teacher, seeded_db, open_day):
+    today = datetime.now(KST).date()
+    put_menu(seeded_db, None, sideways(today))
+    remember(seeded_db, "새우 알레르기가 있어요.")
+    draft(db_client, teacher)
+    listed = notes(db_client, teacher)
+    found = flagged(listed)
+    assert set(found) == {CHILD} and found[CHILD]["problem"] == f"{MARK} {UNREAD} 오늘 먹은 음식을 직접 확인해 주세요."
+    assert found[CHILD]["kind"] == "sensitive"
+    assert next(n for n in listed if n["child_id"] == CHILD)["status"] == "needs_check"
+    # 못 읽은 것은 알레르기 메모가 없는 아이 알림장에는 아무것도 안 붙여요.
+    assert all(UNREAD not in json.dumps(n["open_checks"], ensure_ascii=False) for n in listed if n["child_id"] != CHILD)
+
+
+@pytest.mark.parametrize("case", ["no_memo", "closed"])
+def test_closed_day_and_no_allergy_memo_stay_quiet(db_client, teacher, seeded_db, open_day, caplog, case):
+    today = datetime.now(KST).date()
+    put_menu(seeded_db, None, sideways(today))
+    if case == "closed":  # 쉬는 날은 급식이 없어 못 읽어도 표시하지 않아요.
+        remember(seeded_db, "새우 알레르기가 있어요.")
+        with seeded_db.begin() as conn:
+            conn.execute(text("""INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,confirmed_by)
+                VALUES (:org,:doc,'[TEST] 겨울방학',:day,:day,true,:who)"""),
+                         dict(org=seed.ORG, doc=seed.NOTICE, day=today, who=seed.DIRECTOR))
+    draft(db_client, teacher)
+    assert not flagged(notes(db_client, teacher))
+    assert f"reason={'closed' if case == 'closed' else 'unread'}" in caplog.text
+
+
 @pytest.mark.parametrize("broken", ["memo", "menu", "no_menu"])
-def test_failure_keeps_drafting_and_logs_without_memo_text(db_client, teacher, seeded_db, monkeypatch, caplog, broken):
+def test_failure_keeps_drafting_and_logs_without_memo_text(db_client, teacher, seeded_db, monkeypatch, caplog, broken, open_day):
     put_menu(seeded_db, "달걀말이①")
     remember(seeded_db, "달걀 알레르기가 있어요.")
     if broken == "memo":
@@ -125,6 +169,9 @@ def test_failure_keeps_drafting_and_logs_without_memo_text(db_client, teacher, s
             conn.execute(text("DELETE FROM documents WHERE id=:id"), {"id": seed.MENU})
     draft(db_client, teacher)
     listed = notes(db_client, teacher)
-    assert len(listed) == 20 and not flagged(listed)
+    found = flagged(listed)
+    # 식단을 읽다 멈추면 못 읽은 것과 같아요. 메모를 못 읽으면 누가 알레르기인지 몰라 아무도 표시하지 않아요.
+    assert len(listed) == 20 and ({c["problem"] for c in found.values()} == {f"{MARK} {UNREAD} 오늘 먹은 음식을 직접 확인해 주세요."}
+                                  if broken == "menu" else not found)
     logs = [r.getMessage() for r in caplog.records if "식단 알레르기 확인" in r.getMessage()]
     assert logs and "달걀" not in " ".join(logs)
