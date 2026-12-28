@@ -25,6 +25,14 @@ def _safe(value, names):
             and mask_sensitive(mask_child_names(value, names)) == value)
 
 
+def to_pair(item, dish, labels, listed):
+    """마지막 칸은 이 음식의 표시를 믿어도 되는지다. 번호가 하나도 없는 음식은 빠뜨린 것일 수 있어 '없음'이다.
+
+    풀이와는 글자 그대로 같을 때만 '있음'이다. '달걀'과 '난류'처럼 이름이 다르면 AI가 재료로 본다.
+    """
+    return item, dish, labels, "있음" if labels and item in listed else "없음"
+
+
 def snapshot(conn, entry, children):
     """메모 원문은 읽지 않는다. 선점 후와 저장 직전의 입력이 같아야 AI 결과를 쓴다."""
     org, day = entry["org_id"], entry["note_date"]
@@ -58,8 +66,7 @@ def snapshot(conn, entry, children):
                 if dish["uncertain"] or not all(_safe(v, names) for v in (dish["name"], *labels)):
                     issues.append(f"{meal} 음식과 번호 풀이를 직접 확인해 주세요.")
                     continue
-                # 마지막 칸은 글자 그대로 같을 때만 '있음'이다. '달걀'과 '난류'처럼 이름이 다르면 AI가 재료로 본다.
-                pairs.extend((meal, item, dish["name"], labels, "있음" if item in listed else "없음") for item in items)
+                pairs.extend((meal, *to_pair(item, dish["name"], labels, listed)) for item in items)
         checks[child] = tuple(dict.fromkeys(pairs)), " ".join(dict.fromkeys(issues))
     return checks
 
@@ -110,12 +117,23 @@ def compare(inputs, *, model=None, stats=None):
     asked = [p for p in pairs if p not in result][:480]
     for start in range(0, len(asked), 120):
         result.update(look(asked[start:start + 120]))
+
+    def again(batch, **why):
+        """아니라고 한 짝을 다시 묻는다. 이번에 답을 못 받으면 아니라고 한 것도 지워 담임에게 남긴다."""
+        answers = look(batch, **why)
+        for pair in batch:
+            result[pair] = answers.get(pair)
+            stats["rechecked"].append([pair, result[pair], *why])
+
+    # 표시가 근거가 못 되는 짝은 재료를 짐작한 답이라 한 번의 '아니다'로 끝내지 않는다.
+    unsure = [p for p in asked if p[-1] == "없음" and result.get(p) is False]
+    for start in range(0, len(unsure), 120):
+        again(unsure[start:start + 120], no_number=True)
     # 품목 글자가 들어 있는데 아니라고 하면 그 짝만 한 번 더 묻는다. '무지개떡'의 '무'인지는 글자로 가릴 수 없다.
     for pair in asked:
         item, words = _letters(pair)
         if result.get(pair) is False and any(item in word for word in words):
-            result[pair] = look([pair], same_letters=True).get(pair)
-            stats["rechecked"].append([pair, result[pair]])
+            again([pair], same_letters=True)
     return result
 
 

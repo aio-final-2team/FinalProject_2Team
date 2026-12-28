@@ -54,29 +54,64 @@ def test_item_equal_to_label_or_dish_is_flagged_without_asking():
     assert allergy.compare(meals_of(*pairs), model=model) == dict.fromkeys(pairs, True) and not model.seen
 
 
-def test_overlapping_letters_need_two_noes():
+class Turns(Model):
+    """부를 때마다 다음 답을 줘요."""
+
+    def json(self, system, user):
+        self.seen.append(json.loads(user))
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return {"answers": answer}
+
+
+SECOND = [([True], True, "성분이 있는지"), ([False], False, None), (TimeoutError(), None, "마치지 못했어요")]
+
+
+@pytest.mark.parametrize("second,expected,shown", SECOND)
+def test_overlapping_letters_need_two_noes(second, expected, shown):
     """품목 글자가 들어 있는데 AI가 아니라고 하면 그 짝만 한 번 더 물어요. 그때도 답을 못 받으면 담임이 확인해요."""
-    overlap, other = ("무", "무지개떡", (), "없음"), ("무", "쌀밥", (), "없음")
-
-    class Turns(Model):
-        def json(self, system, user):
-            self.seen.append(json.loads(user))
-            answer = self.answers.pop(0)
-            if isinstance(answer, Exception):
-                raise answer
-            return {"answers": answer}
-
-    inputs = meals_of(overlap, other)
-    for second, expected, shown in ([True], True, "성분이 있는지"), ([False], False, None), (TimeoutError(), None, "마치지 못했어요"):
-        model, stats = Turns([[False, False], second]), {}
-        found = allergy.compare(inputs, model=model, stats=stats)
-        assert found == {overlap: expected, other: False} and stats["rechecked"] == [[overlap, expected]]
-        assert model.seen[1] == {"pairs": [["무", "무지개떡", [], "없음"]], "same_letters": True}
-        assert len(stats["errors"]) == int(expected is None)
-        problem = allergy.checks(inputs, found, inputs)
-        assert shown in problem["id"]["problem"] if shown else not problem
+    overlap, other = ("무", "무지개떡", ("밀",), "있음"), ("무", "쌀밥", ("밀",), "있음")
+    inputs, model, stats = meals_of(overlap, other), Turns([[False, False], second]), {}
+    found = allergy.compare(inputs, model=model, stats=stats)
+    assert found == {overlap: expected, other: False} and stats["rechecked"] == [[overlap, expected, "same_letters"]]
+    assert model.seen[1] == {"pairs": [["무", "무지개떡", ["밀"], "있음"]], "same_letters": True}
+    assert len(stats["errors"]) == int(expected is None)
+    problem = allergy.checks(inputs, found, inputs)
+    assert shown in problem["id"]["problem"] if shown else not problem
     model = Turns([[True, False]])
     assert allergy.compare(inputs, model=model)[overlap] and len(model.seen) == 1
+
+
+@pytest.mark.parametrize("second,expected,shown", SECOND)
+def test_no_from_a_guess_is_asked_again_in_one_batch(second, expected, shown):
+    """표시가 근거가 못 되는 짝은 '아니다'만 모아 한 번 더 물어요. 하나라도 그렇다고 하거나 답을 못 받으면 담임이 확인해요."""
+    marked, yes = ("새우", "만둣국", ("밀",), "있음"), ("새우", "해물죽", (), "없음")
+    guessed, also = ("새우", "수제비", (), "없음"), ("키위", "과일화채", ("우유",), "없음")
+    inputs, stats = meals_of(marked, yes, guessed, also), {}
+    model = Turns([[False, True, False, False], second * 2 if isinstance(second, list) else second])
+    found = allergy.compare(inputs, model=model, stats=stats)
+    assert found == {marked: False, yes: True, guessed: expected, also: expected}
+    assert model.seen[1:] == [{"pairs": [["새우", "수제비", [], "없음"], ["키위", "과일화채", ["우유"], "없음"]], "no_number": True}]
+    assert stats["rechecked"] == [[guessed, expected, "no_number"], [also, expected, "no_number"]]
+    problem = allergy.checks({"id": ((("점심", *guessed),), "")}, found, {"id": ((("점심", *guessed),), "")})
+    assert shown in problem["id"]["problem"] if shown else not problem
+
+
+def test_guess_with_overlapping_letters_is_asked_both_ways():
+    overlap = ("무", "무지개떡", (), "없음")
+    for answers, expected in ([[False], [False], [True]], True), ([[False], [True]], True), ([[False], TimeoutError()], None):
+        model = Turns(list(answers))
+        assert allergy.compare(meals_of(overlap), model=model) == {overlap: expected}
+        assert [list(s)[1:] for s in model.seen] == [[], ["no_number"], ["same_letters"]][:len(answers)]
+
+
+def test_a_dish_without_any_number_never_counts_as_marked():
+    """번호 풀이에 새우가 있어도 이 음식에 번호가 하나도 없으면, 안 들었다는 뜻인지 빠뜨린 것인지 알 수 없어요."""
+    listed = {"새우", "밀"}
+    assert allergy.to_pair("새우", "해물파전", ("밀",), listed)[-1] == "있음"
+    assert allergy.to_pair("새우", "해물파전", (), listed)[-1] == "없음"
+    assert allergy.to_pair("키위", "해물파전", ("밀",), listed)[-1] == "없음"
 
 
 def test_overlap_alone_does_not_flag_and_no_result_reuse_after_change():

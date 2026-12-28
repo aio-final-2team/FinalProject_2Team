@@ -36,7 +36,7 @@ def open_day(monkeypatch):
 
     def ask(site, system, data, about, **kwargs):
         assert not db.holding() and site == "음식 확인"
-        assert set(data) <= {"pairs", "same_letters"} and "알레르기" not in str(data)
+        assert set(data) <= {"pairs", "no_number", "same_letters"} and "알레르기" not in str(data)
         return {"answers": [name in ("달걀말이", "복숭아", "해물파전") for _, name, *_ in data["pairs"]]}
 
     monkeypatch.setattr(menu_allergy, "ask", ask)
@@ -123,9 +123,9 @@ def test_uncategorized_memo_waits_for_its_items(db_client, teacher, seeded_db, m
     with seeded_db.begin() as conn:
         entry = conn.execute(text("SELECT * FROM daily_note_inputs ORDER BY created_at DESC LIMIT 1")).mappings().one()
         pairs, issue = menu_allergy.snapshot(conn, entry, [seed.CHILD])[seed.CHILD]
-    # 번호 풀이가 따로 없으면 기본 19가지로 보고, 복숭아는 거기 있어요.
+    # 복숭아는 기본 19가지에 있지만, 번호가 하나도 없는 음식이라 표시를 근거로 쓰지 않아요.
     assert not issue and {(meal, item, dish, listed) for meal, item, dish, _, listed in pairs} == {
-        ("오전 간식", "복숭아", "복숭아", "있음"), ("점심", "복숭아", "미역국", "있음")}
+        ("오전 간식", "복숭아", "복숭아", "없음"), ("점심", "복숭아", "미역국", "없음")}
 
 
 def test_other_meals_and_possible_ingredients(db_client, teacher, seeded_db):

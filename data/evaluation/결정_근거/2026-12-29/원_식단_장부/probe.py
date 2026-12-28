@@ -81,12 +81,12 @@ def new_read(c, stats, offline):
     v = c["input"]
     if c["type"] == "allergy":
         known = menu_book.listed(dict(legend=v["legend"], evidence={}))
-        pairs = [(item, name, tuple(v["legend"].get(str(n), menu_book.DEFAULT_NAMES.get(n)) for n in nums),
-                  "있음" if item in known else "없음")
+        pairs = [menu_allergy.to_pair(item, name, tuple(
+                     v["legend"].get(str(n), menu_book.DEFAULT_NAMES.get(n)) for n in nums), known)
                  for item in v["items"] for name, nums in v["foods"]]
         if offline:
             return dict(alert=False, manual=True, hits=[], offline=True)
-        # 앱이 알림장을 만들 때 부르는 함수 그대로다. 글자가 겹친 짝을 다시 묻는 것까지 들어 있다.
+        # 앱이 알림장을 만들 때 부르는 함수 그대로다. 아니라고 한 짝을 다시 묻는 것까지 들어 있다.
         menu_allergy.settings, kept = replace(menu_allergy.settings, daily_note_writer="graph"), {}
         found = menu_allergy.compare({"문항": (tuple(("점심", *p) for p in pairs), "")}, stats=kept)
         stats["rechecked"] = kept["rechecked"]
