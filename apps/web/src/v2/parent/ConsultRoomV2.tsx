@@ -19,9 +19,8 @@ type Join = { room_url: string; provider: "mock" | "jitsi"; opens_at: string; cl
 const MIN = 60_000;
 /** 앱(Capacitor)인지 브라우저인지: 권한 다시 켜는 길이 달라서 안내를 나눈다 */
 const NATIVE = !!(globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
-/** 선생님 화면과 같은 꼴: "4시 30분", 정각이면 "4시" */
-const hk = (iso: string) => { const d = new Date(iso), m = d.getMinutes(); return `${d.getHours() % 12 || 12}시${m ? ` ${m}분` : ""}`; };
-const t = (iso: string | number) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", hour12: true });
+/** 시각은 다른 화면과 같이 16:00 꼴로(12/25) */
+const t = (iso: string | number) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 const day = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "오늘" : new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" }));
 
 function useNow(step = 30_000) {
@@ -68,7 +67,7 @@ function InPerson({ b, title, requestId, back }: { b: Booking; title: string; re
           <div className="ckv"><span>방식</span><b>대면</b></div>
           {b.room && <div className="ckv"><span>장소</span><b>{b.room}</b></div>}
         </section>
-        {!past && b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {hk(b.expected_start_at)}쯤 시작해요</p>}
+        {!past && b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {t(b.expected_start_at)}쯤 시작해요</p>}
         {past
           ? <><p className="cnote">상담 시간이 지났어요. 더 할 말이 있으면 이 상담에 이어서 남겨 주세요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link></>
           : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link><ChangeLink b={b} requestId={requestId} /></>}
@@ -146,7 +145,7 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
           {/* 12/23 #681 1번: 녹음 줄은 선생님이 녹음을 켰을 때만(recording_started_at). 녹음하지 않으면 줄도 없다 */}
           {b.recording_started_at && <p className="crow"><b>녹음</b><span>선생님이 기록을 위해 녹음하고 있어요.</span></p>}
         </section>
-        {b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {hk(b.expected_start_at)}쯤 시작해요</p>}
+        {b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {t(b.expected_start_at)}쯤 시작해요</p>}
         <p className="cnote">상담이 끝나고 30분까지 다시 들어올 수 있어요</p>
         <div className="cbar">
           {early
@@ -155,7 +154,7 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
           {talk}
         </div>
         {/* #681 태웅님 3번: 403·409는 위에서 따로 안내하고, 서버 오류(500)·연결 끊김은 여기서 알린다 */}
-        {join.isError && err?.status !== 403 && err?.status !== 409 && <p className="cnote" role="alert">들어가지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
+        {join.isError && err?.status !== 403 && err?.status !== 409 && <p className="err" style={{ textAlign: "center" }} role="alert">들어가지 못했어요. 다시 눌러 주세요.</p>}
         {/* 시작 전에만: 시작하면 서버가 409로 막는다(3.70) */}
         {left > 0 && <ChangeLink b={b} requestId={requestId} />}
       </main>
@@ -199,7 +198,7 @@ function Call({ requestId, room, start, end, extendedTo, recording, onLeave }: {
           {recording && (recHidden
             ? <p className="cchip" role="status"><span className="rec-dot" aria-hidden />녹음 중</p>
             : <p className="cchip" role="status"><span className="rec-dot" aria-hidden />선생님이 기록을 위해 녹음해요<button type="button" className="cchip-x" aria-label="녹음 안내 줄이기" onClick={() => setRecHidden(true)}>✕</button></p>)}
-          {extendedTo ? <p className="cchip" role="status">{hk(extendedTo)}까지 이어서 상담해요</p>
+          {extendedTo ? <p className="cchip" role="status">{t(extendedTo)}까지 이어서 상담해요</p>
             : ending ? <p className="cchip" role="status">끝나기 10분 전이에요</p> : null}
         </div>
       )}
@@ -291,7 +290,7 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
         <label className="cchg-lab" htmlFor="cchg-r">선생님께 전할 이유</label>
         <textarea id="cchg-r" className="cchg-r" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 아이 병원 예약과 겹쳤어요" />
         <p className="cchg-hint">{n > 0 && n < 5 ? "5자 이상 적어 주세요" : "이유는 선생님께 알림으로 그대로 가요"}</p>
-        {m.isError && <p className="cchg-err" role="alert">{err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐거나 바뀌었을 수 있어요." : err?.status === 404 || err?.status === 405 ? "아직 이 기능을 쓸 수 없어요. 상담 대화로 선생님께 남겨 주세요." : "보내지 못했어요. 잠시 뒤 다시 시도해 주세요."}</p>}
+        {m.isError && <p className="cchg-err" role="alert">{err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐거나 바뀌었을 수 있어요." : err?.status === 404 || err?.status === 405 ? "아직 이 기능을 쓸 수 없어요. 상담 대화로 선생님께 남겨 주세요." : "보내지 못했어요. 다시 눌러 주세요."}</p>}
         <button type="button" className={`cbtn ${re ? "main" : "danger"}`} disabled={!ok || m.isPending} onClick={send}>{m.isPending ? "보내는 중" : re ? "시간 다시 고르기" : "상담 취소하기"}</button>
         <button type="button" className="cbtn link" onClick={close}>그대로 두기</button>
       </section>

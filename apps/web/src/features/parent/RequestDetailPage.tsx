@@ -116,11 +116,11 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const editField = fields.find((f) => f.key === editing);
   const lastTeacher = d ? [...d.messages].reverse().find((m) => m.sender_type === "user" && m.sender_role && m.sender_role !== "parent")?.id : undefined;
 
-  const doConfirm = () => confirm.mutate(undefined, { onError: () => add({ who: "buddy", text: "확인을 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.", error: true }) });
+  const doConfirm = () => confirm.mutate(undefined, { onError: () => add({ who: "buddy", text: "확인을 보내지 못했어요. 다시 눌러 주세요.", error: true }) });
   const doCancel = () => {
     add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "취소할게요" });
     setAsking(null);
-    cancel.mutate(undefined, { onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "선생님이 이미 처리해서 취소할 수 없어요." : "취소하지 못했어요. 연결을 확인하고 다시 눌러 주세요." }) });
+    cancel.mutate(undefined, { onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "선생님이 이미 처리해서 취소할 수 없어요." : "취소하지 못했어요. 다시 눌러 주세요." }) });
   };
   const submit = () => {
     const v = text.trim();
@@ -128,11 +128,11 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
     if (editField && care) {
       patch.mutate({ version: care.version, [editField.key]: v }, {
         onSuccess: () => { add({ who: "buddy", text: editField.q }, { who: "me", text: v }, { who: "buddy", text: "고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요." }); setEditing(null); setText(""); setFixed(true); },
-        onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요. 최신 내용을 보고 다시 고쳐 주세요." : "고치지 못했어요. 잠시 뒤 다시 보내 주세요." }),
+        onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요. 최신 내용을 보고 다시 고쳐 주세요." : "고치지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요." }),
       });
       return;
     }
-    post.mutate(v, { onSuccess: () => setText(""), onError: () => add({ who: "buddy", error: true, text: "보내지 못했어요. 쓴 내용은 그대로 남아 있으니 잠시 뒤 다시 보내 주세요." }) });
+    post.mutate(v, { onSuccess: () => setText(""), onError: () => add({ who: "buddy", error: true, text: "보내지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요." }) });
   };
 
   /* "○○으로 선생님께 전했어요" 아래 한 줄: 지금 상태와 다음 일. 보호자 차례·끝은 뒤에 따로 말하므로 비운다 */

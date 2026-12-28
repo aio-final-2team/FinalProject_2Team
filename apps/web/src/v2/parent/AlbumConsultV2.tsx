@@ -119,11 +119,11 @@ export function ConsultV2() {
             {todo.length > 0 && <section className="grp" aria-labelledby="cs-todo"><h2 className="sec" id="cs-todo">할 일</h2>{rows(todo, toReq)}</section>}
             {booked.length > 0 && <section className="grp" aria-labelledby="cs-booked"><h2 className="sec" id="cs-booked">예정</h2>{rows(booked, (r) => `/parent/consultations/${r.id}/room`)}</section>}
             {waiting.length > 0 && <section className="grp" aria-labelledby="cs-wait"><h2 className="sec" id="cs-wait">선생님 확인 중</h2>{rows(waiting, toReq, true)}</section>}
-            {!today && !todo.length && !booked.length && !waiting.length && <BState face="guide"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담이 필요하면 묻고 전하기에서 말해 주세요. 선생님이 시간을 골라 보내 드려요.</p></BState>}
+            {!today && !todo.length && !booked.length && !waiting.length && <BState face="guide"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담하고 싶은 내용을 보내면 고를 수 있는 시간을 알려 드려요.</p></BState>}
             {past.length > 0 && (more
               ? <section className="grp" aria-labelledby="cs-past"><h2 className="sec" id="cs-past">지난 상담</h2>{rows(past, toReq, true)}</section>
               : <button type="button" className="fold" onClick={() => setMore(true)}><span>지난 상담 {past.length}건</span>{Ic.chev}</button>)}
-            <p className="cnote">상담 신청은 가운데 묻고 전하기에서 할 수 있어요</p>
+            <Link className="fold" to="/parent/buddy?type=consultation"><span>묻고 전하기에서 상담 신청</span>{Ic.chev}</Link>
           </>
         )}
       </main>

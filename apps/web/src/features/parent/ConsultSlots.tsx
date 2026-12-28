@@ -3,12 +3,12 @@ import { ApiError } from "@/api/client";
 import { useChooseSlots, type RequestDetail } from "@/api/requests";
 import { Decide } from "./chat";
 
-/** 칩에 쓰는 짧은 시간: "12월 7일(월) 오후 2:00" */
+/** 칩에 쓰는 짧은 시간: "12월 7일(월) 14:00" */
 export const slotShort = (p: { start: string }) => {
   const a = new Date(p.start);
   const day = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" }).format(a);
   const wd = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", weekday: "short" }).format(a);
-  const t = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit", hour12: true }).format(a);
+  const t = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(a);
   return `${day}(${wd}) ${t}`;
 };
 
@@ -31,7 +31,7 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
   /* 대화 화면이라 아래 토스트 대신 버디가 대화 안에서 알려 준다(12/03) */
   const fail = (e: unknown) => {
     const code = e instanceof ApiError ? e.code : undefined;
-    onSay(code === "SLOT_TAKEN" ? "그 시간은 방금 다른 분이 골랐어요. 새 후보에서 다시 골라 주세요." : code === "SLOT_PAST" ? "이미 시작한 시간이에요. 새 후보에서 다시 골라 주세요." : "시간을 보내지 못했어요. 연결을 확인하고 다시 눌러 주세요.", true);
+    onSay(code === "SLOT_TAKEN" ? "그 시간은 방금 다른 분이 골랐어요. 새 후보에서 다시 골라 주세요." : code === "SLOT_PAST" ? "이미 시작한 시간이에요. 새 후보에서 다시 골라 주세요." : "시간을 보내지 못했어요. 다시 눌러 주세요.", true);
     setPicked([]);
   };
   const submit = () =>
@@ -49,7 +49,7 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
   return (
     <>
       {/* 12/24 성주: 위 상태(시간을 골라 주세요)·버디 줄·카드 제목이 같은 말을 되풀이해 카드 하나로 */}
-      <Decide q={noFit ? "원하는 때를 적어 주세요" : "상담할 수 있는 시간 중 1~3개 골라 주세요"} sub={noFit ? "선생님이 새 시간을 다시 보내요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
+      <Decide q={noFit ? "원하는 때를 적어 주세요" : "고를 수 있는 시간이에요. 1~3개 골라 주세요"} sub={noFit ? "적어 주신 때를 보고 고를 수 있는 시간을 다시 알려 드려요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
         {!noFit && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="후보 시간">
             {live.map((s) => {

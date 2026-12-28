@@ -173,6 +173,6 @@ export function slotLabel(p: { start: string; end: string }) {
   const a = new Date(p.start);
   const b = new Date(p.end);
   const day = a.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });
-  const t = (d: Date) => d.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", hour12: true });
+  const t = (d: Date) => d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
   return `${day} ${t(a)} ~ ${t(b)}`;
 }
