@@ -1050,7 +1050,7 @@ def test_0030_missed_migration_round_trip_preserves_feed_and_enforces_organizati
             connection.execute(text("UPDATE class_missed_reads SET summary='[]'"))
         connection.execute(text("""UPDATE class_missed_reads SET summary='["[TEST] 한 줄"]'"""))
         read_at = connection.scalar(text("SELECT read_at FROM class_missed_reads"))
-    command.downgrade(alembic_config, "-1")
+    command.downgrade(alembic_config, "0072")
     with seeded_db.begin() as connection:
         assert connection.execute(text("SELECT read_at,cache_key,summary FROM class_missed_reads")).one() == (read_at, "", None)
         with pytest.raises(IntegrityError), connection.begin_nested():
