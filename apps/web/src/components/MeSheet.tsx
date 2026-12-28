@@ -1,4 +1,4 @@
-import { MEMORY_TITLE } from "@/domain/agentNames";
+import { ASK_TITLE, MEMORY_TITLE } from "@/domain/agentNames";
 import { useNavigate } from "react-router";
 import { useSession } from "@/app/session";
 import { setTheme, useTheme } from "@/app/theme";
@@ -22,6 +22,8 @@ export function MeSheet({ open, onClose }: { open: boolean; onClose: () => void 
           <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav(`/${role}/invites`); }}>초대 보내기</SubButton>
         </>
       )}
+      {/* 원장님 폰 화면은 아래 탭이 이미 다섯 칸이라 묻기 창을 여기에 둬요. PC는 왼쪽 메뉴에 있어요 */}
+      {role === "director" && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav("/director/ask"); }}>{ASK_TITLE}</SubButton>}
       {role === "director" && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav("/director/setup"); }}>원 준비</SubButton>}
       {/* 쉬는 날(휴원·방학)은 원장님만 정하고 취소해요(12/28). 원 준비처럼 원 전체를 정하는 일이라 여기에 둬요 */}
       {role === "director" && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav("/director/calendar"); }}>원 일정</SubButton>}

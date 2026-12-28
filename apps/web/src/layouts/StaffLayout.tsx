@@ -77,12 +77,10 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
             </Link>
           ))}
         </nav>
-        {role === "teacher" && (
-          <Link to={`${base}/ask`} aria-current={tabOn(pathname, { to: `${base}/ask` }) ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-body font-semibold transition-colors ${tabOn(pathname, { to: `${base}/ask` }) ? "bg-tint text-accent-ink" : "text-ink hover:bg-fill"}`}>
-            <SymbolMark motion="curious" className="size-5" />
-            {ASK_TITLE}
-          </Link>
-        )}
+        <Link to={`${base}/ask`} aria-current={tabOn(pathname, { to: `${base}/ask` }) ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-body font-semibold transition-colors ${tabOn(pathname, { to: `${base}/ask` }) ? "bg-tint text-accent-ink" : "text-ink hover:bg-fill"}`}>
+          <SymbolMark motion="curious" className="size-5" />
+          {ASK_TITLE}
+        </Link>
         {/* 원장은 아래 탭 바의 '내 정보'가 웹 폭에서는 숨는다. 원 준비·초대·연결 요청·동의 내역이 거기 들어 있어서 왼쪽 메뉴에도 둔다 */}
         {role === "director" && (
           <button type="button" className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-body font-semibold text-ink hover:bg-fill" onClick={() => setMe(true)}>

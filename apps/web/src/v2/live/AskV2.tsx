@@ -123,7 +123,9 @@ function OnGroup({ mood, children }: { mood: Mood; children: React.ReactNode }) 
 }
 
 export default function AskV2() {
-  const { user } = useSession();
+  const { user, role } = useSession();
+  /* 원장님은 반 화면(알림장·상담)과 선생님 받은함이 없어서 원 일정만 둔다. 서버도 원장님께는 나머지 카드를 고르지 않는다 */
+  const tasks = role === "director" ? TASKS.filter((x) => x.key === "today") : TASKS;
   const storeKey = historyKey(user?.id);
   const [turns, setTurns] = useState<Turn[]>(() => readHistory(storeKey));
   const [text, setText] = useState("");
@@ -199,7 +201,7 @@ export default function AskV2() {
     setText("");
     setQuick(false);
     const id = nextId();
-    const chip = TASKS.find((x) => x.label === t);
+    const chip = tasks.find((x) => x.label === t);
     if (chip) return addTurn({ id, q: t, tasks: [chip.key] });
     addTurn({ id, q: t, pending: true });
     const put = (x: Partial<Turn>) => setTurns((v) => v.map((o) => (o.id === id ? { ...o, ...x, pending: false } : o)));
@@ -230,11 +232,11 @@ export default function AskV2() {
           <section aria-label="지금 확인하면 좋은 업무" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "4px 2px 0" }}>
             <div className="row" style={{ gap: 12, alignItems: "center" }}>
               <OnFace size={48} mood="idle" />
-              <p style={{ fontFamily: "var(--disp)", fontSize: 20, fontWeight: 700, lineHeight: 1.35 }}>선생님, 오늘 무엇을 도와드릴까요?</p>
+              <p style={{ fontFamily: "var(--disp)", fontSize: 20, fontWeight: 700, lineHeight: 1.35 }}>{role === "director" ? "원장님" : "선생님"}, 오늘 무엇을 도와드릴까요?</p>
             </div>
             <p className="fn">바로 확인할 업무</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-              {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ justifyContent: "center", height: 44 }} onClick={() => ask(k.label)}>{k.label}</button>)}
+              {tasks.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ justifyContent: "center", height: 44 }} onClick={() => ask(k.label)}>{k.label}</button>)}
             </div>
           </section>
           {turns.length > 0 && (
@@ -258,7 +260,7 @@ export default function AskV2() {
         <p className="fn" style={{ textAlign: "center", margin: 0 }}>요청을 보낼 때마다 새로 확인해요.</p>
         {quick && (
           <div id="ask-quick" className="in" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" }}>
-            {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => ask(k.label)}>{k.label}</button>)}
+            {tasks.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => ask(k.label)}>{k.label}</button>)}
           </div>
         )}
         <div className="inp" style={{ paddingLeft: 6, paddingRight: 6, gap: 6 }}>
@@ -295,6 +297,7 @@ type Result = { key: string; title: string; line: string; go: string; empty?: bo
  * 맡긴 일 답. 조회 중에는 실제 요청 상태를 보여 주고, 조회가 끝난 뒤 결과 카드를 보여 준다.
  */
 function TaskReply({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void }) {
+  const call = useSession().role === "director" ? "원장님" : "선생님";
   const { cards, notes, cal } = useToday(tasks);
   const kids = useKids(tasks.includes("notes"));
   const ready = !((tasks.some((t) => t === "left" || t === "consult") && cards.isFetching) || (tasks.includes("notes") && (notes.isFetching || kids.isFetching)) || (tasks.includes("today") && cal.isFetching));
@@ -341,7 +344,7 @@ function TaskReply({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void
       : task === "consult" ? { name: "상담", what: "상담 요청 조회", done: cards.isSuccess && !cards.isFetching }
         : { name: "받은함", what: "확인할 글 조회", done: cards.isSuccess && !cards.isFetching });
   const real = results.filter((r) => !r.empty).length;
-  const last = real ? `선생님, ${results.length > 1 ? `${COUNT[real] ?? real} 가지 업무를` : "업무를"} 준비했어요.` : "선생님, 지금 준비할 업무는 없어요.";
+  const last = real ? `${call}, ${results.length > 1 ? `${COUNT[real] ?? real} 가지 업무를` : "업무를"} 준비했어요.` : `${call}, 지금 준비할 업무는 없어요.`;
 
   if (failed) return <OnGroup mood="idle"><div className="col" style={{ alignItems: "flex-start", gap: 8 }}><div className="bub ans in" role="alert">업무를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.</div><button type="button" className="pill chipb" onClick={() => { if (tasks.some((t) => t === "left" || t === "consult")) void cards.refetch(); if (tasks.includes("notes")) { void notes.refetch(); void kids.refetch(); } if (tasks.includes("today")) void cal.refetch(); }}>다시 불러오기</button></div></OnGroup>;
   const mood: Mood = ready ? "happy" : "think";
