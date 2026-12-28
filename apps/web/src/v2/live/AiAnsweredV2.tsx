@@ -15,7 +15,7 @@ const WHY = new Map([
 function notice(kind?: string) {
   if (kind === "fee") return "비용에 관한 문의라 원장님 확인을 안내했어요.";
   const why = kind && WHY.get(kind);
-  return why ? `${why} 선생님 확인 없이 바로 안내했어요.` : "AI가 바로 안내한 글이에요.";
+  return why ? `${why} 선생님 확인 없이 바로 안내했어요. 담임 선생님이 답할 일은 없어요.` : "AI가 바로 안내한 글이에요.";
 }
 
 const hm = (iso?: string) => {

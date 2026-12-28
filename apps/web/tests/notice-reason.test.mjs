@@ -23,5 +23,8 @@ test('[TEST] 1-16 발송한 안내마다 문구가 달라도 사유를 연결한
   assert.match(render(), /다른 가정의 개인정보.*원비 결제 문의/);
   globalThis.notices = [{id: 3, sender_type: 'agent', body: '원비 결제'}];
   assert.doesNotMatch(render(), /원비 결제 문의/);
+  globalThis.notices = [{id: 4, sender_type: 'agent', body: '원장님이 답해요', scope_notice_kind: 'fee'}];
+  assert.match(render(), /원장님 확인/);
+  assert.doesNotMatch(render(), /답할 일은 없어요/); /* 비용 문의는 원장님 답이 남아 있다 */
   delete globalThis.notices;
 });
