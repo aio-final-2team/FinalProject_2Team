@@ -48,6 +48,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "상담 요약": ("agents/consultations.py", "summarize"),
     "말투 기억": (API + "modules/memories/memories.py", "after_approval"),
     "보호자 기억": (API + "modules/memories/memories.py", "after_request"),
+    "기억 안전 확인": (API + "modules/memories/memories.py", "safe_candidate"),
     "돌봄 메모 분류": (API + "modules/memories/memories.py", "classify_care_note"),
     "거절 규칙": (API + "modules/memories/memories.py", "suggest_rule"),
     "놓친 얘기": (API + "core/missed.py", "summary"),
@@ -357,16 +358,20 @@ def 답을_고쳐_보낸_뒤(app):
     assert response.status_code == 200, response.text
 
 
-# 진단·질환이 든 글은 어차피 기억하지 않아서 AI를 부르지 않아요.
-@route()
-def 기억하지_않을_글(app):
+@route(보호자_기억=Rule(("건강 이야기", "아이 이름"), sends=("돌봄 메모",)),
+       기억_안전_확인=Rule(("건강 이야기", "아이 이름")))
+def 가린_사유와_연락_부탁(app):
     from app.modules.memories import memories
 
-    req = ask("inquiry", f"하늘이가 {ILLNESS}을 받았어요. 평소 연락은 오후가 좋아요.")
+    req = ask("inquiry", f"하늘이가 {ILLNESS}을 받았는데 평소 연락은 오후가 좋아요.")
     with transaction() as conn:
         conn.execute(text("UPDATE requests SET status='completed' WHERE id=:id"), dict(id=req["id"]))
-    app.answers["보호자 기억"] = dict(candidates=[])
+    app.answers["보호자 기억"] = dict(candidates=[dict(kind="preference", content="평소 연락은 오후가 좋아요.")])
+    app.answers["기억 안전 확인"] = dict(unsafe=False)
     memories.after_request(req["id"])
+    _, system, data = app.edge.calls[-1]
+    assert "JSON" in system and json.loads(data)["candidate"] == "평소 연락은 오후가 좋아요."
+    assert all("천식" not in data for _, _, data in app.edge.calls)
 
 
 @route(돌봄_메모_분류=Rule(("아이 이름",), sends=("돌봄 메모",)))

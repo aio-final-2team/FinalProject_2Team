@@ -112,3 +112,34 @@ def test_checked_rule_rejects_names_sensitive_private_long_and_bad_json(rule):
 def test_allergy_items_are_copied_or_unknown(items, expected):
     from app.core.memory_rules import allergy_items
     assert allergy_items(items, "우유는 괜찮은데 치즈 먹으면 두드러기.") == expected
+
+
+@pytest.mark.parametrize("reply", [{"unsafe": True}, {"unsafe": "false"}, {}, None, TimeoutError("[TEST]")])
+def test_only_suspect_parent_fragment_is_reviewed_and_fails_closed(monkeypatch, reply):
+    from app.modules.memories import memories
+    from app.core.memory_rules import masked_parent
+
+    body = "어제 소아과 다녀왔는데 매주 화요일엔 아빠가 와요. 평소 연락은 문자로 주세요."
+    assert "소아과" not in masked_parent(body, [])
+    items = [dict(kind="care_note", content="매주 화요일엔 아빠가 와요.", structured={"category": "귀가"}),
+             dict(kind="preference", content="평소 연락은 문자로 주세요.")]
+    seen = []
+
+    def check(site, system, payload, about):
+        seen.append((site, "JSON" in system, payload["candidate"]))
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(memories, "ask", check)
+    result = list(memories.prepare_parent(items, body, [], [], {"care_note", "preference"}))
+    assert [i["kind"] for i in result] == ["preference"]
+    assert seen == [("기억 안전 확인", True, items[0]["content"])]
+
+
+def test_mixed_private_reason_keeps_independent_parent_request(monkeypatch):
+    from app.modules.memories import memories
+    text = "아토피가 있어서 물티슈 대신 수건으로 닦아 주세요"
+    item = dict(kind="care_note", content="물티슈 대신 수건으로 닦아 주세요", structured=dict(category="건강"))
+    monkeypatch.setattr(memories, "ask", lambda *args: dict(unsafe=False))
+    assert list(memories.prepare_parent([item], text, [], [], {"care_note"})) == [item]

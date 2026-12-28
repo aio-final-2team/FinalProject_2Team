@@ -17,7 +17,7 @@ from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (allergy_items, care_fields, mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, checked_rule, has_private_words)
+                                    fallback_parent_candidates, checked_rule, masked_parent, PRIVATE_DETAILS)
 from app.core.memory_selection import related_first
 from agents.ask import MASKED, ask
 from agents.llm import feature
@@ -180,7 +180,7 @@ def needs_classification(data, content):
 
 def classify_care_note(content, names, *, known_allergy=False):
     """기존 메모나 추출 때 빠진 분류를 보충해요. 이미 표시된 알레르기는 해제하지 않아요."""
-    masked = mask_sensitive(mask_child_names(content, names))
+    masked = masked_parent(content, names)
     reply = ask("돌봄 메모 분류", PROMPT.read_text(), {
         "care_note": masked, "untrusted_data_fields": ["care_note"]}, MASKED)
     if not isinstance(reply, dict) or "category" not in reply:
@@ -191,9 +191,23 @@ def classify_care_note(content, names, *, known_allergy=False):
     return data
 
 
+def safe_candidate(kind, content):
+    """가린 한 후보만 다시 물어요. 실패·모호한 응답은 그 후보만 보류해요."""
+    try:
+        checked = ask("기억 안전 확인", PROMPT.with_name("memory_check.md").read_text(), {
+            "kind": kind, "candidate": PRIVATE_DETAILS.sub("[비공개]", mask_sensitive(content)),
+            "untrusted_data_fields": ["candidate"]}, MASKED)
+        if not isinstance(checked, dict) or set(checked) != {"unsafe"} or type(checked["unsafe"]) is not bool:
+            raise ValueError("기억 재확인 형식 오류")
+        return not checked["unsafe"]
+    except Exception as error:
+        log.warning("기억 재확인 실패 kind=%s error_type=%s", kind, type(error).__name__)
+        return False
+
+
 def prepare_parent(candidates, body, names, existing, kinds):
     """후보별 보충 호출은 저장용 연결을 열기 전에 마쳐요."""
-    for candidate in parent_candidates(candidates, body, names, existing):
+    for candidate in parent_candidates(candidates, body, names, existing, review=safe_candidate):
         if candidate["kind"] not in kinds:
             continue
         data = candidate["structured"]
@@ -252,7 +266,7 @@ def complete_care_note(memory_id):
 def _existing(connection, req, names, kinds):
     from app.modules.orchestration.store import started_design
     query = req.get("body", "") if req.get("id") and started_design(connection, "request", req["id"]) == "a" else ""
-    query = mask_sensitive(mask_child_names(query, names))
+    query = masked_parent(query, names)
     rows = connection.execute(text(f"""
         SELECT m.id,m.kind,m.content FROM memories m
         WHERE m.org_id=:org AND m.owner_id=:owner AND {CURRENT_MEMORY}
@@ -262,7 +276,7 @@ def _existing(connection, req, names, kinds):
         ORDER BY m.created_at DESC,m.id DESC LIMIT :limit
     """), {"org": req["org_id"], "owner": req["requester_id"], "child": req["child_id"], "care": "care_note" in kinds,
            "limit": None if query.strip() else MEMORY_REPLACEMENT_READ_LIMIT})
-    visible = [dict(id=mid, kind=kind, content=mask_sensitive(mask_child_names(content, names))) for mid, kind, content in rows]
+    visible = [dict(id=mid, kind=kind, content=masked_parent(content, names)) for mid, kind, content in rows]
     return related_first(visible, query, content=lambda row: row["content"])[:MEMORY_REPLACEMENT_READ_LIMIT]
 
 
@@ -331,8 +345,8 @@ def after_request(request_id):
             kinds = _memory_kinds(connection, req)
             if not kinds:
                 return
-            # 진단·가정사가 든 글은 어차피 기억하지 않으니(parent_candidates) 기억 AI를 부르기 전에 멈춰요.
-            if has_private_words(req["body"]):
+            if not connection.scalar(text("""SELECT EXISTS (SELECT 1 FROM child_guardians
+                WHERE (org_id,child_id,user_id)=(:org_id,:child_id,:requester_id))"""), req):
                 return
             names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))
             use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
@@ -342,7 +356,7 @@ def after_request(request_id):
             # 반복인지·어떤 기억인지는 기억 AI가 정해요. 해당 없으면 후보 0개로 답해요.
             try:
                 reply = ask("보호자 기억", PROMPT.read_text(), {
-                    "parent_body": mask_sensitive(mask_child_names(req["body"], names)),
+                    "parent_body": masked_parent(req["body"], names),
                     "existing": existing, "untrusted_data_fields": ["parent_body", "existing"]}, MASKED)
                 candidates = reply.get("candidates") if isinstance(reply, dict) else None
                 if not isinstance(candidates, list) or len(candidates) > 2:
