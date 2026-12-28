@@ -202,7 +202,7 @@ def score(case, result):
 
 
 def verdict(cases, seen, rounds):
-    """PASS.md 1~5번과 PASS_long.md 1·2번. demo의 정답표 밖 쌍은 총괄이 원문을 보고 갈라야 해서 전부 헛걸림으로 센다."""
+    """PASS.md 1~5번과 PASS_long.md 1·2번. demo의 정답표 밖 쌍은 채점 담당이 원문을 보고 갈라야 해서 전부 헛걸림으로 센다."""
     def total(version, key, groups):
         return sum(m[key] for (v, case), rows in seen.items() if v == version and cases[case]["group"] in groups for m in rows)
 
