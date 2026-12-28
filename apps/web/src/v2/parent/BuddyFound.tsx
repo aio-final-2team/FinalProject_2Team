@@ -28,8 +28,7 @@ export function remainingLine(item: Remaining) {
     future: "아직 기록이 없는 날이에요.",
     invalid: "날짜를 다시 알려 주세요.",
   };
-  const range = !item.from || !item.to ? "" : item.from === item.to ? item.from : `${item.from}~${item.to}`;
-  return `${WHAT_LABEL[item.what]} ${range} · ${why[item.reason]}`;
+  return `${WHAT_LABEL[item.what]}${item.from && item.to ? ` ${span(item.from, item.to)}` : ""} · ${why[item.reason]}`;
 }
 const SHOWN = 7;
 const PHOTOS = 6;
