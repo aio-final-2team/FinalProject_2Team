@@ -469,10 +469,10 @@ class _Run:
 items에 보호자 글(open_text가 있으면 open_text)의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
 work_type은 보호자가 고른 유형이 아니라 글 내용으로 정한다. 뜻이 분명하지 않으면 고른 유형을 쓴다.
 pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다. medication은 원에서 약을 먹여 달라는 부탁이다.
-약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. 면담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은
-consultation 항목으로 따로 나누고 함께 있는 문의는 inquiry로 남긴다.
+약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. consultation은 직접 만나거나 통화할 시간을 새로 잡거나 바꿔 달라는 요청이다. 면담이라는 낱말이 없어도
+그런 뜻이면 항목으로 따로 나누고, 면담을 말했어도 시간을 잡아 달라는 뜻이 없으면 나누지 않는다. 함께 있는 문의는 inquiry로 남긴다.
 inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
-답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
+답이나 처리를 따로 바라지 않는 인사·감사·배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
             if self.event.request_type == "consultation":  # 판단은 대화 전체로 하고 항목은 마지막 글만 나눈다(_request)
