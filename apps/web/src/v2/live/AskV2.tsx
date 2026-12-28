@@ -58,6 +58,11 @@ const TASKS: { key: Task; label: string }[] = [
   { key: "notes", label: "알림장 준비" },
   { key: "consult", label: "상담 준비" },
 ];
+const EXAMPLE_QUESTIONS = [
+  "이번 주 행사 준비물은?",
+  "오늘 우리 반 투약·하원 요청은?",
+  "우리 반 알레르기 메모는?",
+] as const;
 /** 서버가 카드로 보라고 한 답(core/staff_ask.py task_answer)이면 그 카드들. 문장이 다르면 글로 그대로 보여 준다.
  *  투약·귀가 건수가 앞줄에 붙어 오면 마지막 줄이 카드 문장이다(noteBefore). */
 const lastLine = (answer: string) => answer.slice(answer.lastIndexOf("\n") + 1);
@@ -141,6 +146,7 @@ export default function AskV2() {
   const loadedKey = useRef(storeKey);
   const body = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLFormElement>(null);
+  const questionInput = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
   /* 모바일 키보드가 visual viewport를 줄이면 입력창도 키보드 위로 올린다. */
   useEffect(() => {
@@ -268,17 +274,21 @@ export default function AskV2() {
         </div>
       </main>
       <form ref={composer} className="bbar ask ask-composer" style={{ display: "flex", flexDirection: "column", gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (!busy) ask(text); }}>
-        <p className="fn" style={{ textAlign: "center", margin: 0 }}>요청을 보낼 때마다 새로 확인해요.</p>
-        {quick && (
+        <p className="fn" style={{ margin: 0 }}>{quick ? "바로 확인할 업무" : "질문 예시 · 누르면 입력창에 채워져요"}</p>
+        {quick ? (
           <div id="ask-quick" className="in" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" }}>
             {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => ask(k.label)}>{k.label}</button>)}
+          </div>
+        ) : (
+          <div role="group" aria-label="질문 예시" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" }}>
+            {EXAMPLE_QUESTIONS.map((question) => <button key={question} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => { setText(question); questionInput.current?.focus(); }} aria-label={`${question} 입력창에 채우기`}>{question}</button>)}
           </div>
         )}
         <div className="inp" style={{ paddingLeft: 6, paddingRight: 6, gap: 6 }}>
           <button type="button" aria-label={quick ? "빠른 요청 닫기" : "빠른 요청 열기"} aria-expanded={quick} aria-controls="ask-quick" onClick={() => setQuick((v) => !v)} style={{ width: 34, height: 34, borderRadius: 17, display: "grid", placeItems: "center", color: "var(--ink2)", flex: "none" }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ transform: quick ? "rotate(45deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><path d="M12 5v14" /><path d="M5 12h14" /></svg>
           </button>
-          <input value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="원 자료나 오늘 업무를 물어보세요" aria-label="원 자료나 오늘 업무 질문" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
+          <input ref={questionInput} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="원 자료나 오늘 업무를 물어보세요" aria-label="원 자료나 오늘 업무 질문" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
           <button type="submit" className={`go${text.trim() && !busy ? "" : " off"}`} aria-label="보내기" disabled={busy}><Send /></button>
         </div>
       </form>
