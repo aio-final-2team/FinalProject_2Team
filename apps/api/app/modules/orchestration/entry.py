@@ -639,6 +639,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     current_message = next((message for message in messages
                                             if message["id"] == event.input_version), None)
                     asked = current_message["created_at"].astimezone(KST).date() if current_message else None
+                if isinstance(planner, SourceClassifier) and asked:
+                    planner.received = asked
                 who = request_who(request)
                 if kind in ("medication", "pickup"):
                     from agents.situation import pick

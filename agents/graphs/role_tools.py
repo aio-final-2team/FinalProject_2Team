@@ -22,12 +22,13 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-# prompt: supervisor-items · version: v0.3 · 2026-12-28 · 상담이 안 되는 날·때도 인용
+# prompt: supervisor-items · version: v0.4 · 2026-12-29 · 질문이 가리키는 날짜와 현재 항목을 분리
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
     def __init__(self, model, kind, today):
         self.model, self.kind, self.today = model, kind, today
+        self.received = today
         self.gaps, self.sources = {}, []
         self.items = []
         self.handoff = None
@@ -43,8 +44,8 @@ class SourceClassifier:
             from app.modules.documents.tools import allowed_doc_types, documents_spec, law_spec
 
             instruction = f"""
-오늘은 {day_label(self.today)}이다. items의 문의·민원만 항목별로 필요한 조회를 최상위 care_sources 배열에 넣는다.
-형식은 {{"tool":"도구 이름","quote":"해당 항목 안에서 날짜와 질문이 담긴 원문 구절","args":{{...}}}}다.
+처리일은 {day_label(self.today)}, 글이 온 날은 {day_label(self.received)}이다. 상대 날짜는 글이 온 날 기준으로 읽는다. items의 문의·민원만 항목별로 필요한 조회를 최상위 care_sources 배열에 넣는다.
+형식은 {{"tool":"도구 이름","quote":"현재 항목의 질문 구절 그대로","args":{{...}}}}다.
 원 자료와 법적 근거는 구별하고 둘 다 물으면 함께 찾는다. 허용 도구는 다음과 같다.
 {documents_spec(allowed_doc_types(self.kind))}
 {law_spec()}"""
@@ -63,7 +64,9 @@ inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 �
 자기 아이의 구체적인 경험을 물으면 자료 이름을 말하지 않아도 관찰·발송본 중 필요한 자료를 찾는다.
 둘 다 가능하면 둘 다 조회한다. 다른 가정이나 일반 규정에는 개인 자료를 넣지 않는다.
 날짜별 도구는 {CHILD_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
-질문에 적힌 날짜나 요일을 환산하고 날짜가 없으면 오늘로 한다. care는 기존 신청의 접수일을 쓴다.
+앞 대화를 이어서 묻는다면 지금 글에 날짜 말이 없어도 앞에서 가리킨 날짜를 이어 쓴다. quote에는 현재 항목의 구절만 적는다.
+여러 날을 물으면 요청한 날마다 각각 조회하고 제외하라는 날을 섞지 않는다. 날짜 단서가 전혀 없으면 글이 온 날로 한다.
+행사일이 필요한 경우 원 일정표에서 먼저 확인한다. 날짜를 모르거나 보관 기간 밖이면 다른 날로 바꾸지 않는다. care는 기존 신청의 접수일을 쓴다.
 items의 각 객체와 최상위에 child_info를 적는다. child_info가 null이 아닌 항목도 서버가 어느 날 기록을 열지 알도록 care_sources를 적는다."""
         proposal = self.model.json(system + instruction, user)
         if isinstance(proposal, dict):
@@ -113,35 +116,12 @@ def stopped(result, stop):
                    needs_info=result.needs_info + ((stop.needs_info,) if stop.needs_info else ()))
 
 
-def _asked_date(quote, day, today, received, *, forecast=False):
-    from agents.graphs.answer import WEEKDAYS
-    from app.modules.documents import public_sources
-    from app.modules.documents.answer import RELATIVE_DAYS
-    from app.modules.documents.conflicts import _first_date
+def _in_range(day, today, received, *, forecast=False):
+    from app.modules.documents.public_sources import FORECAST_DAYS
 
-    since, until = today - timedelta(days=DAYS_BEFORE), received
     if forecast:
-        since, until = today, received + timedelta(days=public_sources.FORECAST_DAYS)
-    explicit = _first_date(quote, since, None)
-    if not explicit and (short := public_sources.MONTH_DAY.search(quote)):
-        if (day.month, day.day) != tuple(int(part) for part in short.groups() if part):
-            return None
-        explicit = day
-    weekdays = {i for i, label in enumerate(WEEKDAYS) if f"{label}요일" in quote}
-    if weekdays and day.weekday() not in weekdays:
-        return None
-    if explicit and day != explicit:
-        return None
-    if not explicit and not weekdays:
-        # '어제' 같은 말은 상황 카드의 글이 온 날로 읽는다. 모델이 처리하는 날로 환산했으면 글이 온 날로 되돌린다.
-        offsets = {-n for word, n in RELATIVE_DAYS if word in quote}
-        offsets.update(n for word, n in public_sources.RELATIVE_DAYS.items() if word in quote)
-        offsets = offsets or {0}
-        if (day - received).days not in offsets:
-            if (day - today).days not in offsets:
-                return None
-            day = received + (day - today)
-    return day if since <= day <= until else None
+        return today <= day <= received + timedelta(days=FORECAST_DAYS)
+    return today - timedelta(days=DAYS_BEFORE) <= day <= received
 
 
 def _personal_refs(ports, conn, event, name, day):
@@ -213,9 +193,8 @@ class Toolbox:
                     if args.get("key") not in law_topics():
                         continue
                 elif (name in CHILD_TOOLS or name == "forecast") and args.get("date"):
-                    day = _asked_date(quote, date.fromisoformat(args["date"]), s.today, received,
-                                      forecast=name == "forecast")
-                    if not day:
+                    day = date.fromisoformat(args["date"])
+                    if not _in_range(day, s.today, received, forecast=name == "forecast"):
                         continue
                     args = {"date": str(day)}
                 else:

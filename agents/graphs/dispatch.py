@@ -157,6 +157,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
         allowed &= {"inquiry", "consultation"}
     planner = (SourceClassifier(supervisor, kind, incident.scope.today)
                if supervisor and kind in ("medication", *RISK_TYPES) else None)
+    if planner and inputs.get("asked_on"):
+        planner.received = inputs["asked_on"]
     whole, pieces = classify_items(kind, body, planner or supervisor) if kind else ({}, [])
     if planner:
         # shortcut: 원문 인용은 저장하지 않는다. 재개 시 재분류가 지원되면 그때도 최신 글에서 다시 받는다.

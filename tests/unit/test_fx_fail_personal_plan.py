@@ -26,20 +26,21 @@ def read(quote, days, name="child_records", **extra):
 
 
 @pytest.mark.parametrize("quote,days,ok", [
-    ("12월 24일", 14, True), ("12월 23일", 15, False), ("12월 25일", 2, False),
-    ("2026-01-08", -1, False), ("월요일", 2, True), ("월요일", 1, False), ("월요일", 0, False),
-    ("그제", 2, True), ("어제", 0, False), ("당시 모습", 0, True), ("당시 모습", 1, False),
+    ("12월 24일", 14, True), ("12월 23일", 15, False), ("2026-01-08", -1, False),
+    ("지난 월요일", 2, True), ("그제", 2, True), ("이틀 전에", 2, True), ("당시 모습", 1, True),
+    ("그럼 급식은요?", 5, True), ("잠은요?", 3, True), ("그런데 사진은유?", 7, True),
 ])
-def test_asked_day_is_within_both_windows(quote, days, ok):
+def test_dates_only_need_the_current_quote_and_valid_window(quote, days, ok):
     call = read(quote, days)
     assert plan(quote, call) == ([("child_records", call["args"])] if ok else [])
 
 
-def test_relative_date_is_bound_to_message_and_not_repeated():
-    call = read("어제", 1, "daily_notes")
+def test_relative_date_is_resolved_once_from_receipt():
+    call = read("어제", 2, "daily_notes")
     assert plan("어제", call, call, received=TODAY - timedelta(days=1)) == [
         ("daily_notes", dict(date="2026-01-05"))]
     assert not plan("어제", call, received=TODAY - timedelta(days=14))
+    assert not plan("그럼 급식은요?", read("지난 금요일", 5))
 
 
 def test_rejects_foreign_instructions_ids_and_scopes():
