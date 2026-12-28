@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, model_validator
 
 from app.api.schemas.base import BaseModel
+from app.core.calendar import CLOSED_MAX_DAYS
 
 
 class CalendarSource(BaseModel):
@@ -33,9 +34,6 @@ class CalendarItem(BaseModel):
 class CalendarOut(BaseModel):
     items: list[CalendarItem]
     closed_days: list[Date]  # 조회 구간(앞 366일) 안의 원 쉬는 날: 주말·HOLIDAYS·확인한 쉬는 날(schedule.school_day 하나로 정해요)
-
-
-CLOSED_MAX_DAYS = 60  # 쉬는 날 한 건의 길이(시작·끝 포함). 연도를 잘못 적은 기간이 상담 후보·다음 등원일을 지우지 않게 해요
 
 
 class EventBefore(BaseModel):

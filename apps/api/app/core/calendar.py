@@ -72,6 +72,7 @@ def carried(events, parsed):
 
 
 CLOSED_DAYS_SPAN = 366
+CLOSED_MAX_DAYS = 60  # 쉬는 날 한 건의 길이(시작·끝 포함). 연도를 잘못 적은 기간이 상담 후보·다음 등원일을 지우지 않게 해요
 # 원이 쉬는 날(휴원·방학)은 모든 반의 상담 후보·다음 등원일·통학버스를 바꿔서 원장님만 정하고 취소해요(12/28).
 # 담임도 하게 되돌리려면 여기와 화면의 CLOSED_DAY_ROLES(apps/web/src/domain/calendar.ts)에 "teacher"를 더하면 돼요.
 CLOSED_DAY_ROLES = frozenset({"director"})
