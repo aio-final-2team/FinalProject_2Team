@@ -177,6 +177,8 @@ def test_only_flagged_part_is_rechecked(decision, expected):
             return {"yes": decision}
 
     got = parent_ask.plan("[TEST] 인사예요. 다쳤던 날 사진 있나요?", today=TODAY, model=Model())
+    assert seen[1]["context"] == {"today": str(TODAY), "look": [{"what": "photos", "from": str(TODAY), "to": str(TODAY)}]}
+    assert "recent" not in seen[1] and "text" not in seen[1]
     assert seen[1]["lines"] == ["다쳤던 날 사진 있나요?"] and len(seen) == 2
     if expected == "look":
         assert got["look"][0]["what"] == "photos" and got["send"] is None

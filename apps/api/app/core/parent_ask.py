@@ -169,11 +169,14 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
     if not isinstance(proposal, dict):
         return rule_plan(text)
     if proposal.get("risk_level") != "urgent" and (lines := suspect_lines(text)):
-        question = ("이번 글은 지난 기록을 찾는 데 그치지 않고 선생님이 지금 바로 확인해야 할 위해나 위험을 알리나요? "
-                    "예전 일도 새로 드러난 사고이거나 아직 위험이 이어지면 예다.")
+        context = {"today": today.isoformat(), "look": validate(proposal, today, opened, text, previous)["look"]}
+        question = ("묻기 재확인 v2. context.look은 첫 판단이 제안한 조회 종류와 기간이며 정답은 아니다. "
+                    "지금 발생한 위험, 계속되는 증상이나 이제 처음 드러나 즉시 확인할 사고를 알리나요? "
+                    "기록 조회와 함께 알려도 위험이 있으면 예다. 지난 사건을 단서로 당시 기록만 다시 찾거나 "
+                    "일반적인 대처 방법만 묻는 글이면 아니요다.")
         pool = ThreadPoolExecutor(1)
         try:
-            future = pool.submit(copy_context().run, review_risk, door, lines, question)
+            future = pool.submit(copy_context().run, review_risk, door, lines, question, context=context)
             urgent = future.result(timeout=max(0, end - time.monotonic()))
         except TimeoutError:
             urgent = None
