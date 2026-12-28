@@ -133,7 +133,7 @@ def test_before_parent_choice(scene, via_review):
         page.get_by_text(WAIT, exact=False).wait_for()
         assert WAIT in page.locator("body").inner_text(), "선택 전에 예약을 확정하라고 안내함"
         page.get_by_role("link", name="상담 시간 확인하기").click()
-        page.get_by_text("보호자가 시간을 고르는 중이에요", exact=True).wait_for()
+        page.get_by_text("보호자가 시간을 고르면 여기에서 확정할 수 있어요", exact=True).wait_for()
         assert not page.get_by_role("button", name="이 시간으로 확정").count(), "선택 전에 확정 버튼이 열림"
         return
     else:
@@ -164,23 +164,24 @@ def test_read_only_consultation(scene, width):
     capture(page, "5-readonly")
 
 
-def waiting(page, card):
-    """새 '확인을 기다리는 일' 화면에서 그 카드의 줄을 찾는다."""
-    page.get_by_role("heading", name="확인을 기다리는 일").wait_for()
-    page.get_by_text("보호자에게는 보내지 않아요.", exact=False).wait_for()
-    return page.get_by_role("button", name=f"상담 시간 확인 · 카드 {card[:8]}")
+def open_check(page):
+    """검토 링크를 눌러 그 상담 글로 가고, 글 안의 확인 단추를 돌려준다."""
+    settled(page).get_by_role("link").click()
+    page.wait_for_url(f"**/teacher/inbox/{CARD}")
+    button = page.get_by_role("button", name="확인하고 계속")
+    button.wait_for()
+    return button
 
 
-def test_review_link_opens_waiting_list(scene):
-    page, start, reviews, *_ = scene
+def test_review_link_opens_that_consultation(scene):
+    page, start, reviews, *_, writes = scene
     reviews.extend([review(SECOND, OTHER), review()])
     start("teacher", INBOX)
-    settled(page).get_by_role("link").click()
-    row = waiting(page, CARD)
-    assert waiting(page, OTHER).count() == 1 and row.get_attribute("aria-expanded") == "false"
-    row.click()
-    link = page.get_by_role("link", name="받은함에서 보기")
-    assert link.count() == 1 and CARD in link.get_attribute("href")
+    button = open_check(page)
+    assert not writes and not page.get_by_role("button", name="이 시간으로 확정").count()
+    with page.expect_response(WRITE):
+        button.click()
+    assert len(writes) == 1 and f"/{RID}/" in writes[0][0], "다른 상담의 확인을 보냄"
 
 
 def test_target_gone_before_return(scene):
@@ -190,9 +191,12 @@ def test_target_gone_before_return(scene):
     link = settled(page).get_by_role("link")
     reviews.pop()
     link.click()
-    other = waiting(page, OTHER)
-    assert not waiting(page, CARD).count(), "이미 처리된 검토가 목록에 남음"
-    assert other.get_attribute("aria-expanded") == "false", "다른 상담이 저절로 열림"
+    page.wait_for_url("**/teacher/home")
+    summary = page.get_by_role("region", name="AI 현황")
+    summary.wait_for()
+    page.get_by_text("할 일을 살펴보고 있어요.").wait_for(state="hidden")
+    assert not summary.get_by_text("상담 시간", exact=False).count(), "이미 처리된 검토가 목록에 남음"
+    assert not page.get_by_role("dialog").count(), "다른 상담이 저절로 열림"
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -272,6 +276,24 @@ def test_toast_cleared_on_account_change(scene, event):
     }""")
     page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     assert not toast.count(), "이전 사용자 알림이 남음"
+
+
+def test_closing_toast_keeps_the_next_one(scene):
+    """앞 알림이 닫히는 순간 시간을 확정해도 확정 알림이 보인다."""
+    page, start, reviews, *_ = scene
+    reviews.append(review())
+    # 확정 응답을 붙잡아 두었다가 앞 알림(3초)이 닫히기 직전에 준다.
+    page.add_init_script("""const real = window.fetch;
+        window.fetch = (url, init) => !String(url.url ?? url).endsWith('/bookings') ? real(url, init)
+          : new Promise(done => window.release = () => done(Response.json({})));
+        new MutationObserver(() => { if (!window.toastAt && document.body?.innerText.includes('확인했어요. 이어서'))
+          window.toastAt = performance.now(); }).observe(document, {childList: true, subtree: true});""")
+    start("teacher", f"/teacher/inbox/{CARD}")
+    page.get_by_role("button", name="확인하고 계속").click()
+    page.get_by_role("button", name="이 시간으로 확정").click()
+    page.wait_for_function("window.release && performance.now() - window.toastAt > 2850")
+    page.evaluate("window.release()")
+    page.get_by_text("상담 시간을 확정했어요", exact=True).wait_for()
 
 
 def test_idempotency_key_after_lost_response(scene):
@@ -394,9 +416,7 @@ def test_more_than_one_hold_prefers_actionable_consultation(scene):
     page, start, reviews, *_ = scene
     reviews.extend([review(SECOND, CARD, readonly=True), review()])
     start("teacher", INBOX)
-    settled(page).get_by_role("link").click()
-    waiting(page, CARD).first.click()
-    assert page.get_by_role("button", name="검토 확인").count(), "처리 가능한 상담보다 읽기 전용 항목이 우선됨"
+    open_check(page)  # 읽기 전용 항목이 먼저 와도 처리할 수 있는 확인을 보인다
 
 
 @pytest.mark.parametrize("missing", ["held", "resumed", "wrong_hold"])
@@ -440,7 +460,8 @@ def test_followup_requires_explicit_selection(web):
 
 
 @pytest.mark.parametrize(("case", "message"), [
-    ("reassigned", "지금 담당인 선생님만 시간을 확정할 수 있어요"), ("on_hold", "보류한 글이에요"),
+    ("reassigned", "지금 담당인 선생님만 시간을 확정할 수 있어요. 담당은 원장님이 바꿀 수 있어요."),
+    ("on_hold", "보류한 글이에요. 다시 볼 날이 되면 선생님 차례로 다시 올라와요."),
 ])
 def test_new_thread_hides_blocked_booking(scene, case, message):
     page, start, _, card, data, *_, writes = scene
@@ -457,7 +478,6 @@ def test_new_thread_waits_for_other_reviewer(scene):
     page, start, reviews, *_, writes = scene
     reviews.append(review(readonly=True))
     start("teacher", f"/teacher/inbox/{CARD}")
-    page.get_by_text("확인을 마치면 여기에서 시간을 확정할 수 있어요.", exact=True).wait_for()
-    assert page.get_by_text("다른 담당자의 확인을 기다리고 있어요", exact=True).count() == 2
+    page.get_by_text("다른 담당자의 확인을 기다리고 있어요. 끝나면 시간을 확정할 수 있어요.", exact=True).wait_for()
     assert not page.get_by_role("button", name="이 시간으로 확정").count()
-    assert not page.get_by_role("link", name="확인하러 가기").count() and not writes
+    assert not page.get_by_role("button", name="확인하고 계속").count() and not writes

@@ -36,7 +36,7 @@ export function ToastProvider({ role, children }: { role: Role; children: ReactN
     <Ctx.Provider value={show}>
       {children}
       <div className="pointer-events-none fixed inset-x-0 top-[calc(12px+env(safe-area-inset-top))] z-[60] flex justify-center px-3 lg:top-6" /* 12/08 성주: 알림·토스트는 아래 버튼과 겹치지 않게 모두 위에서 */ role="status" aria-live="polite">
-        <AnimatePresence key={owner} mode="wait">{t && <ToastView key={t.id} t={t} role={role} onDone={() => setT(null)} />}</AnimatePresence>
+        <AnimatePresence key={owner} mode="wait">{t && <ToastView key={t.id} t={t} role={role} onDone={() => setT((now) => (now?.id === t.id ? null : now))} /* 나가는 중인 알림이 새 알림을 지우지 않게 */ />}</AnimatePresence>
       </div>
     </Ctx.Provider>
   );
