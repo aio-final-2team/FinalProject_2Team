@@ -11,7 +11,7 @@ from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionRes
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
-                                  MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse)
+                                  MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse, MenuConfirmation)
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
 from app.core.access_log import viewed
@@ -178,6 +178,9 @@ def upload_document(response: Response, background_tasks: BackgroundTasks, file:
     if not created:
         response.status_code = 200
     document = backend.documents.view(doc)
+    if config.settings.data_backend == "db" and doc["ingest_status"] == "succeeded":
+        from app.modules.documents import menu_review
+        document["menu_review"] = menu_review.view(user, doc)
     if created and config.settings.data_backend == "db" and doc["ingest_status"] == "succeeded":
         from app.core.jobs import dispatch
         from app.modules.documents.menu_jobs import pending
@@ -201,10 +204,32 @@ def document_list(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100
 @router.get("/documents/{document_id}", response_model=DocumentDetailResponse, responses=errors(401, 403, 404, 422))
 def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
     # 학부모는 원 일정의 출처 통신문을 열 때 와요. 보호자용 사용 중 자료 중 원 전체·아이 반 것만 봐요(in_scope).
-    document = backend.documents.view(backend.documents.in_scope(user, document_id), include_chunks=True,
-                                      parent=user.role == "parent")
+    row = backend.documents.in_scope(user, document_id)
+    document = backend.documents.view(row, include_chunks=True, parent=user.role == "parent")
+    if config.settings.data_backend == "db" and user.role != "parent":
+        from app.modules.documents import menu_review
+        document["menu_review"] = menu_review.view(user, row)
     if user.role == "parent":
         # 충돌 목록은 올릴 때 원의 모든 자료와 견준 것이라 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어요.
         # 적재 오류도 교직원이 다시 올릴 때 보는 칸이에요. 학부모에게는 칸 모양만 두고 비워요.
         document = {**document, "conflicts": [], "error": None}
     return {"document": document}
+
+
+@router.get("/meals", responses=errors(401, 403, 404, 422), summary="기간별 식단과 확인할 끼니")
+def meals(date_from: Date = Query(alias="from"), date_to: Date = Query(alias="to"),
+          child_id: UUID | None = None, classroom_id: UUID | None = None,
+          user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
+    if config.settings.data_backend == "mock":
+        return {"items": []}
+    from app.modules.documents.menu_book import listing
+    return listing(user, date_from, date_to, child_id, classroom_id)
+
+
+@router.put("/documents/{document_id}/menu", responses=errors(401, 403, 404, 409, 422), summary="식단 원문 대조와 확인")
+def confirm_menu(document_id: UUID, body: MenuConfirmation,
+                 user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    if config.settings.data_backend == "mock":
+        raise ApiError(404, "NOT_FOUND")
+    from app.modules.documents.menu_review import confirm
+    return {"menu_review": confirm(user, document_id, body)}

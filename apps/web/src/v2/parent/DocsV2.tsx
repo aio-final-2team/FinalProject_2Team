@@ -1,3 +1,4 @@
+import { WeekMeals } from "./WeekMeals";
 import { Link } from "react-router";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
 import { BackTop, Ic } from "./ParentV2Layout";
@@ -12,6 +13,7 @@ export default function DocsV2() {
     <>
       <BackTop to="/parent/all" label="전체" title="가정통신문·식단표" />
       <main className="body">
+        <WeekMeals />
         {docs.isPending ? <div className="skel" /> : docs.isError ? (
           <BState face="sorry"><h3>가정통신문·식단표를 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void docs.refetch()}>다시 불러오기</button></BState>
         ) : items.length === 0 ? (

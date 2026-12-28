@@ -1,0 +1,138 @@
+"""식단 장부의 한 가지 읽기 규칙. 문서 접근 범위와 사용 중인 판을 조회 때마다 대조한다."""
+
+from collections import defaultdict
+from datetime import datetime, timedelta
+
+from sqlalchemy import text
+
+from app.core import scope
+from app.core.db import transaction
+from app.core.errors import ApiError
+from app.core.schedule import KST, school_day
+from app.modules.documents import calendar
+
+# 기존 급식 표준 표시 이름. 문서에 풀이가 있으면 그 풀이가 먼저다.
+DEFAULT_NAMES = dict(enumerate(
+    "난류 우유 메밀 땅콩 대두 밀 고등어 게 새우 돼지고기 복숭아 토마토 아황산류 호두 닭고기 쇠고기 오징어 조개류 잣".split(), 1))
+ORDER = ("아침", "오전 간식", "점심", "오후 간식", "저녁")
+USABLE = ("pending", "confirmed")
+
+
+def fetch(conn, org, room, first, last, *, staff=False):
+    return conn.execute(text("""
+        SELECT b.*,d.title,d.effective_from,d.effective_to,
+               EXISTS (SELECT FROM document_classrooms c WHERE (c.org_id,c.document_id)=(d.org_id,d.id)) AS scoped
+        FROM menu_book b JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
+        WHERE b.org_id=:org AND (b.day BETWEEN :first AND :last OR (b.day IS NULL AND b.legend <> '{}'::jsonb))
+          AND d.status='active' AND d.ingest_status='succeeded' AND b.status NOT IN ('empty','replaced')
+          AND (:staff OR d.visibility IN ('parents','all'))
+          AND (NOT EXISTS (SELECT FROM document_classrooms c WHERE (c.org_id,c.document_id)=(d.org_id,d.id))
+            OR EXISTS (SELECT FROM document_classrooms c WHERE (c.org_id,c.document_id,c.classroom_id)=(d.org_id,d.id,:room)))
+          AND (b.day IS NULL OR (coalesce(d.effective_from,b.day)<=b.day AND coalesce(d.effective_to,b.day)>=b.day))
+        ORDER BY scoped DESC, b.confirmed_at DESC NULLS LAST, d.created_at DESC, d.id
+    """), dict(org=org, room=room, first=first, last=last, staff=staff)).mappings().all()
+
+
+def _resolve(dish, legend, guides):
+    names, uncertain = {}, False
+    for number in dish["numbers"]:
+        key = str(number)
+        options = {g["legend"][key] for g in guides if key in g["legend"]}
+        if key in legend:
+            name = legend[key]
+        elif len(options) == 1:
+            name = next(iter(options))
+        elif not options:
+            name = DEFAULT_NAMES.get(number)
+        else:
+            name = None
+        if not name:
+            uncertain = True
+        names[key] = name
+    return dict(dish, names=names, uncertain=uncertain)
+
+
+def select_day(rows, day):
+    """반 한 곳에 해당하는 행만 받는다. 끼니마다 합치되 값이 엇갈리면 공개하지 않는다."""
+    groups, guides = defaultdict(list), []
+    for row in rows:
+        if row["day"] == day:
+            groups[row["meal"]].append(row)
+        elif (row["day"] is None and row["status"] in USABLE and row["evidence"].get("standalone")
+              and (row["effective_from"] or day) <= day <= (row["effective_to"] or day)):
+            guides.append(row)
+    result, missing = [], []
+    for meal in ORDER:
+        choices = groups.get(meal, [])
+        if not choices:
+            continue
+        first = choices[0]
+        choices = [r for r in choices if r["scoped"] == first["scoped"]]
+        recipes = {tuple((d["name"], tuple(d["numbers"])) for d in r["dishes"]) for r in choices}
+        if len(recipes) > 1 or any(r["status"] not in USABLE or not r["dishes"] for r in choices):
+            missing.append(meal)
+            continue
+        dishes = [_resolve(d, first["legend"], guides) for d in first["dishes"]]
+        if any([_resolve(d, r["legend"], guides) for d in r["dishes"]] != dishes for r in choices[1:]):
+            missing.append(meal)
+            continue
+        result.append(dict(meal=meal, dishes=dishes, status=first["status"],
+                           document_id=first["document_id"], title=first["title"]))
+    if "점심" not in groups:
+        missing.append("점심")
+    return result, missing
+
+
+def note_menu(conn, org, room, day):
+    meals, _ = select_day(fetch(conn, org, room, day, day), day)
+    if not meals:
+        return None
+    parts = [m["meal"] + ": " + ", ".join(d["name"] + d["marks"] for d in m["dishes"]) for m in meals]
+    main = next((m for m in meals if m["meal"] == "점심"), meals[0])
+    return dict(document_id=main["document_id"], title=main["title"], text=" / ".join(parts),
+                sources=[dict(meal=m["meal"], document_id=m["document_id"]) for m in meals])
+
+
+def listing(user, first, last, child, room):
+    if not 0 <= (last - first).days <= 31:
+        raise ApiError(422, "VALIDATION_FAILED")
+    with transaction() as conn:
+        if user.role == "parent":
+            if not child:
+                raise ApiError(422, "VALIDATION_FAILED")
+            room = scope.child_in_scope(user, child, connection=conn)["classroom_id"]
+        elif room or user.role != "director":
+            scope.classroom_in_scope(user, room, connection=conn)
+        staff = user.role != "parent"
+        rows = fetch(conn, user.org_id, room, first, last, staff=staff)
+        closed = calendar.closed_spans(conn, user.org_id)
+    items = []
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        if not school_day(day, closed):
+            continue
+        meals, missing = select_day(rows, day)
+        visible = [dict(meal=m["meal"], dishes=m["dishes"], **({"status": m["status"]} if staff else {}))
+                   for m in meals]
+        items.append(dict(date=day, meals=visible, missing=missing))
+    return {"items": items}
+
+
+def overview(conn, org, today=None):
+    today = today or datetime.now(KST).date()
+    tasks = [dict(row) for row in conn.execute(text("""
+        SELECT DISTINCT d.id,d.title FROM menu_book b JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
+        WHERE b.org_id=:org AND d.status='active' AND b.status IN ('unread','conflict')
+        ORDER BY d.title,d.id LIMIT 50
+    """), dict(org=org)).mappings()]
+    missing = set()
+    if today.weekday() >= 4:
+        monday = today + timedelta(days=7-today.weekday())
+        closed = calendar.closed_spans(conn, org)
+        for room in conn.scalars(text("SELECT id FROM classrooms WHERE org_id=:org"), dict(org=org)):
+            rows = fetch(conn, org, room, monday, monday + timedelta(days=4))
+            for offset in range(5):
+                day = monday + timedelta(days=offset)
+                if school_day(day, closed) and select_day(rows, day)[1]:
+                    missing.add(day)
+    return {"documents": tasks, "missing": sorted(missing)}

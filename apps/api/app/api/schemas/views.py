@@ -325,6 +325,7 @@ class EvalView(BaseModel):
 
 
 class Overview(BaseModel):
+    menu_tasks: dict | None = None
     unassigned: int
     waiting: int
     delayed: int
@@ -500,6 +501,7 @@ class SendResponse(BaseModel):
 
 
 class DocumentView(BaseModel):
+    menu_review: dict | None = None
     id: UUID
     title: str
     doc_type: str
@@ -564,3 +566,20 @@ class ConsultationCancelResponse(BaseModel):
 class ConsultationDelayResponse(BaseModel):
     booking: DelayedBooking
     affected_bookings: int = Field(ge=0)
+
+
+class MenuCorrection(BaseModel):
+    id: UUID | None = None
+    day: date
+    meal: Literal["아침", "오전 간식", "점심", "오후 간식", "저녁"]
+    when: str = Field(min_length=1, max_length=100)
+    label: str = Field(min_length=1, max_length=100)
+    foods: list[tuple[str, str]] = Field(min_length=1, max_length=40)
+
+
+class MenuConfirmation(BaseModel):
+    version: list[UUID] = Field(min_length=1, max_length=320)
+    rows: list[MenuCorrection] = Field(max_length=310)
+    legend: list[tuple[int, str]] = Field(max_length=99)
+    no_menu: bool = False
+    replace: list[UUID] = Field(default_factory=list, max_length=400)

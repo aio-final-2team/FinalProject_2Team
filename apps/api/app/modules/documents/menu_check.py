@@ -160,7 +160,7 @@ def check(data, positions, reading, closed=()):
     if unused or ("menu" in reading.kinds and not rows) or ("legend" in reading.kinds and not legend):
         rows.append(marker("unread", "원문 날짜·끼니·풀이 확인", legend, unused=unused, sources=sources))
     elif legend:
-        rows.append(marker("pending", legend=legend, sources=sources))
+        rows.append(marker("pending", legend=legend, sources=sources, standalone=not rows))
     return rows or [marker("unread", "식단 확인")]
 
 

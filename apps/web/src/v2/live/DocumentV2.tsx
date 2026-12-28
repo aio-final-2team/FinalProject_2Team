@@ -1,3 +1,4 @@
+import { MenuReview } from "@/components/MenuReview";
 import { LoadFail } from "./OnState";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
@@ -56,6 +57,7 @@ export default function DocumentV2() {
         )}
         {q.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {d && !chunks.length && <Empty title="본문이 아직 없어요" sub="파일을 읽는 중이면 잠시 뒤 다시 열어 주세요." />}
+        {d?.menu_review && <MenuReview id={d.id} />}
         {d && d.ingest_status === "succeeded" && <AudienceCard id={d.id} classroomIds={d.classroom_ids} />}
         {chunks.length > 0 && (
           <section className="card" style={{ gap: 14 }}>
