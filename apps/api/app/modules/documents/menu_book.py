@@ -52,6 +52,32 @@ def _resolve(dish, legend, guides):
     return dict(dish, names=names, uncertain=uncertain)
 
 
+def _differ(rows, guides=()):
+    """한 끼에 겹친 줄들이 서로 다른 식단이거나 못 읽은 줄이 섞였는지. 번호를 적은 모양(②·(2))은 달라도 같아요."""
+    if any(r["status"] not in USABLE or not r["dishes"] for r in rows):
+        return True
+    recipes = {tuple((d["name"], tuple(sorted(d["names"].items()))) for d in (
+        _resolve(d, r["legend"], guides) for d in r["dishes"])) for r in rows}
+    return len(recipes) > 1
+
+
+def conflicts(conn, org, first, last):
+    """받는 반이 같은 자료끼리 한 끼에 서로 다른 식단이 실린 묶음. 어느 쪽이 맞는지는 사람이 골라요."""
+    groups = defaultdict(list)
+    for row in conn.execute(text("""
+        SELECT b.*,coalesce(d.display_title,d.title) AS title,d.visibility='staff' AS private,
+               ARRAY(SELECT classroom_id FROM document_classrooms c
+                     WHERE (c.org_id,c.document_id)=(d.org_id,d.id) ORDER BY 1) AS rooms
+        FROM menu_book b JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
+        WHERE b.org_id=:org AND b.day BETWEEN :first AND :last AND b.status NOT IN ('empty','replaced')
+          AND d.status='active' AND d.ingest_status='succeeded'
+          AND coalesce(d.effective_from,b.day)<=b.day AND coalesce(d.effective_to,b.day)>=b.day
+        ORDER BY d.created_at,b.id
+    """), dict(org=org, first=first, last=last)).mappings():
+        groups[row["day"], row["meal"], tuple(row["rooms"]), row["private"]].append(row)
+    return [rows for rows in groups.values() if len(rows) > 1 and _differ(rows)]
+
+
 def select_day(rows, day):
     """반 한 곳에 해당하는 행만 받는다. 끼니마다 합치되 값이 엇갈리면 공개하지 않는다."""
     groups, guides = defaultdict(list), []
@@ -68,14 +94,10 @@ def select_day(rows, day):
             continue
         first = choices[0]
         choices = [r for r in choices if r["scoped"] == first["scoped"]]
-        recipes = {tuple((d["name"], tuple(d["numbers"])) for d in r["dishes"]) for r in choices}
-        if len(recipes) > 1 or any(r["status"] not in USABLE or not r["dishes"] for r in choices):
+        if _differ(choices, guides):
             missing.append(meal)
             continue
         dishes = [_resolve(d, first["legend"], guides) for d in first["dishes"]]
-        if any([_resolve(d, r["legend"], guides) for d in r["dishes"]] != dishes for r in choices[1:]):
-            missing.append(meal)
-            continue
         result.append(dict(meal=meal, dishes=dishes, status=first["status"],
                            document_id=first["document_id"], title=first["title"]))
     if "점심" not in groups:
@@ -120,11 +142,17 @@ def listing(user, first, last, child, room):
 
 def overview(conn, org, today=None):
     today = today or datetime.now(KST).date()
-    tasks = [dict(row) for row in conn.execute(text("""
-        SELECT DISTINCT d.id,coalesce(d.display_title,d.title) AS title FROM menu_book b JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
-        WHERE b.org_id=:org AND d.status='active' AND b.status IN ('unread','conflict')
-        ORDER BY 2,1 LIMIT 50
-    """), dict(org=org)).mappings()]
+    # 이미 지난 날의 빈칸은 할 일로 남기지 않는다. 날짜를 모르는 줄은 그 자료의 마지막 식단 날까지 보여 준다.
+    tasks = dict(conn.execute(text("""
+        SELECT DISTINCT d.id,coalesce(d.display_title,d.title) FROM menu_book b
+        JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
+        WHERE b.org_id=:org AND d.status='active' AND b.status='unread'
+          AND coalesce(b.day,(SELECT max(x.day) FROM menu_book x
+                              WHERE (x.org_id,x.document_id)=(b.org_id,b.document_id)),:today)>=:today
+    """), dict(org=org, today=today)).all())
+    # 두 자료가 엇갈리면 나중에 올린 자료에서 고른다. 고르기 전에는 보호자에게 확인 중으로 보인다.
+    tasks.update((rows[-1]["document_id"], rows[-1]["title"])
+                 for rows in conflicts(conn, org, today, today + timedelta(days=62)))
     missing = set()
     if today.weekday() >= 4:
         monday = today + timedelta(days=7-today.weekday())
@@ -135,4 +163,5 @@ def overview(conn, org, today=None):
                 day = monday + timedelta(days=offset)
                 if school_day(day, closed) and select_day(rows, day)[1]:
                     missing.add(day)
-    return {"documents": tasks, "missing": sorted(missing)}
+    documents = [dict(id=key, title=title) for key, title in sorted(tasks.items(), key=lambda t: (t[1], str(t[0])))]
+    return {"documents": documents[:50], "missing": sorted(missing)}

@@ -5,7 +5,7 @@ from sqlalchemy import text
 from app.core import scope
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.modules.documents import menu_check, menu_jobs
+from app.modules.documents import menu_book, menu_check, menu_jobs
 
 
 def _can_edit(conn, user, doc):
@@ -21,21 +21,15 @@ def _rows(conn, org, doc):
     """), dict(org=org, doc=doc)).mappings()]
 
 
-def _alternatives(conn, doc):
-    # 같은 공개 범위·같은 반 집합에만 선택을 적용한다. 다른 반의 원문은 보여 주지 않는다.
-    return [dict(r) for r in conn.execute(text("""
-        SELECT x.id,x.day,x.meal,x.dishes,x.legend,coalesce(d.display_title,d.title) AS title FROM menu_book b
-        JOIN menu_book x ON (x.org_id,x.day,x.meal)=(b.org_id,b.day,b.meal)
-        JOIN documents d ON (d.org_id,d.id)=(x.org_id,x.document_id)
-        WHERE b.org_id=:org AND b.document_id=:doc AND b.status<>'replaced' AND x.document_id<>:doc
-          AND d.status='active' AND d.ingest_status='succeeded' AND d.visibility=:visibility
-          AND x.status IN ('pending','confirmed','conflict','unread')
-          AND (x.dishes<>b.dishes OR x.legend<>b.legend OR x.status='unread')
-          AND ARRAY(SELECT classroom_id FROM document_classrooms c
-                    WHERE (c.org_id,c.document_id)=(d.org_id,d.id) ORDER BY classroom_id)=CAST(:rooms AS uuid[])
-        ORDER BY x.id
-    """), dict(org=doc["org_id"], doc=doc["id"], visibility=doc["visibility"],
-               rooms=doc["classroom_ids"])).mappings()]
+def _alternatives(conn, doc, rows):
+    # 받는 반이 같은 자료끼리만 고른다. 다른 반의 원문은 보여 주지 않는다.
+    days = [row["day"] for row in rows if row["day"]]
+    if not days:
+        return []
+    return sorted(({key: other[key] for key in ("id", "day", "meal", "dishes", "legend", "title")}
+                   for group in menu_book.conflicts(conn, doc["org_id"], min(days), max(days))
+                   if any(row["document_id"] == doc["id"] for row in group)
+                   for other in group if other["document_id"] != doc["id"]), key=lambda row: str(row["id"]))
 
 
 def view(user, doc):
@@ -53,7 +47,7 @@ def view(user, doc):
             return {"state": "reading", "rows": [], "editable": False}
         editable = _can_edit(conn, user, doc)
         return dict(state="empty" if rows[0]["status"] == "empty" else "ready", editable=editable,
-                    rows=rows, alternatives=_alternatives(conn, doc) if editable else [])
+                    rows=rows, alternatives=_alternatives(conn, doc, rows) if editable else [])
 
 
 def _manual(item, lines, positions, start, legend):
@@ -98,7 +92,7 @@ def confirm(user, key, change):
         if not _can_edit(conn, user, doc):
             raise ApiError(403, "FORBIDDEN_ROLE")
         old = _rows(conn, org, key)
-        alternatives = _alternatives(conn, doc)
+        alternatives = _alternatives(conn, doc, old)
         if (not old or [r["id"] for r in old] != change.version
                 or [r["id"] for r in alternatives] != change.replace):
             raise ApiError(409, "INVALID_TRANSITION")

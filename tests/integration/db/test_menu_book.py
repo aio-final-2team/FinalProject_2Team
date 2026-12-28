@@ -1,6 +1,6 @@
 """[TEST] 반별 식단 공개·자료 한 판의 배정·교체·할 일을 검사한다."""
 
-from datetime import date
+from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
@@ -104,3 +104,23 @@ def test_timeout_becomes_one_unread_task(db_client, seeded_db, scheduled, monkey
     with seeded_db.begin() as conn:
         tasks = menu_book.overview(conn, seed.ORG, MON)["documents"]
         assert [x["id"] for x in tasks] == [seed.MENU]
+
+
+def lunch(day, name):
+    return dict(day=day, meal="점심", status="pending" if name else "unread", legend={}, evidence={},
+                dishes=[dict(name=name, marks="", numbers=[])] if name else [])
+
+
+def test_director_picks_between_two_menus_and_past_gaps_are_not_work(seeded_db):
+    """[TEST] 같은 반 같은 날 식단이 자료마다 다르면 원장 할 일에 한 번만 떠요. 이미 지난 날의 빈칸은 뜨지 않아요."""
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE documents SET effective_from=NULL WHERE org_id=:org"), {"org": seed.ORG})
+        menu_jobs.insert(conn, seed.ORG, seed.MENU, [lunch(MON - timedelta(days=7), ""), lunch(MON, "국수")])
+        menu_jobs.insert(conn, seed.ORG, seed.NOTICE, [lunch(MON, "국수")])
+        assert not menu_book.overview(conn, seed.ORG, MON)["documents"]
+        conn.execute(text("UPDATE menu_book SET dishes=jsonb_set(dishes,'{0,name}','\"죽\"') WHERE document_id=:doc"),
+                     {"doc": seed.NOTICE})
+        assert len(menu_book.overview(conn, seed.ORG, MON)["documents"]) == 1
+        rows = menu_book.fetch(conn, seed.ORG, seed.CLASS_STAR, MON, MON)
+        assert menu_book.select_day(rows, MON) == ([], ["점심"])
+        assert not menu_book.overview(conn, seed.ORG, MON + timedelta(days=1))["documents"]
