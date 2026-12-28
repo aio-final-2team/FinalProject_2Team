@@ -10,18 +10,18 @@ from tests.integration.db.test_memories import fake_memory_model, reject_with
 from tests.integration.db.test_memory_learning import approve
 
 
-def test_private_parent_body_never_reaches_memory_model(db_client, monkeypatch):
-    """진단·가정사가 든 글은 기억하지 않으니 기억 AI를 부르지 않고, 저장도 없어요. 일반 글은 그대로 불러요."""
+def test_private_words_in_parent_body_are_masked_before_the_memory_model(db_client, monkeypatch):
+    """진단·가정사 표현은 가린 채로만 기억 AI에 가요. 같은 글의 다른 부탁은 볼 수 있고, AI가 고르지 않으면 저장도 없어요."""
     calls = fake_memory_model(monkeypatch, {"candidates": []})
     card, _, _ = create_card(db_client, "[TEST] 아이가 천식 진단을 받았어요. " + CARE["content"])
     approve(db_client, card, "approve")
-    assert calls == []
+    assert [call["parent_body"] for call in calls] == ["[TEST] 아이가 [비공개] [비공개]을 받았어요. " + CARE["content"]]
     with transaction() as c:
         assert c.scalar(text("SELECT count(*) FROM memories")) == 0
         assert c.scalar(text("SELECT count(*) FROM events WHERE agent_name='memory' AND action='tool_failed'")) == 0
     card, _, _ = create_card(db_client, "[TEST] 준비물 알려 주세요. " + CARE["content"])
     approve(db_client, card, "approve")
-    assert len(calls) == 1 and "천식" not in json.dumps(calls)
+    assert len(calls) == 2 and not any(word in json.dumps(calls, ensure_ascii=False) for word in ("천식", "진단"))
 
 
 def test_rejection_text_masks_every_child_of_the_org_before_the_rule_model(db_client, seeded_db, monkeypatch):
