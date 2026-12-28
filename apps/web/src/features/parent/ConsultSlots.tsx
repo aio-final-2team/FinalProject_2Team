@@ -49,7 +49,7 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
   return (
     <>
       {/* 12/24 성주: 위 상태(시간을 골라 주세요)·버디 줄·카드 제목이 같은 말을 되풀이해 카드 하나로 */}
-      <Decide q={noFit ? "원하는 때를 적어 주세요" : "선생님이 보낸 시간 중 1~3개 골라 주세요"} sub={noFit ? "선생님이 새 시간을 다시 보내요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
+      <Decide q={noFit ? "원하는 때를 적어 주세요" : "상담 가능한 시간 중 1~3개 골라 주세요"} sub={noFit ? "선생님이 새 시간을 다시 보내요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
         {!noFit && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="후보 시간">
             {live.map((s) => {
