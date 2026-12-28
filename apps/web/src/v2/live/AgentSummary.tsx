@@ -5,7 +5,7 @@ import { api } from "@/api/client";
 import { careToCheck, useCareRequests } from "@/api/care";
 import { monthRange, thisWeek, useClassId, useKids } from "./media";
 import ReviewSheet, { reviewLine } from "./ReviewsV2";
-import { useReviewList, type StaffReview } from "@/api/reviews";
+import { useFollowups, useReviewList, type StaffReview } from "@/api/reviews";
 import { useAiAnswered } from "@/api/requests";
 import { fetchNotes } from "@/api/notes";
 import { LoadFailLine } from "./OnState";
@@ -28,7 +28,7 @@ const allCards = async <T extends { id: string }>(path: string) => {
  * 큰 숫자는 아래 줄 끝 숫자의 합이다(일의 가짓수로 세면 답장이 12개 밀려도 1로 보인다).
  */
 type Tab = "ask" | "send" | "done";
-type Card = { id: string; kind: string; request_type: string | null; child_name: string | null; is_urgent?: boolean };
+type Card = { id: string; kind?: string; request_type: string | null; child_name?: string | null; is_urgent?: boolean };
 /* 홈의 줄은 이 다섯 화면뿐이다(12/28 성주). 서버의 확인 종류가 늘어도 줄을 늘리지 않고, 갈 곳이 없으면 받은함에 센다 */
 const PLACES = ["받은함", "알림장", "상담", "사진", "일정"];
 type Row = { tab: Tab; place: string; line: string; n: number; to: string; name?: string | null; many?: string; ids?: string[]; screen?: string };
@@ -42,7 +42,7 @@ const placeOf = (r: StaffReview) => {
   if (r.kind === "daily_note" || w === "daily_note") return "알림장";
   if (w === "consult_prep" || w === "consult_summary" || r.kind === "consult_summary") return "상담";
   if (w === "event_check" || w === "correction") return "일정";
-  return "받은함"; /* 상담 부탁이 섞인 글, 오늘 케어에 안 보이는 다른 날의 투약·하원 */
+  return "받은함"; /* 받은함에서 글을 찾지 못한 섞인 부탁, 오늘 케어에 안 보이는 다른 날의 투약·하원 */
 };
 const TYPE: Record<string, string> = { inquiry: "문의", consultation: "상담", complaint: "민원" };
 /* 받침이 있든 없든 읽히게 이름 뒤에 바로 무슨 일을 붙인다 */
@@ -74,6 +74,7 @@ export function AgentSummary() {
   const review = useReviewList();
   const answered = useAiAnswered(true);
   const reviews = review.data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision") ?? [];
+  const mixed = useFollowups();
   const care = useCareRequests(cls, false, true);
   const kids = useKids();
   /* 받은함: 긴급인지 정할 글 + AI가 확인을 부탁한 글. 같은 글은 한 번만 세고, 긴급 글은 위의 긴급 카드가 맡는다.
@@ -81,16 +82,19 @@ export function AgentSummary() {
   const open = [...(cards.data ?? []), ...(judge.data?.items ?? [])];
   const byCard = new Map(reviews.filter((r) => r.target.card_id).map((r) => [r.target.card_id!, r]));
   const judges = (judge.data?.items ?? []).filter((c) => c.kind !== "director_report" && ["inquiry", "complaint"].includes(c.request_type ?? ""));
-  const asks = [...new Map([...judges, ...open.filter((c) => byCard.has(c.id) && c.kind !== "daily_note" && c.kind !== "director_report" && !c.is_urgent)].map((c) => [c.id, c])).values()];
+  /* 다른 부탁이 섞인 글도 받은함의 그 글에서 끝낸다. 답장 확인도 있는 글은 한 번만 세고, 맨 위 긴급 카드에 있는 글은 거기서 센다 */
+  const mixes = reviews.flatMap((r) => mixed.cardOf(r) ?? []).filter((c) => !(c.is_urgent && c.filter === "needs_review"));
+  const asks = [...new Map([...mixes, ...judges, ...open.filter((c) => byCard.has(c.id) && c.kind !== "daily_note" && c.kind !== "director_report" && !c.is_urgent)].map((c) => [c.id, c])).values()];
   const askLine = (c: Card) => {
-    const r = byCard.get(c.id), what = TYPE[c.request_type ?? ""] ?? "글";
-    return named(c.child_name, judges.includes(c) ? `${what}, 긴급인지 정하기` : c.kind === "consult_slots" ? "상담 시간, 확인하고 정하기" : r && replyCard(r) && !inboxReply(r) ? `${what}, AI가 답장을 못 썼어요` : `${what}, 답장 판단하기`);
+    const r = byCard.get(c.id), what = TYPE[c.request_type ?? ""] ?? "글", mix = mixed.byCard.get(c.id);
+    if (mix && !r && !judges.some((j) => j.id === c.id)) return reviewLine(mix[0], c.request_type);
+    return named(c.child_name, judges.some((j) => j.id === c.id) ? `${what}, 긴급인지 정하기` : c.kind === "consult_slots" ? "상담 시간, 확인하고 정하기" : r && replyCard(r) && !inboxReply(r) ? `${what}, AI가 답장을 못 썼어요` : `${what}, 답장 판단하기`);
   };
   const checking = new Set(review.data?.map((r) => r.target.card_id)); /* AI가 다시 점검하고 있는 글도 아직 보낼 수 없다 */
-  const drafts = (cards.data ?? []).filter((c) => c.kind === "reply_draft" && !c.is_urgent && !checking.has(c.id));
+  const drafts = (cards.data ?? []).filter((c) => c.kind === "reply_draft" && !c.is_urgent && !checking.has(c.id) && !mixed.byCard.has(c.id));
   const cardTo = (list: Card[]) => (list.length === 1 ? `/teacher/inbox/${list[0].id}` : "/teacher/inbox");
   /* 오늘 케어에 보이는 요청은 바로 아래 '오늘 케어' 카드가 센다. 다른 날 요청처럼 거기 없는 것만 여기에 남긴다 */
-  const extra = care.isLoading ? [] : reviews.filter((r) => !r.target.card_id && !care.data?.some((c) => careToCheck(c, today) && c.id === r.target.source_id && c.type === r.target.work_type));
+  const extra = care.isLoading || mixed.loading ? [] : reviews.filter((r) => !r.target.card_id && !mixed.cardOf(r) && !care.data?.some((c) => careToCheck(c, today) && c.id === r.target.source_id && c.type === r.target.work_type));
   const note = notes.data, faces = photos.data?.faces ?? 0, clash = cal.data ?? [];
   const kid = kids.data?.find((k) => k.id === note?.kid)?.display_name;
   const direct: Row[] = [

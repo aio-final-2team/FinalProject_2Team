@@ -2,13 +2,13 @@ import { useState } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
-import { useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
+import { useCardsOf, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
 import { original, reasonText } from "@/features/reviews/ReviewsPage";
 import { MissingHint } from "@/features/notes/MissingFields";
 import { Chev } from "./Icons";
 import { LoadFail } from "./OnState";
 import { useSheetBack } from "@/components/useSheetBack";
-import { reviewActions } from "./cardState";
+import { reviewActions, togetherLine } from "./cardState";
 import { useSheetDrag } from "./useSheetDrag";
 
 const WORK: Record<string, string> = {
@@ -26,10 +26,9 @@ export const heading = (r: StaffReview) => {
   return r.child_name ? r.child_name + " · " + work : work;
 };
 /** 홈 한 줄: 누구의 무슨 일인지. 서버가 준 종류와 이유로 알 수 있는 만큼만 적는다 */
-export const reviewLine = (r: StaffReview) => {
-  const work = WORK[r.target.work_type];
+export const reviewLine = (r: StaffReview, type?: string | null) => {
   /* 후속 요청을 만들 수 있다는 것은 글의 종류와 다른 부탁이 섞였다는 뜻이다(서버 followup_allowed) */
-  if (work && r.allowed_actions.includes("create_followup")) return `${r.child_name ? `${r.child_name} ` : "보호자 "}글에 ${work} 부탁이 섞여 있어요`;
+  if (r.allowed_actions.includes("create_followup")) return `${r.child_name || "보호자"} ${togetherLine(type, r.target.work_type)}`;
   if (r.target.work_type === "daily_note" && /\bH5\b/.test(r.reason)) return "쓸 기록이 없어요";
   const why = r.child_name ? "" : reasonText({ reason: r.reason }).split(". ")[0].replace(/\.$/, "");
   return why && why !== "선생님 확인이 필요해요" ? why : `${heading(r).replace(" · ", " ")} 확인`;
@@ -42,9 +41,11 @@ export function ReviewRedirect() {
   const { state } = useLocation();
   const id = reviewId ?? (state as { reviewId?: string } | null)?.reviewId;
   const list = useReviewList(id ? undefined : false);
-  if (id && list.isPending) return <p className="fn">불러오고 있어요.</p>;
   const r = list.data?.find((x) => x.id === id);
-  const card = r?.target.card_id;
+  const mixed = r?.allowed_actions.includes("create_followup") ? r.target.source_id : undefined;
+  const cards = useCardsOf(mixed ? [mixed] : []);
+  if (id && (list.isPending || (mixed && cards.isLoading))) return <p className="fn">불러오고 있어요.</p>;
+  const card = r?.target.card_id ?? (mixed && cards.data?.get(mixed)?.id);
   const to = !r ? "/teacher/home" : card ? (r.kind === "daily_note" ? "/teacher/notes/check" : `/teacher/inbox/${card}`) : `/teacher/home?review=${r.id}`;
   return <Navigate to={to} replace />;
 }

@@ -64,6 +64,7 @@ const AllP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.
 const MeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.MeV2 })));
 const CareHistoryP2 = lazy(() => import("@/v2/parent/CareHistoryV2"));
 const ScheduleP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.ScheduleV2 })));
+const DocsP2 = lazy(() => import("@/v2/parent/DocsV2"));
 const NoticeP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.NoticeV2 })));
 const AlertsP2 = lazy(() => import("@/v2/parent/MoreV2").then((m) => ({ default: m.AlertsV2 })));
 const BuddyP2 = lazy(() => import("@/v2/parent/BuddyV2"));
@@ -234,6 +235,8 @@ export const router = createBrowserRouter([
       { path: "inbox", element: <InboxPage role="director" /> },
       { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="director" /> },
       { path: "inbox/:cardId", element: <InboxPage role="director" /> },
+      { path: "notices", element: <V2Frame><NoticesV2 /></V2Frame> }, /* 12/28 올린 자료 다시 보기: 선생님과 같은 목록·원문 */
+      { path: "class/:id", element: <V2Frame><DocumentV2 /></V2Frame> },
       { path: "calendar", element: <V2Frame><CalendarV2 /></V2Frame> }, /* 12/28 쉬는 날(휴원·방학)은 원장님이 정해요 */
       { path: "ask", element: <V2Frame><AskV2 /></V2Frame> }, /* 12/28 선생님과 같은 묻기 창. 말로 시키면 확인 카드 */
     ],
@@ -253,6 +256,7 @@ export const router = createBrowserRouter([
       { path: "notes/:date", element: <NoteP2 /> },
       { path: "all", element: <AllP2 /> },
       { path: "all/care-history", element: <CareHistoryP2 /> },
+      { path: "all/docs", element: <DocsP2 /> }, /* 12/28 가정통신문·식단표 목록 */
       { path: "all/me", element: <MeP2 /> },
       /* 12/24 QA: 계정·동의를 옛 틀(/account·/consents)로 열면 아래 탭에 '내 정보' 시트 버튼이 또 나와서, 학부모는 새 틀 안에서 연다 */
       { path: "all/account", element: <AccountPage /> },

@@ -139,7 +139,7 @@ const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toI
 const calendarName = (item: CalItem) => item.title.replace(/\s+/g, "");
 const comparisonDates = (item: CalItem) => [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
 
-function CalendarDateComparison({ event, items, selected, canOpen }: { event: CalItem; items: CalItem[]; selected: string; canOpen: boolean }) {
+function CalendarDateComparison({ event, items, selected, role }: { event: CalItem; items: CalItem[]; selected: string; role: string | null }) {
   return (
     <article className="card" aria-label={`${event.title} 날짜 비교`}>
       <div className="sh">
@@ -157,9 +157,8 @@ function CalendarDateComparison({ event, items, selected, canOpen }: { event: Ca
             <div key={date} className="li" style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "start", gap: 12 }}>
               <dt className="t num" style={{ paddingTop: 9 }}>{dayLong(date).replace(/ [일월화수목금토]요일$/, "")}</dt>
               <dd style={{ margin: 0, minWidth: 0 }}>
-                {/* 자료 원문 화면은 선생님 쪽에만 있다. 원장님께는 자료 이름만 보인다 */}
-                {[...sources.values()].map((source) => !canOpen ? <p key={source.document_id} className="t" style={{ fontSize: 14, minHeight: 36, paddingTop: 9 }}>{source.document_title}</p> : (
-                  <Link key={source.document_id} to={`/teacher/class/${source.document_id}`} state={{ calendarDate: selected }}
+                {[...sources.values()].map((source) => (
+                  <Link key={source.document_id} to={`/${role}/class/${source.document_id}`} state={{ calendarDate: selected }}
                     className="row" style={{ justifyContent: "space-between", gap: 8, minHeight: 36, color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>
                     {source.document_title}<span className="chev"><Chev /></span>
                   </Link>
@@ -203,7 +202,7 @@ export function CalendarV2() {
         {comparisons.size > 0 && (
           <Group title="먼저 확인할 일정">
             <div className="col" style={{ gap: 10 }}>
-              {[...comparisons].map(([key, event]) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} canOpen={role === "teacher"} />)}
+              {[...comparisons].map(([key, event]) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} role={role} />)}
             </div>
           </Group>
         )}
@@ -596,7 +595,8 @@ export function MeV2() {
    목록 = 자료 목록 API(GET documents), 올리기 = 팀 자료 올리기 시트(POST documents, 날짜가 다르면 게시 보류) ── */
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"] as const;
 export function NoticesV2() {
-  const { user } = useSession();
+  const { user, role } = useSession();
+  const director = role === "director"; /* 원장님은 현황의 '올린 자료'에서 온다. 목록과 원문은 선생님과 같은 화면 */
   const docs = useDocuments(true);
   const [up, setUp] = useState(false);
   const toast = useToast();
@@ -612,12 +612,12 @@ export function NoticesV2() {
   const from = (d: { effective_from: string }) => `${dayLong(d.effective_from).replace(/ \S+요일$/, "")}부터`;
   return (
     <>
-      <Head title="가정통신문" right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
+      <Head title={director ? "올린 자료" : "가정통신문"} {...(director && { back: "현황", to: "/director/overview" })} right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
       <main className="main">
         {held.length > 0 && (
           <Group title="게시 보류">
             <section className="card flush"><div className="list">
-              {held.map((d) => <Row key={d.id} t={d.title} m={`${DOC_TYPE_LABEL[d.doc_type]} · ${from(d)}`} to={`/teacher/class/${d.id}?from=notices`} />)}
+              {held.map((d) => <Row key={d.id} t={d.title} m={`${DOC_TYPE_LABEL[d.doc_type]} · ${from(d)}`} to={`/${role}/class/${d.id}?from=notices`} />)}
             </div></section>
           </Group>
         )}
@@ -629,7 +629,7 @@ export function NoticesV2() {
           return rows.length ? (
             <Group key={key} title={label}>
               <section className="card flush"><div className="list">
-                {(open ? rows : rows.slice(0, 3)).map((d) => <Row key={d.id} t={d.title} m={`${kind === "all" ? `${DOC_TYPE_LABEL[d.doc_type]} · ` : ""}${from(d)}`} to={`/teacher/class/${d.id}?from=notices`} />)}
+                {(open ? rows : rows.slice(0, 3)).map((d) => <Row key={d.id} t={d.title} m={`${kind === "all" ? `${DOC_TYPE_LABEL[d.doc_type]} · ` : ""}${from(d)}`} to={`/${role}/class/${d.id}?from=notices`} />)}
                 {!open && rows.length > 3 && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--blue)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore((v) => [...v, key])}>{rows.length - 3}개 더 보기</button>}
               </div></section>
             </Group>
