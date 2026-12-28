@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { OnState } from "./OnState";
+import { OnState, LoadFail, LoadFailLine, Fail } from "./OnState";
 import { Back, Chev } from "./Icons";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -76,17 +76,14 @@ function DeliveryBand({ inputId }: { inputId: string }) {
   const retry = useMutation({
     mutationFn: () => api<{ requeued_count: number }>(`${path}/retry`, { method: "POST" }),
     onSuccess: ({ requeued_count: n }) => setMsg(n ? `${n}명에게 다시 보내고 있어요` : "다시 보낼 알림이 없어요"),
-    onError: (e) => setMsg(e instanceof ApiError && e.status !== 500 && e.message ? e.message : "다시 보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    onError: (e) => setMsg(e instanceof ApiError && e.status !== 500 && e.message ? e.message : "다시 보내지 못했어요. 다시 눌러 주세요."),
     onSettled: () => void q.refetch(),
   });
   if (q.error instanceof ApiError && q.error.status === 404) return null;
   /* 발송 결과를 못 불러오면 말없이 숨기지 않는다. 안 간 보호자가 있어도 모르고 지나간다 */
   if (q.isError) return (
     <section className="card" aria-label="앱 알림 발송 결과" style={{ gap: 8 }}>
-      <div className="row" style={{ gap: 10, alignItems: "center" }}>
-        <p className="fn f1" role="alert">앱 알림 발송 결과를 불러오지 못했어요.</p>
-        <button type="button" className="btn gray sm" style={{ flex: "none" }} disabled={q.isFetching} onClick={() => void q.refetch()}>다시 불러오기</button>
-      </div>
+      <LoadFailLine text="앱 알림 발송 결과를 불러오지 못했어요" onRetry={() => void q.refetch()} />
     </section>
   );
   if (!q.data) return null;
@@ -142,7 +139,7 @@ export function SentList() {
         {adding && <AddAfterSend date={date} onClose={() => setAdding(false)} />}
         {deliveryInput && <DeliveryBand inputId={deliveryInput} />}
         {notes.isError && !notes.data ? (
-          <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>
+          <LoadFail title="알림장을 불러오지 못했어요" onRetry={() => void notes.refetch()} />
         ) : !notes.isLoading && list.length === 0 && <p className="cap">이 날 알림장이 없어요</p>}
         {common && (common.content.items.length > 0 || !!common.photos?.length) && (
           <>
@@ -159,7 +156,7 @@ export function SentList() {
               {list.length > sent && <button type="button" className={`pill${f === "unsent" ? " on" : ""}`} onClick={() => setF("unsent")}>안 보냄 {list.length - sent}</button>}
             </div>
             <section className="card flush">
-              <div style={{ padding: "12px 16px 4px" }}><input className="srch" style={{ width: "100%", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} placeholder="아이 이름으로 찾기" value={find} onChange={(e) => setFind(e.target.value)} aria-label="아이 이름으로 찾기" /></div>
+              <div style={{ padding: "12px 16px 4px" }}><input data-nodraft="" className="srch" style={{ width: "100%", background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }} placeholder="아이 이름으로 찾기" value={find} onChange={(e) => setFind(e.target.value)} aria-label="아이 이름으로 찾기" /></div>
               <div className="list">
                 <KidNoteRows key={date} list={shown} date={date} common={common} />
               </div>
@@ -263,7 +260,7 @@ export function SentOne() {
       <Head back="보낸 알림장" to={`/teacher/notes/history${q.get("date") ? `?date=${day}` : ""}`} title={`${name} 알림장`} sub={[dayLong(day), note && !sentAt ? "아직 안 보냄" : ""].filter(Boolean).join(" · ")} />
       <main className="main">
         {notes.isError && !notes.data ? (
-          <button type="button" className="btn" onClick={() => void notes.refetch()}>알림장을 불러오지 못했어요 · 다시 시도</button>
+          <LoadFail title="알림장을 불러오지 못했어요" onRetry={() => void notes.refetch()} />
         ) : !notes.isLoading && !note ? (
           <OnState title="이 날 알림장이 없어요" />
         ) : note && (
@@ -327,7 +324,7 @@ function OpenReplyCard({ requestId }: { requestId: string }) {
         {find.isPending ? "답장 찾는 중" : "받은함에서 답하기"}
       </button>
       {find.isSuccess && !find.data && <p className="cap" role="status">받은함에서 이 답장을 아직 찾지 못했어요.</p>}
-      {find.isError && <p className="cap" role="alert">받은함을 불러오지 못했어요. 다시 눌러 주세요.</p>}
+      {find.isError && <Fail>받은함을 불러오지 못했어요. 다시 눌러 주세요.</Fail>}
     </div>
   );
 }

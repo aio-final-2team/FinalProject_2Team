@@ -78,7 +78,7 @@ export default function NoteCheckV2() {
       if (memo) void keepRecord({ childId: n.child_id, body: memo });
       void qc.invalidateQueries({ queryKey });
     } catch {
-      setErr("저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      setErr("저장하지 못했어요. 다시 눌러 주세요.");
       void qc.invalidateQueries({ queryKey });
     } finally {
       saving.current = false;
@@ -199,7 +199,7 @@ export default function NoteCheckV2() {
                         <span className="t">{kid(n.child_id)?.display_name ?? "아이"}</span>
                         {/* 투약·귀가 확인은 시스템이 보호자 요청으로 만든 것이라 체크 에이전트로 부르지 않는다 */}
                         {n.open_checks[0].item_key === "medication" || n.open_checks[0].item_key === "pickup"
-                          ? <span className="chip">{n.open_checks[0].item_key === "pickup" ? "귀가 요청" : "투약 요청"}</span>
+                          ? <span className="chip">{n.open_checks[0].item_key === "pickup" ? "하원 요청" : "투약 요청"}</span>
                           : <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />{AGENT.checker}</span>}
                       </div>
                       <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>

@@ -10,6 +10,7 @@ import { Chev, Send } from "./Icons";
 import { EditField, EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
 import { useSheetBack } from "@/components/useSheetBack";
 import "./AskV2.css";
+import { LoadFailLine, Fail } from "./OnState";
 
 /**
  * AI에게 묻기(v2) = 선생님 비서. 12/21 성주 와이어프레임 그대로: 인사 → 지금 확인하면 좋은 업무 칩 → 대화.
@@ -336,7 +337,7 @@ function TaskReply({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void
   const real = results.filter((r) => !r.empty).length;
   const last = real ? `선생님, ${results.length > 1 ? `${COUNT[real] ?? real} 가지 업무를` : "업무를"} 준비했어요.` : "선생님, 지금 준비할 업무는 없어요.";
 
-  if (failed) return <OnGroup mood="idle"><div className="col" style={{ alignItems: "flex-start", gap: 8 }}><div className="bub ans in" role="alert">업무를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.</div><button type="button" className="pill chipb" onClick={() => { if (tasks.some((t) => t === "left" || t === "consult")) void cards.refetch(); if (tasks.includes("notes")) { void notes.refetch(); void kids.refetch(); } if (tasks.includes("today")) void cal.refetch(); }}>다시 불러오기</button></div></OnGroup>;
+  if (failed) return <OnGroup mood="idle"><div className="col" style={{ alignItems: "flex-start", gap: 8 }}><div className="bub ans in" role="alert">업무를 불러오지 못했어요.</div><button type="button" className="pill chipb" onClick={() => { if (tasks.some((t) => t === "left" || t === "consult")) void cards.refetch(); if (tasks.includes("notes")) { void notes.refetch(); void kids.refetch(); } if (tasks.includes("today")) void cal.refetch(); }}>다시 불러오기</button></div></OnGroup>;
   const mood: Mood = ready ? "happy" : "think";
   return (
     <OnGroup mood={mood}>
@@ -478,7 +479,7 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
       setEditing(null);
       setEditValues([]);
       onDone(`${name(n.child_id)} 알림장을 확인했어요.`);
-    } catch (e) { setErr(stale(e, refresh) ?? "저장하지 못했어요. 다시 시도해 주세요."); } finally { setBusy(""); }
+    } catch (e) { setErr(stale(e, refresh) ?? "저장하지 못했어요. 다시 눌러 주세요."); } finally { setBusy(""); }
   };
   const send = async () => {
     setBusy("send"); setErr("");
@@ -487,10 +488,10 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
       await refresh();
       setAsk(false);
       onDone(`알림장 ${r.sent_count}명을 보냈어요.`, true);
-    } catch (e) { setErr(stale(e, refresh) ?? "보내지 못했어요. 다시 시도해 주세요."); } finally { setBusy(""); }
+    } catch (e) { setErr(stale(e, refresh) ?? "보내지 못했어요. 다시 눌러 주세요."); } finally { setBusy(""); }
   };
   if (notes.isLoading) return <p className="fn">알림장을 불러오고 있어요…</p>;
-  if (notes.isError) return <div className="col" style={{ alignItems: "flex-start" }}><p className="fn" role="alert">알림장을 불러오지 못했어요.</p><button type="button" className="pill chipb" onClick={() => void notes.refetch()}>다시 불러오기</button></div>;
+  if (notes.isError) return <LoadFailLine text="알림장을 불러오지 못했어요" onRetry={() => void notes.refetch()} />;
   return (
     <>
       <p className="fn">{check.length ? `${check.length}명은 확인이 필요해요. 확인이 끝나면 아래에서 보낼 수 있어요.` : ready ? `${ready}명 알림장을 보낼 준비가 됐어요.` : "확인할 알림장이 없어요."}</p>
@@ -533,7 +534,7 @@ function NotesPane({ onDone }: { onDone: (log: string, end?: boolean) => void })
           </div>
         </div>
       ) : <button type="button" className="btn pri" style={{ height: 48 }} onClick={() => setAsk(true)}>알림장 {ready}명 보내기</button>)}
-      {err && <p role="alert" className="fn" style={{ color: "#B3261E" }}>{err}</p>}
+      {err && <Fail>{err}</Fail>}
     </>
   );
 }
@@ -544,7 +545,7 @@ function CardsPane({ consult, onDone }: { consult: boolean; onDone: (log: string
   const [limit, setLimit] = useState(20);
   const items = [...(cards.data ?? [])].filter((c) => !consult || isConsult(c)).sort((a, b) => Number(!!b.is_urgent) - Number(!!a.is_urgent));
   if (cards.isLoading) return <p className="fn">받은 글을 불러오고 있어요…</p>;
-  if (cards.isError) return <div className="col" style={{ alignItems: "flex-start" }}><p className="fn" role="alert">받은 글을 불러오지 못했어요.</p><button type="button" className="pill chipb" onClick={() => void cards.refetch()}>다시 불러오기</button></div>;
+  if (cards.isError) return <LoadFailLine text="받은 글을 불러오지 못했어요" onRetry={() => void cards.refetch()} />;
   if (!items.length) return <p className="fn">{consult ? "지금 확인할 상담 요청은 없어요." : "지금 확인할 글은 없어요."}</p>;
   return (
     <div className="list">
@@ -574,8 +575,8 @@ function CardBody({ c, onDone }: { c: CardItem; onDone: (log: string) => void })
   const [err, setErr] = useState("");
   const d = q.data;
   if (q.isLoading) return <p className="fn" style={{ padding: "0 0 12px" }}>불러오고 있어요…</p>;
-  if (!d && q.isError) return <div className="col" style={{ alignItems: "flex-start", paddingBottom: 12 }}><p className="fn" role="alert">상세 내용을 불러오지 못했어요.</p><button type="button" className="pill chipb" onClick={() => void q.refetch()}>다시 불러오기</button></div>;
-  if (!d) return <p className="fn" style={{ padding: "0 0 12px" }}>상세 내용을 불러오고 있어요…</p>;
+  if (!d && q.isError) return <LoadFailLine text="상세 내용을 불러오지 못했어요" onRetry={() => void q.refetch()} />;
+  if (!d) return <p className="fn" style={{ padding: "0 0 12px" }}>상세 내용을 불러오고 있어요</p>;
   const draft = d.card.draft?.text ?? "";
   const reasons = draftReasons(d);
   const same = editOnly(d) && (edit ?? draft).trim() === draft.trim(); /* 고치지 않으면 서버가 보내기를 막는 초안 */
@@ -624,7 +625,7 @@ function CardBody({ c, onDone }: { c: CardItem; onDone: (log: string) => void })
           <button type="button" className="btn pri" style={sm} disabled={busy || !edit?.trim()} onClick={send}>{busy ? "보내고 있어요" : "작성한 답장 보내기"}</button>
         </>
       )}
-      {err && <p role="alert" className="fn" style={{ color: "#B3261E" }}>{err}</p>}
+      {err && <Fail>{err}</Fail>}
     </div>
   );
 }
@@ -633,7 +634,7 @@ function TodayPane() {
   const { cal } = useToday(["today"]);
   const items = cal.data ?? [];
   if (cal.isLoading) return <p className="fn">일정을 불러오고 있어요…</p>;
-  if (cal.isError) return <div className="col" style={{ alignItems: "flex-start" }}><p className="fn" role="alert">일정을 불러오지 못했어요.</p><button type="button" className="pill chipb" onClick={() => void cal.refetch()}>다시 불러오기</button></div>;
+  if (cal.isError) return <LoadFailLine text="일정을 불러오지 못했어요" onRetry={() => void cal.refetch()} />;
   return (
     <>
       {items.length ? (

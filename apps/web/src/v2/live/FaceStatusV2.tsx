@@ -7,7 +7,7 @@ import { ApiError } from "@/api/client";
 import { useFaceEnrollments, type FaceEnrollment } from "@/api/consult";
 import { Back } from "./Icons";
 import { Face, useClassId, useKids } from "./media";
-import { OnLine, OnState } from "./OnState";
+import { OnLine, OnState, LoadFail } from "./OnState";
 
 const ORDER: Record<FaceEnrollment["status"], number> = { failed: 0, none: 1, processing: 2, ready: 3 };
 const CHIP: Record<FaceEnrollment["status"], { t: string; c: string }> = {
@@ -39,7 +39,7 @@ export function FaceStatusV2() {
       <main className="main">
         {q.isLoading && <div className="card" style={{ height: 120 }} />}
         {err?.status === 403 && <OnState mood="error" title="담임 반만 볼 수 있어요" sub="다른 반의 얼굴 등록 현황은 그 반 담임 선생님이 볼 수 있어요." />}
-        {q.isError && err?.status !== 403 && <OnState mood="error" title="얼굴 등록 현황을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요."><button type="button" className="btn" onClick={() => q.refetch()}>다시 불러오기</button></OnState>}
+        {q.isError && err?.status !== 403 && <LoadFail title="얼굴 등록 현황을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {q.isSuccess && rows.length === 0 && <OnState title="반에 등록된 아이가 없어요" />}
         {rows.length > 0 && (
           <>

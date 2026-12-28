@@ -1,6 +1,6 @@
 import { useSheetDrag } from "./useSheetDrag";
 import { useState } from "react";
-import { OnState } from "./OnState";
+import { OnState, LoadFail, LoadFailLine, Fail } from "./OnState";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -65,7 +65,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
               <button type="button" className="btn sm" style={{ background: "var(--danger-fill)", color: "#fff" }} onClick={() => del.mutate(p.id)}>삭제</button>
             </div>
           ) : <button type="button" className="btn gray sm" onClick={() => setAsk(true)}>글 삭제</button>}
-          {del.isError && <p className="cap" role="alert" style={{ color: "var(--danger)", fontWeight: 700, marginTop: 6 }}>글을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+          {del.isError && <Fail>글을 지우지 못했어요. 다시 눌러 주세요.</Fail>}
         </div>
       )}
       {p.photos.length > 0 && (
@@ -116,8 +116,8 @@ function Comments({ postId, onClose }: { postId: string; onClose: () => void }) 
           <input className="srch f1" style={{ height: 44, padding: "0 12px" }} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기" aria-label="댓글 달기" />
           <button type="button" className="btn" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()}>올리기</button>
         </div>
-        {add.isError && <p className="cap" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>댓글을 올리지 못했어요. 쓴 글은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
-        {list.isError && <p className="cap" role="alert">댓글을 불러오지 못했어요.</p>}
+        {add.isError && <Fail>댓글을 올리지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.</Fail>}
+        {list.isError && <LoadFailLine text="댓글을 불러오지 못했어요" onRetry={() => void list.refetch()} />}
       </div>
     </>
   );
@@ -138,7 +138,7 @@ export default function FeedV2() {
       <main className="main">
         {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
         {posts.isError ? (
-          <OnState mood="error" title="원 소식을 불러오지 못했어요"><button type="button" className="b1" style={{ alignSelf: "stretch" }} onClick={() => posts.refetch()}>다시 불러오기</button></OnState>
+          <LoadFail title="원 소식을 불러오지 못했어요" onRetry={() => void posts.refetch()} />
         ) : !posts.isLoading && list.length === 0 && (
           <OnState title="아직 올라온 소식이 없어요" />
         )}

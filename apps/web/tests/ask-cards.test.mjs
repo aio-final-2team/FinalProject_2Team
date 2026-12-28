@@ -12,6 +12,7 @@ const { default: AskV2, cardsIn, noteBefore } = await fixture(`export { default,
   '@/components/useSheetBack': 'export const useSheetBack = () => {};',
   '@/v2/live/AskV2.css': '',
   '@/v2/live/Icons': 'export const Chev = () => null; export const Send = Chev;',
+  '@/v2/live/OnState': 'export const Fail = () => null; export const LoadFailLine = Fail;',
   '@/v2/live/media': 'export const useClassId = () => "c"; export const useKids = () => ({}); export const thisWeek = () => ({ today: "2026-12-23" }); export const EditField = () => null; export const EvidenceChips = EditField;',
 });
 

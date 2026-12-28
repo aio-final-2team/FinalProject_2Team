@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Check } from "./Icons";
-import { OnState } from "./OnState";
+import { OnState, LoadFail, Fail } from "./OnState";
 import { AiLine, Face, thisWeek, useClassId, useKids } from "./media";
 import { photoDate } from "@/features/notes/photos/photoDate";
 
@@ -64,7 +64,7 @@ export default function FacesV2() {
       setOther(false);
       setSelected(null);
     } catch {
-      setSaveError("확인 내용을 저장하지 못했어요. 다시 시도해 주세요.");
+      setSaveError("확인 내용을 저장하지 못했어요. 다시 눌러 주세요.");
     } finally {
       setSaving(false);
     }
@@ -113,16 +113,14 @@ export default function FacesV2() {
                 <button type="button" disabled={saving} className="btn gray f1" onClick={() => setOther(true)}>다른 아이</button>
               </div>
             )}
-            {saveError && <p className="why" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>{saveError}</p>}
             <button type="button" className="b1" disabled={!selected || saving} onClick={() => selected && assign(selected === "not-class" ? null : selected)}>
               {saving ? "확정하는 중이에요" : selected === "not-class" ? "반 아이가 아닌 것으로 확정하기" : selected ? "이 아이로 확정하기" : "아이를 골라 주세요"}
             </button>
+            {saveError && <Fail>{saveError}</Fail>}
           </>
         ) : (
           !q.isLoading && (
-            q.isError ? <OnState mood="error" title="얼굴 확인을 불러오지 못했어요">
-                <button type="button" className="btn" onClick={() => void q.refetch()}>다시 불러오기</button>
-              </OnState> : processing ? (
+            q.isError ? <LoadFail title="얼굴 확인을 불러오지 못했어요" onRetry={() => void q.refetch()} /> : processing ? (
               <OnState mood="working" status title="사진을 정리하고 있어요" sub="얼굴 확인이 준비되면 여기에 보여드릴게요." />
             ) : q.data?.items.length ? (
               <OnState mood={list.length ? "done" : "empty"} title={list.length ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}>

@@ -14,6 +14,7 @@ import { photoDate } from "@/features/notes/photos/photoDate";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import RecordSheet from "./RecordSheet";
 import { useSheetBack } from "@/components/useSheetBack";
+import { Fail } from "./OnState";
 
 /**
  * 사진(v2, 12/22 이름 바꿈 · 지난 6일 앨범 추가) · 12/21 성주: 올린 사진은 알림장·가정에 보내기·반 피드에 쓰인다. 한 화면에서 헷갈리지 않게, 페이지 이동은 줄인다.
@@ -208,7 +209,7 @@ export default function PhotosV2() {
         setSendError(error.message || "사진 상태가 바뀌었어요. 다시 확인해 주세요.");
         return;
       }
-      setSendError(error instanceof Error ? error.message : "사진을 보내지 못했어요. 다시 시도해 주세요.");
+      setSendError(error instanceof ApiError && error.status < 500 && error.message ? error.message : "사진을 보내지 못했어요. 다시 눌러 주세요.");
     }
   };
   const doPost = async () => {
@@ -228,7 +229,7 @@ export default function PhotosV2() {
       setSheet(null); setPick([]);
       if (fromFeed) nav("/teacher/feed"); else setDone(`반 피드에 사진 ${files.length}장을 올렸어요.`);
     } catch {
-      setSendError("반 피드에 올리지 못했어요. 다시 시도해 주세요.");
+      setSendError("반 피드에 올리지 못했어요. 다시 눌러 주세요.");
     }
   };
 
@@ -302,7 +303,7 @@ export default function PhotosV2() {
                       );
                     })}
                   </div>
-                  {emptyErr && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{emptyErr}</p>}
+                  {emptyErr && <Fail>{emptyErr}</Fail>}
                 </div>
               )}
             </div>
@@ -396,10 +397,10 @@ export default function PhotosV2() {
                     {dayLine && text === dayLine && <p className="cap">알림장 '오늘 하루'에서 가져왔어요.</p>}
                   </>
                 )}
-                {sendError && <p className="cap" role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>{sendError}</p>}
                 {home
                   ? <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!sendIds.length && !publish.isPending) }} disabled={!sendIds.length || publish.isPending} onClick={doSend}>{publish.isPending ? "보내는 중" : `${sendIds.length}장 · ${homes}가정에 보내기`}</button>
                   : <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!chosen.length && !!text.trim() && !post.isPending) }} disabled={!chosen.length || !text.trim() || post.isPending} onClick={doPost}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${chosen.length}장 올리기`}</button>}
+                {sendError && <Fail>{sendError}</Fail>}
               </>
             )}
           </div>

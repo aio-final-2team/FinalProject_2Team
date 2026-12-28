@@ -6,6 +6,7 @@ import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_
 import { dateLabel, todayKST } from "@/domain/notes";
 import { useSheetBack } from "@/components/useSheetBack";
 import AudienceCard from "./AudienceCard";
+import { Fail } from "./OnState";
 
 /**
  * 자료 올리기(v2 생김새). 동작·문구는 팀 UploadSheet(features/teacher, API 27)와 같다:
@@ -102,8 +103,8 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
           <span className="cap" style={{ fontWeight: 700 }}>적용 시작일</span>
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="srch" style={{ flex: "none", height: 48, padding: "0 14px", color: "var(--ink)", fontSize: 15 }} />
         </label>
-        {err && <p role="alert" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }}>{err}</p>}
         <button type="button" className="b1" style={{ flex: "none" }} disabled={!file || !from || up.isPending} onClick={submit}>{up.isPending ? "올리는 중이에요" : "올리기"}</button>
+        {err && <Fail>{err}</Fail>}
           </>
         )}
       </div>

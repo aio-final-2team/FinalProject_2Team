@@ -55,7 +55,7 @@ export default function PhotoViewer({ photos, start, onClose, name, caption, dat
       {ask && p && (
         <div role="alertdialog" aria-label="사진 지우기 확인" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} style={{ margin: "0 16px 8px", padding: 12, borderRadius: 12, background: "rgba(255,255,255,.14)", display: "grid", gap: 8 }}>
           <p style={{ fontSize: 14, lineHeight: 1.5 }}>이 사진을 지울까요? 보낸 가정에서도 내려가요.</p>
-          {failed && <p role="alert" style={{ fontSize: 13, fontWeight: 700, color: "#FFB4A9" }}>지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+          {failed && <p role="alert" style={{ fontSize: 13, fontWeight: 700, color: "#FFB4A9" }}>지우지 못했어요. 다시 눌러 주세요.</p>}
           <div className="row" style={{ gap: 8 }}>
             <button type="button" disabled={busy} onClick={() => setAsk(false)} style={{ flex: 1, height: 44, borderRadius: 10, background: "rgba(255,255,255,.2)", color: "#fff", fontWeight: 700 }}>취소</button>
             <button type="button" disabled={busy} onClick={async () => { setBusy(true); setFailed(false); try { await remove!(p.id); setAsk(false); if (photos.length <= 1) onClose(); else setI((v) => Math.min(v, photos.length - 2)); } catch { setFailed(true); } finally { setBusy(false); } }} style={{ flex: 1, height: 44, borderRadius: 10, background: "#FF8086", color: "#14213D", fontWeight: 800 }}>{busy ? "지우는 중" : "지우기"}</button>

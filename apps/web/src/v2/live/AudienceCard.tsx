@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAudience, useAudienceActions, type Audience, type AudienceTarget } from "@/api/documents";
+import { Fail } from "./OnState";
 
 /**
  * 안내문 문장별 대상 확인(장부 Y-430). 한 조각에 여러 반의 말이 섞여 있어서 대상은 문장마다 붙는다.
@@ -56,8 +57,8 @@ export default function AudienceCard({ id, autoSuggest = false, onClose }: { id:
         <p className="cap">한 안내문 안에 반마다 다른 말이 섞여 있으면, 문장마다 대상을 확인해 두면 AI가 짐작하지 않아요. 확인한 것만 답에 쓰여요.</p>
       </div>
       {a.reconfirm_needed && <p role="alert" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }}>새 판이라 이전 확인이 이어지지 않아요. 다시 확인해 주세요.</p>}
-      {suggest.isError && <p role="alert" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }}>AI 제안을 받지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
-      {save.isError && <p role="alert" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }}>저장하지 못했어요. 다시 눌러 주세요.</p>}
+      {suggest.isError && <Fail>AI 제안을 받지 못했어요. 다시 눌러 주세요.</Fail>}
+      {save.isError && <Fail>저장하지 못했어요. 다시 눌러 주세요.</Fail>}
       {!lines.length && <p className="m">{suggest.isPending ? "AI가 대상을 살피는 중이에요" : "대상이 한정된 문장이 아직 없어요. AI에게 살펴 달라고 할 수 있어요."}</p>}
       {lines.map((l) => (
         <div key={`${l.i}|${l.text}`} style={{ display: "grid", gap: 6, paddingTop: 10, borderTop: "1px solid var(--line)" }}>

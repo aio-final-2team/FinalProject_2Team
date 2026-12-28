@@ -9,6 +9,7 @@ import { Back } from "./Icons";
 import { NotePreview } from "./SentNotesV2";
 import { useClassId } from "./media";
 import { useSheetBack } from "@/components/useSheetBack";
+import { Fail } from "./OnState";
 
 /**
  * 알림장 정정 후보(12/23). 보낸 뒤 활동을 더하면(POST /daily-notes/revisions) 서버가 아이별로 '비공개 정정 후보'를 만들고
@@ -53,13 +54,13 @@ export default function RevisionV2() {
       void qc.invalidateQueries({ queryKey: ["notes"] });
       /* 정정은 이미 나갔다. 보내지 못했다고 하면 다시 눌러 두 번 정정한다 */
       if (e instanceof Error && e.message === "confirm") setErr("정정한 알림장은 보냈어요. 확인 표시만 남기지 못했어요. 다시 누르면 확인만 남겨요.");
-      else failed(e, "보내지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      else failed(e, "보내지 못했어요. 다시 눌러 주세요.");
     },
   });
   const keep = useMutation({
     mutationFn: confirm,
     onSuccess: () => setDone("보낸 알림장을 그대로 두었어요."),
-    onError: (e) => failed(e, "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    onError: (e) => failed(e, "저장하지 못했어요. 다시 눌러 주세요."),
   });
   const busy = send.isPending || keep.isPending;
   const who = review?.child_name ?? "";
@@ -92,12 +93,13 @@ export default function RevisionV2() {
             <Link to={`/teacher/notes/${rev.data.daily_note_id}`} className="fn" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보낸 알림장 보기 ›</Link>
           </>
         ) : null}
-        {err && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{err}</p>}
+        {err && !(rev.data && !done) && <Fail>{err}</Fail>}
       </main>
       {rev.data && !done && (
         <div className="bbar" style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 8 }}>
           <button type="button" className="btn" style={{ height: 52, fontSize: 16 }} disabled={busy || sentOnly} onClick={() => { setErr(""); keep.mutate(); }}>보낸 대로 두기</button>
           <button type="button" className="b1" disabled={busy} onClick={() => { setErr(""); send.mutate(); }}>{send.isPending ? "보내는 중" : sentOnly ? "확인 남기기" : "정정해서 보내기"}</button>
+          {err && <div style={{ gridColumn: "1 / -1" }}><Fail>{err}</Fail></div>}
         </div>
       )}
     </>
@@ -115,7 +117,7 @@ export function AddAfterSend({ date, onClose }: { date: string; onClose: () => v
     mutationFn: () => api("/api/v1/daily-notes/revisions", { method: "POST", body: JSON.stringify({ classroom_id: cls, note_date: date, activities: text.trim(), supplies: "" }) }),
     onSuccess: () => setMsg("아이별 정정 후보를 만들고 있어요. 다 되면 확인할 일에 올라와요."),
     /* 실패하면 쓴 글을 지우지 않고 서버가 준 이유를 보인다(다시 누를 수 있게) */
-    onError: (e) => setFail(e instanceof ApiError && e.status < 500 && e.message ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    onError: (e) => setFail(e instanceof ApiError && e.status < 500 && e.message ? e.message : "보내지 못했어요. 다시 눌러 주세요."),
   });
   const sc = useSheetDrag(onClose, !!text.trim() && !add.isSuccess);
   return (
@@ -131,8 +133,8 @@ export function AddAfterSend({ date, onClose }: { date: string; onClose: () => v
         {msg ? <p className="hl" role="status">{msg}</p> : (
           <>
             <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 2000))} rows={4} placeholder="예: 오후에 강당에서 공 굴리기 놀이를 했어요" style={{ width: "100%", borderRadius: 12, padding: 12, boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, resize: "none" }} />
-            {fail && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>{fail}</p>}
             <button type="button" className="b1" disabled={!text.trim() || add.isPending} onClick={() => { setFail(""); add.mutate(); }}>{add.isPending ? "보내는 중" : "정정 후보 만들기"}</button>
+            {fail && <Fail>{fail}</Fail>}
           </>
         )}
       </div>

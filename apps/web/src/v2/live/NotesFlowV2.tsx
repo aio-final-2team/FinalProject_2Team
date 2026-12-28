@@ -1,6 +1,6 @@
 import { AGENT } from "@/domain/agentNames";
 import { useEffect, useMemo, useState } from "react";
-import { OnState } from "./OnState";
+import { OnState, LoadFail, Fail } from "./OnState";
 import RecordSheet from "./RecordSheet";
 import { AddButton } from "./HomeParts";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
@@ -12,7 +12,6 @@ import { useCareRequests } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { Back } from "./Icons";
-import { Empty } from "./InboxV2";
 import { AiLine, EditField, lenOf, thisWeek, useClassId, useKids } from "./media";
 import { noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
 
@@ -99,8 +98,7 @@ function NotesLoadError({ onRetry }: { onRetry: () => void }) {
   return <>
     <NotesHeader />
     <main className="main">
-      <Empty title="알림장을 불러오지 못했어요" sub="잠시 뒤 다시 불러와 주세요." />
-      <button type="button" className="btn" onClick={onRetry}>다시 불러오기</button>
+      <LoadFail title="알림장을 불러오지 못했어요" onRetry={onRetry} />
     </main>
   </>;
 }
@@ -166,7 +164,7 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
         )}
         <section className="card" style={{ gap: 8 }}>
               <label htmlFor="note-supplies" className="sh"><h2>준비물</h2><span className="cap">선택</span></label>
-              <input id="note-supplies" className="field" maxLength={200} value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 내일 체육복, 여벌 옷" style={{ height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" }} />
+              <input id="note-supplies" data-nodraft="" className="field" maxLength={200} value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 내일 체육복, 여벌 옷" style={{ height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" }} />
               <p className="cap">가정에 안내할 준비물이 있으면 적어 주세요. 비워 두면 다음 등원일 가정통신문의 준비 안내를 확인해요.</p>
             </section>
       </main>
@@ -248,7 +246,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
       });
     },
     onSuccess: (r) => onStarted(r.input_id),
-    onError: () => setErr("초안 만들기를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+    onError: () => setErr("초안 만들기를 시작하지 못했어요. 다시 눌러 주세요."),
   });
   const working = !!inputId || create.isPending;
   /* 12/23 성주: 후보를 못 찾았을 때만 직접 쓰기(찾기 실패, 후보 0개, 쓸 사진 없음). 입력칸을 바로 연다 */
@@ -386,7 +384,7 @@ function DraftProgress({ inputId }: { inputId: string }) {
       <button type="button" className="btn" disabled={retry.isPending || job.isFetching} onClick={st === "failed" ? () => retry.mutate() : () => void job.refetch()}>
         {retry.isPending ? "다시 요청하는 중" : st === "failed" ? "초안 만들기 다시 시도" : "진행 상태 다시 확인"}
       </button>
-      {retry.isError && <p className="cap" role="alert">다시 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+      {retry.isError && <Fail>다시 시작하지 못했어요. 다시 눌러 주세요.</Fail>}
     </section>
   );
   return <OnState mood="working" status title={`${AGENT.note}가 ${kids ? `${kids}명` : "아이별"} 초안을 쓰고 있어요`} sub="다 쓰면 확인할 곳을 보여 드려요." />;
@@ -510,12 +508,12 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
           );
         })}
       </details>
-      {editErr && <p className="cap" role="alert">{editErr}</p>}
-      {err && <p className="cap" role="alert">{err}</p>}
+      {editErr && <Fail>{editErr}</Fail>}
       <div className="bbar">
         <button type="button" className="b1" disabled={send.isPending || !!editing} onClick={() => send.mutate()}>
           {send.isPending ? "보내는 중" : `${notes.length}명에게 보내기`}
         </button>
+        {err && <Fail>{err}</Fail>}
       </div>
     </section>
   );
